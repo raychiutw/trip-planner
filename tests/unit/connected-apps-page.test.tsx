@@ -40,14 +40,10 @@ const SAMPLE_APPS = [
   },
 ];
 
-// URL-aware fetch stub：ConnectedAppsPage 現在含 <AiAuthorizeCard/>，mount 會多打一個
-// GET /account/ai-authorization。用路由式 mock 讓斷言不依賴呼叫順序/次數。
-function routedFetch(opts: { apps?: unknown[]; authorized?: boolean; trips?: unknown[] } = {}) {
+// URL-aware fetch stub：用路由式 mock 讓斷言不依賴呼叫順序/次數。
+function routedFetch(opts: { apps?: unknown[]; trips?: unknown[] } = {}) {
   const fetchMock = vi.fn((url: unknown, init?: RequestInit) => {
     const u = String(url);
-    if (u.includes('/account/ai-authorization')) {
-      return Promise.resolve(new Response(JSON.stringify({ authorized: opts.authorized ?? false }), { status: 200 }));
-    }
     if (u.includes('/my-trips')) {
       return Promise.resolve(new Response(JSON.stringify(opts.trips ?? []), { status: 200 }));
     }
@@ -134,7 +130,7 @@ describe('ConnectedAppsPage', () => {
 
     // Modal closed
     expect(screen.queryByTestId('confirm-modal')).toBeNull();
-    // 無 DELETE（不依賴總呼叫次數 — AiAuthorizeCard 另有一個 GET）
+    // 無 DELETE
     expect(deleteCalls(fetchMock)).toHaveLength(0);
   });
 
@@ -157,12 +153,14 @@ describe('ConnectedAppsPage', () => {
     expect((del[0]![1] as RequestInit).method).toBe('DELETE');
   });
 
-  it('顯示 Tripline AI 排程授權入口卡（未授權 → 授權鈕）', async () => {
-    routedFetch({ apps: [], authorized: false });
+  it('不再顯示 AI 授權卡，也不讀 AI 授權狀態', async () => {
+    const fetchMock = routedFetch({ apps: [] });
     vi.useRealTimers();
 
     render(<MemoryRouter><ConnectedAppsPage /></MemoryRouter>);
-    await waitFor(() => expect(screen.getByTestId('ai-authorize-btn')).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId('connected-apps-empty')).toBeTruthy());
+    expect(screen.queryByTestId('ai-authorize-btn')).toBeNull();
+    expect(fetchMock.mock.calls.some((c: unknown[]) => String(c[0]).includes('ai-authorization'))).toBe(false);
   });
 
   it('GET fail → error banner', async () => {

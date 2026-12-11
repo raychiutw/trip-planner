@@ -79,7 +79,7 @@ test.describe(`冷載入時序（每個請求 +${L}ms）`, () => {
     expect(depthOf(log)).toBeLessThanOrEqual(2);
     // token 之後的請求同時發出
     const after = log.filter((r) => r.path !== '/api/oauth/token').map((r) => r.start);
-    expect(after.length).toBeGreaterThanOrEqual(4);
+    expect(after.length).toBeGreaterThanOrEqual(3);
     expect(Math.max(...after) - Math.min(...after)).toBeLessThan(L / 2);
     expect(m.data).toBeLessThan(2 * L + 1200); // 過去約 4L
   });

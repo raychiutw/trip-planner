@@ -30,7 +30,6 @@ beforeEach(() => {
     const path = new URL(String(input), 'https://test').pathname;
     requests.push({ path, method: init?.method ?? 'GET' });
     if (path === '/api/oauth/userinfo') return Promise.resolve(json(user));
-    if (path === '/api/account/ai-authorization') return Promise.resolve(json({ authorized: false }));
     if (path === '/api/account/connected-apps' && !init?.method) return Promise.resolve(appsResponse);
     if (path === '/api/account/connected-apps/calendar' && init?.method === 'DELETE') return revokeReply ?? Promise.resolve(revokeResponse);
     return Promise.resolve(json({}));

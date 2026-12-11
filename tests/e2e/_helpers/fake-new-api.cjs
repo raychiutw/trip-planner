@@ -431,9 +431,6 @@ async function handle(req, res) {
     }
 
     // ---- AI 請求與 SSE ticket ----
-    if (path === '/api/account/ai-authorization' && m === 'GET') return send(req, res, 200, { authorized: true });
-    if (path === '/api/trips/fake-trip/ai-authorization' && m === 'GET') return send(req, res, 200, { authorized: true });
-    if (path === '/api/account/ai-data-consent' && m === 'GET') return send(req, res, 200, { status: 'none', enforced: false });
     if (path === '/api/requests' && m === 'POST') return send(req, res, 201, { id: ++S.nextRequestId });
     if ((r = /^\/api\/requests\/(\d+)$/.exec(path)) && m === 'GET') {
       return send(req, res, 200, { id: Number(r[1]), tripId: 'fake-trip', message: '你好', reply: '好的', status: S.done.has(Number(r[1])) ? 'completed' : 'processing', processedBy: 'worker' });

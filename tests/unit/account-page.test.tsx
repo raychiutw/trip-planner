@@ -126,6 +126,24 @@ describe('AccountPage', () => {
     }
   });
 
+  it('帳號頁沒有「AI 與資料」設定，也不讀 AI 資料同意', async () => {
+    apiFetchMock.mockReset();
+    apiFetchMock.mockImplementation(async (p) => (p === '/account' ? { hasPassword: true, tripsOwned: 1, collaboratorsAffected: 0 } : { tripCount: 0, totalDays: 0, collaboratorCount: 0 }));
+    const consent = {
+      status: 'none', currentVersion: 'v1', acceptedVersion: null, acceptedAt: null, enforced: true,
+      text: { version: 'v1', title: 't', intro: 'i', sections: [], withdrawal: [] },
+    };
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify(consent), { status: 200 }));
+    global.fetch = fetchMock as unknown as typeof fetch;
+    renderPage();
+    await waitFor(() => expect(screen.getByTestId('account-row-change-password')).toBeTruthy());
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.queryByRole('region', { name: 'AI 與資料' })).toBeNull();
+    expect(screen.queryByText(/AI 助理/)).toBeNull();
+    const paths = [...fetchMock.mock.calls, ...apiFetchMock.mock.calls].map((c) => String((c as unknown[])[0]));
+    expect(paths.some((p) => p.includes('ai-data-consent'))).toBe(false);
+  });
+
   it('render 3 group settings rows: 應用程式 / 共編 & 整合 / 帳號', () => {
     renderPage();
     expect(screen.getByText('應用程式')).toBeTruthy();

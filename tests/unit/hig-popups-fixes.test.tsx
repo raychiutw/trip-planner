@@ -283,8 +283,6 @@ describe('#21 筆記區塊標題列不巢狀互動元素', () => {
 // ── 22：彈出層標題層級 ─────────────────────────────────────────────────────
 describe('#22 彈出層標題一律 h2（DESIGN.md：Modal 標題 <h2>；頁面只有一個 h1）', () => {
   const POPUPS: Record<string, RegExp> = {
-    'src/components/AiConsentSheet.tsx': /<(h\d)[^>]*id="tp-consent-title"/,
-    'src/components/AiDataConsentSheet.tsx': /<(h\d)[^>]*id="tp-dc-title"/,
     'src/components/shared/ConfirmModal.tsx': /<(h\d)[^>]*id="tp-confirm-title"/,
     'src/components/shared/ConflictModal.tsx': /<(h\d)[^>]*id="tp-conflict-title"/,
     'src/components/shared/InputModal.tsx': /<(h\d)[^>]*id="tp-input-title"/,

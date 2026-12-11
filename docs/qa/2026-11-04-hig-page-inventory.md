@@ -1,6 +1,6 @@
 # web 頁面完整清單與 mock 場景對照（HIG 取證用）
 
-**目前數字**（#1568 彙整，以 `SCENES` 與路由表為準）：85 個場景、336 張截圖（2026-11-08 扣除隨 Google 登入移除的 `/auth/callback`／`auth-callback`，#1643；2026-12-11 聊天退場，`chat` 換成 `bot`、移除兩個 AI 同意彈出層場景，#1791）；路由表 55 條：已取證 46、已排除 8、缺口 1；彈出層 22 個：已取證 17、缺口 5。逐項對照與覆蓋率見 review 報告文末「覆蓋率」。
+**目前數字**（#1568 彙整，以 `SCENES` 與路由表為準）：85 個場景、336 張截圖（2026-11-08 扣除隨 Google 登入移除的 `/auth/callback`／`auth-callback`，#1643；2026-12-11 聊天退場，`chat` 換成 `bot`、移除兩個 AI 同意彈出層場景，#1791；2026-12-12 AI 閘門退場，刪除 `AiConsentSheet`、`AiDataConsentSheet` 兩個元件，#1793）；路由表 55 條：已取證 46、已排除 8、缺口 1；彈出層 20 個：已取證 17、缺口 3。逐項對照與覆蓋率見 review 報告文末「覆蓋率」。
 
 來源：flutter#531、trip-planner#1564。日期：2026-11-04，依 `src/entries/main.tsx` 的路由表產生。
 
@@ -78,8 +78,6 @@
 | 元件 | 說明 | 狀態 | mock 場景 |
 |---|---|---|---|
 | AccountSheet | 帳號頁以 sheet 開在背景頁之上 | 已取證 | `popup-account-sheet` |
-| AiConsentSheet | AI 使用同意（聊天送出時 owner 尚未授權 AI） | 缺口 | 無：聊天頁退場（ADR-0015）後沒有掛載點，使用者走不到 |
-| AiDataConsentSheet | AI 資料同意（聊天送出時尚未同意資料處理） | 缺口 | 無：原本從聊天送出打開，聊天頁退場（ADR-0015）後已無場景入口 |
 | TripPickerPopover | 探索頁選行程 | 缺口 | 無：元件沒有任何掛載點（`src/` 內只有它自己的檔案與測試引用；`ExplorePage` 只剩註解、`TripsListPage` 剩一組無人使用的 `tripPickerOpen` state），使用者走不到，造不出真實狀態 |
 | ShareLinkModal | 分享連結 | 已取證 | `popup-share-link-modal` |
 | ConfirmModal | 確認對話框 | 已取證 | `popup-confirm-modal`（只有「登出其他所有裝置」一個呼叫端） |
@@ -103,6 +101,6 @@
 ## 已知缺口
 - `/account/password`、`/oauth/consent`、`/oauth/authorize`、`/auth/callback` 已由 #1565 補場景（見路由表）。
 - #1566 補：錨定選單與下拉面板六個元件已造場景（見彈出層表）；`popup-trip-select` 與時間、日期面板各只取一個呼叫端，其他呼叫端（筆記區塊的日期時間、編輯行程的語言下拉等）同一元件，未逐一取證。`TripCardMenu`／`TripActionsMenu` 的「封存」「還原」項（owner-only）沒有場景：mock 登入帳號與行程 `ownerUserId` 對不上，屬缺口。地圖類場景（`map`、`trip-map` 與 `popup-trip-sheet` 的地圖分頁）受 Google Maps 被擋限制，畫面是「地圖暫停服務」，不是真實地圖。
-- 彈出層清單由元件檔名比對得出，沒有對應的比對測試；錨定選單（`TripCardMenu`、`TripActionsMenu`、`RailRowMenu`）與下拉面板（`TripDatePicker`、`TripTimePicker`、`TripSelect`）後來已補進上表，目前共 22 列。
+- 彈出層清單由元件檔名比對得出，沒有對應的比對測試；錨定選單（`TripCardMenu`、`TripActionsMenu`、`RailRowMenu`）與下拉面板（`TripDatePicker`、`TripTimePicker`、`TripSelect`）後來已補進上表，目前共 20 列（#1793 刪除兩個 AI 同意元件後）。
 - 路由未取證 1 條（見上表「缺口」列）：`stop/:entryId/map`（Google Maps 被擋，只拍得到錯誤態）。已處理：#1566 補 `/add-to-trip`（`/favorites/:id/add-to-trip` 另有獨立場景）；#1567 補 `/s/:token`、`stop/:entryId/{copy,move,change-poi,edit}`、`add-custom-stop`。
 - 彈出層缺口 3 個：`TripPickerPopover`、`CollabSheet`、`InfoSheet`，都是沒有入口的元件（死碼，已另開 PR #1584 移除；本 PR 不動產品）。

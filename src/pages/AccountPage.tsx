@@ -24,7 +24,6 @@ import TitleBar from '../components/shell/TitleBar';
 import { useSheetMode } from '../contexts/SheetModeContext';
 import Icon from '../components/shared/Icon';
 import ConfirmModal from '../components/shared/ConfirmModal';
-import AiDataConsentSettings from '../components/AiDataConsentSettings';
 import { writeAuthHint } from '../lib/authHint';
 
 interface AccountStats {
@@ -655,9 +654,6 @@ export default function AccountPage() {
           </section>
         ))}
         </div>
-        {/* AI 資料同意（ADR-0012）：enforced=false 時整區不渲染 */}
-        {loaded && <AiDataConsentSettings />}
-
         {/* 版本頁尾 —— 使用者回報問題時第一個要問的就是「你用哪一版」。
             值由 vite define 注入，與 Sentry release tag 同源（vite.config.ts），
             兩套各自算的話 Sentry 上會對不到使用者報的版本。
