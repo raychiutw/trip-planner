@@ -11945,8 +11945,7 @@ export interface components {
         Signup_ShareListItem: {
             id: number;
             label: string;
-            /** @description 注意：是 JSON 字串（例如 '["flights"]'），不是陣列；與建立時回的 visibleSections 陣列型別不一致 */
-            visibleSections: string;
+            visibleSections: ("flights" | "lodgings" | "reservations" | "pretrip" | "emergency")[];
             /** @description epoch ms；null＝永不過期 */
             expiresAt: number | null;
             viewCount: number;

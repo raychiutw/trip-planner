@@ -43,3 +43,5 @@
 **局部同步（例外，#1775）**：取自 trip-planner-api 分支 `feat/third-party-mcp`（fa96a94）的匯出，只替換三處：`components.schemas.OauthMisc_AuthRequestInfo`（新增 `client.kind`、`redirect_host`、`localhost_redirect`、`mcp`）、新增 `components.schemas.OauthMisc_AuthRequestApproveBody`，以及 `paths['/api/oauth/authorize/requests/{id}/approve']`（新增選填 requestBody 與 400 說明）。理由與上一段相同，`--against` 的已知差異也一樣。
 
 **局部同步（例外，#1784）**：取自 trip-planner-api 分支 `ticket/121-oauth-request-gone`（2ce6eb0）的匯出，只替換四處的 `responses`：`paths['/api/oauth/authorize/requests/{id}'].get`、`.../approve`、`.../deny`、`.../intent` 的 post（授權請求不存在、已過期、已使用改回 410 `OAUTH_REQUEST_GONE`，trip-planner-api#121；GET 不再有 400）。引用的 `ApiError` 原本就一致。理由與上一段相同，`--against` 的已知差異也一樣；api 那張票合併進 `feat/third-party-mcp` 後內容不變。
+
+**局部同步（例外，trip-planner-api#127）**：`components.schemas.Signup_ShareListItem` 取自 trip-planner-api 分支 `ai-retire/127-visible-sections`（1196e3e）的匯出，只替換這一個 schema（`visibleSections` 由 JSON 字串改為區塊 enum 陣列）。web 的 `ShareLinkRow.visibleSections` 型別仍維持 `string | string[]`，部署中的舊版 api 回字串也能正常顯示。理由與上面相同，`--against` 的已知差異也一樣。
