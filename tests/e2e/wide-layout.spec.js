@@ -93,7 +93,10 @@ test('1024 前後切換：1023 tab 在頂部橫排，1024 回側欄直排＋右�
   const map = await box(page.getByTestId('sidebar-nav-map'));
   expect(map.y).toBeGreaterThan(trips.y + 20);
   const bot = await box(page.getByTestId('sidebar-nav-bot'));
-  expect(bot.y).toBeGreaterThan(700);
+  const list = await box(page.getByTestId('sidebar-trips'));
+  const card = await box(page.getByTestId('sidebar-account-card'));
+  expect(bot.y).toBeGreaterThanOrEqual(list.y + list.height);
+  expect(bot.y + bot.height).toBeLessThanOrEqual(card.y);
   expect((await box(page.getByTestId('desktop-sidebar'))).width).toBeLessThanOrEqual(217);
 
   await page.setViewportSize({ width: 719, height: 800 });
