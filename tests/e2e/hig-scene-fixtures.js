@@ -317,6 +317,8 @@ const SCENES = [
   { name: 'account-access-tokens-new', ...ACCESS_TOKENS_NEW, proof: 'access-token-group-warning' },
   // 勾了會改動資料的存取範圍：群組 bot 警告轉紅並點名
   { name: 'account-access-tokens-new-write', ...ACCESS_TOKENS_NEW, act: (page) => page.getByTestId('access-token-scope-trips:write').check(), proofText: '你勾了會改動資料的存取範圍（「修改行程」）' },
+  // #1778 接入說明：從列表與明文對話框開啟的使用者說明
+  { name: 'account-access-tokens-guide', path: '/account/access-tokens/guide', stub: stubAccessTokens, proof: 'access-token-guide-group-risk' },
   { name: 'developer-apps', path: '/developer/apps' },
   { name: 'developer-apps-new', path: '/developer/apps/new' },
   // ── 認證與帳號類補強（#1565）：變更密碼的各狀態、OAuth 授權與同意 ──

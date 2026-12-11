@@ -35,6 +35,8 @@ export const DEFAULT_ACCESS_SCOPES: readonly AccessScope[] = ['trips:read'];
 export const ACCESS_TOKEN_DEFAULT_DAYS = 30;
 export const ACCESS_TOKEN_MAX_DAYS = 90;
 export const ACCESS_TOKEN_EXPIRY_PRESETS = [7, 30, 60, 90] as const;
+/** 連續這麼多天沒有使用就自動失效（ADR-0014 研究 D5）。 */
+export const ACCESS_TOKEN_IDLE_DAYS = 90;
 /** 剩幾天以內算「快到期」：顯示提示並提供「重新建立」。 */
 export const ACCESS_TOKEN_SOON_DAYS = 7;
 /** 每人同時有效的上限（api 的 ACCESS_TOKEN_LIMIT_PER_USER）。 */
@@ -45,6 +47,23 @@ export const ACCESS_TOKEN_LIMIT = 10;
  * 使用者貼進第三方工具的一定是正式環境，不跟著本機或 e2e 的 VITE_API_BASE_URL 走。
  */
 export const PUBLIC_MCP_URL = 'https://trip-planner-api-production.lean-lean.workers.dev/mcp';
+
+/** 群組 bot 警告的標題（建立表單與接入說明共用）。 */
+export const GROUP_WARNING = '填進群組 bot，等於讓群組成員使用你的權限';
+
+/** 存取範圍與成員角色取交集的說明（建立表單與接入說明共用）。 */
+export const INTERSECTION_NOTE = '實際能做的事是存取範圍與你在該行程的角色取交集：你是唯讀旅伴的行程，勾了「修改行程」也改不了。改密碼、刪帳號、管理憑證不在任何存取範圍內。';
+
+/** 說明頁範例裡代替真實權杖的佔位字。 */
+export const TOKEN_PLACEHOLDER = '<你的存取權杖>';
+
+/** Claude Code 用 OAuth 連線的指令（加入後在 Claude Code 裡用 /mcp 登入授權）。 */
+export const CLAUDE_CODE_OAUTH_COMMAND = `claude mcp add --transport http tripline ${PUBLIC_MCP_URL}`;
+
+/** Claude Code 改用存取權杖的指令（以 --header 帶 Authorization）。 */
+export function claudeCodeTokenCommand(token: string): string {
+  return `${CLAUDE_CODE_OAUTH_COMMAND} --header "Authorization: Bearer ${token}"`;
+}
 
 /** MuseBot 的 mcp.json 範例（`mcpServers.<name>` 的 url＋headers，見研究報告 A2）。 */
 export function museBotMcpJson(token: string): string {

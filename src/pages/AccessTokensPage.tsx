@@ -3,6 +3,7 @@
  *
  * Route: /account/access-tokens/*
  *   /account/access-tokens       列表（每列有到期進度條；剩 7 天內提供「重新建立」）＋撤銷確認＋明文對話框
+ *   /account/access-tokens/guide 接入說明（#1778，AccessTokensGuide）；明文對話框的連結以新分頁開啟，不會關掉只顯示一次的明文
  *   /account/access-tokens/new   全頁建立表單（群組 bot 警告：勾了會改動資料的存取範圍就轉紅並點名）
  *     「重新建立」也走這條，以 location.state.recreateFrom（權杖 id）預填同一組名稱／存取範圍／行程範圍，到期重設 30 天；舊的不自動撤銷。
  *
@@ -13,7 +14,7 @@
  * 詞彙依 GLOSSARY「第三方存取」。
  */
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import type { components } from '../api/schema';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useMyTrips, type MyTrip } from '../hooks/useMyTrips';
@@ -28,6 +29,8 @@ import {
   ACCESS_TOKEN_MAX_DAYS,
   ACCESS_TOKEN_SOON_DAYS,
   DEFAULT_ACCESS_SCOPES,
+  GROUP_WARNING,
+  INTERSECTION_NOTE,
   daysUntil,
   expiryDateAfter,
   formatExpiryDate,
@@ -44,15 +47,15 @@ import TitleBarPrimaryAction from '../components/shell/TitleBarPrimaryAction';
 import ErrorBanner from '../components/shared/ErrorBanner';
 import ConfirmModal from '../components/shared/ConfirmModal';
 import Icon from '../components/shared/Icon';
+import AccessTokensGuide, { ACCESS_TOKENS_GUIDE_STYLES } from '../components/access-tokens/AccessTokensGuide';
 
 type AccessToken = components['schemas']['Account_AccessToken'];
 type AccessTokenCreated = components['schemas']['Account_AccessTokenCreated'];
 type TripRange = components['schemas']['Account_TripRange'];
 
 const BASE = '/account/access-tokens';
+const GUIDE = `${BASE}/guide`;
 const DAY_MS = 24 * 60 * 60 * 1000;
-const GROUP_WARNING = '填進群組 bot，等於讓群組成員使用你的權限';
-const INTERSECTION_NOTE = '實際能做的事是存取範圍與你在該行程的角色取交集：你是唯讀旅伴的行程，勾了「修改行程」也改不了。改密碼、刪帳號、管理憑證不在任何存取範圍內。';
 const ROLE_LABEL: Record<NonNullable<MyTrip['role']>, string> = { owner: '擁有者', member: '旅伴（可編輯）', viewer: '旅伴（唯讀）' };
 
 const SCOPED_STYLES = `
@@ -365,7 +368,7 @@ function RevealDialog({ created, onDone }: { created: AccessTokenCreated; onDone
             <pre data-testid="access-token-mcp-json">{config}</pre>
             <button type="button" className="tp-btn" onClick={() => void copy('config', config)} data-testid="access-token-copy-config">{label('config', '複製設定')}</button>
           </div>
-          <p className="tp-at-info" style={{ marginLeft: 0 }}>存取權杖只能用在公開 MCP，不能拿來呼叫 Tripline 其他 API。</p>
+          <p className="tp-at-info" style={{ marginLeft: 0 }}>存取權杖只能用在公開 MCP，不能拿來呼叫 Tripline 其他 API。Claude Code 等其他工具的設定方式見<a href={GUIDE} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit', textDecoration: 'underline' }} data-testid="access-token-reveal-guide-link">接入說明（新分頁開啟）</a>。</p>
         </div>
         {failed && <p className="tp-at-error" role="alert" style={{ margin: 0 }}>複製失敗，請選取上方文字手動複製。關掉後就不會再顯示。</p>}
         <button type="button" className="tp-btn tp-btn-primary tp-btn-block" onClick={onDone} data-testid="access-token-reveal-done">我已複製，完成</button>
@@ -423,7 +426,10 @@ export default function AccessTokensPage() {
   const [revokeBusy, setRevokeBusy] = useState(false);
   const [revokeError, setRevokeError] = useState<string | null>(null);
 
-  const creating = location.pathname.replace(/\/+$/, '') === `${BASE}/new`;
+  const subPath = location.pathname.replace(/\/+$/, '');
+  const creating = subPath === `${BASE}/new`;
+  const guide = subPath === GUIDE;
+  const onList = !creating && !guide;
   const recreateFrom = (location.state as { recreateFrom?: unknown } | null)?.recreateFrom;
   const source = typeof recreateFrom === 'string' ? tokens?.find((t) => t.id === recreateFrom) : undefined;
 
@@ -470,7 +476,7 @@ export default function AccessTokensPage() {
 
   if (!user) return null;
 
-  const main = creating ? (
+  const main = guide ? <AccessTokensGuide onBack={() => navigate(BASE)} /> : creating ? (
     // 重新建立時等列表載入完才掛表單，預填值才會是那組權杖的設定
     typeof recreateFrom === 'string' && tokens === null && !loadError
       ? <div className="tp-at-shell"><TitleBar title="重新建立存取權杖" back={() => navigate(BASE)} /><div className="tp-at-loading">載入中…</div></div>
@@ -498,7 +504,7 @@ export default function AccessTokensPage() {
           : undefined}
       />
       <div className="tp-at-inner">
-        <p className="tp-at-lead">讓只能帶固定 header 的第三方工具（例如 MuseBot）以你的身分讀寫行程。只能用在公開 MCP。每組最長 {ACCESS_TOKEN_MAX_DAYS} 天就會到期。用 OAuth 登入的工具（例如 Claude）在「已連結的應用程式」管理。</p>
+        <p className="tp-at-lead">讓只能帶固定 header 的第三方工具（例如 MuseBot）以你的身分讀寫行程。只能用在公開 MCP。每組最長 {ACCESS_TOKEN_MAX_DAYS} 天就會到期。用 OAuth 登入的工具（例如 Claude）在「已連結的應用程式」管理。<Link to={GUIDE} style={{ color: 'inherit', textDecoration: 'underline' }} data-testid="access-tokens-guide-link">看接入說明</Link></p>
         {loadError && <ErrorBanner message={loadError} testId="access-tokens-error" />}
         {visible === null && !loadError && <div className="tp-at-loading" data-testid="access-tokens-loading">載入中…</div>}
         {visible !== null && visible.length === 0 && (
@@ -527,11 +533,11 @@ export default function AccessTokensPage() {
 
   return (
     <>
-      <style>{SCOPED_STYLES}</style>
+      <style>{guide ? SCOPED_STYLES + ACCESS_TOKENS_GUIDE_STYLES : SCOPED_STYLES}</style>
       <AppShell sidebar={<DesktopSidebarConnected />} main={main} bottomNav={<GlobalBottomNav authed={true} />} />
-      {!creating && revealed && <RevealDialog created={revealed} onDone={() => setRevealed(null)} />}
+      {onList && revealed && <RevealDialog created={revealed} onDone={() => setRevealed(null)} />}
       <ConfirmModal
-        open={!creating && !!target}
+        open={onList && !!target}
         title={target ? `撤銷「${target.name}」？` : ''}
         message="撤銷後立即失效，用這組存取權杖的工具會馬上無法存取你的行程。這個動作無法復原，要再用只能建立新的。"
         warning={revokeError ?? undefined}
