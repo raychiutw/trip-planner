@@ -10425,6 +10425,8 @@ export interface components {
             current_password?: string;
             /** @description 新密碼，至少 8 字元，不可與目前密碼相同 */
             new_password: string;
+            /** @description true＝同時撤銷這個帳號所有的存取權杖（第三方工具會立即無法連線）；沒帶或 false＝不撤銷。不是布林值 → 400 DATA_VALIDATION。每張被撤銷的權杖記入 auth_audit_log（access_token_revoke） */
+            revoke_access_tokens?: boolean;
         };
         Account_SessionsList: {
             /** @description 目前憑證的 grantId；查不到為 null */

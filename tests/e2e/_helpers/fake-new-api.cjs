@@ -5,7 +5,7 @@
  * 而不是 page.route 回罐頭。它實作的是 api 契約（contracts/openapi.json）裡 web 會碰到的那一小塊：
  *   - PKCE（S256 驗 code_verifier）、DPoP（驗簽章、htm、htu、ath、jkt 綁定、jti 不可重複）
  *   - refresh token 每次輪替；**用過的 refresh token 再出現 = 重放 → 撤銷整個 family**（RFC 9700 §4.14）
- *   - 登出撤銷 family；變更密碼撤銷「其他」family；刪除帳號撤銷全部
+ *   - 登出撤銷 family；變更密碼撤銷「其他」family（勾選時連存取權杖一起撤銷）；刪除帳號撤銷全部
  *   - SSE 一次性 ticket（用過即失效）、CORS（跨埠，和 production 的 pages.dev ↔ workers.dev 一樣是跨 origin）
  * 它**不是** production 行為的證明（那是 api repo 自己的測試）；它證明的是「web 這端送出的東西合不合 api 的規矩」。
  * 登入帳密是假的，不碰任何真實身分提供者。
@@ -22,6 +22,8 @@ const WEB_ORIGIN = process.env.FAKE_WEB_ORIGIN || 'http://localhost:3101';
 const ORIGIN = `http://localhost:${PORT}`;
 const spec = JSON.parse(readFileSync(join(__dirname, '../../../contracts/openapi.json'), 'utf8'));
 const LOGIN_REQUIRED = spec.components.schemas.LoginRequest.required;
+/** 變更密碼 body 允許的欄位以契約為準：契約沒有的欄位就拒絕，web 送出契約外的東西會在 e2e 轉紅。 */
+const CHANGE_PASSWORD_FIELDS = Object.keys(spec.components.schemas.Account_ChangePasswordBody.properties);
 
 const b64u = (buf) => Buffer.from(buf).toString('base64url');
 const sha256 = (s) => b64u(crypto.createHash('sha256').update(s).digest());
@@ -31,12 +33,18 @@ const USERS = () => ({
   'demo@example.test': { id: 'u-demo', email: 'demo@example.test', displayName: 'Demo', password: 'correct-horse-1' },
 });
 
+/** 第三方工具用的存取權杖（只記有沒有被撤銷；/mcp 不在 web 的範圍，這裡不實作）。 */
+const ACCESS_TOKENS = () => ({
+  'u-demo': [{ id: 'at-1', revoked: false }, { id: 'at-2', revoked: false }],
+});
+
 const FAKE_TRIP = { tripId: 'fake-trip', name: '假行程', owner: 'Demo', title: '假行程', role: 'owner', countries: '["JP"]', published: 0, lang: 'zh-TW', dataSource: 'manual' };
 
 let S;
 function reset() {
   S = {
     users: USERS(),
+    accessTokens: ACCESS_TOKENS(), // userId -> [{ id, revoked }]
     codes: new Map(), // code -> { challenge, jkt, userId, clientId }
     refresh: new Map(), // token -> { family, used }
     access: new Map(), // token -> { family, expired }
@@ -156,7 +164,7 @@ async function handle(req, res) {
   // ---- 測試控制面 ----
   if (path === '/__fake/state') {
     const families = [...S.families.entries()].map(([id, f]) => ({ id, userId: f.userId, revoked: f.revoked }));
-    return send(req, res, 200, { stats: S.stats, families, log: S.log, unhandled: S.unhandled, users: Object.keys(S.users) });
+    return send(req, res, 200, { stats: S.stats, families, accessTokens: S.accessTokens, log: S.log, unhandled: S.unhandled, users: Object.keys(S.users) });
   }
   if (path === '/__fake/reset' && req.method === 'POST') { reset(); return send(req, res, 200, { ok: true }); }
   if (path === '/__fake/no-id-token' && req.method === 'POST') { S.noIdToken = true; return send(req, res, 200, { ok: true }); }
@@ -232,9 +240,13 @@ async function handle(req, res) {
     }
     if (path === '/api/account/password' && m === 'POST') {
       const b = JSON.parse((await readBody(req)) || '{}');
+      const extra = Object.keys(b).filter((k) => !CHANGE_PASSWORD_FIELDS.includes(k));
+      if (extra.length) return err(req, res, 400, 'DATA_VALIDATION', `契約外的欄位 ${extra.join(',')}`);
+      if (b.revoke_access_tokens !== undefined && typeof b.revoke_access_tokens !== 'boolean') return err(req, res, 400, 'DATA_VALIDATION', 'revoke_access_tokens');
       if (user.password === null || b.current_password !== user.password) return err(req, res, 403, 'CHANGE_PASSWORD_CURRENT_INVALID');
       user.password = b.new_password;
       revokeUser(user.id, familyId); // 其他裝置登出，這個 family 保留
+      if (b.revoke_access_tokens === true) for (const t of S.accessTokens[user.id] ?? []) t.revoked = true;
       return send(req, res, 200, { ok: true });
     }
     if (path === '/api/account' && m === 'DELETE') {

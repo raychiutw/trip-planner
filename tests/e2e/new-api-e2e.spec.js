@@ -226,6 +226,8 @@ test.describe('變更密碼（fresh-auth：必須提供目前密碼）', () => {
 
     await loginWithPassword(page);
     await expect(page).toHaveURL(/\/trips/);
+    const passwordBodies = [];
+    page.on('request', (r) => { if (r.method() === 'POST' && r.url().endsWith('/api/account/password')) passwordBodies.push(r.postDataJSON()); });
     await page.goto('/account/password');
     await expect(page.getByTestId('change-password-page')).toBeVisible();
 
@@ -235,12 +237,18 @@ test.describe('變更密碼（fresh-auth：必須提供目前密碼）', () => {
     await expect(page.getByText('目前密碼不正確')).toBeVisible();
     expect((await apiState(request)).families.filter((f) => f.revoked)).toEqual([]);
 
+    // 「同時撤銷所有存取權杖」預設不勾
+    await expect(page.getByRole('checkbox', { name: '同時撤銷所有存取權杖' })).not.toBeChecked();
     await page.getByTestId('change-password-current').fill(DEMO.password);
     await page.getByTestId('change-password-submit').click();
     await expect(page).toHaveURL(/\/account$/);
     const s = await apiState(request);
     expect(s.families.filter((f) => f.revoked)).toHaveLength(1);
     expect(s.families.filter((f) => !f.revoked)).toHaveLength(1);
+    // 不勾：存取權杖全數保留，且 body 根本不帶 revoke_access_tokens
+    expect(s.accessTokens['u-demo'].every((t) => !t.revoked)).toBe(true);
+    expect(passwordBodies).toHaveLength(2);
+    expect(passwordBodies.every((body) => !('revoke_access_tokens' in body))).toBe(true);
 
     // 這個裝置仍登入（重新整理不被踢）；另一台裝置下次 refresh 就被拒
     await page.goto('/account');
@@ -248,6 +256,29 @@ test.describe('變更密碼（fresh-auth：必須提供目前密碼）', () => {
     await otherPage.goto('/account');
     await expect(otherPage).toHaveURL(/\/login/);
     await other.close();
+  });
+
+  test('勾選「同時撤銷所有存取權杖」：送出 revoke_access_tokens: true，所有存取權杖失效，這個裝置仍登入', async ({ page, request }) => {
+    await loginWithPassword(page);
+    await expect(page).toHaveURL(/\/trips/);
+    const passwordBodies = [];
+    page.on('request', (r) => { if (r.method() === 'POST' && r.url().endsWith('/api/account/password')) passwordBodies.push(r.postDataJSON()); });
+    await page.goto('/account/password');
+    await expect(page.getByTestId('change-password-page')).toBeVisible();
+    expect((await apiState(request)).accessTokens['u-demo'].filter((t) => !t.revoked)).toHaveLength(2);
+
+    await page.getByTestId('change-password-current').fill(DEMO.password);
+    await page.getByTestId('change-password-new').fill('brand-new-pass-9');
+    await page.getByRole('checkbox', { name: '同時撤銷所有存取權杖' }).check();
+    await page.getByTestId('change-password-submit').click();
+    await expect(page).toHaveURL(/\/account$/);
+
+    expect(passwordBodies).toEqual([{ current_password: DEMO.password, new_password: 'brand-new-pass-9', revoke_access_tokens: true }]);
+    const s = await apiState(request);
+    expect(s.accessTokens['u-demo'].every((t) => t.revoked)).toBe(true);
+    expect(s.families.filter((f) => !f.revoked)).toHaveLength(1);
+    await page.goto('/account');
+    await expect(page.getByTestId('account-page')).toBeVisible();
   });
 });
 
