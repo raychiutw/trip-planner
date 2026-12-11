@@ -16,6 +16,7 @@ import ConfirmModal from '../shared/ConfirmModal';
 import { TripSelect } from '../TripSelect';
 import { typedApi, unwrap } from '../../lib/api/typed';
 import { showToast } from '../shared/Toast';
+import NoteBotSource from './NoteBotSource';
 
 export type EmergencyKind = 'personal' | 'embassy' | 'police' | 'medical' | 'insurance' | 'hotel' | 'other';
 
@@ -32,13 +33,14 @@ export interface TripEmergencyContact {
   managedBy: 'human' | 'ai';
   semanticKey: string | null;
   version: number;
+  botName?: string | null;
+  botWrittenAt?: string | null;
 }
 
 interface EmergencySectionProps {
   tripId: string;
   items: TripEmergencyContact[];
   onChange: (next: TripEmergencyContact[]) => void;
-  onAiStateChange?: () => void;
 }
 
 const KIND_LABEL: Record<EmergencyKind, string> = {
@@ -319,6 +321,7 @@ function SortableEmergencyRow({
           {KIND_LABEL[contact.kind]}
           {contact.relationship && ` · ${contact.relationship}`}
         </div>
+        <NoteBotSource botName={contact.botName} botWrittenAt={contact.botWrittenAt} />
       </div>
       {phoneHref ? (
         <a className={`tp-notes-emergency-phone-btn${isUrgentKind(contact.kind) ? ' is-urgent' : ''}`} href={phoneHref}>
@@ -341,7 +344,6 @@ export default function EmergencySection({
   tripId,
   items,
   onChange,
-  onAiStateChange,
 }: EmergencySectionProps) {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
@@ -420,12 +422,11 @@ export default function EmergencySection({
       if (editingId === contactId) setEditingId(null);
       if (result.excluded) {
         showToast('已從 AI 生成排除，可在「已排除項目」恢復', 'info', 4000);
-        onAiStateChange?.();
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : '刪除失敗');
     }
-  }, [tripId, items, onChange, editingId, onAiStateChange]);
+  }, [tripId, items, onChange, editingId]);
 
   const handleReturnToAi = useCallback(async (contactId: number) => {
     const contact = items.find((item) => item.id === contactId);

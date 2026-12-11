@@ -40,6 +40,7 @@ export const routes = {
 
   // Other top-level
   chat: () => '/chat',
+  bot: () => '/bot',
   map: () => '/map',
   explore: () => '/explore',
 } as const;

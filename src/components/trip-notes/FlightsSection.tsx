@@ -27,6 +27,7 @@ import AlertPanel from '../shared/AlertPanel';
 import ConfirmModal from '../shared/ConfirmModal';
 import NoteDateTimeField from './NoteDateTimeField';
 import { typedApi, unwrap } from '../../lib/api/typed';
+import NoteBotSource from './NoteBotSource';
 
 export interface TripFlight {
   id: number;
@@ -40,6 +41,8 @@ export interface TripFlight {
   arriveAt: string;
   note: string;
   version: number;
+  botName?: string | null;
+  botWrittenAt?: string | null;
 }
 
 interface FlightsSectionProps {
@@ -357,6 +360,7 @@ function SortableFlightRow({ flight, isEditing, onEdit, onSaveField, onDelete, o
           </div>
         </div>
         {flight.note && <div className="tp-notes-flight-note">{flight.note}</div>}
+        <NoteBotSource botName={flight.botName} botWrittenAt={flight.botWrittenAt} />
       </div>
       {/* v2.34.44 PR44: 拔 edit pencil + trash ghost */}
       <div className="tp-notes-flight-actions">

@@ -15,6 +15,7 @@ import AlertPanel from '../shared/AlertPanel';
 import ConfirmModal from '../shared/ConfirmModal';
 import { typedApi, unwrap } from '../../lib/api/typed';
 import { showToast } from '../shared/Toast';
+import NoteBotSource from './NoteBotSource';
 
 export interface TripPretripNote {
   id: number;
@@ -28,13 +29,14 @@ export interface TripPretripNote {
   managedBy: 'human' | 'ai';
   semanticKey: string | null;
   version: number;
+  botName?: string | null;
+  botWrittenAt?: string | null;
 }
 
 interface PretripSectionProps {
   tripId: string;
   items: TripPretripNote[];
   onChange: (next: TripPretripNote[]) => void;
-  onAiStateChange?: () => void;
 }
 
 const SCOPED_STYLES = `
@@ -231,6 +233,7 @@ function SortablePretripRow({
           )}
         </div>
         {note.content && <div className="tp-notes-pretrip-content">{note.content}</div>}
+        <NoteBotSource botName={note.botName} botWrittenAt={note.botWrittenAt} />
       </div>
       {/* v2.34.44 PR44 user feedback: 拔 edit pencil（row body 點擊已進編輯）+ trash ghost style */}
       <div className="tp-notes-pretrip-actions">
@@ -246,7 +249,6 @@ export default function PretripSection({
   tripId,
   items,
   onChange,
-  onAiStateChange,
 }: PretripSectionProps) {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
@@ -325,12 +327,11 @@ export default function PretripSection({
       if (editingId === noteId) setEditingId(null);
       if (result.excluded) {
         showToast('已從 AI 生成排除，可在「已排除項目」恢復', 'info', 4000);
-        onAiStateChange?.();
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : '刪除失敗');
     }
-  }, [tripId, items, onChange, editingId, onAiStateChange]);
+  }, [tripId, items, onChange, editingId]);
 
   const handleReturnToAi = useCallback(async (noteId: number) => {
     const note = items.find((item) => item.id === noteId);

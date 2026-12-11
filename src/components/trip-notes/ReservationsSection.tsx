@@ -16,6 +16,7 @@ import ConfirmModal from '../shared/ConfirmModal';
 import NoteDateTimeField from './NoteDateTimeField';
 import { TripSelect } from '../TripSelect';
 import { typedApi, unwrap } from '../../lib/api/typed';
+import NoteBotSource from './NoteBotSource';
 
 export interface TripReservation {
   id: number;
@@ -28,6 +29,8 @@ export interface TripReservation {
   phone: string;
   note: string;
   version: number;
+  botName?: string | null;
+  botWrittenAt?: string | null;
 }
 
 interface ReservationsSectionProps {
@@ -269,6 +272,7 @@ function SortableReservationRow({ reservation, isEditing, onEdit, onSaveField, o
           {reservation.phone && <span>{reservation.phone}</span>}
         </div>
         {reservation.note && <div className="tp-notes-reservation-note">{reservation.note}</div>}
+        <NoteBotSource botName={reservation.botName} botWrittenAt={reservation.botWrittenAt} />
       </div>
       {/* v2.34.44 PR44: 拔 edit pencil（row body 點擊已進編輯）+ trash ghost */}
       <div className="tp-notes-reservation-actions">

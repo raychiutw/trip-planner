@@ -267,14 +267,12 @@ describe('#21 筆記區塊標題列不巢狀互動元素', () => {
     );
   }
 
-  it('展開含 AI 鈕的區塊後，axe nested-interactive 無違規；標題是真的 <button>，AI 鈕是它的兄弟', async () => {
+  it('展開區塊後，axe nested-interactive 無違規；標題是真的 <button>', async () => {
     const { container } = renderNotes();
     const head = await screen.findByTestId('trip-notes-section-head-pretrip');
     fireEvent.click(head);
-    expect(screen.getByTestId('trip-notes-ai-btn-pretrip')).toBeTruthy();
     expect(head.tagName).toBe('BUTTON');
     expect(head.getAttribute('aria-expanded')).toBe('true');
-    expect(head.contains(screen.getByTestId('trip-notes-ai-btn-pretrip'))).toBe(false);
     expect(container.querySelectorAll('[role="button"] button, button button')).toHaveLength(0);
     const res = await axe.run(container, { runOnly: ['nested-interactive'] });
     expect(res.violations.map((v) => v.id)).toEqual([]);
