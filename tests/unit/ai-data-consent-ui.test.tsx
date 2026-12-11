@@ -120,8 +120,12 @@ describe('AiDataConsentSheet（就地同意 A）', () => {
     const writeText = vi.fn().mockRejectedValue(new Error('denied'));
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     render(<AiDataConsentSheet {...base} mode="owner-missing" />);
-    fireEvent.click(screen.getByRole('button', { name: '複製這句話' }));
-    expect((await screen.findByRole('status')).textContent).toContain('請長按');
+    const copyBtn = screen.getByRole('button', { name: '複製這句話' });
+    // sheet 開啟後在下一個 animation frame 才把焦點移到「複製這句話」；jsdom 的 focus() 會清掉 selection，
+    // 若在那之前就點擊，稍後落地的初始焦點會把剛選取的文字清掉（#1788）。先等開啟流程完成，跟真人操作的時序一致。
+    await waitFor(() => expect(document.activeElement).toBe(copyBtn));
+    fireEvent.click(copyBtn);
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('請長按'));
     expect(window.getSelection()?.toString()).toBe(NOTICE);
   });
   it('open=false 不渲染', () => {

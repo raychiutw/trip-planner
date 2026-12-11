@@ -28,6 +28,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 - 測試：新增 `tests/setup-auth-passthrough.ts`（全域把 `src/lib/auth` 換成穿透版，讓只驗畫面的測試維持 `fetch('/api/...')`；測認證本身的檔案以 `vi.unmock` 用真實作）。e2e 與 HIG 的主站建置另建 `dist-e2e`，以 `E2E_AUTH_PASSTHROUGH=1`（vite.config.ts 的 `authPassthrough` 外掛）換成穿透版；真 auth 的流程由 `playwright.newapi.config.js` 對本機假 api 驗證。
 - `web-api-contract.test.ts` 的 `KNOWN_GAPS` 清空（`POST /api/oauth/login` 的舊入口分支已刪）。`env-production.test.ts` 改為斷言旗標不再出現在 `.env.production` 與 `src/`。
 
+## [2.57.140] - 2026-12-11
+
+### For contributors
+- **修正不穩定測試「owner-missing：剪貼簿寫入失敗時選取文字並提示手動複製」（#1788）**：sheet 開啟後在下一個 animation frame 才把焦點移到「複製這句話」，而 jsdom 的 `focus()` 會清掉 selection；測試若在初始焦點落地前就點擊，剛選取的通知文字會被清掉。測試改為先等焦點落在按鈕上再點擊，並改等 `role="status"` 的文字內容（該元素一開始就存在，`findByRole` 會立刻回傳）。元件行為不變。
+
 ## [2.57.139] - 2026-11-14
 
 ### Fixed
