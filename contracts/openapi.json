@@ -2472,6 +2472,15 @@
           "updatedAt": {
             "type": "string"
           },
+          "botName": {
+            "type": "string",
+            "nullable": true,
+            "description": "最後寫入的 Bot 名稱（存取權杖或已連結的應用）；人工項目為 null。"
+          },
+          "botWrittenAt": {
+            "type": "string",
+            "nullable": true
+          },
           "airline": {
             "type": "string"
           },
@@ -2495,6 +2504,24 @@
           },
           "note": {
             "type": "string"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "human",
+              "ai"
+            ]
+          },
+          "managedBy": {
+            "type": "string",
+            "enum": [
+              "human",
+              "ai"
+            ]
+          },
+          "semanticKey": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -2504,6 +2531,8 @@
           "version",
           "createdAt",
           "updatedAt",
+          "botName",
+          "botWrittenAt",
           "airline",
           "flightNo",
           "cabinClass",
@@ -2511,7 +2540,10 @@
           "arriveAirport",
           "departAt",
           "arriveAt",
-          "note"
+          "note",
+          "origin",
+          "managedBy",
+          "semanticKey"
         ]
       },
       "Notes_Lodging": {
@@ -2535,6 +2567,15 @@
           },
           "updatedAt": {
             "type": "string"
+          },
+          "botName": {
+            "type": "string",
+            "nullable": true,
+            "description": "最後寫入的 Bot 名稱（存取權杖或已連結的應用）；人工項目為 null。"
+          },
+          "botWrittenAt": {
+            "type": "string",
+            "nullable": true
           },
           "name": {
             "type": "string",
@@ -2563,6 +2604,24 @@
           "note": {
             "type": "string",
             "nullable": true
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "human",
+              "ai"
+            ]
+          },
+          "managedBy": {
+            "type": "string",
+            "enum": [
+              "human",
+              "ai"
+            ]
+          },
+          "semanticKey": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -2572,13 +2631,18 @@
           "version",
           "createdAt",
           "updatedAt",
+          "botName",
+          "botWrittenAt",
           "name",
           "address",
           "checkInAt",
           "checkOutAt",
           "bookingNo",
           "phone",
-          "note"
+          "note",
+          "origin",
+          "managedBy",
+          "semanticKey"
         ]
       },
       "Notes_Reservation": {
@@ -2602,6 +2666,15 @@
           },
           "updatedAt": {
             "type": "string"
+          },
+          "botName": {
+            "type": "string",
+            "nullable": true,
+            "description": "最後寫入的 Bot 名稱（存取權杖或已連結的應用）；人工項目為 null。"
+          },
+          "botWrittenAt": {
+            "type": "string",
+            "nullable": true
           },
           "kind": {
             "type": "string",
@@ -2630,6 +2703,24 @@
           },
           "note": {
             "type": "string"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "human",
+              "ai"
+            ]
+          },
+          "managedBy": {
+            "type": "string",
+            "enum": [
+              "human",
+              "ai"
+            ]
+          },
+          "semanticKey": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
@@ -2639,13 +2730,18 @@
           "version",
           "createdAt",
           "updatedAt",
+          "botName",
+          "botWrittenAt",
           "kind",
           "title",
           "reservedAt",
           "partySize",
           "reservationNo",
           "phone",
-          "note"
+          "note",
+          "origin",
+          "managedBy",
+          "semanticKey"
         ]
       },
       "Notes_PretripNote": {
@@ -2669,6 +2765,15 @@
           },
           "updatedAt": {
             "type": "string"
+          },
+          "botName": {
+            "type": "string",
+            "nullable": true,
+            "description": "最後寫入的 Bot 名稱（存取權杖或已連結的應用）；人工項目為 null。"
+          },
+          "botWrittenAt": {
+            "type": "string",
+            "nullable": true
           },
           "section": {
             "type": "string"
@@ -2715,6 +2820,8 @@
           "version",
           "createdAt",
           "updatedAt",
+          "botName",
+          "botWrittenAt",
           "section",
           "title",
           "content",
@@ -2746,6 +2853,15 @@
           },
           "updatedAt": {
             "type": "string"
+          },
+          "botName": {
+            "type": "string",
+            "nullable": true,
+            "description": "最後寫入的 Bot 名稱（存取權杖或已連結的應用）；人工項目為 null。"
+          },
+          "botWrittenAt": {
+            "type": "string",
+            "nullable": true
           },
           "name": {
             "type": "string"
@@ -2801,6 +2917,8 @@
           "version",
           "createdAt",
           "updatedAt",
+          "botName",
+          "botWrittenAt",
           "name",
           "relationship",
           "phone",
@@ -6361,6 +6479,14 @@
             "type": "string"
           },
           "completedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "sourceBotName": {
+            "type": "string",
+            "nullable": true
+          },
+          "generatedAt": {
             "type": "string",
             "nullable": true
           }

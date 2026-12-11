@@ -16,6 +16,8 @@
  *
  * CRUD UI per section (PR5-8) 還沒 — section body 顯示 row count + 「加項」placeholder。
  *
+ * 內建 AI 退場（ADR-0015）：不再觸發筆記生成、不再查 AI 狀態；改由「請你的 Bot 處理」引導使用者的 Bot 寫入。
+ *
  * v2.57.x：遷入 TripStackLayout（owner 2026-07-21「桌機三欄 shell panel 化」）——
  *   桌機：OperationShell bare panel 塞右欄，中欄行程詳情保留。
  *   手機：OperationShell 整頁（bottomNav prop 保留既有 GlobalBottomNav）。
@@ -36,13 +38,12 @@ import NoteAiExclusionsDialog, {
   type NoteAiDocType,
 } from '../components/trip-notes/NoteAiExclusionsDialog';
 import { typedApi, unwrap } from '../lib/api/typed';
-import { showToast } from '../components/shared/Toast';
+import AskBotPanel from '../components/bot/AskBotPanel';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useNavigateBack } from '../hooks/useNavigateBack';
 import { routes } from '../lib/routes';
 import { TripContext } from '../contexts/TripContext';
-import { isActiveAiJob, useNoteAiObserver, type NoteAiJob } from '../hooks/useNoteAiObserver';
 
 interface TripFlight { id: number; sortOrder: number; airline: string; flightNo: string; cabinClass: string; departAirport: string; arriveAirport: string; departAt: string; arriveAt: string; note: string; version: number; }
 interface TripLodging { id: number; sortOrder: number; name: string; address: string; checkInAt: string; checkOutAt: string; bookingNo: string; phone: string; note: string; version: number; }
@@ -65,57 +66,18 @@ interface SectionMeta {
   title: string;
   icon: string;
   iconAccent?: boolean;
-  hasAI: boolean;
+  botFillable: boolean;
   countLabel: (n: number) => string;
 }
 
 const PRETRIP_AI_TYPES: NoteAiDocType[] = ['tips', 'lodging-tips'];
 const EMERGENCY_AI_TYPES: NoteAiDocType[] = ['emergency'];
-const AI_LABELS: Record<NoteAiDocType, string> = {
-  'lodging-tips': '住宿在地建議',
-  tips: '一般行前須知',
-  emergency: '緊急聯絡',
-};
-
-function AiJobStatus({ job }: { job: NoteAiJob }) {
-  if (job.status === 'idle') return null;
-  const label = AI_LABELS[job.docType];
-  let message: string;
-  if (isActiveAiJob(job)) {
-    const started = job.startedAt ?? job.createdAt;
-    const parsed = started ? Date.parse(`${started.replace(' ', 'T')}Z`) : Number.NaN;
-    const minutes = Number.isFinite(parsed)
-      ? Math.max(0, Math.floor((Date.now() - parsed) / 60_000))
-      : 0;
-    // 「通常 3–7 分鐘」對不上實測：completed 的 job 有 12 / 26 / 101 分鐘的。
-    // 給區間 + 誠實講明大行程會更久，避免使用者以為卡住了就重按（重按會建新一代）。
-    message = `${label}生成中 · 已等待 ${minutes} 分鐘，通常 2–15 分鐘，行程較大時可能更久`;
-  } else if (job.status === 'completed') {
-    message = `${label}完成：新增 ${job.insertedCount}、替換 ${job.replacedCount}、保留人工 ${job.preservedManualCount}、排除 ${job.duplicateExcludedCount}、略過 ${job.suppressedCount}`;
-  } else if (job.status === 'timedOut') {
-    message = `${label}已逾時，原有內容未變更；可按重新生成重試`;
-  } else {
-    message = `${label}生成失敗：${job.errorMessage ?? '原有內容未變更'}；可按重新生成重試`;
-  }
-  return (
-    <div
-      className={`tp-notes-ai-status is-${job.status}`}
-      role="status"
-      aria-live="polite"
-      aria-atomic="true"
-      data-testid={`trip-notes-ai-status-${job.docType}`}
-    >
-      {message}
-    </div>
-  );
-}
-
 const SECTIONS: SectionMeta[] = [
-  { key: 'flights', title: '航班', icon: 'plane', iconAccent: true, hasAI: false, countLabel: (n) => `${n} 個航段 · 純手動` },
-  { key: 'lodgings', title: '住宿', icon: 'home', hasAI: false, countLabel: (n) => `${n} 間` },
-  { key: 'reservations', title: '預訂', icon: 'check-square', hasAI: false, countLabel: (n) => `${n} 筆` },
-  { key: 'pretrip', title: '行前須知', icon: 'info', hasAI: true, countLabel: (n) => `${n} 項` },
-  { key: 'emergency', title: '緊急聯絡', icon: 'phone', hasAI: true, countLabel: (n) => `${n} 個聯絡人` },
+  { key: 'flights', title: '航班', icon: 'plane', iconAccent: true, botFillable: false, countLabel: (n) => `${n} 個航段 · 純手動` },
+  { key: 'lodgings', title: '住宿', icon: 'home', botFillable: false, countLabel: (n) => `${n} 間` },
+  { key: 'reservations', title: '預訂', icon: 'check-square', botFillable: false, countLabel: (n) => `${n} 筆` },
+  { key: 'pretrip', title: '行前須知', icon: 'info', botFillable: true, countLabel: (n) => `${n} 項` },
+  { key: 'emergency', title: '緊急聯絡', icon: 'phone', botFillable: true, countLabel: (n) => `${n} 個聯絡人` },
 ];
 
 const SCOPED_STYLES = `
@@ -237,45 +199,8 @@ const SCOPED_STYLES = `
 
 .tp-notes-section-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
 
-.tp-notes-ai-btn {
-  position: relative; z-index: 1; /* 疊在標題按鈕的 ::after 之上，仍可單獨點擊 */
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 6px 12px;
-  border-radius: var(--radius-md);
-  background: var(--color-accent-subtle);
-  color: var(--color-accent-deep);
-  font-size: var(--font-size-footnote); font-weight: 600;
-  min-height: var(--spacing-tap-min);
-  border: none;
-  cursor: pointer;
-  transition: background 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-.tp-notes-ai-btn:hover { background: var(--color-accent-bg); }
-.tp-notes-ai-btn[disabled] { opacity: 0.55; cursor: not-allowed; }
-
 .tp-notes-ai-tools {
   display: grid; gap: 8px; padding: 12px 16px 4px;
-}
-.tp-notes-ai-status {
-  padding: 10px 12px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-background);
-  color: var(--color-muted);
-  font-size: var(--font-size-footnote);
-  line-height: 1.45;
-}
-.tp-notes-ai-status.is-pending,
-.tp-notes-ai-status.is-processing {
-  border-color: var(--color-accent-bg);
-  background: var(--color-accent-subtle);
-  color: var(--color-accent-deep);
-}
-.tp-notes-ai-status.is-failed,
-.tp-notes-ai-status.is-timedOut {
-  border-color: var(--color-priority-high-dot);
-  background: var(--color-priority-high-bg);
-  color: var(--color-foreground); /* 文字中性；紅色訊號由 border 承擔（#1423） */
 }
 .tp-notes-exclusions-btn {
   justify-self: start;
@@ -286,9 +211,6 @@ const SCOPED_STYLES = `
   font: inherit; font-size: var(--font-size-footnote); font-weight: 650;
   cursor: pointer;
 }
-.tp-notes-exclusions-btn.is-empty { color: var(--color-muted); font-weight: 500; }
-/* 錯誤框（priority-high-bg 紅調淡底）內的重試鈕：品牌棕疊在紅調底只有 4.45，改用前景色＋底線（#1572） */
-.tp-notes-ai-status.is-failed .tp-notes-exclusions-btn { color: var(--color-foreground); text-decoration: underline; }
 .tp-notes-exclusions-btn:hover { text-decoration: underline; }
 .tp-notes-exclusions-btn:focus-visible {
   outline: 2px solid var(--color-focus-ring); outline-offset: 2px;
@@ -393,10 +315,6 @@ export default function TripNotesPage() {
   }, [loadData]);
 
   const [exclusionsDialog, setExclusionsDialog] = useState<'pretrip' | 'emergency' | null>(null);
-  const refreshCompletedNotes = useCallback(() => { void loadData(false); }, [loadData]);
-  const { jobs: aiJobs, readStatus: aiReadStatus, posting, load: loadAiState, trigger: handleAiTrigger } =
-    useNoteAiObserver(tripId, refreshCompletedNotes);
-  const aiUnavailable = aiReadStatus !== 'fresh';
 
   const counts = useMemo(() => {
     if (!data) return { flights: 0, lodgings: 0, reservations: 0, pretrip: 0, emergency: 0, total: 0 };
@@ -424,14 +342,6 @@ export default function TripNotesPage() {
       <style>{SCOPED_STYLES}</style>
 
       <div className="tp-notes-page-body">
-        {aiReadStatus === 'error' && (
-          <div className="tp-notes-ai-status is-failed" role="status" data-testid="trip-notes-ai-read-error">
-            AI 狀態未知，筆記仍可使用。確認狀態前暫停 AI 生成。
-            <button type="button" className="tp-notes-exclusions-btn" onClick={() => void loadAiState()}>
-              重試讀取 AI 狀態
-            </button>
-          </div>
-        )}
         {loading && (
           <>
             <div className="tp-notes-skel" data-testid="trip-notes-skeleton" />
@@ -459,7 +369,7 @@ export default function TripNotesPage() {
             <div className="tp-notes-empty-hero-title">建立行程筆記</div>
             <div className="tp-notes-empty-hero-sub">
               航班、住宿、預訂、行前須知、緊急聯絡 — 跨工具的雜訊集中在這一頁。
-              AI 可代寫 行前須知 / 緊急聯絡。
+              行前須知 / 緊急聯絡可請你的 Bot 代寫。
             </div>
             <div className="tp-notes-empty-hero-progress" aria-label="完成 0 / 5">
               {[0, 1, 2, 3, 4].map((i) => (
@@ -469,12 +379,20 @@ export default function TripNotesPage() {
           </div>
         )}
 
+        {!loading && !error && data && (
+          <AskBotPanel
+            command={tripName ? `幫我整理『${tripName}』的行前筆記` : '幫我整理這個行程的行前筆記'}
+            hint="把這句話貼給你的 Bot，它會讀取行程，把行前須知、緊急聯絡等筆記寫回這裡；你手動維護的項目不會被覆蓋。"
+            testId="trip-notes-ask-bot"
+          />
+        )}
+
         {!loading && !error && data && SECTIONS.map((sec) => {
           const n = counts[sec.key as keyof typeof counts] as number;
           const isOpen = openSet.has(sec.key);
           const isSuggested = counts.total === 0 && sec.key === 'flights';
           const metaText = n === 0
-            ? (sec.hasAI ? '空 · AI 可代寫' : (isSuggested ? '建議先填 · 純手動' : '尚未填寫'))
+            ? (sec.botFillable ? '空 · 可請 Bot 代寫' : (isSuggested ? '建議先填 · 純手動' : '尚未填寫'))
             : sec.countLabel(n);
           return (
             <div
@@ -503,61 +421,6 @@ export default function TripNotesPage() {
                   </span>
                 </button>
                 <div className="tp-notes-section-actions">
-                  {/* v2.34.43 prod audit: AI button 只在 section 展開後才 render，
-                     避免 user 想點 chevron 展開 section 時誤觸發 AI 生成 long-running job。 */}
-                  {isOpen && sec.hasAI && sec.key === 'pretrip' && (
-                    <>
-                      <button
-                        type="button"
-                        className="tp-notes-ai-btn"
-                        aria-label={isActiveAiJob(aiJobs.tips) ? 'AI 生成中…' : 'AI 生成一般行前須知'}
-                        data-testid="trip-notes-ai-btn-pretrip"
-                        onClick={() => { void handleAiTrigger('tips'); }}
-                        disabled={aiUnavailable || posting.includes('tips') || isActiveAiJob(aiJobs.tips)}
-                        title={isActiveAiJob(aiJobs.tips) ? '一般行前須知正在生成' : 'AI 生成一般行前須知（貨幣 / 通訊 / 簽證等）'}
-                      >
-                        <Icon name="sparkle" />
-                        {isActiveAiJob(aiJobs.tips) ? '生成中…' : '一般'}
-                      </button>
-                      <button
-                        type="button"
-                        className="tp-notes-ai-btn"
-                        aria-label={isActiveAiJob(aiJobs['lodging-tips']) ? 'AI 生成中…' : 'AI 生成住宿在地建議'}
-                        data-testid="trip-notes-ai-btn-pretrip-lodging"
-                        onClick={() => {
-                          // PR24 guard: lodging-tips 依賴 trip 飯店資料，0 lodging 時不應觸發
-                          if (counts.lodgings === 0) {
-                            showToast('請先在住宿 section 填寫至少 1 間飯店才能 AI 生成在地建議', 'info', 4000);
-                            return;
-                          }
-                          void handleAiTrigger('lodging-tips');
-                        }}
-                        disabled={aiUnavailable || posting.includes('lodging-tips') || isActiveAiJob(aiJobs['lodging-tips']) || counts.lodgings === 0}
-                        title={
-                          isActiveAiJob(aiJobs['lodging-tips']) ? '住宿在地建議正在生成' :
-                          counts.lodgings === 0 ? '需要先填寫住宿才能 AI 生成在地建議' :
-                          'AI 生成住宿在地建議（基於行程飯店）'
-                        }
-                      >
-                        <Icon name="sparkle" />
-                        {isActiveAiJob(aiJobs['lodging-tips']) ? '生成中…' : '住宿'}
-                      </button>
-                    </>
-                  )}
-                  {isOpen && sec.hasAI && sec.key === 'emergency' && (
-                    <button
-                      type="button"
-                      className="tp-notes-ai-btn"
-                      aria-label={isActiveAiJob(aiJobs.emergency) ? 'AI 生成中…' : 'AI 生成緊急聯絡'}
-                      data-testid="trip-notes-ai-btn-emergency"
-                      onClick={() => { void handleAiTrigger('emergency'); }}
-                      disabled={aiUnavailable || posting.includes('emergency') || isActiveAiJob(aiJobs.emergency)}
-                      title={isActiveAiJob(aiJobs.emergency) ? '緊急聯絡正在生成' : 'AI 生成緊急聯絡（駐外館處 / 警察 / 救護）'}
-                    >
-                      <Icon name="sparkle" />
-                      {isActiveAiJob(aiJobs.emergency) ? '生成中…' : 'AI'}
-                    </button>
-                  )}
                   <span className="tp-notes-section-chevron" aria-hidden="true">
                     <Icon name="chevron-down" />
                   </span>
@@ -606,23 +469,19 @@ export default function TripNotesPage() {
                   data-testid={`trip-notes-section-body-${sec.key}`}
                 >
                   <div className="tp-notes-ai-tools">
-                    <AiJobStatus job={aiJobs.tips} />
-                    <AiJobStatus job={aiJobs['lodging-tips']} />
                     <button
                       type="button"
-                      className={`tp-notes-exclusions-btn${aiJobs.tips.exclusionCount + aiJobs['lodging-tips'].exclusionCount === 0 ? ' is-empty' : ''}`}
+                      className="tp-notes-exclusions-btn"
                       data-testid="trip-notes-exclusions-pretrip"
                       onClick={() => setExclusionsDialog('pretrip')}
                     >
-                      {aiReadStatus !== 'fresh' ? '已排除項目（待確認）' :
-                        `已排除 ${aiJobs.tips.exclusionCount + aiJobs['lodging-tips'].exclusionCount} 項`}
+                      已排除項目
                     </button>
                   </div>
                   <PretripSection
                     tripId={tripId}
                     items={data.pretripNotes}
                     onChange={(next) => setData({ ...data, pretripNotes: next })}
-                    onAiStateChange={() => void loadAiState()}
                   />
                 </div>
               ) : sec.key === 'emergency' && tripId ? (
@@ -632,22 +491,19 @@ export default function TripNotesPage() {
                   data-testid={`trip-notes-section-body-${sec.key}`}
                 >
                   <div className="tp-notes-ai-tools">
-                    <AiJobStatus job={aiJobs.emergency} />
                     <button
                       type="button"
-                      className={`tp-notes-exclusions-btn${aiJobs.emergency.exclusionCount === 0 ? ' is-empty' : ''}`}
+                      className="tp-notes-exclusions-btn"
                       data-testid="trip-notes-exclusions-emergency"
                       onClick={() => setExclusionsDialog('emergency')}
                     >
-                      {aiReadStatus !== 'fresh' ? '已排除項目（待確認）' :
-                        `已排除 ${aiJobs.emergency.exclusionCount} 項`}
+                      已排除項目
                     </button>
                   </div>
                   <EmergencySection
                     tripId={tripId}
                     items={data.emergencyContacts}
                     onChange={(next) => setData({ ...data, emergencyContacts: next })}
-                    onAiStateChange={() => void loadAiState()}
                   />
                 </div>
               ) : null}
@@ -662,7 +518,7 @@ export default function TripNotesPage() {
           docTypes={exclusionsDialog === 'pretrip' ? PRETRIP_AI_TYPES : EMERGENCY_AI_TYPES}
           title={exclusionsDialog === 'pretrip' ? '已排除的行前須知' : '已排除的緊急聯絡'}
           onClose={() => setExclusionsDialog(null)}
-          onRestored={() => void loadAiState()}
+          onRestored={() => void loadData(false)}
         />
       )}
     </>

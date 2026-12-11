@@ -11152,6 +11152,9 @@ export interface components {
             version: number;
             createdAt: string;
             updatedAt: string;
+            /** @description 最後寫入的 Bot 名稱（存取權杖或已連結的應用）；人工項目為 null。 */
+            botName: string | null;
+            botWrittenAt: string | null;
             airline: string;
             flightNo: string;
             cabinClass: string;
@@ -11160,6 +11163,11 @@ export interface components {
             departAt: string;
             arriveAt: string;
             note: string;
+            /** @enum {string} */
+            origin: "human" | "ai";
+            /** @enum {string} */
+            managedBy: "human" | "ai";
+            semanticKey: string | null;
         };
         Notes_Lodging: {
             id: number;
@@ -11169,6 +11177,9 @@ export interface components {
             version: number;
             createdAt: string;
             updatedAt: string;
+            /** @description 最後寫入的 Bot 名稱（存取權杖或已連結的應用）；人工項目為 null。 */
+            botName: string | null;
+            botWrittenAt: string | null;
             name: string | null;
             address: string | null;
             checkInAt: string | null;
@@ -11176,6 +11187,11 @@ export interface components {
             bookingNo: string | null;
             phone: string | null;
             note: string | null;
+            /** @enum {string} */
+            origin: "human" | "ai";
+            /** @enum {string} */
+            managedBy: "human" | "ai";
+            semanticKey: string | null;
         };
         Notes_Reservation: {
             id: number;
@@ -11185,6 +11201,9 @@ export interface components {
             version: number;
             createdAt: string;
             updatedAt: string;
+            /** @description 最後寫入的 Bot 名稱（存取權杖或已連結的應用）；人工項目為 null。 */
+            botName: string | null;
+            botWrittenAt: string | null;
             /** @enum {string} */
             kind: "restaurant" | "experience" | "ticket" | "transport" | "other";
             title: string;
@@ -11193,6 +11212,11 @@ export interface components {
             reservationNo: string;
             phone: string;
             note: string;
+            /** @enum {string} */
+            origin: "human" | "ai";
+            /** @enum {string} */
+            managedBy: "human" | "ai";
+            semanticKey: string | null;
         };
         Notes_PretripNote: {
             id: number;
@@ -11202,6 +11226,9 @@ export interface components {
             version: number;
             createdAt: string;
             updatedAt: string;
+            /** @description 最後寫入的 Bot 名稱（存取權杖或已連結的應用）；人工項目為 null。 */
+            botName: string | null;
+            botWrittenAt: string | null;
             section: string;
             title: string;
             /** @description markdown 文字，非 JSON。 */
@@ -11224,6 +11251,9 @@ export interface components {
             version: number;
             createdAt: string;
             updatedAt: string;
+            /** @description 最後寫入的 Bot 名稱（存取權杖或已連結的應用）；人工項目為 null。 */
+            botName: string | null;
+            botWrittenAt: string | null;
             name: string;
             relationship: string;
             phone: string;
@@ -12184,6 +12214,8 @@ export interface components {
             errorMessage?: string | null;
             createdAt: string;
             completedAt: string | null;
+            sourceBotName?: string | null;
+            generatedAt?: string | null;
         } | null;
         Trips_AiAuthorizationStatus: {
             /** @description 行程擁有者是否已授權 Tripline AI（tp-request） */

@@ -45,3 +45,5 @@
 **局部同步（例外，#1784）**：取自 trip-planner-api 分支 `ticket/121-oauth-request-gone`（2ce6eb0）的匯出，只替換四處的 `responses`：`paths['/api/oauth/authorize/requests/{id}'].get`、`.../approve`、`.../deny`、`.../intent` 的 post（授權請求不存在、已過期、已使用改回 410 `OAUTH_REQUEST_GONE`，trip-planner-api#121；GET 不再有 400）。引用的 `ApiError` 原本就一致。理由與上一段相同，`--against` 的已知差異也一樣；api 那張票合併進 `feat/third-party-mcp` 後內容不變。
 
 **局部同步（例外，trip-planner-api#127）**：`components.schemas.Signup_ShareListItem` 取自 trip-planner-api 分支 `ai-retire/127-visible-sections`（1196e3e）的匯出，只替換這一個 schema（`visibleSections` 由 JSON 字串改為區塊 enum 陣列）。web 的 `ShareLinkRow.visibleSections` 型別仍維持 `string | string[]`，部署中的舊版 api 回字串也能正常顯示。理由與上面相同，`--against` 的已知差異也一樣。
+
+**局部同步（例外，#1792）**：取自 trip-planner-api 分支 `feat/retire-builtin-ai`（aaa9d38）的匯出，只替換六個 schema：`Trips_HealthReport`（新增選填 `sourceBotName`、`generatedAt`）與 `Notes_Flight`、`Notes_Lodging`、`Notes_Reservation`、`Notes_PretripNote`、`Notes_EmergencyContact`（新增必填 `botName`、`botWrittenAt`；航班、住宿、預訂另新增 `origin`、`managedBy`、`semanticKey`）。健檢頁與筆記頁要顯示來源 Bot，同一份匯出的其他差異不跟著帶進來；理由與上一段相同，`--against` 的已知差異也一樣。

@@ -33,14 +33,14 @@ describe('TripCardMenu AI 健檢 entry', () => {
     return { onCollab, onEdit, onHealthCheck, onDelete };
   }
 
-  it('open menu → 顯示「AI 健檢」項目，介於共編設定 / 刪除行程 之間', () => {
+  it('open menu → 顯示「行程健檢」項目，介於共編設定 / 刪除行程 之間', () => {
     setup();
     fireEvent.click(screen.getByTestId('trip-card-menu-trigger-T1'));
     const item = screen.getByTestId('trip-card-menu-health-T1');
-    expect(item.textContent).toContain('AI 健檢');
+    expect(item.textContent).toContain('行程健檢');
   });
 
-  it('click 「AI 健檢」 → onHealthCheck 收到 tripId 並關閉 menu', () => {
+  it('click 「行程健檢」 → onHealthCheck 收到 tripId 並關閉 menu', () => {
     const { onHealthCheck } = setup();
     fireEvent.click(screen.getByTestId('trip-card-menu-trigger-T1'));
     fireEvent.click(screen.getByTestId('trip-card-menu-health-T1'));

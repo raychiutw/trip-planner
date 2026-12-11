@@ -1,13 +1,7 @@
 /**
- * TripHealthCheckPage — 4 state 渲染 + polling + 觸發 + entry actions
+ * TripHealthCheckPage — 報告渲染 + 請你的 Bot 處理 + entry actions
  *
- * 對齊 mockup `/tmp/TripAIHealth-variants.html` Variant C sign-off + DESIGN.md
- * tp-ai-health-* spec：
- *  - empty → 「開始健檢」CTA
- *  - pending → loading view + polling
- *  - completed → severity-grouped findings + 「重新生成」
- *  - failed → error view + 「重新生成」
- *  - re-generating（pending + 舊 findings） → 舊 results dim + 「再重新生成」 disabled
+ * 內建 AI 退場（ADR-0015）：頁面只顯示既有報告，改由「請你的 Bot 處理」引導使用者的 Bot 寫入。
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, fireEvent, cleanup } from '@testing-library/react';
@@ -94,7 +88,7 @@ afterEach(() => {
 });
 
 describe('TripHealthCheckPage', () => {
-  it('empty state — 沒做過健檢顯示 CTA 「開始健檢」', async () => {
+  it('empty state — 沒有報告時提示請 Bot 處理，不送健檢請求也不查 AI 授權', async () => {
     mockSequence([makeResponse({ report: null })]);
     renderPage();
 
@@ -102,11 +96,63 @@ describe('TripHealthCheckPage', () => {
       expect(screen.getByTestId('ai-health-empty')).toBeTruthy();
     });
     expect(screen.getByText('尚未健檢過此行程')).toBeTruthy();
-    const cta = screen.getByTestId('ai-health-start-btn');
-    expect(cta.textContent).toContain('開始健檢');
+    expect(screen.queryByTestId('ai-health-start-btn')).toBeNull();
+    const paths = apiFetchRawMock.mock.calls.map((c) => c[0]);
+    expect(paths.some((p) => p.includes('ai-authorization'))).toBe(false);
+    expect(apiFetchRawMock.mock.calls.some((c) => (c[1] as RequestInit | undefined)?.method === 'POST')).toBe(false);
   });
 
-  it('completed state — render severity groups + counts + 重新生成', async () => {
+  it('「請你的 Bot 處理」顯示含行程名稱的可複製指令與 Bot 頁連結', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    mockSequence([makeResponse({ report: null })]);
+    renderPage();
+
+    const ask = await screen.findByRole('button', { name: '請你的 Bot 處理' });
+    await waitFor(() => expect(screen.getByTestId('ai-health-title').textContent).toBe('2026 沖繩七日遊'));
+    fireEvent.click(ask);
+    expect(screen.getByTestId('ask-bot-command').textContent).toBe('幫我健檢『2026 沖繩七日遊』');
+    fireEvent.click(screen.getByRole('button', { name: '複製指令' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('幫我健檢『2026 沖繩七日遊』'));
+    expect(await screen.findByRole('button', { name: '已複製指令' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: '還沒接 Bot？' }).getAttribute('href')).toBe('/bot');
+  });
+
+  it('Bot 寫入的報告顯示來源 Bot 與日期', async () => {
+    mockSequence([
+      makeResponse({
+        report: {
+          tripId: 'T1', userId: 'u1', status: 'completed', requestId: null,
+          findings: [{ severity: 'high', title: 'Day 3 行程過密', description: 'd' }],
+          createdAt: '2026-12-10 04:00:00', completedAt: '2026-12-10 04:00:00',
+          sourceBotName: 'MuseBot', generatedAt: '2026-12-10 04:00:00',
+        },
+      }),
+    ]);
+    renderPage();
+
+    await waitFor(() => expect(screen.getByTestId('ai-health-results')).toBeTruthy());
+    expect(screen.getByTestId('ai-health-source').textContent).toBe('由 MuseBot 產生於 2026/12/10');
+  });
+
+  it('沒有來源 Bot 的舊報告只顯示產生日期', async () => {
+    mockSequence([
+      makeResponse({
+        report: {
+          tripId: 'T1', userId: 'u1', status: 'completed', requestId: 99,
+          findings: [{ severity: 'low', title: '可加水族館', description: 'd' }],
+          createdAt: '2026-12-10 04:00:00', completedAt: '2026-12-10 04:00:00',
+          sourceBotName: null, generatedAt: null,
+        },
+      }),
+    ]);
+    renderPage();
+
+    await waitFor(() => expect(screen.getByTestId('ai-health-results')).toBeTruthy());
+    expect(screen.getByTestId('ai-health-source').textContent).toBe('產生於 2026/12/10');
+  });
+
+  it('completed state — render severity groups + counts，沒有重新生成按鈕', async () => {
     mockSequence([
       makeResponse({
         report: {
@@ -134,8 +180,43 @@ describe('TripHealthCheckPage', () => {
     expect(screen.getByTestId('ai-health-group-medium')).toBeTruthy();
     expect(screen.getByTestId('ai-health-group-low')).toBeTruthy();
     expect(screen.getByText('Day 3 行程過密')).toBeTruthy();
-    const regen = screen.getByTestId('ai-health-start-btn');
-    expect(regen.textContent).toContain('重新生成');
+    expect(screen.queryByTestId('ai-health-start-btn')).toBeNull();
+  });
+
+  it('沒有問題的報告顯示「看起來沒有問題」', async () => {
+    mockSequence([
+      makeResponse({
+        report: {
+          tripId: 'T1', userId: 'u1', status: 'completed', requestId: null, findings: [],
+          createdAt: '2026-12-10 04:00:00', completedAt: '2026-12-10 04:00:00',
+          sourceBotName: 'MuseBot', generatedAt: '2026-12-10 04:00:00',
+        },
+      }),
+    ]);
+    renderPage();
+
+    await waitFor(() => expect(screen.getByTestId('ai-health-noissues')).toBeTruthy());
+    expect(screen.getByText('看起來沒有問題')).toBeTruthy();
+  });
+
+  it('讀取失敗顯示重試，重試成功後顯示報告', async () => {
+    mockSequence([
+      makeResponse({}, false, 500),
+      makeResponse({
+        report: {
+          tripId: 'T1', userId: 'u1', status: 'completed', requestId: null,
+          findings: [{ severity: 'high', title: '恢復後的建議', description: 'd' }],
+          createdAt: '2026-12-10 04:00:00', completedAt: '2026-12-10 04:00:00',
+        },
+      }),
+    ]);
+    renderPage();
+
+    await waitFor(() => expect(screen.getByTestId('ai-health-read-error')).toBeTruthy());
+    expect(screen.queryByTestId('ai-health-empty')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '重試讀取健檢報告' }));
+    expect(await screen.findByText('恢復後的建議')).toBeTruthy();
+    expect(screen.queryByTestId('ai-health-read-error')).toBeNull();
   });
 
   it('Phase 2: dimension chip + suggestion 顯示', async () => {
@@ -239,125 +320,5 @@ describe('TripHealthCheckPage', () => {
     const dayBtn = screen.getByText('前往 Day 3');
     fireEvent.click(dayBtn);
     expect(navigateMock).toHaveBeenCalledWith('/trip/T1?day=3');
-  });
-
-  it('failed state — 顯示錯誤訊息 + 「重新生成」可重試', async () => {
-    mockSequence([
-      makeResponse({
-        report: {
-          tripId: 'T1',
-          userId: 'ray@x.com',
-          status: 'failed',
-          requestId: 99,
-          findings: [],
-          errorMessage: 'AI 服務暫時無法回應',
-          createdAt: new Date().toISOString(),
-        },
-      }),
-    ]);
-
-    renderPage();
-
-    await waitFor(() => {
-      expect(screen.getByTestId('ai-health-failed')).toBeTruthy();
-    });
-    expect(screen.getByText('AI 服務暫時無法回應')).toBeTruthy();
-  });
-
-  it('pending state（無舊結果）— loading view 顯示', async () => {
-    mockSequence([
-      makeResponse({
-        report: {
-          tripId: 'T1',
-          userId: 'ray@x.com',
-          status: 'pending',
-          requestId: 100,
-          findings: [],
-          createdAt: new Date().toISOString(),
-        },
-      }),
-    ]);
-
-    renderPage();
-
-    await waitFor(() => {
-      expect(screen.getByTestId('ai-health-loading')).toBeTruthy();
-    });
-    const btn = screen.getByTestId('ai-health-start-btn') as HTMLButtonElement;
-    expect(btn.disabled).toBe(true);
-    expect(btn.textContent).toContain('健檢進行中');
-  });
-
-  it('re-generating state — pending + 舊 findings → 顯示「再重新生成」 disabled', async () => {
-    mockSequence([
-      makeResponse({
-        report: {
-          tripId: 'T1',
-          userId: 'ray@x.com',
-          status: 'pending',
-          requestId: 200,
-          findings: [
-            { severity: 'high', title: '舊結果 A', description: '保留' },
-          ],
-          createdAt: new Date().toISOString(),
-        },
-      }),
-    ]);
-
-    renderPage();
-
-    await waitFor(() => {
-      expect(screen.getByTestId('ai-health-regenerating')).toBeTruthy();
-    });
-    // 舊結果仍可看 (dim)
-    expect(screen.getByText('舊結果 A')).toBeTruthy();
-    const btn = screen.getByTestId('ai-health-start-btn') as HTMLButtonElement;
-    expect(btn.disabled).toBe(true);
-    expect(btn.textContent).toContain('再重新生成');
-  });
-
-  it('「開始健檢」按下後送 POST /trips/:id/health-check', async () => {
-    apiFetchRawMock.mockReset();
-    apiFetchRawMock.mockImplementation(async (path: string, init?: RequestInit) => {
-      // v2.31.58: empty-trip guard 需要 days?all=1 fetch；mock 3 stops 讓 button enabled。
-      if (path.includes('/days?all=1')) {
-        return makeResponse([{ dayNum: 1, timeline: [{ id: 1 }, { id: 2 }, { id: 3 }] }]);
-      }
-      if (path.startsWith('/trips/T1') && !path.includes('/health-check')) {
-        return makeResponse({ id: 'T1', title: '2026 沖繩七日遊' });
-      }
-      if (init?.method === 'POST') {
-        return makeResponse({
-          report: {
-            tripId: 'T1',
-            userId: 'ray@x.com',
-            status: 'pending',
-            requestId: 300,
-            findings: [],
-            createdAt: new Date().toISOString(),
-          },
-        }, true, 202);
-      }
-      return makeResponse({ report: null });
-    });
-
-    renderPage();
-
-    await waitFor(() => {
-      expect(screen.getByTestId('ai-health-empty')).toBeTruthy();
-    });
-    const cta = screen.getByTestId('ai-health-start-btn');
-    fireEvent.click(cta);
-
-    await waitFor(() => {
-      const postCalls = apiFetchRawMock.mock.calls.filter(
-        (c) => (c[1] as RequestInit | undefined)?.method === 'POST',
-      );
-      expect(postCalls.length).toBeGreaterThan(0);
-    });
-    const postCalls = apiFetchRawMock.mock.calls.filter(
-      (c) => (c[1] as RequestInit | undefined)?.method === 'POST',
-    );
-    expect(postCalls[0][0]).toBe('/trips/T1/health-check');
   });
 });

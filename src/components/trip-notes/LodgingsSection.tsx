@@ -16,6 +16,7 @@ import AlertPanel from '../shared/AlertPanel';
 import ConfirmModal from '../shared/ConfirmModal';
 import NoteDateTimeField from './NoteDateTimeField';
 import { typedApi, unwrap } from '../../lib/api/typed';
+import NoteBotSource from './NoteBotSource';
 
 export interface TripLodging {
   id: number;
@@ -28,6 +29,8 @@ export interface TripLodging {
   phone: string;
   note: string;
   version: number;
+  botName?: string | null;
+  botWrittenAt?: string | null;
 }
 
 interface LodgingsSectionProps {
@@ -254,6 +257,7 @@ function SortableLodgingRow({ lodging, isEditing, onEdit, onSaveField, onDelete,
         </div>
         {lodging.address && <div className="tp-notes-lodging-note">{lodging.address}</div>}
         {lodging.note && <div className="tp-notes-lodging-note">{lodging.note}</div>}
+        <NoteBotSource botName={lodging.botName} botWrittenAt={lodging.botWrittenAt} />
       </div>
       <div className="tp-notes-lodging-actions">
         <button

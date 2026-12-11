@@ -8,7 +8,7 @@
  *   - empty state (counts=0) → tp-notes-empty-hero + 「建立行程筆記」title + 5 dot
  *   - hasData state → 5 sections render + meta count correct
  *   - 航班 section iconAccent + suggested border when total=0
- *   - AI button 只出現在 pretrip / emergency 兩 section
+ *   - 不再有 AI 生成按鈕；Bot 寫入的項目標示來源 Bot 與日期
  *   - chevron toggle aria-expanded
  *   - mobile default: 只 航班 is-open；desktop ≥768px: 5 全 is-open
  */
@@ -128,102 +128,47 @@ describe('TripNotesPage — shell', () => {
     expect(flights.textContent).toContain('建議先填');
   });
 
-  it('AI button 只在 pretrip / emergency 兩 section (v2.34.43: 需展開後才 render)', async () => {
+  it('不再查 AI 狀態，也沒有 AI 生成按鈕', async () => {
     apiFetchMock.mockResolvedValue({
       flights: [], lodgings: [], reservations: [], pretripNotes: [], emergencyContacts: [],
     });
     renderPage();
-    // v2.34.43 fix: AI button 只在展開後才 render，先 click section head 展開
     await waitFor(() => expect(screen.getByTestId('trip-notes-section-head-pretrip')).toBeInTheDocument());
     fireEvent.click(screen.getByTestId('trip-notes-section-head-pretrip'));
     fireEvent.click(screen.getByTestId('trip-notes-section-head-emergency'));
-    await waitFor(() => expect(screen.getByTestId('trip-notes-ai-btn-pretrip')).toBeInTheDocument());
-    expect(screen.getByTestId('trip-notes-ai-btn-emergency')).toBeInTheDocument();
-    expect(screen.queryByTestId('trip-notes-ai-btn-flights')).toBeNull();
-    expect(screen.queryByTestId('trip-notes-ai-btn-lodgings')).toBeNull();
-    expect(screen.queryByTestId('trip-notes-ai-btn-reservations')).toBeNull();
-  });
-
-  it('v2.34.43 — AI button 在 collapsed section 不 render (避免誤觸發)', async () => {
-    apiFetchMock.mockResolvedValue({
-      flights: [], lodgings: [], reservations: [], pretripNotes: [], emergencyContacts: [],
-    });
-    renderPage();
-    // Mobile default: 只 flights is-open，pretrip + emergency collapsed
-    await waitFor(() => expect(screen.getByTestId('trip-notes-section-pretrip')).toBeInTheDocument());
-    expect(screen.getByTestId('trip-notes-section-pretrip').className).not.toContain('is-open');
-    expect(screen.getByTestId('trip-notes-section-emergency').className).not.toContain('is-open');
-    // AI buttons 不應 render
     expect(screen.queryByTestId('trip-notes-ai-btn-pretrip')).toBeNull();
     expect(screen.queryByTestId('trip-notes-ai-btn-pretrip-lodging')).toBeNull();
     expect(screen.queryByTestId('trip-notes-ai-btn-emergency')).toBeNull();
+    expect(screen.queryByTestId('trip-notes-ai-read-error')).toBeNull();
+    const paths = apiFetchMock.mock.calls.map((c) => String(c[0]));
+    expect(paths.some((p) => p.includes('ai-state') || p.includes('/generate'))).toBe(false);
   });
 
-  it('PR22 — pretrip section render 2 AI buttons (一般 + 住宿)', async () => {
+  it('Bot 寫入的筆記顯示來源 Bot 與日期，人工項目不顯示', async () => {
+    const bot = { botName: 'MuseBot', botWrittenAt: '2026-12-10 04:00:00' };
+    const human = { botName: null, botWrittenAt: null };
+    const flight = { sortOrder: 0, airline: 'EVA', flightNo: 'BR112', cabinClass: '', departAirport: 'TPE', arriveAirport: 'OKA', departAt: '', arriveAt: '', note: '', version: 1, origin: 'human', managedBy: 'human', semanticKey: null };
+    const lodging = { sortOrder: 0, name: '那霸飯店', address: '', checkInAt: '', checkOutAt: '', bookingNo: '', phone: '', note: '', version: 1, origin: 'human', managedBy: 'human', semanticKey: null };
+    const reservation = { sortOrder: 0, kind: 'restaurant', title: '燒肉', reservedAt: '', partySize: 2, reservationNo: '', phone: '', note: '', version: 1, origin: 'human', managedBy: 'human', semanticKey: null };
+    const pretrip = { sortOrder: 0, section: '貨幣', title: '換日圓', content: '機場匯率差', aiGenerated: 0, aiSource: null, version: 1, origin: 'ai', managedBy: 'ai', semanticKey: null };
+    const contact = { sortOrder: 0, name: '日本警察', relationship: '', phone: '', email: '', kind: 'police', aiGenerated: 0, version: 1, origin: 'ai', managedBy: 'ai', semanticKey: null };
     apiFetchMock.mockResolvedValue({
-      flights: [], lodgings: [], reservations: [], pretripNotes: [], emergencyContacts: [],
+      flights: [{ id: 1, ...flight, ...bot }, { id: 2, ...flight, flightNo: 'BR113', ...human }],
+      lodgings: [{ id: 3, ...lodging, ...bot }, { id: 4, ...lodging, name: '自訂民宿', ...human }],
+      reservations: [{ id: 5, ...reservation, ...bot }, { id: 6, ...reservation, title: '水族館', ...human }],
+      pretripNotes: [{ id: 7, ...pretrip, ...bot }, { id: 8, ...pretrip, title: '自己的筆記', origin: 'human', managedBy: 'human', ...human }],
+      emergencyContacts: [{ id: 9, ...contact, ...bot }, { id: 10, ...contact, name: '家人', kind: 'personal', origin: 'human', managedBy: 'human', ...human }],
     });
     renderPage();
-    await waitFor(() => expect(screen.getByTestId('trip-notes-section-head-pretrip')).toBeInTheDocument());
-    fireEvent.click(screen.getByTestId('trip-notes-section-head-pretrip'));
-    await waitFor(() => expect(screen.getByTestId('trip-notes-ai-btn-pretrip')).toBeInTheDocument());
-    // PR22: lodging-tips trigger button
-    expect(screen.getByTestId('trip-notes-ai-btn-pretrip-lodging')).toBeInTheDocument();
-    // Labels
-    expect(screen.getByTestId('trip-notes-ai-btn-pretrip').textContent).toContain('一般');
-    expect(screen.getByTestId('trip-notes-ai-btn-pretrip-lodging').textContent).toContain('住宿');
-    // aria-labels distinct
-    expect(screen.getByTestId('trip-notes-ai-btn-pretrip').getAttribute('aria-label')).toContain('一般行前須知');
-    expect(screen.getByTestId('trip-notes-ai-btn-pretrip-lodging').getAttribute('aria-label')).toContain('住宿在地建議');
-  });
-
-  it('PR22 — emergency section still has 1 AI button (no lodging counterpart)', async () => {
-    apiFetchMock.mockResolvedValue({
-      flights: [], lodgings: [], reservations: [], pretripNotes: [], emergencyContacts: [],
-    });
-    renderPage();
-    await waitFor(() => expect(screen.getByTestId('trip-notes-section-head-emergency')).toBeInTheDocument());
-    fireEvent.click(screen.getByTestId('trip-notes-section-head-emergency'));
-    await waitFor(() => expect(screen.getByTestId('trip-notes-ai-btn-emergency')).toBeInTheDocument());
-    expect(screen.queryByTestId('trip-notes-ai-btn-emergency-lodging')).toBeNull();
-  });
-
-  it('PR24 — 「住宿」AI button disabled when 0 lodgings (no hotels to base on)', async () => {
-    const notes = {
-      flights: [], lodgings: [], reservations: [], pretripNotes: [], emergencyContacts: [],
-    };
-    apiFetchMock.mockImplementation((path: string) => path.endsWith('/notes/ai-state')
-      ? Promise.resolve({ jobs: ['tips', 'lodging-tips', 'emergency'].map((docType) => ({ docType, status: 'idle', generation: 0 })) })
-      : Promise.resolve(notes));
-    renderPage();
-    await waitFor(() => expect(screen.getByTestId('trip-notes-section-head-pretrip')).toBeInTheDocument());
-    fireEvent.click(screen.getByTestId('trip-notes-section-head-pretrip'));
-    await waitFor(() => expect(screen.getByTestId('trip-notes-ai-btn-pretrip-lodging')).toBeInTheDocument());
-    const lodgingBtn = screen.getByTestId('trip-notes-ai-btn-pretrip-lodging');
-    expect(lodgingBtn.hasAttribute('disabled')).toBe(true);
-    expect(lodgingBtn.getAttribute('title')).toContain('需要先填寫住宿');
-    // 「一般」AI button (tips) should remain enabled even with 0 lodgings
-    await waitFor(() => expect(screen.getByTestId('trip-notes-ai-btn-pretrip').hasAttribute('disabled')).toBe(false));
-  });
-
-  it('PR24 — 「住宿」AI button enabled when ≥1 lodging exists', async () => {
-    const notes = {
-      flights: [],
-      lodgings: [{ id: 1, sortOrder: 0, name: 'Test Hotel', address: '', checkInAt: '', checkOutAt: '', bookingNo: '', phone: '', note: '', version: 0 }],
-      reservations: [],
-      pretripNotes: [],
-      emergencyContacts: [],
-    };
-    apiFetchMock.mockImplementation((path: string) => path.endsWith('/notes/ai-state')
-      ? Promise.resolve({ jobs: ['tips', 'lodging-tips', 'emergency'].map((docType) => ({ docType, status: 'idle', generation: 0 })) })
-      : Promise.resolve(notes));
-    renderPage();
-    await waitFor(() => expect(screen.getByTestId('trip-notes-section-head-pretrip')).toBeInTheDocument());
-    fireEvent.click(screen.getByTestId('trip-notes-section-head-pretrip'));
-    await waitFor(() => expect(screen.getByTestId('trip-notes-ai-btn-pretrip-lodging')).toBeInTheDocument());
-    const lodgingBtn = screen.getByTestId('trip-notes-ai-btn-pretrip-lodging');
-    await waitFor(() => expect(lodgingBtn.hasAttribute('disabled')).toBe(false));
-    expect(lodgingBtn.getAttribute('title')).toContain('基於行程飯店');
+    await waitFor(() => expect(screen.getByTestId('trip-notes-section-head-lodgings')).toBeInTheDocument());
+    for (const key of ['lodgings', 'reservations', 'pretrip', 'emergency']) {
+      fireEvent.click(screen.getByTestId(`trip-notes-section-head-${key}`));
+    }
+    for (const key of ['flights', 'lodgings', 'reservations', 'pretrip', 'emergency']) {
+      const labels = screen.getByTestId(`trip-notes-section-body-${key}`).querySelectorAll('[data-testid="note-bot-source"]');
+      expect(labels.length, key).toBe(1);
+      expect(labels[0].textContent, key).toBe('由 MuseBot 產生於 2026/12/10');
+    }
   });
 
   it('mobile default — 只 航班 is-open + chevron 旋轉', async () => {
@@ -371,5 +316,13 @@ describe('TripNotesPage — trip name fallback (F1 regression)', () => {
     expect(eyebrow?.textContent).toBe('此行程');
     // Header falls back to bare 行程筆記 (no 「— name」 suffix)
     expect(screen.getByTestId('stack-panel-header').textContent).not.toContain('—');
+  });
+
+  it('「請你的 Bot 處理」顯示含行程名稱的可複製指令與 Bot 頁連結', async () => {
+    renderPageWithTrip({ title: '2027圓夢之旅', name: '沖繩' });
+    const ask = await screen.findByRole('button', { name: '請你的 Bot 處理' });
+    fireEvent.click(ask);
+    expect(screen.getByTestId('ask-bot-command').textContent).toBe('幫我整理『2027圓夢之旅』的行前筆記');
+    expect(screen.getByRole('link', { name: '還沒接 Bot？' }).getAttribute('href')).toBe('/bot');
   });
 });
