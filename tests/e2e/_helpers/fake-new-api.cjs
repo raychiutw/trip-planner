@@ -6,6 +6,7 @@
  *   - PKCE（S256 驗 code_verifier）、DPoP（驗簽章、htm、htu、ath、jkt 綁定、jti 不可重複）
  *   - refresh token 每次輪替；**用過的 refresh token 再出現 = 重放 → 撤銷整個 family**（RFC 9700 §4.14）
  *   - 登出撤銷 family；變更密碼撤銷「其他」family（勾選時連存取權杖一起撤銷）；刪除帳號撤銷全部
+ *   - 已連結的應用：MCP OAuth client（kind: 'mcp_oauth'，client_id 是網址）與預先註冊的 client；撤銷時該 client 的 token 一併失效
  *   - SSE 一次性 ticket（用過即失效）、CORS（跨埠，和 production 的 pages.dev ↔ workers.dev 一樣是跨 origin）
  * 它**不是** production 行為的證明（那是 api repo 自己的測試）；它證明的是「web 這端送出的東西合不合 api 的規矩」。
  * 登入帳密是假的，不碰任何真實身分提供者。
@@ -75,6 +76,22 @@ function accessTokenBodyError(b) {
   return null;
 }
 
+/** 已連結的應用（形狀照契約 Account_ConnectedApp）；tokensRevoked 不是回應欄位，只記 api 端該 client 的 token 是否已失效。 */
+const CONNECTED_APPS = () => ({
+  'u-demo': [
+    {
+      client_id: 'https://claude.ai/oauth/mcp-client-metadata', app_name: 'Claude', app_description: null, app_logo_url: null,
+      homepage_url: 'https://claude.ai', status: 'active', scopes: ['trips:read', 'trips:write', 'favorites:read'],
+      granted_at: Date.UTC(2026, 11, 2), kind: 'mcp_oauth', trip_range: { kind: 'selected', tripIds: ['fake-trip'] }, tokensRevoked: false,
+    },
+    {
+      client_id: 'calendar-exporter', app_name: 'Calendar Exporter', app_description: null, app_logo_url: null,
+      homepage_url: null, status: 'active', scopes: ['openid', 'profile'], granted_at: Date.UTC(2026, 10, 1), kind: 'oauth', tokensRevoked: false,
+    },
+  ],
+});
+const CONNECTED_APP_FIELDS = Object.keys(spec.components.schemas.Account_ConnectedApp.properties);
+
 const FAKE_TRIP = { tripId: 'fake-trip', name: '假行程', owner: 'Demo', title: '假行程', role: 'owner', countries: '["JP"]', published: 0, lang: 'zh-TW', dataSource: 'manual' };
 
 let S;
@@ -83,6 +100,8 @@ function reset() {
     users: USERS(),
     accessTokens: ACCESS_TOKENS(), // userId -> [{ id, name, tokenHint, scopes, tripRange, createdAt, expiresAt, lastUsedAt, revoked }]
     issuedTokens: 0, // 建立回應送出明文的次數
+    connectedApps: CONNECTED_APPS(), // userId -> [Account_ConnectedApp & { tokensRevoked }]
+    revokedClients: [], // 已撤銷（token 已失效）的 client_id
     codes: new Map(), // code -> { challenge, jkt, userId, clientId }
     refresh: new Map(), // token -> { family, used }
     access: new Map(), // token -> { family, expired }
@@ -202,7 +221,7 @@ async function handle(req, res) {
   // ---- 測試控制面 ----
   if (path === '/__fake/state') {
     const families = [...S.families.entries()].map(([id, f]) => ({ id, userId: f.userId, revoked: f.revoked }));
-    return send(req, res, 200, { stats: S.stats, families, accessTokens: S.accessTokens, issuedTokens: S.issuedTokens, log: S.log, unhandled: S.unhandled, users: Object.keys(S.users) });
+    return send(req, res, 200, { stats: S.stats, families, accessTokens: S.accessTokens, issuedTokens: S.issuedTokens, connectedApps: S.connectedApps, revokedClients: S.revokedClients, log: S.log, unhandled: S.unhandled, users: Object.keys(S.users) });
   }
   if (path === '/__fake/reset' && req.method === 'POST') { reset(); return send(req, res, 200, { ok: true }); }
   if (path === '/__fake/no-id-token' && req.method === 'POST') { S.noIdToken = true; return send(req, res, 200, { ok: true }); }
@@ -264,6 +283,7 @@ async function handle(req, res) {
     if (!a) return;
     const { user, familyId } = a;
     const m = req.method;
+    let r;
 
     if (path === '/api/oauth/userinfo' && m === 'GET') {
       return send(req, res, 200, { id: user.id, email: user.email, emailVerified: true, displayName: user.displayName, avatarUrl: null, createdAt: '2026-01-01T00:00:00Z' });
@@ -320,12 +340,28 @@ async function handle(req, res) {
       return send(req, res, 200, { ok: true });
     }
 
+    // ---- 已連結的應用 ----
+    if (path === '/api/account/connected-apps' && m === 'GET') {
+      // 只回契約裡有的欄位：web 讀到契約外的東西（或依賴不存在的欄位）會在 e2e 露出來
+      const apps = (S.connectedApps[user.id] ?? []).map((a) => Object.fromEntries(Object.entries(a).filter(([k]) => CONNECTED_APP_FIELDS.includes(k))));
+      return send(req, res, 200, { apps });
+    }
+    if ((r = /^\/api\/account\/connected-apps\/([^/]+)$/.exec(path)) && m === 'DELETE') {
+      const clientId = decodeURIComponent(r[1]);
+      const apps = S.connectedApps[user.id] ?? [];
+      const app = apps.find((a) => a.client_id === clientId);
+      if (!app) return err(req, res, 404, 'CONSENT_NOT_FOUND');
+      app.tokensRevoked = true; // 授權與該 client 的 access／refresh token 一併刪除，立即失效
+      S.connectedApps[user.id] = apps.filter((a) => a !== app);
+      S.revokedClients.push(clientId);
+      return send(req, res, 200, { ok: true, revoked_client_id: clientId });
+    }
+
     // ---- AI 請求與 SSE ticket ----
     if (path === '/api/account/ai-authorization' && m === 'GET') return send(req, res, 200, { authorized: true });
     if (path === '/api/trips/fake-trip/ai-authorization' && m === 'GET') return send(req, res, 200, { authorized: true });
     if (path === '/api/account/ai-data-consent' && m === 'GET') return send(req, res, 200, { status: 'none', enforced: false });
     if (path === '/api/requests' && m === 'POST') return send(req, res, 201, { id: ++S.nextRequestId });
-    let r;
     if ((r = /^\/api\/requests\/(\d+)$/.exec(path)) && m === 'GET') {
       return send(req, res, 200, { id: Number(r[1]), tripId: 'fake-trip', message: '你好', reply: '好的', status: S.done.has(Number(r[1])) ? 'completed' : 'processing', processedBy: 'worker' });
     }

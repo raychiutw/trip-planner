@@ -1,8 +1,10 @@
 /**
  * 存取權杖（ADR-0014、#1769）頁面用的常數與純函式。詞彙依 GLOSSARY「第三方存取」。
  *
- * 存取範圍的順序、說明與「會改動資料」標記照 #1766 簽核的 A2；顯示名稱與 api 的 ACCESS_SCOPES 一一對應。
+ * 存取範圍的顯示名稱與「會改動資料」標記沿用共用的 `accessScopes.ts`（已連結的應用、同意頁同一份）；
+ * 這裡只補建立表單需要的順序與說明（照 #1766 簽核的 A2）。
  */
+import { isWriteScope, scopeLabel } from './accessScopes';
 
 export type AccessScope = 'trips:read' | 'trips:write' | 'trips:delete' | 'trips:manage' | 'favorites:read' | 'favorites:write';
 
@@ -14,25 +16,17 @@ export interface AccessScopeInfo {
   write: boolean;
 }
 
-export const ACCESS_SCOPES: readonly AccessScopeInfo[] = [
-  { key: 'trips:read', label: '查看行程', desc: '讀取行程、景點與筆記', write: false },
-  { key: 'trips:write', label: '修改行程', desc: '新增、編輯、移動景點與行程內容', write: true },
-  { key: 'trips:delete', label: '刪除行程', desc: '刪除景點與整個行程', write: true },
-  { key: 'trips:manage', label: '管理成員、邀請與分享連結', desc: '加入或移除旅伴、寄送邀請、建立或關閉分享連結', write: true },
-  { key: 'favorites:read', label: '查看收藏', desc: '讀取你收藏的地點', write: false },
-  { key: 'favorites:write', label: '修改收藏', desc: '新增、移除收藏', write: true },
+const SCOPE_DESC: readonly [AccessScope, string][] = [
+  ['trips:read', '讀取行程、景點與筆記'],
+  ['trips:write', '新增、編輯、移動景點與行程內容'],
+  ['trips:delete', '刪除景點與整個行程'],
+  ['trips:manage', '加入或移除旅伴、寄送邀請、建立或關閉分享連結'],
+  ['favorites:read', '讀取你收藏的地點'],
+  ['favorites:write', '新增、移除收藏'],
 ];
 
-const BY_KEY = new Map<string, AccessScopeInfo>(ACCESS_SCOPES.map((s) => [s.key, s]));
-
-/** 未知的存取範圍原樣顯示（api 之後新增範圍時不會顯示成空白）。 */
-export function accessScopeLabel(scope: string): string {
-  return BY_KEY.get(scope)?.label ?? scope;
-}
-
-export function isWriteAccessScope(scope: string): boolean {
-  return BY_KEY.get(scope)?.write ?? false;
-}
+/** 建立表單的存取範圍清單（固定順序）。 */
+export const ACCESS_SCOPES: readonly AccessScopeInfo[] = SCOPE_DESC.map(([key, desc]) => ({ key, label: scopeLabel(key), desc, write: isWriteScope(key) }));
 
 /** 建立表單的預設存取範圍：只勾查看行程（ticket 驗收條件）。 */
 export const DEFAULT_ACCESS_SCOPES: readonly AccessScope[] = ['trips:read'];

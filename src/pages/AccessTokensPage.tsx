@@ -28,15 +28,14 @@ import {
   ACCESS_TOKEN_MAX_DAYS,
   ACCESS_TOKEN_SOON_DAYS,
   DEFAULT_ACCESS_SCOPES,
-  accessScopeLabel,
   daysUntil,
   expiryDateAfter,
   formatExpiryDate,
   formatLastUsed,
-  isWriteAccessScope,
   museBotMcpJson,
   type AccessScope,
 } from '../lib/accessTokens';
+import { isWriteScope, scopeLabel } from '../lib/accessScopes';
 import AppShell from '../components/shell/AppShell';
 import DesktopSidebarConnected from '../components/shell/DesktopSidebarConnected';
 import GlobalBottomNav from '../components/shell/GlobalBottomNav';
@@ -184,7 +183,7 @@ function GroupWarning({ writeScopes }: { writeScopes: AccessScope[] }) {
       <div>
         <b>{GROUP_WARNING}</b>
         {danger
-          ? <>你勾了會改動資料的存取範圍（{writeScopes.map((s) => `「${accessScopeLabel(s)}」`).join('')}）。群組裡任何人都能透過 bot 用你的身分改動你的行程。給群組 bot 用時，請只勾「查看行程」。</>
+          ? <>你勾了會改動資料的存取範圍（{writeScopes.map((s) => `「${scopeLabel(s)}」`).join('')}）。群組裡任何人都能透過 bot 用你的身分改動你的行程。給群組 bot 用時，請只勾「查看行程」。</>
           : '群組裡任何人都能透過 bot 用你的身分讀你的行程。給群組 bot 用時，建議只勾「查看行程」。'}
       </div>
     </div>
@@ -389,7 +388,7 @@ function TokenRow({ t, tripName, onRecreate, onRevoke }: { t: AccessToken; tripN
       <div className="tp-at-main">
         <div className="tp-at-name">{t.name}{soon && <span className="tp-at-badge-soon">剩 {left} 天</span>}</div>
         <div className="tp-at-pills">
-          {t.scopes.map((s) => <span key={s} className={`tp-at-pill${isWriteAccessScope(s) ? ' is-write' : ''}`} title={s}>{accessScopeLabel(s)}</span>)}
+          {t.scopes.map((s) => <span key={s} className={`tp-at-pill${isWriteScope(s) ? ' is-write' : ''}`} title={s}>{scopeLabel(s)}</span>)}
         </div>
         <div className="tp-at-meta">
           <span>行程：{trips}</span>

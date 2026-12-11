@@ -2,15 +2,19 @@
  * ConnectedAppsPage — V2-P5 user-side OAuth grant management
  *
  * Route: /settings/connected-apps
- * 列出 current user 授權的 OAuth client_apps + 撤銷功能。
+ * 列出 current user 授權的 OAuth client_apps 與 MCP OAuth client（CIMD）+ 撤銷功能。
+ * 每列展開顯示存取範圍、行程範圍（只有 MCP client 有）與授權時間（#1776，簽核 prototype #1766 變體 A）。
  *
  * Auth required (依賴 /api/account/connected-apps requireSession)。
  *
  * 安全 UX：撤銷必須二次確認（modal）— 破壞性操作。
  */
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useRequireAuth } from '../hooks/useRequireAuth';
+import { useMyTrips, type MyTrip } from '../hooks/useMyTrips';
+import { isWriteScope, scopeLabel } from '../lib/accessScopes';
+import type { components } from '../api/schema';
 import { typedApi, unwrap } from '../lib/api/typed';
 import AppShell from '../components/shell/AppShell';
 import DesktopSidebarConnected from '../components/shell/DesktopSidebarConnected';
@@ -57,7 +61,7 @@ const SCOPED_STYLES = `
 body.dark .tp-section-count { color: var(--color-foreground); }
 
 .tp-app-row {
-  display: flex; align-items: center; gap: 16px;
+  display: flex; align-items: flex-start; gap: 16px;
   padding: 16px 20px;
   border-bottom: 1px solid var(--color-border);
 }
@@ -76,17 +80,26 @@ body.dark .tp-section-count { color: var(--color-foreground); }
   font-size: var(--font-size-callout); font-weight: 700;
   margin-bottom: 2px;
 }
-.tp-app-meta {
-  font-size: var(--font-size-caption); color: var(--color-muted);
-  display: flex; gap: 12px; flex-wrap: wrap;
+.tp-app-desc {
+  font-weight: 400; font-size: var(--font-size-caption); color: var(--color-muted);
 }
+/* #1776 變體 A：存取範圍／行程範圍／授權於 三欄說明清單 */
+.tp-app-details {
+  margin: 8px 0 0;
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px;
+  font-size: var(--font-size-footnote);
+}
+.tp-app-details dt { color: var(--color-muted); white-space: nowrap; }
+.tp-app-details dd { margin: 0; overflow-wrap: anywhere; }
+.tp-app-scopes { display: flex; gap: 4px; flex-wrap: wrap; }
 .tp-scope-pill {
+  display: inline-flex; align-items: center;
   background: var(--color-tertiary); padding: 2px 6px;
   border-radius: var(--radius-xs);
-  font-family: 'SF Mono', ui-monospace, monospace;
-  font-size: var(--font-size-caption2);
+  font-size: var(--font-size-caption2); font-weight: 600;
   color: var(--color-foreground);
 }
+.tp-scope-pill.is-write { background: var(--color-warning-bg); }
 .tp-app-actions {
   display: flex; gap: 8px; flex-shrink: 0;
 }
@@ -125,33 +138,24 @@ body.dark .tp-section-count { color: var(--color-foreground); }
 .tp-error-banner { color: var(--color-destructive); }
 `;
 
-interface ConnectedApp {
-  client_id: string;
-  app_name: string;
-  app_logo_url: string | null;
-  app_description: string | null;
-  homepage_url: string | null;
-  status: string;
-  scopes: string[];
-  granted_at: number;
-}
+type ConnectedApp = components['schemas']['Account_ConnectedApp'];
+type TripRange = NonNullable<ConnectedApp['trip_range']>;
 
-const SCOPE_NAMES: Record<string, string> = {
-  openid: '身分識別',
-  profile: '基本資料',
-  email: '電子郵件',
-  offline_access: '離線存取',
-  'trips.read': '查看行程',
-  'trips.write': '修改行程',
-  'trips:read': '查看行程',
-  'trips:write': '修改行程',
-  'read:trips': '查看行程',
-  'write:trips': '修改行程',
-};
+/** 行程範圍文案：指定行程顯示名稱，不在自己行程清單（已退出／刪除，或清單還沒載入）的退回行程 id。 */
+function tripRangeText(range: TripRange, trips: MyTrip[] | undefined): string {
+  if (range.kind === 'all') return '全部行程';
+  return range.tripIds
+    .map((id) => {
+      const trip = trips?.find((t) => t.tripId === id);
+      return trip?.title || trip?.name || id;
+    })
+    .join('、');
+}
 
 export default function ConnectedAppsPage() {
   const { user } = useRequireAuth(); // V2 sole-auth: redirect to /login if no tripline_session
   const navigate = useNavigate();
+  const { trips } = useMyTrips(user?.id);
   const [apps, setApps] = useState<ConnectedApp[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [revokingId, setRevokingId] = useState<string | null>(null);
@@ -161,7 +165,7 @@ export default function ConnectedAppsPage() {
   async function load() {
     setError(null);
     try {
-      const json = unwrap(await typedApi.get('/api/account/connected-apps')) as unknown as { apps: ConnectedApp[] };
+      const json = unwrap(await typedApi.get('/api/account/connected-apps'));
       setApps(json.apps);
     } catch (err) {
       setError(err instanceof Error ? '無法載入已連結應用，請重新整理頁面。' : '網路連線失敗，請重新整理頁面。');
@@ -203,7 +207,7 @@ export default function ConnectedAppsPage() {
       <TitleBar title="已連結的應用程式" back={() => navigate('/account')} />
       <div className="tp-settings-inner">
         <p className="tp-page-eyebrow">設定</p>
-        <p className="tp-page-meta">這些應用程式可以使用你的 Tripline 帳號。撤銷後該應用程式將立即失去存取權。</p>
+        <p className="tp-page-meta">這些應用程式可以使用你的 Tripline 帳號。撤銷後該應用程式將立即失去存取權。只能帶固定 header 的工具（例如 MuseBot）改用<Link to="/account/access-tokens" style={{ color: 'inherit', textDecoration: 'underline' }} data-testid="connected-apps-access-tokens-link">存取權杖</Link>。</p>
 
         {/* Tripline AI 排程就地授權入口 —— 讓「行程已存在、只用 AI 聊天」的 owner 在設定頁
             也能授權（不只 NewTripPage / 聊天送出當下）。撤銷仍走下方應用列的「撤銷」。 */}
@@ -249,17 +253,34 @@ export default function ConnectedAppsPage() {
                     {app.app_name.slice(0, 1).toUpperCase()}
                   </div>
                   <div className="tp-app-info">
-                    <div className="tp-app-name">{app.app_name}</div>
-                    <div className="tp-app-meta">
-                      {app.scopes.map((s) => (
-                        <span className="tp-scope-pill" key={s} title={s}>{SCOPE_NAMES[s] ?? s}</span>
-                      ))}
-                      {hasGrantTime ? (
-                        <time dateTime={grantedAt.toISOString()}>
-                          授權於 {grantedAt.toLocaleDateString('zh-TW', { year: 'numeric', month: 'long', day: 'numeric' })}
-                        </time>
-                      ) : <span>授權時間未知</span>}
+                    <div className="tp-app-name">
+                      {app.app_name}
+                      {app.app_description && <> <span className="tp-app-desc">{app.app_description}</span></>}
                     </div>
+                    <dl className="tp-app-details">
+                      <dt>存取範圍</dt>
+                      <dd className="tp-app-scopes">
+                        {app.scopes.length > 0
+                          ? app.scopes.map((s) => (
+                            <span className={`tp-scope-pill${isWriteScope(s) ? ' is-write' : ''}`} key={s} title={s}>{scopeLabel(s)}</span>
+                          ))
+                          : <span>無</span>}
+                      </dd>
+                      {app.trip_range && (
+                        <>
+                          <dt>行程範圍</dt>
+                          <dd>{tripRangeText(app.trip_range, trips)}</dd>
+                        </>
+                      )}
+                      <dt>授權於</dt>
+                      <dd>
+                        {hasGrantTime ? (
+                          <time dateTime={grantedAt.toISOString()}>
+                            {grantedAt.toLocaleDateString('zh-TW', { year: 'numeric', month: 'long', day: 'numeric' })}
+                          </time>
+                        ) : '未知'}
+                      </dd>
+                    </dl>
                   </div>
                   <div className="tp-app-actions">
                     <button
@@ -287,7 +308,7 @@ export default function ConnectedAppsPage() {
         open={!!revokingId && !!target}
         title={target ? `撤銷 ${target.app_name} 的存取權？` : ''}
         message={target
-          ? `撤銷後 ${target.app_name} 將失去${target.scopes.length ? target.scopes.map((scope) => SCOPE_NAMES[scope] ?? scope).join('、') : '目前的所有授權'}權限。未來想再使用必須重新授權。`
+          ? `撤銷後 ${target.app_name} 會立即失去${target.scopes.length ? `${target.scopes.map(scopeLabel).join('、')}的存取範圍` : '目前的所有授權'}。之後想再用，要在 ${target.app_name} 重新連結並同意。`
           : ''}
         warning={revokeError ?? undefined}
         confirmLabel="確認撤銷"
