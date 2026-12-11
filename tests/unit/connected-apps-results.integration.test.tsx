@@ -114,6 +114,6 @@ it('keeps valid grants readable alongside missing and malformed authorization ti
   ] });
   showPage();
   expect(await screen.findByTestId('connected-apps-row-calendar')).toHaveTextContent('2026年4月18日');
-  expect(screen.getByTestId('connected-apps-row-broken-time')).toHaveTextContent('授權時間未知');
-  expect(screen.getByTestId('connected-apps-row-invalid-time')).toHaveTextContent('授權時間未知');
+  expect(screen.getByTestId('connected-apps-row-broken-time')).toHaveTextContent('授權於未知');
+  expect(screen.getByTestId('connected-apps-row-invalid-time')).toHaveTextContent('授權於未知');
 });

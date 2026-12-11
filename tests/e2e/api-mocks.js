@@ -656,6 +656,20 @@ const MOCK_CONNECTED_APPS = [
     status: 'active',
     scopes: ['read:trips', 'write:trips'],
     granted_at: Date.now() - 86400000,
+    kind: 'oauth',
+  },
+  {
+    // #1776：MCP OAuth client（CIMD，client_id 是網址），帶行程範圍
+    client_id: 'https://claude.ai/oauth/mcp-client-metadata',
+    app_name: 'Claude',
+    app_logo_url: null,
+    app_description: null,
+    homepage_url: 'https://claude.ai',
+    status: 'active',
+    scopes: ['trips:read', 'trips:write', 'favorites:read'],
+    granted_at: Date.now() - 2 * 86400000,
+    kind: 'mcp_oauth',
+    trip_range: { kind: 'all' },
   },
 ];
 
@@ -763,7 +777,7 @@ async function setupApiMocks(page) {
       const clientId = decodeURIComponent(path.split('/').pop() ?? '');
       const idx = connectedApps.findIndex((app) => app.client_id === clientId);
       if (idx >= 0) connectedApps.splice(idx, 1);
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) });
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, revoked_client_id: clientId }) });
     }
     return route.fulfill({ status: 405, contentType: 'application/json', body: JSON.stringify({ error: 'Method not allowed' }) });
   });

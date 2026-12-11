@@ -273,6 +273,54 @@
           "granted_at": {
             "type": "number",
             "description": "授權時間（epoch 毫秒）"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "oauth",
+              "mcp_oauth"
+            ],
+            "description": "oauth＝預先註冊的 client；mcp_oauth＝以 CIMD 註冊、只能用在公開 MCP 的 client（client_id 是網址，撤銷時要 encodeURIComponent）"
+          },
+          "trip_range": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "all"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "selected"
+                    ]
+                  },
+                  "tripIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "kind",
+                  "tripIds"
+                ]
+              }
+            ],
+            "description": "行程範圍（只有 mcp_oauth 有）"
           }
         },
         "required": [
@@ -283,7 +331,8 @@
           "homepage_url",
           "status",
           "scopes",
-          "granted_at"
+          "granted_at",
+          "kind"
         ]
       },
       "Account_ConnectedAppRevoked": {

@@ -303,3 +303,45 @@ test.describe('帳號刪除（只走密碼確認）', () => {
     await expect(page).toHaveURL(/\/login/);
   });
 });
+
+test.describe('已連結的應用：MCP OAuth client（#1776）', () => {
+  const MCP_CLIENT_ID = 'https://claude.ai/oauth/mcp-client-metadata';
+
+  test('列出 MCP client 的存取範圍與行程範圍；撤銷送出 encode 過的 client_id，該 client 的 token 立即失效', async ({ page, request }) => {
+    await loginWithPassword(page);
+    await expect(page).toHaveURL(/\/trips/);
+    const deletePaths = [];
+    page.on('request', (r) => { if (r.method() === 'DELETE') deletePaths.push(new URL(r.url()).pathname); });
+    await page.goto('/settings/connected-apps');
+
+    const mcpRow = page.getByTestId(`connected-apps-row-${MCP_CLIENT_ID}`);
+    await expect(mcpRow).toContainText('Claude');
+    await expect(mcpRow).toContainText('存取範圍');
+    await expect(mcpRow).toContainText('查看行程');
+    await expect(mcpRow).toContainText('修改行程');
+    await expect(mcpRow).toContainText('查看收藏');
+    await expect(mcpRow).toContainText('行程範圍');
+    await expect(mcpRow).toContainText('假行程'); // 指定行程以行程名稱顯示，不是 id
+    const oauthRow = page.getByTestId('connected-apps-row-calendar-exporter');
+    await expect(oauthRow).toContainText('Calendar Exporter');
+    await expect(oauthRow).not.toContainText('行程範圍'); // 預先註冊的 client 沒有行程範圍
+    expect((await apiState(request)).connectedApps['u-demo'].find((a) => a.client_id === MCP_CLIENT_ID).tokensRevoked).toBe(false);
+
+    await page.getByTestId(`connected-apps-revoke-${MCP_CLIENT_ID}`).click();
+    const dialog = page.getByRole('alertdialog');
+    await expect(dialog).toContainText('撤銷 Claude 的存取權？');
+    await dialog.getByRole('button', { name: '確認撤銷' }).click();
+    await expect(mcpRow).toHaveCount(0);
+    await expect(oauthRow).toBeVisible();
+
+    expect(deletePaths).toEqual([`/api/account/connected-apps/${encodeURIComponent(MCP_CLIENT_ID)}`]);
+    const s = await apiState(request);
+    expect(s.revokedClients).toEqual([MCP_CLIENT_ID]);
+    expect(s.connectedApps['u-demo'].map((a) => a.client_id)).toEqual(['calendar-exporter']);
+
+    // 重新整理後仍不在清單裡（不是只在畫面上移除）
+    await page.reload();
+    await expect(oauthRow).toBeVisible();
+    await expect(mcpRow).toHaveCount(0);
+  });
+});

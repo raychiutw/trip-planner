@@ -10354,6 +10354,20 @@ export interface components {
             scopes: string[];
             /** @description 授權時間（epoch 毫秒） */
             granted_at: number;
+            /**
+             * @description oauth＝預先註冊的 client；mcp_oauth＝以 CIMD 註冊、只能用在公開 MCP 的 client（client_id 是網址，撤銷時要 encodeURIComponent）
+             * @enum {string}
+             */
+            kind: "oauth" | "mcp_oauth";
+            /** @description 行程範圍（只有 mcp_oauth 有） */
+            trip_range?: {
+                /** @enum {string} */
+                kind: "all";
+            } | {
+                /** @enum {string} */
+                kind: "selected";
+                tripIds: string[];
+            };
         };
         Account_ConnectedAppRevoked: {
             /** @enum {boolean} */
