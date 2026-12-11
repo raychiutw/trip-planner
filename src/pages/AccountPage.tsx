@@ -12,6 +12,7 @@ import { useAccountPreview } from '../hooks/useAccountPreview';
 import { useCurrentUser, type CurrentUser } from '../hooks/useCurrentUser';
 import { typedApi, unwrap } from '../lib/api/typed';
 import { logoutSession } from '../lib/logout';
+import { routes } from '../lib/routes';
 import { resetCurrentUserCache } from '../lib/currentUserCache';
 import { ApiError } from '../lib/errors';
 import { REQUEST_TIMEOUT_MS } from '../lib/requestTimeout';
@@ -504,7 +505,7 @@ export default function AccountPage() {
       tone: 'sage',
       rows: [
         { key: 'connected-apps', icon: 'device', title: '已連結的應用程式', helper: '管理透過 Tripline 登入的應用程式', to: '/settings/connected-apps' },
-        { key: 'access-tokens', icon: 'swap-horiz', title: '存取權杖', helper: '讓 MuseBot 等第三方工具存取你的行程', to: '/account/access-tokens' },
+        { key: 'access-tokens', icon: 'swap-horiz', title: '存取權杖', helper: '讓 MuseBot 等第三方工具存取你的行程', to: routes.accountAccessTokens() },
         { key: 'developer', icon: 'code', title: '開發者選項', helper: 'OAuth 應用程式註冊', to: '/developer/apps' },
       ],
     },

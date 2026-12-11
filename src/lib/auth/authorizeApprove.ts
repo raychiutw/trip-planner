@@ -26,6 +26,12 @@ async function apiErrorMessage(res: Response): Promise<string | null> {
   }
 }
 
+/** 授權請求是否還在（未過期、未被使用）。網路錯誤往外丟，由呼叫端歸為 network。 */
+async function requestStillExists(requestId: string): Promise<boolean> {
+  const r = await getAuthorizeAuth().apiFetch(authorizePath('request', requestId));
+  return r.ok;
+}
+
 /** redirect_to 由 api 組成；這裡是 defense in depth：只接受 https，或本機 loopback 的 http（行動端開發用）。 */
 function isSafeRedirect(raw: string): boolean {
   try {
@@ -68,8 +74,9 @@ export async function approveAuthorization(
       if (res.status === 403) return { kind: 'failed', reason: 'forbidden' };
       if (res.status === 400 && opts.grant) {
         const message = await apiErrorMessage(res);
-        // 「請求不存在／已過期」也是 DATA_VALIDATION：那種重送也沒用，照舊當過期
-        if (message && !message.startsWith('授權請求不存在')) return { kind: 'invalid', message };
+        // api 對「勾選不合規則」與「請求不存在／已過期／已使用」回同一個 400 DATA_VALIDATION，訊息文字不是契約；
+        // 改以「請求還在不在」判斷：重新 GET 得到 → 勾選錯誤，可修正重送；讀不到 → 過期，重送也沒用。
+        if (message && await requestStillExists(requestId)) return { kind: 'invalid', message };
       }
       return { kind: 'failed', reason: 'expired' };
     }

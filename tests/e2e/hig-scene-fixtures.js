@@ -4,7 +4,7 @@
  * hig-a11y-collect.spec.js（axe、重排、鍵盤焦點的收集）共用，避免兩邊的場景清單各自過期。
  */
 const { expect } = require('@playwright/test');
-const { MOCK_TRIPS_LIST, MOCK_TRIP_META_OKINAWA, MOCK_DAY1_OKINAWA } = require('./api-mocks');
+const { MOCK_TRIPS_LIST, MOCK_TRIP_META_OKINAWA, MOCK_DAY1_OKINAWA, stubAccessTokens } = require('./api-mocks');
 
 const TRIP = MOCK_TRIPS_LIST[0].tripId;
 
@@ -34,26 +34,7 @@ const SHARE_NOTES = { flights: [], lodgings: [], reservations: [], pretripNotes:
 const stubShareRead = (page) =>
   page.route(/\/api\/share\/demo-share$/, (r) =>
     r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ meta: { ...MOCK_TRIP_META_OKINAWA, sharedBy: 'Ray' }, days: [MOCK_DAY1_OKINAWA], notes: SHARE_NOTES }) }));
-// #1769 存取權杖：一組正常、一組快到期（有「重新建立」）；建立回一次性明文。到期以「現在」起算，畫面的剩餘天數才穩定。
-const stubAccessTokens = (page) => {
-  const DAY = 24 * 60 * 60 * 1000;
-  const iso = (ms) => new Date(ms).toISOString();
-  const now = Date.now();
-  const tokens = [
-    { id: 'at-1', name: '家族群組 MuseBot', tokenHint: 'aB3x', scopes: ['trips:read'], tripRange: { kind: 'all' }, createdAt: iso(now - 2 * DAY), expiresAt: iso(now + 28 * DAY), lastUsedAt: iso(now - 2 * 60 * 60 * 1000) },
-    { id: 'at-2', name: '我的 MuseBot', tokenHint: 'Zz9q', scopes: ['trips:read', 'trips:write', 'favorites:read'], tripRange: { kind: 'selected', tripIds: [TRIP] }, createdAt: iso(now - 23 * DAY), expiresAt: iso(now + 7 * DAY), lastUsedAt: null },
-  ];
-  return page.route(/\/api\/account\/access-tokens(?:\/[^/]+)?$/, (r) => {
-    const m = r.request().method();
-    if (m === 'GET') return r.fulfill(json({ accessTokens: tokens }));
-    if (m === 'POST') {
-      const b = r.request().postDataJSON();
-      const accessToken = { id: 'at-3', name: b.name, tokenHint: 'Qw7e', scopes: b.scopes, tripRange: b.tripRange, createdAt: iso(now), expiresAt: iso(now + b.expiresInDays * DAY), lastUsedAt: null };
-      return r.fulfill(json({ token: 'tripline_pat_7Qm2xK9vR4nL8wB3sJ6hF1dY5cT0pZaEuGx4Tn2Qw7e', accessToken }, 201));
-    }
-    return r.fulfill(json({ ok: true, revokedId: r.request().url().split('/').pop() }));
-  });
-};
+// #1769 存取權杖的 mock 在 api-mocks（setupApiMocks 預設就掛上，設計守門與 axe 掃描也用得到）。
 const ACCESS_TOKENS_NEW = { path: '/account/access-tokens/new', stub: stubAccessTokens };
 const createAccessToken = async (page) => {
   await page.getByTestId('access-token-name').fill('家族群組 MuseBot');

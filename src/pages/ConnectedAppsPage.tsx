@@ -14,6 +14,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useMyTrips, type MyTrip } from '../hooks/useMyTrips';
 import { isWriteScope, scopeLabel } from '../lib/accessScopes';
+import { routes } from '../lib/routes';
 import type { components } from '../api/schema';
 import { typedApi, unwrap } from '../lib/api/typed';
 import AppShell from '../components/shell/AppShell';
@@ -207,7 +208,7 @@ export default function ConnectedAppsPage() {
       <TitleBar title="已連結的應用程式" back={() => navigate('/account')} />
       <div className="tp-settings-inner">
         <p className="tp-page-eyebrow">設定</p>
-        <p className="tp-page-meta">這些應用程式可以使用你的 Tripline 帳號。撤銷後該應用程式將立即失去存取權。只能帶固定 header 的工具（例如 MuseBot）改用<Link to="/account/access-tokens" style={{ color: 'inherit', textDecoration: 'underline' }} data-testid="connected-apps-access-tokens-link">存取權杖</Link>。</p>
+        <p className="tp-page-meta">這些應用程式可以使用你的 Tripline 帳號。撤銷後該應用程式將立即失去存取權。只能帶固定 header 的工具（例如 MuseBot）改用<Link to={routes.accountAccessTokens()} style={{ color: 'inherit', textDecoration: 'underline' }} data-testid="connected-apps-access-tokens-link">存取權杖</Link>。</p>
 
         {/* Tripline AI 排程就地授權入口 —— 讓「行程已存在、只用 AI 聊天」的 owner 在設定頁
             也能授權（不只 NewTripPage / 聊天送出當下）。撤銷仍走下方應用列的「撤銷」。 */}

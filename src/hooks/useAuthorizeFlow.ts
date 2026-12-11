@@ -8,13 +8,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getAuthorizeAuth } from '../lib/auth';
 import { approveAuthorization, denyAuthorization, type ApproveResult } from '../lib/auth/authorizeApprove';
-import { ACCESS_SCOPES, MY_TRIPS_PATH, REQUEST_ID, USERINFO_PATH, authorizePath, isAccessScope, type AccessScope, type McpGrant } from '../lib/auth/authorizeContract';
+import { MY_TRIPS_PATH, REQUEST_ID, USERINFO_PATH, authorizePath, type McpGrant } from '../lib/auth/authorizeContract';
+import { ACCESS_SCOPES, REQUIRED_ACCESS_SCOPE, isAccessScope, type AccessScope } from '../lib/accessScopes';
 import { classifyLoginError } from '../lib/auth/loginError';
 import { clearApiCache } from '../lib/logout';
 
 /** MCP OAuth 授權的同意資料。 */
 export interface McpRequestView {
-  /** 可勾選、也是預設勾選的存取範圍（api 的 scopes；依固定順序）。 */
+  /**
+   * 步驟 1 列出的存取範圍：api 的 scopes（可勾選）∪ mcp.requested_scopes（client 申請的）∪ 必要的 trips:read，依固定順序。
+   * client 沒申請 trips:read 時它也一定在列表裡（標「必要」），不會只出現在摘要。
+   */
+  options: AccessScope[];
+  /** 預設勾選：api 的 scopes ∪ trips:read（依固定順序）。 */
   scopes: AccessScope[];
   /** 回呼網址主機（MCP 規範要求清楚顯示）。 */
   redirectHost: string;
@@ -47,8 +53,11 @@ interface AuthRequestBody {
 
 function parseMcp(body: AuthRequestBody): McpRequestView | undefined {
   if (body.client?.kind !== 'mcp_oauth' || !body.mcp || !Array.isArray(body.scopes)) return undefined;
-  const offered = new Set(body.scopes.filter(isAccessScope));
+  const offered = new Set<AccessScope>([...body.scopes.filter(isAccessScope), REQUIRED_ACCESS_SCOPE]);
+  const requested = (body.mcp as { requested_scopes?: unknown }).requested_scopes;
+  const listed = new Set<AccessScope>([...offered, ...(Array.isArray(requested) ? requested.filter(isAccessScope) : [])]);
   return {
+    options: ACCESS_SCOPES.filter((s) => listed.has(s)),
     scopes: ACCESS_SCOPES.filter((s) => offered.has(s)),
     redirectHost: typeof body.redirect_host === 'string' ? body.redirect_host : '',
     localhostRedirect: body.localhost_redirect === true,

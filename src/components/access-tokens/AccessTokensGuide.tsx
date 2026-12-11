@@ -7,19 +7,18 @@
  */
 import { Link } from 'react-router-dom';
 import {
-  ACCESS_SCOPES,
   ACCESS_TOKEN_DEFAULT_DAYS,
   ACCESS_TOKEN_IDLE_DAYS,
   ACCESS_TOKEN_MAX_DAYS,
   ACCESS_TOKEN_SOON_DAYS,
   CLAUDE_CODE_OAUTH_COMMAND,
   GROUP_WARNING,
-  INTERSECTION_NOTE,
   PUBLIC_MCP_URL,
   TOKEN_PLACEHOLDER,
   claudeCodeTokenCommand,
   museBotMcpJson,
 } from '../../lib/accessTokens';
+import { ACCESS_SCOPE_OPTIONS, INTERSECTION_NOTE } from '../../lib/accessScopes';
 import TitleBar from '../shell/TitleBar';
 
 export const ACCESS_TOKENS_GUIDE_STYLES = `
@@ -93,7 +92,7 @@ export default function AccessTokensGuide({ onBack }: { onBack: () => void }) {
         <Section id="scopes" title="存取範圍">
           <p>建立存取權杖或在授權頁同意時，勾選要給第三方工具的上限：</p>
           <ul className="tp-at-guide-scopes">
-            {ACCESS_SCOPES.map((s) => (
+            {ACCESS_SCOPE_OPTIONS.map((s) => (
               <li key={s.key}>
                 <span className={`tp-at-pill${s.write ? ' is-write' : ''}`} title={s.key}>{s.label}</span>
                 <span>{s.desc}</span>

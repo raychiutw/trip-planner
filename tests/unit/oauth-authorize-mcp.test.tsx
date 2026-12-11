@@ -80,6 +80,20 @@ describe('步驟 1：存取範圍', () => {
     expect(within(screen.getByTestId('authz-scope-favorites:read')).queryByText('會改動資料')).toBeNull();
   });
 
+  it('列表是 api scopes 與 requested_scopes 的聯集，「查看行程」一定列出並標必要（client 沒申請、scopes 也漏給時）', async () => {
+    req = { ...MCP_REQ, scopes: ['trips:write'], mcp: { ...MCP_REQ.mcp, requested_scopes: ['trips:write', 'favorites:read'] } };
+    renderPage();
+    await screen.findByTestId('authz-mcp-step1');
+    expect(scopeBox('查看行程').checked).toBe(true);
+    expect(scopeBox('查看行程').disabled).toBe(true);
+    expect(within(screen.getByTestId('authz-scope-trips:read')).getByText('必要')).toBeTruthy();
+    expect(scopeBox('修改行程').checked).toBe(true);
+    // 只出現在 requested_scopes：列出，但不在 api 的預設勾選內 → 不預設勾
+    expect(scopeBox('查看收藏').checked).toBe(false);
+    const order = screen.getAllByRole('checkbox').map((el) => el.closest('label')?.getAttribute('data-testid'));
+    expect(order).toEqual(['authz-scope-trips:read', 'authz-scope-trips:write', 'authz-scope-favorites:read']);
+  });
+
   it('顯示回呼網址主機；不是 localhost 時沒有警示', async () => {
     renderPage();
     await screen.findByTestId('authz-mcp-step1');

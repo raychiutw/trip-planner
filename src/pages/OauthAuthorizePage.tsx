@@ -20,15 +20,7 @@ import PasswordToggle, { usePasswordVisibility } from '../components/auth/Passwo
 import McpConsent from '../components/auth/McpConsent';
 import { useAuthorizeFlow } from '../hooks/useAuthorizeFlow';
 import { BIOMETRIC_BUTTON, parseBiometricHint } from '../lib/auth/authorizeContract';
-
-const SCOPE_NAMES: Record<string, { name: string; description: string }> = {
-  openid: { name: '身分識別', description: '識別您的身分（唯一 ID）' },
-  profile: { name: '基本資料', description: '名稱與頭像' },
-  email: { name: '電子郵件', description: '您的電子郵件地址' },
-  offline_access: { name: '離線存取', description: '保持登入，不必每次重新輸入' },
-  'trips:read': { name: '查看行程', description: '讀取您的行程資料' },
-  'trips:write': { name: '修改行程', description: '建立／修改您的行程' },
-};
+import { scopeDescription, scopeLabel } from '../lib/accessScopes';
 
 const SCOPED_STYLES = `
 .tp-authz-shell { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; padding: 32px 20px; background: var(--color-background); color: var(--color-foreground); }
@@ -185,11 +177,11 @@ export default function OauthAuthorizePage() {
                 <div className="tp-authz-scopes" role="group" aria-label="要求以下權限" data-testid="authz-scopes">
                   {view.request.scopes.map((raw) => {
                     const s = raw.slice(0, 64);
-                    const d = SCOPE_NAMES[s];
+                    const desc = scopeDescription(s);
                     return (
                       <div className="tp-authz-scope" key={s}>
                         <CheckIcon />
-                        <span><strong>{d?.name ?? s}</strong>{d ? <> — {d.description}</> : null}</span>
+                        <span><strong>{scopeLabel(s)}</strong>{desc ? <> — {desc}</> : null}</span>
                       </div>
                     );
                   })}

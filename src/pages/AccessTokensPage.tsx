@@ -22,23 +22,24 @@ import { useSheetBehavior } from '../hooks/useSheetBehavior';
 import { typedApi, unwrap } from '../lib/api/typed';
 import { ApiError } from '../lib/errors';
 import {
-  ACCESS_SCOPES,
   ACCESS_TOKEN_DEFAULT_DAYS,
   ACCESS_TOKEN_EXPIRY_PRESETS,
   ACCESS_TOKEN_LIMIT,
   ACCESS_TOKEN_MAX_DAYS,
   ACCESS_TOKEN_SOON_DAYS,
+  DAY_MS,
   DEFAULT_ACCESS_SCOPES,
   GROUP_WARNING,
-  INTERSECTION_NOTE,
   daysUntil,
   expiryDateAfter,
   formatExpiryDate,
   formatLastUsed,
+  formatLocalDate,
   museBotMcpJson,
-  type AccessScope,
 } from '../lib/accessTokens';
-import { isWriteScope, scopeLabel } from '../lib/accessScopes';
+import { ACCESS_SCOPES, ACCESS_SCOPE_OPTIONS, INTERSECTION_NOTE, TRIP_ROLE_LABEL, isWriteScope, scopeLabel, type AccessScope } from '../lib/accessScopes';
+import { routes } from '../lib/routes';
+import { ErrorCode } from '../types/api';
 import AppShell from '../components/shell/AppShell';
 import DesktopSidebarConnected from '../components/shell/DesktopSidebarConnected';
 import GlobalBottomNav from '../components/shell/GlobalBottomNav';
@@ -46,17 +47,15 @@ import TitleBar from '../components/shell/TitleBar';
 import TitleBarPrimaryAction from '../components/shell/TitleBarPrimaryAction';
 import ErrorBanner from '../components/shared/ErrorBanner';
 import ConfirmModal from '../components/shared/ConfirmModal';
-import Icon from '../components/shared/Icon';
+import CheckRow, { CHECK_ROW_STYLES } from '../components/shared/CheckRow';
 import AccessTokensGuide, { ACCESS_TOKENS_GUIDE_STYLES } from '../components/access-tokens/AccessTokensGuide';
 
 type AccessToken = components['schemas']['Account_AccessToken'];
 type AccessTokenCreated = components['schemas']['Account_AccessTokenCreated'];
 type TripRange = components['schemas']['Account_TripRange'];
 
-const BASE = '/account/access-tokens';
+const BASE = routes.accountAccessTokens();
 const GUIDE = `${BASE}/guide`;
-const DAY_MS = 24 * 60 * 60 * 1000;
-const ROLE_LABEL: Record<NonNullable<MyTrip['role']>, string> = { owner: '擁有者', member: '旅伴（可編輯）', viewer: '旅伴（唯讀）' };
 
 const SCOPED_STYLES = `
 .tp-at-shell { min-height: 100%; background: var(--color-secondary); }
@@ -95,7 +94,7 @@ body.dark .tp-at-count { color: var(--color-foreground); }
 .tp-at-warn { display: flex; gap: 10px; align-items: flex-start; border-radius: var(--radius-md); padding: 12px 14px; background: var(--color-warning-bg); color: var(--color-foreground); font-size: var(--font-size-footnote); line-height: 1.55; }
 .tp-at-warn.is-danger { background: var(--color-destructive-bg); }
 .tp-at-warn b { display: block; font-size: var(--font-size-callout); margin-bottom: 2px; }
-.tp-at-warn-icon { flex-shrink: 0; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--color-warning); color: #fff; font-weight: 800; font-size: 13px; }
+.tp-at-warn-icon { flex-shrink: 0; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--color-warning); color: var(--color-background); font-weight: 800; font-size: 0.8125rem; }
 .tp-at-warn.is-danger .tp-at-warn-icon { background: var(--color-destructive); }
 .tp-at-from { border-radius: var(--radius-md); padding: 12px 14px; margin-top: 12px; background: var(--color-background); border: 1px solid var(--color-border); font-size: var(--font-size-footnote); line-height: 1.55; }
 .tp-at-label { font-size: var(--font-size-footnote); font-weight: 700; color: var(--color-muted); margin: 20px 4px 8px; display: block; }
@@ -104,24 +103,8 @@ body.dark .tp-at-count { color: var(--color-foreground); }
 .tp-at-info { font-size: var(--font-size-footnote); color: var(--color-muted); line-height: 1.55; margin: 8px 4px 0; }
 .tp-at-error { font-size: var(--font-size-footnote); color: var(--color-destructive); margin: 12px 4px 0; }
 
-/* 勾選列：原生 input 透明鋪滿整列（觸控目標＝整列 ≥44px，HIG A1），看得到的方框／圓點是旁邊的 .tp-at-box。 */
-.tp-at-check { position: relative; display: flex; gap: 12px; align-items: flex-start; padding: 12px 16px; min-height: 52px; box-sizing: border-box; }
-.tp-at-check + .tp-at-check { border-top: 1px solid var(--color-border); }
-.tp-at-check:first-child { border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
-.tp-at-check:last-child { border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
-.tp-at-check:focus-within { z-index: 1; background: var(--color-accent-subtle); outline: 2px solid var(--color-focus-ring); outline-offset: 2px; box-shadow: 0 0 0 2px var(--color-background); }
-.tp-at-check input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.tp-at-box { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-top: 1px; border: 2px solid var(--color-muted); border-radius: 6px; color: var(--color-accent-foreground); box-sizing: border-box; }
-.tp-at-box svg { width: 14px; height: 14px; visibility: hidden; }
-.tp-at-check input:checked + .tp-at-box { background: var(--color-accent-fill); border-color: var(--color-accent-fill); }
-.tp-at-check input:checked + .tp-at-box svg { visibility: visible; }
-.tp-at-box.is-radio { border-radius: 50%; }
-.tp-at-box.is-radio::after { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--color-accent-foreground); visibility: hidden; }
-.tp-at-check input:checked + .tp-at-box.is-radio::after { visibility: visible; }
-.tp-at-check-name { font-weight: 600; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.tp-at-check-desc { font-size: var(--font-size-footnote); color: var(--color-muted); margin-top: 2px; }
 .tp-at-trips { padding: 0 16px 8px 50px; border-top: 1px solid var(--color-border); }
-.tp-at-trips .tp-at-check { padding: 10px 0; border-radius: 0; }
+.tp-at-trips .tp-check { padding: 10px 0; border-radius: 0; }
 .tp-at-trips-empty { padding: 12px 0; font-size: var(--font-size-footnote); color: var(--color-muted); }
 
 .tp-at-seg { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -163,12 +146,6 @@ function draftFrom(t: AccessToken | undefined): Draft {
   };
 }
 
-/** 本地日期 YYYY-MM-DD（<input type="date"> 的值）。 */
-function isoDate(d: Date): string {
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-}
-
 /** 自訂日期 → 從今天起的天數（以本地日曆日計，限制在 1–90）。 */
 function daysToDate(value: string, now = Date.now()): number {
   const [y, m, d] = value.split('-').map(Number);
@@ -193,21 +170,6 @@ function GroupWarning({ writeScopes }: { writeScopes: AccessScope[] }) {
   );
 }
 
-function CheckRow({ type = 'checkbox', name, checked, onChange, title, desc, extra, testId }: {
-  type?: 'checkbox' | 'radio'; name?: string; checked: boolean; onChange: () => void; title: string; desc?: string; extra?: React.ReactNode; testId?: string;
-}) {
-  return (
-    <label className="tp-at-check">
-      <input type={type} name={name} checked={checked} onChange={onChange} data-testid={testId} />
-      <span className={`tp-at-box${type === 'radio' ? ' is-radio' : ''}`} aria-hidden="true">{type === 'checkbox' && <Icon name="check" />}</span>
-      <span>
-        <span className="tp-at-check-name">{title}{extra}</span>
-        {desc && <span className="tp-at-check-desc" style={{ display: 'block' }}>{desc}</span>}
-      </span>
-    </label>
-  );
-}
-
 function CreateForm({ source, trips, onCreated, onCancel }: {
   source: AccessToken | undefined;
   trips: MyTrip[] | undefined;
@@ -218,7 +180,7 @@ function CreateForm({ source, trips, onCreated, onCancel }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const recreate = source !== undefined;
-  const writeScopes = ACCESS_SCOPES.filter((s) => s.write && d.scopes.includes(s.key)).map((s) => s.key);
+  const writeScopes = ACCESS_SCOPES.filter((s) => isWriteScope(s) && d.scopes.includes(s));
   const selectedIds = d.tripRange.kind === 'selected' ? d.tripRange.tripIds : [];
   const days = d.customDate ? daysToDate(d.customDate) : d.days;
   const name = d.name.trim();
@@ -237,13 +199,13 @@ function CreateForm({ source, trips, onCreated, onCancel }: {
     setError(null);
     try {
       // 存取範圍依固定順序送出（與勾選順序無關）
-      const scopes = ACCESS_SCOPES.map((s) => s.key).filter((k) => d.scopes.includes(k));
+      const scopes = ACCESS_SCOPES.filter((k) => d.scopes.includes(k));
       const result = unwrap(await typedApi.post('/api/account/access-tokens', {
         body: { name, scopes, tripRange: d.tripRange, expiresInDays: days },
       })) as AccessTokenCreated;
       onCreated(result);
     } catch (err) {
-      setError(err instanceof ApiError && (err.code as string) === 'ACCESS_TOKEN_LIMIT_REACHED'
+      setError(err instanceof ApiError && err.code === ErrorCode.ACCESS_TOKEN_LIMIT_REACHED
         ? `最多同時有 ${ACCESS_TOKEN_LIMIT} 組存取權杖，請先撤銷不用的再建立。`
         : '無法建立存取權杖，請稍後再試。');
       setBusy(false);
@@ -271,9 +233,9 @@ function CreateForm({ source, trips, onCreated, onCancel }: {
 
         <span className="tp-at-label" id="access-token-scopes-label">存取範圍</span>
         <div className="tp-at-section" role="group" aria-labelledby="access-token-scopes-label">
-          {ACCESS_SCOPES.map((s) => (
+          {ACCESS_SCOPE_OPTIONS.map((s) => (
             <CheckRow key={s.key} checked={d.scopes.includes(s.key)} onChange={() => toggleScope(s.key)} title={s.label} desc={s.desc}
-              testId={`access-token-scope-${s.key}`} extra={s.write ? <span className="tp-at-pill is-write">會改動資料</span> : undefined} />
+              inputTestId={`access-token-scope-${s.key}`} extra={s.write ? <span className="tp-at-pill is-write">會改動資料</span> : undefined} />
           ))}
         </div>
         <p className="tp-at-info">{INTERSECTION_NOTE}</p>
@@ -281,18 +243,18 @@ function CreateForm({ source, trips, onCreated, onCancel }: {
         <span className="tp-at-label" id="access-token-trips-label">行程範圍</span>
         <div className="tp-at-section" role="radiogroup" aria-labelledby="access-token-trips-label">
           <CheckRow type="radio" name="access-token-trips" checked={d.tripRange.kind === 'all'} onChange={() => setD((p) => ({ ...p, tripRange: { kind: 'all' } }))}
-            title="全部行程" desc="包含之後新建或加入的行程（每次請求時即時判定）" testId="access-token-trips-all" />
+            title="全部行程" desc="包含之後新建或加入的行程（每次請求時即時判定）" inputTestId="access-token-trips-all" />
           <CheckRow type="radio" name="access-token-trips" checked={d.tripRange.kind === 'selected'}
             onChange={() => setD((p) => ({ ...p, tripRange: p.tripRange.kind === 'selected' ? p.tripRange : { kind: 'selected', tripIds: [] } }))}
-            title="指定行程" desc="只有勾選的行程；之後新建的行程不會自動加入" testId="access-token-trips-selected" />
+            title="指定行程" desc="只有勾選的行程；之後新建的行程不會自動加入" inputTestId="access-token-trips-selected" />
           {d.tripRange.kind === 'selected' && (
             <div className="tp-at-trips" role="group" aria-label="要開放的行程">
               {trips === undefined && <div className="tp-at-trips-empty">載入行程中…</div>}
               {trips !== undefined && trips.length === 0 && <div className="tp-at-trips-empty">你還沒有任何行程。</div>}
               {trips?.map((t) => (
                 <CheckRow key={t.tripId} checked={selectedIds.includes(t.tripId)} onChange={() => toggleTrip(t.tripId)} title={t.name}
-                  desc={t.startDate && t.endDate ? `${t.startDate} – ${t.endDate}` : undefined} testId={`access-token-trip-${t.tripId}`}
-                  extra={t.role ? <span className="tp-at-pill">{ROLE_LABEL[t.role]}</span> : undefined} />
+                  desc={t.startDate && t.endDate ? `${t.startDate} – ${t.endDate}` : undefined} inputTestId={`access-token-trip-${t.tripId}`}
+                  extra={t.role ? <span className="tp-at-pill">{TRIP_ROLE_LABEL[t.role]}</span> : undefined} />
               ))}
             </div>
           )}
@@ -307,13 +269,13 @@ function CreateForm({ source, trips, onCreated, onCancel }: {
             </button>
           ))}
           <button type="button" aria-pressed={d.customDate !== null} data-testid="access-token-expiry-custom"
-            onClick={() => setD((p) => ({ ...p, customDate: p.customDate ?? isoDate(expiryDateAfter(p.days, now)) }))}>
+            onClick={() => setD((p) => ({ ...p, customDate: p.customDate ?? formatLocalDate(expiryDateAfter(p.days, now), '-') }))}>
             自訂日期…
           </button>
         </div>
         {d.customDate !== null && (
           <input type="date" className="tp-at-input tp-at-date" aria-label="到期日" data-testid="access-token-expiry-date"
-            min={isoDate(expiryDateAfter(1, now))} max={isoDate(expiryDateAfter(ACCESS_TOKEN_MAX_DAYS, now))}
+            min={formatLocalDate(expiryDateAfter(1, now), '-')} max={formatLocalDate(expiryDateAfter(ACCESS_TOKEN_MAX_DAYS, now), '-')}
             value={d.customDate} onChange={(e) => { const v = e.target.value; if (v) setD((p) => ({ ...p, customDate: v })); }} />
         )}
         <p className="tp-at-info" data-testid="access-token-expiry-info">
@@ -533,7 +495,7 @@ export default function AccessTokensPage() {
 
   return (
     <>
-      <style>{guide ? SCOPED_STYLES + ACCESS_TOKENS_GUIDE_STYLES : SCOPED_STYLES}</style>
+      <style>{guide ? SCOPED_STYLES + ACCESS_TOKENS_GUIDE_STYLES : SCOPED_STYLES + CHECK_ROW_STYLES}</style>
       <AppShell sidebar={<DesktopSidebarConnected />} main={main} bottomNav={<GlobalBottomNav authed={true} />} />
       {onList && revealed && <RevealDialog created={revealed} onDone={() => setRevealed(null)} />}
       <ConfirmModal

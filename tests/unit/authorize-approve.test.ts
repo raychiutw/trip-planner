@@ -17,12 +17,15 @@ const count = (suffix: string) => calls().filter((u) => u.endsWith(suffix)).leng
 const plain = { wantBio: false };
 
 let approveRes: () => Response | Promise<Response>;
+// GET 授權請求（approve 400 後用來判斷請求是否還在）
+let requestRes: () => Response | Promise<Response>;
 // intentResults 依序回應：Error 代表網路失敗，數字代表 HTTP 狀態；用完後固定 204
 let intentResults: Array<number | Error>;
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   approveRes = () => json({ redirect_to: CB });
+  requestRes = () => json({ client: { app_name: 'Claude', kind: 'mcp_oauth' }, scopes: ['trips:read'] });
   intentResults = [];
   let i = 0;
   fake.apiFetch.mockReset().mockImplementation(async (input: string) => {
@@ -31,6 +34,7 @@ beforeEach(() => {
       if (r instanceof Error) throw r;
       return new Response(null, { status: r });
     }
+    if (String(input).endsWith('/requests/req1')) return requestRes();
     return approveRes();
   });
   fake.getAuthorizeAuth.mockReset().mockReturnValue({ apiFetch: fake.apiFetch });
@@ -152,9 +156,22 @@ describe('MCP 授權：帶使用者的勾選（#1775）', () => {
       .toEqual({ kind: 'invalid', message: '欄位不正確：trip_range.tripIds（必須是自己所屬的行程）' });
   });
 
-  it('有 grant 但 400 是「授權請求不存在、已過期或已使用」→ failed expired（重送也沒用）', async () => {
-    approveRes = () => json({ error: { code: 'DATA_VALIDATION', message: '授權請求不存在、已過期或已使用' } }, 400);
+  it('有 grant 時 400、但重新讀取授權請求也失敗（請求已不存在）→ failed expired，不看訊息文字', async () => {
+    approveRes = () => json({ error: { code: 'DATA_VALIDATION', message: '這個請求已經失效了' } }, 400);
+    requestRes = () => json({ error: { code: 'DATA_VALIDATION', message: '這個請求已經失效了' } }, 400);
     expect(await run({ wantBio: false, grant: { scopes: ['trips:read'] } })).toEqual({ kind: 'failed', reason: 'expired' });
+    expect(count('/requests/req1')).toBe(1);
+  });
+
+  it('有 grant 時 400 且請求還在，即使訊息以「授權請求不存在」開頭也當勾選錯誤 → invalid', async () => {
+    approveRes = () => json({ error: { code: 'DATA_VALIDATION', message: '授權請求不存在的行程：t9' } }, 400);
+    expect(await run({ wantBio: false, grant: { scopes: ['trips:read'] } })).toEqual({ kind: 'invalid', message: '授權請求不存在的行程：t9' });
+  });
+
+  it('有 grant 時 400、重新讀取遇到網路錯誤 → failed network', async () => {
+    approveRes = () => json({ error: { code: 'DATA_VALIDATION', message: 'x' } }, 400);
+    requestRes = () => { throw new TypeError('Failed to fetch'); };
+    expect(await run({ wantBio: false, grant: { scopes: ['trips:read'] } })).toEqual({ kind: 'failed', reason: 'network' });
   });
 
   it('沒有 grant（預先註冊 client）→ 不帶 body，維持原本呼叫', async () => {

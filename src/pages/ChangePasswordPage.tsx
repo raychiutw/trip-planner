@@ -22,7 +22,7 @@ import DesktopSidebarConnected from '../components/shell/DesktopSidebarConnected
 import GlobalBottomNav from '../components/shell/GlobalBottomNav';
 import TitleBar from '../components/shell/TitleBar';
 import TitleBarPrimaryAction from '../components/shell/TitleBarPrimaryAction';
-import Icon from '../components/shared/Icon';
+import CheckRow, { CHECK_ROW_STYLES } from '../components/shared/CheckRow';
 
 const SCOPED_STYLES = `
 .tp-chgpw-shell { min-height: 100%; background: var(--color-secondary); overflow-y: auto; }
@@ -42,16 +42,7 @@ const SCOPED_STYLES = `
 .tp-chgpw-foot, .tp-chgpw-error { margin: 8px 16px 0; font-size: var(--font-size-footnote); }
 .tp-chgpw-foot { color: var(--color-muted); }
 .tp-chgpw-error { color: var(--color-destructive); }
-/* 勾選列：沿用同一種 inset grouped 群組與整列焦點指示。
-   原生 checkbox 透明鋪滿整列（觸控目標＝整列 ≥44px，HIG A1），看得到的方框是旁邊的 .tp-chgpw-box。 */
 .tp-chgpw-foot + .tp-chgpw-group { margin-top: 24px; }
-.tp-chgpw-check { position: relative; display: flex; align-items: center; gap: 12px; padding: 4px 16px; min-height: 52px; border-radius: var(--radius-lg); }
-.tp-chgpw-check:focus-within { z-index: 1; background: var(--color-accent-subtle); outline: 2px solid var(--color-focus-ring); outline-offset: 2px; box-shadow: 0 0 0 2px var(--color-background); }
-.tp-chgpw-check input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.tp-chgpw-box { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border: 2px solid var(--color-muted); border-radius: 6px; color: var(--color-accent-foreground); }
-.tp-chgpw-box svg { width: 14px; height: 14px; visibility: hidden; }
-.tp-chgpw-check input:checked + .tp-chgpw-box { background: var(--color-accent-fill); border-color: var(--color-accent-fill); }
-.tp-chgpw-check input:checked + .tp-chgpw-box svg { visibility: visible; }
 @media (max-width: 480px) { .tp-chgpw-row { grid-template-columns: 5.5rem 1fr auto; } }
 `;
 
@@ -156,12 +147,8 @@ export default function ChangePasswordPage() {
           {/* 常駐說明：規則不能只放在 placeholder（輸入後就消失） */}
           <p className="tp-chgpw-foot">新密碼至少 {CHANGE_PASSWORD_MIN_LENGTH} 字元。變更後，其他裝置會被登出，這台維持登入。</p>
           <div className="tp-chgpw-group">
-            <label className="tp-chgpw-check">
-              <input type="checkbox" data-testid="change-password-revoke-tokens" checked={revokeTokens}
-                onChange={(e) => setRevokeTokens(e.target.checked)} aria-describedby="chgpw-revoke-foot" />
-              <span className="tp-chgpw-box" aria-hidden="true"><Icon name="check" /></span>
-              <span>同時撤銷所有存取權杖</span>
-            </label>
+            <CheckRow inputTestId="change-password-revoke-tokens" checked={revokeTokens} onChange={() => setRevokeTokens((v) => !v)}
+              describedBy="chgpw-revoke-foot" title="同時撤銷所有存取權杖" />
           </div>
           <p id="chgpw-revoke-foot" className="tp-chgpw-foot">已連結的第三方工具會立即無法連線，需要重新設定。</p>
           {/* 表單的預設送出鈕：主要動作在標題列（表單外），這顆讓 Enter 鍵可以送出 */}
@@ -173,7 +160,7 @@ export default function ChangePasswordPage() {
 
   return (
     <>
-      <style>{SCOPED_STYLES}</style>
+      <style>{SCOPED_STYLES + CHECK_ROW_STYLES}</style>
       <AppShell sidebar={<DesktopSidebarConnected />} main={main} bottomNav={<GlobalBottomNav authed={true} />} />
     </>
   );

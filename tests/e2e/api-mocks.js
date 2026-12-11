@@ -763,6 +763,8 @@ async function setupApiMocks(page) {
     return route.fulfill({ status: 405, contentType: 'application/json', body: JSON.stringify({ error: 'Method not allowed' }) });
   });
 
+  await stubAccessTokens(page);
+
   await page.route(/\/api\/account\/connected-apps(?:\/[^/]+)?$/, async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
@@ -1006,8 +1008,31 @@ async function setupApiMocks(page) {
   });
 }
 
+// #1769 存取權杖（GET 列表／POST 建立／DELETE 撤銷）：一組正常、一組快到期（有「重新建立」）；建立回一次性明文。到期以「現在」起算，畫面的剩餘天數才穩定。
+const stubAccessTokens = (page) => {
+  const json = (body, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
+  const DAY = 24 * 60 * 60 * 1000;
+  const iso = (ms) => new Date(ms).toISOString();
+  const now = Date.now();
+  const tokens = [
+    { id: 'at-1', name: '家族群組 MuseBot', tokenHint: 'aB3x', scopes: ['trips:read'], tripRange: { kind: 'all' }, createdAt: iso(now - 2 * DAY), expiresAt: iso(now + 28 * DAY), lastUsedAt: iso(now - 2 * 60 * 60 * 1000) },
+    { id: 'at-2', name: '我的 MuseBot', tokenHint: 'Zz9q', scopes: ['trips:read', 'trips:write', 'favorites:read'], tripRange: { kind: 'selected', tripIds: [MOCK_TRIPS_LIST[0].tripId] }, createdAt: iso(now - 23 * DAY), expiresAt: iso(now + 7 * DAY), lastUsedAt: null },
+  ];
+  return page.route(/\/api\/account\/access-tokens(?:\/[^/]+)?$/, (r) => {
+    const m = r.request().method();
+    if (m === 'GET') return r.fulfill(json({ accessTokens: tokens }));
+    if (m === 'POST') {
+      const b = r.request().postDataJSON();
+      const accessToken = { id: 'at-3', name: b.name, tokenHint: 'Qw7e', scopes: b.scopes, tripRange: b.tripRange, createdAt: iso(now), expiresAt: iso(now + b.expiresInDays * DAY), lastUsedAt: null };
+      return r.fulfill(json({ token: 'tripline_pat_7Qm2xK9vR4nL8wB3sJ6hF1dY5cT0pZaEuGx4Tn2Qw7e', accessToken }, 201));
+    }
+    return r.fulfill(json({ ok: true, revokedId: r.request().url().split('/').pop() }));
+  });
+};
+
 module.exports = {
   setupApiMocks,
+  stubAccessTokens,
   MOCK_TRIPS_LIST,
   MOCK_USER,
   MOCK_TRIP_META_OKINAWA,

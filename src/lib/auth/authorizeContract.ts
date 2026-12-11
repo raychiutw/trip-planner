@@ -3,6 +3,7 @@
  * 型別一律從 api 的 OpenAPI（src/api/schema.d.ts）推導，api 改 enum 時這裡編譯就會紅，不用 `as` 強轉。
  */
 import type { paths } from '../../api/schema';
+import type { AccessScope } from '../accessScopes';
 
 type AuthorizeQuery = NonNullable<paths['/api/oauth/authorize']['get']['parameters']['query']>;
 
@@ -33,23 +34,13 @@ export function parseBiometricHint(raw: string | null): BiometricHint | null {
 export type McpGrant = NonNullable<
   paths['/api/oauth/authorize/requests/{id}/approve']['post']['requestBody']
 >['content']['application/json'];
-/** 存取範圍（api 的 enum）。 */
-export type AccessScope = NonNullable<McpGrant['scopes']>[number];
 /** 行程範圍。 */
 export type TripRange = NonNullable<McpGrant['trip_range']>;
 
-/** 存取範圍的固定順序（同 api 的 ACCESS_SCOPES）；下面的型別檢查讓 api 新增／移除 enum 時這裡編譯失敗。 */
-export const ACCESS_SCOPES = ['trips:read', 'trips:write', 'trips:delete', 'trips:manage', 'favorites:read', 'favorites:write'] as const satisfies readonly AccessScope[];
-type MissingScope = Exclude<AccessScope, (typeof ACCESS_SCOPES)[number]>;
-const assertAllScopes: [MissingScope] extends [never] ? true : MissingScope = true;
-void assertAllScopes;
-
-/** 一定要有的範圍（MCP 至少要能讀；api 沒勾會回 400）。 */
-export const REQUIRED_ACCESS_SCOPE: AccessScope = 'trips:read';
-
-export function isAccessScope(s: unknown): s is AccessScope {
-  return typeof s === 'string' && (ACCESS_SCOPES as readonly string[]).includes(s);
-}
+// 存取範圍的型別與順序在 lib/accessScopes（單一來源）；approve body 的 enum 與它不一致時這裡編譯失敗。
+type GrantScope = NonNullable<McpGrant['scopes']>[number];
+const assertSameScopes: [GrantScope, AccessScope] extends [AccessScope, GrantScope] ? true : never = true;
+void assertSameScopes;
 
 export const REQUEST_ID = /^[A-Za-z0-9_-]{1,128}$/;
 

@@ -48,6 +48,10 @@ const PAGES = [
   // （eyebrow 的 opacity 稀釋 + entry card 的 day palette 當文字），兩者都已在 #1168 修好。
   // 不能用 /map —— GlobalMapPage 在帳號有 trips 時會無條件轉址到 /trip/:id/map。
   { name: 'map', path: '/trip/okinawa-trip-2026-Ray/map?day=all' },
+  // 存取權杖（#1769／#1778）：列表、建立表單、接入說明（DESIGN.md：新頁面加進清單）。
+  { name: 'access-tokens', path: '/account/access-tokens' },
+  { name: 'access-tokens-new', path: '/account/access-tokens/new' },
+  { name: 'access-tokens-guide', path: '/account/access-tokens/guide' },
 ];
 
 test.beforeEach(async ({ page }) => {
@@ -413,6 +417,7 @@ const ALL_ENTRY = 101;
 const ALL_PAGES_AUTHED = [
   '/trips', '/trips/new', '/chat', '/explore', '/favorites', '/favorites/1/add-to-trip', '/add-to-trip',
   '/account', '/account/appearance', '/account/notifications', '/account/sessions', '/account/connected-apps',
+  '/account/access-tokens', '/account/access-tokens/new', '/account/access-tokens/guide',
   '/developer/apps', '/developer/apps/new', '/privacy', '/invite',
   `/trip/${ALL_TRIP}/map?day=all`, `/trip/${ALL_TRIP}/print`, `/trip/${ALL_TRIP}/edit`,
   `/trip/${ALL_TRIP}/stop/${ALL_ENTRY}/edit`, `/trip/${ALL_TRIP}/stop/${ALL_ENTRY}/copy`,
@@ -455,13 +460,13 @@ async function runAxeContrastAndTarget(page) {
 }
 
 test.describe('a11y 全頁面（淺/深 × 手機/桌機）', () => {
-  // 四組彼此獨立；每組走 37 頁約 2–3 分鐘，單 worker 會串起來，CI 兩個 worker 可分攤。
+  // 四組彼此獨立；每組走 40 頁約 2–3 分鐘，單 worker 會串起來，CI 兩個 worker 可分攤。
   test.describe.configure({ mode: 'parallel' });
 for (const scheme of ['light', 'dark']) {
   for (const [w, h] of [[390, 844], [1440, 900]]) {
     test(`a11y 全頁面：color-contrast 與 target-size 零違規 — ${scheme} ${w}px`, async ({ page }, testInfo) => {
       test.skip(testInfo.project.name !== 'chromium', '只在 chromium 專案跑（固定 viewport 自行量；master 矩陣不製造噪音）');
-      test.setTimeout(480000); // 37 頁 × (networkidle ≤4s + 0.8s + 擷圖 + 2 次 axe)；慢 runner 也要有餘裕
+      test.setTimeout(480000); // 40 頁 × (networkidle ≤4s + 0.8s + 擷圖 + 2 次 axe)；慢 runner 也要有餘裕
       await setupApiMocks(page);
       await page.route(/maps\.googleapis\.com/, (r) => r.abort());
       await page.route('**/api/route**', (r) => r.fulfill({

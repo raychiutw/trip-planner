@@ -1,7 +1,8 @@
 /**
  * McpConsent — MCP OAuth client 的兩步驟同意頁（#1775；owner 簽核 prototype #1766 變體 B）。
  *
- *   步驟 1：勾存取範圍。預設勾選＝api 給的 scopes（照 client 要求）；「查看行程」必勾不能取消；會改動資料的範圍加標示。
+ *   步驟 1：勾存取範圍。列出 api 的 scopes ∪ client 申請的 requested_scopes（含必要的「查看行程」，必勾不能取消）；
+ *          預設勾選＝api 給的 scopes；會改動資料的範圍加標示。
  *   步驟 2：選行程範圍（全部行程／指定行程；指定時列出使用者的行程與角色）＋「你即將同意」摘要 → 同意。
  *
  * 頭部一律顯示回呼網址主機（MCP 規範要求）；回呼到 localhost 時加警示。拒絕＝POST deny，導回 client（error=access_denied）。
@@ -10,24 +11,12 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import ErrorBanner from '../shared/ErrorBanner';
-import Icon from '../shared/Icon';
+import CheckRow, { CHECK_ROW_STYLES } from '../shared/CheckRow';
 import type { McpRequestView, TripOption } from '../../hooks/useAuthorizeFlow';
-import { ACCESS_SCOPES, REQUIRED_ACCESS_SCOPE, type AccessScope, type McpGrant } from '../../lib/auth/authorizeContract';
-import { isWriteScope, scopeLabel } from '../../lib/accessScopes';
+import type { McpGrant } from '../../lib/auth/authorizeContract';
+import { ACCESS_SCOPES, INTERSECTION_NOTE, REQUIRED_ACCESS_SCOPE, TRIP_ROLE_LABEL, isWriteScope, scopeDescription, scopeLabel, type AccessScope } from '../../lib/accessScopes';
 
-/** 同意頁每個存取範圍的補充說明（名稱與「會改動資料」沿用共用的 lib/accessScopes）。 */
-const SCOPE_DESCRIPTION: Record<AccessScope, string> = {
-  'trips:read': '讀取行程、景點與筆記',
-  'trips:write': '新增、編輯、移動景點與行程內容',
-  'trips:delete': '刪除景點與整個行程',
-  'trips:manage': '邀請或移除旅伴、建立或停用分享連結',
-  'favorites:read': '讀取你收藏的地點',
-  'favorites:write': '新增、移除收藏',
-};
-
-const ROLE_LABEL: Record<NonNullable<TripOption['role']>, string> = { owner: '擁有者', member: '旅伴（可編輯）', viewer: '旅伴（唯讀）' };
 const MAX_TRIPS = 50; // api 上限
-const INTERSECTION_NOTE = '實際能做的事是存取範圍與你在該行程的角色取交集：你是唯讀旅伴的行程，勾了「修改行程」也改不了。改密碼、刪帳號、管理憑證不在任何存取範圍內。';
 
 const STYLES = `
 .tp-mcp-card { width: 100%; background: var(--color-background); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: 28px 24px; display: flex; flex-direction: column; gap: 18px; }
@@ -42,30 +31,14 @@ const STYLES = `
 .tp-mcp-h { margin: 0 0 6px; font-size: var(--font-size-callout); font-weight: 700; }
 .tp-mcp-list { border: 1px solid var(--color-border); border-radius: var(--radius-lg); margin: 0; padding: 0; min-width: 0; }
 .tp-mcp-list legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.tp-mcp-check { position: relative; display: flex; gap: 12px; align-items: flex-start; padding: 12px 16px; min-height: 52px; }
-.tp-mcp-check + .tp-mcp-check { border-top: 1px solid var(--color-border); }
-/* 原生勾選框透明鋪滿整列（觸控目標＝整列 ≥44px，HIG A1）；看得到的是旁邊的 .tp-mcp-box（同改密碼頁的勾選列） */
-.tp-mcp-check input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.tp-mcp-check input:disabled { cursor: not-allowed; }
-.tp-mcp-check:focus-within { z-index: 1; border-radius: var(--radius-md); outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
-.tp-mcp-box { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-top: 1px; border: 2px solid var(--color-muted); border-radius: 6px; color: var(--color-accent-foreground); }
-.tp-mcp-box.radio { border-radius: 50%; }
-.tp-mcp-box svg { width: 14px; height: 14px; visibility: hidden; }
-.tp-mcp-check input:checked + .tp-mcp-box { background: var(--color-accent-fill); border-color: var(--color-accent-fill); }
-.tp-mcp-check input:checked + .tp-mcp-box svg { visibility: visible; }
-.tp-mcp-check input[type=radio]:checked + .tp-mcp-box { background: radial-gradient(circle, var(--color-accent-fill) 0 5px, transparent 5.5px); border-color: var(--color-accent-fill); }
-.tp-mcp-check input:disabled + .tp-mcp-box { opacity: .6; }
-.tp-mcp-check-main { min-width: 0; }
-.tp-mcp-check-name { font-weight: 600; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.tp-mcp-check-desc { font-size: var(--font-size-footnote); color: var(--color-muted); margin-top: 2px; }
 .tp-mcp-pill { display: inline-flex; align-items: center; background: var(--color-tertiary); color: var(--color-foreground); border-radius: var(--radius-xs); padding: 2px 6px; font-size: var(--font-size-caption2); font-weight: 600; white-space: nowrap; }
 .tp-mcp-pill.write { background: var(--color-warning-bg); }
 .tp-mcp-trips { padding: 0 16px 8px 48px; }
-.tp-mcp-trips .tp-mcp-check { padding: 10px 0; }
+.tp-mcp-trips .tp-check { padding: 10px 0; border-radius: 0; }
 .tp-mcp-info { font-size: var(--font-size-footnote); color: var(--color-muted); line-height: 1.55; margin: 8px 0 0; }
 .tp-mcp-warn { display: flex; gap: 10px; align-items: flex-start; border-radius: var(--radius-md); padding: 12px 14px; background: var(--color-warning-bg); color: var(--color-foreground); font-size: var(--font-size-footnote); line-height: 1.55; overflow-wrap: anywhere; }
 .tp-mcp-warn b { display: block; font-size: var(--font-size-callout); margin-bottom: 2px; }
-.tp-mcp-warn-icon { flex-shrink: 0; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--color-warning-deep, var(--color-warning)); color: #fff; font-weight: 800; font-size: 13px; }
+.tp-mcp-warn-icon { flex-shrink: 0; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--color-warning-deep, var(--color-warning)); color: var(--color-background); font-weight: 800; font-size: 0.8125rem; }
 .tp-mcp-summary { display: flex; flex-direction: column; gap: 6px; font-size: var(--font-size-footnote); background: var(--color-tertiary); border-radius: var(--radius-md); padding: 12px 14px; overflow-wrap: anywhere; }
 .tp-mcp-summary .muted { color: var(--color-muted); }
 .tp-mcp-actions { display: flex; gap: 12px; }
@@ -89,7 +62,7 @@ export interface McpConsentProps {
 
 export default function McpConsent({ appName, email, mcp, busy, approveError, onApprove, onDeny, onSwitchAccount, loadTrips }: McpConsentProps) {
   const [step, setStep] = useState<1 | 2>(1);
-  const [scopes, setScopes] = useState<AccessScope[]>(() => withRequired(mcp.scopes));
+  const [scopes, setScopes] = useState<AccessScope[]>(() => [...mcp.scopes]);
   const [rangeKind, setRangeKind] = useState<'all' | 'selected'>('all');
   const [selected, setSelected] = useState<string[]>([]);
   const [trips, setTrips] = useState<TripsState>({ kind: 'idle' });
@@ -116,7 +89,7 @@ export default function McpConsent({ appName, email, mcp, busy, approveError, on
 
   const toggleScope = (s: AccessScope) => {
     if (s === REQUIRED_ACCESS_SCOPE) return;
-    setScopes((cur) => withRequired(cur.includes(s) ? cur.filter((x) => x !== s) : [...cur, s]));
+    setScopes((cur) => (cur.includes(s) ? cur.filter((x) => x !== s) : [...cur, s]));
   };
   const toggleTrip = (id: string) =>
     setSelected((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
@@ -142,7 +115,7 @@ export default function McpConsent({ appName, email, mcp, busy, approveError, on
 
   return (
     <div className="tp-mcp-card" data-testid="authz-mcp-consent">
-      <style>{STYLES}</style>
+      <style>{STYLES + CHECK_ROW_STYLES}</style>
       <div className="tp-mcp-head">
         <div className="tp-mcp-logo" aria-hidden="true">{Array.from(appName)[0]?.toUpperCase()}</div>
         <div className="tp-mcp-eyebrow">步驟 {step}／2</div>
@@ -165,18 +138,12 @@ export default function McpConsent({ appName, email, mcp, busy, approveError, on
           <h2 className="tp-mcp-h" ref={headingRef} tabIndex={-1}>{appName} 可以做什麼？</h2>
           <fieldset className="tp-mcp-list">
             <legend>存取範圍</legend>
-            {mcp.scopes.map((s) => {
-              const write = isWriteScope(s);
+            {mcp.options.map((s) => {
               const required = s === REQUIRED_ACCESS_SCOPE;
               return (
-                <label key={s} className="tp-mcp-check" data-testid={`authz-scope-${s}`}>
-                  <input type="checkbox" checked={scopes.includes(s)} disabled={required} onChange={() => toggleScope(s)} />
-                  <CheckBox />
-                  <div className="tp-mcp-check-main">
-                    <div className="tp-mcp-check-name">{scopeLabel(s)}{write && <span className="tp-mcp-pill write">會改動資料</span>}{required && <span className="tp-mcp-pill">必要</span>}</div>
-                    <div className="tp-mcp-check-desc">{SCOPE_DESCRIPTION[s]}</div>
-                  </div>
-                </label>
+                <CheckRow key={s} testId={`authz-scope-${s}`} checked={scopes.includes(s)} disabled={required} onChange={() => toggleScope(s)}
+                  title={scopeLabel(s)} desc={scopeDescription(s)}
+                  extra={<>{isWriteScope(s) && <span className="tp-mcp-pill write">會改動資料</span>}{required && <span className="tp-mcp-pill">必要</span>}</>} />
               );
             })}
           </fieldset>
@@ -188,16 +155,10 @@ export default function McpConsent({ appName, email, mcp, busy, approveError, on
             <h2 className="tp-mcp-h" ref={headingRef} tabIndex={-1}>{appName} 可以碰哪些行程？</h2>
             <fieldset className="tp-mcp-list">
               <legend>行程範圍</legend>
-              <label className="tp-mcp-check">
-                <input type="radio" name="authz-trip-range" checked={rangeKind === 'all'} onChange={() => setRangeKind('all')} />
-                <span className="tp-mcp-box radio" aria-hidden="true" />
-                <div className="tp-mcp-check-main"><div className="tp-mcp-check-name">全部行程</div><div className="tp-mcp-check-desc">包含之後新建或加入的行程（每次請求時即時判定）</div></div>
-              </label>
-              <label className="tp-mcp-check">
-                <input type="radio" name="authz-trip-range" checked={rangeKind === 'selected'} onChange={chooseSelected} />
-                <span className="tp-mcp-box radio" aria-hidden="true" />
-                <div className="tp-mcp-check-main"><div className="tp-mcp-check-name">指定行程</div><div className="tp-mcp-check-desc">只有勾選的行程；之後新建的行程不會自動加入</div></div>
-              </label>
+              <CheckRow type="radio" name="authz-trip-range" checked={rangeKind === 'all'} onChange={() => setRangeKind('all')}
+                title="全部行程" desc="包含之後新建或加入的行程（每次請求時即時判定）" />
+              <CheckRow type="radio" name="authz-trip-range" checked={rangeKind === 'selected'} onChange={chooseSelected}
+                title="指定行程" desc="只有勾選的行程；之後新建的行程不會自動加入" />
               {rangeKind === 'selected' && (
                 <div className="tp-mcp-trips" data-testid="authz-trip-list">
                   {trips.kind === 'loading' && <p className="tp-mcp-info" role="status">載入行程中…</p>}
@@ -209,14 +170,9 @@ export default function McpConsent({ appName, email, mcp, busy, approveError, on
                   )}
                   {trips.kind === 'ready' && trips.trips.length === 0 && <p className="tp-mcp-info">你目前沒有任何行程，請改選「全部行程」。</p>}
                   {tripList.map((t) => (
-                    <label key={t.tripId} className="tp-mcp-check" data-testid={`authz-trip-${t.tripId}`}>
-                      <input type="checkbox" checked={selected.includes(t.tripId)} onChange={() => toggleTrip(t.tripId)} />
-                      <CheckBox />
-                      <div className="tp-mcp-check-main">
-                        <div className="tp-mcp-check-name">{t.name}{t.role && <span className="tp-mcp-pill">{ROLE_LABEL[t.role]}</span>}</div>
-                        {(t.startDate || t.endDate) && <div className="tp-mcp-check-desc">{[t.startDate, t.endDate].filter(Boolean).join(' – ')}</div>}
-                      </div>
-                    </label>
+                    <CheckRow key={t.tripId} testId={`authz-trip-${t.tripId}`} checked={selected.includes(t.tripId)} onChange={() => toggleTrip(t.tripId)}
+                      title={t.name} extra={t.role ? <span className="tp-mcp-pill">{TRIP_ROLE_LABEL[t.role]}</span> : undefined}
+                      desc={t.startDate || t.endDate ? [t.startDate, t.endDate].filter(Boolean).join(' – ') : undefined} />
                   ))}
                   {tooMany && <p className="tp-mcp-info" role="status">最多只能指定 {MAX_TRIPS} 個行程。</p>}
                 </div>
@@ -245,13 +201,7 @@ export default function McpConsent({ appName, email, mcp, busy, approveError, on
           <button type="button" className="tp-btn tp-btn-primary" onClick={approve} disabled={busy || !canApprove} data-testid="authz-approve">同意</button>
         </div>
       )}
-      <p className="tp-mcp-note">可隨時在「帳號設定 → 已連結的應用」撤銷。</p>
+      <p className="tp-mcp-note">可隨時在「帳號設定 → 已連結的應用程式」撤銷。</p>
     </div>
   );
-}
-
-const CheckBox = () => <span className="tp-mcp-box" aria-hidden="true"><Icon name="check" /></span>;
-
-function withRequired(scopes: readonly AccessScope[]): AccessScope[] {
-  return scopes.includes(REQUIRED_ACCESS_SCOPE) ? [...scopes] : [REQUIRED_ACCESS_SCOPE, ...scopes];
 }
