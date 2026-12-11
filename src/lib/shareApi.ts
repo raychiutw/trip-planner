@@ -10,8 +10,8 @@ import { typedApi, unwrap } from './api/typed';
 export interface ShareLinkRow {
   id: number;
   label: string;
-  /** JSON array string of enabled section keys (server-camelled from visible_sections). */
-  visibleSections: string;
+  /** Enabled section keys: older api returns a JSON array string, newer api returns the array itself. */
+  visibleSections: string | string[];
   expiresAt: number | null;
   viewCount: number;
   anonymous: number;
