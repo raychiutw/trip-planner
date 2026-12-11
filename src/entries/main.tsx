@@ -92,6 +92,8 @@ const ForgotPasswordPage = lazyWithRetry(() => import('../pages/ForgotPasswordPa
 const ResetPasswordPage = lazyWithRetry(() => import('../pages/ResetPasswordPage'));
 const VerifyEmailPage = lazyWithRetry(() => import('../pages/VerifyEmailPage'));
 const ConnectedAppsPage = lazyWithRetry(() => import('../pages/ConnectedAppsPage'));
+// #1769：存取權杖（列表與建立表單同一個 Route，見頁面註解）
+const AccessTokensPage = lazyWithRetry(() => import('../pages/AccessTokensPage'));
 const DeveloperAppsPage = lazyWithRetry(() => import('../pages/DeveloperAppsPage'));
 const DeveloperAppNewPage = lazyWithRetry(() => import('../pages/DeveloperAppNewPage'));
 const SessionsPage = lazyWithRetry(() => import('../pages/SessionsPage'));
@@ -216,6 +218,7 @@ function AccountModalRoutes({ children }: { children: (loc: ReturnType<typeof us
               <Route path="/account/sessions" element={<SessionsPage />} />
               <Route path="/account/password" element={<ChangePasswordPage />} />
               <Route path="/account/connected-apps" element={<ConnectedAppsPage />} />
+              <Route path="/account/access-tokens/*" element={<AccessTokensPage />} />
               <Route path="/settings/appearance" element={<AppearanceSettingsPage />} />
               <Route path="/settings/notifications" element={<NotificationsSettingsPage />} />
               <Route path="/settings/sessions" element={<SessionsPage />} />
@@ -328,6 +331,7 @@ if (el) {
               <Route path="/account/sessions" element={<SessionsPage />} />
               <Route path="/account/password" element={<ChangePasswordPage />} />
               <Route path="/account/connected-apps" element={<ConnectedAppsPage />} />
+              <Route path="/account/access-tokens/*" element={<AccessTokensPage />} />
               <Route path="/settings/appearance" element={<AppearanceSettingsPage />} />
               <Route path="/settings/notifications" element={<NotificationsSettingsPage />} />
               <Route path="/oauth/consent" element={<ConsentPage />} />

@@ -40,10 +40,47 @@ const USERS = () => ({
   'demo@example.test': { id: 'u-demo', email: 'demo@example.test', displayName: 'Demo', password: 'correct-horse-1' },
 });
 
-/** 第三方工具用的存取權杖（只記有沒有被撤銷；/mcp 不在 web 的範圍，這裡不實作）。 */
-const ACCESS_TOKENS = () => ({
-  'u-demo': [{ id: 'at-1', revoked: false }, { id: 'at-2', revoked: false }],
-});
+/** 建立存取權杖 body 的欄位以契約為準（同變更密碼）：契約外的欄位、缺必填一律 400。 */
+const ACCESS_TOKEN_BODY = spec.components.schemas.Account_AccessTokenCreateBody;
+const ACCESS_SCOPES = spec.components.schemas.Account_AccessToken.properties.scopes.items.enum;
+const ACCESS_TOKEN_LIMIT = 10;
+const DAY = 24 * 60 * 60 * 1000;
+
+/**
+ * 第三方工具用的存取權杖（/mcp 不在 web 的範圍，這裡不實作）。只存末 4 碼不存明文，和真 api 一樣明文只在建立回應出現一次。
+ * at-2 剩 5 天（快到期，畫面會有「重新建立」）。
+ */
+const ACCESS_TOKENS = () => {
+  const now = Date.now();
+  return {
+    'u-demo': [
+      { id: 'at-1', name: '家族群組 MuseBot', tokenHint: 'aB3x', scopes: ['trips:read'], tripRange: { kind: 'all' }, createdAt: now - 2 * DAY, expiresAt: now + 28 * DAY, lastUsedAt: now - 2 * 60 * 60 * 1000, revoked: false },
+      { id: 'at-2', name: '我的 MuseBot', tokenHint: 'Zz9q', scopes: ['trips:read', 'trips:write'], tripRange: { kind: 'selected', tripIds: ['fake-trip'] }, createdAt: now - 25 * DAY, expiresAt: now + 5 * DAY, lastUsedAt: null, revoked: false },
+    ],
+  };
+};
+const iso = (ms) => new Date(ms).toISOString();
+const tokenSummary = (t) => ({ id: t.id, name: t.name, tokenHint: t.tokenHint, scopes: t.scopes, tripRange: t.tripRange, expiresAt: iso(t.expiresAt), lastUsedAt: t.lastUsedAt === null ? null : iso(t.lastUsedAt), createdAt: iso(t.createdAt) });
+const activeTokens = (userId) => (S.accessTokens[userId] ?? []).filter((t) => !t.revoked && t.expiresAt > Date.now());
+
+/** 驗建立 body；回錯誤原因字串或 null。 */
+function accessTokenBodyError(b) {
+  if (!b || typeof b !== 'object' || Array.isArray(b)) return '(body)';
+  const extra = Object.keys(b).filter((k) => !(k in ACCESS_TOKEN_BODY.properties));
+  if (extra.length) return `契約外的欄位 ${extra.join(',')}`;
+  const missing = ACCESS_TOKEN_BODY.required.filter((k) => b[k] === undefined);
+  if (missing.length) return `缺必填欄位 ${missing.join(',')}`;
+  if (typeof b.name !== 'string' || b.name.trim().length < 1 || b.name.trim().length > 50) return 'name';
+  if (!Number.isInteger(b.expiresInDays) || b.expiresInDays < 1 || b.expiresInDays > 90) return 'expiresInDays';
+  if (b.scopes !== undefined && (!Array.isArray(b.scopes) || b.scopes.length === 0 || b.scopes.some((x) => !ACCESS_SCOPES.includes(x)))) return 'scopes';
+  if (b.tripRange !== undefined) {
+    const r = b.tripRange;
+    const ok = r && (r.kind === 'all' && Object.keys(r).length === 1
+      || r.kind === 'selected' && Array.isArray(r.tripIds) && r.tripIds.length > 0 && r.tripIds.every((id) => id === FAKE_TRIP.tripId));
+    if (!ok) return 'tripRange.tripIds';
+  }
+  return null;
+}
 
 /** 已連結的應用（形狀照契約 Account_ConnectedApp）；tokensRevoked 不是回應欄位，只記 api 端該 client 的 token 是否已失效。 */
 const CONNECTED_APPS = () => ({
@@ -80,7 +117,8 @@ let S;
 function reset() {
   S = {
     users: USERS(),
-    accessTokens: ACCESS_TOKENS(), // userId -> [{ id, revoked }]
+    accessTokens: ACCESS_TOKENS(), // userId -> [{ id, name, tokenHint, scopes, tripRange, createdAt, expiresAt, lastUsedAt, revoked }]
+    issuedTokens: 0, // 建立回應送出明文的次數
     connectedApps: CONNECTED_APPS(), // userId -> [Account_ConnectedApp & { tokensRevoked }]
     revokedClients: [], // 已撤銷（token 已失效）的 client_id
     codes: new Map(), // code -> { challenge, jkt, userId, clientId }
@@ -204,7 +242,7 @@ async function handle(req, res) {
   // ---- 測試控制面 ----
   if (path === '/__fake/state') {
     const families = [...S.families.entries()].map(([id, f]) => ({ id, userId: f.userId, revoked: f.revoked }));
-    return send(req, res, 200, { stats: S.stats, families, accessTokens: S.accessTokens, connectedApps: S.connectedApps, revokedClients: S.revokedClients, log: S.log, unhandled: S.unhandled, users: Object.keys(S.users), decisions: S.decisions });
+    return send(req, res, 200, { stats: S.stats, families, accessTokens: S.accessTokens, issuedTokens: S.issuedTokens, connectedApps: S.connectedApps, revokedClients: S.revokedClients, log: S.log, unhandled: S.unhandled, users: Object.keys(S.users), decisions: S.decisions });
   }
   if (path === '/__fake/reset' && req.method === 'POST') { reset(); return send(req, res, 200, { ok: true }); }
   if (path === '/__fake/no-id-token' && req.method === 'POST') { S.noIdToken = true; return send(req, res, 200, { ok: true }); }
@@ -341,6 +379,30 @@ async function handle(req, res) {
       revokeUser(user.id, familyId); // 其他裝置登出，這個 family 保留
       if (b.revoke_access_tokens === true) for (const t of S.accessTokens[user.id] ?? []) t.revoked = true;
       return send(req, res, 200, { ok: true });
+    }
+    // ---- 存取權杖（#1769）：列表只回有效的；明文只在建立回應出現一次 ----
+    if (path === '/api/account/access-tokens' && m === 'GET') {
+      const list = activeTokens(user.id).sort((x, y) => y.createdAt - x.createdAt).map(tokenSummary);
+      return send(req, res, 200, { accessTokens: list });
+    }
+    if (path === '/api/account/access-tokens' && m === 'POST') {
+      let b; try { b = JSON.parse(await readBody(req)); } catch { return err(req, res, 400, 'DATA_VALIDATION', '(body)'); }
+      const why = accessTokenBodyError(b);
+      if (why) return err(req, res, 400, 'DATA_VALIDATION', why);
+      if (activeTokens(user.id).length >= ACCESS_TOKEN_LIMIT) return err(req, res, 409, 'ACCESS_TOKEN_LIMIT_REACHED');
+      const token = `tripline_pat_${rand(32).replace(/[-_]/g, 'x').slice(0, 43)}${rand(6).replace(/[-_]/g, 'y').slice(0, 6)}`;
+      const now = Date.now();
+      const rec = { id: `at_${rand(8)}`, name: b.name.trim(), tokenHint: token.slice(-4), scopes: [...new Set(b.scopes ?? ['trips:read'])], tripRange: b.tripRange ?? { kind: 'all' }, createdAt: now, expiresAt: now + b.expiresInDays * DAY, lastUsedAt: null, revoked: false };
+      (S.accessTokens[user.id] ??= []).push(rec);
+      S.issuedTokens += 1;
+      return send(req, res, 201, { token, accessToken: tokenSummary(rec) });
+    }
+    const atMatch = /^\/api\/account\/access-tokens\/([^/]+)$/.exec(path);
+    if (atMatch && m === 'DELETE') {
+      const t = (S.accessTokens[user.id] ?? []).find((x) => x.id === decodeURIComponent(atMatch[1]) && !x.revoked);
+      if (!t) return err(req, res, 404, 'ACCESS_TOKEN_NOT_FOUND');
+      t.revoked = true;
+      return send(req, res, 200, { ok: true, revokedId: t.id });
     }
     if (path === '/api/account' && m === 'DELETE') {
       const b = JSON.parse((await readBody(req)) || '{}');

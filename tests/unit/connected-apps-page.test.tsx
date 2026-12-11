@@ -82,6 +82,15 @@ describe('ConnectedAppsPage', () => {
     expect(screen.getByTestId('connected-apps-loading')).toBeTruthy();
   });
 
+  it('說明裡有連到存取權杖頁的連結（#1769）', async () => {
+    routedFetch({ apps: [] });
+    vi.useRealTimers();
+    render(<MemoryRouter><ConnectedAppsPage /></MemoryRouter>);
+    const link = await screen.findByTestId('connected-apps-access-tokens-link');
+    expect(link.getAttribute('href')).toBe('/account/access-tokens');
+    expect(link.textContent).toBe('存取權杖');
+  });
+
   it('renders empty state when no apps', async () => {
     routedFetch({ apps: [] });
     vi.useRealTimers();

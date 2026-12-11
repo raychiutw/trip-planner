@@ -320,6 +320,185 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/account/access-tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 存取權杖列表 */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 有效（未撤銷、未過期）的存取權杖，新到舊；不含明文與雜湊 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Account_AccessTokenList"];
+                    };
+                };
+                /** @description 未登入、token 無效或已過期（code: AUTH_REQUIRED） */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description token 屬於非第一方的 client，或是 trip 範圍的受限 token（code: PERM_DENIED） */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** 建立存取權杖 */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["Account_AccessTokenCreateBody"];
+                };
+            };
+            responses: {
+                /** @description 已建立；明文 token 只在這裡出現一次 */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Account_AccessTokenCreated"];
+                    };
+                };
+                /** @description name 長度、scopes、tripRange（指定行程必須是自己目前所屬的行程）或 expiresInDays 沒帶或不符規則（1–90），或 body 不是合法 JSON（code: DATA_VALIDATION） */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 未登入、token 無效或已過期（code: AUTH_REQUIRED） */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description token 屬於非第一方的 client，或是 trip 範圍的受限 token（code: PERM_DENIED） */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 有效的存取權杖已達上限 10 張（code: ACCESS_TOKEN_LIMIT_REACHED） */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/access-tokens/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** 撤銷存取權杖 */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 已撤銷，立即生效 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Account_AccessTokenRevoked"];
+                    };
+                };
+                /** @description 未登入、token 無效或已過期（code: AUTH_REQUIRED） */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description token 屬於非第一方的 client，或是 trip 範圍的受限 token（code: PERM_DENIED） */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 不存在、不是自己的或已撤銷，一律同一個回應（code: ACCESS_TOKEN_NOT_FOUND） */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/connected-apps": {
         parameters: {
             query?: never;
@@ -10343,6 +10522,51 @@ export interface components {
              * @example ai-data-v1
              */
             version: string;
+        };
+        Account_AccessTokenList: {
+            accessTokens: components["schemas"]["Account_AccessToken"][];
+        };
+        Account_AccessToken: {
+            id: string;
+            name: string;
+            /** @description 明文末 4 碼（辨認用） */
+            tokenHint: string;
+            scopes: ("trips:read" | "trips:write" | "trips:delete" | "trips:manage" | "favorites:read" | "favorites:write")[];
+            tripRange: components["schemas"]["Account_TripRange"];
+            /** @description 到期時間（ISO 8601） */
+            expiresAt: string;
+            /** @description 最後使用時間（ISO 8601）；沒用過為 null */
+            lastUsedAt: string | null;
+            /** @description 建立時間（ISO 8601） */
+            createdAt: string;
+        };
+        /** @description 行程範圍：全部行程（每次請求即時判定），或指定行程（建立時必須是自己目前所屬的行程） */
+        Account_TripRange: {
+            /** @enum {string} */
+            kind: "all";
+        } | {
+            /** @enum {string} */
+            kind: "selected";
+            tripIds: string[];
+        };
+        Account_AccessTokenCreated: {
+            /** @description 存取權杖明文（`tripline_pat_` 開頭）。只在這裡出現一次，伺服器只存雜湊 */
+            token: string;
+            accessToken: components["schemas"]["Account_AccessToken"];
+        };
+        Account_AccessTokenCreateBody: {
+            /** @description 名稱（讓使用者辨認用途，例如 MuseBot），1–50 字 */
+            name: string;
+            /** @description 存取範圍；沒帶預設只有 trips:read */
+            scopes?: ("trips:read" | "trips:write" | "trips:delete" | "trips:manage" | "favorites:read" | "favorites:write")[];
+            tripRange?: components["schemas"]["Account_TripRange"] & unknown;
+            /** @description 幾天後到期，1–90，必填（介面預設 30 天由 client 帶）。另有閒置失效：最後一次使用（從未使用則自建立起）超過 90 天即失效 */
+            expiresInDays: number;
+        };
+        Account_AccessTokenRevoked: {
+            /** @enum {boolean} */
+            ok: true;
+            revokedId: string;
         };
         Account_ConnectedAppsList: {
             apps: components["schemas"]["Account_ConnectedApp"][];

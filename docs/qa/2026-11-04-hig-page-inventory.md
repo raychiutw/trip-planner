@@ -22,6 +22,7 @@
 | `/account/sessions` | SessionsPage | 已取證 | 5 | account-sessions |
 | `/account/password` | ChangePasswordPage | 已取證 | 0 | change-password、change-password-current-invalid、change-password-too-short、change-password-same、change-password-rate-limited、change-password-success（要旗標，走埠 3001 的建置） |
 | `/account/connected-apps` | ConnectedAppsPage | 已取證 | 3 | account-connected-apps |
+| `/account/access-tokens/*` | AccessTokensPage | 已取證（#1769；列表與 `/new` 建立表單同一個 Route） | 1 | account-access-tokens、account-access-tokens-new、account-access-tokens-new-write、popup-access-token-reveal（明文對話框） |
 | `/settings/appearance` | AppearanceSettingsPage | 已取證（路由別名，同元件） | 0 | account-appearance（同一元件，未另開場景） |
 | `/settings/notifications` | NotificationsSettingsPage | 已取證（路由別名，同元件） | 0 | account-notifications（同一元件，未另開場景） |
 | `/settings/sessions` | SessionsPage | 已取證（路由別名，同元件） | 4 | account-sessions（同一元件，未另開場景） |

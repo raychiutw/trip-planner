@@ -38,4 +38,6 @@
 
 **局部同步（例外，#1776）**：`components.schemas.Account_ConnectedApp` 取自 trip-planner-api 分支 `feat/third-party-mcp`（94aafe2）的匯出，只替換這一個 schema（新增必填 `kind: 'oauth' | 'mcp_oauth'` 與選填 `trip_range`）。理由與上一段相同，`--against` 的已知差異也一樣。
 
+**局部同步（例外，#1769）**：`/api/account/access-tokens`（GET、POST）、`/api/account/access-tokens/{id}`（DELETE）兩條路徑，以及它們引用的 `Account_TripRange`、`Account_AccessTokenCreateBody`、`Account_AccessToken`、`Account_AccessTokenCreated`、`Account_AccessTokenList`、`Account_AccessTokenRevoked` 取自 trip-planner-api 分支 `feat/third-party-mcp`（94aafe2）的匯出，逐字複製、依匯出的順序插入，其餘不動（`ApiError` 原本就一致）。web 的存取權杖頁要用這些端點，但同一份匯出的其他尚未上線差異不跟著帶進來；`--against` 對這幾項不再顯示差異，其餘已知差異同上。
+
 **局部同步（例外，#1775）**：取自 trip-planner-api 分支 `feat/third-party-mcp`（fa96a94）的匯出，只替換三處：`components.schemas.OauthMisc_AuthRequestInfo`（新增 `client.kind`、`redirect_host`、`localhost_redirect`、`mcp`）、新增 `components.schemas.OauthMisc_AuthRequestApproveBody`，以及 `paths['/api/oauth/authorize/requests/{id}/approve']`（新增選填 requestBody 與 400 說明）。理由與上一段相同，`--against` 的已知差異也一樣。

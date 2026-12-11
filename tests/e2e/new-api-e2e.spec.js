@@ -282,6 +282,110 @@ test.describe('變更密碼（fresh-auth：必須提供目前密碼）', () => {
   });
 });
 
+test.describe('存取權杖（#1769）', () => {
+  const PROD_MCP = 'https://trip-planner-api-production.lean-lean.workers.dev/mcp';
+  const tokenBodies = (page) => {
+    const bodies = [];
+    page.on('request', (r) => { if (r.method() === 'POST' && r.url().endsWith('/api/account/access-tokens')) bodies.push(r.postDataJSON()); });
+    return bodies;
+  };
+  const openList = async (page) => {
+    await loginWithPassword(page);
+    await expect(page).toHaveURL(/\/trips/);
+    await page.goto('/account');
+    await page.getByTestId('account-row-access-tokens').click();
+    await expect(page).toHaveURL(/\/account\/access-tokens$/);
+    await expect(page.getByTestId('access-token-at-1')).toBeVisible();
+  };
+
+  test('建立：預設只勾查看行程、勾寫入警告轉紅；明文與 MuseBot 設定只顯示一次，關掉、重新整理後都拿不回來', async ({ page, request }) => {
+    await openList(page);
+    const bodies = tokenBodies(page);
+    await page.getByTestId('access-token-new').click();
+    await expect(page).toHaveURL(/\/account\/access-tokens\/new$/);
+    const warning = page.getByTestId('access-token-group-warning');
+    await expect(warning).toHaveAttribute('data-danger', 'false');
+    await expect(page.getByRole('checkbox', { name: /查看行程/ })).toBeChecked();
+    await expect(page.getByRole('checkbox', { name: /修改行程/ })).not.toBeChecked();
+
+    await page.getByTestId('access-token-name').fill('家裡的 MuseBot');
+    await page.getByRole('checkbox', { name: /修改行程/ }).check();
+    await expect(warning).toHaveAttribute('data-danger', 'true');
+    await expect(warning).toContainText('「修改行程」');
+    await page.getByTestId('access-token-create-submit').click();
+
+    const dialog = page.getByTestId('access-token-reveal');
+    await expect(dialog).toBeVisible();
+    await expect(page).toHaveURL(/\/account\/access-tokens$/);
+    const plaintext = (await dialog.getByTestId('access-token-plaintext').textContent()) ?? '';
+    expect(plaintext).toMatch(/^tripline_pat_/);
+    expect(JSON.parse((await dialog.getByTestId('access-token-mcp-json').textContent()) ?? '')).toEqual({
+      mcpServers: { tripline: { url: PROD_MCP, headers: { Authorization: `Bearer ${plaintext}` } } },
+    });
+    expect(bodies).toEqual([{ name: '家裡的 MuseBot', scopes: ['trips:read', 'trips:write'], tripRange: { kind: 'all' }, expiresInDays: 30 }]);
+    const s = await apiState(request);
+    expect(s.issuedTokens).toBe(1);
+    const created = s.accessTokens['u-demo'].find((t) => t.name === '家裡的 MuseBot');
+    expect(plaintext.endsWith(created.tokenHint)).toBe(true);
+
+    // Escape 不會關掉（誤關就永久遺失）；只能按「完成」
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeVisible();
+    await dialog.getByTestId('access-token-reveal-done').click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByTestId(`access-token-${created.id}`)).toBeVisible();
+    expect(await page.content()).not.toContain(plaintext);
+
+    // 明文沒有落地：history state、storage 都沒有；重新整理後列表只有末 4 碼
+    const persisted = await page.evaluate(() => JSON.stringify(history.state) + JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }));
+    expect(persisted).not.toContain(plaintext);
+    await page.reload();
+    await expect(page.getByTestId(`access-token-${created.id}`)).toBeVisible();
+    await expect(page.getByTestId('access-token-reveal')).toHaveCount(0);
+    expect(await page.content()).not.toContain(plaintext);
+    expect((await apiState(request)).issuedTokens).toBe(1);
+  });
+
+  test('撤銷：確認後 api 端立即撤銷，重新整理也不再出現', async ({ page, request }) => {
+    await openList(page);
+    await page.getByTestId('access-token-revoke-at-1').click();
+    await expect(page.getByText('撤銷「家族群組 MuseBot」？')).toBeVisible();
+    await page.getByTestId('confirm-modal-confirm').click();
+    await expect(page.getByTestId('access-token-at-1')).toHaveCount(0);
+    const tokens = (await apiState(request)).accessTokens['u-demo'];
+    expect(tokens.find((t) => t.id === 'at-1').revoked).toBe(true);
+    expect(tokens.find((t) => t.id === 'at-2').revoked).toBe(false);
+    await page.reload();
+    await expect(page.getByTestId('access-token-at-2')).toBeVisible();
+    await expect(page.getByTestId('access-token-at-1')).toHaveCount(0);
+  });
+
+  test('重新建立：只有快到期的列有；預填同一組設定、到期重設 30 天，舊的不撤銷', async ({ page, request }) => {
+    await openList(page);
+    const bodies = tokenBodies(page);
+    await expect(page.getByTestId('access-token-recreate-at-1')).toHaveCount(0);
+    await expect(page.getByTestId('access-token-at-2')).toContainText('剩 5 天');
+    await page.getByRole('button', { name: '用「我的 MuseBot」的設定重新建立' }).click();
+    await expect(page).toHaveURL(/\/account\/access-tokens\/new$/);
+    await expect(page.getByTestId('access-token-name')).toHaveValue('我的 MuseBot');
+    await expect(page.getByRole('checkbox', { name: /修改行程/ })).toBeChecked();
+    await expect(page.getByTestId('access-token-trips-selected')).toBeChecked();
+    await expect(page.getByTestId('access-token-trip-fake-trip')).toBeChecked();
+    await expect(page.getByTestId('access-token-expiry-30')).toHaveAttribute('aria-pressed', 'true');
+    await page.getByTestId('access-token-create-submit').click();
+    await expect(page.getByTestId('access-token-reveal')).toBeVisible();
+
+    expect(bodies).toEqual([{ name: '我的 MuseBot', scopes: ['trips:read', 'trips:write'], tripRange: { kind: 'selected', tripIds: ['fake-trip'] }, expiresInDays: 30 }]);
+    const tokens = (await apiState(request)).accessTokens['u-demo'];
+    expect(tokens.find((t) => t.id === 'at-2').revoked).toBe(false);
+    const fresh = tokens.find((t) => t.name === '我的 MuseBot' && t.id !== 'at-2');
+    expect(Math.round((fresh.expiresAt - fresh.createdAt) / 86400000)).toBe(30);
+    await page.getByTestId('access-token-reveal-done').click();
+    await expect(page.getByTestId('access-token-at-2')).toBeVisible();
+    await expect(page.getByTestId(`access-token-${fresh.id}`)).toBeVisible();
+  });
+});
+
 test.describe('帳號刪除（只走密碼確認）', () => {
   test('有密碼：密碼錯誤不刪；密碼正確才刪，刪後憑證全撤銷、無法再登入', async ({ page, request }) => {
     await loginWithPassword(page);
