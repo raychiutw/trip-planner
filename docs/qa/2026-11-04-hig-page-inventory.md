@@ -48,7 +48,7 @@
 | `/developer/apps` | DeveloperAppsPage | 已取證 | 5 | developer-apps |
 | `/developer/apps/new` | DeveloperAppNewPage | 已取證 | 3 | developer-apps-new |
 | `/oauth/consent` | ConsentPage | 已取證 | 1 | oauth-consent、oauth-consent-unknown-scope、oauth-consent-error |
-| `/oauth/authorize` | OauthAuthorizePage | 已取證 | 0 | oauth-authorize、oauth-authorize-scopes、oauth-authorize-login、oauth-authorize-login-error、oauth-authorize-error（走埠 3001 的建置，憑證種進 IndexedDB） |
+| `/oauth/authorize` | OauthAuthorizePage | 已取證 | 0 | oauth-authorize、oauth-authorize-scopes、oauth-authorize-mcp、oauth-authorize-mcp-localhost、oauth-authorize-mcp-step2（MCP OAuth 兩步驟同意頁，#1775）、oauth-authorize-login、oauth-authorize-login-error、oauth-authorize-error（走埠 3001 的建置，憑證種進 IndexedDB） |
 | `/invite` | InvitePage | 已取證 | 1 | invite、invite-invalid |
 | `/trips` | TripsListPage | 已取證 | 21 | trips-list、trips-list-empty、trips-list-error |
 | `/trips/new` | NewTripPage | 已取證 | 2 | trips-new |

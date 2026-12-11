@@ -5808,7 +5808,11 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["OauthMisc_AuthRequestApproveBody"];
+                };
+            };
             responses: {
                 /** @description 同意：回帶 code 或 error 的 redirect_to（由 server 端存的 redirect_uri 組成） */
                 200: {
@@ -5819,7 +5823,7 @@ export interface paths {
                         "application/json": components["schemas"]["OauthMisc_RedirectTo"];
                     };
                 };
-                /** @description 授權請求不存在、已過期、已使用，或 client 已停用（DATA_VALIDATION，ApiError 形狀）；mobile client 與環境不符（unauthorized_client，OAuth 扁平形狀，且該授權請求已被消耗） */
+                /** @description 授權請求不存在、已過期、已使用，或 client 已停用（DATA_VALIDATION，ApiError 形狀）；body 不合規則（DATA_VALIDATION：JSON 無效、形狀不對、勾了 GET scopes 以外的範圍、沒勾 trips:read、指定了不屬於自己的行程，或對非 MCP 授權帶 scopes／trip_range；這些情況授權請求不會被消耗，可修正後重送）；mobile client 與環境不符（unauthorized_client，OAuth 扁平形狀，且該授權請求已被消耗） */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -11164,8 +11168,30 @@ export interface components {
             client: {
                 client_id: string;
                 app_name: string;
+                /**
+                 * @description registered＝client_apps 預先註冊；mcp_oauth＝CIMD client（名稱取自 client 自架的 metadata document，未經本站審核）
+                 * @enum {string}
+                 */
+                kind: "registered" | "mcp_oauth";
             };
+            /** @description MCP OAuth（CIMD client）：同意頁可勾選、也是預設勾選的存取範圍（client 申請的存取範圍，加上必勾的 trips:read；不含 offline_access）。其餘 client：同意後核發的範圍 */
             scopes: string[];
+            /** @description 回呼網址的 host（含 port）；MCP 規範要求同意頁清楚顯示 */
+            redirect_host: string;
+            /** @description 回呼網址是 localhost／127.0.0.1／[::1]；為 true 時同意頁應加警示（CIMD 無法防 localhost 冒名） */
+            localhost_redirect: boolean;
+            /** @description 只有 CIMD client（MCP OAuth）有 */
+            mcp?: {
+                /** @description 綁定的 resource（token 只能用在這個網址） */
+                resource: string;
+                /** @description client 原本申請的範圍（照 client 的順序，不含 offline_access） */
+                requested_scopes: string[];
+                /** @description 行程範圍的預設值（全部）；使用者可在同意頁改成指定行程 */
+                trip_range: {
+                    /** @enum {string} */
+                    kind: "all";
+                };
+            };
             needs_consent: boolean;
             /** @description ISO 8601 */
             expires_at: string;
@@ -11179,6 +11205,19 @@ export interface components {
         };
         OauthMisc_RedirectTo: {
             redirect_to: string;
+        };
+        OauthMisc_AuthRequestApproveBody: {
+            /** @description 使用者勾選的存取範圍：必須在 GET 回的 scopes（可勾選範圍）內，且必須包含 trips:read；沒帶＝只核發 trips:read */
+            scopes?: ("trips:read" | "trips:write" | "trips:delete" | "trips:manage" | "favorites:read" | "favorites:write")[];
+            /** @description 行程範圍：全部（每次請求即時判定），或指定行程（1–50 個，必須是自己目前所屬的行程）；沒帶＝全部 */
+            trip_range?: {
+                /** @enum {string} */
+                kind: "all";
+            } | {
+                /** @enum {string} */
+                kind: "selected";
+                tripIds: string[];
+            };
         };
         OauthMisc_ClientInfo: {
             app_name: string;

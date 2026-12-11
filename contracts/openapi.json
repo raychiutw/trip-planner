@@ -3286,18 +3286,73 @@
               },
               "app_name": {
                 "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "registered",
+                  "mcp_oauth"
+                ],
+                "description": "registered＝client_apps 預先註冊；mcp_oauth＝CIMD client（名稱取自 client 自架的 metadata document，未經本站審核）"
               }
             },
             "required": [
               "client_id",
-              "app_name"
+              "app_name",
+              "kind"
             ]
           },
           "scopes": {
             "type": "array",
             "items": {
               "type": "string"
-            }
+            },
+            "description": "MCP OAuth（CIMD client）：同意頁可勾選、也是預設勾選的存取範圍（client 申請的存取範圍，加上必勾的 trips:read；不含 offline_access）。其餘 client：同意後核發的範圍"
+          },
+          "redirect_host": {
+            "type": "string",
+            "description": "回呼網址的 host（含 port）；MCP 規範要求同意頁清楚顯示"
+          },
+          "localhost_redirect": {
+            "type": "boolean",
+            "description": "回呼網址是 localhost／127.0.0.1／[::1]；為 true 時同意頁應加警示（CIMD 無法防 localhost 冒名）"
+          },
+          "mcp": {
+            "type": "object",
+            "properties": {
+              "resource": {
+                "type": "string",
+                "description": "綁定的 resource（token 只能用在這個網址）"
+              },
+              "requested_scopes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "client 原本申請的範圍（照 client 的順序，不含 offline_access）"
+              },
+              "trip_range": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "all"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "description": "行程範圍的預設值（全部）；使用者可在同意頁改成指定行程"
+              }
+            },
+            "required": [
+              "resource",
+              "requested_scopes",
+              "trip_range"
+            ],
+            "description": "只有 CIMD client（MCP OAuth）有"
           },
           "needs_consent": {
             "type": "boolean"
@@ -3324,6 +3379,8 @@
         "required": [
           "client",
           "scopes",
+          "redirect_host",
+          "localhost_redirect",
           "needs_consent",
           "expires_at",
           "from_app",
@@ -3340,6 +3397,71 @@
         "required": [
           "redirect_to"
         ]
+      },
+      "OauthMisc_AuthRequestApproveBody": {
+        "type": "object",
+        "properties": {
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "trips:read",
+                "trips:write",
+                "trips:delete",
+                "trips:manage",
+                "favorites:read",
+                "favorites:write"
+              ]
+            },
+            "minItems": 1,
+            "description": "使用者勾選的存取範圍：必須在 GET 回的 scopes（可勾選範圍）內，且必須包含 trips:read；沒帶＝只核發 trips:read"
+          },
+          "trip_range": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "all"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "selected"
+                    ]
+                  },
+                  "tripIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "minItems": 1,
+                    "maxItems": 50
+                  }
+                },
+                "required": [
+                  "kind",
+                  "tripIds"
+                ]
+              }
+            ],
+            "description": "行程範圍：全部（每次請求即時判定），或指定行程（1–50 個，必須是自己目前所屬的行程）；沒帶＝全部"
+          }
+        }
       },
       "OauthMisc_ClientInfo": {
         "type": "object",
@@ -13676,6 +13798,16 @@
             "in": "path"
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OauthMisc_AuthRequestApproveBody"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "同意：回帶 code 或 error 的 redirect_to（由 server 端存的 redirect_uri 組成）",
@@ -13688,7 +13820,7 @@
             }
           },
           "400": {
-            "description": "授權請求不存在、已過期、已使用，或 client 已停用（DATA_VALIDATION，ApiError 形狀）；mobile client 與環境不符（unauthorized_client，OAuth 扁平形狀，且該授權請求已被消耗）",
+            "description": "授權請求不存在、已過期、已使用，或 client 已停用（DATA_VALIDATION，ApiError 形狀）；body 不合規則（DATA_VALIDATION：JSON 無效、形狀不對、勾了 GET scopes 以外的範圍、沒勾 trips:read、指定了不屬於自己的行程，或對非 MCP 授權帶 scopes／trip_range；這些情況授權請求不會被消耗，可修正後重送）；mobile client 與環境不符（unauthorized_client，OAuth 扁平形狀，且該授權請求已被消耗）",
             "content": {
               "application/json": {
                 "schema": {

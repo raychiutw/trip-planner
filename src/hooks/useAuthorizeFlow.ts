@@ -1,25 +1,76 @@
 /**
  * 授權頁（/oauth/authorize）的流程：view 狀態機（init／login／confirm／error）、登入、
- * 生物辨識意圖（wantBio）、批准。元件只負責呈現。
+ * 生物辨識意圖（wantBio）、批准、拒絕。元件只負責呈現。
+ * MCP OAuth client（client.kind = 'mcp_oauth'）多帶 mcp：可勾選的存取範圍、回呼網址主機；批准時帶使用者的勾選（#1775）。
  *
  * seam 是 `getAuthorizeAuth()`；批准本身見 lib/auth/authorizeApprove。
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getAuthorizeAuth } from '../lib/auth';
-import { approveAuthorization, type ApproveResult } from '../lib/auth/authorizeApprove';
-import { REQUEST_ID, USERINFO_PATH, authorizePath } from '../lib/auth/authorizeContract';
+import { approveAuthorization, denyAuthorization, type ApproveResult } from '../lib/auth/authorizeApprove';
+import { ACCESS_SCOPES, MY_TRIPS_PATH, REQUEST_ID, USERINFO_PATH, authorizePath, isAccessScope, type AccessScope, type McpGrant } from '../lib/auth/authorizeContract';
 import { classifyLoginError } from '../lib/auth/loginError';
 import { clearApiCache } from '../lib/logout';
+
+/** MCP OAuth 授權的同意資料。 */
+export interface McpRequestView {
+  /** 可勾選、也是預設勾選的存取範圍（api 的 scopes；依固定順序）。 */
+  scopes: AccessScope[];
+  /** 回呼網址主機（MCP 規範要求清楚顯示）。 */
+  redirectHost: string;
+  /** 回呼到 localhost：要加警示。 */
+  localhostRedirect: boolean;
+}
 
 export interface AuthRequestView {
   appName: string;
   scopes: string[];
+  mcp?: McpRequestView;
+}
+
+/** 同意頁「指定行程」的選項（GET /api/my-trips）。 */
+export interface TripOption {
+  tripId: string;
+  name: string;
+  role: 'owner' | 'member' | 'viewer' | null;
+  startDate: string | null;
+  endDate: string | null;
+}
+
+interface AuthRequestBody {
+  client?: { app_name?: string; kind?: string };
+  scopes?: unknown;
+  redirect_host?: unknown;
+  localhost_redirect?: unknown;
+  mcp?: unknown;
+}
+
+function parseMcp(body: AuthRequestBody): McpRequestView | undefined {
+  if (body.client?.kind !== 'mcp_oauth' || !body.mcp || !Array.isArray(body.scopes)) return undefined;
+  const offered = new Set(body.scopes.filter(isAccessScope));
+  return {
+    scopes: ACCESS_SCOPES.filter((s) => offered.has(s)),
+    redirectHost: typeof body.redirect_host === 'string' ? body.redirect_host : '',
+    localhostRedirect: body.localhost_redirect === true,
+  };
+}
+
+function parseTrips(raw: unknown): TripOption[] | null {
+  if (!Array.isArray(raw)) return null;
+  const roles = ['owner', 'member', 'viewer'] as const;
+  return raw.flatMap((t: Record<string, unknown>) => (typeof t?.tripId === 'string' ? [{
+    tripId: t.tripId,
+    name: typeof t.name === 'string' && t.name ? t.name : t.tripId,
+    role: roles.find((r) => r === t.role) ?? null,
+    startDate: typeof t.startDate === 'string' ? t.startDate : null,
+    endDate: typeof t.endDate === 'string' ? t.endDate : null,
+  }] : []));
 }
 
 export type AuthorizeView =
   | { kind: 'init' }
   | { kind: 'login'; error?: string; credential?: boolean }
-  | { kind: 'confirm'; request: AuthRequestView; email: string }
+  | { kind: 'confirm'; request: AuthRequestView; email: string; approveError?: string }
   | { kind: 'error'; message: string };
 
 const OFFLINE: AuthorizeView = { kind: 'error', message: '無法連線，請稍後再試。' };
@@ -51,13 +102,16 @@ export function useAuthorizeFlow({ requestId }: { requestId: string }) {
     const auth = getAuthorizeAuth();
     const reqRes = await auth.apiFetch(authorizePath('request', requestId));
     if (!reqRes.ok) return { kind: 'error', message: '授權請求不存在、已過期或已使用，請回到 App 重新發起登入。' };
-    const body = await reqRes.json() as { client?: { app_name?: string }; scopes?: string[] };
+    const body = await reqRes.json() as AuthRequestBody;
     const appName = body.client?.app_name?.trim();
     if (!appName || !Array.isArray(body.scopes)) return { kind: 'error', message: '無法確認應用程式資訊，請稍後再試。' };
+    const mcp = parseMcp(body);
+    if (body.client?.kind === 'mcp_oauth' && (!mcp || !mcp.redirectHost)) return { kind: 'error', message: '無法確認應用程式資訊，請稍後再試。' };
     const meRes = await auth.apiFetch(USERINFO_PATH);
     if (!meRes.ok) return { kind: 'login' };
     const me = await meRes.json() as { email?: string };
-    return { kind: 'confirm', request: { appName, scopes: body.scopes }, email: me.email ?? '' };
+    const scopes = body.scopes.filter((s): s is string => typeof s === 'string');
+    return { kind: 'confirm', request: { appName, scopes, ...(mcp ? { mcp } : {}) }, email: me.email ?? '' };
   }, [requestId]);
 
   useEffect(() => {
@@ -85,14 +139,19 @@ export function useAuthorizeFlow({ requestId }: { requestId: string }) {
     return () => { cancelled = true; };
   }, [requestId, loadRequest]);
 
-  const approve = useCallback(async () => {
+  /** grant：MCP 授權的勾選；預先註冊 client 不帶。 */
+  const approve = useCallback(async (grant?: McpGrant) => {
     if (approving.current) return;
     approving.current = true;
     setBusy(true);
     try {
-      const r = await approveAuthorization(requestId, { wantBio: wantBio.current });
+      const r = await approveAuthorization(requestId, { wantBio: wantBio.current, ...(grant ? { grant } : {}) });
       if (r.kind === 'redirect') {
         window.location.assign(r.url);
+      } else if (r.kind === 'invalid') {
+        // 勾選不合規則：授權請求沒被消耗，留在同意頁顯示 api 的訊息，讓使用者修正後重送
+        approving.current = false;
+        setView((v) => (v.kind === 'confirm' ? { ...v, approveError: r.message } : v));
       } else {
         setView({ kind: 'error', message: FAILURE_MESSAGE[r.reason] });
       }
@@ -101,6 +160,29 @@ export function useAuthorizeFlow({ requestId }: { requestId: string }) {
       setBusy(false);
     }
   }, [requestId]);
+
+  const deny = useCallback(async () => {
+    if (approving.current) return;
+    approving.current = true;
+    setBusy(true);
+    try {
+      const r = await denyAuthorization(requestId);
+      if (r.kind === 'redirect') window.location.assign(r.url);
+      else setView({ kind: 'error', message: r.kind === 'failed' ? FAILURE_MESSAGE[r.reason] : r.message });
+    } finally {
+      setBusy(false);
+    }
+  }, [requestId]);
+
+  /** 讀使用者的行程（同意頁「指定行程」用）；失敗回 null。 */
+  const loadTrips = useCallback(async (): Promise<TripOption[] | null> => {
+    try {
+      const res = await getAuthorizeAuth().apiFetch(MY_TRIPS_PATH);
+      return res.ok ? parseTrips(await res.json()) : null;
+    } catch {
+      return null;
+    }
+  }, []);
 
   /** 帳密通過後、批准／讀請求之前呼叫 onAuthenticated（頁面據此清掉密碼欄）；回傳帳密是否通過。 */
   const login = useCallback(async (email: string, password: string, enableBio: boolean, onAuthenticated?: () => void): Promise<boolean> => {
@@ -132,5 +214,5 @@ export function useAuthorizeFlow({ requestId }: { requestId: string }) {
     setView({ kind: 'login' });
   }, []);
 
-  return { view, busy, login, approve, switchAccount };
+  return { view, busy, login, approve, deny, loadTrips, switchAccount };
 }

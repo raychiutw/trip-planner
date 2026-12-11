@@ -220,6 +220,25 @@ const stubAuthorizeRequest = (signedIn) => async (page) => {
   await (signedIn ? stubNewApiSession(page) : stubNewApiToken(page));
   await page.route(/\/api\/oauth\/authorize\/requests\/hig-demo-request$/, (r) => r.fulfill(json(AUTHORIZE_REQUEST)));
 };
+// MCP OAuth client（第三方工具，#1775）：兩步驟同意頁。回應形狀同契約 OauthMisc_AuthRequestInfo。
+const MCP_AUTHORIZE_REQUEST = (localhost) => ({
+  client: { client_id: 'https://claude.ai/oauth/mcp-oauth-client-metadata', app_name: 'Claude', kind: 'mcp_oauth' },
+  scopes: ['trips:read', 'trips:write', 'favorites:read'],
+  redirect_host: localhost ? 'localhost:6274' : 'claude.ai',
+  localhost_redirect: localhost,
+  mcp: { resource: 'https://api.example.test/mcp', requested_scopes: ['trips:write', 'favorites:read'], trip_range: { kind: 'all' } },
+  needs_consent: true, expires_at: '2099-01-01T00:00:00.000Z', from_app: false, biometric_hint: null,
+});
+const stubMcpAuthorizeRequest = (localhost = false) => async (page) => {
+  await stubNewApiSession(page);
+  await page.route(/\/api\/oauth\/authorize\/requests\/hig-demo-request$/, (r) => r.fulfill(json(MCP_AUTHORIZE_REQUEST(localhost))));
+  await page.route(/\/api\/my-trips$/, (r) => r.fulfill(json(MOCK_TRIPS_LIST)));
+};
+const mcpStep2Selected = async (page) => {
+  await page.getByTestId('authz-next').click();
+  await page.getByRole('radio', { name: /指定行程/ }).check();
+  await page.getByTestId('authz-trip-list').locator('input[type=checkbox]').first().waitFor();
+};
 const stubAuthorizeLoginFails = async (page) => {
   await stubAuthorizeRequest(false)(page);
   await page.route(/\/api\/oauth\/login$/, (r) => r.fulfill(json(errBody('LOGIN_INVALID'), 401)));
@@ -281,6 +300,9 @@ const SCENES = [
   { name: 'change-password-success', ...CHANGE_PASSWORD, stub: stubChangePassword(json({ ok: true })), act: async (page) => { await submitPasswordChange(page); await page.getByTestId('account-page').waitFor(); await page.waitForTimeout(500); }, proof: 'account-page', proofText: '密碼已更新，其他裝置已登出' },
   { name: 'oauth-authorize', ...AUTHORIZE, stub: stubAuthorizeRequest(true), proof: 'authz-continue' },
   { name: 'oauth-authorize-scopes', ...AUTHORIZE, stub: stubAuthorizeRequest(true), act: (page) => page.locator('.tp-authz-disc summary').click(), proof: 'authz-scopes' },
+  { name: 'oauth-authorize-mcp', ...AUTHORIZE, stub: stubMcpAuthorizeRequest(), proof: 'authz-mcp-step1' },
+  { name: 'oauth-authorize-mcp-localhost', ...AUTHORIZE, stub: stubMcpAuthorizeRequest(true), proof: 'authz-localhost-warning' },
+  { name: 'oauth-authorize-mcp-step2', ...AUTHORIZE, stub: stubMcpAuthorizeRequest(), act: mcpStep2Selected, proof: 'authz-mcp-summary' },
   { name: 'oauth-authorize-login', ...AUTHORIZE, stub: stubAuthorizeRequest(false), proof: 'authz-login-form' },
   { name: 'oauth-authorize-login-error', ...AUTHORIZE, stub: stubAuthorizeLoginFails, act: submitAuthorizeLogin, proof: 'authz-login-error', intended: '401 /api/oauth/login' },
   { name: 'oauth-authorize-error', path: '/oauth/authorize?request_id=%21%21', newApi: true, proof: 'authz-error' },

@@ -8,6 +8,8 @@
  *   - 登出撤銷 family；變更密碼撤銷「其他」family（勾選時連存取權杖一起撤銷）；刪除帳號撤銷全部
  *   - 已連結的應用：MCP OAuth client（kind: 'mcp_oauth'，client_id 是網址）與預先註冊的 client；撤銷時該 client 的 token 一併失效
  *   - SSE 一次性 ticket（用過即失效）、CORS（跨埠，和 production 的 pages.dev ↔ workers.dev 一樣是跨 origin）
+ *   - 授權請求（/api/oauth/authorize/requests/:id）：MCP OAuth client 的勾選規則（#1775，同 api 的 mcp-consent.ts）、
+ *     預先註冊 client 帶勾選欄位要 400；勾選不合規則不消耗請求
  * 它**不是** production 行為的證明（那是 api repo 自己的測試）；它證明的是「web 這端送出的東西合不合 api 的規矩」。
  * 登入帳密是假的，不碰任何真實身分提供者。
  *
@@ -25,6 +27,10 @@ const spec = JSON.parse(readFileSync(join(__dirname, '../../../contracts/openapi
 const LOGIN_REQUIRED = spec.components.schemas.LoginRequest.required;
 /** 變更密碼 body 允許的欄位以契約為準：契約沒有的欄位就拒絕，web 送出契約外的東西會在 e2e 轉紅。 */
 const CHANGE_PASSWORD_FIELDS = Object.keys(spec.components.schemas.Account_ChangePasswordBody.properties);
+/** approve body 的欄位與存取範圍 enum 以契約為準。 */
+const APPROVE_BODY = spec.components.schemas.OauthMisc_AuthRequestApproveBody;
+const APPROVE_FIELDS = Object.keys(APPROVE_BODY.properties);
+const ACCESS_SCOPES = APPROVE_BODY.properties.scopes.items.enum;
 
 const b64u = (buf) => Buffer.from(buf).toString('base64url');
 const sha256 = (s) => b64u(crypto.createHash('sha256').update(s).digest());
@@ -56,6 +62,19 @@ const CONNECTED_APPS = () => ({
 const CONNECTED_APP_FIELDS = Object.keys(spec.components.schemas.Account_ConnectedApp.properties);
 
 const FAKE_TRIP = { tripId: 'fake-trip', name: '假行程', owner: 'Demo', title: '假行程', role: 'owner', countries: '["JP"]', published: 0, lang: 'zh-TW', dataSource: 'manual' };
+const FAKE_TRIP_VIEWER = { tripId: 'fake-trip-viewer', name: '朋友的行程', owner: 'Mia', title: '朋友的行程', role: 'viewer', countries: '["KR"]', published: 0, lang: 'zh-TW', dataSource: 'manual' };
+
+/**
+ * 授權請求（只有 u-demo 能決定）。mcp：CIMD client（MCP OAuth），requested 是 client 申請的範圍；沒有 mcp 是預先註冊 client。
+ * redirect 用 .test 網域或 localhost：e2e 以 page.route 攔下導向，不連外。
+ */
+const AUTH_REQUESTS = () => ({
+  'mcp-req': { appName: 'Claude', clientId: 'https://claude.example.test/oauth/metadata', redirect: 'https://claude.example.test/api/mcp/auth_callback', mcp: { requested: ['trips:write', 'favorites:read', 'offline_access'] } },
+  'mcp-req-local': { appName: 'MCP Inspector', clientId: 'https://inspector.example.test/metadata', redirect: 'http://localhost:6274/oauth/callback', mcp: { requested: ['trips:read'] } },
+  'app-req': { appName: 'Tripline iOS', clientId: 'tripline-mobile', redirect: 'https://app.example.test/oauth/callback', scopes: ['openid', 'profile', 'email', 'offline_access'] },
+});
+/** 同意頁可勾選（也是預設勾選）的範圍＝申請的存取範圍＋trips:read，依契約 enum 的順序。 */
+const consentable = (requested) => ACCESS_SCOPES.filter((s) => s === 'trips:read' || requested.includes(s));
 
 let S;
 function reset() {
@@ -74,6 +93,8 @@ function reset() {
     log: [], // { method, path, status }
     unhandled: [],
     nextRequestId: 100,
+    authRequests: AUTH_REQUESTS(),
+    decisions: [], // { id, decision, scopes?, trip_range? }
     done: new Set(), // 已由 SSE 送出 completed 的 request id；在那之前 GET 回 processing（否則輪詢會搶先結案、SSE 根本沒機會連）
   };
 }
@@ -183,7 +204,7 @@ async function handle(req, res) {
   // ---- 測試控制面 ----
   if (path === '/__fake/state') {
     const families = [...S.families.entries()].map(([id, f]) => ({ id, userId: f.userId, revoked: f.revoked }));
-    return send(req, res, 200, { stats: S.stats, families, accessTokens: S.accessTokens, connectedApps: S.connectedApps, revokedClients: S.revokedClients, log: S.log, unhandled: S.unhandled, users: Object.keys(S.users) });
+    return send(req, res, 200, { stats: S.stats, families, accessTokens: S.accessTokens, connectedApps: S.connectedApps, revokedClients: S.revokedClients, log: S.log, unhandled: S.unhandled, users: Object.keys(S.users), decisions: S.decisions });
   }
   if (path === '/__fake/reset' && req.method === 'POST') { reset(); return send(req, res, 200, { ok: true }); }
   if (path === '/__fake/no-id-token' && req.method === 'POST') { S.noIdToken = true; return send(req, res, 200, { ok: true }); }
@@ -251,7 +272,59 @@ async function handle(req, res) {
       return send(req, res, 200, { id: user.id, email: user.email, emailVerified: true, displayName: user.displayName, avatarUrl: null, createdAt: '2026-01-01T00:00:00Z' });
     }
     if (path === '/api/oauth/logout' && m === 'POST') { revokeFamily(familyId); return send(req, res, 204); }
-    if (path === '/api/my-trips' && m === 'GET') return send(req, res, 200, [FAKE_TRIP]);
+    if (path === '/api/my-trips' && m === 'GET') return send(req, res, 200, [FAKE_TRIP, FAKE_TRIP_VIEWER]);
+
+    // ---- 授權請求（同意頁）----
+    let ar;
+    if ((ar = /^\/api\/oauth\/authorize\/requests\/([^/]+)(?:\/(approve|deny))?$/.exec(path))) {
+      const [, id, action] = ar;
+      const r = S.authRequests[id];
+      const gone = () => err(req, res, 400, 'DATA_VALIDATION', '授權請求不存在、已過期或已使用');
+      if (!r) return gone();
+      const host = new URL(r.redirect).host;
+      if (!action && m === 'GET') {
+        return send(req, res, 200, {
+          client: { client_id: r.clientId, app_name: r.appName, kind: r.mcp ? 'mcp_oauth' : 'registered' },
+          scopes: r.mcp ? consentable(r.mcp.requested) : r.scopes,
+          redirect_host: host,
+          localhost_redirect: /^(localhost|127\.0\.0\.1|\[::1\])$/.test(new URL(r.redirect).hostname),
+          ...(r.mcp ? { mcp: { resource: `${ORIGIN}/mcp`, requested_scopes: r.mcp.requested.filter((s) => s !== 'offline_access'), trip_range: { kind: 'all' } } } : {}),
+          needs_consent: true, expires_at: new Date(Date.now() + 600000).toISOString(), from_app: false, biometric_hint: null,
+        });
+      }
+      if (action === 'deny' && m === 'POST') {
+        delete S.authRequests[id];
+        S.decisions.push({ id, decision: 'deny' });
+        return send(req, res, 200, { redirect_to: `${r.redirect}?error=access_denied&state=st` });
+      }
+      if (action === 'approve' && m === 'POST') {
+        const text = await readBody(req);
+        let b;
+        try { b = text.trim() ? JSON.parse(text) : undefined; } catch { return err(req, res, 400, 'DATA_VALIDATION', 'JSON 格式無效'); }
+        const extra = b ? Object.keys(b).filter((k) => !APPROVE_FIELDS.includes(k)) : [];
+        if (extra.length) return err(req, res, 400, 'DATA_VALIDATION', `契約外的欄位 ${extra.join(',')}`);
+        const hasGrant = b && (b.scopes !== undefined || b.trip_range !== undefined);
+        if (!r.mcp && hasGrant) return err(req, res, 400, 'DATA_VALIDATION', '只有 MCP 授權可以勾選存取範圍與行程範圍');
+        let decision = { id, decision: 'approve' };
+        if (r.mcp) {
+          const scopes = b?.scopes ?? ['trips:read'];
+          const allowed = consentable(r.mcp.requested);
+          const bad = scopes.filter((s) => !allowed.includes(s));
+          if (bad.length) return err(req, res, 400, 'DATA_VALIDATION', `欄位不正確：scopes（client 未申請：${bad.join(', ')}）`);
+          if (!scopes.includes('trips:read')) return err(req, res, 400, 'DATA_VALIDATION', '欄位不正確：scopes（必須包含 trips:read）');
+          const range = b?.trip_range ?? { kind: 'all' };
+          if (range.kind === 'selected') {
+            const mine = [FAKE_TRIP.tripId, FAKE_TRIP_VIEWER.tripId];
+            if (!Array.isArray(range.tripIds) || range.tripIds.length < 1 || range.tripIds.length > 50) return err(req, res, 400, 'DATA_VALIDATION', '欄位不正確：trip_range.tripIds');
+            if (!range.tripIds.every((t) => mine.includes(t))) return err(req, res, 400, 'DATA_VALIDATION', '欄位不正確：trip_range.tripIds（必須是自己所屬的行程）');
+          } else if (range.kind !== 'all') return err(req, res, 400, 'DATA_VALIDATION', '欄位不正確：trip_range');
+          decision = { ...decision, scopes, trip_range: range };
+        }
+        delete S.authRequests[id]; // 驗證過才消耗（單次使用）
+        S.decisions.push(decision);
+        return send(req, res, 200, { redirect_to: `${r.redirect}?code=${rand(8)}&state=st` });
+      }
+    }
     if (path === '/api/requests' && m === 'GET') return send(req, res, 200, []);
     if (path === '/api/account/stats' && m === 'GET') return send(req, res, 200, { tripCount: 6, totalDays: 45, collaboratorCount: 2 });
 

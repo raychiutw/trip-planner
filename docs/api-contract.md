@@ -37,3 +37,5 @@
 **局部同步（例外，#1782）**：`components.schemas.Account_ChangePasswordBody` 取自 trip-planner-api 分支 `feat/third-party-mcp`（4edd44a）的匯出，只替換這一個 schema（新增選填 `revoke_access_tokens`）。同一份匯出還有尚未上線的 `/api/account/access-tokens*` 端點，整份覆蓋會一起帶進來，所以這次沒有整份同步；在那些端點上線、恢復整份同步之前，`--against` 會顯示這些已知差異。
 
 **局部同步（例外，#1776）**：`components.schemas.Account_ConnectedApp` 取自 trip-planner-api 分支 `feat/third-party-mcp`（94aafe2）的匯出，只替換這一個 schema（新增必填 `kind: 'oauth' | 'mcp_oauth'` 與選填 `trip_range`）。理由與上一段相同，`--against` 的已知差異也一樣。
+
+**局部同步（例外，#1775）**：取自 trip-planner-api 分支 `feat/third-party-mcp`（fa96a94）的匯出，只替換三處：`components.schemas.OauthMisc_AuthRequestInfo`（新增 `client.kind`、`redirect_host`、`localhost_redirect`、`mcp`）、新增 `components.schemas.OauthMisc_AuthRequestApproveBody`，以及 `paths['/api/oauth/authorize/requests/{id}/approve']`（新增選填 requestBody 與 400 說明）。理由與上一段相同，`--against` 的已知差異也一樣。

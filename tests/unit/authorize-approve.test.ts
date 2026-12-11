@@ -7,7 +7,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 const fake = vi.hoisted(() => ({ apiFetch: vi.fn(), getAuthorizeAuth: vi.fn() }));
 vi.mock('../../src/lib/auth', async (orig) => ({ ...(await orig<typeof import('../../src/lib/auth')>()), getAuthorizeAuth: fake.getAuthorizeAuth }));
 
-import { approveAuthorization } from '../../src/lib/auth/authorizeApprove';
+import { approveAuthorization, denyAuthorization } from '../../src/lib/auth/authorizeApprove';
 
 const CB = 'https://trip-planner-dby.pages.dev/mobile/oauth/callback?code=abc&state=st1';
 const json = (body: unknown, status = 200) =>
@@ -131,5 +131,48 @@ describe('intent 呼叫（只重試網路錯誤與 5xx，最多共 3 次）', ()
   it('wantBio=false → 不呼叫 intent', async () => {
     await run(plain);
     expect(count('/intent')).toBe(0);
+  });
+});
+
+describe('MCP 授權：帶使用者的勾選（#1775）', () => {
+  const grant = { scopes: ['trips:read', 'favorites:read'] as const, trip_range: { kind: 'selected' as const, tripIds: ['t1', 't2'] } };
+
+  it('有 grant → 以 JSON body 送出勾選的存取範圍與行程範圍', async () => {
+    expect(await run({ wantBio: false, grant: { scopes: [...grant.scopes], trip_range: grant.trip_range } })).toEqual({ kind: 'redirect', url: CB });
+    const [url, init] = fake.apiFetch.mock.calls.find(([u]) => String(u).endsWith('/approve'))!;
+    expect(url).toBe('/api/oauth/authorize/requests/req1/approve');
+    expect((init as RequestInit).method).toBe('POST');
+    expect(new Headers((init as RequestInit).headers).get('content-type')).toBe('application/json');
+    expect(JSON.parse(String((init as RequestInit).body))).toEqual({ scopes: ['trips:read', 'favorites:read'], trip_range: { kind: 'selected', tripIds: ['t1', 't2'] } });
+  });
+
+  it('有 grant 時 400 DATA_VALIDATION → invalid，帶 api 的訊息（請求沒被消耗，可修正重送）', async () => {
+    approveRes = () => json({ error: { code: 'DATA_VALIDATION', message: '欄位不正確：trip_range.tripIds（必須是自己所屬的行程）' } }, 400);
+    expect(await run({ wantBio: false, grant: { scopes: ['trips:read'], trip_range: { kind: 'all' } } }))
+      .toEqual({ kind: 'invalid', message: '欄位不正確：trip_range.tripIds（必須是自己所屬的行程）' });
+  });
+
+  it('有 grant 但 400 是「授權請求不存在、已過期或已使用」→ failed expired（重送也沒用）', async () => {
+    approveRes = () => json({ error: { code: 'DATA_VALIDATION', message: '授權請求不存在、已過期或已使用' } }, 400);
+    expect(await run({ wantBio: false, grant: { scopes: ['trips:read'] } })).toEqual({ kind: 'failed', reason: 'expired' });
+  });
+
+  it('沒有 grant（預先註冊 client）→ 不帶 body，維持原本呼叫', async () => {
+    await run(plain);
+    expect(fake.apiFetch).toHaveBeenCalledWith('/api/oauth/authorize/requests/req1/approve', { method: 'POST' });
+  });
+});
+
+describe('拒絕', () => {
+  it('POST deny → redirect 到 api 回的 redirect_to（帶 error=access_denied）', async () => {
+    const denied = 'https://claude.ai/api/mcp/auth_callback?error=access_denied&state=s1';
+    approveRes = () => json({ redirect_to: denied });
+    expect(await denyAuthorization('req1')).toEqual({ kind: 'redirect', url: denied });
+    expect(fake.apiFetch).toHaveBeenCalledWith('/api/oauth/authorize/requests/req1/deny', { method: 'POST' });
+  });
+
+  it('deny 失敗 → failed expired', async () => {
+    approveRes = () => json({ error: { code: 'DATA_VALIDATION', message: 'x' } }, 400);
+    expect(await denyAuthorization('req1')).toEqual({ kind: 'failed', reason: 'expired' });
   });
 });
