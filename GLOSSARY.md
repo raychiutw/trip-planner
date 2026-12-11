@@ -71,8 +71,9 @@ _Avoid_：AI 授權、AI consent 單獨講
 **受管制入口**：
 會把資料交給 AI 的 server 入口：建立 request、行程健檢、AI 筆記。由 server 檢查資料同意；讀取類不管制。
 
-**雙方同意**：
-一筆 AI 工作需要**送出者**與**行程 owner** 兩邊都有有效的資料同意（owner 自己送時是同一人）。理由見 [ADR-0012](docs/adr/0012-ai-data-consent-requester-and-owner.md)。
+**擁有者同意**：
+一筆 AI 工作以**行程 owner** 的有效資料同意為準（2026-11-10 修訂）。owner 同意後旅伴可直接使用 AI，旅伴自己不需要同意；owner 尚未同意時，旅伴送出會回覆「行程擁有者尚未同意」，不排入佇列；owner 自己送出則檢查本人。理由見 [ADR-0012](docs/adr/0012-ai-data-consent-requester-and-owner.md)。
+_Avoid_：「雙方同意」（2026-11-10 前的舊模型，要求送出者與 owner 都同意，已退場）
 
 ### 請求怎麼結束（2026-07-28 grill 釘）
 
