@@ -87,7 +87,7 @@ export default function AskBotPanel({ command, hint, testId }: AskBotPanelProps)
           <div className="tp-ask-bot-row">
             <code className="tp-ask-bot-command" data-testid="ask-bot-command">{command}</code>
             <button type="button" className="tp-ask-bot-copy" onClick={() => void copy()}>
-              {copied === 'ok' ? '已複製' : copied === 'failed' ? '複製失敗' : '複製指令'}
+              {copied === 'ok' ? '已複製指令' : copied === 'failed' ? '複製失敗' : '複製指令'}
             </button>
           </div>
           <Link className="tp-ask-bot-link" to={routes.bot()}>還沒接 Bot？</Link>

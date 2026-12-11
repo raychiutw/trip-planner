@@ -381,7 +381,7 @@ export default function TripNotesPage() {
 
         {!loading && !error && data && (
           <AskBotPanel
-            command={tripName ? `幫我整理『${tripName}』的行程筆記` : '幫我整理這個行程的行程筆記'}
+            command={tripName ? `幫我整理『${tripName}』的行前筆記` : '幫我整理這個行程的行前筆記'}
             hint="把這句話貼給你的 Bot，它會讀取行程，把行前須知、緊急聯絡等筆記寫回這裡；你手動維護的項目不會被覆蓋。"
             testId="trip-notes-ask-bot"
           />

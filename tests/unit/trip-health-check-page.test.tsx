@@ -114,7 +114,7 @@ describe('TripHealthCheckPage', () => {
     expect(screen.getByTestId('ask-bot-command').textContent).toBe('幫我健檢『2026 沖繩七日遊』');
     fireEvent.click(screen.getByRole('button', { name: '複製指令' }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('幫我健檢『2026 沖繩七日遊』'));
-    expect(await screen.findByRole('button', { name: '已複製' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: '已複製指令' })).toBeTruthy();
     expect(screen.getByRole('link', { name: '還沒接 Bot？' }).getAttribute('href')).toBe('/bot');
   });
 
@@ -135,7 +135,7 @@ describe('TripHealthCheckPage', () => {
     expect(screen.getByTestId('ai-health-source').textContent).toBe('由 MuseBot 產生於 2026/12/10');
   });
 
-  it('沒有來源 Bot 的舊報告不顯示 Bot 標示', async () => {
+  it('沒有來源 Bot 的舊報告只顯示產生日期', async () => {
     mockSequence([
       makeResponse({
         report: {
@@ -149,7 +149,7 @@ describe('TripHealthCheckPage', () => {
     renderPage();
 
     await waitFor(() => expect(screen.getByTestId('ai-health-results')).toBeTruthy());
-    expect(screen.queryByTestId('ai-health-source')).toBeNull();
+    expect(screen.getByTestId('ai-health-source').textContent).toBe('產生於 2026/12/10');
   });
 
   it('completed state — render severity groups + counts，沒有重新生成按鈕', async () => {

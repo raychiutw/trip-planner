@@ -322,7 +322,7 @@ describe('TripNotesPage — trip name fallback (F1 regression)', () => {
     renderPageWithTrip({ title: '2027圓夢之旅', name: '沖繩' });
     const ask = await screen.findByRole('button', { name: '請你的 Bot 處理' });
     fireEvent.click(ask);
-    expect(screen.getByTestId('ask-bot-command').textContent).toBe('幫我整理『2027圓夢之旅』的行程筆記');
+    expect(screen.getByTestId('ask-bot-command').textContent).toBe('幫我整理『2027圓夢之旅』的行前筆記');
     expect(screen.getByRole('link', { name: '還沒接 Bot？' }).getAttribute('href')).toBe('/bot');
   });
 });

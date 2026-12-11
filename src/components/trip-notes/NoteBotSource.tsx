@@ -8,7 +8,7 @@ const STYLE = {
 } as const;
 
 export default function NoteBotSource({ botName, botWrittenAt }: { botName?: string | null; botWrittenAt?: string | null }) {
+  if (!botName?.trim()) return null;
   const text = formatBotAttribution(botName, botWrittenAt);
-  if (!text) return null;
   return <div style={STYLE} data-testid="note-bot-source">{text}</div>;
 }

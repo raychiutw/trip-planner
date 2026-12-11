@@ -24,7 +24,6 @@ import GlobalBottomNav from '../components/shell/GlobalBottomNav';
 import Icon from '../components/shared/Icon';
 import AskBotPanel from '../components/bot/AskBotPanel';
 import { jsonData, typedApiRaw } from '../lib/api/typed';
-import { parseUtcDate } from '../lib/parseUtcDate';
 import { formatBotAttribution } from '../lib/botAttribution';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useCurrentUser } from '../hooks/useCurrentUser';
@@ -448,8 +447,8 @@ export default function TripHealthCheckPage() {
   const hasResults = findings.length > 0;
   const hasNoIssues = !hasResults && visibleReport?.status === 'completed';
   const hasReport = hasResults || hasNoIssues;
-  const source = hasReport ? formatBotAttribution(visibleReport?.sourceBotName, visibleReport?.generatedAt) : null;
   const reportTime = visibleReport?.generatedAt || visibleReport?.completedAt || visibleReport?.createdAt;
+  const source = hasReport ? formatBotAttribution(visibleReport?.sourceBotName, reportTime) : null;
 
   const bodyContent = (
     <>
@@ -472,9 +471,7 @@ export default function TripHealthCheckPage() {
             <div className="meta">載入中…</div>
           ) : hasReport ? (
             <div className="meta">
-              {source
-                ? <span data-testid="ai-health-source">{source}</span>
-                : reportTime ? formatTimestamp(reportTime) : null}
+              {source && <span data-testid="ai-health-source">{source}</span>}
               {hasResults ? ` · 共 ${findings.length} 項建議` : ''}
             </div>
           ) : readStatus === 'error' ? (
@@ -628,17 +625,4 @@ function severityLabel(sev: Severity): string {
 
 function severityHeading(sev: Severity): string {
   return sev === 'high' ? '高優先' : sev === 'medium' ? '中等' : '低';
-}
-
-function formatTimestamp(iso: string): string {
-  // v2.31.7: 用 parseUtcDate 統一處理 D1 naive datetime（'YYYY-MM-DD HH:MM:SS'）
-  // 直接 `new Date(iso)` 沒 Z 後綴被 Chrome 當 local time → 顯示落差 TZ offset 小時。
-  const d = parseUtcDate(iso);
-  if (!d) return iso;
-  const now = new Date();
-  const diff = now.getTime() - d.getTime();
-  if (diff < 60_000) return '剛剛完成';
-  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)} 分鐘前完成`;
-  if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)} 小時前完成`;
-  return d.toLocaleString('zh-TW', { dateStyle: 'medium', timeStyle: 'short' });
 }
