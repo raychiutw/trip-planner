@@ -25,6 +25,7 @@ describe('AiAuthorizeCard', () => {
     render(<AiAuthorizeCard />);
     await waitFor(() => expect(screen.getByTestId('ai-authorize-on')).toBeTruthy());
     expect(screen.queryByTestId('ai-authorize-btn')).toBeNull();
+    expect(screen.getByTestId('ai-authorize-on').textContent).toContain('可隨時在「已連結的應用程式」撤銷');
     expect(mockApiFetch).toHaveBeenCalledWith('/account/ai-authorization');
   });
 

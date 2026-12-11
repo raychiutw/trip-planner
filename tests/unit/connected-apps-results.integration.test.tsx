@@ -47,7 +47,7 @@ it('distinguishes an empty grant list from a failed read', async () => {
 it('shows a failed read without saying the grant list is empty', async () => {
   appsResponse = json({ error: { code: 'SYS_INTERNAL' } }, 503);
   showPage();
-  expect(await screen.findByTestId('connected-apps-error')).toHaveTextContent('無法載入已連結應用');
+  expect(await screen.findByTestId('connected-apps-error')).toHaveTextContent('無法載入已連結的應用程式');
   expect(screen.queryByTestId('connected-apps-empty')).toBeNull();
 });
 

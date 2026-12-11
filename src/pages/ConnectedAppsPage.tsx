@@ -169,7 +169,7 @@ export default function ConnectedAppsPage() {
       const json = unwrap(await typedApi.get('/api/account/connected-apps'));
       setApps(json.apps);
     } catch (err) {
-      setError(err instanceof Error ? '無法載入已連結應用，請重新整理頁面。' : '網路連線失敗，請重新整理頁面。');
+      setError(err instanceof Error ? '無法載入已連結的應用程式，請重新整理頁面。' : '網路連線失敗，請重新整理頁面。');
     }
   }
 
