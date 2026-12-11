@@ -115,7 +115,7 @@ describe('AccountPage', () => {
     renderPage();
     const keys = {
       application: ['appearance', 'notifications'],
-      collab: ['connected-apps', 'developer'],
+      collab: ['connected-apps', 'access-tokens', 'developer'],
       account: ['change-password', 'sessions', 'privacy', 'logout', 'delete-account'],
     };
     await waitFor(() => expect(screen.getByTestId('account-row-change-password')).toBeTruthy());

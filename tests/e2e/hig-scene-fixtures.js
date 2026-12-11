@@ -34,6 +34,32 @@ const SHARE_NOTES = { flights: [], lodgings: [], reservations: [], pretripNotes:
 const stubShareRead = (page) =>
   page.route(/\/api\/share\/demo-share$/, (r) =>
     r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ meta: { ...MOCK_TRIP_META_OKINAWA, sharedBy: 'Ray' }, days: [MOCK_DAY1_OKINAWA], notes: SHARE_NOTES }) }));
+// #1769 存取權杖：一組正常、一組快到期（有「重新建立」）；建立回一次性明文。到期以「現在」起算，畫面的剩餘天數才穩定。
+const stubAccessTokens = (page) => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const iso = (ms) => new Date(ms).toISOString();
+  const now = Date.now();
+  const tokens = [
+    { id: 'at-1', name: '家族群組 MuseBot', tokenHint: 'aB3x', scopes: ['trips:read'], tripRange: { kind: 'all' }, createdAt: iso(now - 2 * DAY), expiresAt: iso(now + 28 * DAY), lastUsedAt: iso(now - 2 * 60 * 60 * 1000) },
+    { id: 'at-2', name: '我的 MuseBot', tokenHint: 'Zz9q', scopes: ['trips:read', 'trips:write', 'favorites:read'], tripRange: { kind: 'selected', tripIds: [TRIP] }, createdAt: iso(now - 23 * DAY), expiresAt: iso(now + 7 * DAY), lastUsedAt: null },
+  ];
+  return page.route(/\/api\/account\/access-tokens(?:\/[^/]+)?$/, (r) => {
+    const m = r.request().method();
+    if (m === 'GET') return r.fulfill(json({ accessTokens: tokens }));
+    if (m === 'POST') {
+      const b = r.request().postDataJSON();
+      const accessToken = { id: 'at-3', name: b.name, tokenHint: 'Qw7e', scopes: b.scopes, tripRange: b.tripRange, createdAt: iso(now), expiresAt: iso(now + b.expiresInDays * DAY), lastUsedAt: null };
+      return r.fulfill(json({ token: 'tripline_pat_7Qm2xK9vR4nL8wB3sJ6hF1dY5cT0pZaEuGx4Tn2Qw7e', accessToken }, 201));
+    }
+    return r.fulfill(json({ ok: true, revokedId: r.request().url().split('/').pop() }));
+  });
+};
+const ACCESS_TOKENS_NEW = { path: '/account/access-tokens/new', stub: stubAccessTokens };
+const createAccessToken = async (page) => {
+  await page.getByTestId('access-token-name').fill('家族群組 MuseBot');
+  await page.getByTestId('access-token-create-submit').click();
+};
+
 const stubTripsEmpty = (page) =>
   page.route(/\/api\/my-trips$/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
 const stubTripsError = (page) =>
@@ -268,6 +294,10 @@ const SCENES = [
   { name: 'account-notifications', path: '/account/notifications' },
   { name: 'account-sessions', path: '/account/sessions' },
   { name: 'account-connected-apps', path: '/account/connected-apps' },
+  { name: 'account-access-tokens', path: '/account/access-tokens', stub: stubAccessTokens, proof: 'access-token-recreate-at-2' },
+  { name: 'account-access-tokens-new', ...ACCESS_TOKENS_NEW, proof: 'access-token-group-warning' },
+  // 勾了會改動資料的存取範圍：群組 bot 警告轉紅並點名
+  { name: 'account-access-tokens-new-write', ...ACCESS_TOKENS_NEW, act: (page) => page.getByTestId('access-token-scope-trips:write').check(), proofText: '你勾了會改動資料的存取範圍（「修改行程」）' },
   { name: 'developer-apps', path: '/developer/apps' },
   { name: 'developer-apps-new', path: '/developer/apps/new' },
   // ── 認證與帳號類補強（#1565）：變更密碼的各狀態、OAuth 授權與同意 ──
@@ -319,6 +349,7 @@ const SCENES = [
   { name: 'popup-ai-consent-sheet', path: '/chat', stub: stubAiConsentFlow, act: sendChat, scope: '[data-testid="ai-consent-sheet"]', proof: 'ai-consent-quoted' },
   { name: 'popup-ai-data-consent-sheet', path: '/chat', stub: stubAiDataConsentFlow, act: sendChat, scope: '[data-testid="ai-data-consent-sheet"]', proof: 'ai-data-consent-accept' },
   { name: 'popup-share-link-modal', path: `/trip/${TRIP}/print`, stub: stubShares, act: (page) => page.getByTestId('trip-print-share').click(), scope: '[data-testid="share-modal"]', proof: 'share-link-row' },
+  { name: 'popup-access-token-reveal', ...ACCESS_TOKENS_NEW, act: createAccessToken, scope: '[data-testid="access-token-reveal"]', proof: 'access-token-plaintext' },
   { name: 'popup-confirm-modal', path: '/account/sessions', act: (page) => page.getByTestId('sessions-revoke-all').click(), scope: '[data-testid="confirm-modal"]', proof: 'confirm-modal-confirm' },
   { name: 'popup-conflict-modal', path: '/favorites/8001/add-to-trip', stub: stubFavoriteConflict, act: submitFavoriteToTrip, scope: '[data-testid="conflict-modal"]', proof: 'conflict-modal-summary', intended: '409 /api/poi-favorites' },
   { name: 'popup-input-modal', path: '/explore', act: openRegionInput, scope: '[data-testid="input-modal"]', proof: 'input-modal-field' },
