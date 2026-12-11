@@ -15,17 +15,16 @@ const json = (body: unknown, status = 200) =>
 const calls = () => fake.apiFetch.mock.calls.map(([u]) => String(u));
 const count = (suffix: string) => calls().filter((u) => u.endsWith(suffix)).length;
 const plain = { wantBio: false };
+/** api 的「授權請求不存在／已過期／已使用」（trip-planner-api#121）。 */
+const gone = () => json({ error: { code: 'OAUTH_REQUEST_GONE', message: '授權請求不存在、已過期或已使用' } }, 410);
 
 let approveRes: () => Response | Promise<Response>;
-// GET 授權請求（approve 400 後用來判斷請求是否還在）
-let requestRes: () => Response | Promise<Response>;
 // intentResults 依序回應：Error 代表網路失敗，數字代表 HTTP 狀態；用完後固定 204
 let intentResults: Array<number | Error>;
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   approveRes = () => json({ redirect_to: CB });
-  requestRes = () => json({ client: { app_name: 'Claude', kind: 'mcp_oauth' }, scopes: ['trips:read'] });
   intentResults = [];
   let i = 0;
   fake.apiFetch.mockReset().mockImplementation(async (input: string) => {
@@ -34,7 +33,6 @@ beforeEach(() => {
       if (r instanceof Error) throw r;
       return new Response(null, { status: r });
     }
-    if (String(input).endsWith('/requests/req1')) return requestRes();
     return approveRes();
   });
   fake.getAuthorizeAuth.mockReset().mockReturnValue({ apiFetch: fake.apiFetch });
@@ -63,8 +61,8 @@ describe('批准結果', () => {
     expect(await run(plain)).toEqual({ kind: 'failed', reason: 'bad-redirect' });
   });
 
-  it('400 → failed expired', async () => {
-    approveRes = () => json({ error: { code: 'DATA_VALIDATION', message: 'x' } }, 400);
+  it('410 OAUTH_REQUEST_GONE → failed expired', async () => {
+    approveRes = () => gone();
     expect(await run(plain)).toEqual({ kind: 'failed', reason: 'expired' });
   });
 
@@ -150,28 +148,22 @@ describe('MCP 授權：帶使用者的勾選（#1775）', () => {
     expect(JSON.parse(String((init as RequestInit).body))).toEqual({ scopes: ['trips:read', 'favorites:read'], trip_range: { kind: 'selected', tripIds: ['t1', 't2'] } });
   });
 
-  it('有 grant 時 400 DATA_VALIDATION → invalid，帶 api 的訊息（請求沒被消耗，可修正重送）', async () => {
+  it('有 grant 時 400 DATA_VALIDATION → invalid，帶 api 的訊息（請求沒被消耗，可修正重送）；只打 approve，不再 GET 授權請求', async () => {
     approveRes = () => json({ error: { code: 'DATA_VALIDATION', message: '欄位不正確：trip_range.tripIds（必須是自己所屬的行程）' } }, 400);
     expect(await run({ wantBio: false, grant: { scopes: ['trips:read'], trip_range: { kind: 'all' } } }))
       .toEqual({ kind: 'invalid', message: '欄位不正確：trip_range.tripIds（必須是自己所屬的行程）' });
+    expect(calls()).toEqual(['/api/oauth/authorize/requests/req1/approve']);
   });
 
-  it('有 grant 時 400、但重新讀取授權請求也失敗（請求已不存在）→ failed expired，不看訊息文字', async () => {
-    approveRes = () => json({ error: { code: 'DATA_VALIDATION', message: '這個請求已經失效了' } }, 400);
-    requestRes = () => json({ error: { code: 'DATA_VALIDATION', message: '這個請求已經失效了' } }, 400);
+  it('有 grant 時 410 OAUTH_REQUEST_GONE → failed expired（重送也沒用），不再 GET 授權請求', async () => {
+    approveRes = () => gone();
     expect(await run({ wantBio: false, grant: { scopes: ['trips:read'] } })).toEqual({ kind: 'failed', reason: 'expired' });
-    expect(count('/requests/req1')).toBe(1);
+    expect(calls()).toEqual(['/api/oauth/authorize/requests/req1/approve']);
   });
 
-  it('有 grant 時 400 且請求還在，即使訊息以「授權請求不存在」開頭也當勾選錯誤 → invalid', async () => {
+  it('有 grant 時 400 DATA_VALIDATION，即使訊息以「授權請求不存在」開頭也當勾選錯誤 → invalid（看錯誤碼，不看訊息文字）', async () => {
     approveRes = () => json({ error: { code: 'DATA_VALIDATION', message: '授權請求不存在的行程：t9' } }, 400);
     expect(await run({ wantBio: false, grant: { scopes: ['trips:read'] } })).toEqual({ kind: 'invalid', message: '授權請求不存在的行程：t9' });
-  });
-
-  it('有 grant 時 400、重新讀取遇到網路錯誤 → failed network', async () => {
-    approveRes = () => json({ error: { code: 'DATA_VALIDATION', message: 'x' } }, 400);
-    requestRes = () => { throw new TypeError('Failed to fetch'); };
-    expect(await run({ wantBio: false, grant: { scopes: ['trips:read'] } })).toEqual({ kind: 'failed', reason: 'network' });
   });
 
   it('沒有 grant（預先註冊 client）→ 不帶 body，維持原本呼叫', async () => {
@@ -188,8 +180,14 @@ describe('拒絕', () => {
     expect(fake.apiFetch).toHaveBeenCalledWith('/api/oauth/authorize/requests/req1/deny', { method: 'POST' });
   });
 
-  it('deny 失敗 → failed expired', async () => {
-    approveRes = () => json({ error: { code: 'DATA_VALIDATION', message: 'x' } }, 400);
+  it('deny 410 OAUTH_REQUEST_GONE → failed expired，只打 deny', async () => {
+    approveRes = () => gone();
     expect(await denyAuthorization('req1')).toEqual({ kind: 'failed', reason: 'expired' });
+    expect(calls()).toEqual(['/api/oauth/authorize/requests/req1/deny']);
+  });
+
+  it('deny 403 → failed forbidden', async () => {
+    approveRes = () => json({ error: { code: 'PERM_DENIED', message: 'x' } }, 403);
+    expect(await denyAuthorization('req1')).toEqual({ kind: 'failed', reason: 'forbidden' });
   });
 });

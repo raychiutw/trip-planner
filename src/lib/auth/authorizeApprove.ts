@@ -4,10 +4,11 @@
  */
 import { getAuthorizeAuth } from './index';
 import { authorizePath, type IntentValue, type McpGrant } from './authorizeContract';
+import { ErrorCode } from '../../types/api';
 
 export type ApproveResult =
   | { kind: 'redirect'; url: string }
-  /** MCP 勾選不合規則（api 400）：授權請求沒被消耗，使用者可修正後重送；message 是 api 的訊息。 */
+  /** MCP 勾選不合規則（api 400 DATA_VALIDATION）：授權請求沒被消耗，使用者可修正後重送；message 是 api 的訊息。 */
   | { kind: 'invalid'; message: string }
   | { kind: 'failed'; reason: 'expired' | 'forbidden' | 'bad-redirect' | 'network' };
 
@@ -17,19 +18,28 @@ async function redirectFrom(res: Response): Promise<ApproveResult> {
   return { kind: 'redirect', url: redirect_to };
 }
 
-async function apiErrorMessage(res: Response): Promise<string | null> {
+async function apiError(res: Response): Promise<{ code?: string; message?: string }> {
   try {
     const body = await res.json() as { error?: { code?: string; message?: string } };
-    return body.error?.code === 'DATA_VALIDATION' && body.error.message ? body.error.message : null;
+    return body.error ?? {};
   } catch {
-    return null;
+    return {};
   }
 }
 
-/** 授權請求是否還在（未過期、未被使用）。網路錯誤往外丟，由呼叫端歸為 network。 */
-async function requestStillExists(requestId: string): Promise<boolean> {
-  const r = await getAuthorizeAuth().apiFetch(authorizePath('request', requestId));
-  return r.ok;
+/**
+ * approve／deny 失敗的分類，依 api 的錯誤碼（trip-planner-api#121）：
+ * - 403 → forbidden
+ * - OAUTH_REQUEST_GONE（410：不存在、已過期、已使用）→ expired，重送也沒用
+ * - MCP 勾選不合規則（400 DATA_VALIDATION，請求沒被消耗）→ invalid，留在同意頁可修正重送；只有帶勾選的 approve 才可能
+ * - 其他 → expired（保守：不讓使用者重送一個狀態不明的請求）
+ */
+async function failureFrom(res: Response, opts: { grant: boolean }): Promise<ApproveResult> {
+  if (res.status === 403) return { kind: 'failed', reason: 'forbidden' };
+  const { code, message } = await apiError(res);
+  if (code === ErrorCode.OAUTH_REQUEST_GONE) return { kind: 'failed', reason: 'expired' };
+  if (opts.grant && res.status === 400 && code === ErrorCode.DATA_VALIDATION && message) return { kind: 'invalid', message };
+  return { kind: 'failed', reason: 'expired' };
 }
 
 /** redirect_to 由 api 組成；這裡是 defense in depth：只接受 https，或本機 loopback 的 http（行動端開發用）。 */
@@ -70,16 +80,7 @@ export async function approveAuthorization(
       ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(opts.grant) }
       : { method: 'POST' };
     const res = await getAuthorizeAuth().apiFetch(authorizePath('approve', requestId), init);
-    if (!res.ok) {
-      if (res.status === 403) return { kind: 'failed', reason: 'forbidden' };
-      if (res.status === 400 && opts.grant) {
-        const message = await apiErrorMessage(res);
-        // api 對「勾選不合規則」與「請求不存在／已過期／已使用」回同一個 400 DATA_VALIDATION，訊息文字不是契約；
-        // 改以「請求還在不在」判斷：重新 GET 得到 → 勾選錯誤，可修正重送；讀不到 → 過期，重送也沒用。
-        if (message && await requestStillExists(requestId)) return { kind: 'invalid', message };
-      }
-      return { kind: 'failed', reason: 'expired' };
-    }
+    if (!res.ok) return await failureFrom(res, { grant: !!opts.grant });
     return await redirectFrom(res);
   } catch {
     return { kind: 'failed', reason: 'network' };
@@ -90,7 +91,7 @@ export async function approveAuthorization(
 export async function denyAuthorization(requestId: string): Promise<ApproveResult> {
   try {
     const res = await getAuthorizeAuth().apiFetch(authorizePath('deny', requestId), { method: 'POST' });
-    if (!res.ok) return { kind: 'failed', reason: res.status === 403 ? 'forbidden' : 'expired' };
+    if (!res.ok) return await failureFrom(res, { grant: false });
     return await redirectFrom(res);
   } catch {
     return { kind: 'failed', reason: 'network' };

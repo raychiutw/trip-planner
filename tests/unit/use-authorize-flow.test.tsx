@@ -75,10 +75,10 @@ describe('初始化', () => {
     await waitFor(() => expect(result.current.view.kind).toBe('error'));
   });
 
-  it('授權請求已過期或已使用（api 400）→ error', async () => {
+  it('授權請求已過期或已使用（api 410 OAUTH_REQUEST_GONE）→ error', async () => {
     fake.state.restoreOk = true;
     fake.apiFetch.mockImplementation(async (input: string) =>
-      String(input).includes('/api/oauth/userinfo') ? json({ email: 'ray@example.com' }) : json({ error: { code: 'DATA_VALIDATION', message: 'x' } }, 400));
+      String(input).includes('/api/oauth/userinfo') ? json({ email: 'ray@example.com' }) : json({ error: { code: 'OAUTH_REQUEST_GONE', message: 'x' } }, 410));
     const { result } = start();
     await waitFor(() => expect(result.current.view.kind).toBe('error'));
   });
@@ -163,8 +163,8 @@ describe('批准', () => {
     expect(assign).not.toHaveBeenCalled();
   });
 
-  it('approve 400 → error「請求已過期或已使用」，不導向', async () => {
-    approveRes = () => json({ error: { code: 'DATA_VALIDATION', message: 'x' } }, 400);
+  it('approve 410 OAUTH_REQUEST_GONE → error「請求已過期或已使用」，不導向', async () => {
+    approveRes = () => json({ error: { code: 'OAUTH_REQUEST_GONE', message: 'x' } }, 410);
     const { result } = await toConfirm();
     await act(() => result.current.approve());
     expect(result.current.view).toEqual({ kind: 'error', message: '授權失敗：請求已過期或已使用，請回到 App 重新發起登入。' });

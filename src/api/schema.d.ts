@@ -5931,15 +5931,6 @@ export interface paths {
                         "application/json": components["schemas"]["OauthMisc_AuthRequestInfo"];
                     };
                 };
-                /** @description 授權請求不存在、已過期或已使用（DATA_VALIDATION） */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
                 /** @description 沒有有效 bearer */
                 401: {
                     headers: {
@@ -5951,6 +5942,15 @@ export interface paths {
                 };
                 /** @description service token 沒有使用者身份（PERM_DENIED） */
                 403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 授權請求不存在、已過期、已使用，或 client 已停用／redirect_uri 已取消註冊（OAUTH_REQUEST_GONE）；重送也沒用，要回 client 重新發起授權 */
+                410: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -6002,7 +6002,7 @@ export interface paths {
                         "application/json": components["schemas"]["OauthMisc_RedirectTo"];
                     };
                 };
-                /** @description 授權請求不存在、已過期、已使用，或 client 已停用（DATA_VALIDATION，ApiError 形狀）；body 不合規則（DATA_VALIDATION：JSON 無效、形狀不對、勾了 GET scopes 以外的範圍、沒勾 trips:read、指定了不屬於自己的行程，或對非 MCP 授權帶 scopes／trip_range；這些情況授權請求不會被消耗，可修正後重送）；mobile client 與環境不符（unauthorized_client，OAuth 扁平形狀，且該授權請求已被消耗） */
+                /** @description body 不合規則（DATA_VALIDATION，ApiError 形狀：JSON 無效、形狀不對、勾了 GET scopes 以外的範圍、沒勾 trips:read、指定了不屬於自己的行程，或對非 MCP 授權帶 scopes／trip_range；這些情況授權請求不會被消耗，可修正後重送）；mobile client 與環境不符（unauthorized_client，OAuth 扁平形狀，且該授權請求已被消耗） */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -6022,6 +6022,15 @@ export interface paths {
                 };
                 /** @description service token 沒有使用者身份（PERM_DENIED） */
                 403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 授權請求不存在、已過期、已使用，或 client 已停用／redirect_uri 已取消註冊（OAUTH_REQUEST_GONE）；重送也沒用，要回 client 重新發起授權 */
+                410: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -6067,13 +6076,13 @@ export interface paths {
                         "application/json": components["schemas"]["OauthMisc_RedirectTo"];
                     };
                 };
-                /** @description 授權請求不存在、已過期、已使用，或 client 已停用（DATA_VALIDATION，ApiError 形狀）；mobile client 與環境不符（unauthorized_client，OAuth 扁平形狀，且該授權請求已被消耗） */
+                /** @description mobile client 與環境不符（unauthorized_client，OAuth 扁平形狀，且該授權請求已被消耗） */
                 400: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ApiError"] | components["schemas"]["OauthMisc_OAuthError"];
+                        "application/json": components["schemas"]["OauthMisc_OAuthError"];
                     };
                 };
                 /** @description 沒有有效 bearer */
@@ -6087,6 +6096,15 @@ export interface paths {
                 };
                 /** @description service token 沒有使用者身份（PERM_DENIED） */
                 403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 授權請求不存在、已過期、已使用，或 client 已停用／redirect_uri 已取消註冊（OAUTH_REQUEST_GONE）；重送也沒用，要回 client 重新發起授權 */
+                410: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -6140,7 +6158,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description 授權請求不存在、已過期或已使用，或 intent 值不合法（只收 enable 或 null）（DATA_VALIDATION） */
+                /** @description intent 值不合法（只收 enable 或 null）（DATA_VALIDATION） */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -6160,6 +6178,15 @@ export interface paths {
                 };
                 /** @description service token 沒有使用者身份（PERM_DENIED） */
                 403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 授權請求不存在、已過期、已使用，或 client 已停用／redirect_uri 已取消註冊（OAUTH_REQUEST_GONE）；重送也沒用，要回 client 重新發起授權 */
+                410: {
                     headers: {
                         [name: string]: unknown;
                     };

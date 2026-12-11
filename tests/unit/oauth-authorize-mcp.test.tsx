@@ -167,6 +167,23 @@ describe('步驟 2：行程範圍與摘要', () => {
   });
 });
 
+describe('授權請求失效（api 410 OAUTH_REQUEST_GONE，trip-planner-api#121）', () => {
+  it('同意 → 離開同意頁顯示錯誤，不導向、不再 GET 授權請求', async () => {
+    approveRes = () => json({ error: { code: 'OAUTH_REQUEST_GONE', message: '授權請求不存在、已過期或已使用' } }, 410);
+    renderPage();
+    await screen.findByTestId('authz-mcp-step1');
+    fireEvent.click(screen.getByRole('button', { name: '下一步' }));
+    const gets = () => fake.apiFetch.mock.calls.filter(([u, init]) => String(u).endsWith('/requests/req1') && !(init as RequestInit | undefined)?.method).length;
+    const before = gets();
+    fireEvent.click(await screen.findByRole('button', { name: '同意' }));
+    await screen.findByTestId('authz-error');
+    expect(screen.queryByTestId('authz-approve-error')).toBeNull();
+    expect(screen.queryByRole('button', { name: '同意' })).toBeNull();
+    expect(gets()).toBe(before);
+    expect(assign).not.toHaveBeenCalled();
+  });
+});
+
 describe('預先註冊 client 不受影響', () => {
   it('沒有 mcp 欄位 → 原本的「繼續」畫面，approve 不帶 body', async () => {
     req = { client: { client_id: 'tripline-mobile', app_name: 'Tripline', kind: 'registered' }, scopes: ['openid', 'offline_access'], redirect_host: 'trip-planner-dby.pages.dev', localhost_redirect: false, needs_consent: true, expires_at: '2099-01-01T00:00:00.000Z', from_app: false, biometric_hint: null };

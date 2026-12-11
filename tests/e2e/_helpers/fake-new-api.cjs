@@ -9,11 +9,11 @@
  *   - 已連結的應用：MCP OAuth client（kind: 'mcp_oauth'，client_id 是網址）與預先註冊的 client；撤銷時該 client 的 token 一併失效
  *   - SSE 一次性 ticket（用過即失效）、CORS（跨埠，和 production 的 pages.dev ↔ workers.dev 一樣是跨 origin）
  *   - 授權請求（/api/oauth/authorize/requests/:id）：MCP OAuth client 的勾選規則（#1775，同 api 的 mcp-consent.ts）、
- *     預先註冊 client 帶勾選欄位要 400；勾選不合規則不消耗請求
+ *     預先註冊 client 帶勾選欄位要 400；勾選不合規則不消耗請求；請求不存在／已使用回 410 OAUTH_REQUEST_GONE（trip-planner-api#121）
  * 它**不是** production 行為的證明（那是 api repo 自己的測試）；它證明的是「web 這端送出的東西合不合 api 的規矩」。
  * 登入帳密是假的，不碰任何真實身分提供者。
  *
- * 控制面（僅測試用）：GET /__fake/state、POST /__fake/reset、POST /__fake/expire-access。
+ * 控制面（僅測試用）：GET /__fake/state、POST /__fake/reset、POST /__fake/expire-access、POST /__fake/expire-auth-request?id=（授權請求過期）。
  */
 const http = require('node:http');
 const crypto = require('node:crypto');
@@ -245,6 +245,7 @@ async function handle(req, res) {
   }
   if (path === '/__fake/reset' && req.method === 'POST') { reset(); return send(req, res, 200, { ok: true }); }
   if (path === '/__fake/no-id-token' && req.method === 'POST') { S.noIdToken = true; return send(req, res, 200, { ok: true }); }
+  if (path === '/__fake/expire-auth-request' && req.method === 'POST') { delete S.authRequests[url.searchParams.get('id')]; return send(req, res, 200, { ok: true }); }
   if (path === '/__fake/expire-access' && req.method === 'POST') { for (const a of S.access.values()) a.expired = true; return send(req, res, 200, { ok: true }); }
 
   // ---- 公開端點 ----
@@ -316,7 +317,7 @@ async function handle(req, res) {
     if ((ar = /^\/api\/oauth\/authorize\/requests\/([^/]+)(?:\/(approve|deny))?$/.exec(path))) {
       const [, id, action] = ar;
       const r = S.authRequests[id];
-      const gone = () => err(req, res, 400, 'DATA_VALIDATION', '授權請求不存在、已過期或已使用');
+      const gone = () => err(req, res, 410, 'OAUTH_REQUEST_GONE', '授權請求不存在、已過期或已使用'); // trip-planner-api#121
       if (!r) return gone();
       const host = new URL(r.redirect).host;
       if (!action && m === 'GET') {

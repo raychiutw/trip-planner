@@ -526,6 +526,24 @@ test.describe('第三方工具授權（MCP OAuth 兩步驟同意頁，#1775）',
     expect((await apiState(request)).decisions).toEqual([{ id: 'mcp-req', decision: 'deny' }]);
   });
 
+  // trip-planner-api#121：請求在同意頁開著時過期 → api 410 OAUTH_REQUEST_GONE；web 依錯誤碼直接顯示錯誤，不再 GET 一次判斷
+  for (const verb of ['同意', '拒絕']) {
+    test(`授權請求在同意頁開著時過期：按「${verb}」→ 顯示錯誤、不導向，也不再 GET 授權請求`, async ({ page, request }) => {
+      await openConsent(page, 'mcp-req');
+      if (verb === '同意') await page.getByRole('button', { name: '下一步' }).click();
+      await request.post(`${API}/__fake/expire-auth-request?id=mcp-req`);
+      const gets = [];
+      page.on('request', (r) => { if (r.method() === 'GET' && /\/api\/oauth\/authorize\/requests\/mcp-req$/.test(r.url())) gets.push(r.url()); });
+      const landed = await catchRedirect(page, /claude\.example\.test\/api\/mcp\/auth_callback/);
+      await page.getByRole('button', { name: verb }).click();
+      await expect(page.getByTestId('authz-error')).toBeVisible();
+      await expect(page.getByTestId('authz-approve-error')).toHaveCount(0);
+      expect(gets).toEqual([]);
+      expect(landed()).toBeNull();
+      expect((await apiState(request)).decisions).toEqual([]);
+    });
+  }
+
   test('預先註冊 client 不受影響：原本的「繼續」畫面，approve 不帶 body', async ({ page, request }) => {
     await loginWithPassword(page);
     await expect(page).toHaveURL(/\/trips/);
