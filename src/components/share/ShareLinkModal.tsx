@@ -44,13 +44,16 @@ const EXPIRY_PRESETS = [
   { k: 'custom', label: '自訂', ms: 0 },
 ];
 
-function parseSections(json: string): string[] {
-  try {
-    const a = JSON.parse(json);
-    return Array.isArray(a) ? a.filter((s) => typeof s === 'string') : [];
-  } catch {
-    return [];
+function parseSections(value: string | readonly unknown[]): string[] {
+  let a: unknown = value;
+  if (typeof value === 'string') {
+    try {
+      a = JSON.parse(value);
+    } catch {
+      return [];
+    }
   }
+  return Array.isArray(a) ? a.filter((s): s is string => typeof s === 'string') : [];
 }
 function expiresAtFor(key: string, customDate: string): number | null {
   if (key === 'never') return null;

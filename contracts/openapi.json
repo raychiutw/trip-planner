@@ -5539,8 +5539,17 @@
             "type": "string"
           },
           "visibleSections": {
-            "type": "string",
-            "description": "注意：是 JSON 字串（例如 '[\"flights\"]'），不是陣列；與建立時回的 visibleSections 陣列型別不一致"
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "flights",
+                "lodgings",
+                "reservations",
+                "pretrip",
+                "emergency"
+              ]
+            }
           },
           "expiresAt": {
             "type": "number",
