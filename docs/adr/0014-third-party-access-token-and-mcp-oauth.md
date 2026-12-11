@@ -15,6 +15,12 @@
 - **不重用 `restrictTrip`**：它會讓「限定單一行程的唯讀」也通過寫入檢查。行程範圍（全部或指定行程）另行記錄，權杖一律帶明確的存取範圍。
 - **存取權杖只存雜湊、必有到期**：獨立資料表，不放進存明文的 `oauth_models`。
 - **OAuth 延伸自建的 D1 授權伺服器**：補 Protected Resource Metadata、`resource`／audience 驗證、`iss`；client 註冊只做 CIMD 與預先註冊，不做 DCR（規範已列為 deprecated）。探索文件必須宣告 `client_id_metadata_document_supported: true`，`token_endpoint_auth_methods_supported` 含 `"none"`，否則 Claude 會退回 DCR 而連不上。
+- **補充決定（2026-12-11，prototype 簽核時）**：
+  - 第三方工具看到的資料，其他成員的 email 與緊急聯絡人電話一律遮罩，只留顯示名稱（比照 ADR-0012 資料最小化）；使用者本人的資料照給。
+  - OAuth 同意頁照 client 要求的存取範圍**預設勾選**，使用者可取消；至少保留 `trips:read`。
+  - `trips:manage` 的意思是「管理成員、邀請與分享連結」；分享連結歸管理而非一般寫入，因為它會把行程公開。
+  - 建立行程與封存行程歸 `trips:write`，封存限 owner；行程範圍為「指定行程」的憑證不能建立行程。
+  - 給第三方的工具不含：回覆 AI 請求（`updateRequest`，會偽造系統行為）、稽核回滾。
 - **網址沿用 `workers.dev`**：公開 MCP 的網址就是第三方設定裡的 canonical resource，之後換網域，所有第三方設定都要改。
 
 ## Considered Options
