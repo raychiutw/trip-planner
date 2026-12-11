@@ -1,6 +1,6 @@
 /**
  * DesktopSidebar (rev2 owner 2026-07-19, §10.1) — 左欄 macOS sidebar：
- * primary nav（聊天/行程/地圖/收藏）+「我的行程」清單 + 帳號 chip 左下。
+ * primary nav（行程/地圖/收藏）+「我的行程」清單 + 最下面 Bot + 帳號 chip 左下。
  * primary nav 從底部浮動玻璃膠囊搬回 sidebar 頂部（桌機膠囊隱藏）。
  */
 import { describe, it, expect } from 'vitest';
@@ -69,28 +69,29 @@ describe('DesktopSidebar rev2 — 我的行程清單', () => {
     expect(inactive.classList.contains('is-active')).toBe(false);
   });
 
-  it('primary nav 在 sidebar 頂部：4-tab（聊天/行程/地圖/收藏）', () => {
-    const { container, getByTestId } = renderSidebar({ trips: TRIPS });
-    expect(container.querySelector('[aria-label="主要導覽"]')).not.toBeNull();
-    expect(getByTestId('sidebar-nav-chat')).not.toBeNull();
-    expect(getByTestId('sidebar-nav-trips')).not.toBeNull();
-    expect(getByTestId('sidebar-nav-map')).not.toBeNull();
-    expect(getByTestId('sidebar-nav-favorites')).not.toBeNull();
+  it('primary nav 在 sidebar 頂部：行程/地圖/收藏，不含聊天與 Bot', () => {
+    const { container } = renderSidebar({ trips: TRIPS });
+    const nav = container.querySelector('[aria-label="主要導覽"]')!;
+    expect(Array.from(nav.querySelectorAll('a')).map((a) => a.getAttribute('href'))).toEqual(['/trips', '/map', '/favorites']);
+    expect(container.querySelector('[data-testid="sidebar-nav-chat"]')).toBeNull();
   });
 
-  it('primary nav item href 正確（/chat /trips /map /favorites）', () => {
+  it('Bot 在側欄最下面：位於我的行程清單之後、帳號卡之前', () => {
     const { getByTestId } = renderSidebar({ trips: TRIPS });
-    expect((getByTestId('sidebar-nav-chat') as HTMLAnchorElement).getAttribute('href')).toBe('/chat');
-    expect((getByTestId('sidebar-nav-trips') as HTMLAnchorElement).getAttribute('href')).toBe('/trips');
-    expect((getByTestId('sidebar-nav-map') as HTMLAnchorElement).getAttribute('href')).toBe('/map');
-    expect((getByTestId('sidebar-nav-favorites') as HTMLAnchorElement).getAttribute('href')).toBe('/favorites');
+    const bot = getByTestId('sidebar-nav-bot') as HTMLAnchorElement;
+    expect(bot.getAttribute('href')).toBe('/bot');
+    expect(bot.textContent).toContain('Bot');
+    const trips = getByTestId('sidebar-trips');
+    const card = getByTestId('sidebar-account-card');
+    expect(trips.compareDocumentPosition(bot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(bot.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('active nav：在 /chat「聊天」nav is-active，其餘不 active', () => {
-    const { getByTestId } = renderSidebar({ path: '/chat', trips: TRIPS });
-    expect(getByTestId('sidebar-nav-chat').className).toContain('is-active');
+  it('active nav：在 /bot「Bot」is-active，其餘不 active', () => {
+    const { getByTestId } = renderSidebar({ path: '/bot', trips: TRIPS });
+    expect(getByTestId('sidebar-nav-bot').className).toContain('is-active');
+    expect(getByTestId('sidebar-nav-bot').getAttribute('aria-current')).toBe('page');
     expect(getByTestId('sidebar-nav-trips').className).not.toContain('is-active');
-    expect(getByTestId('sidebar-nav-map').className).not.toContain('is-active');
   });
 
   it('active nav：在 /trip/okinawa/map「地圖」active、「行程」不 active（避免兩個同亮）', () => {

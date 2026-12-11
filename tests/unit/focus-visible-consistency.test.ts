@@ -50,7 +50,6 @@ const TARGETS: Array<[file: string, fragment: string]> = [
   ['src/components/trip/CustomPoiForm.tsx', '.tp-custom-poi-form-field input'],
   ['src/components/trip/CollabPanel.tsx', '.tp-collab-add-input'],
   ['src/components/shared/InputModal.tsx', '.tp-input-field'],
-  ['src/pages/ChatPage.tsx', '.tp-chat-input'],
   ['src/pages/EntryActionPage.tsx', '.tp-entry-action-time-select'],
   ['src/pages/ChangePoiPage.tsx', '.tp-change-poi-search input'],
   ['src/pages/EditEntryPage.tsx', '.tp-edit-entry-desc-input'],

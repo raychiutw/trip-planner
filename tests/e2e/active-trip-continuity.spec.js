@@ -67,7 +67,7 @@ test('#1140 story 1–3：切 tab 帶著同一個 active trip，重整後仍在'
   /*
    * ⚠ **不能只等 URL 換掉就往下走。** URL 一變 `toHaveURL` 就通過，但把 active trip 寫進
    * localStorage 的是 `MapPage` 在**新頁面 render 之後**的 effect —— 兩者之間有一段窗口。
-   * 在那段窗口裡 `page.goto('/chat')` 會讓寫入根本沒發生，聊天頁就讀到舊的那條。
+   * 在那段窗口裡 `page.goto('/trips')` 會讓寫入根本沒發生，行程頁就讀到舊的那條。
    *
    * 這正是本檔第一版的 bug：機器空閒時窗口小、看起來是綠的；與 playwright 另一份同時跑時
    * 就紅（2026-07-26 實測重現）。等「真正的前置條件」而不是等一個剛好比較早發生的信號。
@@ -77,21 +77,15 @@ test('#1140 story 1–3：切 tab 帶著同一個 active trip，重整後仍在'
     .poll(() => page.evaluate((k) => localStorage.getItem(k), LS_KEY), { timeout: 10000 })
     .toContain(TRIP_B);
 
-  // 走到聊天 tab（不帶 tripId）—— 應該解析到 active trip = B，不是回到預設的 A
-  await page.goto('/chat');
-  await page.waitForLoadState('networkidle');
-  await expect(
-    page.getByTestId('chat-trip-title'),
-    '切到聊天 tab 後應仍是剛選的那條行程（active trip 貫穿），不是退回預設',
-  ).toContainText(TRIP_B_TITLE_FRAGMENT);
+  // 走到 root 地圖 tab（不帶 tripId）—— 應該解析到 active trip = B，不是回到預設的 A
+  await page.goto('/map');
+  await expect(page, '切到地圖 tab 後應仍是剛選的那條行程（active trip 貫穿），不是退回預設').toHaveURL(new RegExp(`/trip/${TRIP_B}/map`));
 
   // 重整（story 3：回訪仍回到上次選的 active trip）—— persist 在 localStorage `trip-pref`
+  await page.goto('/favorites');
   await page.reload();
-  await page.waitForLoadState('networkidle');
-  await expect(
-    page.getByTestId('chat-trip-title'),
-    '重整後應仍是同一條行程（localStorage persist）',
-  ).toContainText(TRIP_B_TITLE_FRAGMENT);
+  await page.goto('/map');
+  await expect(page, '重整後應仍是同一條行程（localStorage persist）').toHaveURL(new RegExp(`/trip/${TRIP_B}/map`));
 });
 
 test('#1302：行程清單、側欄與明細共用同一次可存取清單讀取', async ({ page }) => {
@@ -126,7 +120,7 @@ test('#1302：舊 /trip/:id 連結仍保留明確目標', async ({ page }) => {
 
 test('#1302：沒有 active 偏好時桌機恢復上次檢視行程，手機仍留在清單', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/chat');
+  await page.goto('/favorites');
   await page.evaluate((tripId) => {
     localStorage.removeItem('tp-trip-pref');
     localStorage.setItem('tp-last-trip-view', JSON.stringify({
@@ -141,19 +135,6 @@ test('#1302：沒有 active 偏好時桌機恢復上次檢視行程，手機仍�
   await page.goto('/trips');
   await expect(page).toHaveURL(/\/trips$/);
   await expect(page.getByTestId(`trips-list-card-${TRIP_B}`)).toBeVisible();
-});
-
-test('#1302：從行程卡切換後聊天發送到同一行程', async ({ page }) => {
-  await page.route('**/api/account/ai-authorization', (route) => route.fulfill({ json: { authorized: true } }));
-  await page.goto('/trips');
-  await page.getByTestId(`trips-list-card-${TRIP_B}`).click();
-  await expect(page).toHaveURL(new RegExp(`selected=${TRIP_B}`));
-  await page.goto('/chat');
-  await expect(page.getByTestId('chat-trip-title')).toContainText(TRIP_B_TITLE_FRAGMENT);
-  await page.getByTestId('chat-input').fill('確認行程');
-  const sent = page.waitForRequest((request) => request.method() === 'POST' && new URL(request.url()).pathname === '/api/requests');
-  await page.getByTestId('chat-send').click();
-  expect((await sent).postDataJSON().tripId).toBe(TRIP_B);
 });
 
 test('#1302：手機從有日期的明細切換行程，不沿用舊行程日期連結', async ({ page }) => {
@@ -205,7 +186,7 @@ test('#1303：root 地圖在偏好失效後選擇第一個可存取行程', asyn
   page.on('request', (request) => {
     if (new URL(request.url()).pathname.startsWith('/api/trips/removed-trip')) visited.push(request.url());
   });
-  await page.goto('/chat');
+  await page.goto('/favorites');
   await page.evaluate(() => localStorage.setItem('tp-trip-pref', JSON.stringify({ v: 'removed-trip', exp: Date.now() + 86400000 })));
   await page.goto('/map');
   await expect(page).toHaveURL(new RegExp(`/trip/${TRIP_A}/map`));
@@ -278,18 +259,3 @@ test('#1303：地圖清單較舊的刷新晚到，不覆蓋新的行程名稱與
   await expect(page).toHaveURL(new RegExp(`/trip/${TRIP_B}/map`));
 });
 
-test('#1308：聊天在行程之間切換時保留各自未送出的草稿', async ({ page }) => {
-  await page.goto('/chat');
-  await expect(page.getByTestId('chat-trip-title')).toContainText(MOCK_TRIPS_LIST[0].name);
-  await page.getByTestId('chat-input').fill('沖繩未送出的問題');
-  await page.getByTestId('chat-trip-title').click();
-  await page.getByTestId(`chat-trip-pick-${TRIP_B}`).click();
-  await expect(page.getByTestId('chat-input')).toHaveValue('');
-  await page.getByTestId('chat-input').fill('釜山未送出的問題');
-  await page.getByTestId('chat-trip-title').click();
-  await page.getByTestId(`chat-trip-pick-${TRIP_A}`).click();
-  await expect(page.getByTestId('chat-input')).toHaveValue('沖繩未送出的問題');
-  await page.getByTestId('chat-trip-title').click();
-  await page.getByTestId(`chat-trip-pick-${TRIP_B}`).click();
-  await expect(page.getByTestId('chat-input')).toHaveValue('釜山未送出的問題');
-});

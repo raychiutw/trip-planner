@@ -2,11 +2,10 @@
  * W7 搜尋 inline scoped（HIG spec §7）— source-lock guard。
  *
  * 規範：page-level 搜尋只出現在「清單/收藏內容頂」與「加 POI 的 scoped task」內；**地圖 /
- * 聊天 / 帳號 / Day** 不顯 page-level 搜尋。現況已合規（無違規），本 guard 鎖住現況，防未來
+ * Bot / 帳號 / Day** 不顯 page-level 搜尋。現況已合規（無違規），本 guard 鎖住現況，防未來
  * 有人在這些頁加上 page-level search UI 而破壞 scoped-search 語意。
  *
- * 判定：source 內是否含 `type="search"` 或 aria-label 含「搜尋」的搜尋輸入標記。ChatPage 的
- * composer 是 textarea（非 search、無「搜尋」label），不會誤判。
+ * 判定：source 內是否含 `type="search"` 或 aria-label 含「搜尋」的搜尋輸入標記。
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -19,11 +18,11 @@ function src(rel: string): string {
 // page-level 搜尋 UI 標記：type="search" 或 aria-label 含「搜尋」。
 const SEARCH_UI = /type=["']search["']|aria-label=["'][^"']*搜尋/;
 
-describe('W7 — page-level 搜尋不該出現在地圖/聊天/帳號/Day', () => {
+describe('W7 — page-level 搜尋不該出現在地圖/Bot/帳號/Day', () => {
   const DISALLOWED: Array<[string, string]> = [
     ['地圖', 'pages/MapPage.tsx'],
     ['全域地圖', 'pages/GlobalMapPage.tsx'],
-    ['聊天', 'pages/ChatPage.tsx'],
+    ['Bot', 'pages/BotPage.tsx'],
     ['帳號', 'pages/AccountPage.tsx'],
     ['帳號 sheet', 'components/shell/AccountSheet.tsx'],
   ];

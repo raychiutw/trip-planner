@@ -1,8 +1,8 @@
 /**
- * V2 functional smoke tests — ChatPage / GlobalMapPage / LoginPage
+ * V2 functional smoke tests — GlobalMapPage / LoginPage
  *
- * These were placeholder smoke tests pre-implementation. Now that ChatPage
- * and GlobalMapPage ship functional V2 MVPs (composer + leaflet canvas),
+ * These were placeholder smoke tests pre-implementation. Now that
+ * GlobalMapPage ships a functional V2 MVP (leaflet canvas),
  * the assertions check real entry points, not "Coming soon" CTAs.
  *
  * Heavy deps (sidebar / bottom nav / leaflet init / auth hooks) are mocked
@@ -30,23 +30,12 @@ vi.mock('../../src/hooks/useGoogleMap', () => ({
   useGoogleMap: () => ({ containerRef: { current: null }, map: null, loadError: null, flyTo: () => {}, fitBounds: () => {} }),
 }));
 
-import ChatPage from '../../src/pages/ChatPage';
 import GlobalMapPage from '../../src/pages/GlobalMapPage';
 import LoginPage from '../../src/pages/LoginPage';
 
 function renderWithRouter(node: React.ReactNode) {
   return render(<MemoryRouter>{node}</MemoryRouter>);
 }
-
-describe('ChatPage (V2 functional MVP)', () => {
-  it('renders shell + heading + composer (works with no trips loaded)', () => {
-    const { getByTestId, getByRole } = renderWithRouter(<ChatPage />);
-    expect(getByTestId('chat-page')).toBeTruthy();
-    expect(getByRole('heading', { level: 1 }).textContent).toContain('聊天');
-    expect(getByTestId('chat-input')).toBeTruthy();
-    expect(getByTestId('chat-send')).toBeTruthy();
-  });
-});
 
 describe('GlobalMapPage (v2.17.5 — sidebar /map redirect to trip-bound)', () => {
   /* 2026-04-29:GlobalMapPage 改為 render-前 conditional redirect。

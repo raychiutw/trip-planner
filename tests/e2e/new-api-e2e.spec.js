@@ -200,22 +200,6 @@ test.describe('登出', () => {
   });
 });
 
-test.describe('SSE ticket', () => {
-  test('送出 AI 訊息：換一次性 ticket → EventSource 連線 → 收到完成事件；ticket 只被消耗一次', async ({ page, request }) => {
-    await loginWithPassword(page);
-    await expect(page).toHaveURL(/\/trips/);
-    await page.goto('/chat?tripId=fake-trip');
-    await page.getByTestId('chat-input').fill('你好');
-    await page.getByTestId('chat-send').click();
-    await expect.poll(async () => (await apiState(request)).stats.ticketsConsumed, { timeout: 15000 }).toBe(1);
-    const s = await apiState(request);
-    expect(s.stats.ticketsIssued).toBe(1);
-    expect(s.stats.ticketsRejected).toBe(0); // 沒有重送用過的 ticket
-    expect(s.log.some((l) => /\/events$/.test(l.path) && l.status === 200)).toBe(true);
-    expect(s.unhandled).toEqual([]);
-  });
-});
-
 test.describe('變更密碼（fresh-auth：必須提供目前密碼）', () => {
   test('目前密碼錯誤被拒；正確則成功，且「其他裝置」的 family 被撤銷、這個裝置保持登入', async ({ page, request, browser }) => {
     // 另一台裝置（獨立 context）也登入同一帳號

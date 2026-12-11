@@ -229,19 +229,11 @@ describe('分享對話框', () => {
   });
 });
 
-describe('#20 帳號 sheet「編輯名稱」與聊天建議 chip／送出鈕', () => {
+describe('#20 帳號 sheet「編輯名稱」', () => {
   it('編輯名稱鈕 44×44（量測的是元素本身，不是偽元素點擊區）', () => {
     const rule = cssRule(stripCssComments(read('src/pages/AccountPage.tsx')), '.tp-account-hero-name-edit');
     expect(rule).toMatch(/width:\s*var\(--spacing-tap-min\)/);
     expect(rule).toMatch(/height:\s*var\(--spacing-tap-min\)/);
-  });
-
-  it('聊天建議 chip 高度 ≥ 44、送出鈕 44×44', () => {
-    const css = stripCssComments(read('src/pages/ChatPage.tsx'));
-    expect(cssRule(css, '.tp-chat-suggestion')).toMatch(/min-height:\s*var\(--spacing-tap-min\)/);
-    const send = cssRule(css, '.tp-chat-send');
-    expect(send).toMatch(/width:\s*var\(--spacing-tap-min\)/);
-    expect(send).toMatch(/height:\s*var\(--spacing-tap-min\)/);
   });
 });
 

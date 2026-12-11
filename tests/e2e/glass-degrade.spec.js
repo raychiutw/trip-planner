@@ -27,9 +27,9 @@ test.beforeEach(({}, testInfo) => { test.skip(testInfo.project.name !== 'chromiu
 test.describe.configure({ mode: 'parallel' });
 
 const TRIP = 'okinawa-trip-2026-Ray';
-// 登入後的頁面：每頁都有已知的玻璃面（桌機 sidebar／titlebar、手機底部 nav、stack 標頭、聊天輸入列…）。
+// 登入後的頁面：每頁都有已知的玻璃面（桌機 sidebar／titlebar、手機底部 nav、stack 標頭…）。
 const PAGES = [
-  '/trips', '/chat', '/explore', '/favorites', '/privacy',
+  '/trips', '/bot', '/explore', '/favorites', '/privacy',
   '/account', '/account/appearance', '/account/notifications', '/account/sessions', '/account/connected-apps',
   `/trip/${TRIP}/map?day=all`, `/trip/${TRIP}/add-entry`, `/trip/${TRIP}/add-stop`, `/trip/${TRIP}/edit`,
   `/trip/${TRIP}/collab`, `/trip/${TRIP}/health`, `/trip/${TRIP}/notes`,

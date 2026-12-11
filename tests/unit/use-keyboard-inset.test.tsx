@@ -3,7 +3,7 @@
  *
  * owner 2026-07-24 選「保留 Enter 送出」，W8 只做 visualViewport：軟鍵盤彈出時把
  * composer 頂到鍵盤上方。這裡鎖 inset 計算（innerHeight - vv.height - vv.offsetTop）、
- * resize 更新、unmount 清除，以及 ChatPage 有接上 hook + Enter 送出未被動到。
+ * resize 更新、unmount 清除，以及 app root 有接上 hook。
  */
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
@@ -122,18 +122,11 @@ describe('#1140 item 10 — 鍵盤開合切換 data-kb-open（收 root tab 的�
 });
 
 describe('wiring source-lock', () => {
-  const chatSrc = readFileSync(join(__dirname, '../../src/pages/ChatPage.tsx'), 'utf8');
   const mainSrc = readFileSync(join(__dirname, '../../src/entries/main.tsx'), 'utf8');
   const appShellSrc = readFileSync(join(__dirname, '../../src/components/shell/AppShell.tsx'), 'utf8');
 
-  it('#1140 item 10：useKeyboardInset 改由 app root 全站掛（main.tsx），非 ChatPage', () => {
-    // 全站掛一次 → 所有頁面都能收 tab；ChatPage 不再各自掛（避免雙掛 cleanup 打架）。
+  it('#1140 item 10：useKeyboardInset 由 app root 全站掛（main.tsx）', () => {
     expect(mainSrc).toMatch(/useKeyboardInset\(\)/);
-    expect(chatSrc).not.toMatch(/useKeyboardInset\(\)/);
-  });
-
-  it('composer 仍用全站 --kb-inset 上移（不受移到 app root 影響）', () => {
-    expect(chatSrc).toMatch(/translateY\(calc\(-1 \* var\(--kb-inset/);
   });
 
   it('#1140 item 10：data-kb-open 時 root tab 滑出畫面', () => {

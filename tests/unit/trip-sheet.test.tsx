@@ -5,7 +5,7 @@
  *
  * V2 cutover (migration 0046): 'ideas' tab retired — 備案概念合一進「我的收藏」。
  * v2.31.85：'itinerary' tab 拿掉（main column 已 render 行程，sheet 重複無價值）。
- * SHEET_TABS now: map / chat (2 tabs).
+ * 聊天分頁退場（#1791）：SHEET_TABS 只剩 map。
  */
 import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/react';
@@ -67,24 +67,15 @@ describe('TripSheet — URL-driven tab', () => {
     expect(await findByTestId('mock-trip-map-rail')).toBeTruthy();
   });
 
-  it('?sheet=chat renders Chat placeholder', () => {
-    const { getByTestId } = renderSheet('/trip/abc?sheet=chat');
-    expect(getByTestId('tab-chat')).toBeTruthy();
-  });
-
-  it('clicking a tab updates URL query param (via replace)', () => {
-    const locs: Array<{ pathname: string; search: string }> = [];
-    const { getByTestId } = renderSheet('/trip/abc?sheet=map', (loc) => {
-      locs.push(loc);
-    });
-    fireEvent.click(getByTestId('trip-sheet-tab-chat'));
-    const last = locs[locs.length - 1];
-    expect(last.search).toContain('sheet=chat');
+  it('?sheet=chat（舊連結）退回地圖，不再有聊天分頁', async () => {
+    const { findByTestId, queryByTestId } = renderSheet('/trip/abc?sheet=chat');
+    expect(await findByTestId('mock-trip-map-rail')).toBeTruthy();
+    expect(queryByTestId('tab-chat')).toBeNull();
   });
 
   it('close button clears sheet param', () => {
     const locs: Array<{ pathname: string; search: string }> = [];
-    const { getByTestId } = renderSheet('/trip/abc?sheet=chat', (loc) => {
+    const { getByTestId } = renderSheet('/trip/abc?sheet=map', (loc) => {
       locs.push(loc);
     });
     fireEvent.click(getByTestId('trip-sheet-close'));
@@ -92,10 +83,11 @@ describe('TripSheet — URL-driven tab', () => {
     expect(last.search).not.toContain('sheet=');
   });
 
-  it('renders 2 tabs with expected labels (no 行程 tab — v2.31.85)', () => {
-    const { getByTestId, queryByTestId } = renderSheet('/trip/abc?sheet=map');
+  it('只有地圖分頁（no 行程 tab — v2.31.85；no 聊天 tab — #1791）', () => {
+    const { getByTestId, queryByTestId, getAllByRole } = renderSheet('/trip/abc?sheet=map');
+    expect(getAllByRole('tab').map((t) => t.textContent)).toEqual(['地圖']);
     expect(getByTestId('trip-sheet-tab-map').textContent).toBe('地圖');
-    expect(getByTestId('trip-sheet-tab-chat').textContent).toBe('聊天');
+    expect(queryByTestId('trip-sheet-tab-chat')).toBeNull();
     expect(queryByTestId('trip-sheet-tab-itinerary'), 'itinerary tab v2.31.85 拿掉').toBeNull();
     expect(queryByTestId('tab-itinerary'), 'itinerary tabpanel v2.31.85 拿掉').toBeNull();
   });

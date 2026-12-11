@@ -7,7 +7,6 @@
  *
  * 掃描範圍：mockable 的 key 頁（行程一覽 / 收藏 / 帳號 + 帳號 sheet），#1155 再加上
  * 信箱驗證等候頁、登入工作階段頁，以及地圖頁 trip switcher 下拉（僅掃下拉子樹）。
- * 聊天（後端串流）在 e2e 環境不穩，仍未納入。
  *
  * ⚠ 地圖頁「整頁」仍未納入，而且不是因為 Google Maps 不穩（擋掉 maps.googleapis.com
  *   即與 CI 同條件、頁面正常 render）—— 是因為 /trip/:id/map 整頁目前有 9 個既有
@@ -415,7 +414,7 @@ test('a11y: 帳號 sheet 的焦點真的關在裡面（aria-modal 不是空頭�
 const ALL_TRIP = 'okinawa-trip-2026-Ray';
 const ALL_ENTRY = 101;
 const ALL_PAGES_AUTHED = [
-  '/trips', '/trips/new', '/chat', '/explore', '/favorites', '/favorites/1/add-to-trip', '/add-to-trip',
+  '/trips', '/trips/new', '/bot', '/explore', '/favorites', '/favorites/1/add-to-trip', '/add-to-trip',
   '/account', '/account/appearance', '/account/notifications', '/account/sessions', '/account/connected-apps',
   '/account/access-tokens', '/account/access-tokens/new', '/account/access-tokens/guide',
   '/developer/apps', '/developer/apps/new', '/privacy', '/invite',

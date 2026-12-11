@@ -39,7 +39,7 @@ export const routes = {
   developerAppNew: () => '/developer/apps/new',
 
   // Other top-level
-  chat: () => '/chat',
+  bot: () => '/bot',
   map: () => '/map',
   explore: () => '/explore',
 } as const;

@@ -12,6 +12,7 @@ describe('resolvePage 路由對應頁名', () => {
     ['/signup/check-email', '註冊', false],
     ['/oauth/consent', '授權', false],
     ['/s/tok', '分享行程', false],
+    ['/bot', 'Bot', false],
   ];
   for (const [path, label, withTrip] of cases) {
     it(path, () => expect(resolvePage(path)).toEqual([label, withTrip]));

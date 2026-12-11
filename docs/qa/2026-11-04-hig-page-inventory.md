@@ -1,6 +1,6 @@
 # web 頁面完整清單與 mock 場景對照（HIG 取證用）
 
-**目前數字**（#1568 彙整，以 `SCENES` 與路由表為準）：79 個場景、312 張截圖（2026-11-08 扣除隨 Google 登入移除的 `/auth/callback`／`auth-callback`，#1643）；路由表 53 條：已取證 46、已排除 6、缺口 1；彈出層 22 個：已取證 19、缺口 3。逐項對照與覆蓋率見 review 報告文末「覆蓋率」。
+**目前數字**（#1568 彙整，以 `SCENES` 與路由表為準）：85 個場景、336 張截圖（2026-11-08 扣除隨 Google 登入移除的 `/auth/callback`／`auth-callback`，#1643；2026-12-11 聊天退場，`chat` 換成 `bot`、移除兩個 AI 同意彈出層場景，#1791）；路由表 55 條：已取證 46、已排除 8、缺口 1；彈出層 22 個：已取證 17、缺口 5。逐項對照與覆蓋率見 review 報告文末「覆蓋率」。
 
 來源：flutter#531、trip-planner#1564。日期：2026-11-04，依 `src/entries/main.tsx` 的路由表產生。
 
@@ -32,7 +32,9 @@
 | `/admin/` | Navigate | 已排除（純轉址，不是畫面） | 0 | — |
 | `/manage` | Navigate | 已排除（純轉址，不是畫面） | 0 | — |
 | `/manage/` | Navigate | 已排除（純轉址，不是畫面） | 0 | — |
-| `/chat` | ChatPage | 已取證 | 6 | chat |
+| `/chat` | Navigate | 已排除（純轉址到 `/bot`，不是畫面） | 0 | — |
+| `/chat/` | Navigate | 已排除（純轉址到 `/bot`，不是畫面） | 0 | — |
+| `/bot` | BotPage | 已取證 | 6 | bot |
 | `/map` | GlobalMapPage | 已取證（場景限制：地圖被擋，畫面是「地圖暫停服務」，不是真實地圖） | 9 | map |
 | `/explore` | ExplorePage | 已取證 | 4 | explore |
 | `/favorites` | PoiFavoritesPage | 已取證 | 8 | favorites（空狀態）、favorites-list（有一筆收藏） |
@@ -76,8 +78,8 @@
 | 元件 | 說明 | 狀態 | mock 場景 |
 |---|---|---|---|
 | AccountSheet | 帳號頁以 sheet 開在背景頁之上 | 已取證 | `popup-account-sheet` |
-| AiConsentSheet | AI 使用同意（聊天送出時 owner 尚未授權 AI） | 已取證 | `popup-ai-consent-sheet` |
-| AiDataConsentSheet | AI 資料同意（聊天送出時尚未同意資料處理） | 已取證 | `popup-ai-data-consent-sheet`（只有 consent 模式；owner-missing 模式未造） |
+| AiConsentSheet | AI 使用同意（聊天送出時 owner 尚未授權 AI） | 缺口 | 無：聊天頁退場（ADR-0015）後沒有掛載點，使用者走不到 |
+| AiDataConsentSheet | AI 資料同意（聊天送出時尚未同意資料處理） | 缺口 | 無：原本從聊天送出打開，聊天頁退場（ADR-0015）後已無場景入口 |
 | TripPickerPopover | 探索頁選行程 | 缺口 | 無：元件沒有任何掛載點（`src/` 內只有它自己的檔案與測試引用；`ExplorePage` 只剩註解、`TripsListPage` 剩一組無人使用的 `tripPickerOpen` state），使用者走不到，造不出真實狀態 |
 | ShareLinkModal | 分享連結 | 已取證 | `popup-share-link-modal` |
 | ConfirmModal | 確認對話框 | 已取證 | `popup-confirm-modal`（只有「登出其他所有裝置」一個呼叫端） |
@@ -87,7 +89,7 @@
 | CollabSheet | 共編設定 | 缺口 | 無：唯一掛載點是 `TripPage` 內的 `<InfoSheet open={activeSheet === 'collab'}>`，而 `activeSheet` 只會被 `TripPageHandle.openSheet()` 設定，全 `src/` 沒有任何呼叫端；`?sheet=collab` 會直接轉址到 `/trip/:id/collab` 頁。使用者走不到 |
 | InfoSheet | 資訊 | 缺口 | 無：同上，唯一掛載點與 CollabSheet 相同，沒有入口；造不出真實狀態 |
 | TravelPillDialog | 交通方式 | 已取證 | `popup-travel-pill-dialog` |
-| TripSheet / TripSheetTabs | 行程 sheet | 已取證（僅桌機寬） | `popup-trip-sheet`（聊天分頁；手機寬該欄 display:none，所以只取桌機寬。地圖分頁受 Google Maps 被擋的限制，見 review 發現 4） |
+| TripSheet / TripSheetTabs | 行程 sheet | 已取證（僅桌機寬） | `popup-trip-sheet`（地圖分頁，聊天分頁已退場；手機寬該欄 display:none，所以只取桌機寬。地圖分頁受 Google Maps 被擋的限制，見 review 發現 4） |
 | TripCardMenu | 行程卡「⋯」錨定選單（`TripsListPage`） | 已取證 | `popup-trip-card-menu`（owner-only 的「封存」項在場景中不出現：選單用 `user.id` 比對 `ownerUserId`，mock 登入帳號對不上；見下「已知缺口」） |
 | TripActionsMenu | 行程頁標題列「⋯」錨定選單（`TripStackLayout`、`TripsListPage` 桌機嵌入） | 已取證 | `popup-trip-actions-menu`（同樣沒有「封存」項） |
 | RailRowMenu | 時間軸停留點列的「⋯」錨定選單（popover API） | 已取證 | `popup-rail-row-menu` |

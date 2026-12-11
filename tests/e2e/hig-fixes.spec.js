@@ -235,8 +235,8 @@ for (const name of ['explore', 'trips-list', 'favorites', 'trip-detail', 'trips-
   });
 }
 
-// 離線橫幅在行程頁（TripMapRail／TripSheet 有自己的 100dvh 計算）與聊天頁也不增加整頁高度
-for (const [name, vp, vpName] of [['trip-detail', MOBILE, '手機'], ['trip-detail', DESKTOP, '桌機'], ['chat', MOBILE, '手機'], ['chat', DESKTOP, '桌機']]) {
+// 離線橫幅在行程頁（TripMapRail／TripSheet 有自己的 100dvh 計算）與 Bot 頁也不增加整頁高度
+for (const [name, vp, vpName] of [['trip-detail', MOBILE, '手機'], ['trip-detail', DESKTOP, '桌機'], ['bot', MOBILE, '手機'], ['bot', DESKTOP, '桌機']]) {
   test(`離線橫幅不增加整頁高度、內容不超出視窗：${name} · ${vpName}`, async ({ page }) => {
     await open(page, name, vp);
     const measure = () => page.evaluate(() => {

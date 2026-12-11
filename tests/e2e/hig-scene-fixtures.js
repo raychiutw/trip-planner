@@ -49,34 +49,6 @@ const stubTripsError = (page) =>
 // ── 彈出層場景（#1565～#1568）：每個都從使用者實際走得到的操作打開彈出層 ──
 const openAccountSheet = (page) =>
   page.locator('[data-testid=titlebar-account], [data-testid=sidebar-account-card]').filter({ visible: true }).first().click();
-// 聊天送出：授權狀態與資料同意狀態由各場景的 stub 決定，攔下送出的是 ChatPage 自己的判斷。
-const sendChat = async (page) => {
-  await page.getByTestId('chat-input').fill('幫我規劃 Day 1 的早午餐');
-  await page.getByTestId('chat-send').click();
-};
-const stubAiAuthorization = (authorized) => (page) =>
-  page.route(/\/api\/account\/ai-authorization$/, (r) => r.fulfill(json({ authorized })));
-// 形狀照 useAiDataConsent 的 isConsent 型別守衛；文案是 server 回的，這裡放同形狀的示意文字。
-const AI_DATA_CONSENT = {
-  status: 'none', currentVersion: '2026-11-01', acceptedVersion: null, acceptedAt: null, enforced: true,
-  text: {
-    version: '2026-11-01', title: 'AI 助理如何使用你的資料', intro: '使用 AI 聊天、行程健檢與 AI 筆記前，請先了解你的行程資料會如何被處理。',
-    sections: [
-      { heading: '會送出哪些資料', items: ['行程標題、日期與停留點', '你在聊天輸入的訊息'] },
-      { heading: '不會送出哪些資料', items: ['你的密碼與登入憑證', '其他行程的內容'] },
-    ],
-    withdrawal: ['撤回後 AI 功能立即停用', '已產生的內容不會被刪除'],
-  },
-};
-const stubAiDataConsent = (page) =>
-  page.route(/\/api\/account\/ai-data-consent$/, (r) => r.fulfill(json(AI_DATA_CONSENT)));
-const stubAiConsentFlow = async (page) => {
-  await stubAiAuthorization(false)(page);
-};
-const stubAiDataConsentFlow = async (page) => {
-  await stubAiAuthorization(true)(page);
-  await stubAiDataConsent(page);
-};
 const SHARE_ROW = { id: 1, label: '給爸媽', visibleSections: '["flights","lodgings"]', expiresAt: null, viewCount: 3, anonymous: 0, createdBy: 'ray@example.com', createdAt: '2026-10-20T08:00:00Z', revokedAt: null };
 const stubShares = (page) =>
   page.route(new RegExp(`/api/trips/${TRIP}/shares$`), (r) =>
@@ -287,7 +259,7 @@ const SCENES = [
   { name: 'trips-new', path: '/trips/new' },
   { name: 'explore', path: '/explore' },
   { name: 'favorites', path: '/favorites' },
-  { name: 'chat', path: '/chat' },
+  { name: 'bot', path: '/bot', proof: 'bot-intro' },
   { name: 'map', path: '/map' },
   { name: 'account', path: '/account' },
   { name: 'account-appearance', path: '/account/appearance' },
@@ -351,8 +323,6 @@ const SCENES = [
   { name: 'trip-add-custom-stop', path: `/trip/${TRIP}/add-custom-stop?day=1`, viewports: ['mobile'], proof: 'add-custom-stop-page' },
   // ── 彈出層（Sheet／Modal／Dialog／Banner／Toast）──
   { name: 'popup-account-sheet', path: '/trips', act: openAccountSheet, scope: '[role="dialog"][aria-label="帳號"]', proof: 'account-page' },
-  { name: 'popup-ai-consent-sheet', path: '/chat', stub: stubAiConsentFlow, act: sendChat, scope: '[data-testid="ai-consent-sheet"]', proof: 'ai-consent-quoted' },
-  { name: 'popup-ai-data-consent-sheet', path: '/chat', stub: stubAiDataConsentFlow, act: sendChat, scope: '[data-testid="ai-data-consent-sheet"]', proof: 'ai-data-consent-accept' },
   { name: 'popup-share-link-modal', path: `/trip/${TRIP}/print`, stub: stubShares, act: (page) => page.getByTestId('trip-print-share').click(), scope: '[data-testid="share-modal"]', proof: 'share-link-row' },
   { name: 'popup-access-token-reveal', ...ACCESS_TOKENS_NEW, act: createAccessToken, scope: '[data-testid="access-token-reveal"]', proof: 'access-token-plaintext' },
   { name: 'popup-confirm-modal', path: '/account/sessions', act: (page) => page.getByTestId('sessions-revoke-all').click(), scope: '[data-testid="confirm-modal"]', proof: 'confirm-modal-confirm' },
@@ -360,7 +330,7 @@ const SCENES = [
   { name: 'popup-input-modal', path: '/explore', act: openRegionInput, scope: '[data-testid="input-modal"]', proof: 'input-modal-field' },
   { name: 'popup-note-ai-exclusions-dialog', path: `/trip/${TRIP}/notes`, stub: stubExclusions, act: openEmergencyExclusions, scope: '[role="dialog"][aria-labelledby="tp-note-ai-exclusions-title"]', proofText: '日本警察（110）' },
   { name: 'popup-travel-pill-dialog', path: `/trip/${TRIP}`, act: (page) => page.getByTestId('travel-pill').first().click(), scope: '[data-testid="travel-pill-dialog"]', proof: 'travel-dialog-close' },
-  { name: 'popup-trip-sheet', path: `/trips?selected=${TRIP}&sheet=chat`, viewports: ['desktop'], scope: '[data-testid="trip-sheet"]', proof: 'trip-sheet-tab-chat' },
+  { name: 'popup-trip-sheet', path: `/trips?selected=${TRIP}&sheet=map`, viewports: ['desktop'], scope: '[data-testid="trip-sheet"]', proof: 'trip-sheet-tab-map' },
   { name: 'popup-error-banner', path: '/account/sessions', stub: stubSessionRevokeFails, act: (page) => page.getByTestId('sessions-revoke-iphone').click(), scope: '[data-testid="sessions-error"]', proofText: '登出此裝置失敗', noTargets: true, intended: '500 /api/account/sessions' },
   { name: 'popup-server-status-banner', path: '/favorites', act: goOffline, scope: '[data-testid="server-status-banner"]', proofText: '連線中斷', noTargets: true },
   { name: 'popup-toast-error', path: '/explore', stub: stubSearchFails, act: searchFails, scope: '.tp-toast', proofText: '搜尋失敗', noTargets: true, intended: '500 /api/poi-search' },

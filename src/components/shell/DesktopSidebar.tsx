@@ -18,7 +18,7 @@ import type { MyTrip, MyTripsState } from '../../hooks/useMyTrips';
 import Icon from '../shared/Icon';
 import SidebarToggle from './SidebarToggle';
 import TripCardMenu, { type TripCardMenuProps } from '../trip/TripCardMenu';
-import { PRIMARY_NAV_ITEMS, isItemActive, scrollBranchToTop, tripDestination } from './navItems';
+import { PRIMARY_NAV_ITEMS, isItemActive, scrollBranchToTop, tripDestination, type NavItem } from './navItems';
 import { useActiveTrip } from '../../contexts/ActiveTripContext';
 
 const SCOPED_STYLES = `
@@ -291,6 +291,36 @@ export default function DesktopSidebar({ user, trips, tripsStatus, activeTripId,
   const { openSheet } = useAccountSheet();
   const { setActiveTrip } = useActiveTrip();
 
+  const navLink = (item: NavItem) => {
+    const active = isItemActive(pathname, item);
+    return (
+      <Link
+        key={item.key}
+        to={item.href}
+        className={clsx('tp-sidebar-nav-item', active && 'is-active')}
+        aria-current={active ? 'page' : undefined}
+        data-testid={`sidebar-nav-${item.key}`}
+        onClick={(e) => {
+          if (active && pathname === item.href) {
+            // reselect（spec §1）：已在該 branch 根 → 捲頂、不重複導覽。
+            e.preventDefault();
+            scrollBranchToTop();
+          } else if (!active) {
+            // per-branch stack：切到別的 tab → 回它記住的完整位置，非 bare href。
+            const remembered = getRememberedBranchLocation(item.key);
+            if (remembered && remembered !== item.href) {
+              e.preventDefault();
+              navigate(remembered);
+            }
+          }
+        }}
+      >
+        <Icon name={active ? item.iconActive : item.icon} />
+        <span>{item.label}</span>
+      </Link>
+    );
+  };
+
   return (
     <>
       <style>{SCOPED_STYLES}</style>
@@ -300,38 +330,10 @@ export default function DesktopSidebar({ user, trips, tripsStatus, activeTripId,
           <SidebarToggle />
         </div>
 
-        {/* §10.1 primary nav：macOS sidebar 頂部 4-tab（聊天/行程/地圖/收藏）。桌機膠囊隱藏後
+        {/* §10.1 primary nav：macOS sidebar 頂部（行程/地圖/收藏；Bot 在最下面）。桌機膠囊隱藏後
             的主導覽；與 GlobalBottomNav 共用 items + active 邏輯，避免路徑 pattern 兩份漂移。 */}
         <nav className="tp-sidebar-nav" aria-label="主要導覽">
-          {PRIMARY_NAV_ITEMS.map((item) => {
-            const active = isItemActive(pathname, item);
-            return (
-              <Link
-                key={item.key}
-                to={item.href}
-                className={clsx('tp-sidebar-nav-item', active && 'is-active')}
-                aria-current={active ? 'page' : undefined}
-                data-testid={`sidebar-nav-${item.key}`}
-                onClick={(e) => {
-                  if (active && pathname === item.href) {
-                    // reselect（spec §1）：已在該 branch 根 → 捲頂、不重複導覽。
-                    e.preventDefault();
-                    scrollBranchToTop();
-                  } else if (!active) {
-                    // per-branch stack：切到別的 tab → 回它記住的完整位置，非 bare href。
-                    const remembered = getRememberedBranchLocation(item.key);
-                    if (remembered && remembered !== item.href) {
-                      e.preventDefault();
-                      navigate(remembered);
-                    }
-                  }
-                }}
-              >
-                <Icon name={active ? item.iconActive : item.icon} />
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
+          {PRIMARY_NAV_ITEMS.filter((item) => !item.sidebarFooter).map(navLink)}
         </nav>
         <div className="tp-sidebar-divider" />
 
@@ -386,6 +388,7 @@ export default function DesktopSidebar({ user, trips, tripsStatus, activeTripId,
         </nav>
 
         <div className="tp-sidebar-cta">
+          {PRIMARY_NAV_ITEMS.filter((item) => item.sidebarFooter).map(navLink)}
           {user === undefined ? (
             <div
               className="tp-user-chip tp-user-chip-loading"

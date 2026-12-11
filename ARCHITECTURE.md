@@ -31,11 +31,11 @@ Tripline 的系統組成、資料流、信任邊界與部署拓撲。想改東�
 │                       使用者瀏覽器                                │
 │  ┌──────────────────────────────────────────────────────────┐  │
 │  │  React SPA (src/entries/main.tsx, BrowserRouter)         │  │
-│  │  4-tab IA: 聊天 / 行程 / 地圖 / 收藏 + 帳號 sheet       │  │
+│  │  4-tab IA: 行程 / 地圖 / 收藏 / Bot + 帳號 sheet        │  │
 │  │  Desktop sidebar nav + 3-pane shell (≥1024px)            │  │
-│  │  /trips list, /trip/:id (TripLayout), /chat, /map,       │  │
+│  │  /trips list, /trip/:id (TripLayout), /bot, /map,        │  │
 │  │  /favorites, /explore, /account, /auth/* OAuth flow ...  │  │
-│  │  (/admin /manage redirect 已拆 2026-04-26 → /trips /chat)│  │
+│  │  (/admin /manage redirect 已拆 2026-04-26 → /trips /bot) │  │
 │  └──────────────────────────────────────────────────────────┘  │
 └──────────────────────────────┬───────────────────────────────────┘
                                │ HTTPS（Cloudflare edge）
@@ -75,7 +75,7 @@ Tripline 的系統組成、資料流、信任邊界與部署拓撲。想改東�
 | Path group | 用途 |
 |-----------|------|
 | `/trips`, `/trip/:tripId/*` | 行程 list + TripLayout (含 collab / health / edit / add-* / stop edit) |
-| `/chat`, `/map`, `/explore`, `/favorites` | global 4-tab pages (有 ActiveTripContext) |
+| `/map`, `/explore`, `/favorites`, `/bot` | global 4-tab pages (有 ActiveTripContext)；`/chat`、`/manage` 轉到 `/bot` |
 | `/login`, `/signup`, `/login/forgot`, `/auth/*` | V2 OAuth 流程 (含 verify email landing v2.33.59) |
 | `/account/*`, `/settings/*` | account hub + sessions / connected-apps / developer (alias) |
 | `/admin`, `/manage` | 已 2026-04-26 拆，redirect to `/trips` / `/chat` |
