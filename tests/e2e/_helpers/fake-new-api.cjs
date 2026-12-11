@@ -27,10 +27,9 @@ const spec = JSON.parse(readFileSync(join(__dirname, '../../../contracts/openapi
 const LOGIN_REQUIRED = spec.components.schemas.LoginRequest.required;
 /** 變更密碼 body 允許的欄位以契約為準：契約沒有的欄位就拒絕，web 送出契約外的東西會在 e2e 轉紅。 */
 const CHANGE_PASSWORD_FIELDS = Object.keys(spec.components.schemas.Account_ChangePasswordBody.properties);
-/** approve body 的欄位與存取範圍 enum 以契約為準。 */
+/** approve body 的欄位以契約為準（存取範圍 enum 見下方 ACCESS_SCOPES）。 */
 const APPROVE_BODY = spec.components.schemas.OauthMisc_AuthRequestApproveBody;
 const APPROVE_FIELDS = Object.keys(APPROVE_BODY.properties);
-const ACCESS_SCOPES = APPROVE_BODY.properties.scopes.items.enum;
 
 const b64u = (buf) => Buffer.from(buf).toString('base64url');
 const sha256 = (s) => b64u(crypto.createHash('sha256').update(s).digest());
