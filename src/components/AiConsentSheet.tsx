@@ -3,7 +3,7 @@
  *
  * 背景：AI 聊天送出 = 建 trip_request；後端 mint-restricted 要 owner 對 tp-request 的
  * Consent 才能以 owner 身分簽 token。一個「行程已存在、直接用 chat 問 AI」的 owner
- * 在「帳號 → 已連結應用」找不到授權入口（那頁只能撤銷），送出只會建一筆永遠 mint 不出
+ * 在「帳號 → 已連結的應用程式」找不到授權入口（那頁只能撤銷），送出只會建一筆永遠 mint 不出
  * token 的請求、卡住整條佇列。此 sheet 在送出當下就地問要不要授權：
  *   - 授權並送出 → 上層 POST /api/account/ai-authorization 後續送原訊息
  *   - 取消 → 不建請求、保留輸入

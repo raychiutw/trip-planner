@@ -4,7 +4,7 @@
  *
  * owner 就地授權 Tripline AI（tp-request）以自己身分排行程 —— Approach B 直接授權：
  * 按鈕 → POST /api/account/ai-authorization 建立 Consent grant，不離開建立流程、不跑 OAuth
- * redirect dance。撤銷走「帳號設定 → 已連結應用」（DELETE connected-apps/tripline-tp-request）。
+ * redirect dance。撤銷走「帳號設定 → 已連結的應用程式」（DELETE connected-apps/tripline-tp-request）。
  *
  * 狀態：載入中（null，只顯 header）→ 未授權（顯「授權 AI」鈕）→ 已授權（顯綠色確認）。
  * 讀取失敗當未授權處理（顯授權鈕、不卡建立流程）。
