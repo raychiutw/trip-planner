@@ -66,7 +66,7 @@ describe('Bot 頁', () => {
     }
   });
 
-  it('未登入：只顯示說明與登入，登入後回到 Bot 頁', () => {
+  it('未登入：說明卡只有登入（登入後回到 Bot 頁），沒有需要登入的動作', () => {
     auth.user = null;
     renderBot();
     const intro = screen.getByTestId('bot-intro');
@@ -74,8 +74,17 @@ describe('Bot 頁', () => {
     expect(within(intro).getByRole('link', { name: '登入' }).getAttribute('href')).toBe('/login?redirect_after=%2Fbot');
     expect(screen.queryByRole('link', { name: '建立存取權杖' })).toBeNull();
     expect(screen.queryByRole('link', { name: '用 Claude 連接' })).toBeNull();
-    expect(screen.queryByTestId('access-token-guide-musebot')).toBeNull();
     expect(screen.queryByTestId('login-page')).toBeNull();
+  });
+
+  it('未登入：說明卡與登入鈕之下也顯示完整接入說明', () => {
+    auth.user = null;
+    renderBot();
+    const intro = screen.getByTestId('bot-intro');
+    for (const id of ['url', 'musebot', 'claude', 'claude-code', 'scopes', 'expiry', 'group-risk']) {
+      const section = screen.getByTestId(`access-token-guide-${id}`);
+      expect(intro.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
   });
 
   it('確認登入中不先畫未登入的登入鈕', () => {

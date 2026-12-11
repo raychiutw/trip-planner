@@ -55,7 +55,7 @@ export default function BotPage() {
             </div>
           ) : null}
         </section>
-        {user && <AccessTokensGuideSections />}
+        <AccessTokensGuideSections />
       </div>
     </div>
   );
