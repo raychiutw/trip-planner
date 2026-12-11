@@ -8,25 +8,9 @@ const BASE = process.env.PROTO_BASE ?? 'http://localhost:5199';
 const OUT = process.argv[2] ?? 'prototype-1766-screenshots';
 mkdirSync(OUT, { recursive: true });
 
-const SHOTS = [
-  ...['A', 'B', 'C'].flatMap((v) => [
-    ['tokens', v, 'list'],
-    ['tokens', v, 'create'],
-    ['tokens', v, 'create-write', v === 'C' ? 2 : undefined],
-    ['tokens', v, 'reveal'],
-  ]),
-  ['tokens', 'C', 'create', 3],
-  ['tokens', 'A', 'revoke'],
-  ['apps', 'A', 'list'],
-  ['apps', 'B', 'list'],
-  ['apps', 'B', 'detail'],
-  ['apps', 'C', 'list'],
-  ['apps', 'A', 'revoke'],
-  ...['A', 'B', 'C'].map((v) => ['consent', v, 'write']),
-  ['consent', 'B', 'write', 2],
-  ['consent', 'A', 'trips'],
-  ['consent', 'C', 'trips'],
-];
+// owner 決定（#1766）：存取權杖頁採 A2（A 為主＋C 的到期提示／重新建立＋寫入轉紅警告），只截 A2。
+// A／B／C 與其他畫面的舊截圖請看 git 歷史中這支腳本的前一版。
+const SHOTS = ['list', 'create', 'create-write', 'reveal', 'revoke', 'recreate'].map((state) => ['tokens', 'A2', state]);
 const VIEWPORTS = {
   desktop: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 },
   mobile: { ...devices['iPhone 13'], defaultBrowserType: undefined },

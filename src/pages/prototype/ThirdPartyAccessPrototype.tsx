@@ -3,7 +3,7 @@
  *
  * 問題：「存取權杖」頁、「已連結的應用」頁、OAuth 同意頁該長什麼樣？（AGENTS.md Mockup-first hard gate）
  * 路由：/prototype/third-party-access?screen=tokens|apps|consent&variant=A|B|C&state=…
- *   tokens  — 存取權杖：列表、建立（群組 bot 警告、存取範圍預設只勾 trips:read、行程範圍、到期 30 天／上限 90 天）、明文只顯示一次、撤銷
+ *   tokens  — 存取權杖（variant=A2 為 owner 採用案：A 為主＋C 的到期提示／重新建立＋寫入轉紅警告）：列表、建立（群組 bot 警告、存取範圍預設只勾 trips:read、行程範圍、到期 30 天／上限 90 天）、明文只顯示一次、撤銷
  *   apps    — 已連結的應用：MCP OAuth client 的存取範圍與行程範圍、撤銷
  *   consent — OAuth 同意頁：勾存取範圍與行程範圍
  * 切換：底部切換列或 ← →；?bar=0 隱藏切換列（截圖用）。
@@ -232,7 +232,7 @@ function SettingsShell({ title, back, actions, children }: { title: string; back
 
 /* ═════════════ 存取權杖 ═════════════ */
 
-type TokenState = 'list' | 'empty' | 'create' | 'create-write' | 'reveal' | 'revoke';
+type TokenState = 'list' | 'empty' | 'create' | 'create-write' | 'reveal' | 'revoke' | 'recreate';
 interface ScreenProps<S extends string> { state: S; go: (s: S) => void; back: () => void; step: number }
 
 function RevokeTokenModal({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -310,6 +310,148 @@ function TokensA({ state, go, back }: ScreenProps<TokenState>) {
       {state === 'reveal' && (
         <div className="tpa-overlay"><div className="tpa-dialog" role="dialog" aria-modal="true" aria-labelledby="a-reveal-t">
           <h2 id="a-reveal-t">已建立「家族群組 MuseBot」</h2>
+          <RevealBody withSetup />
+          <button type="button" className="tp-btn tp-btn-primary tp-btn-block" onClick={() => go('list')}>我已複製，完成</button>
+        </div></div>
+      )}
+      <RevokeTokenModal open={state === 'revoke'} onClose={() => go('list')} />
+    </SettingsShell>
+  );
+}
+
+/* ── A2（owner 決定 #1766：A 為主，借 C 兩個細節）──
+ *   1. 列表每列加到期進度條＋剩餘天數；快到期（≤ 7 天）與已過期的列有「重新建立」：用同一組設定開好預填的建立表單。
+ *   2. 勾了任何會改動資料的存取範圍，表單頂端的群組 bot 警告升級為 danger，並點名勾了哪幾個。
+ *   其餘同 A：全頁建立表單、警告在表單最上方、明文用不能誤關的對話框附 MuseBot 設定範例、撤銷走 ConfirmModal。 */
+const TOKEN_LIFETIME_DAYS = 30;
+const STYLES_A2 = `
+.tpa2-row { display: flex; gap: 16px; align-items: center; padding: 16px 20px; border-top: 1px solid var(--color-border); }
+.tpa2-main { flex: 1; min-width: 0; }
+.tpa2-actions { display: flex; gap: 8px; flex-shrink: 0; }
+.tpa2-expiry { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: var(--font-size-caption); }
+.tpa2-expiry .tpc-meter { flex: 0 0 120px; }
+.tpa2-expiry-text { color: var(--color-muted); }
+.tpa2-expiry-text.soon { color: var(--color-foreground); font-weight: 600; }
+.tpa2-expiry-text.expired { color: var(--color-destructive); font-weight: 600; }
+.tpc-meter { height: 6px; border-radius: 3px; background: var(--color-tertiary); overflow: hidden; }
+.tpc-meter span { display: block; height: 100%; background: var(--color-accent-fill); }
+.tpc-meter.soon span { background: var(--color-warning); }
+.tpa2-from { display: flex; gap: 10px; align-items: flex-start; border-radius: var(--radius-md); padding: 12px 14px; margin-top: 12px; background: var(--color-background); border: 1px solid var(--color-border); font-size: var(--font-size-footnote); line-height: 1.55; }
+@media (max-width: 600px) {
+  .tpa2-row { flex-direction: column; align-items: stretch; gap: 12px; padding: 14px 16px; }
+  .tpa2-actions { justify-content: flex-end; }
+  .tpa2-expiry .tpc-meter { flex: 1 1 auto; }
+}
+`;
+const RECREATE_FROM = TOKENS[1]!;
+const draftFrom = (t: Token): Draft => ({ name: t.name, scopes: [...t.scopes], trips: t.trips === 'all' ? 'all' : [...t.trips], days: TOKEN_LIFETIME_DAYS });
+
+function GroupWarningA2({ writeScopes }: { writeScopes: ScopeKey[] }) {
+  const danger = writeScopes.length > 0;
+  return (
+    <div className={`tpa-warn${danger ? ' danger' : ''}`} role={danger ? 'alert' : 'note'} data-testid="proto-group-warning" data-danger={danger}>
+      <span className="tpa-warn-icon" aria-hidden="true">!</span>
+      <div>
+        <b>{GROUP_WARNING}</b>
+        {danger
+          ? <>你勾了會改動資料的存取範圍（{writeScopes.map((s) => `「${SCOPE[s].name}」`).join('')}）。群組裡任何人都能透過 bot 用你的身分改動你的行程。給群組 bot 用時，請只勾「查看行程」。</>
+          : '群組裡任何人都能透過 bot 用你的身分讀你的行程。給群組 bot 用時，建議只勾「查看行程」。'}
+      </div>
+    </div>
+  );
+}
+
+function ExpiryLine({ t }: { t: Token }) {
+  const expired = t.daysLeft < 0;
+  const soon = !expired && t.daysLeft <= 7;
+  const pct = Math.max(0, Math.min(100, (t.daysLeft / TOKEN_LIFETIME_DAYS) * 100));
+  return (
+    <div className="tpa2-expiry">
+      <div className={`tpc-meter${soon ? ' soon' : ''}`} aria-hidden="true"><span style={{ width: `${pct}%` }} /></div>
+      <span className={`tpa2-expiry-text${expired ? ' expired' : soon ? ' soon' : ''}`}>
+        {expired ? `${t.expires} 已到期，已無法使用` : `還有 ${t.daysLeft} 天（${t.expires} 到期）`}
+      </span>
+    </div>
+  );
+}
+
+function TokensA2({ state, go, back }: ScreenProps<TokenState>) {
+  const draft = useDraft(state === 'create-write' ? WRITE_DRAFT : state === 'recreate' ? draftFrom(RECREATE_FROM) : DEFAULT_DRAFT);
+  if (state === 'create' || state === 'create-write' || state === 'recreate') {
+    const { d, setD, toggleScope } = draft;
+    const recreate = state === 'recreate';
+    const writeScopes = SCOPES.filter((s) => s.write && d.scopes.includes(s.key)).map((s) => s.key);
+    return (
+      <SettingsShell title={recreate ? '重新建立存取權杖' : '建立存取權杖'} back={() => go('list')} actions={<TitleBarPrimaryAction label="建立" icon="plus" onClick={() => go('reveal')} disabled={!d.name || d.scopes.length === 0} />}>
+        <style>{STYLES_A2}</style>
+        <div className="tpa-page"><div className="tpa-inner" style={{ maxWidth: 640 }}>
+          <GroupWarningA2 writeScopes={writeScopes} />
+          {recreate && (
+            <div className="tpa2-from" role="note">
+              <div>已帶入「{RECREATE_FROM.name}」的設定，可以先調整再建立。建立後會拿到一組新的存取權杖，要貼回工具裡取代舊的；舊的那組照原本的 {RECREATE_FROM.expires} 到期，確認新的能用後可以先撤銷。</div>
+            </div>
+          )}
+          <label className="tpa-field-label" htmlFor="a2-name">名稱</label>
+          <input id="a2-name" className="tp-input-long" placeholder="例如：家族群組 MuseBot" value={d.name} onChange={(e) => setD((p) => ({ ...p, name: e.target.value }))} />
+          <p className="tpa-info">只有你看得到，用來分辨這組權杖給了哪個工具。</p>
+          <span className="tpa-field-label">存取範圍</span>
+          <div className="tpa-section">
+            {SCOPES.map((s) => (
+              <label key={s.key} className="tpa-check">
+                <input type="checkbox" checked={d.scopes.includes(s.key)} onChange={() => toggleScope(s.key)} />
+                <div><div className="tpa-check-name">{s.name}{s.write && <span className="tpa-pill write">會改動資料</span>}</div><div className="tpa-check-desc">{s.desc}</div></div>
+              </label>
+            ))}
+          </div>
+          <p className="tpa-info">{INTERSECTION_NOTE}</p>
+          <span className="tpa-field-label">行程範圍</span>
+          <TripRadio {...draft} prefix="a2" />
+          <span className="tpa-field-label">到期</span>
+          <ExpiryPicker d={d} setD={setD} />
+        </div></div>
+      </SettingsShell>
+    );
+  }
+  const list = state === 'empty' ? [] : TOKENS;
+  return (
+    <SettingsShell title="存取權杖" back={back} actions={list.length > 0 ? <TitleBarPrimaryAction label="建立" icon="plus" onClick={() => go('create')} /> : undefined}>
+      <style>{STYLES_A2}</style>
+      <div className="tpa-page"><div className="tpa-inner" style={{ maxWidth: 720 }}>
+        <p className="tpa-lead">讓只能帶固定 header 的第三方工具（例如 MuseBot）以你的身分讀寫行程。只能用在公開 MCP。每組最長 90 天就會到期。用 OAuth 登入的工具（例如 Claude）在「已連結的應用」管理。</p>
+        {list.length === 0 ? (
+          <div className="tpa-section"><div className="tpa-empty">
+            <h3>還沒有存取權杖</h3>
+            <p>建立一組存取權杖，貼進 MuseBot 這類工具的設定，就能讓它讀取你的行程。</p>
+            <button type="button" className="tp-btn tp-btn-primary" onClick={() => go('create')}>建立存取權杖</button>
+          </div></div>
+        ) : (
+          <div className="tpa-section">
+            <div className="tpa-section-h"><h2>存取權杖</h2><span className="tpa-count">{list.length} 組</span></div>
+            {list.map((t) => {
+              const expired = t.daysLeft < 0;
+              return (
+                <div key={t.id} className="tpa2-row" data-testid={`proto-token-${t.id}`}>
+                  <div className="tpa2-main">
+                    <div style={{ fontWeight: 700, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', color: expired ? 'var(--color-muted)' : undefined }}>{t.name} <ExpiryBadge t={t} /></div>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '6px 0' }}><ScopePills scopes={t.scopes} /></div>
+                    <div className="tpa-muted" style={{ fontSize: 'var(--font-size-caption)', display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+                      <span>行程：{tripScopeText(t.trips)}</span><span>最後使用：{t.lastUsed}</span>
+                    </div>
+                    <ExpiryLine t={t} />
+                  </div>
+                  <div className="tpa2-actions">
+                    {t.daysLeft <= 7 && <button type="button" className="tp-btn" onClick={() => go('recreate')} aria-label={`用「${t.name}」的設定重新建立`}>重新建立</button>}
+                    <button type="button" className="tp-btn tp-btn-destructive" onClick={() => go('revoke')}>{expired ? '移除' : '撤銷'}</button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div></div>
+      {state === 'reveal' && (
+        <div className="tpa-overlay"><div className="tpa-dialog" role="dialog" aria-modal="true" aria-labelledby="a2-reveal-t">
+          <h2 id="a2-reveal-t">已建立「家族群組 MuseBot」</h2>
           <RevealBody withSetup />
           <button type="button" className="tp-btn tp-btn-primary tp-btn-block" onClick={() => go('list')}>我已複製，完成</button>
         </div></div>
@@ -883,8 +1025,9 @@ interface Variant { key: string; name: string; C: (p: ScreenProps<any>) => React
 const SCREENS: Record<Screen, { label: string; states: { key: string; label: string }[]; variants: Variant[] }> = {
   tokens: {
     label: '存取權杖',
-    states: [{ key: 'list', label: '列表' }, { key: 'empty', label: '空' }, { key: 'create', label: '建立' }, { key: 'create-write', label: '建立（勾了寫入）' }, { key: 'reveal', label: '明文一次' }, { key: 'revoke', label: '撤銷' }],
+    states: [{ key: 'list', label: '列表' }, { key: 'empty', label: '空' }, { key: 'create', label: '建立' }, { key: 'create-write', label: '建立（勾了寫入）' }, { key: 'reveal', label: '明文一次' }, { key: 'revoke', label: '撤銷' }, { key: 'recreate', label: '重新建立（A2）' }],
     variants: [
+      { key: 'A2', name: '採用案：A＋C 的到期提示／重新建立＋寫入轉紅警告', C: TokensA2 },
       { key: 'A', name: '設定列＋全頁表單＋明文對話框', C: TokensA },
       { key: 'B', name: '表格＋側邊 sheet＋頂端一次性橫幅', C: TokensB },
       { key: 'C', name: '卡片＋用途優先三步驟', C: TokensC },
