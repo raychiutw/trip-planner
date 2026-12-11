@@ -135,7 +135,7 @@ export default function AiConsentSheet({
               <div>
                 <h2 className="tp-consent-card__title" id="tp-consent-title">讓 AI 幫你把行程填滿</h2>
                 <p className="tp-consent-card__desc">
-                  AI 需要你授權一次，才能以你的身分安排景點、餐廳、交通。可隨時在「已連結應用」撤銷。
+                  AI 需要你授權一次，才能以你的身分安排景點、餐廳、交通。可隨時在「已連結的應用程式」撤銷。
                 </p>
               </div>
             </div>
