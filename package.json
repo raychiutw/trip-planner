@@ -6,6 +6,7 @@
   },
   "private": true,
   "scripts": {
+    "prototype:third-party-access": "VITE_API_BASE_URL=http://127.0.0.1:9 vite --open \"/prototype/third-party-access?screen=tokens&variant=A\"",
     "dev": "concurrently -n vite,api -c cyan,green \"vite\" \"wrangler pages dev dist --local --port 8788 --d1 DB\"",
     "predev": "node scripts/sync-local-d1-migrations.mjs || true",
     "dev:vite": "vite",

@@ -94,6 +94,8 @@ const VerifyEmailPage = lazyWithRetry(() => import('../pages/VerifyEmailPage'));
 const ConnectedAppsPage = lazyWithRetry(() => import('../pages/ConnectedAppsPage'));
 const DeveloperAppsPage = lazyWithRetry(() => import('../pages/DeveloperAppsPage'));
 const DeveloperAppNewPage = lazyWithRetry(() => import('../pages/DeveloperAppNewPage'));
+// PROTOTYPE（拋棄式，#1766）：第三方存取三個新畫面的變體比較，只在 dev 掛載，不進 master
+const ThirdPartyAccessPrototype = lazyWithRetry(() => import('../pages/prototype/ThirdPartyAccessPrototype'));
 const SessionsPage = lazyWithRetry(() => import('../pages/SessionsPage'));
 // Section 2 (terracotta-account-hub-page) — unified Account hub + sub-settings
 const AccountPage = lazyWithRetry(() => import('../pages/AccountPage'));
@@ -305,6 +307,7 @@ if (el) {
               <Route path="/add-to-trip" element={<AddPoiFavoriteToTripPage />} />
               {/* 未登入可讀 —— 不可放進需要 auth 的區塊 */}
               <Route path="/privacy" element={<PrivacyPage />} />
+              {import.meta.env.DEV && <Route path="/prototype/third-party-access" element={<ThirdPartyAccessPrototype />} />}
               <Route path="/login" element={<LoginPage />} />
               <Route path="/signup" element={<SignupPage />} />
               <Route path="/signup/check-email" element={<EmailVerifyPendingPage />} />
