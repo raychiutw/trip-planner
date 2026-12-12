@@ -312,14 +312,15 @@ API 的整合測試（miniflare + 真 D1）隨舊入口刪除，現在在 trip-p
 | [0004](docs/adr/0004-no-state-management-library.md) | 不引入 state management library |
 | [0005](docs/adr/0005-google-maps-platform-only.md) | 全套切換 Google Maps Platform，不留 fallback（v2.23.0，2026-05-23 鎖死） |
 | [0006](docs/adr/0006-occ-scoped-to-multi-poi-entry.md) | OCC 只用在 entry 的 multi-POI（v2.27.0） |
-| [0007](docs/adr/0007-request-termination-cancel-and-reap.md) | 請求終結：取消＝停止等待，終結原因獨立成欄、兩層收屍 |
+| [0007](docs/adr/0007-request-termination-cancel-and-reap.md) | 請求終結：取消＝停止等待，終結原因獨立成欄、兩層收屍（**已被取代**，ADR-0015） |
 | [0008](docs/adr/0008-published-trips-are-fully-public.md) | 已發布行程對匿名讀者全公開：隱私邊界畫在『筆記區塊』，不在行程本體 |
 | [0009](docs/adr/0009-account-deletion-requires-fresh-google-reauth.md) | 刪除帳號需伺服器驗證的近期 Google 重新驗證，無法驗證就 fail-closed（**已被取代**，2026-11-08 #1643：Google 登入移除，刪除只走密碼確認，無密碼 fail-closed） |
 | [0010](docs/adr/0010-mobile-oauth-public-client-callback-contract.md) | Mobile OAuth 是 public client，callback 與 client 依環境精確綁定、用 HTTPS app link |
 | [0011](docs/adr/0011-split-web-api-agent-and-bearer-token.md) | 拆成 web、api、agent 三個專案，認證改 bearer token（Accepted 2026-11-02；web 尚未切換、無 WAF，含殘留風險） |
-| [0012](docs/adr/0012-ai-data-consent-requester-and-owner.md) | AI 資料同意：送出者與行程 owner 雙方持有，server 端把關（Accepted；文案欄位待補） |
+| [0012](docs/adr/0012-ai-data-consent-requester-and-owner.md) | AI 資料同意：送出者與行程 owner 雙方持有，server 端把關（**已被取代**，ADR-0015） |
 | [0013](docs/adr/0013-selection-style-tonal-bg-solid-icon.md) | 選取樣式：淡柔褐 accent-bg 底 + `--color-selected-fg` + 實心圖示，取代實心 accent-fill 膠囊（Accepted 2026-11-14，#1707） |
 | [0014](docs/adr/0014-third-party-access-token-and-mcp-oauth.md) | 第三方存取：存取權杖與 MCP OAuth 並行、只限公開 MCP、存取範圍與成員角色取交集（Accepted 2026-12-11） |
+| [0015](docs/adr/0015-retire-builtin-ai-bots-write-directly.md) | 內建 AI 退場：聊天、AI 健檢、AI 筆記改由第三方工具（Bot）透過公開 MCP 直接讀寫，取代 0007、0012（Accepted 2026-12-11） |
 
 新決策**新增 ADR**，不要改回寫在這裡；被推翻的舊決策標 superseded、不要刪。
 
