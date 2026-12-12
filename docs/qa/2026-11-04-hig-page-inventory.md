@@ -37,7 +37,7 @@
 | `/chat/` | Navigate | 已排除（純轉址到 `/bot`，不是畫面） | 0 | — |
 | `/bot` | BotPage | 已取證 | 6 | bot（我的 Bot 清單）、bot-empty（空清單）、bot-guide-open（展開接入說明）、bot-logged-out（未登入） |
 | `/bot/:kind/:id` | MyBotDetailPage | 已取證（#1798） | 1 | bot-token-detail、bot-token-expiring（即將到期）、bot-oauth-detail、popup-bot-revoke-confirm（撤銷確認） |
-| `/bot/connect` | ConnectBotPage | 已取證（#1799 接上新的 Bot，逐步流程） | 6 | bot-connect-tool、bot-connect-oauth、bot-connect-audience、bot-connect-scopes、bot-connect-scopes-write、bot-connect-trips、bot-connect-details、bot-connect-done、bot-connect-recreate、bot-connect-recreate-done、popup-bot-connect-leave（放棄這次設定？）、popup-bot-connect-revoke-old（撤銷舊權杖確認） |
+| `/bot/connect` | ConnectBotPage | 已取證（#1799 接上新的 Bot，逐步流程） | 6 | bot-connect-mode、bot-connect-oauth、bot-connect-audience、bot-connect-scopes、bot-connect-scopes-write、bot-connect-trips、bot-connect-details、bot-connect-done、bot-connect-recreate、bot-connect-recreate-done、popup-bot-connect-leave（放棄這次設定？）、popup-bot-connect-revoke-old（撤銷舊權杖確認） |
 | `/map` | GlobalMapPage | 已取證（場景限制：地圖被擋，畫面是「地圖暫停服務」，不是真實地圖） | 9 | map |
 | `/explore` | ExplorePage | 已取證 | 4 | explore |
 | `/favorites` | PoiFavoritesPage | 已取證 | 8 | favorites（空狀態）、favorites-list（有一筆收藏） |

@@ -8,7 +8,6 @@ import { ApiError } from '../lib/errors';
 import {
   ACCESS_TOKEN_DEFAULT_DAYS,
   ACCESS_TOKEN_LIMIT,
-  CLAUDE_CODE_OAUTH_COMMAND,
   PUBLIC_MCP_URL,
   formatExpiryDate,
   museBotMcpJson,
@@ -18,9 +17,8 @@ import {
   TOKEN_STEPS,
   TOKEN_STEP_LABEL,
   audienceDefaults,
-  usesAccessToken,
   type BotAudience,
-  type BotTool,
+  type ConnectMode,
   type ConnectStep,
 } from '../lib/connectBot';
 import { routes } from '../lib/routes';
@@ -68,23 +66,15 @@ const CONNECT_BOT_STYLES = `
 .tp-bc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 `;
 
-const TOOL_OPTIONS: { key: BotTool; title: string; desc: string }[] = [
-  { key: 'musebot', title: 'MuseBot', desc: '只能帶固定 header，會建立一組存取權杖給它用。' },
-  { key: 'claude', title: 'Claude', desc: 'Claude.ai、Claude App、Claude Code 用 OAuth 登入授權，不需要存取權杖。' },
-  { key: 'header', title: '其他只能填 header 的工具', desc: '設定只能填網址與 header 的工具，會建立一組存取權杖給它用。' },
+const MODE_OPTIONS: { key: ConnectMode; title: string; desc: string }[] = [
+  { key: 'oauth', title: '登入授權（OAuth）', desc: '在 Bot 那邊用 Tripline 帳號登入並同意權限，不用複製權杖，可隨時在「我的 Bot」撤銷。適合支援 MCP 登入授權的 AI 助理，例如 Claude、ChatGPT。' },
+  { key: 'token', title: '存取權杖', desc: '建立一組存取權杖，貼進 Bot 設定的 Authorization header。適合只能填固定 header 的 Bot 或自動化工具，例如 MuseBot、群組聊天 bot、自己寫的腳本。' },
 ];
 
 const AUDIENCE_OPTIONS: { key: BotAudience; title: string; desc: string }[] = [
   { key: 'group', title: '群組 bot', desc: '放在家族或朋友群組裡，群組每個人都能叫它。' },
   { key: 'self', title: '只有我自己', desc: '只有你會跟它對話。' },
 ];
-
-const OAUTH_GUIDES = [
-  { key: 'claude-app', label: 'Claude.ai／Claude App' },
-  { key: 'claude-code', label: 'Claude Code' },
-  { key: 'other', label: '其他 OAuth 工具' },
-] as const;
-type OauthGuide = (typeof OAUTH_GUIDES)[number]['key'];
 
 function stepOf(state: unknown): ConnectStep | undefined {
   return (state as { connectStep?: ConnectStep } | null)?.connectStep;
@@ -117,53 +107,31 @@ function CodeLine({ text, testId, copyKey, copyLabel, copy, label, block = false
 
 function OauthStep() {
   const { copy, label, failed } = useCopy();
-  const [guide, setGuide] = useState<OauthGuide>('claude-app');
   return (
     <div data-testid="connect-bot-oauth">
-      <p className="tp-at-lead">Claude 用 OAuth 登入授權，不需要建立存取權杖。在工具裡填這個 MCP 網址：</p>
+      <p className="tp-at-lead">登入授權不需要建立存取權杖。在 Bot 的設定填這個 MCP 網址：</p>
       <div className="tp-at-code">
         <code data-testid="connect-bot-mcp-url">{PUBLIC_MCP_URL}</code>
         <button type="button" className="tp-btn" onClick={() => void copy('url', PUBLIC_MCP_URL)} data-testid="connect-bot-copy-mcp-url">{label('url', '複製')}</button>
       </div>
       {failed && <p className="tp-at-error" role="alert">複製失敗，請選取上方文字手動複製。</p>}
-      <span className="tp-at-label" id="connect-bot-oauth-guide-label">接法</span>
-      <div className="tp-at-seg" role="group" aria-labelledby="connect-bot-oauth-guide-label">
-        {OAUTH_GUIDES.map((g) => (
-          <button key={g.key} type="button" aria-pressed={guide === g.key} onClick={() => setGuide(g.key)} data-testid={`connect-bot-oauth-guide-${g.key}`}>{g.label}</button>
-        ))}
-      </div>
-      <section className="tp-at-section" aria-label={OAUTH_GUIDES.find((g) => g.key === guide)!.label} style={{ marginTop: 12 }}>
+      <section className="tp-at-section" aria-labelledby="connect-bot-oauth-steps-h" style={{ marginTop: 16 }}>
+        <div className="tp-at-section-h"><h2 id="connect-bot-oauth-steps-h">接上步驟</h2></div>
         <div className="tp-bc-body">
-          {guide === 'claude-app' && (
-            <ol>
-              <li>在 Claude.ai 或 Claude App 的連接器設定新增自訂連接器。</li>
-              <li>網址貼上 MCP 網址，不必填 client ID 或 secret。</li>
-              <li>連線時會開啟 Tripline 的授權頁：登入後確認要給的存取範圍與行程範圍，按同意。</li>
-            </ol>
-          )}
-          {guide === 'claude-code' && (
-            <>
-              <p>在終端機執行這行指令：</p>
-              <CodeLine text={CLAUDE_CODE_OAUTH_COMMAND} testId="connect-bot-claude-code-command" copyKey="cc" copyLabel="複製" copy={copy} label={label} />
-              <p>加入後在 Claude Code 輸入 <code>/mcp</code>，依提示開瀏覽器登入 Tripline 並同意。</p>
-            </>
-          )}
-          {guide === 'other' && (
-            <ol>
-              <li>在工具的 MCP 或連接器設定新增遠端伺服器，網址貼上 MCP 網址，驗證方式選 OAuth。</li>
-              <li>連線時會開啟 Tripline 的授權頁：登入後確認要給的存取範圍與行程範圍，按同意。</li>
-            </ol>
-          )}
+          <ol>
+            <li>在 Bot 的連接器或 MCP 設定加入上面的網址。</li>
+            <li>連線時會跳出 Tripline 登入，用你的帳號登入。</li>
+            <li>確認要給的存取範圍與行程範圍，按同意權限。</li>
+            <li>授權完成後，它會出現在「我的 Bot」，可隨時撤銷。</li>
+          </ol>
         </div>
       </section>
-      <p className="tp-at-info">在工具那邊登入並授權後，它會出現在「我的 Bot」。</p>
     </div>
   );
 }
 
-function DoneStep({ created, tool, source }: {
+function DoneStep({ created, source }: {
   created: AccessTokenCreated;
-  tool: BotTool | null;
   source: AccessToken | undefined;
 }) {
   const { copy, label, failed } = useCopy();
@@ -196,21 +164,14 @@ function DoneStep({ created, tool, source }: {
       </div>
       <span className="tp-at-label">存取權杖</span>
       <CodeLine text={created.token} testId="access-token-plaintext" copyKey="token" copyLabel="複製" copy={copy} label={label} />
-      {tool !== 'header' && (
-        <>
-          <span className="tp-at-label">貼進 MuseBot 的 mcp.json</span>
-          <CodeLine text={museBotMcpJson(created.token)} testId="access-token-mcp-json" copyKey="config" copyLabel="複製設定" copy={copy} label={label} block />
-        </>
-      )}
-      {tool !== 'musebot' && (
-        <>
-          <span className="tp-at-label">{tool === 'header' ? '在工具的設定填這兩項' : '其他只能填 header 的工具'}</span>
-          <CodeLine text={PUBLIC_MCP_URL} testId="access-token-config-url" copyKey="url" copyLabel="複製" copy={copy} label={label} />
-          <div style={{ marginTop: 8 }}>
-            <CodeLine text={header} testId="access-token-config-header" copyKey="header" copyLabel="複製" copy={copy} label={label} />
-          </div>
-        </>
-      )}
+      <span className="tp-at-label">在 Bot 的設定填這兩項</span>
+      <CodeLine text={PUBLIC_MCP_URL} testId="access-token-config-url" copyKey="url" copyLabel="複製" copy={copy} label={label} />
+      <div style={{ marginTop: 8 }}>
+        <CodeLine text={header} testId="access-token-config-header" copyKey="header" copyLabel="複製" copy={copy} label={label} />
+      </div>
+      <span className="tp-at-label" data-testid="access-token-mcp-json-example">設定檔寫法 <span className="tp-at-pill">範例</span></span>
+      <p className="tp-at-info" style={{ margin: '0 4px 8px' }}>很多 Bot 用 mcp.json 這種常見格式設定，實際欄位以你的 Bot 說明為準。</p>
+      <CodeLine text={museBotMcpJson(created.token)} testId="access-token-mcp-json" copyKey="config" copyLabel="複製範例" copy={copy} label={label} block />
       <p className="tp-at-info">存取權杖只能用在公開 MCP，不能拿來呼叫 Tripline 其他 API。</p>
       {failed && <p className="tp-at-error" role="alert">複製失敗，請選取上方文字手動複製。離開這一頁就不會再顯示。</p>}
 
@@ -222,7 +183,7 @@ function DoneStep({ created, tool, source }: {
               <p role="status" data-testid="connect-bot-revoke-old-done">結尾 …{source.tokenHint} 的那組已經失效。</p>
             ) : (
               <>
-                <p>舊的那組（結尾 …{source.tokenHint}）照原本的 {formatExpiryDate(new Date(source.expiresAt))} 到期。新的貼進工具、確認能用之後，就可以撤銷舊的。</p>
+                <p>舊的那組（結尾 …{source.tokenHint}）照原本的 {formatExpiryDate(new Date(source.expiresAt))} 到期。新的貼進 Bot 的設定、確認能用之後，就可以撤銷舊的。</p>
                 <div className="tp-bc-actions">
                   <button type="button" className="tp-btn tp-btn-destructive" onClick={() => { setError(null); setConfirming(true); }} data-testid="connect-bot-revoke-old-button">撤銷舊的</button>
                 </div>
@@ -235,7 +196,7 @@ function DoneStep({ created, tool, source }: {
         <ConfirmModal
           open={confirming}
           title={`撤銷「${source.name}」？`}
-          message={`「${source.name}」（結尾 …${source.tokenHint}）會立即失去存取權，已經貼在工具裡的設定會失效，無法復原。`}
+          message={`「${source.name}」（結尾 …${source.tokenHint}）會立即失去存取權，已經貼在 Bot 裡的設定會失效，無法復原。`}
           warning={error ?? undefined}
           confirmLabel="撤銷"
           cancelLabel="取消"
@@ -254,10 +215,10 @@ function ConnectFlow({ source, notFound }: { source: AccessToken | undefined; no
   const location = useLocation();
   const { trips } = useMyTrips(user?.id);
   const recreate = source !== undefined;
-  const initialStep: ConnectStep = recreate ? 'audience' : 'tool';
+  const initialStep: ConnectStep = recreate ? 'audience' : 'mode';
   const step = stepOf(location.state) ?? initialStep;
 
-  const [tool, setTool] = useState<BotTool | null>(null);
+  const [mode, setMode] = useState<ConnectMode | null>(null);
   const [audience, setAudience] = useState<BotAudience | null>(null);
   const [scopes, setScopes] = useState<AccessScope[]>(() => (source ? [...source.scopes] : []));
   const [tripRange, setTripRange] = useState<TripRange>(() => (source
@@ -273,14 +234,14 @@ function ConnectFlow({ source, notFound }: { source: AccessToken | undefined; no
   const createdAtKey = useRef<string | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
-  const tokenFlow = recreate || (tool !== null && usesAccessToken(tool));
+  const tokenFlow = recreate || mode === 'token';
   const tripsValid = tripRange.kind === 'all' || tripRange.tripIds.length > 0;
   const trimmedName = name.trim();
   const dirty = !created && (recreate || audience !== null || trimmedName !== '');
 
   const reachable: Record<ConnectStep, boolean> = {
-    tool: !recreate,
-    oauth: tool === 'claude',
+    mode: !recreate,
+    oauth: mode === 'oauth',
     audience: tokenFlow,
     scopes: tokenFlow && audience !== null,
     trips: tokenFlow && audience !== null && scopes.length > 0,
@@ -365,13 +326,13 @@ function ConnectFlow({ source, notFound }: { source: AccessToken | undefined; no
   }
 
   const next: Partial<Record<ConnectStep, () => void>> = {
-    tool: () => { if (tool) goStep(usesAccessToken(tool) ? 'audience' : 'oauth'); },
+    mode: () => { if (mode) goStep(mode === 'token' ? 'audience' : 'oauth'); },
     audience: () => goStep('scopes'),
     scopes: () => goStep('trips'),
     trips: () => goStep('details'),
   };
   const nextEnabled: Partial<Record<ConnectStep, boolean>> = {
-    tool: tool !== null,
+    mode: mode !== null,
     audience: reachable.scopes,
     scopes: reachable.trips,
     trips: reachable.details,
@@ -387,8 +348,8 @@ function ConnectFlow({ source, notFound }: { source: AccessToken | undefined; no
   }
 
   const heading: Record<ConnectStep, string> = {
-    tool: '要接上哪個工具？',
-    oauth: '用 OAuth 接上 Claude',
+    mode: '選擇連線方式',
+    oauth: '用登入授權接上 Bot',
     audience: '誰會使用這個 Bot？',
     scopes: '要讓它做哪些事？',
     trips: '要開放哪些行程？',
@@ -408,26 +369,29 @@ function ConnectFlow({ source, notFound }: { source: AccessToken | undefined; no
       />
       {error && <FormErrorBanner message={error} testId="connect-bot-error" />}
       <form className="tp-at-inner is-form tp-bc-step" onSubmit={(e: FormEvent) => { e.preventDefault(); if (step === 'details') void submit(); else if (nextEnabled[step]) next[step]?.(); }} noValidate>
-        {notFound && step === 'tool' && <ErrorBanner message="找不到要重新建立的存取權杖，可能已經撤銷或到期。可以接上一個新的 Bot。" testId="connect-bot-source-missing" />}
+        {notFound && step === 'mode' && <ErrorBanner message="找不到要重新建立的存取權杖，可能已經撤銷或到期。可以接上一個新的 Bot。" testId="connect-bot-source-missing" />}
         <Progress step={step} />
         <h2 className="tp-bc-h" ref={headingRef} tabIndex={-1} id="connect-bot-step-h">{heading[step]}</h2>
 
-        {step === 'tool' && (
-          <div className="tp-at-section" role="radiogroup" aria-labelledby="connect-bot-step-h">
-            {TOOL_OPTIONS.map((o) => (
-              <CheckRow key={o.key} type="radio" name="connect-bot-tool" checked={tool === o.key} onChange={() => setTool(o.key)} title={o.title} desc={o.desc} inputTestId={`connect-bot-tool-${o.key}`} />
-            ))}
-          </div>
+        {step === 'mode' && (
+          <>
+            <p className="tp-at-lead">Bot 有兩種連線方式，看你的 Bot 支援哪一種。</p>
+            <div className="tp-at-section" role="radiogroup" aria-labelledby="connect-bot-step-h">
+              {MODE_OPTIONS.map((o) => (
+                <CheckRow key={o.key} type="radio" name="connect-bot-mode" checked={mode === o.key} onChange={() => setMode(o.key)} title={o.title} desc={o.desc} inputTestId={`connect-bot-mode-${o.key}`} />
+              ))}
+            </div>
+          </>
         )}
 
         {step === 'oauth' && <OauthStep />}
 
         {step === 'audience' && (
           <>
-            <p className="tp-at-lead">會建立一組存取權杖，貼進工具的設定後，它就能以你的身分存取行程。依你的選擇先帶好建議的設定，接下來幾步都可以改。</p>
+            <p className="tp-at-lead">會建立一組存取權杖，貼進 Bot 的設定後，它就能以你的身分存取行程。依你的選擇先帶好建議的設定，接下來幾步都可以改。</p>
             {recreate && (
               <p className="tp-at-from" role="note" data-testid="access-token-recreate-note">
-                已帶入「{source.name}」的設定，可以先調整再建立。建立後會拿到一組新的存取權杖，要貼回工具裡取代舊的；舊的那組照原本的 {formatExpiryDate(new Date(source.expiresAt))} 到期，建立後可以選擇撤銷。
+                已帶入「{source.name}」的設定，可以先調整再建立。建立後會拿到一組新的存取權杖，要貼回 Bot 的設定取代舊的；舊的那組照原本的 {formatExpiryDate(new Date(source.expiresAt))} 到期，建立後可以選擇撤銷。
               </p>
             )}
             <div className="tp-at-section" role="radiogroup" aria-labelledby="connect-bot-step-h">
@@ -463,7 +427,7 @@ function ConnectFlow({ source, notFound }: { source: AccessToken | undefined; no
           </>
         )}
 
-        {step === 'done' && created && <DoneStep created={created} tool={recreate ? null : tool} source={source} />}
+        {step === 'done' && created && <DoneStep created={created} source={source} />}
       </form>
     </div>
   );

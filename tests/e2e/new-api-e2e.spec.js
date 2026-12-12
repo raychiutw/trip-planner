@@ -286,12 +286,12 @@ test.describe('我的 Bot（#1798）與接上新的 Bot（#1799）', () => {
     await expect(page.getByTestId('my-bot-token-at-1')).toBeVisible();
   };
 
-  test('接上新的 Bot（#1799）：只有我自己帶查看＋修改、全部行程；明文與 MuseBot 設定只在完成步驟顯示一次，離開後再進來拿不回來', async ({ page, request }) => {
+  test('接上新的 Bot（#1799）：只有我自己帶查看＋修改、全部行程；明文與設定片段只在完成步驟顯示一次，離開後再進來拿不回來', async ({ page, request }) => {
     await loginWithPassword(page);
     await expect(page).toHaveURL(/\/trips/);
     const bodies = tokenBodies(page);
     await page.goto('/bot/connect');
-    await page.getByTestId('connect-bot-tool-musebot').check();
+    await page.getByTestId('connect-bot-mode-token').check();
     await page.getByTestId('connect-bot-next').click();
     await page.getByTestId('connect-bot-audience-self').check();
     await page.getByTestId('connect-bot-next').click();
@@ -309,6 +309,8 @@ test.describe('我的 Bot（#1798）與接上新的 Bot（#1799）', () => {
     await expect(page).toHaveURL(/\/bot\/connect$/);
     const plaintext = (await done.getByTestId('access-token-plaintext').textContent()) ?? '';
     expect(plaintext).toMatch(/^tripline_pat_/);
+    await expect(done.getByTestId('access-token-config-header')).toHaveText(`Authorization: Bearer ${plaintext}`);
+    await expect(done.getByTestId('access-token-mcp-json-example')).toContainText('範例');
     expect(JSON.parse((await done.getByTestId('access-token-mcp-json').textContent()) ?? '')).toEqual({
       mcpServers: { tripline: { url: PROD_MCP, headers: { Authorization: `Bearer ${plaintext}` } } },
     });
@@ -326,7 +328,7 @@ test.describe('我的 Bot（#1798）與接上新的 Bot（#1799）', () => {
     await expect(page).toHaveURL(/\/bot$/);
     expect(await page.content()).not.toContain(plaintext);
     await page.goto('/bot/connect');
-    await expect(page.getByTestId('connect-bot-tool-musebot')).toBeVisible();
+    await expect(page.getByTestId('connect-bot-mode-token')).toBeVisible();
     expect(await page.content()).not.toContain(plaintext);
     expect((await apiState(request)).issuedTokens).toBe(1);
   });
@@ -335,7 +337,7 @@ test.describe('我的 Bot（#1798）與接上新的 Bot（#1799）', () => {
     await loginWithPassword(page);
     await expect(page).toHaveURL(/\/trips/);
     await page.goto('/bot/connect');
-    await page.getByTestId('connect-bot-tool-musebot').check();
+    await page.getByTestId('connect-bot-mode-token').check();
     await page.getByTestId('connect-bot-next').click();
     await page.getByTestId('connect-bot-audience-group').check();
     await page.getByTestId('connect-bot-next').click();
@@ -345,7 +347,7 @@ test.describe('我的 Bot（#1798）與接上新的 Bot（#1799）', () => {
     await expect(page.getByTestId('connect-bot-progress')).toContainText('第 1 步，共 5 步');
     await expect(page.getByTestId('connect-bot-audience-group')).toBeChecked();
     await page.goBack();
-    await expect(page.getByTestId('connect-bot-tool-musebot')).toBeChecked();
+    await expect(page.getByTestId('connect-bot-mode-token')).toBeChecked();
     await page.getByRole('button', { name: '返回' }).click();
     await expect(page.getByText('放棄這次設定？')).toBeVisible();
     await page.getByTestId('confirm-modal-cancel').click();
@@ -353,7 +355,7 @@ test.describe('我的 Bot（#1798）與接上新的 Bot（#1799）', () => {
     await page.getByTestId('connect-bot-next').click();
     page.once('dialog', (d) => d.accept());
     await page.reload();
-    await expect(page.getByTestId('connect-bot-tool-musebot')).not.toBeChecked();
+    await expect(page.getByTestId('connect-bot-mode-token')).not.toBeChecked();
     await expect(page.getByTestId('connect-bot-progress')).toHaveCount(0);
   });
 
@@ -411,7 +413,7 @@ test.describe('我的 Bot（#1798）與接上新的 Bot（#1799）', () => {
     expect(Math.round((fresh.expiresAt - fresh.createdAt) / 86400000)).toBe(30);
 
     await page.getByTestId('connect-bot-revoke-old-button').click();
-    await expect(page.getByText('會立即失去存取權，已經貼在工具裡的設定會失效，無法復原')).toBeVisible();
+    await expect(page.getByText('會立即失去存取權，已經貼在 Bot 裡的設定會失效，無法復原')).toBeVisible();
     await page.getByTestId('confirm-modal-confirm').click();
     await expect(page.getByTestId('connect-bot-revoke-old-done')).toBeVisible();
     tokens = (await apiState(request)).accessTokens['u-demo'];

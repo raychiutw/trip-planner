@@ -42,10 +42,10 @@ const stubMyBotsEmpty = async (page) => {
 const BOT_CONNECT = { path: '/bot/connect', stub: stubAccessTokens };
 const BOT_RECREATE = { path: '/bot/connect?from=at-2', stub: stubAccessTokens };
 const connectNext = (page) => page.getByTestId('connect-bot-next').click();
-const connectThrough = (until, { tool = 'musebot', audience = 'group' } = {}) => async (page) => {
-  if (until === 'tool') return page.getByTestId(`connect-bot-tool-${tool}`).check();
-  if (tool) {
-    await page.getByTestId(`connect-bot-tool-${tool}`).check();
+const connectThrough = (until, { mode = 'token', audience = 'group' } = {}) => async (page) => {
+  if (until === 'mode') return page.getByTestId(`connect-bot-mode-${mode}`).check();
+  if (mode) {
+    await page.getByTestId(`connect-bot-mode-${mode}`).check();
     await connectNext(page);
   }
   if (until === 'oauth') return;
@@ -59,7 +59,7 @@ const connectThrough = (until, { tool = 'musebot', audience = 'group' } = {}) =>
   if (until === 'trips') return;
   await connectNext(page);
   if (until === 'details') return page.getByTestId('access-token-name').fill('家族群組 MuseBot');
-  if (tool) await page.getByTestId('access-token-name').fill('家族群組 MuseBot');
+  if (mode) await page.getByTestId('access-token-name').fill('家族群組 MuseBot');
   await page.getByTestId('connect-bot-create').click();
   await page.getByTestId('connect-bot-done').waitFor();
   if (until === 'revoke-old') await page.getByTestId('connect-bot-revoke-old-button').click();
@@ -291,8 +291,8 @@ const SCENES = [
   { name: 'account-appearance', path: '/account/appearance' },
   { name: 'account-notifications', path: '/account/notifications' },
   { name: 'account-sessions', path: '/account/sessions' },
-  { name: 'bot-connect-tool', ...BOT_CONNECT, act: connectThrough('tool'), proof: 'connect-bot-tool-musebot' },
-  { name: 'bot-connect-oauth', ...BOT_CONNECT, act: connectThrough('oauth', { tool: 'claude' }), proof: 'connect-bot-mcp-url', proofText: '在工具那邊登入並授權後' },
+  { name: 'bot-connect-mode', ...BOT_CONNECT, act: connectThrough('mode'), proof: 'connect-bot-mode-token', proofText: '選擇連線方式' },
+  { name: 'bot-connect-oauth', ...BOT_CONNECT, act: connectThrough('oauth', { mode: 'oauth' }), proof: 'connect-bot-mcp-url', proofText: '接上步驟' },
   { name: 'bot-connect-audience', ...BOT_CONNECT, act: connectThrough('audience'), proof: 'access-token-group-warning' },
   { name: 'bot-connect-scopes', ...BOT_CONNECT, act: connectThrough('scopes'), proof: 'connect-bot-progress', proofText: '第 2 步，共 5 步' },
   { name: 'bot-connect-scopes-write', ...BOT_CONNECT, act: connectThrough('scopes-write'), proofText: '你勾了會改動資料的存取範圍（「修改行程」）' },
@@ -300,7 +300,7 @@ const SCENES = [
   { name: 'bot-connect-details', ...BOT_CONNECT, act: connectThrough('details'), proof: 'access-token-expiry-info' },
   { name: 'bot-connect-done', ...BOT_CONNECT, act: connectThrough('done'), proof: 'access-token-plaintext' },
   { name: 'bot-connect-recreate', ...BOT_RECREATE, proof: 'access-token-recreate-note' },
-  { name: 'bot-connect-recreate-done', ...BOT_RECREATE, act: connectThrough('done', { tool: null, audience: 'self' }), proof: 'connect-bot-revoke-old' },
+  { name: 'bot-connect-recreate-done', ...BOT_RECREATE, act: connectThrough('done', { mode: null, audience: 'self' }), proof: 'connect-bot-revoke-old' },
   { name: 'developer-apps', path: '/developer/apps' },
   { name: 'developer-apps-new', path: '/developer/apps/new' },
   // ── 認證與帳號類補強（#1565）：變更密碼的各狀態、OAuth 授權與同意 ──
@@ -355,7 +355,7 @@ const SCENES = [
   { name: 'popup-share-link-modal', path: `/trip/${TRIP}/print`, stub: stubShares, act: (page) => page.getByTestId('trip-print-share').click(), scope: '[data-testid="share-modal"]', proof: 'share-link-row' },
   { name: 'popup-bot-revoke-confirm', path: '/bot/token/at-1', stub: stubAccessTokens, act: (page) => page.getByTestId('my-bot-revoke').click(), scope: '[data-testid="confirm-modal"]', proof: 'confirm-modal-confirm', proofText: '貼在 Bot 設定裡的這組存取權杖會失效' },
   { name: 'popup-bot-connect-leave', ...BOT_CONNECT, act: leaveConnect, scope: '[data-testid="confirm-modal"]', proofText: '放棄這次設定？' },
-  { name: 'popup-bot-connect-revoke-old', ...BOT_RECREATE, act: connectThrough('revoke-old', { tool: null, audience: 'self' }), scope: '[data-testid="confirm-modal"]', proofText: '會立即失去存取權，已經貼在工具裡的設定會失效，無法復原' },
+  { name: 'popup-bot-connect-revoke-old', ...BOT_RECREATE, act: connectThrough('revoke-old', { mode: null, audience: 'self' }), scope: '[data-testid="confirm-modal"]', proofText: '會立即失去存取權，已經貼在 Bot 裡的設定會失效，無法復原' },
   { name: 'popup-confirm-modal', path: '/account/sessions', act: (page) => page.getByTestId('sessions-revoke-all').click(), scope: '[data-testid="confirm-modal"]', proof: 'confirm-modal-confirm' },
   { name: 'popup-conflict-modal', path: '/favorites/8001/add-to-trip', stub: stubFavoriteConflict, act: submitFavoriteToTrip, scope: '[data-testid="conflict-modal"]', proof: 'conflict-modal-summary', intended: '409 /api/poi-favorites' },
   { name: 'popup-input-modal', path: '/explore', act: openRegionInput, scope: '[data-testid="input-modal"]', proof: 'input-modal-field' },

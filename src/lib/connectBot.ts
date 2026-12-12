@@ -3,13 +3,13 @@ import type { AccessScope } from './accessScopes';
 
 type TripRange = components['schemas']['Account_TripRange'];
 
-export type BotTool = 'musebot' | 'claude' | 'header';
+export type ConnectMode = 'oauth' | 'token';
 
 export type BotAudience = 'group' | 'self';
 
 export const TOKEN_STEPS = ['audience', 'scopes', 'trips', 'details', 'done'] as const;
 export type TokenStep = (typeof TOKEN_STEPS)[number];
-export type ConnectStep = 'tool' | 'oauth' | TokenStep;
+export type ConnectStep = 'mode' | 'oauth' | TokenStep;
 
 export const TOKEN_STEP_LABEL: Record<TokenStep, string> = {
   audience: '誰會使用',
@@ -18,10 +18,6 @@ export const TOKEN_STEP_LABEL: Record<TokenStep, string> = {
   details: '名稱與到期日',
   done: '完成',
 };
-
-export function usesAccessToken(tool: BotTool): boolean {
-  return tool !== 'claude';
-}
 
 export function audienceDefaults(audience: BotAudience): { scopes: AccessScope[]; tripRange: TripRange } {
   return audience === 'group'
