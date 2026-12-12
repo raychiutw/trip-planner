@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
   await setupApiMocks(page);
 });
 
-test.describe('接上新的 Bot（#1799）', () => {
+test.describe('接上新的 Bot', () => {
   test('登入授權：網址可一鍵複製、通用步驟，完成回 Bot 分頁且不建立權杖', async ({ page, context, browserName }) => {
     const posts = [];
     page.on('request', (r) => { if (r.method() === 'POST' && r.url().includes('/access-tokens')) posts.push(r.url()); });
@@ -21,8 +21,8 @@ test.describe('接上新的 Bot（#1799）', () => {
     await expect(page.getByTestId('connect-bot-oauth').getByRole('listitem')).toHaveCount(4);
     await expect(page.getByTestId('connect-bot-oauth')).toContainText('出現在「我的 Bot」');
     if (browserName === 'chromium') {
-      await page.getByTestId('connect-bot-copy-mcp-url').click();
-      await expect(page.getByTestId('connect-bot-copy-mcp-url')).toHaveText('已複製');
+      await page.getByTestId('connect-bot-mcp-url-copy').click();
+      await expect(page.getByTestId('connect-bot-mcp-url-copy')).toHaveText('已複製');
       expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(PROD_MCP);
     }
     await page.getByTestId('connect-bot-finish').click();

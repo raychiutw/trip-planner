@@ -1,5 +1,5 @@
 /**
- * Bot 頁（#1791、#1798）：登入時最上方是「我的 Bot」清單與「接上新的 Bot」，接入說明在清單下方預設收合；
+ * Bot 頁：登入時最上方是「我的 Bot」清單與「接上新的 Bot」，接入說明在清單下方預設收合；
  * 未登入維持說明卡、登入鈕與接入說明。
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -97,6 +97,16 @@ describe('Bot 頁（登入）', () => {
     expect(mine.textContent).toContain('即將到期');
     expect(mine.textContent).toContain('最後使用：從未使用');
     expect(screen.getByRole('link', { name: /家族群組 MuseBot/ }).textContent).not.toContain('即將到期');
+  });
+
+  it('預先註冊的登入授權沒有行程範圍時，清單列顯示全部行程', async () => {
+    auth.user = USER;
+    const CALENDAR = { ...CLAUDE, client_id: 'calendar-exporter', app_name: 'Calendar Exporter', kind: 'oauth', scopes: ['openid', 'trips:read'], trip_range: undefined };
+    stubApi({ tokens: [], apps: [CALENDAR] });
+    renderBot();
+    const row = await screen.findByRole('link', { name: /Calendar Exporter/ });
+    expect(row.textContent).toContain('可查看');
+    expect(row.textContent).toContain('全部行程');
   });
 
   it('「接上新的 Bot」導到逐步新增流程；清單列上沒有撤銷鈕', async () => {

@@ -1,11 +1,10 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useMyBots } from '../hooks/useMyBots';
 import { useMyTrips, type MyTrip } from '../hooks/useMyTrips';
-import { daysUntil, formatExpiryDate, formatLastUsed } from '../lib/accessTokens';
 import { isWriteScope, scopeDescription, scopeLabel } from '../lib/accessScopes';
-import { MY_BOT_KIND_LABEL, formatGrantedAt, isExpiringSoon, revokeConfirmMessage, type MyBot } from '../lib/myBots';
+import { MY_BOT_KIND_LABEL, expiringInDays, myBotDetailFacts, revokeConfirmMessage, type MyBot } from '../lib/myBots';
 import { routes } from '../lib/routes';
 import AppShell from '../components/shell/AppShell';
 import DesktopSidebarConnected from '../components/shell/DesktopSidebarConnected';
@@ -22,16 +21,15 @@ function tripLabel(id: string, trips: MyTrip[] | undefined): string {
 }
 
 function Detail({ bot, trips, onRevoke }: { bot: MyBot; trips: MyTrip[] | undefined; onRevoke: () => void }) {
-  const soon = isExpiringSoon(bot);
-  const granted = bot.kind === 'oauth' ? formatGrantedAt(bot.app.granted_at) : null;
+  const daysLeft = expiringInDays(bot);
   return (
     <>
-      {soon && bot.kind === 'token' && (
+      {daysLeft !== null && (
         <div className="tp-at-warn tp-mybot-warn" role="note" data-testid="my-bot-expiring">
           <span className="tp-at-warn-icon" aria-hidden="true">!</span>
           <div>
             <b>即將到期</b>
-            還有 {Math.max(0, daysUntil(bot.token.expiresAt))} 天就到期，到期後 Bot 就不能再存取你的行程。可以按「重新建立」用同樣的設定建立新的一組，再換進 Bot 的設定。
+            還有 {Math.max(0, daysLeft)} 天就到期，到期後 Bot 就不能再存取你的行程。可以按「重新建立」用同樣的設定建立新的一組，再換進 Bot 的設定。
           </div>
         </div>
       )}
@@ -40,29 +38,14 @@ function Detail({ bot, trips, onRevoke }: { bot: MyBot; trips: MyTrip[] | undefi
           <dt>類型</dt>
           <dd className="tp-at-name">
             <span className="tp-at-pill">{MY_BOT_KIND_LABEL[bot.kind]}</span>
-            {soon && <span className="tp-at-badge-soon">即將到期</span>}
+            {daysLeft !== null && <span className="tp-at-badge-soon">即將到期</span>}
           </dd>
-          {bot.kind === 'token' ? (
-            <>
-              <dt>到期日</dt>
-              <dd>{formatExpiryDate(new Date(bot.token.expiresAt))}</dd>
-              <dt>最後使用</dt>
-              <dd>{formatLastUsed(bot.token.lastUsedAt)}</dd>
-              <dt>權杖結尾</dt>
-              <dd>…{bot.token.tokenHint}</dd>
-            </>
-          ) : (
-            <>
-              {bot.app.app_description && (
-                <>
-                  <dt>說明</dt>
-                  <dd>{bot.app.app_description}</dd>
-                </>
-              )}
-              <dt>授權於</dt>
-              <dd>{granted ?? '未知'}</dd>
-            </>
-          )}
+          {myBotDetailFacts(bot).map((f) => (
+            <Fragment key={f.label}>
+              <dt>{f.label}</dt>
+              <dd>{f.value}</dd>
+            </Fragment>
+          ))}
         </dl>
       </section>
 
@@ -79,16 +62,14 @@ function Detail({ bot, trips, onRevoke }: { bot: MyBot; trips: MyTrip[] | undefi
         </ul>
       </section>
 
-      {bot.tripRange && (
-        <section className="tp-at-section" aria-labelledby="my-bot-trips-h">
-          <div className="tp-at-section-h"><h2 id="my-bot-trips-h">行程範圍</h2></div>
-          <ul className="tp-mybot-list" data-testid="my-bot-trips">
-            {bot.tripRange.kind === 'all'
-              ? <li><span>全部行程</span><span className="tp-mybot-desc">包含之後新建或加入的行程</span></li>
-              : bot.tripRange.tripIds.map((id) => <li key={id}>{tripLabel(id, trips)}</li>)}
-          </ul>
-        </section>
-      )}
+      <section className="tp-at-section" aria-labelledby="my-bot-trips-h">
+        <div className="tp-at-section-h"><h2 id="my-bot-trips-h">行程範圍</h2></div>
+        <ul className="tp-mybot-list" data-testid="my-bot-trips">
+          {bot.tripRange.kind === 'all'
+            ? <li><span>全部行程</span><span className="tp-mybot-desc">包含之後新建或加入的行程</span></li>
+            : bot.tripRange.tripIds.map((id) => <li key={id}>{tripLabel(id, trips)}</li>)}
+        </ul>
+      </section>
 
       <div className="tp-mybot-actions">
         {bot.kind === 'token' && <Link className="tp-btn" to={routes.botConnect(bot.id)} data-testid="my-bot-recreate">重新建立</Link>}

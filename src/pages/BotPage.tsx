@@ -3,11 +3,10 @@ import { Link } from 'react-router-dom';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useMyBots } from '../hooks/useMyBots';
 import { routes } from '../lib/routes';
-import { formatExpiryDate, formatLastUsed } from '../lib/accessTokens';
 import {
   MY_BOT_KIND_LABEL,
-  formatGrantedAt,
-  isExpiringSoon,
+  expiringInDays,
+  myBotListMeta,
   myBotPath,
   permissionSummary,
   tripRangeSummary,
@@ -34,28 +33,20 @@ const SCOPED_STYLES = `
 
 function BotRow({ bot }: { bot: MyBot }) {
   const permissions = permissionSummary(bot.scopes);
-  const granted = bot.kind === 'oauth' ? formatGrantedAt(bot.app.granted_at) : null;
   return (
     <Link className="tp-at-row tp-mybot-row" to={myBotPath(bot)} data-testid={`my-bot-${bot.kind}-${bot.id}`}>
       <div className="tp-at-main">
         <div className="tp-at-name">
           {bot.name}
           <span className="tp-at-pill">{MY_BOT_KIND_LABEL[bot.kind]}</span>
-          {isExpiringSoon(bot) && <span className="tp-at-badge-soon">即將到期</span>}
+          {expiringInDays(bot) !== null && <span className="tp-at-badge-soon">即將到期</span>}
         </div>
         <div className="tp-at-meta tp-mybot-summary">
           <span>{permissions.length > 0 ? permissions.join('、') : '不能存取行程'}</span>
-          {bot.tripRange && <span>{tripRangeSummary(bot.tripRange)}</span>}
+          <span>{tripRangeSummary(bot.tripRange)}</span>
         </div>
         <div className="tp-at-meta">
-          {bot.kind === 'token' ? (
-            <>
-              <span>最後使用：{formatLastUsed(bot.token.lastUsedAt)}</span>
-              <span>{formatExpiryDate(new Date(bot.token.expiresAt))} 到期</span>
-            </>
-          ) : (
-            <span>{granted ? `授權於 ${granted}` : '授權時間未知'}</span>
-          )}
+          {myBotListMeta(bot).map((m) => <span key={m}>{m}</span>)}
         </div>
       </div>
       <span className="tp-mybot-chevron"><Icon name="chevron-right" /></span>

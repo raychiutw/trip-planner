@@ -3,6 +3,7 @@ import { useBlocker, useLocation, useNavigate, useSearchParams } from 'react-rou
 import type { components } from '../api/schema';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useMyTrips } from '../hooks/useMyTrips';
+import { fetchAccessTokens, revokeMyBot } from '../hooks/useMyBots';
 import { typedApi, unwrap } from '../lib/api/typed';
 import { ApiError } from '../lib/errors';
 import {
@@ -10,9 +11,9 @@ import {
   ACCESS_TOKEN_LIMIT,
   PUBLIC_MCP_URL,
   formatExpiryDate,
-  museBotMcpJson,
+  mcpJsonExample,
 } from '../lib/accessTokens';
-import { ACCESS_SCOPES, type AccessScope } from '../lib/accessScopes';
+import { ACCESS_SCOPES, type AccessScope, type TripRange } from '../lib/accessScopes';
 import {
   TOKEN_STEPS,
   TOKEN_STEP_LABEL,
@@ -21,6 +22,7 @@ import {
   type ConnectMode,
   type ConnectStep,
 } from '../lib/connectBot';
+import { toTokenBot, type TokenBot } from '../lib/myBots';
 import { routes } from '../lib/routes';
 import { ErrorCode } from '../types/api';
 import AppShell from '../components/shell/AppShell';
@@ -45,9 +47,7 @@ import {
   type ExpiryChoice,
 } from '../components/access-tokens/AccessTokenFields';
 
-type AccessToken = components['schemas']['Account_AccessToken'];
 type AccessTokenCreated = components['schemas']['Account_AccessTokenCreated'];
-type TripRange = components['schemas']['Account_TripRange'];
 
 const CONNECT_BOT_STYLES = `
 .tp-bc-progress { margin: 4px 4px 16px; font-size: var(--font-size-footnote); font-weight: 600; color: var(--color-muted); }
@@ -64,6 +64,10 @@ const CONNECT_BOT_STYLES = `
 .tp-bc-body li + li { margin-top: 4px; }
 .tp-bc-body code { overflow-wrap: anywhere; }
 .tp-bc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.tp-bc-step .tp-bc-oauth-steps { margin-top: 16px; }
+.tp-bc-code-gap { margin-top: 8px; }
+.tp-at-info.tp-bc-example-note { margin: 0 4px 8px; }
+.tp-bc-step .tp-bc-revoke-old { margin-top: 20px; }
 `;
 
 const MODE_OPTIONS: { key: ConnectMode; title: string; desc: string }[] = [
@@ -93,29 +97,25 @@ function Progress({ step }: { step: ConnectStep }) {
   );
 }
 
-function CodeLine({ text, testId, copyKey, copyLabel, copy, label, block = false }: {
-  text: string; testId: string; copyKey: string; copyLabel: string;
-  copy: (key: string, text: string) => Promise<void>; label: (key: string, idle: string) => string; block?: boolean;
+function CodeLine({ text, testId, copier, copyLabel = '複製', block = false }: {
+  text: string; testId: string; copier: ReturnType<typeof useCopy>; copyLabel?: string; block?: boolean;
 }) {
   return (
     <div className={`tp-at-code${block ? ' is-block' : ''}`}>
       {block ? <pre data-testid={testId}>{text}</pre> : <code data-testid={testId}>{text}</code>}
-      <button type="button" className="tp-btn" onClick={() => void copy(copyKey, text)} data-testid={`${testId}-copy`}>{label(copyKey, copyLabel)}</button>
+      <button type="button" className="tp-btn" onClick={() => void copier.copy(testId, text)} data-testid={`${testId}-copy`}>{copier.label(testId, copyLabel)}</button>
     </div>
   );
 }
 
 function OauthStep() {
-  const { copy, label, failed } = useCopy();
+  const copier = useCopy();
   return (
     <div data-testid="connect-bot-oauth">
       <p className="tp-at-lead">登入授權不需要建立存取權杖。在 Bot 的設定填這個 MCP 網址：</p>
-      <div className="tp-at-code">
-        <code data-testid="connect-bot-mcp-url">{PUBLIC_MCP_URL}</code>
-        <button type="button" className="tp-btn" onClick={() => void copy('url', PUBLIC_MCP_URL)} data-testid="connect-bot-copy-mcp-url">{label('url', '複製')}</button>
-      </div>
-      {failed && <p className="tp-at-error" role="alert">複製失敗，請選取上方文字手動複製。</p>}
-      <section className="tp-at-section" aria-labelledby="connect-bot-oauth-steps-h" style={{ marginTop: 16 }}>
+      <CodeLine text={PUBLIC_MCP_URL} testId="connect-bot-mcp-url" copier={copier} />
+      {copier.failed && <p className="tp-at-error" role="alert">複製失敗，請選取上方文字手動複製。</p>}
+      <section className="tp-at-section tp-bc-oauth-steps" aria-labelledby="connect-bot-oauth-steps-h">
         <div className="tp-at-section-h"><h2 id="connect-bot-oauth-steps-h">接上步驟</h2></div>
         <div className="tp-bc-body">
           <ol>
@@ -132,21 +132,20 @@ function OauthStep() {
 
 function DoneStep({ created, source }: {
   created: AccessTokenCreated;
-  source: AccessToken | undefined;
+  source: TokenBot | undefined;
 }) {
-  const { copy, label, failed } = useCopy();
+  const copier = useCopy();
   const [revoked, setRevoked] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const header = `Authorization: Bearer ${created.token}`;
 
-  async function revokeOld(id: string) {
+  async function revokeOld(bot: TokenBot) {
     setBusy(true);
     setError(null);
     try {
-      const result = unwrap(await typedApi.delete('/api/account/access-tokens/{id}', { path: { id } }));
-      if (result.ok !== true || result.revokedId !== id) throw new Error('Revoke not confirmed by server');
+      await revokeMyBot(bot);
       setRevoked(true);
       setConfirming(false);
     } catch {
@@ -163,20 +162,20 @@ function DoneStep({ created, source }: {
         <div><b>只會顯示這一次</b>離開這一頁就看不到了。遺失只能撤銷再建立一組新的。</div>
       </div>
       <span className="tp-at-label">存取權杖</span>
-      <CodeLine text={created.token} testId="access-token-plaintext" copyKey="token" copyLabel="複製" copy={copy} label={label} />
+      <CodeLine text={created.token} testId="access-token-plaintext" copier={copier} />
       <span className="tp-at-label">在 Bot 的設定填這兩項</span>
-      <CodeLine text={PUBLIC_MCP_URL} testId="access-token-config-url" copyKey="url" copyLabel="複製" copy={copy} label={label} />
-      <div style={{ marginTop: 8 }}>
-        <CodeLine text={header} testId="access-token-config-header" copyKey="header" copyLabel="複製" copy={copy} label={label} />
+      <CodeLine text={PUBLIC_MCP_URL} testId="access-token-config-url" copier={copier} />
+      <div className="tp-bc-code-gap">
+        <CodeLine text={header} testId="access-token-config-header" copier={copier} />
       </div>
       <span className="tp-at-label" data-testid="access-token-mcp-json-example">設定檔寫法 <span className="tp-at-pill">範例</span></span>
-      <p className="tp-at-info" style={{ margin: '0 4px 8px' }}>很多 Bot 用 mcp.json 這種常見格式設定，實際欄位以你的 Bot 說明為準。</p>
-      <CodeLine text={museBotMcpJson(created.token)} testId="access-token-mcp-json" copyKey="config" copyLabel="複製範例" copy={copy} label={label} block />
+      <p className="tp-at-info tp-bc-example-note">很多 Bot 用 mcp.json 這種常見格式設定，實際欄位以你的 Bot 說明為準。</p>
+      <CodeLine text={mcpJsonExample(created.token)} testId="access-token-mcp-json" copier={copier} copyLabel="複製範例" block />
       <p className="tp-at-info">存取權杖只能用在公開 MCP，不能拿來呼叫 Tripline 其他 API。</p>
-      {failed && <p className="tp-at-error" role="alert">複製失敗，請選取上方文字手動複製。離開這一頁就不會再顯示。</p>}
+      {copier.failed && <p className="tp-at-error" role="alert">複製失敗，請選取上方文字手動複製。離開這一頁就不會再顯示。</p>}
 
       {source && (
-        <section className="tp-at-section" style={{ marginTop: 20 }} aria-labelledby="connect-bot-revoke-old-h" data-testid="connect-bot-revoke-old">
+        <section className="tp-at-section tp-bc-revoke-old" aria-labelledby="connect-bot-revoke-old-h" data-testid="connect-bot-revoke-old">
           <div className="tp-at-section-h"><h2 id="connect-bot-revoke-old-h">{revoked ? `已撤銷舊的「${source.name}」` : `要撤銷舊的「${source.name}」嗎？`}</h2></div>
           <div className="tp-bc-body">
             {revoked ? (
@@ -201,7 +200,7 @@ function DoneStep({ created, source }: {
           confirmLabel="撤銷"
           cancelLabel="取消"
           busy={busy}
-          onConfirm={() => void revokeOld(source.id)}
+          onConfirm={() => void revokeOld(source)}
           onCancel={() => { setError(null); setConfirming(false); }}
         />
       )}
@@ -209,7 +208,7 @@ function DoneStep({ created, source }: {
   );
 }
 
-function ConnectFlow({ source, notFound }: { source: AccessToken | undefined; notFound: boolean }) {
+function ConnectFlow({ source, notFound }: { source: TokenBot | undefined; notFound: boolean }) {
   const { user } = useRequireAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -312,7 +311,7 @@ function ConnectFlow({ source, notFound }: { source: AccessToken | undefined; no
     setError(null);
     try {
       const body = { name: trimmedName, scopes: ACCESS_SCOPES.filter((k) => scopes.includes(k)), tripRange, expiresInDays: expiryDays(expiry) };
-      const result = unwrap(await typedApi.post('/api/account/access-tokens', { body })) as AccessTokenCreated;
+      const result = unwrap(await typedApi.post('/api/account/access-tokens', { body }));
       createdAtKey.current = location.key;
       setCreated(result);
       setBusy(false);
@@ -463,7 +462,7 @@ export default function ConnectBotPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const from = params.get('from');
-  const [tokens, setTokens] = useState<AccessToken[] | null>(null);
+  const [tokens, setTokens] = useState<TokenBot[] | null>(null);
   const [loadError, setLoadError] = useState(false);
 
   const userId = user?.id;
@@ -472,8 +471,8 @@ export default function ConnectBotPage() {
     let alive = true;
     (async () => {
       try {
-        const json = unwrap(await typedApi.get('/api/account/access-tokens'));
-        if (alive) setTokens(json.accessTokens);
+        const list = await fetchAccessTokens();
+        if (alive) setTokens(list.map(toTokenBot));
       } catch {
         if (alive) setLoadError(true);
       }

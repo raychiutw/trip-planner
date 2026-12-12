@@ -1,7 +1,4 @@
-import type { components } from '../api/schema';
-import type { AccessScope } from './accessScopes';
-
-type TripRange = components['schemas']['Account_TripRange'];
+import type { AccessScope, TripRange } from './accessScopes';
 
 export type ConnectMode = 'oauth' | 'token';
 

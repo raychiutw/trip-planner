@@ -1,5 +1,5 @@
 /**
- * 接入說明（#1778）——Bot 分頁清單下方的收合區塊（#1798），沿用 tp-at-* 樣式。
+ * 接入說明——Bot 分頁清單下方的收合區塊，沿用 tp-at-* 樣式。
  *
  * 給使用者看的連線方式：登入授權（OAuth）與存取權杖，各舉例適合的 Bot，
  * 加上存取範圍的意思、有效期限與群組 bot 的風險。事實來源：ADR-0014 與 2026-12-11 研究報告；詞彙依 GLOSSARY「第三方存取」。
@@ -14,7 +14,7 @@ import {
   GROUP_WARNING,
   PUBLIC_MCP_URL,
   TOKEN_PLACEHOLDER,
-  museBotMcpJson,
+  mcpJsonExample,
 } from '../../lib/accessTokens';
 import { ACCESS_SCOPE_OPTIONS, INTERSECTION_NOTE } from '../../lib/accessScopes';
 
@@ -75,7 +75,7 @@ export function AccessTokensGuideSections() {
         </ol>
         <Code testId="access-token-guide-header">{`Authorization: Bearer ${TOKEN_PLACEHOLDER}`}</Code>
         <p>範例：常見的 <code>mcp.json</code> 格式（實際欄位以你的 Bot 說明為準）。</p>
-        <Code testId="access-token-guide-mcp-json" block>{museBotMcpJson(TOKEN_PLACEHOLDER)}</Code>
+        <Code testId="access-token-guide-mcp-json" block>{mcpJsonExample(TOKEN_PLACEHOLDER)}</Code>
         <p>權杖以明文存在 Bot 的設定裡，請只讓信任的人存取那台主機與設定檔。</p>
       </Section>
 

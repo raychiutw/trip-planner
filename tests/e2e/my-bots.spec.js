@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
   await setupApiMocks(page);
 });
 
-test.describe('我的 Bot（#1798）', () => {
+test.describe('我的 Bot', () => {
   test('Bot 分頁最上方是我的 Bot：權杖與 登入授權同一張、即將到期有標示，接入說明預設收合', async ({ page }) => {
     await page.goto('/bot');
     const list = page.getByTestId('my-bots');

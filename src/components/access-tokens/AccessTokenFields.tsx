@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import type { components } from '../../api/schema';
 import type { MyTrip } from '../../hooks/useMyTrips';
 import {
   ACCESS_TOKEN_DEFAULT_DAYS,
@@ -11,15 +10,13 @@ import {
   formatExpiryDate,
   formatLocalDate,
 } from '../../lib/accessTokens';
-import { ACCESS_SCOPES, ACCESS_SCOPE_OPTIONS, INTERSECTION_NOTE, TRIP_ROLE_LABEL, isWriteScope, scopeLabel, type AccessScope } from '../../lib/accessScopes';
+import { ACCESS_SCOPES, ACCESS_SCOPE_OPTIONS, INTERSECTION_NOTE, TRIP_ROLE_LABEL, isWriteScope, scopeLabel, type AccessScope, type TripRange } from '../../lib/accessScopes';
 import CheckRow from '../shared/CheckRow';
-
-type TripRange = components['schemas']['Account_TripRange'];
 
 export interface ExpiryChoice { days: number; customDate: string | null }
 
 /** 自訂日期 → 從今天起的天數（以本地日曆日計，限制在 1–90）。 */
-export function daysToDate(value: string, now = Date.now()): number {
+export function expiryDaysForDate(value: string, now = Date.now()): number {
   const [y, m, d] = value.split('-').map(Number);
   const today = new Date(now);
   const start = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
@@ -28,7 +25,7 @@ export function daysToDate(value: string, now = Date.now()): number {
 }
 
 export function expiryDays(e: ExpiryChoice): number {
-  return e.customDate ? daysToDate(e.customDate) : e.days;
+  return e.customDate ? expiryDaysForDate(e.customDate) : e.days;
 }
 
 export function writeScopesOf(scopes: readonly AccessScope[]): AccessScope[] {

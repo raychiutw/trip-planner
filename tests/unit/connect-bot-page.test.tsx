@@ -108,7 +108,7 @@ describe('接上新的 Bot：選擇連線方式', () => {
 
     const step = await screen.findByTestId('connect-bot-oauth');
     expect(within(step).getByTestId('connect-bot-mcp-url').textContent).toBe(PROD_MCP);
-    fireEvent.click(within(step).getByTestId('connect-bot-copy-mcp-url'));
+    fireEvent.click(within(step).getByTestId('connect-bot-mcp-url-copy'));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(PROD_MCP));
     expect(within(step).getByText('已複製')).toBeTruthy();
     const items = within(step).getAllByRole('listitem').map((li) => li.textContent);
@@ -208,7 +208,7 @@ describe('接上新的 Bot：存取權杖五步', () => {
 });
 
 describe('接上新的 Bot：重新建立', () => {
-  it('帶入原設定走同一流程（從「誰會使用」開始，選了也不覆蓋原設定）；建立後詢問撤銷舊權杖，確認文案照規格', async () => {
+  it('帶入原設定走同一流程（從「誰會使用」開始，選了也不覆蓋原設定）；建立後詢問撤銷舊權杖', async () => {
     const { calls } = fakeApi();
     const router = renderPage('/bot/connect?from=at_2');
     expect(await screen.findByText('重新建立存取權杖')).toBeTruthy();

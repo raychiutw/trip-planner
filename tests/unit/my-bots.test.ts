@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { toMyBots, permissionSummary, tripRangeSummary, isExpiringSoon, myBotPath, formatGrantedAt } from '../../src/lib/myBots';
+import { toMyBots, permissionSummary, tripRangeSummary, expiringInDays, myBotPath, formatGrantedAt, revokeConfirmMessage, myBotListMeta, myBotDetailFacts } from '../../src/lib/myBots';
 
 const NOW = new Date('2026-12-11T04:00:00Z').getTime();
 const DAY = 24 * 60 * 60 * 1000;
@@ -34,14 +34,25 @@ describe('toMyBots', () => {
   it('已停用的應用照 api 回的列出（停用過濾在 api 做）', () => {
     expect(toMyBots([], [app({ status: 'suspended' })], NOW)).toHaveLength(1);
   });
+
+  it('預先註冊的登入授權沒有行程範圍時算全部行程', () => {
+    const [bot] = toMyBots([], [app({ kind: 'oauth', trip_range: undefined })], NOW);
+    expect(bot!.tripRange).toEqual({ kind: 'all' });
+    expect(tripRangeSummary(bot!.tripRange)).toBe('全部行程');
+  });
+
+  it('登入授權的身分類範圍（openid、profile）不算存取範圍', () => {
+    const [bot] = toMyBots([], [app({ scopes: ['openid', 'profile', 'trips:read'] })], NOW);
+    expect(bot!.scopes).toEqual(['trips:read']);
+  });
 });
 
 describe('permissionSummary', () => {
   it('只列查看／修改／刪除／管理成員，依固定順序', () => {
     expect(permissionSummary(['trips:manage', 'favorites:read', 'trips:read', 'trips:write', 'trips:delete'])).toEqual(['可查看', '可修改', '可刪除', '可管理成員']);
   });
-  it('舊命名的 OAuth 範圍也算，身分類範圍不算', () => {
-    expect(permissionSummary(['openid', 'profile', 'trips.read', 'write:trips'])).toEqual(['可查看', '可修改']);
+  it('收藏類範圍不算行程權限', () => {
+    expect(permissionSummary(['favorites:read', 'favorites:write'])).toEqual([]);
   });
 });
 
@@ -52,14 +63,54 @@ describe('tripRangeSummary', () => {
   });
 });
 
-describe('isExpiringSoon', () => {
-  it('權杖到期前 7 天內算即將到期；登入授權永遠不算', () => {
+describe('expiringInDays', () => {
+  it('權杖到期前 7 天內回剩幾天；其餘與登入授權回 null', () => {
     const [soon] = toMyBots([token({ expiresAt: iso(NOW + 7 * DAY) })], [], NOW);
     const [later] = toMyBots([token({ expiresAt: iso(NOW + 8 * DAY) })], [], NOW);
     const [oauth] = toMyBots([], [app()], NOW);
-    expect(isExpiringSoon(soon!, NOW)).toBe(true);
-    expect(isExpiringSoon(later!, NOW)).toBe(false);
-    expect(isExpiringSoon(oauth!, NOW)).toBe(false);
+    expect(expiringInDays(soon!, NOW)).toBe(7);
+    expect(expiringInDays(later!, NOW)).toBeNull();
+    expect(expiringInDays(oauth!, NOW)).toBeNull();
+  });
+});
+
+describe('revokeConfirmMessage', () => {
+  it('兩種連線方式的文案都含名稱、立即失去存取權、無法復原', () => {
+    for (const kind of ['token', 'oauth'] as const) {
+      const msg = revokeConfirmMessage({ kind, name: '家族群組 MuseBot' });
+      expect(msg).toContain('「家族群組 MuseBot」');
+      expect(msg).toContain('立即失去存取權');
+      expect(msg).toContain('無法復原');
+    }
+  });
+});
+
+describe('myBotListMeta', () => {
+  it('權杖列最後使用與到期日；登入授權列授權時間', () => {
+    const [t] = toMyBots([token({ lastUsedAt: iso(NOW - 2 * 60 * 60 * 1000), expiresAt: '2027-01-08T04:00:00Z' })], [], NOW);
+    const [o] = toMyBots([], [app({ granted_at: Date.UTC(2026, 11, 2, 4) })], NOW);
+    expect(myBotListMeta(t!, NOW)).toEqual(['最後使用：2 小時前', '2027/01/08 到期']);
+    expect(myBotListMeta(o!, NOW)).toEqual(['授權於 2026年12月2日']);
+    const [broken] = toMyBots([], [app({ granted_at: Number.NaN })], NOW);
+    expect(myBotListMeta(broken!, NOW)).toEqual(['授權時間未知']);
+  });
+});
+
+describe('myBotDetailFacts', () => {
+  it('權杖：到期日、最後使用、權杖結尾；登入授權：說明（有才列）與授權於', () => {
+    const [t] = toMyBots([token({ expiresAt: '2027-01-08T04:00:00Z' })], [], NOW);
+    const [o] = toMyBots([], [app({ app_description: '匯出到行事曆', granted_at: Date.UTC(2026, 11, 2, 4) })], NOW);
+    const [bare] = toMyBots([], [app({ granted_at: Number.NaN })], NOW);
+    expect(myBotDetailFacts(t!, NOW)).toEqual([
+      { label: '到期日', value: '2027/01/08' },
+      { label: '最後使用', value: '從未使用' },
+      { label: '權杖結尾', value: '…aB3x' },
+    ]);
+    expect(myBotDetailFacts(o!, NOW)).toEqual([
+      { label: '說明', value: '匯出到行事曆' },
+      { label: '授權於', value: '2026年12月2日' },
+    ]);
+    expect(myBotDetailFacts(bare!, NOW)).toEqual([{ label: '授權於', value: '未知' }]);
   });
 });
 

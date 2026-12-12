@@ -654,7 +654,7 @@ const MOCK_CONNECTED_APPS = [
     app_description: 'Exports Tripline itineraries to local calendars',
     homepage_url: null,
     status: 'active',
-    scopes: ['read:trips', 'write:trips'],
+    scopes: ['trips:read', 'trips:write'],
     granted_at: Date.now() - 86400000,
     kind: 'oauth',
   },

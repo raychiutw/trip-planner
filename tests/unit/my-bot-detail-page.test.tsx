@@ -33,9 +33,9 @@ const TRIPS = [
 ];
 
 interface Call { method: string; path: string }
-function fakeApi(opts: { revokeStatus?: number; revokeBody?: unknown; tokens?: Array<Record<string, unknown>> } = {}) {
+function fakeApi(opts: { revokeStatus?: number; revokeBody?: unknown; tokens?: Array<Record<string, unknown>>; apps?: Array<Record<string, unknown>> } = {}) {
   let tokens: Array<Record<string, unknown>> = opts.tokens ?? [FAMILY, MINE];
-  let apps: Array<Record<string, unknown>> = [CLAUDE];
+  let apps: Array<Record<string, unknown>> = opts.apps ?? [CLAUDE];
   const calls: Call[] = [];
   const json = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }));
   vi.stubGlobal('fetch', vi.fn((url: unknown, init?: RequestInit) => {
@@ -109,7 +109,7 @@ describe('我的 Bot 詳情頁：存取權杖', () => {
     }
   });
 
-  it('撤銷先確認（規格決策 8 文案），確認後回清單且那一列消失', async () => {
+  it('撤銷先確認，確認後回清單且那一列消失', async () => {
     const { calls } = fakeApi();
     renderDetail('/bot/token/at_1');
     fireEvent.click(await screen.findByRole('button', { name: '撤銷' }));
@@ -172,6 +172,14 @@ describe('我的 Bot 詳情頁：登入授權', () => {
     await screen.findByRole('link', { name: /家族群組 MuseBot/ });
     expect(screen.queryByRole('link', { name: /Claude/ })).toBeNull();
     expect(calls.filter((c) => c.method === 'DELETE').map((c) => c.path)).toEqual([`/api/account/connected-apps/${encodeURIComponent(CLAUDE_ID)}`]);
+  });
+
+  it('預先註冊的應用沒有行程範圍時顯示全部行程', async () => {
+    fakeApi({ apps: [{ ...CLAUDE, client_id: 'calendar-exporter', app_name: 'Calendar Exporter', kind: 'oauth', app_description: '匯出到行事曆', trip_range: undefined }] });
+    renderDetail('/bot/oauth/calendar-exporter');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Calendar Exporter' })).toBeTruthy();
+    expect(screen.getByTestId('my-bot-trips').textContent).toContain('全部行程');
+    expect(screen.getByTestId('my-bot-detail').textContent).toContain('匯出到行事曆');
   });
 });
 

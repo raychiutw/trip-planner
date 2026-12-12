@@ -266,7 +266,7 @@ test.describe('變更密碼（fresh-auth：必須提供目前密碼）', () => {
   });
 });
 
-test.describe('我的 Bot（#1798）與接上新的 Bot（#1799）', () => {
+test.describe('我的 Bot 與接上新的 Bot', () => {
   const CLAUDE_ID = 'https://claude.ai/oauth/mcp-client-metadata';
   const PROD_MCP = 'https://trip-planner-api-production.lean-lean.workers.dev/mcp';
   const tokenBodies = (page) => {
@@ -286,7 +286,7 @@ test.describe('我的 Bot（#1798）與接上新的 Bot（#1799）', () => {
     await expect(page.getByTestId('my-bot-token-at-1')).toBeVisible();
   };
 
-  test('接上新的 Bot（#1799）：只有我自己帶查看＋修改、全部行程；明文與設定片段只在完成步驟顯示一次，離開後再進來拿不回來', async ({ page, request }) => {
+  test('接上新的 Bot：只有我自己帶查看＋修改、全部行程；明文與設定片段只在完成步驟顯示一次，離開後再進來拿不回來', async ({ page, request }) => {
     await loginWithPassword(page);
     await expect(page).toHaveURL(/\/trips/);
     const bodies = tokenBodies(page);
@@ -387,7 +387,7 @@ test.describe('我的 Bot（#1798）與接上新的 Bot（#1799）', () => {
     await expect(page.getByTestId('my-bot-recreate')).toHaveAttribute('href', '/bot/connect?from=at-2');
   });
 
-  test('重新建立（#1799）：帶入原設定走同一流程，到期重設 30 天；建好後詢問並可撤銷舊的', async ({ page, request }) => {
+  test('重新建立：帶入原設定走同一流程，到期重設 30 天；建好後詢問並可撤銷舊的', async ({ page, request }) => {
     await openList(page);
     const bodies = tokenBodies(page);
     await page.getByTestId('my-bot-token-at-2').click();
@@ -446,7 +446,7 @@ test.describe('帳號刪除（只走密碼確認）', () => {
   });
 });
 
-test.describe('登入授權：MCP OAuth client（#1776、#1798）', () => {
+test.describe('登入授權：MCP OAuth client', () => {
   const MCP_CLIENT_ID = 'https://claude.ai/oauth/mcp-client-metadata';
 
   test('清單列出 MCP client 的權限摘要與行程範圍，詳情頁列出完整範圍與行程；撤銷送出 encode 過的 client_id，該 client 的 token 立即失效', async ({ page, request }) => {
