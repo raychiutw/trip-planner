@@ -2840,20 +2840,15 @@
           }
         ]
       },
-      "Notes_DeleteResult": {
+      "Notes_Ok": {
         "type": "object",
         "properties": {
           "ok": {
             "type": "boolean"
-          },
-          "excluded": {
-            "type": "boolean",
-            "description": "刪除的是 AI 產生且仍由 AI 維護的列時為 true（同時寫入排除項，避免重新生成又長回來）。"
           }
         },
         "required": [
-          "ok",
-          "excluded"
+          "ok"
         ]
       },
       "Notes_FlightInput": {
@@ -3056,49 +3051,6 @@
         "required": [
           "managedBy",
           "expectedVersion"
-        ]
-      },
-      "Notes_Exclusion": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "integer"
-          },
-          "docType": {
-            "type": "string",
-            "enum": [
-              "lodging-tips",
-              "tips",
-              "emergency"
-            ]
-          },
-          "semanticKey": {
-            "type": "string"
-          },
-          "label": {
-            "type": "string"
-          },
-          "deletedAt": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "docType",
-          "semanticKey",
-          "label",
-          "deletedAt"
-        ]
-      },
-      "Notes_Ok": {
-        "type": "object",
-        "properties": {
-          "ok": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "ok"
         ]
       },
       "OauthMisc_JwkSet": {
@@ -11303,7 +11255,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Notes_DeleteResult"
+                  "$ref": "#/components/schemas/Notes_Ok"
                 }
               }
             }
@@ -11686,7 +11638,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Notes_DeleteResult"
+                  "$ref": "#/components/schemas/Notes_Ok"
                 }
               }
             }
@@ -12069,7 +12021,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Notes_DeleteResult"
+                  "$ref": "#/components/schemas/Notes_Ok"
                 }
               }
             }
@@ -12452,7 +12404,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Notes_DeleteResult"
+                  "$ref": "#/components/schemas/Notes_Ok"
                 }
               }
             }
@@ -12835,7 +12787,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Notes_DeleteResult"
+                  "$ref": "#/components/schemas/Notes_Ok"
                 }
               }
             }
@@ -12987,175 +12939,6 @@
           },
           "409": {
             "description": "版本衝突（STALE_ENTRY）或狀態不允許（NOTES_AI_NOT_REASSIGNABLE）",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/trips/{id}/notes/{type}/exclusions": {
-      "get": {
-        "summary": "行程筆記：AI 排除項列表",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "type",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "該文件類型的排除項（type 為 lodging-tips／tips／emergency，其餘 400）",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "items": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/Notes_Exclusion"
-                      }
-                    }
-                  },
-                  "required": [
-                    "items"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "驗證失敗（DATA_VALIDATION：JSON 無效、欄位型別／enum 不符、id 非正整數…）",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "未帶或無效的 bearer（AUTH_REQUIRED／AUTH_INVALID）",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "沒有該行程的權限（PERM_DENIED）；列或 id 不屬於該行程時也是 403",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/trips/{id}/notes/{type}/exclusions/{exclusionId}": {
-      "delete": {
-        "summary": "行程筆記：移除 AI 排除項",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "type",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "exclusionId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "已移除",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Notes_Ok"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "驗證失敗（DATA_VALIDATION：JSON 無效、欄位型別／enum 不符、id 非正整數…）",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "未帶或無效的 bearer（AUTH_REQUIRED／AUTH_INVALID）",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "沒有該行程的權限（PERM_DENIED）；列或 id 不屬於該行程時也是 403",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "找不到（DATA_NOT_FOUND）",
             "content": {
               "application/json": {
                 "schema": {
@@ -16143,7 +15926,7 @@
             }
           },
           "403": {
-            "description": "受限 token（tp-request downscope）不可建立行程；委派憑證需 trips:write 且行程範圍為全部行程",
+            "description": "受限 token（POST /api/oauth/downscope 換發的單一行程 token）不可建立行程；委派憑證需 trips:write 且行程範圍為全部行程",
             "content": {
               "application/json": {
                 "schema": {
@@ -16838,7 +16621,7 @@
             }
           },
           "403": {
-            "description": "沒有此行程的寫入權限、委派憑證缺 trips:write 或行程不在行程範圍內",
+            "description": "只接受委派憑證（Bot），第一方 session 一律拒絕；或沒有此行程的寫入權限、委派憑證缺 trips:write、行程不在行程範圍內（PERM_DENIED）",
             "content": {
               "application/json": {
                 "schema": {

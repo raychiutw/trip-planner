@@ -3719,7 +3719,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Notes_DeleteResult"];
+                        "application/json": components["schemas"]["Notes_Ok"];
                     };
                 };
                 /** @description 驗證失敗（DATA_VALIDATION：JSON 無效、欄位型別／enum 不符、id 非正整數…） */
@@ -4046,7 +4046,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Notes_DeleteResult"];
+                        "application/json": components["schemas"]["Notes_Ok"];
                     };
                 };
                 /** @description 驗證失敗（DATA_VALIDATION：JSON 無效、欄位型別／enum 不符、id 非正整數…） */
@@ -4373,7 +4373,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Notes_DeleteResult"];
+                        "application/json": components["schemas"]["Notes_Ok"];
                     };
                 };
                 /** @description 驗證失敗（DATA_VALIDATION：JSON 無效、欄位型別／enum 不符、id 非正整數…） */
@@ -4700,7 +4700,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Notes_DeleteResult"];
+                        "application/json": components["schemas"]["Notes_Ok"];
                     };
                 };
                 /** @description 驗證失敗（DATA_VALIDATION：JSON 無效、欄位型別／enum 不符、id 非正整數…） */
@@ -5027,7 +5027,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Notes_DeleteResult"];
+                        "application/json": components["schemas"]["Notes_Ok"];
                     };
                 };
                 /** @description 驗證失敗（DATA_VALIDATION：JSON 無效、欄位型別／enum 不符、id 非正整數…） */
@@ -5232,150 +5232,6 @@ export interface paths {
                 };
             };
         };
-        trace?: never;
-    };
-    "/api/trips/{id}/notes/{type}/exclusions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 行程筆記：AI 排除項列表 */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                    type: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description 該文件類型的排除項（type 為 lodging-tips／tips／emergency，其餘 400） */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            items: components["schemas"]["Notes_Exclusion"][];
-                        };
-                    };
-                };
-                /** @description 驗證失敗（DATA_VALIDATION：JSON 無效、欄位型別／enum 不符、id 非正整數…） */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description 未帶或無效的 bearer（AUTH_REQUIRED／AUTH_INVALID） */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description 沒有該行程的權限（PERM_DENIED）；列或 id 不屬於該行程時也是 403 */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/trips/{id}/notes/{type}/exclusions/{exclusionId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** 行程筆記：移除 AI 排除項 */
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                    type: string;
-                    exclusionId: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description 已移除 */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Notes_Ok"];
-                    };
-                };
-                /** @description 驗證失敗（DATA_VALIDATION：JSON 無效、欄位型別／enum 不符、id 非正整數…） */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description 未帶或無效的 bearer（AUTH_REQUIRED／AUTH_INVALID） */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description 沒有該行程的權限（PERM_DENIED）；列或 id 不屬於該行程時也是 403 */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description 找不到（DATA_NOT_FOUND） */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-            };
-        };
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/api/oauth/.well-known/jwks.json": {
@@ -8420,7 +8276,7 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
-                /** @description 受限 token（tp-request downscope）不可建立行程；委派憑證需 trips:write 且行程範圍為全部行程 */
+                /** @description 受限 token（POST /api/oauth/downscope 換發的單一行程 token）不可建立行程；委派憑證需 trips:write 且行程範圍為全部行程 */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -9048,7 +8904,7 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
-                /** @description 沒有此行程的寫入權限、委派憑證缺 trips:write 或行程不在行程範圍內 */
+                /** @description 只接受委派憑證（Bot），第一方 session 一律拒絕；或沒有此行程的寫入權限、委派憑證缺 trips:write、行程不在行程範圍內（PERM_DENIED） */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -10322,10 +10178,8 @@ export interface components {
             /** @description 樂觀鎖；不符回 409 STALE_ENTRY。 */
             expectedVersion?: number;
         };
-        Notes_DeleteResult: {
+        Notes_Ok: {
             ok: boolean;
-            /** @description 刪除的是 AI 產生且仍由 AI 維護的列時為 true（同時寫入排除項，避免重新生成又長回來）。 */
-            excluded: boolean;
         };
         Notes_FlightInput: {
             /** @description 省略時 POST 會自動排到最後（MAX+1）。 */
@@ -10389,17 +10243,6 @@ export interface components {
             /** @enum {string} */
             managedBy: "ai" | "human";
             expectedVersion: number;
-        };
-        Notes_Exclusion: {
-            id: number;
-            /** @enum {string} */
-            docType: "lodging-tips" | "tips" | "emergency";
-            semanticKey: string;
-            label: string;
-            deletedAt: string;
-        };
-        Notes_Ok: {
-            ok: boolean;
         };
         OauthMisc_JwkSet: {
             keys: components["schemas"]["OauthMisc_Jwk"][];
