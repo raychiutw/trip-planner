@@ -2,44 +2,31 @@
  * AccessTokensPage — 存取權杖（ADR-0014、#1769；版面為 #1766 owner 簽核的變體 A2）
  *
  * Route: /account/access-tokens/*
- *   /account/access-tokens       列表（每列有到期進度條；剩 7 天內提供「重新建立」）＋撤銷確認＋明文對話框
- *   /account/access-tokens/guide 接入說明（#1778，AccessTokensGuide）；明文對話框的連結以新分頁開啟，不會關掉只顯示一次的明文
- *   /account/access-tokens/new   全頁建立表單（群組 bot 警告：勾了會改動資料的存取範圍就轉紅並點名）
- *     「重新建立」也走這條，以 location.state.recreateFrom（權杖 id）預填同一組名稱／存取範圍／行程範圍，到期重設 30 天；舊的不自動撤銷。
- *
- * 兩條路徑由同一個 Route（/*）承接，切換時元件不重掛：建立成功拿到的明文只存在這個元件的 state，
- * 轉回列表後在對話框顯示一次，按「完成」就丟掉——不寫進 history state、storage 或 URL（重新整理、上一頁都拿不回來）。
+ *   /account/access-tokens       列表（每列有到期進度條；剩 7 天內提供「重新建立」）＋撤銷確認
+ *   /account/access-tokens/guide 接入說明（#1778，AccessTokensGuide）
+ *   /account/access-tokens/new   轉到 /bot/connect
+ * 建立與「重新建立」都走 /bot/connect（ConnectBotPage）。
  *
  * api 的列表只回有效的權杖（已撤銷、已到期、閒置失效的都不回），所以 A2 原型的「已到期」列在正式頁不會出現。
  * 詞彙依 GLOSSARY「第三方存取」。
  */
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import type { components } from '../api/schema';
 import { useRequireAuth } from '../hooks/useRequireAuth';
-import { useMyTrips, type MyTrip } from '../hooks/useMyTrips';
-import { useSheetBehavior } from '../hooks/useSheetBehavior';
+import { useMyTrips } from '../hooks/useMyTrips';
 import { typedApi, unwrap } from '../lib/api/typed';
-import { ApiError } from '../lib/errors';
 import {
-  ACCESS_TOKEN_DEFAULT_DAYS,
-  ACCESS_TOKEN_EXPIRY_PRESETS,
   ACCESS_TOKEN_LIMIT,
   ACCESS_TOKEN_MAX_DAYS,
   ACCESS_TOKEN_SOON_DAYS,
   DAY_MS,
-  DEFAULT_ACCESS_SCOPES,
-  GROUP_WARNING,
   daysUntil,
-  expiryDateAfter,
   formatExpiryDate,
   formatLastUsed,
-  formatLocalDate,
-  museBotMcpJson,
 } from '../lib/accessTokens';
-import { ACCESS_SCOPES, ACCESS_SCOPE_OPTIONS, INTERSECTION_NOTE, TRIP_ROLE_LABEL, isWriteScope, scopeLabel, type AccessScope } from '../lib/accessScopes';
+import { isWriteScope, scopeLabel } from '../lib/accessScopes';
 import { routes } from '../lib/routes';
-import { ErrorCode } from '../types/api';
 import AppShell from '../components/shell/AppShell';
 import DesktopSidebarConnected from '../components/shell/DesktopSidebarConnected';
 import GlobalBottomNav from '../components/shell/GlobalBottomNav';
@@ -47,224 +34,13 @@ import TitleBar from '../components/shell/TitleBar';
 import TitleBarPrimaryAction from '../components/shell/TitleBarPrimaryAction';
 import ErrorBanner from '../components/shared/ErrorBanner';
 import ConfirmModal from '../components/shared/ConfirmModal';
-import CheckRow, { CHECK_ROW_STYLES } from '../components/shared/CheckRow';
 import AccessTokensGuide, { ACCESS_TOKENS_GUIDE_STYLES } from '../components/access-tokens/AccessTokensGuide';
 import { ACCESS_TOKENS_STYLES } from '../components/access-tokens/accessTokensStyles';
 
 type AccessToken = components['schemas']['Account_AccessToken'];
-type AccessTokenCreated = components['schemas']['Account_AccessTokenCreated'];
-type TripRange = components['schemas']['Account_TripRange'];
 
 const BASE = routes.accountAccessTokens();
 const GUIDE = `${BASE}/guide`;
-
-/* ───────────── 建立表單 ───────────── */
-
-interface Draft { name: string; scopes: AccessScope[]; tripRange: TripRange; days: number; customDate: string | null }
-
-function draftFrom(t: AccessToken | undefined): Draft {
-  if (!t) return { name: '', scopes: [...DEFAULT_ACCESS_SCOPES], tripRange: { kind: 'all' }, days: ACCESS_TOKEN_DEFAULT_DAYS, customDate: null };
-  return {
-    name: t.name,
-    scopes: [...t.scopes],
-    tripRange: t.tripRange.kind === 'all' ? { kind: 'all' } : { kind: 'selected', tripIds: [...t.tripRange.tripIds] },
-    days: ACCESS_TOKEN_DEFAULT_DAYS,
-    customDate: null,
-  };
-}
-
-/** 自訂日期 → 從今天起的天數（以本地日曆日計，限制在 1–90）。 */
-function daysToDate(value: string, now = Date.now()): number {
-  const [y, m, d] = value.split('-').map(Number);
-  const today = new Date(now);
-  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
-  const end = new Date(y!, (m ?? 1) - 1, d ?? 1).getTime();
-  return Math.min(ACCESS_TOKEN_MAX_DAYS, Math.max(1, Math.round((end - start) / DAY_MS)));
-}
-
-function GroupWarning({ writeScopes }: { writeScopes: AccessScope[] }) {
-  const danger = writeScopes.length > 0;
-  return (
-    <div className={`tp-at-warn${danger ? ' is-danger' : ''}`} role={danger ? 'alert' : 'note'} data-testid="access-token-group-warning" data-danger={danger}>
-      <span className="tp-at-warn-icon" aria-hidden="true">!</span>
-      <div>
-        <b>{GROUP_WARNING}</b>
-        {danger
-          ? <>你勾了會改動資料的存取範圍（{writeScopes.map((s) => `「${scopeLabel(s)}」`).join('')}）。群組裡任何人都能透過 bot 用你的身分改動你的行程。給群組 bot 用時，請只勾「查看行程」。</>
-          : '群組裡任何人都能透過 bot 用你的身分讀你的行程。給群組 bot 用時，建議只勾「查看行程」。'}
-      </div>
-    </div>
-  );
-}
-
-function CreateForm({ source, trips, onCreated, onCancel }: {
-  source: AccessToken | undefined;
-  trips: MyTrip[] | undefined;
-  onCreated: (result: AccessTokenCreated) => void;
-  onCancel: () => void;
-}) {
-  const [d, setD] = useState<Draft>(() => draftFrom(source));
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const recreate = source !== undefined;
-  const writeScopes = ACCESS_SCOPES.filter((s) => isWriteScope(s) && d.scopes.includes(s));
-  const selectedIds = d.tripRange.kind === 'selected' ? d.tripRange.tripIds : [];
-  const days = d.customDate ? daysToDate(d.customDate) : d.days;
-  const name = d.name.trim();
-  const valid = name.length > 0 && d.scopes.length > 0 && (d.tripRange.kind === 'all' || selectedIds.length > 0);
-  const now = Date.now();
-
-  const toggleScope = (k: AccessScope) => setD((p) => ({ ...p, scopes: p.scopes.includes(k) ? p.scopes.filter((x) => x !== k) : [...p.scopes, k] }));
-  const toggleTrip = (id: string) => setD((p) => {
-    const cur = p.tripRange.kind === 'selected' ? p.tripRange.tripIds : [];
-    return { ...p, tripRange: { kind: 'selected', tripIds: cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id] } };
-  });
-
-  async function submit() {
-    if (busy || !valid) return;
-    setBusy(true);
-    setError(null);
-    try {
-      // 存取範圍依固定順序送出（與勾選順序無關）
-      const scopes = ACCESS_SCOPES.filter((k) => d.scopes.includes(k));
-      const result = unwrap(await typedApi.post('/api/account/access-tokens', {
-        body: { name, scopes, tripRange: d.tripRange, expiresInDays: days },
-      })) as AccessTokenCreated;
-      onCreated(result);
-    } catch (err) {
-      setError(err instanceof ApiError && err.code === ErrorCode.ACCESS_TOKEN_LIMIT_REACHED
-        ? `最多同時有 ${ACCESS_TOKEN_LIMIT} 組存取權杖，請先撤銷不用的再建立。`
-        : '無法建立存取權杖，請稍後再試。');
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="tp-at-shell" data-testid="access-token-create-page">
-      <TitleBar
-        title={recreate ? '重新建立存取權杖' : '建立存取權杖'}
-        back={onCancel}
-        actions={<TitleBarPrimaryAction label="建立" icon="plus" busyLabel="建立中…" busy={busy} disabled={!valid} onClick={() => void submit()} testId="access-token-create-submit" />}
-      />
-      <form className="tp-at-inner is-form" onSubmit={(e: FormEvent) => { e.preventDefault(); void submit(); }} noValidate>
-        <GroupWarning writeScopes={writeScopes} />
-        {recreate && (
-          <p className="tp-at-from" role="note" data-testid="access-token-recreate-note">
-            已帶入「{source.name}」的設定，可以先調整再建立。建立後會拿到一組新的存取權杖，要貼回工具裡取代舊的；舊的那組照原本的 {formatExpiryDate(new Date(source.expiresAt))} 到期，確認新的能用後可以先撤銷。
-          </p>
-        )}
-        <label className="tp-at-label" htmlFor="access-token-name">名稱</label>
-        <input id="access-token-name" className="tp-at-input" data-testid="access-token-name" placeholder="例如：家族群組 MuseBot" maxLength={50}
-          autoComplete="off" value={d.name} onChange={(e) => setD((p) => ({ ...p, name: e.target.value }))} aria-describedby="access-token-name-help" />
-        <p id="access-token-name-help" className="tp-at-info">只有你看得到，用來分辨這組權杖給了哪個工具。</p>
-
-        <span className="tp-at-label" id="access-token-scopes-label">存取範圍</span>
-        <div className="tp-at-section" role="group" aria-labelledby="access-token-scopes-label">
-          {ACCESS_SCOPE_OPTIONS.map((s) => (
-            <CheckRow key={s.key} checked={d.scopes.includes(s.key)} onChange={() => toggleScope(s.key)} title={s.label} desc={s.desc}
-              inputTestId={`access-token-scope-${s.key}`} extra={s.write ? <span className="tp-at-pill is-write">會改動資料</span> : undefined} />
-          ))}
-        </div>
-        <p className="tp-at-info">{INTERSECTION_NOTE}</p>
-
-        <span className="tp-at-label" id="access-token-trips-label">行程範圍</span>
-        <div className="tp-at-section" role="radiogroup" aria-labelledby="access-token-trips-label">
-          <CheckRow type="radio" name="access-token-trips" checked={d.tripRange.kind === 'all'} onChange={() => setD((p) => ({ ...p, tripRange: { kind: 'all' } }))}
-            title="全部行程" desc="包含之後新建或加入的行程（每次請求時即時判定）" inputTestId="access-token-trips-all" />
-          <CheckRow type="radio" name="access-token-trips" checked={d.tripRange.kind === 'selected'}
-            onChange={() => setD((p) => ({ ...p, tripRange: p.tripRange.kind === 'selected' ? p.tripRange : { kind: 'selected', tripIds: [] } }))}
-            title="指定行程" desc="只有勾選的行程；之後新建的行程不會自動加入" inputTestId="access-token-trips-selected" />
-          {d.tripRange.kind === 'selected' && (
-            <div className="tp-at-trips" role="group" aria-label="要開放的行程">
-              {trips === undefined && <div className="tp-at-trips-empty">載入行程中…</div>}
-              {trips !== undefined && trips.length === 0 && <div className="tp-at-trips-empty">你還沒有任何行程。</div>}
-              {trips?.map((t) => (
-                <CheckRow key={t.tripId} checked={selectedIds.includes(t.tripId)} onChange={() => toggleTrip(t.tripId)} title={t.name}
-                  desc={t.startDate && t.endDate ? `${t.startDate} – ${t.endDate}` : undefined} inputTestId={`access-token-trip-${t.tripId}`}
-                  extra={t.role ? <span className="tp-at-pill">{TRIP_ROLE_LABEL[t.role]}</span> : undefined} />
-              ))}
-            </div>
-          )}
-        </div>
-
-        <span className="tp-at-label" id="access-token-expiry-label">到期</span>
-        <div className="tp-at-seg" role="group" aria-labelledby="access-token-expiry-label">
-          {ACCESS_TOKEN_EXPIRY_PRESETS.map((n) => (
-            <button key={n} type="button" aria-pressed={!d.customDate && d.days === n} data-testid={`access-token-expiry-${n}`}
-              onClick={() => setD((p) => ({ ...p, days: n, customDate: null }))}>
-              {n} 天{n === ACCESS_TOKEN_DEFAULT_DAYS ? '（預設）' : n === ACCESS_TOKEN_MAX_DAYS ? '（上限）' : ''}
-            </button>
-          ))}
-          <button type="button" aria-pressed={d.customDate !== null} data-testid="access-token-expiry-custom"
-            onClick={() => setD((p) => ({ ...p, customDate: p.customDate ?? formatLocalDate(expiryDateAfter(p.days, now), '-') }))}>
-            自訂日期…
-          </button>
-        </div>
-        {d.customDate !== null && (
-          <input type="date" className="tp-at-input tp-at-date" aria-label="到期日" data-testid="access-token-expiry-date"
-            min={formatLocalDate(expiryDateAfter(1, now), '-')} max={formatLocalDate(expiryDateAfter(ACCESS_TOKEN_MAX_DAYS, now), '-')}
-            value={d.customDate} onChange={(e) => { const v = e.target.value; if (v) setD((p) => ({ ...p, customDate: v })); }} />
-        )}
-        <p className="tp-at-info" data-testid="access-token-expiry-info">
-          到期日 {formatExpiryDate(expiryDateAfter(days, now))}。最長 {ACCESS_TOKEN_MAX_DAYS} 天，到期後要重新建立；不提供永不到期。
-        </p>
-        {error && <p className="tp-at-error" role="alert" data-testid="access-token-create-error">{error}</p>}
-        {/* 表單的預設送出鈕：主要動作在標題列（表單外），這顆讓 Enter 鍵可以送出 */}
-        <button type="submit" hidden tabIndex={-1} />
-      </form>
-    </div>
-  );
-}
-
-/* ───────────── 明文對話框 ───────────── */
-
-function useCopy() {
-  const [copied, setCopied] = useState<{ key: string; ok: boolean } | null>(null);
-  async function copy(key: string, text: string) {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied({ key, ok: true });
-    } catch {
-      setCopied({ key, ok: false });
-    }
-  }
-  const label = (key: string, idle: string) => (copied?.key === key ? (copied.ok ? '已複製' : '複製失敗') : idle);
-  return { copy, label, failed: copied?.ok === false };
-}
-
-function RevealDialog({ created, onDone }: { created: AccessTokenCreated; onDone: () => void }) {
-  const { copy, label, failed } = useCopy();
-  /* canDismiss:false：明文只在這裡出現一次，誤按 Escape 就永久遺失，只能按「完成」關閉（同 DeveloperAppNewPage 的 secret）。
-     初始焦點留在對話框本身，避免順手的 Enter 在複製前就把它關掉。 */
-  const { panelRef, backdropRef, handlePanelKeyDown } = useSheetBehavior(true, onDone, { canDismiss: false });
-  const config = museBotMcpJson(created.token);
-  return (
-    <div ref={backdropRef} className="tp-at-backdrop">
-      <div ref={panelRef} tabIndex={-1} className="tp-at-dialog" role="dialog" aria-modal="true" aria-labelledby="access-token-reveal-title"
-        onKeyDown={handlePanelKeyDown} data-testid="access-token-reveal">
-        <h2 id="access-token-reveal-title">已建立「{created.accessToken.name}」</h2>
-        <div className="tp-at-warn">
-          <span className="tp-at-warn-icon" aria-hidden="true">!</span>
-          <div><b>只會顯示這一次</b>關掉後就看不到了。遺失只能撤銷再建立一組新的。</div>
-        </div>
-        <div className="tp-at-code">
-          <code data-testid="access-token-plaintext">{created.token}</code>
-          <button type="button" className="tp-btn" onClick={() => void copy('token', created.token)} data-testid="access-token-copy">{label('token', '複製')}</button>
-        </div>
-        <div>
-          <div className="tp-at-sub">貼進 MuseBot 的 mcp.json</div>
-          <div className="tp-at-code is-block">
-            <pre data-testid="access-token-mcp-json">{config}</pre>
-            <button type="button" className="tp-btn" onClick={() => void copy('config', config)} data-testid="access-token-copy-config">{label('config', '複製設定')}</button>
-          </div>
-          <p className="tp-at-info" style={{ marginLeft: 0 }}>存取權杖只能用在公開 MCP，不能拿來呼叫 Tripline 其他 API。Claude Code 等其他工具的設定方式見<a href={GUIDE} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit', textDecoration: 'underline' }} data-testid="access-token-reveal-guide-link">接入說明（新分頁開啟）</a>。</p>
-        </div>
-        {failed && <p className="tp-at-error" role="alert" style={{ margin: 0 }}>複製失敗，請選取上方文字手動複製。關掉後就不會再顯示。</p>}
-        <button type="button" className="tp-btn tp-btn-primary tp-btn-block" onClick={onDone} data-testid="access-token-reveal-done">我已複製，完成</button>
-      </div>
-    </div>
-  );
-}
 
 /* ───────────── 列表 ───────────── */
 
@@ -309,8 +85,6 @@ export default function AccessTokensPage() {
   const { trips } = useMyTrips(user?.id);
   const [tokens, setTokens] = useState<AccessToken[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  /** 剛建立的明文：只活在這個 state，按「完成」就清掉。 */
-  const [revealed, setRevealed] = useState<AccessTokenCreated | null>(null);
   const [revokingId, setRevokingId] = useState<string | null>(null);
   const [revokeBusy, setRevokeBusy] = useState(false);
   const [revokeError, setRevokeError] = useState<string | null>(null);
@@ -319,8 +93,6 @@ export default function AccessTokensPage() {
   const creating = subPath === `${BASE}/new`;
   const guide = subPath === GUIDE;
   const onList = !creating && !guide;
-  const recreateFrom = (location.state as { recreateFrom?: unknown } | null)?.recreateFrom;
-  const source = typeof recreateFrom === 'string' ? tokens?.find((t) => t.id === recreateFrom) : undefined;
 
   useEffect(() => {
     if (!user) return;
@@ -360,30 +132,14 @@ export default function AccessTokensPage() {
     }
   }
 
-  const goCreate = (from?: string) => navigate(`${BASE}/new`, from ? { state: { recreateFrom: from } } : undefined);
+  const goCreate = (from?: string) => navigate(routes.botConnect(from));
   const target = visible?.find((t) => t.id === revokingId);
 
   if (!user) return null;
 
-  const main = guide ? <AccessTokensGuide onBack={() => navigate(BASE)} /> : creating ? (
-    // 重新建立時等列表載入完才掛表單，預填值才會是那組權杖的設定
-    typeof recreateFrom === 'string' && tokens === null && !loadError
-      ? <div className="tp-at-shell"><TitleBar title="重新建立存取權杖" back={() => navigate(BASE)} /><div className="tp-at-loading">載入中…</div></div>
-      : (
-        <CreateForm
-          key={location.key}
-          source={source}
-          trips={trips}
-          onCancel={() => navigate(BASE)}
-          onCreated={(result) => {
-            setTokens((prev) => [result.accessToken, ...(prev ?? [])]);
-            setRevealed(result);
-            // replace：上一頁不會回到已送出的表單
-            navigate(BASE, { replace: true });
-          }}
-        />
-      )
-  ) : (
+  if (creating) return <Navigate to={routes.botConnect()} replace />;
+
+  const main = guide ? <AccessTokensGuide onBack={() => navigate(BASE)} /> : (
     <div className="tp-at-shell" data-testid="access-tokens-page">
       <TitleBar
         title="存取權杖"
@@ -422,9 +178,8 @@ export default function AccessTokensPage() {
 
   return (
     <>
-      <style>{guide ? ACCESS_TOKENS_STYLES + ACCESS_TOKENS_GUIDE_STYLES : ACCESS_TOKENS_STYLES + CHECK_ROW_STYLES}</style>
+      <style>{guide ? ACCESS_TOKENS_STYLES + ACCESS_TOKENS_GUIDE_STYLES : ACCESS_TOKENS_STYLES}</style>
       <AppShell sidebar={<DesktopSidebarConnected />} main={main} bottomNav={<GlobalBottomNav authed={true} />} />
-      {onList && revealed && <RevealDialog created={revealed} onDone={() => setRevealed(null)} />}
       <ConfirmModal
         open={onList && !!target}
         title={target ? `撤銷「${target.name}」？` : ''}

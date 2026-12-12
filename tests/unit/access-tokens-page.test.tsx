@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 
 vi.mock('../../src/hooks/useRequireAuth', () => ({
   useRequireAuth: () => ({ user: { id: 'u1', email: 'u@x.com', emailVerified: true, displayName: null, avatarUrl: null, createdAt: '' }, reload: () => {} }),
@@ -65,12 +65,18 @@ function fakeApi(opts: { tokens?: unknown[]; createStatus?: number } = {}) {
   return { calls };
 }
 
+function ConnectProbe() {
+  const { pathname, search } = useLocation();
+  return <div data-testid="connect-bot-probe">{pathname + search}</div>;
+}
+
 function renderPage(path = '/account/access-tokens') {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/account/access-tokens/*" element={<AccessTokensPage />} />
         <Route path="/account" element={<div data-testid="account-page" />} />
+        <Route path="/bot/connect" element={<ConnectProbe />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -115,56 +121,18 @@ describe('AccessTokensPage 列表', () => {
   });
 });
 
-describe('AccessTokensPage 建立', () => {
-  it('預設只勾查看行程、警告是提醒；勾了會改動資料的範圍警告轉紅並點名', async () => {
+describe('AccessTokensPage 建立（#1799 改走接上新的 Bot）', () => {
+  it('建立入口與舊的建立網址都轉到 /bot/connect', async () => {
+    fakeApi({ tokens: [] });
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: '建立存取權杖' }));
+    expect((await screen.findByTestId('connect-bot-probe')).textContent).toBe('/bot/connect');
+  });
+
+  it('/account/access-tokens/new 轉到 /bot/connect', async () => {
     fakeApi();
     renderPage('/account/access-tokens/new');
-    const warning = await screen.findByTestId('access-token-group-warning');
-    expect(warning.getAttribute('data-danger')).toBe('false');
-    expect(warning.textContent).toContain('填進群組 bot，等於讓群組成員使用你的權限');
-    const checked = screen.getAllByRole('checkbox').filter((c) => (c as HTMLInputElement).checked).map((c) => c.getAttribute('data-testid'));
-    expect(checked).toEqual(['access-token-scope-trips:read']);
-
-    fireEvent.click(screen.getByTestId('access-token-scope-trips:write'));
-    fireEvent.click(screen.getByTestId('access-token-scope-trips:manage'));
-    expect(warning.getAttribute('data-danger')).toBe('true');
-    expect(warning.getAttribute('role')).toBe('alert');
-    expect(warning.textContent).toContain('「修改行程」「管理成員、邀請與分享連結」');
-  });
-
-  it('送出名稱／存取範圍／行程範圍／30 天；明文與 MuseBot 設定只在對話框顯示一次，按完成後就消失', async () => {
-    const { calls } = fakeApi();
-    renderPage('/account/access-tokens/new');
-    fireEvent.change(await screen.findByTestId('access-token-name'), { target: { value: '  旅伴 bot ' } });
-    fireEvent.click(screen.getByTestId('access-token-trips-selected'));
-    fireEvent.click(await screen.findByTestId('access-token-trip-seoul'));
-    fireEvent.click(screen.getByTestId('access-token-create-submit'));
-
-    const dialog = await screen.findByTestId('access-token-reveal');
-    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
-      name: '旅伴 bot', scopes: ['trips:read'], tripRange: { kind: 'selected', tripIds: ['seoul'] }, expiresInDays: 30,
-    });
-    const token = 'tripline_pat_SECRETplaintextVALUE0000000000000000000000NEW1';
-    expect(within(dialog).getByTestId('access-token-plaintext').textContent).toBe(token);
-    expect(JSON.parse(within(dialog).getByTestId('access-token-mcp-json').textContent ?? '')).toEqual({
-      mcpServers: { tripline: { url: 'https://trip-planner-api-production.lean-lean.workers.dev/mcp', headers: { Authorization: `Bearer ${token}` } } },
-    });
-    // 背景已回到列表，新權杖在最上面
-    expect(screen.getByTestId('access-tokens-page')).toBeTruthy();
-    expect(screen.getByTestId('access-token-at_new2')).toBeTruthy();
-
-    fireEvent.click(within(dialog).getByTestId('access-token-reveal-done'));
-    expect(screen.queryByTestId('access-token-reveal')).toBeNull();
-    expect(document.body.textContent).not.toContain(token);
-  });
-
-  it('已達上限（409）：留在表單並說明要先撤銷', async () => {
-    fakeApi({ createStatus: 409 });
-    renderPage('/account/access-tokens/new');
-    fireEvent.change(await screen.findByTestId('access-token-name'), { target: { value: 'x' } });
-    fireEvent.click(screen.getByTestId('access-token-create-submit'));
-    expect((await screen.findByTestId('access-token-create-error')).textContent).toBe('最多同時有 10 組存取權杖，請先撤銷不用的再建立。');
-    expect(screen.queryByTestId('access-token-reveal')).toBeNull();
+    expect((await screen.findByTestId('connect-bot-probe')).textContent).toBe('/bot/connect');
   });
 });
 
@@ -181,24 +149,11 @@ describe('AccessTokensPage 撤銷與重新建立', () => {
     expect(screen.getByTestId('access-token-at_1')).toBeTruthy();
   });
 
-  it('重新建立：預填同一組名稱／存取範圍／行程範圍、到期重設 30 天；送出後舊的仍在', async () => {
+  it('重新建立：帶原權杖 id 轉到 /bot/connect?from=', async () => {
     const { calls } = fakeApi();
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: '用「我的 MuseBot」的設定重新建立' }));
-    expect(await screen.findByText('重新建立存取權杖')).toBeTruthy();
-    expect((screen.getByTestId('access-token-name') as HTMLInputElement).value).toBe('我的 MuseBot');
-    const checked = screen.getAllByRole('checkbox').filter((c) => (c as HTMLInputElement).checked).map((c) => c.getAttribute('data-testid'));
-    expect(checked).toEqual(['access-token-scope-trips:read', 'access-token-scope-trips:write', 'access-token-scope-favorites:read', 'access-token-trip-okinawa', 'access-token-trip-kyoto']);
-    expect(screen.getByTestId('access-token-expiry-30').getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByTestId('access-token-group-warning').getAttribute('data-danger')).toBe('true');
-    expect(screen.getByTestId('access-token-recreate-note').textContent).toContain('2026/12/18 到期');
-
-    fireEvent.click(screen.getByTestId('access-token-create-submit'));
-    await screen.findByTestId('access-token-reveal');
-    expect(calls.find((c) => c.method === 'POST')?.body).toEqual({
-      name: '我的 MuseBot', scopes: ['trips:read', 'trips:write', 'favorites:read'], tripRange: { kind: 'selected', tripIds: ['okinawa', 'kyoto'] }, expiresInDays: 30,
-    });
-    expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
-    expect(screen.getByTestId('access-token-at_2')).toBeTruthy();
+    expect((await screen.findByTestId('connect-bot-probe')).textContent).toBe('/bot/connect?from=at_2');
+    expect(calls.some((c) => c.method === 'POST' || c.method === 'DELETE')).toBe(false);
   });
 });

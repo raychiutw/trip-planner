@@ -46,7 +46,7 @@ const NO_TAB_OVERLAP_PAGES = [
   { name: 'account', path: '/account' },
   { name: 'bot', path: '/bot' },
   { name: 'access-tokens', path: '/account/access-tokens' },
-  { name: 'access-tokens-new', path: '/account/access-tokens/new' },
+  { name: 'bot-connect', path: '/bot/connect' },
   { name: 'access-tokens-guide', path: '/account/access-tokens/guide' },
 ];
 
@@ -70,7 +70,7 @@ const CONTRAST_PAGES = [
   },
   { name: 'account', path: '/account' },
   { name: 'access-tokens', path: '/account/access-tokens' },
-  { name: 'access-tokens-new', path: '/account/access-tokens/new' },
+  { name: 'bot-connect', path: '/bot/connect' },
   { name: 'access-tokens-guide', path: '/account/access-tokens/guide' },
 ];
 
@@ -161,7 +161,7 @@ const H1_PAGES = [
   { name: 'sessions', path: '/account/sessions' },
   { name: 'map', path: `/trip/${TRIP_ID}/map?day=all` },
   { name: 'access-tokens', path: '/account/access-tokens' },
-  { name: 'access-tokens-new', path: '/account/access-tokens/new' },
+  { name: 'bot-connect', path: '/bot/connect' },
   { name: 'access-tokens-guide', path: '/account/access-tokens/guide' },
 ];
 

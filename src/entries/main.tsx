@@ -79,6 +79,7 @@ const TripLayout = lazyWithRetry(() => import('../pages/TripLayout'));
 const TripStackLayout = lazyWithRetry(() => import('../pages/TripStackLayout'));
 const MapPage = lazyWithRetry(() => import('../pages/MapPage'));
 const BotPage = lazyWithRetry(() => import('../pages/BotPage'));
+const ConnectBotPage = lazyWithRetry(() => import('../pages/ConnectBotPage'));
 const GlobalMapPage = lazyWithRetry(() => import('../pages/GlobalMapPage'));
 const ExplorePage = lazyWithRetry(() => import('../pages/ExplorePage'));
 // poi-favorites-rename: 「收藏」primary nav (/favorites)
@@ -298,6 +299,7 @@ if (el) {
               <Route path="/chat" element={<Navigate to="/bot" replace />} />
               <Route path="/chat/" element={<Navigate to="/bot" replace />} />
               <Route path="/bot" element={<BotPage />} />
+              <Route path="/bot/connect" element={<ConnectBotPage />} />
               <Route path="/map" element={<GlobalMapPage />} />
               <Route path="/explore" element={<ExplorePage />} />
               {/* poi-favorites-rename: PoiFavoritesPage primary nav route */}

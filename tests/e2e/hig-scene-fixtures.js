@@ -35,10 +35,35 @@ const stubShareRead = (page) =>
   page.route(/\/api\/share\/demo-share$/, (r) =>
     r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ meta: { ...MOCK_TRIP_META_OKINAWA, sharedBy: 'Ray' }, days: [MOCK_DAY1_OKINAWA], notes: SHARE_NOTES }) }));
 // #1769 存取權杖的 mock 在 api-mocks（setupApiMocks 預設就掛上，設計守門與 axe 掃描也用得到）。
-const ACCESS_TOKENS_NEW = { path: '/account/access-tokens/new', stub: stubAccessTokens };
-const createAccessToken = async (page) => {
-  await page.getByTestId('access-token-name').fill('家族群組 MuseBot');
-  await page.getByTestId('access-token-create-submit').click();
+const BOT_CONNECT = { path: '/bot/connect', stub: stubAccessTokens };
+const BOT_RECREATE = { path: '/bot/connect?from=at-2', stub: stubAccessTokens };
+const connectNext = (page) => page.getByTestId('connect-bot-next').click();
+const connectThrough = (until, { tool = 'musebot', audience = 'group' } = {}) => async (page) => {
+  if (until === 'tool') return page.getByTestId(`connect-bot-tool-${tool}`).check();
+  if (tool) {
+    await page.getByTestId(`connect-bot-tool-${tool}`).check();
+    await connectNext(page);
+  }
+  if (until === 'oauth') return;
+  await page.getByTestId(`connect-bot-audience-${audience}`).check();
+  if (until === 'audience') return;
+  await connectNext(page);
+  if (until === 'scopes') return;
+  if (until === 'scopes-write') return page.getByTestId('access-token-scope-trips:write').check();
+  await connectNext(page);
+  if (audience === 'group') await page.getByTestId(`access-token-trip-${TRIP}`).check();
+  if (until === 'trips') return;
+  await connectNext(page);
+  if (until === 'details') return page.getByTestId('access-token-name').fill('家族群組 MuseBot');
+  if (tool) await page.getByTestId('access-token-name').fill('家族群組 MuseBot');
+  await page.getByTestId('connect-bot-create').click();
+  await page.getByTestId('connect-bot-done').waitFor();
+  if (until === 'revoke-old') await page.getByTestId('connect-bot-revoke-old-button').click();
+};
+const leaveConnect = async (page) => {
+  await connectThrough('audience')(page);
+  await page.getByRole('button', { name: '返回' }).click();
+  await page.getByRole('button', { name: '返回' }).click();
 };
 
 const stubTripsEmpty = (page) =>
@@ -257,9 +282,16 @@ const SCENES = [
   { name: 'account-sessions', path: '/account/sessions' },
   { name: 'account-connected-apps', path: '/account/connected-apps' },
   { name: 'account-access-tokens', path: '/account/access-tokens', stub: stubAccessTokens, proof: 'access-token-recreate-at-2' },
-  { name: 'account-access-tokens-new', ...ACCESS_TOKENS_NEW, proof: 'access-token-group-warning' },
-  // 勾了會改動資料的存取範圍：群組 bot 警告轉紅並點名
-  { name: 'account-access-tokens-new-write', ...ACCESS_TOKENS_NEW, act: (page) => page.getByTestId('access-token-scope-trips:write').check(), proofText: '你勾了會改動資料的存取範圍（「修改行程」）' },
+  { name: 'bot-connect-tool', ...BOT_CONNECT, act: connectThrough('tool'), proof: 'connect-bot-tool-musebot' },
+  { name: 'bot-connect-oauth', ...BOT_CONNECT, act: connectThrough('oauth', { tool: 'claude' }), proof: 'connect-bot-mcp-url', proofText: '在工具那邊登入並授權後' },
+  { name: 'bot-connect-audience', ...BOT_CONNECT, act: connectThrough('audience'), proof: 'access-token-group-warning' },
+  { name: 'bot-connect-scopes', ...BOT_CONNECT, act: connectThrough('scopes'), proof: 'connect-bot-progress', proofText: '第 2 步，共 5 步' },
+  { name: 'bot-connect-scopes-write', ...BOT_CONNECT, act: connectThrough('scopes-write'), proofText: '你勾了會改動資料的存取範圍（「修改行程」）' },
+  { name: 'bot-connect-trips', ...BOT_CONNECT, act: connectThrough('trips'), proof: `access-token-trip-${TRIP}` },
+  { name: 'bot-connect-details', ...BOT_CONNECT, act: connectThrough('details'), proof: 'access-token-expiry-info' },
+  { name: 'bot-connect-done', ...BOT_CONNECT, act: connectThrough('done'), proof: 'access-token-plaintext' },
+  { name: 'bot-connect-recreate', ...BOT_RECREATE, proof: 'access-token-recreate-note' },
+  { name: 'bot-connect-recreate-done', ...BOT_RECREATE, act: connectThrough('done', { tool: null, audience: 'self' }), proof: 'connect-bot-revoke-old' },
   // #1778 接入說明：從列表與明文對話框開啟的使用者說明
   { name: 'account-access-tokens-guide', path: '/account/access-tokens/guide', stub: stubAccessTokens, proof: 'access-token-guide-group-risk' },
   { name: 'developer-apps', path: '/developer/apps' },
@@ -314,7 +346,8 @@ const SCENES = [
   // ── 彈出層（Sheet／Modal／Dialog／Banner／Toast）──
   { name: 'popup-account-sheet', path: '/trips', act: openAccountSheet, scope: '[role="dialog"][aria-label="帳號"]', proof: 'account-page' },
   { name: 'popup-share-link-modal', path: `/trip/${TRIP}/print`, stub: stubShares, act: (page) => page.getByTestId('trip-print-share').click(), scope: '[data-testid="share-modal"]', proof: 'share-link-row' },
-  { name: 'popup-access-token-reveal', ...ACCESS_TOKENS_NEW, act: createAccessToken, scope: '[data-testid="access-token-reveal"]', proof: 'access-token-plaintext' },
+  { name: 'popup-bot-connect-leave', ...BOT_CONNECT, act: leaveConnect, scope: '[data-testid="confirm-modal"]', proofText: '放棄這次設定？' },
+  { name: 'popup-bot-connect-revoke-old', ...BOT_RECREATE, act: connectThrough('revoke-old', { tool: null, audience: 'self' }), scope: '[data-testid="confirm-modal"]', proofText: '會立即失去存取權，已經貼在工具裡的設定會失效，無法復原' },
   { name: 'popup-confirm-modal', path: '/account/sessions', act: (page) => page.getByTestId('sessions-revoke-all').click(), scope: '[data-testid="confirm-modal"]', proof: 'confirm-modal-confirm' },
   { name: 'popup-conflict-modal', path: '/favorites/8001/add-to-trip', stub: stubFavoriteConflict, act: submitFavoriteToTrip, scope: '[data-testid="conflict-modal"]', proof: 'conflict-modal-summary', intended: '409 /api/poi-favorites' },
   { name: 'popup-input-modal', path: '/explore', act: openRegionInput, scope: '[data-testid="input-modal"]', proof: 'input-modal-field' },

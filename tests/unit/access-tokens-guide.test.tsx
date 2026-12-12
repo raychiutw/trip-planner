@@ -126,14 +126,4 @@ describe('接入說明的入口', () => {
     expect(await screen.findByTestId('access-token-guide')).toBeTruthy();
   });
 
-  it('明文對話框的連結在新分頁開啟，不會關掉只顯示一次的明文', async () => {
-    renderAt('/account/access-tokens/new');
-    fireEvent.change(await screen.findByTestId('access-token-name'), { target: { value: 'bot' } });
-    fireEvent.click(screen.getByTestId('access-token-create-submit'));
-    const dialog = await screen.findByTestId('access-token-reveal');
-    const link = within(dialog).getByTestId('access-token-reveal-guide-link');
-    expect(link.getAttribute('href')).toBe(GUIDE);
-    expect(link.getAttribute('target')).toBe('_blank');
-    expect(link.getAttribute('rel')).toContain('noopener');
-  });
 });

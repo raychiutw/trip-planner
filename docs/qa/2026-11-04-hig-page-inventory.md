@@ -1,6 +1,6 @@
 # web 頁面完整清單與 mock 場景對照（HIG 取證用）
 
-**目前數字**（#1568 彙整，以 `SCENES` 與路由表為準）：84 個場景、332 張截圖（2026-11-08 扣除隨 Google 登入移除的 `/auth/callback`／`auth-callback`，#1643；2026-12-11 聊天退場，`chat` 換成 `bot`、移除兩個 AI 同意彈出層場景，#1791；2026-12-12 AI 閘門退場，刪除 `AiConsentSheet`、`AiDataConsentSheet` 兩個元件，#1793；2026-12-12 已排除項目退場，刪除 `NoteAiExclusionsDialog` 與 `popup-note-ai-exclusions-dialog` 場景）；路由表 55 條：已取證 46、已排除 8、缺口 1；彈出層 19 個：已取證 16、缺口 3。逐項對照與覆蓋率見 review 報告文末「覆蓋率」。
+**目前數字**（#1568 彙整，以 `SCENES` 與路由表為準）：93 個場景、368 張截圖（2026-11-08 扣除隨 Google 登入移除的 `/auth/callback`／`auth-callback`，#1643；2026-12-11 聊天退場，`chat` 換成 `bot`、移除兩個 AI 同意彈出層場景，#1791；2026-12-12 AI 閘門退場，刪除 `AiConsentSheet`、`AiDataConsentSheet` 兩個元件，#1793；2026-12-12 已排除項目退場，刪除 `NoteAiExclusionsDialog` 與 `popup-note-ai-exclusions-dialog` 場景；2026-12-12 接上新的 Bot，新增 `/bot/connect` 與 12 個場景，移除存取權杖建立表單與明文對話框的 3 個場景，#1799）；路由表 56 條：已取證 47、已排除 8、缺口 1；彈出層 19 個：已取證 16、缺口 3。逐項對照與覆蓋率見 review 報告文末「覆蓋率」。
 
 來源：flutter#531、trip-planner#1564。日期：2026-11-04，依 `src/entries/main.tsx` 的路由表產生。
 
@@ -22,7 +22,7 @@
 | `/account/sessions` | SessionsPage | 已取證 | 5 | account-sessions |
 | `/account/password` | ChangePasswordPage | 已取證 | 0 | change-password、change-password-current-invalid、change-password-too-short、change-password-same、change-password-rate-limited、change-password-success（要旗標，走埠 3001 的建置） |
 | `/account/connected-apps` | ConnectedAppsPage | 已取證 | 3 | account-connected-apps |
-| `/account/access-tokens/*` | AccessTokensPage | 已取證（#1769；列表、`/new` 建立表單與 `/guide` 接入說明（#1778）同一個 Route） | 1 | account-access-tokens、account-access-tokens-new、account-access-tokens-new-write、account-access-tokens-guide（接入說明）、popup-access-token-reveal（明文對話框） |
+| `/account/access-tokens/*` | AccessTokensPage | 已取證（#1769；列表與 `/guide` 接入說明（#1778）同一個 Route；`/new` 轉到 `/bot/connect`，#1799） | 1 | account-access-tokens、account-access-tokens-guide（接入說明） |
 | `/settings/appearance` | AppearanceSettingsPage | 已取證（路由別名，同元件） | 0 | account-appearance（同一元件，未另開場景） |
 | `/settings/notifications` | NotificationsSettingsPage | 已取證（路由別名，同元件） | 0 | account-notifications（同一元件，未另開場景） |
 | `/settings/sessions` | SessionsPage | 已取證（路由別名，同元件） | 4 | account-sessions（同一元件，未另開場景） |
@@ -35,6 +35,7 @@
 | `/chat` | Navigate | 已排除（純轉址到 `/bot`，不是畫面） | 0 | — |
 | `/chat/` | Navigate | 已排除（純轉址到 `/bot`，不是畫面） | 0 | — |
 | `/bot` | BotPage | 已取證 | 6 | bot |
+| `/bot/connect` | ConnectBotPage | 已取證（#1799 接上新的 Bot，逐步流程） | 6 | bot-connect-tool、bot-connect-oauth、bot-connect-audience、bot-connect-scopes、bot-connect-scopes-write、bot-connect-trips、bot-connect-details、bot-connect-done、bot-connect-recreate、bot-connect-recreate-done、popup-bot-connect-leave（放棄這次設定？）、popup-bot-connect-revoke-old（撤銷舊權杖確認） |
 | `/map` | GlobalMapPage | 已取證（場景限制：地圖被擋，畫面是「地圖暫停服務」，不是真實地圖） | 9 | map |
 | `/explore` | ExplorePage | 已取證 | 4 | explore |
 | `/favorites` | PoiFavoritesPage | 已取證 | 8 | favorites（空狀態）、favorites-list（有一筆收藏） |

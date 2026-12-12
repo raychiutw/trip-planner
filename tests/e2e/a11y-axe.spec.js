@@ -49,7 +49,7 @@ const PAGES = [
   { name: 'map', path: '/trip/okinawa-trip-2026-Ray/map?day=all' },
   // 存取權杖（#1769／#1778）：列表、建立表單、接入說明（DESIGN.md：新頁面加進清單）。
   { name: 'access-tokens', path: '/account/access-tokens' },
-  { name: 'access-tokens-new', path: '/account/access-tokens/new' },
+  { name: 'bot-connect', path: '/bot/connect' },
   { name: 'access-tokens-guide', path: '/account/access-tokens/guide' },
 ];
 
@@ -416,7 +416,7 @@ const ALL_ENTRY = 101;
 const ALL_PAGES_AUTHED = [
   '/trips', '/trips/new', '/bot', '/explore', '/favorites', '/favorites/1/add-to-trip', '/add-to-trip',
   '/account', '/account/appearance', '/account/notifications', '/account/sessions', '/account/connected-apps',
-  '/account/access-tokens', '/account/access-tokens/new', '/account/access-tokens/guide',
+  '/account/access-tokens', '/bot/connect', '/account/access-tokens/guide',
   '/developer/apps', '/developer/apps/new', '/privacy', '/invite',
   `/trip/${ALL_TRIP}/map?day=all`, `/trip/${ALL_TRIP}/print`, `/trip/${ALL_TRIP}/edit`,
   `/trip/${ALL_TRIP}/stop/${ALL_ENTRY}/edit`, `/trip/${ALL_TRIP}/stop/${ALL_ENTRY}/copy`,
