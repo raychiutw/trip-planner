@@ -51,6 +51,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 - 刪除 ChatPage、useConversation、useRequestSSE、`lib/sse`、AI 同意／授權元件與相關測試；e2e 假 api、HIG 場景與允許清單同步移除已退場端點。
 - ARCHITECTURE.md、DESIGN.md、GLOSSARY.md、README 改寫為 Bot 直接寫入。
 
+## [2.57.140] - 2026-12-11
+
+### For contributors
+- **修正不穩定測試「owner-missing：剪貼簿寫入失敗時選取文字並提示手動複製」（#1788）**：sheet 開啟後在下一個 animation frame 才把焦點移到「複製這句話」，而 jsdom 的 `focus()` 會清掉 selection；測試若在初始焦點落地前就點擊，剛選取的通知文字會被清掉。測試改為先等焦點落在按鈕上再點擊，並改等 `role="status"` 的文字內容（該元素一開始就存在，`findByRole` 會立刻回傳）。元件行為不變。
+
 ## [2.57.139] - 2026-11-14
 
 ### Fixed
