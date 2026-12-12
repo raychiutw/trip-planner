@@ -152,10 +152,8 @@ export default function LandingPage() {
         <header className="tp-lp-hero">
           <div className="tp-lp-hero-copy">
             <div className="tp-lp-eyebrow">旅遊行程規劃</div>
-            <h1 className="tp-lp-h1">開始規劃<br /><em>下一趟旅程</em></h1>
-            <p className="tp-lp-sub">
-              登入後建立行程，安排景點與每天的路線，看見車程與停留點如何變動。也能接上你的 Bot，請它幫你調整。
-            </p>
+            <h1 className="tp-lp-h1">你的行程，<br /><em>你的 Bot</em></h1>
+            <p className="tp-lp-sub">讓 MuseBot、Claude 這類 Bot 以你的身分查看、編輯與健檢行程。</p>
             <div className="tp-lp-cta-row">
               <a className="tp-lp-cta" href="/login">登入後開始規劃</a>
             </div>
