@@ -283,7 +283,7 @@ export default function ConsentPage() {
         </div>
 
         <p className="tp-consent-note">
-          您可隨時在「帳號設定 → 已連結的應用程式」撤銷授權。
+          您可隨時在 Bot 分頁的「我的 Bot」撤銷授權。
         </p>
       </div>
     </main>

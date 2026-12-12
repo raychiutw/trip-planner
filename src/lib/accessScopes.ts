@@ -8,6 +8,8 @@ import type { components } from '../api/schema';
 /** 存取範圍（api 的 enum；api 改 enum 時下面的窮舉檢查編譯會紅）。 */
 export type AccessScope = components['schemas']['Account_AccessToken']['scopes'][number];
 
+export type TripRange = components['schemas']['Account_TripRange'];
+
 /** 存取範圍的固定順序（同 api 的 ACCESS_SCOPES）。 */
 export const ACCESS_SCOPES = ['trips:read', 'trips:write', 'trips:delete', 'trips:manage', 'favorites:read', 'favorites:write'] as const satisfies readonly AccessScope[];
 type MissingScope = Exclude<AccessScope, (typeof ACCESS_SCOPES)[number]>;

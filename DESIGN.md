@@ -497,8 +497,8 @@ POI 類型 → tone，由 `deriveTypeMeta` 決定，驅動卡片同色系淡底 
 | `/map`、行程地圖、全域地圖 | 地圖 |
 | `/favorites`、`/favorites/:id/add-to-trip` | 收藏 |
 | `/explore`、探索結果、POI 詳細 | 收藏（active 同步「收藏」，via `additionalActivePatterns: [/^\/explore/]`）|
-| `/bot`（`/chat`、`/manage` 轉到這裡） | Bot |
-| `/account`、connected apps、developer apps | **（無）** —— 帳號不在 tab slot，這組路由不會有任何 tab 亮起 |
+| `/bot`、我的 Bot 詳情 `/bot/:kind/:id`（`/chat`、`/manage`、`/account/access-tokens/*`、`/account/connected-apps`、`/settings/connected-apps` 轉到 `/bot`） | Bot |
+| `/account`、developer apps | **（無）** —— 帳號不在 tab slot，這組路由不會有任何 tab 亮起 |
 
 ### Day Nav (Trip Detail + Map page 共用視覺)
 
@@ -548,6 +548,7 @@ owner 2026-07-18「6 條全接」+ 2026-07-21「桌機三欄 shell panel 化」�
 - `/trip/:id/stop/:eid/edit` — 編輯景點
 - `/trip/:id/stop/:eid/(copy|move)` — 複製/移動景點到其他日
 - `/developer/apps/new` — 建 OAuth client
+- `/bot/connect` — 接上新的 Bot（逐步流程：一步一畫面、進度指示；步驟只在畫面上不進網址，瀏覽器上一頁＝上一步；已填資料離開走「放棄這次設定？」）
 
 **Page 結構**
 - Shell: AppShell (sidebar desktop / bottom nav compact)

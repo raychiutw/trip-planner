@@ -28,6 +28,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 - 測試：新增 `tests/setup-auth-passthrough.ts`（全域把 `src/lib/auth` 換成穿透版，讓只驗畫面的測試維持 `fetch('/api/...')`；測認證本身的檔案以 `vi.unmock` 用真實作）。e2e 與 HIG 的主站建置另建 `dist-e2e`，以 `E2E_AUTH_PASSTHROUGH=1`（vite.config.ts 的 `authPassthrough` 外掛）換成穿透版；真 auth 的流程由 `playwright.newapi.config.js` 對本機假 api 驗證。
 - `web-api-contract.test.ts` 的 `KNOWN_GAPS` 清空（`POST /api/oauth/login` 的舊入口分支已刪）。`env-production.test.ts` 改為斷言旗標不再出現在 `.env.production` 與 `src/`。
 
+## [2.60.0] - 2026-12-12
+
+### Added
+- **Bot 分頁「我的 Bot」（#1798）**：已登入時 Bot 分頁最上方列出所有接上的 Bot，登入授權與存取權杖同一張清單、以標籤區分，每列顯示權限摘要、行程範圍；存取權杖另顯示最後使用與到期日（剩 7 天內標「即將到期」），登入授權顯示授權時間。點一筆進詳情頁看完整存取範圍與行程，可撤銷（先確認）；存取權杖另有「重新建立」。接入說明移到清單下方、預設收合。
+- **「接上新的 Bot」逐步流程 `/bot/connect`（#1799）**：先選連線方式。登入授權給可複製的 MCP 網址與通用步驟；存取權杖依序選誰會使用、存取範圍、行程範圍、名稱與到期日，依「誰會使用」帶入預設值，完成時權杖只顯示一次並附通用設定與「範例」mcp.json。「重新建立」帶入原設定，建好後詢問是否撤銷舊權杖。已填資料中途離開會先確認。
+
+### Changed
+- **以連線方式說明 Bot（#1801）**：Bot 相關畫面與文案改以「登入授權」「存取權杖」兩種連線方式說明，Claude、MuseBot 等只當「例如…」舉例；GLOSSARY 新增「連線方式」「登入授權」。
+- 帳號設定移除「存取權杖」「已連結的應用程式」兩頁，舊網址導向 `/bot`（`/account/access-tokens/new` 導向 `/bot/connect`）；同意頁改指向「我的 Bot」。
+
 ## [2.59.1] - 2026-12-12
 
 ### Fixed

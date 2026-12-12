@@ -31,16 +31,8 @@ export const GROUP_WARNING = '填進群組 bot，等於讓群組成員使用你�
 /** 說明頁範例裡代替真實權杖的佔位字。 */
 export const TOKEN_PLACEHOLDER = '<你的存取權杖>';
 
-/** Claude Code 用 OAuth 連線的指令（加入後在 Claude Code 裡用 /mcp 登入授權）。 */
-export const CLAUDE_CODE_OAUTH_COMMAND = `claude mcp add --transport http tripline ${PUBLIC_MCP_URL}`;
-
-/** Claude Code 改用存取權杖的指令（以 --header 帶 Authorization）。 */
-export function claudeCodeTokenCommand(token: string): string {
-  return `${CLAUDE_CODE_OAUTH_COMMAND} --header "Authorization: Bearer ${token}"`;
-}
-
-/** MuseBot 的 mcp.json 範例（`mcpServers.<name>` 的 url＋headers，見研究報告 A2）。 */
-export function museBotMcpJson(token: string): string {
+/** 常見 mcp.json 格式的範例（`mcpServers.<name>` 的 url＋headers），存取權杖帶在 Authorization header。 */
+export function mcpJsonExample(token: string): string {
   return JSON.stringify({ mcpServers: { tripline: { url: PUBLIC_MCP_URL, headers: { Authorization: `Bearer ${token}` } } } }, null, 2);
 }
 

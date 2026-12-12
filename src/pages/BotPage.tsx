@@ -1,16 +1,27 @@
-import type { MouseEvent } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useCurrentUser } from '../hooks/useCurrentUser';
+import { useMyBots } from '../hooks/useMyBots';
 import { routes } from '../lib/routes';
+import {
+  MY_BOT_KIND_LABEL,
+  expiringInDays,
+  myBotListMeta,
+  myBotPath,
+  permissionSummary,
+  tripRangeSummary,
+  type MyBot,
+} from '../lib/myBots';
 import AppShell from '../components/shell/AppShell';
 import DesktopSidebarConnected from '../components/shell/DesktopSidebarConnected';
 import GlobalBottomNav from '../components/shell/GlobalBottomNav';
 import TitleBar from '../components/shell/TitleBar';
 import AccountCircle from '../components/shell/AccountCircle';
+import Icon from '../components/shared/Icon';
+import ErrorBanner from '../components/shared/ErrorBanner';
 import { AccessTokensGuideSections, ACCESS_TOKENS_GUIDE_STYLES } from '../components/access-tokens/AccessTokensGuide';
 import { ACCESS_TOKENS_STYLES } from '../components/access-tokens/accessTokensStyles';
-
-const CLAUDE_SECTION_ID = 'access-token-guide-claude';
+import { MY_BOTS_STYLES } from '../components/my-bots/myBotsStyles';
 
 const SCOPED_STYLES = `
 .tp-bot-intro { padding: 20px; }
@@ -20,12 +31,68 @@ const SCOPED_STYLES = `
 .tp-bot-actions .tp-btn { text-decoration: none; }
 `;
 
-function scrollToClaudeSection(e: MouseEvent<HTMLAnchorElement>) {
-  const target = document.getElementById(CLAUDE_SECTION_ID);
-  if (!target) return;
-  e.preventDefault();
-  const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+function BotRow({ bot }: { bot: MyBot }) {
+  const permissions = permissionSummary(bot.scopes);
+  return (
+    <Link className="tp-at-row tp-mybot-row" to={myBotPath(bot)} data-testid={`my-bot-${bot.kind}-${bot.id}`}>
+      <div className="tp-at-main">
+        <div className="tp-at-name">
+          {bot.name}
+          <span className="tp-at-pill">{MY_BOT_KIND_LABEL[bot.kind]}</span>
+          {expiringInDays(bot) !== null && <span className="tp-at-badge-soon">即將到期</span>}
+        </div>
+        <div className="tp-at-meta tp-mybot-summary">
+          <span>{permissions.length > 0 ? permissions.join('、') : '不能存取行程'}</span>
+          <span>{tripRangeSummary(bot.tripRange)}</span>
+        </div>
+        <div className="tp-at-meta">
+          {myBotListMeta(bot).map((m) => <span key={m}>{m}</span>)}
+        </div>
+      </div>
+      <span className="tp-mybot-chevron"><Icon name="chevron-right" /></span>
+    </Link>
+  );
+}
+
+function MyBots() {
+  const { bots, error } = useMyBots(true);
+  return (
+    <section className="tp-at-section" aria-labelledby="my-bots-h" data-testid="my-bots">
+      <div className="tp-at-section-h">
+        <div className="tp-mybot-title">
+          <h2 id="my-bots-h">我的 Bot</h2>
+          {bots && bots.length > 0 && <span className="tp-at-count">{bots.length} 個</span>}
+        </div>
+        <Link className="tp-btn tp-btn-primary" to={routes.botConnect()} data-testid="my-bots-connect">接上新的 Bot</Link>
+      </div>
+      {error && <div className="tp-mybot-error"><ErrorBanner message={error} testId="my-bots-error" /></div>}
+      {bots === null && !error && <div className="tp-at-loading" data-testid="my-bots-loading">載入中…</div>}
+      {bots !== null && bots.length === 0 && (
+        <div className="tp-at-empty" data-testid="my-bots-empty">
+          <h3>還沒有接上任何 Bot</h3>
+          <p>按「接上新的 Bot」，選登入授權或存取權杖，照步驟設定好，它就會出現在這裡。</p>
+        </div>
+      )}
+      {bots?.map((b) => <BotRow key={`${b.kind}:${b.id}`} bot={b} />)}
+    </section>
+  );
+}
+
+function CollapsedGuide() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <div className="tp-at-section">
+        <button type="button" className="tp-mybot-disclosure" aria-expanded={open} aria-controls="bot-guide" onClick={() => setOpen((o) => !o)} data-testid="bot-guide-toggle">
+          <span>接入說明</span>
+          <Icon name="chevron-right" />
+        </button>
+      </div>
+      <div id="bot-guide" hidden={!open}>
+        {open && <AccessTokensGuideSections />}
+      </div>
+    </>
+  );
 }
 
 export default function BotPage() {
@@ -35,28 +102,32 @@ export default function BotPage() {
     <div className="tp-at-shell" data-testid="bot-page">
       <TitleBar title="Bot" account={<AccountCircle />} />
       <div className="tp-at-inner">
-        <section className="tp-at-section tp-bot-intro" aria-labelledby="bot-intro-h" data-testid="bot-intro">
-          <h2 id="bot-intro-h">讓你的 Bot 管理行程</h2>
-          <p>Tripline 不內建 AI。把 MuseBot、Claude 這類 Bot 接上公開 MCP，它就能以你的身分查看與編輯行程、做健檢、整理筆記，改動立即生效。</p>
-          {user === null ? (
-            <div className="tp-bot-actions">
-              <Link className="tp-btn tp-btn-primary" to={`${routes.login()}?redirect_after=${encodeURIComponent(routes.bot())}`}>登入</Link>
-            </div>
-          ) : user ? (
-            <div className="tp-bot-actions">
-              <Link className="tp-btn tp-btn-primary" to={`${routes.accountAccessTokens()}/new`}>建立存取權杖</Link>
-              <a className="tp-btn" href={`#${CLAUDE_SECTION_ID}`} onClick={scrollToClaudeSection}>用 Claude 連接</a>
-            </div>
-          ) : null}
-        </section>
-        <AccessTokensGuideSections />
+        {user ? (
+          <>
+            <MyBots />
+            <CollapsedGuide />
+          </>
+        ) : (
+          <>
+            <section className="tp-at-section tp-bot-intro" aria-labelledby="bot-intro-h" data-testid="bot-intro">
+              <h2 id="bot-intro-h">讓你的 Bot 管理行程</h2>
+              <p>Tripline 不內建 AI。用登入授權或存取權杖把你的 Bot（例如 Claude、MuseBot）接上公開 MCP，它就能以你的身分查看與編輯行程、做健檢、整理筆記，改動立即生效。</p>
+              {user === null && (
+                <div className="tp-bot-actions">
+                  <Link className="tp-btn tp-btn-primary" to={`${routes.login()}?redirect_after=${encodeURIComponent(routes.bot())}`}>登入</Link>
+                </div>
+              )}
+            </section>
+            <AccessTokensGuideSections />
+          </>
+        )}
       </div>
     </div>
   );
 
   return (
     <>
-      <style>{ACCESS_TOKENS_STYLES + ACCESS_TOKENS_GUIDE_STYLES + SCOPED_STYLES}</style>
+      <style>{ACCESS_TOKENS_STYLES + ACCESS_TOKENS_GUIDE_STYLES + MY_BOTS_STYLES + SCOPED_STYLES}</style>
       <AppShell sidebar={<DesktopSidebarConnected />} main={main} bottomNav={<GlobalBottomNav authed={user != null} />} />
     </>
   );

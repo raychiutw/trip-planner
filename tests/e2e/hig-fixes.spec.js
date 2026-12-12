@@ -28,7 +28,7 @@ async function open(page, name, vp) {
 }
 
 // 發現 1：帳號子頁上方小標緊貼固定頁首（無間距、被壓住）
-for (const name of ['account-sessions', 'account-connected-apps', 'developer-apps']) {
+for (const name of ['account-sessions', 'developer-apps']) {
   for (const [vpName, vp] of [['手機', MOBILE], ['桌機', DESKTOP]]) {
     test(`小標不被固定頁首壓住：${name} · ${vpName}`, async ({ page }) => {
       await open(page, name, vp);

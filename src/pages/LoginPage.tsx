@@ -571,7 +571,7 @@ export default function LoginPage() {
               </div>
               <div className="tp-feat-body">
                 <div className="tp-feat-title">接上你的 Bot</div>
-                <div className="tp-feat-desc">讓 MuseBot、Claude 這類 Bot 以你的身分查看與編輯行程。</div>
+                <div className="tp-feat-desc">用登入授權或存取權杖接上你的 Bot（例如 Claude、MuseBot），它就能以你的身分查看與編輯行程。</div>
               </div>
             </div>
           </div>

@@ -90,9 +90,10 @@ describe('LandingPage — 不得殘留已否決的文案', () => {
 });
 
 describe('LandingPage — 主視覺講 Bot，不講聊天', () => {
-  it('大標是「你的行程，你的 Bot」，說明講 Bot 以你的身分查看、編輯與健檢行程', () => {
+  it('大標是「你的行程，你的 Bot」，說明以連線方式介紹 Bot，特定工具只當舉例', () => {
     render(<MemoryRouter><LandingPage /></MemoryRouter>);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('你的行程，你的 Bot');
-    expect(screen.getByText('讓 MuseBot、Claude 這類 Bot 以你的身分查看、編輯與健檢行程。')).toBeInTheDocument();
+    expect(screen.getByText('用登入授權或存取權杖接上你的 Bot（例如 Claude、MuseBot），它就能以你的身分查看、編輯與健檢行程。')).toBeInTheDocument();
+    expect(page).not.toMatch(/MuseBot、Claude 這類 Bot/);
   });
 });

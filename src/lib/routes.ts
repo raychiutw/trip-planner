@@ -40,6 +40,7 @@ export const routes = {
 
   // Other top-level
   bot: () => '/bot',
+  botConnect: (from?: string) => (from ? `/bot/connect?from=${encodeURIComponent(from)}` : '/bot/connect'),
   map: () => '/map',
   explore: () => '/explore',
 } as const;
