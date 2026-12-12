@@ -4,7 +4,7 @@
  * 內建 AI 退場（ADR-0015）：頁面只顯示既有報告，改由「請你的 Bot 處理」引導使用者的 Bot 寫入。
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, cleanup, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 const apiFetchRawMock = vi.fn<(path: string, init?: RequestInit) => Promise<Response>>();
@@ -132,6 +132,16 @@ describe('TripHealthCheckPage', () => {
     await waitFor(() => expect(screen.getByTestId('ai-health-empty')).toBeTruthy());
     expect(screen.queryByTestId('ai-health-ask-bot')).toBeNull();
     expect(screen.queryByRole('button', { name: '請你的 Bot 處理' })).toBeNull();
+  });
+
+  it('檢視成員的空狀態只說尚未有健檢報告，不提請 Bot', async () => {
+    myTripsMock.mockReturnValue({ trips: [{ tripId: 'T1', name: 't', role: 'viewer' }], status: 'ready' });
+    mockSequence([makeResponse({ report: null })]);
+    renderPage();
+
+    const empty = await screen.findByTestId('ai-health-empty');
+    expect(within(empty).getByRole('heading', { name: '尚未有健檢報告' })).toBeTruthy();
+    expect(empty.textContent).not.toContain('Bot');
   });
 
   it('Bot 寫入的報告顯示來源 Bot 與日期', async () => {

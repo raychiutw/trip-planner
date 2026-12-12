@@ -500,8 +500,14 @@ export default function TripHealthCheckPage() {
             <div className="icon-bubble" aria-hidden="true">
               <Icon name="sparkle" />
             </div>
-            <h2>尚未健檢過此行程</h2>
-            <div className="sub">請你的 Bot 檢視整份行程，找出時間衝突、距離過遠、漏掉必排景點等問題，報告會顯示在這裡。</div>
+            {canAskBot ? (
+              <>
+                <h2>尚未健檢過此行程</h2>
+                <div className="sub">請你的 Bot 檢視整份行程，找出時間衝突、距離過遠、漏掉必排景點等問題，報告會顯示在這裡。</div>
+              </>
+            ) : (
+              <h2>尚未有健檢報告</h2>
+            )}
           </div>
         )}
 

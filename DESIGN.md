@@ -622,7 +622,7 @@ owner 2026-07-18「6 條全接」+ 2026-07-21「桌機三欄 shell panel 化」�
 | State | UI |
 |-------|----|
 | loading | skeleton（`ai-health-skeleton`） |
-| empty (`report === null`) | `tp-ai-health-empty` block + sparkle bubble +「尚未健檢過此行程」，引導請 Bot 處理 |
+| empty (`report === null`) | `tp-ai-health-empty` block + sparkle bubble；可寫入的成員看到「尚未健檢過此行程」並引導請 Bot 處理，檢視成員（viewer）只看到「尚未有健檢報告」 |
 | 有 findings | severity-grouped findings（高/中/低），hero meta 標示「由 〈Bot〉 產生於 〈日期〉」與建議數 |
 | completed 且 `findings.length===0` | success bubble +「看起來沒有問題」 |
 | 讀取失敗 | `ai-health-read-error` 提示 +「重試讀取健檢報告」；有上次報告時保留顯示 |
@@ -676,10 +676,10 @@ owner 2026-07-18「6 條全接」+ 2026-07-21「桌機三欄 shell panel 化」�
 
 **Bot 來源與維護權**：
 - Bot 寫入的項目在內容下方標示「由 〈Bot〉 產生於 〈日期〉」（`NoteBotSource`）
-- Bot 維護中的行前須知、緊急聯絡另顯示「AI 產生」chip
+- Bot 維護中的行前須知、緊急聯絡另顯示「Bot 維護」chip
 - 第一次進入編輯 Bot 來源項目即轉人工維護，之後 Bot 不能修改或刪除
 - Bot 來源但已人工維護的行前須知、緊急聯絡在編輯 actions 顯示「交還 Bot 維護」
-- 刪除 Bot 來源的行前須知、緊急聯絡時記入「已排除 N 項」；排除清單使用可存取對話框（focus trap、Escape、關閉後 focus return、44px controls），可逐項恢復
+- 刪除行前須知、緊急聯絡一律走 ConfirmModal（「此操作無法復原」），完成後 toast「已刪除」；不留排除紀錄，沒有「已排除項目」清單或恢復
 
 **Visual specs**：
 - Section card: 12px gap + 1px hairline border + secondary bg + `tp-notes-section.is-open` border 改 `line-strong`
