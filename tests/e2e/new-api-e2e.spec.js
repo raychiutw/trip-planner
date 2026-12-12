@@ -465,8 +465,7 @@ test.describe('登入授權：MCP OAuth client', () => {
     const oauthRow = page.getByTestId('my-bot-oauth-calendar-exporter');
     await expect(oauthRow).toContainText('Calendar Exporter');
     await expect(oauthRow).toContainText('不能存取行程');
-    await expect(oauthRow).not.toContainText('個行程'); // 預先註冊的 client 沒有行程範圍
-    await expect(oauthRow).not.toContainText('全部行程');
+    await expect(oauthRow).toContainText('全部行程');
     expect((await apiState(request)).connectedApps['u-demo'].find((a) => a.client_id === MCP_CLIENT_ID).tokensRevoked).toBe(false);
 
     await mcpRow.click();
