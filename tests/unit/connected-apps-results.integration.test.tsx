@@ -47,7 +47,7 @@ it('distinguishes an empty grant list from a failed read', async () => {
 it('shows a failed read without saying the grant list is empty', async () => {
   appsResponse = json({ error: { code: 'SYS_INTERNAL' } }, 503);
   showPage();
-  expect(await screen.findByTestId('connected-apps-error')).toHaveTextContent('無法載入已連結應用');
+  expect(await screen.findByTestId('connected-apps-error')).toHaveTextContent('無法載入已連結的應用程式');
   expect(screen.queryByTestId('connected-apps-empty')).toBeNull();
 });
 
@@ -114,6 +114,6 @@ it('keeps valid grants readable alongside missing and malformed authorization ti
   ] });
   showPage();
   expect(await screen.findByTestId('connected-apps-row-calendar')).toHaveTextContent('2026年4月18日');
-  expect(screen.getByTestId('connected-apps-row-broken-time')).toHaveTextContent('授權時間未知');
-  expect(screen.getByTestId('connected-apps-row-invalid-time')).toHaveTextContent('授權時間未知');
+  expect(screen.getByTestId('connected-apps-row-broken-time')).toHaveTextContent('授權於未知');
+  expect(screen.getByTestId('connected-apps-row-invalid-time')).toHaveTextContent('授權於未知');
 });

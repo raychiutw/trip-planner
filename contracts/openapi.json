@@ -225,6 +225,202 @@
           "version"
         ]
       },
+      "Account_AccessTokenList": {
+        "type": "object",
+        "properties": {
+          "accessTokens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Account_AccessToken"
+            }
+          }
+        },
+        "required": [
+          "accessTokens"
+        ]
+      },
+      "Account_AccessToken": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "tokenHint": {
+            "type": "string",
+            "description": "明文末 4 碼（辨認用）"
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "trips:read",
+                "trips:write",
+                "trips:delete",
+                "trips:manage",
+                "favorites:read",
+                "favorites:write"
+              ],
+              "description": "存取範圍（只是上限，實際能做的事再與成員角色取交集）"
+            }
+          },
+          "tripRange": {
+            "$ref": "#/components/schemas/Account_TripRange"
+          },
+          "expiresAt": {
+            "type": "string",
+            "description": "到期時間（ISO 8601）"
+          },
+          "lastUsedAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "最後使用時間（ISO 8601）；沒用過為 null"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "建立時間（ISO 8601）"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "tokenHint",
+          "scopes",
+          "tripRange",
+          "expiresAt",
+          "lastUsedAt",
+          "createdAt"
+        ]
+      },
+      "Account_TripRange": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "all"
+                ]
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "selected"
+                ]
+              },
+              "tripIds": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "minItems": 1,
+                "maxItems": 50
+              }
+            },
+            "required": [
+              "kind",
+              "tripIds"
+            ]
+          }
+        ],
+        "description": "行程範圍：全部行程（每次請求即時判定），或指定行程（建立時必須是自己目前所屬的行程）"
+      },
+      "Account_AccessTokenCreated": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "存取權杖明文（`tripline_pat_` 開頭）。只在這裡出現一次，伺服器只存雜湊"
+          },
+          "accessToken": {
+            "$ref": "#/components/schemas/Account_AccessToken"
+          }
+        },
+        "required": [
+          "token",
+          "accessToken"
+        ]
+      },
+      "Account_AccessTokenCreateBody": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50,
+            "description": "名稱（讓使用者辨認用途，例如 MuseBot），1–50 字"
+          },
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "trips:read",
+                "trips:write",
+                "trips:delete",
+                "trips:manage",
+                "favorites:read",
+                "favorites:write"
+              ],
+              "description": "存取範圍（只是上限，實際能做的事再與成員角色取交集）"
+            },
+            "minItems": 1,
+            "description": "存取範圍；沒帶預設只有 trips:read"
+          },
+          "tripRange": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Account_TripRange"
+              },
+              {
+                "description": "行程範圍；沒帶預設全部行程"
+              }
+            ]
+          },
+          "expiresInDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 90,
+            "description": "幾天後到期，1–90，必填（介面預設 30 天由 client 帶）。另有閒置失效：最後一次使用（從未使用則自建立起）超過 90 天即失效"
+          }
+        },
+        "required": [
+          "name",
+          "expiresInDays"
+        ]
+      },
+      "Account_AccessTokenRevoked": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "revokedId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "revokedId"
+        ]
+      },
       "Account_ConnectedAppsList": {
         "type": "object",
         "properties": {
@@ -273,6 +469,54 @@
           "granted_at": {
             "type": "number",
             "description": "授權時間（epoch 毫秒）"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "oauth",
+              "mcp_oauth"
+            ],
+            "description": "oauth＝預先註冊的 client；mcp_oauth＝以 CIMD 註冊、只能用在公開 MCP 的 client（client_id 是網址，撤銷時要 encodeURIComponent）"
+          },
+          "trip_range": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "all"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "selected"
+                    ]
+                  },
+                  "tripIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "kind",
+                  "tripIds"
+                ]
+              }
+            ],
+            "description": "行程範圍（只有 mcp_oauth 有）"
           }
         },
         "required": [
@@ -283,7 +527,8 @@
           "homepage_url",
           "status",
           "scopes",
-          "granted_at"
+          "granted_at",
+          "kind"
         ]
       },
       "Account_ConnectedAppRevoked": {
@@ -496,6 +741,10 @@
           "new_password": {
             "type": "string",
             "description": "新密碼，至少 8 字元，不可與目前密碼相同"
+          },
+          "revoke_access_tokens": {
+            "type": "boolean",
+            "description": "true＝同時撤銷這個帳號所有的存取權杖（第三方工具會立即無法連線）；沒帶或 false＝不撤銷。不是布林值 → 400 DATA_VALIDATION。每張被撤銷的權杖記入 auth_audit_log（access_token_revoke）"
           }
         },
         "required": [
@@ -3233,18 +3482,73 @@
               },
               "app_name": {
                 "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "registered",
+                  "mcp_oauth"
+                ],
+                "description": "registered＝client_apps 預先註冊；mcp_oauth＝CIMD client（名稱取自 client 自架的 metadata document，未經本站審核）"
               }
             },
             "required": [
               "client_id",
-              "app_name"
+              "app_name",
+              "kind"
             ]
           },
           "scopes": {
             "type": "array",
             "items": {
               "type": "string"
-            }
+            },
+            "description": "MCP OAuth（CIMD client）：同意頁可勾選、也是預設勾選的存取範圍（client 申請的存取範圍，加上必勾的 trips:read；不含 offline_access）。其餘 client：同意後核發的範圍"
+          },
+          "redirect_host": {
+            "type": "string",
+            "description": "回呼網址的 host（含 port）；MCP 規範要求同意頁清楚顯示"
+          },
+          "localhost_redirect": {
+            "type": "boolean",
+            "description": "回呼網址是 localhost／127.0.0.1／[::1]；為 true 時同意頁應加警示（CIMD 無法防 localhost 冒名）"
+          },
+          "mcp": {
+            "type": "object",
+            "properties": {
+              "resource": {
+                "type": "string",
+                "description": "綁定的 resource（token 只能用在這個網址）"
+              },
+              "requested_scopes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "client 原本申請的範圍（照 client 的順序，不含 offline_access）"
+              },
+              "trip_range": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "all"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "description": "行程範圍的預設值（全部）；使用者可在同意頁改成指定行程"
+              }
+            },
+            "required": [
+              "resource",
+              "requested_scopes",
+              "trip_range"
+            ],
+            "description": "只有 CIMD client（MCP OAuth）有"
           },
           "needs_consent": {
             "type": "boolean"
@@ -3271,6 +3575,8 @@
         "required": [
           "client",
           "scopes",
+          "redirect_host",
+          "localhost_redirect",
           "needs_consent",
           "expires_at",
           "from_app",
@@ -3287,6 +3593,71 @@
         "required": [
           "redirect_to"
         ]
+      },
+      "OauthMisc_AuthRequestApproveBody": {
+        "type": "object",
+        "properties": {
+          "scopes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "trips:read",
+                "trips:write",
+                "trips:delete",
+                "trips:manage",
+                "favorites:read",
+                "favorites:write"
+              ]
+            },
+            "minItems": 1,
+            "description": "使用者勾選的存取範圍：必須在 GET 回的 scopes（可勾選範圍）內，且必須包含 trips:read；沒帶＝只核發 trips:read"
+          },
+          "trip_range": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "all"
+                    ]
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "selected"
+                    ]
+                  },
+                  "tripIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    },
+                    "minItems": 1,
+                    "maxItems": 50
+                  }
+                },
+                "required": [
+                  "kind",
+                  "tripIds"
+                ]
+              }
+            ],
+            "description": "行程範圍：全部（每次請求即時判定），或指定行程（1–50 個，必須是自己目前所屬的行程）；沒帶＝全部"
+          }
+        }
       },
       "OauthMisc_ClientInfo": {
         "type": "object",
@@ -6821,6 +7192,180 @@
           },
           "403": {
             "description": "token 屬於非第一方的 client，或是 trip 範圍的受限 token（code: PERM_DENIED）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/account/access-tokens": {
+      "get": {
+        "summary": "存取權杖列表",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "有效（未撤銷、未過期）的存取權杖，新到舊；不含明文與雜湊",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account_AccessTokenList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登入、token 無效或已過期（code: AUTH_REQUIRED）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "token 屬於非第一方的 client，或是 trip 範圍的受限 token（code: PERM_DENIED）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "建立存取權杖",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Account_AccessTokenCreateBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "已建立；明文 token 只在這裡出現一次",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account_AccessTokenCreated"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "name 長度、scopes、tripRange（指定行程必須是自己目前所屬的行程）或 expiresInDays 沒帶或不符規則（1–90），或 body 不是合法 JSON（code: DATA_VALIDATION）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登入、token 無效或已過期（code: AUTH_REQUIRED）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "token 屬於非第一方的 client，或是 trip 範圍的受限 token（code: PERM_DENIED）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "有效的存取權杖已達上限 10 張（code: ACCESS_TOKEN_LIMIT_REACHED）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/account/access-tokens/{id}": {
+      "delete": {
+        "summary": "撤銷存取權杖",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "已撤銷，立即生效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account_AccessTokenRevoked"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登入、token 無效或已過期（code: AUTH_REQUIRED）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "token 屬於非第一方的 client，或是 trip 範圍的受限 token（code: PERM_DENIED）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "不存在、不是自己的或已撤銷，一律同一個回應（code: ACCESS_TOKEN_NOT_FOUND）",
             "content": {
               "application/json": {
                 "schema": {
@@ -13572,16 +14117,6 @@
               }
             }
           },
-          "400": {
-            "description": "授權請求不存在、已過期或已使用（DATA_VALIDATION）",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
           "401": {
             "description": "沒有有效 bearer",
             "content": {
@@ -13594,6 +14129,16 @@
           },
           "403": {
             "description": "service token 沒有使用者身份（PERM_DENIED）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "授權請求不存在、已過期、已使用，或 client 已停用／redirect_uri 已取消註冊（OAUTH_REQUEST_GONE）；重送也沒用，要回 client 重新發起授權",
             "content": {
               "application/json": {
                 "schema": {
@@ -13623,6 +14168,16 @@
             "in": "path"
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OauthMisc_AuthRequestApproveBody"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "同意：回帶 code 或 error 的 redirect_to（由 server 端存的 redirect_uri 組成）",
@@ -13635,7 +14190,7 @@
             }
           },
           "400": {
-            "description": "授權請求不存在、已過期、已使用，或 client 已停用（DATA_VALIDATION，ApiError 形狀）；mobile client 與環境不符（unauthorized_client，OAuth 扁平形狀，且該授權請求已被消耗）",
+            "description": "body 不合規則（DATA_VALIDATION，ApiError 形狀：JSON 無效、形狀不對、勾了 GET scopes 以外的範圍、沒勾 trips:read、指定了不屬於自己的行程，或對非 MCP 授權帶 scopes／trip_range；這些情況授權請求不會被消耗，可修正後重送）；mobile client 與環境不符（unauthorized_client，OAuth 扁平形狀，且該授權請求已被消耗）",
             "content": {
               "application/json": {
                 "schema": {
@@ -13663,6 +14218,16 @@
           },
           "403": {
             "description": "service token 沒有使用者身份（PERM_DENIED）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "授權請求不存在、已過期、已使用，或 client 已停用／redirect_uri 已取消註冊（OAUTH_REQUEST_GONE）；重送也沒用，要回 client 重新發起授權",
             "content": {
               "application/json": {
                 "schema": {
@@ -13704,18 +14269,11 @@
             }
           },
           "400": {
-            "description": "授權請求不存在、已過期、已使用，或 client 已停用（DATA_VALIDATION，ApiError 形狀）；mobile client 與環境不符（unauthorized_client，OAuth 扁平形狀，且該授權請求已被消耗）",
+            "description": "mobile client 與環境不符（unauthorized_client，OAuth 扁平形狀，且該授權請求已被消耗）",
             "content": {
               "application/json": {
                 "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/ApiError"
-                    },
-                    {
-                      "$ref": "#/components/schemas/OauthMisc_OAuthError"
-                    }
-                  ]
+                  "$ref": "#/components/schemas/OauthMisc_OAuthError"
                 }
               }
             }
@@ -13732,6 +14290,16 @@
           },
           "403": {
             "description": "service token 沒有使用者身份（PERM_DENIED）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "授權請求不存在、已過期、已使用，或 client 已停用／redirect_uri 已取消註冊（OAUTH_REQUEST_GONE）；重送也沒用，要回 client 重新發起授權",
             "content": {
               "application/json": {
                 "schema": {
@@ -13790,7 +14358,7 @@
             "description": "已記下（綁定目前使用者；null 為清除）"
           },
           "400": {
-            "description": "授權請求不存在、已過期或已使用，或 intent 值不合法（只收 enable 或 null）（DATA_VALIDATION）",
+            "description": "intent 值不合法（只收 enable 或 null）（DATA_VALIDATION）",
             "content": {
               "application/json": {
                 "schema": {
@@ -13811,6 +14379,16 @@
           },
           "403": {
             "description": "service token 沒有使用者身份（PERM_DENIED）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "授權請求不存在、已過期、已使用，或 client 已停用／redirect_uri 已取消註冊（OAUTH_REQUEST_GONE）；重送也沒用，要回 client 重新發起授權",
             "content": {
               "application/json": {
                 "schema": {

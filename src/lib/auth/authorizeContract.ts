@@ -3,6 +3,7 @@
  * 型別一律從 api 的 OpenAPI（src/api/schema.d.ts）推導，api 改 enum 時這裡編譯就會紅，不用 `as` 強轉。
  */
 import type { paths } from '../../api/schema';
+import type { AccessScope } from '../accessScopes';
 
 type AuthorizeQuery = NonNullable<paths['/api/oauth/authorize']['get']['parameters']['query']>;
 
@@ -29,6 +30,18 @@ export function parseBiometricHint(raw: string | null): BiometricHint | null {
   return raw !== null && isHint(raw) ? raw : null;
 }
 
+/** MCP 授權 approve 的 body（使用者的勾選；api 的 OauthMisc_AuthRequestApproveBody）。 */
+export type McpGrant = NonNullable<
+  paths['/api/oauth/authorize/requests/{id}/approve']['post']['requestBody']
+>['content']['application/json'];
+/** 行程範圍。 */
+export type TripRange = NonNullable<McpGrant['trip_range']>;
+
+// 存取範圍的型別與順序在 lib/accessScopes（單一來源）；approve body 的 enum 與它不一致時這裡編譯失敗。
+type GrantScope = NonNullable<McpGrant['scopes']>[number];
+const assertSameScopes: [GrantScope, AccessScope] extends [AccessScope, GrantScope] ? true : never = true;
+void assertSameScopes;
+
 export const REQUEST_ID = /^[A-Za-z0-9_-]{1,128}$/;
 
 type RequestPath = Extract<keyof paths, `/api/oauth/authorize/requests/{id}${string}`>;
@@ -36,10 +49,13 @@ type RequestPath = Extract<keyof paths, `/api/oauth/authorize/requests/{id}${str
 export const AUTHORIZE_PATH = {
   request: '/api/oauth/authorize/requests/{id}',
   approve: '/api/oauth/authorize/requests/{id}/approve',
+  deny: '/api/oauth/authorize/requests/{id}/deny',
   intent: '/api/oauth/authorize/requests/{id}/intent',
 } as const satisfies Record<string, RequestPath>;
 
 export const USERINFO_PATH = '/api/oauth/userinfo' as const satisfies keyof paths;
+/** 同意頁「指定行程」的清單。 */
+export const MY_TRIPS_PATH = '/api/my-trips' as const satisfies keyof paths;
 
 export function authorizePath(key: keyof typeof AUTHORIZE_PATH, requestId: string): string {
   return AUTHORIZE_PATH[key].replace('{id}', requestId);

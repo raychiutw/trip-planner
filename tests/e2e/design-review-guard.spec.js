@@ -45,6 +45,9 @@ const NO_TAB_OVERLAP_PAGES = [
   { name: 'favorites', path: '/favorites' },
   { name: 'account', path: '/account' },
   { name: 'chat', path: '/chat' },
+  { name: 'access-tokens', path: '/account/access-tokens' },
+  { name: 'access-tokens-new', path: '/account/access-tokens/new' },
+  { name: 'access-tokens-guide', path: '/account/access-tokens/guide' },
 ];
 
 /**
@@ -66,6 +69,9 @@ const CONTRAST_PAGES = [
     },
   },
   { name: 'account', path: '/account' },
+  { name: 'access-tokens', path: '/account/access-tokens' },
+  { name: 'access-tokens-new', path: '/account/access-tokens/new' },
+  { name: 'access-tokens-guide', path: '/account/access-tokens/guide' },
 ];
 
 /**
@@ -155,6 +161,9 @@ const H1_PAGES = [
   { name: 'account', path: '/account' },
   { name: 'sessions', path: '/account/sessions' },
   { name: 'map', path: `/trip/${TRIP_ID}/map?day=all` },
+  { name: 'access-tokens', path: '/account/access-tokens' },
+  { name: 'access-tokens-new', path: '/account/access-tokens/new' },
+  { name: 'access-tokens-guide', path: '/account/access-tokens/guide' },
 ];
 
 /** @type {PageCase[]} */

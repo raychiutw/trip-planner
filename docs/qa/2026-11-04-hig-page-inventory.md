@@ -22,6 +22,7 @@
 | `/account/sessions` | SessionsPage | 已取證 | 5 | account-sessions |
 | `/account/password` | ChangePasswordPage | 已取證 | 0 | change-password、change-password-current-invalid、change-password-too-short、change-password-same、change-password-rate-limited、change-password-success（要旗標，走埠 3001 的建置） |
 | `/account/connected-apps` | ConnectedAppsPage | 已取證 | 3 | account-connected-apps |
+| `/account/access-tokens/*` | AccessTokensPage | 已取證（#1769；列表、`/new` 建立表單與 `/guide` 接入說明（#1778）同一個 Route） | 1 | account-access-tokens、account-access-tokens-new、account-access-tokens-new-write、account-access-tokens-guide（接入說明）、popup-access-token-reveal（明文對話框） |
 | `/settings/appearance` | AppearanceSettingsPage | 已取證（路由別名，同元件） | 0 | account-appearance（同一元件，未另開場景） |
 | `/settings/notifications` | NotificationsSettingsPage | 已取證（路由別名，同元件） | 0 | account-notifications（同一元件，未另開場景） |
 | `/settings/sessions` | SessionsPage | 已取證（路由別名，同元件） | 4 | account-sessions（同一元件，未另開場景） |
@@ -48,7 +49,7 @@
 | `/developer/apps` | DeveloperAppsPage | 已取證 | 5 | developer-apps |
 | `/developer/apps/new` | DeveloperAppNewPage | 已取證 | 3 | developer-apps-new |
 | `/oauth/consent` | ConsentPage | 已取證 | 1 | oauth-consent、oauth-consent-unknown-scope、oauth-consent-error |
-| `/oauth/authorize` | OauthAuthorizePage | 已取證 | 0 | oauth-authorize、oauth-authorize-scopes、oauth-authorize-login、oauth-authorize-login-error、oauth-authorize-error（走埠 3001 的建置，憑證種進 IndexedDB） |
+| `/oauth/authorize` | OauthAuthorizePage | 已取證 | 0 | oauth-authorize、oauth-authorize-scopes、oauth-authorize-mcp、oauth-authorize-mcp-localhost、oauth-authorize-mcp-step2（MCP OAuth 兩步驟同意頁，#1775）、oauth-authorize-login、oauth-authorize-login-error、oauth-authorize-error（走埠 3001 的建置，憑證種進 IndexedDB） |
 | `/invite` | InvitePage | 已取證 | 1 | invite、invite-invalid |
 | `/trips` | TripsListPage | 已取證 | 21 | trips-list、trips-list-empty、trips-list-error |
 | `/trips/new` | NewTripPage | 已取證 | 2 | trips-new |

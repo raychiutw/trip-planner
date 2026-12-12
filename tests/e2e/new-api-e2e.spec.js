@@ -226,6 +226,8 @@ test.describe('變更密碼（fresh-auth：必須提供目前密碼）', () => {
 
     await loginWithPassword(page);
     await expect(page).toHaveURL(/\/trips/);
+    const passwordBodies = [];
+    page.on('request', (r) => { if (r.method() === 'POST' && r.url().endsWith('/api/account/password')) passwordBodies.push(r.postDataJSON()); });
     await page.goto('/account/password');
     await expect(page.getByTestId('change-password-page')).toBeVisible();
 
@@ -235,12 +237,18 @@ test.describe('變更密碼（fresh-auth：必須提供目前密碼）', () => {
     await expect(page.getByText('目前密碼不正確')).toBeVisible();
     expect((await apiState(request)).families.filter((f) => f.revoked)).toEqual([]);
 
+    // 「同時撤銷所有存取權杖」預設不勾
+    await expect(page.getByRole('checkbox', { name: '同時撤銷所有存取權杖' })).not.toBeChecked();
     await page.getByTestId('change-password-current').fill(DEMO.password);
     await page.getByTestId('change-password-submit').click();
     await expect(page).toHaveURL(/\/account$/);
     const s = await apiState(request);
     expect(s.families.filter((f) => f.revoked)).toHaveLength(1);
     expect(s.families.filter((f) => !f.revoked)).toHaveLength(1);
+    // 不勾：存取權杖全數保留，且 body 根本不帶 revoke_access_tokens
+    expect(s.accessTokens['u-demo'].every((t) => !t.revoked)).toBe(true);
+    expect(passwordBodies).toHaveLength(2);
+    expect(passwordBodies.every((body) => !('revoke_access_tokens' in body))).toBe(true);
 
     // 這個裝置仍登入（重新整理不被踢）；另一台裝置下次 refresh 就被拒
     await page.goto('/account');
@@ -248,6 +256,133 @@ test.describe('變更密碼（fresh-auth：必須提供目前密碼）', () => {
     await otherPage.goto('/account');
     await expect(otherPage).toHaveURL(/\/login/);
     await other.close();
+  });
+
+  test('勾選「同時撤銷所有存取權杖」：送出 revoke_access_tokens: true，所有存取權杖失效，這個裝置仍登入', async ({ page, request }) => {
+    await loginWithPassword(page);
+    await expect(page).toHaveURL(/\/trips/);
+    const passwordBodies = [];
+    page.on('request', (r) => { if (r.method() === 'POST' && r.url().endsWith('/api/account/password')) passwordBodies.push(r.postDataJSON()); });
+    await page.goto('/account/password');
+    await expect(page.getByTestId('change-password-page')).toBeVisible();
+    expect((await apiState(request)).accessTokens['u-demo'].filter((t) => !t.revoked)).toHaveLength(2);
+
+    await page.getByTestId('change-password-current').fill(DEMO.password);
+    await page.getByTestId('change-password-new').fill('brand-new-pass-9');
+    await page.getByRole('checkbox', { name: '同時撤銷所有存取權杖' }).check();
+    await page.getByTestId('change-password-submit').click();
+    await expect(page).toHaveURL(/\/account$/);
+
+    expect(passwordBodies).toEqual([{ current_password: DEMO.password, new_password: 'brand-new-pass-9', revoke_access_tokens: true }]);
+    const s = await apiState(request);
+    expect(s.accessTokens['u-demo'].every((t) => t.revoked)).toBe(true);
+    expect(s.families.filter((f) => !f.revoked)).toHaveLength(1);
+    await page.goto('/account');
+    await expect(page.getByTestId('account-page')).toBeVisible();
+  });
+});
+
+test.describe('存取權杖（#1769）', () => {
+  const PROD_MCP = 'https://trip-planner-api-production.lean-lean.workers.dev/mcp';
+  const tokenBodies = (page) => {
+    const bodies = [];
+    page.on('request', (r) => { if (r.method() === 'POST' && r.url().endsWith('/api/account/access-tokens')) bodies.push(r.postDataJSON()); });
+    return bodies;
+  };
+  const openList = async (page) => {
+    await loginWithPassword(page);
+    await expect(page).toHaveURL(/\/trips/);
+    await page.goto('/account');
+    await page.getByTestId('account-row-access-tokens').click();
+    await expect(page).toHaveURL(/\/account\/access-tokens$/);
+    await expect(page.getByTestId('access-token-at-1')).toBeVisible();
+  };
+
+  test('建立：預設只勾查看行程、勾寫入警告轉紅；明文與 MuseBot 設定只顯示一次，關掉、重新整理後都拿不回來', async ({ page, request }) => {
+    await openList(page);
+    const bodies = tokenBodies(page);
+    await page.getByTestId('access-token-new').click();
+    await expect(page).toHaveURL(/\/account\/access-tokens\/new$/);
+    const warning = page.getByTestId('access-token-group-warning');
+    await expect(warning).toHaveAttribute('data-danger', 'false');
+    await expect(page.getByRole('checkbox', { name: /查看行程/ })).toBeChecked();
+    await expect(page.getByRole('checkbox', { name: /修改行程/ })).not.toBeChecked();
+
+    await page.getByTestId('access-token-name').fill('家裡的 MuseBot');
+    await page.getByRole('checkbox', { name: /修改行程/ }).check();
+    await expect(warning).toHaveAttribute('data-danger', 'true');
+    await expect(warning).toContainText('「修改行程」');
+    await page.getByTestId('access-token-create-submit').click();
+
+    const dialog = page.getByTestId('access-token-reveal');
+    await expect(dialog).toBeVisible();
+    await expect(page).toHaveURL(/\/account\/access-tokens$/);
+    const plaintext = (await dialog.getByTestId('access-token-plaintext').textContent()) ?? '';
+    expect(plaintext).toMatch(/^tripline_pat_/);
+    expect(JSON.parse((await dialog.getByTestId('access-token-mcp-json').textContent()) ?? '')).toEqual({
+      mcpServers: { tripline: { url: PROD_MCP, headers: { Authorization: `Bearer ${plaintext}` } } },
+    });
+    expect(bodies).toEqual([{ name: '家裡的 MuseBot', scopes: ['trips:read', 'trips:write'], tripRange: { kind: 'all' }, expiresInDays: 30 }]);
+    const s = await apiState(request);
+    expect(s.issuedTokens).toBe(1);
+    const created = s.accessTokens['u-demo'].find((t) => t.name === '家裡的 MuseBot');
+    expect(plaintext.endsWith(created.tokenHint)).toBe(true);
+
+    // Escape 不會關掉（誤關就永久遺失）；只能按「完成」
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeVisible();
+    await dialog.getByTestId('access-token-reveal-done').click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByTestId(`access-token-${created.id}`)).toBeVisible();
+    expect(await page.content()).not.toContain(plaintext);
+
+    // 明文沒有落地：history state、storage 都沒有；重新整理後列表只有末 4 碼
+    const persisted = await page.evaluate(() => JSON.stringify(history.state) + JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }));
+    expect(persisted).not.toContain(plaintext);
+    await page.reload();
+    await expect(page.getByTestId(`access-token-${created.id}`)).toBeVisible();
+    await expect(page.getByTestId('access-token-reveal')).toHaveCount(0);
+    expect(await page.content()).not.toContain(plaintext);
+    expect((await apiState(request)).issuedTokens).toBe(1);
+  });
+
+  test('撤銷：確認後 api 端立即撤銷，重新整理也不再出現', async ({ page, request }) => {
+    await openList(page);
+    await page.getByTestId('access-token-revoke-at-1').click();
+    await expect(page.getByText('撤銷「家族群組 MuseBot」？')).toBeVisible();
+    await page.getByTestId('confirm-modal-confirm').click();
+    await expect(page.getByTestId('access-token-at-1')).toHaveCount(0);
+    const tokens = (await apiState(request)).accessTokens['u-demo'];
+    expect(tokens.find((t) => t.id === 'at-1').revoked).toBe(true);
+    expect(tokens.find((t) => t.id === 'at-2').revoked).toBe(false);
+    await page.reload();
+    await expect(page.getByTestId('access-token-at-2')).toBeVisible();
+    await expect(page.getByTestId('access-token-at-1')).toHaveCount(0);
+  });
+
+  test('重新建立：只有快到期的列有；預填同一組設定、到期重設 30 天，舊的不撤銷', async ({ page, request }) => {
+    await openList(page);
+    const bodies = tokenBodies(page);
+    await expect(page.getByTestId('access-token-recreate-at-1')).toHaveCount(0);
+    await expect(page.getByTestId('access-token-at-2')).toContainText('剩 5 天');
+    await page.getByRole('button', { name: '用「我的 MuseBot」的設定重新建立' }).click();
+    await expect(page).toHaveURL(/\/account\/access-tokens\/new$/);
+    await expect(page.getByTestId('access-token-name')).toHaveValue('我的 MuseBot');
+    await expect(page.getByRole('checkbox', { name: /修改行程/ })).toBeChecked();
+    await expect(page.getByTestId('access-token-trips-selected')).toBeChecked();
+    await expect(page.getByTestId('access-token-trip-fake-trip')).toBeChecked();
+    await expect(page.getByTestId('access-token-expiry-30')).toHaveAttribute('aria-pressed', 'true');
+    await page.getByTestId('access-token-create-submit').click();
+    await expect(page.getByTestId('access-token-reveal')).toBeVisible();
+
+    expect(bodies).toEqual([{ name: '我的 MuseBot', scopes: ['trips:read', 'trips:write'], tripRange: { kind: 'selected', tripIds: ['fake-trip'] }, expiresInDays: 30 }]);
+    const tokens = (await apiState(request)).accessTokens['u-demo'];
+    expect(tokens.find((t) => t.id === 'at-2').revoked).toBe(false);
+    const fresh = tokens.find((t) => t.name === '我的 MuseBot' && t.id !== 'at-2');
+    expect(Math.round((fresh.expiresAt - fresh.createdAt) / 86400000)).toBe(30);
+    await page.getByTestId('access-token-reveal-done').click();
+    await expect(page.getByTestId('access-token-at-2')).toBeVisible();
+    await expect(page.getByTestId(`access-token-${fresh.id}`)).toBeVisible();
   });
 });
 
@@ -270,5 +405,156 @@ test.describe('帳號刪除（只走密碼確認）', () => {
     expect(s.families.every((f) => f.revoked)).toBe(true);
     await page.goto('/account');
     await expect(page).toHaveURL(/\/login/);
+  });
+});
+
+test.describe('已連結的應用：MCP OAuth client（#1776）', () => {
+  const MCP_CLIENT_ID = 'https://claude.ai/oauth/mcp-client-metadata';
+
+  test('列出 MCP client 的存取範圍與行程範圍；撤銷送出 encode 過的 client_id，該 client 的 token 立即失效', async ({ page, request }) => {
+    await loginWithPassword(page);
+    await expect(page).toHaveURL(/\/trips/);
+    const deletePaths = [];
+    page.on('request', (r) => { if (r.method() === 'DELETE') deletePaths.push(new URL(r.url()).pathname); });
+    await page.goto('/settings/connected-apps');
+
+    const mcpRow = page.getByTestId(`connected-apps-row-${MCP_CLIENT_ID}`);
+    await expect(mcpRow).toContainText('Claude');
+    await expect(mcpRow).toContainText('存取範圍');
+    await expect(mcpRow).toContainText('查看行程');
+    await expect(mcpRow).toContainText('修改行程');
+    await expect(mcpRow).toContainText('查看收藏');
+    await expect(mcpRow).toContainText('行程範圍');
+    await expect(mcpRow).toContainText('假行程'); // 指定行程以行程名稱顯示，不是 id
+    const oauthRow = page.getByTestId('connected-apps-row-calendar-exporter');
+    await expect(oauthRow).toContainText('Calendar Exporter');
+    await expect(oauthRow).not.toContainText('行程範圍'); // 預先註冊的 client 沒有行程範圍
+    expect((await apiState(request)).connectedApps['u-demo'].find((a) => a.client_id === MCP_CLIENT_ID).tokensRevoked).toBe(false);
+
+    await page.getByTestId(`connected-apps-revoke-${MCP_CLIENT_ID}`).click();
+    const dialog = page.getByRole('alertdialog');
+    await expect(dialog).toContainText('撤銷 Claude 的存取權？');
+    await dialog.getByRole('button', { name: '確認撤銷' }).click();
+    await expect(mcpRow).toHaveCount(0);
+    await expect(oauthRow).toBeVisible();
+
+    expect(deletePaths).toEqual([`/api/account/connected-apps/${encodeURIComponent(MCP_CLIENT_ID)}`]);
+    const s = await apiState(request);
+    expect(s.revokedClients).toEqual([MCP_CLIENT_ID]);
+    expect(s.connectedApps['u-demo'].map((a) => a.client_id)).toEqual(['calendar-exporter']);
+
+    // 重新整理後仍不在清單裡（不是只在畫面上移除）
+    await page.reload();
+    await expect(oauthRow).toBeVisible();
+    await expect(mcpRow).toHaveCount(0);
+  });
+});
+
+test.describe('第三方工具授權（MCP OAuth 兩步驟同意頁，#1775）', () => {
+  /** 攔下導回 client 的導向（.test 網域／localhost 回呼），不連外；回傳被導向的網址。 */
+  const catchRedirect = async (page, pattern) => {
+    let landed = null;
+    await page.route(pattern, (r) => { landed = r.request().url(); return r.fulfill({ status: 200, contentType: 'text/html', body: '<p>client callback</p>' }); });
+    return () => landed;
+  };
+  const approveBodies = (page) => {
+    const bodies = [];
+    page.on('request', (r) => { if (r.method() === 'POST' && /\/approve$/.test(r.url())) bodies.push(r.postData()); });
+    return bodies;
+  };
+  const openConsent = async (page, id) => {
+    await loginWithPassword(page);
+    await expect(page).toHaveURL(/\/trips/);
+    await page.goto(`/oauth/authorize?request_id=${id}`);
+    await expect(page.getByTestId('authz-mcp-step1')).toBeVisible();
+  };
+
+  test('預設照 client 要求勾選、查看行程不能取消；顯示回呼網址主機', async ({ page }) => {
+    await openConsent(page, 'mcp-req');
+    const box = (name) => page.getByRole('checkbox', { name: new RegExp(name) });
+    await expect(box('查看行程')).toBeChecked();
+    await expect(box('查看行程')).toBeDisabled();
+    await expect(box('修改行程')).toBeChecked();
+    await expect(box('查看收藏')).toBeChecked();
+    await expect(page.getByRole('checkbox')).toHaveCount(3); // 沒申請的範圍不列出；offline_access 不是存取範圍
+    await expect(page.getByTestId('authz-scope-trips:write')).toContainText('會改動資料');
+    await expect(page.getByTestId('authz-redirect-host')).toContainText('claude.example.test');
+    await expect(page.getByTestId('authz-localhost-warning')).toHaveCount(0);
+  });
+
+  test('取消「修改行程」後同意：body 只帶勾選的範圍與全部行程，導回 client', async ({ page, request }) => {
+    await openConsent(page, 'mcp-req');
+    const bodies = approveBodies(page);
+    const landed = await catchRedirect(page, /claude\.example\.test\/api\/mcp\/auth_callback/);
+    await page.getByRole('checkbox', { name: /修改行程/ }).uncheck();
+    await page.getByRole('button', { name: '下一步' }).click();
+    await expect(page.getByTestId('authz-summary-scopes')).toHaveText('存取範圍：查看行程、查看收藏');
+    await page.getByRole('button', { name: '同意' }).click();
+    await expect.poll(landed).toMatch(/^https:\/\/claude\.example\.test\/api\/mcp\/auth_callback\?code=/);
+    expect(bodies.map((b) => JSON.parse(b))).toEqual([{ scopes: ['trips:read', 'favorites:read'], trip_range: { kind: 'all' } }]);
+    expect((await apiState(request)).decisions).toEqual([{ id: 'mcp-req', decision: 'approve', scopes: ['trips:read', 'favorites:read'], trip_range: { kind: 'all' } }]);
+  });
+
+  test('指定行程：列出行程與角色，送出 selected tripIds', async ({ page, request }) => {
+    await openConsent(page, 'mcp-req');
+    const landed = await catchRedirect(page, /claude\.example\.test\/api\/mcp\/auth_callback/);
+    await page.getByRole('button', { name: '下一步' }).click();
+    await page.getByRole('radio', { name: /指定行程/ }).check();
+    await expect(page.getByTestId('authz-trip-fake-trip-viewer')).toContainText('旅伴（唯讀）');
+    await expect(page.getByTestId('authz-trip-fake-trip')).toContainText('擁有者');
+    await expect(page.getByRole('button', { name: '同意' })).toBeDisabled();
+    await page.getByRole('checkbox', { name: /朋友的行程/ }).check();
+    await expect(page.getByTestId('authz-summary-trips')).toHaveText('行程範圍：朋友的行程');
+    await page.getByRole('button', { name: '同意' }).click();
+    await expect.poll(landed).toBeTruthy();
+    expect((await apiState(request)).decisions).toEqual([
+      { id: 'mcp-req', decision: 'approve', scopes: ['trips:read', 'trips:write', 'favorites:read'], trip_range: { kind: 'selected', tripIds: ['fake-trip-viewer'] } },
+    ]);
+  });
+
+  test('localhost 回呼：顯示主機與警示', async ({ page }) => {
+    await openConsent(page, 'mcp-req-local');
+    await expect(page.getByTestId('authz-redirect-host')).toContainText('localhost:6274');
+    await expect(page.getByTestId('authz-localhost-warning')).toBeVisible();
+  });
+
+  test('拒絕：POST deny，帶 access_denied 導回 client，不核發', async ({ page, request }) => {
+    await openConsent(page, 'mcp-req');
+    const landed = await catchRedirect(page, /claude\.example\.test\/api\/mcp\/auth_callback/);
+    await page.getByRole('button', { name: '拒絕' }).click();
+    await expect.poll(landed).toMatch(/error=access_denied/);
+    expect((await apiState(request)).decisions).toEqual([{ id: 'mcp-req', decision: 'deny' }]);
+  });
+
+  // trip-planner-api#121：請求在同意頁開著時過期 → api 410 OAUTH_REQUEST_GONE；web 依錯誤碼直接顯示錯誤，不再 GET 一次判斷
+  for (const verb of ['同意', '拒絕']) {
+    test(`授權請求在同意頁開著時過期：按「${verb}」→ 顯示錯誤、不導向，也不再 GET 授權請求`, async ({ page, request }) => {
+      await openConsent(page, 'mcp-req');
+      if (verb === '同意') await page.getByRole('button', { name: '下一步' }).click();
+      await request.post(`${API}/__fake/expire-auth-request?id=mcp-req`);
+      const gets = [];
+      page.on('request', (r) => { if (r.method() === 'GET' && /\/api\/oauth\/authorize\/requests\/mcp-req$/.test(r.url())) gets.push(r.url()); });
+      const landed = await catchRedirect(page, /claude\.example\.test\/api\/mcp\/auth_callback/);
+      await page.getByRole('button', { name: verb }).click();
+      await expect(page.getByTestId('authz-error')).toBeVisible();
+      await expect(page.getByTestId('authz-approve-error')).toHaveCount(0);
+      expect(gets).toEqual([]);
+      expect(landed()).toBeNull();
+      expect((await apiState(request)).decisions).toEqual([]);
+    });
+  }
+
+  test('預先註冊 client 不受影響：原本的「繼續」畫面，approve 不帶 body', async ({ page, request }) => {
+    await loginWithPassword(page);
+    await expect(page).toHaveURL(/\/trips/);
+    const bodies = approveBodies(page);
+    const landed = await catchRedirect(page, /app\.example\.test\/oauth\/callback/);
+    await page.goto('/oauth/authorize?request_id=app-req');
+    await expect(page.getByTestId('authz-continue')).toBeVisible();
+    await expect(page.getByTestId('authz-mcp-consent')).toHaveCount(0);
+    await page.getByTestId('authz-continue').click();
+    await expect.poll(landed).toBeTruthy();
+    expect(bodies).toEqual([null]);
+    expect((await apiState(request)).decisions).toEqual([{ id: 'app-req', decision: 'approve' }]);
   });
 });

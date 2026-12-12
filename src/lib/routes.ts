@@ -31,6 +31,7 @@ export const routes = {
   accountAppearance: () => '/account/appearance',
   accountNotifications: () => '/account/notifications',
   settingsConnectedApps: () => '/settings/connected-apps',
+  accountAccessTokens: () => '/account/access-tokens',
   settingsSessions: () => '/settings/sessions',
 
   // Developer

@@ -39,6 +39,8 @@ import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useNavigateBack } from '../hooks/useNavigateBack';
 import { routes } from '../lib/routes';
 import { jsonData, typedApiRaw } from '../lib/api/typed';
+import { ApiError } from '../lib/errors';
+import { ErrorCode } from '../types/api';
 import { EVENT } from '../lib/events';
 import { lsGet, lsSet } from '../lib/localStorage';
 import AppShell from '../components/shell/AppShell';
@@ -572,11 +574,10 @@ export default function NewTripPage() {
         },
       });
       if (!res.ok) {
-        let message = '建立行程失敗，請稍後再試。';
-        // error 是解析過的 JSON；不是 JSON（閘道 HTML）時是原文字串，沒有 error.message
-        const errMsg = (res.error as { error?: { message?: string } } | undefined)?.error?.message;
-        if (errMsg) message = errMsg;
-        throw new Error(message);
+        // 與 ImportTripButton 相同：顯示 api 的 detail（例如「行程數已達上限（1000）」），
+        // 不是錯誤碼的籠統訊息；限流維持「操作太頻繁，請稍等」（#1783）
+        const apiErr = ApiError.fromResult(res);
+        throw new Error(apiErr.code === ErrorCode.SYS_RATE_LIMIT ? apiErr.message : apiErr.detail || '建立行程失敗，請稍後再試。');
       }
       const data = jsonData(res) as { tripId: string };
       // 廣播 tp-trip-created event 讓 TripsListPage refresh list

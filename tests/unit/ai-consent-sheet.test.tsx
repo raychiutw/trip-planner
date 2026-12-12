@@ -46,6 +46,7 @@ describe('AiConsentSheet', () => {
     expect(screen.getByTestId('ai-consent-authorize').textContent).toContain('授權並送出');
     expect(screen.getByTestId('ai-consent-cancel').textContent).toContain('取消');
     expect(screen.getByText('授權對象：Tripline AI 行程排程')).toBeTruthy();
+    expect(screen.getByText(/可隨時在「已連結的應用程式」撤銷/)).toBeTruthy();
   });
 
   it('點授權 → onAuthorizeAndSend', () => {

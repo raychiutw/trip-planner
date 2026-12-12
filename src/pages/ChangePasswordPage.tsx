@@ -5,6 +5,7 @@
  * 版面：設定列式（inset grouped）＋標題列右上角主要動作（本 repo 表單頁慣例；owner 選定的變體 B，
  * 並依 Apple HIG／WCAG 研究調整，見 docs/research/2026-11-03-change-password-apple-hig.md）。
  * 成功後後端會登出其他裝置、保留目前這台；這裡只負責表單、前端檢查與錯誤呈現。
+ * 「同時撤銷所有存取權杖」（#1782）預設不勾：勾了才送 revoke_access_tokens: true，沒勾就不帶這個欄位。
  * 與「忘記密碼」（寄信重設）是兩件事。
  */
 import { useEffect, useState, type FormEvent } from 'react';
@@ -21,6 +22,7 @@ import DesktopSidebarConnected from '../components/shell/DesktopSidebarConnected
 import GlobalBottomNav from '../components/shell/GlobalBottomNav';
 import TitleBar from '../components/shell/TitleBar';
 import TitleBarPrimaryAction from '../components/shell/TitleBarPrimaryAction';
+import CheckRow, { CHECK_ROW_STYLES } from '../components/shared/CheckRow';
 
 const SCOPED_STYLES = `
 .tp-chgpw-shell { min-height: 100%; background: var(--color-secondary); overflow-y: auto; }
@@ -40,6 +42,7 @@ const SCOPED_STYLES = `
 .tp-chgpw-foot, .tp-chgpw-error { margin: 8px 16px 0; font-size: var(--font-size-footnote); }
 .tp-chgpw-foot { color: var(--color-muted); }
 .tp-chgpw-error { color: var(--color-destructive); }
+.tp-chgpw-foot + .tp-chgpw-group { margin-top: 24px; }
 @media (max-width: 480px) { .tp-chgpw-row { grid-template-columns: 5.5rem 1fr auto; } }
 `;
 
@@ -65,6 +68,7 @@ export default function ChangePasswordPage() {
   const [next, setNext] = useState('');
   const pw = usePasswordVisibility();
   const [busy, setBusy] = useState(false);
+  const [revokeTokens, setRevokeTokens] = useState(false);
   /** 後端回的錯誤與它屬於哪一欄（目前密碼錯標在目前密碼，其餘標在新密碼）；使用者改動任一欄就清掉。 */
   const [server, setServer] = useState<{ message: string; field: 'current' | 'next' } | null>(null);
   /** 本地規則（過短、與目前相同）離開新密碼欄位後，或按下主要動作後才顯示；打字中不跳錯。 */
@@ -86,8 +90,10 @@ export default function ChangePasswordPage() {
     if (localError) { setShowLocal(true); return; }
     setBusy(true);
     try {
-      await typedApi.post('/api/account/password', { body: { current_password: current, new_password: next } });
-      showToast('密碼已更新，其他裝置已登出', 'success');
+      await typedApi.post('/api/account/password', {
+        body: { current_password: current, new_password: next, ...(revokeTokens ? { revoke_access_tokens: true } : {}) },
+      });
+      showToast(revokeTokens ? '密碼已更新，其他裝置已登出，存取權杖已撤銷' : '密碼已更新，其他裝置已登出', 'success');
       navigate('/account');
     } catch (err) {
       setServer({
@@ -137,19 +143,24 @@ export default function ChangePasswordPage() {
               <PasswordToggle {...pw.toggleProps} testId="change-password-toggle" />
             </div>
           </div>
+          {shown && <p id="chgpw-error" className="tp-chgpw-error" role="alert">{shown.message}</p>}
+          {/* 常駐說明：規則不能只放在 placeholder（輸入後就消失） */}
+          <p className="tp-chgpw-foot">新密碼至少 {CHANGE_PASSWORD_MIN_LENGTH} 字元。變更後，其他裝置會被登出，這台維持登入。</p>
+          <div className="tp-chgpw-group">
+            <CheckRow inputTestId="change-password-revoke-tokens" checked={revokeTokens} onChange={() => setRevokeTokens((v) => !v)}
+              describedBy="chgpw-revoke-foot" title="同時撤銷所有存取權杖" />
+          </div>
+          <p id="chgpw-revoke-foot" className="tp-chgpw-foot">已連結的第三方工具會立即無法連線，需要重新設定。</p>
           {/* 表單的預設送出鈕：主要動作在標題列（表單外），這顆讓 Enter 鍵可以送出 */}
           <button type="submit" hidden tabIndex={-1} />
         </form>
-        {shown && <p id="chgpw-error" className="tp-chgpw-error" role="alert">{shown.message}</p>}
-        {/* 常駐說明：規則不能只放在 placeholder（輸入後就消失） */}
-        <p className="tp-chgpw-foot">新密碼至少 {CHANGE_PASSWORD_MIN_LENGTH} 字元。變更後，其他裝置會被登出，這台維持登入。</p>
       </div>
     </div>
   );
 
   return (
     <>
-      <style>{SCOPED_STYLES}</style>
+      <style>{SCOPED_STYLES + CHECK_ROW_STYLES}</style>
       <AppShell sidebar={<DesktopSidebarConnected />} main={main} bottomNav={<GlobalBottomNav authed={true} />} />
     </>
   );

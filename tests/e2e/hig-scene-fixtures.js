@@ -4,7 +4,7 @@
  * hig-a11y-collect.spec.js（axe、重排、鍵盤焦點的收集）共用，避免兩邊的場景清單各自過期。
  */
 const { expect } = require('@playwright/test');
-const { MOCK_TRIPS_LIST, MOCK_TRIP_META_OKINAWA, MOCK_DAY1_OKINAWA } = require('./api-mocks');
+const { MOCK_TRIPS_LIST, MOCK_TRIP_META_OKINAWA, MOCK_DAY1_OKINAWA, stubAccessTokens } = require('./api-mocks');
 
 const TRIP = MOCK_TRIPS_LIST[0].tripId;
 
@@ -34,6 +34,13 @@ const SHARE_NOTES = { flights: [], lodgings: [], reservations: [], pretripNotes:
 const stubShareRead = (page) =>
   page.route(/\/api\/share\/demo-share$/, (r) =>
     r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ meta: { ...MOCK_TRIP_META_OKINAWA, sharedBy: 'Ray' }, days: [MOCK_DAY1_OKINAWA], notes: SHARE_NOTES }) }));
+// #1769 存取權杖的 mock 在 api-mocks（setupApiMocks 預設就掛上，設計守門與 axe 掃描也用得到）。
+const ACCESS_TOKENS_NEW = { path: '/account/access-tokens/new', stub: stubAccessTokens };
+const createAccessToken = async (page) => {
+  await page.getByTestId('access-token-name').fill('家族群組 MuseBot');
+  await page.getByTestId('access-token-create-submit').click();
+};
+
 const stubTripsEmpty = (page) =>
   page.route(/\/api\/my-trips$/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
 const stubTripsError = (page) =>
@@ -220,6 +227,25 @@ const stubAuthorizeRequest = (signedIn) => async (page) => {
   await (signedIn ? stubNewApiSession(page) : stubNewApiToken(page));
   await page.route(/\/api\/oauth\/authorize\/requests\/hig-demo-request$/, (r) => r.fulfill(json(AUTHORIZE_REQUEST)));
 };
+// MCP OAuth client（第三方工具，#1775）：兩步驟同意頁。回應形狀同契約 OauthMisc_AuthRequestInfo。
+const MCP_AUTHORIZE_REQUEST = (localhost) => ({
+  client: { client_id: 'https://claude.ai/oauth/mcp-oauth-client-metadata', app_name: 'Claude', kind: 'mcp_oauth' },
+  scopes: ['trips:read', 'trips:write', 'favorites:read'],
+  redirect_host: localhost ? 'localhost:6274' : 'claude.ai',
+  localhost_redirect: localhost,
+  mcp: { resource: 'https://api.example.test/mcp', requested_scopes: ['trips:write', 'favorites:read'], trip_range: { kind: 'all' } },
+  needs_consent: true, expires_at: '2099-01-01T00:00:00.000Z', from_app: false, biometric_hint: null,
+});
+const stubMcpAuthorizeRequest = (localhost = false) => async (page) => {
+  await stubNewApiSession(page);
+  await page.route(/\/api\/oauth\/authorize\/requests\/hig-demo-request$/, (r) => r.fulfill(json(MCP_AUTHORIZE_REQUEST(localhost))));
+  await page.route(/\/api\/my-trips$/, (r) => r.fulfill(json(MOCK_TRIPS_LIST)));
+};
+const mcpStep2Selected = async (page) => {
+  await page.getByTestId('authz-next').click();
+  await page.getByRole('radio', { name: /指定行程/ }).check();
+  await page.getByTestId('authz-trip-list').locator('input[type=checkbox]').first().waitFor();
+};
 const stubAuthorizeLoginFails = async (page) => {
   await stubAuthorizeRequest(false)(page);
   await page.route(/\/api\/oauth\/login$/, (r) => r.fulfill(json(errBody('LOGIN_INVALID'), 401)));
@@ -268,6 +294,12 @@ const SCENES = [
   { name: 'account-notifications', path: '/account/notifications' },
   { name: 'account-sessions', path: '/account/sessions' },
   { name: 'account-connected-apps', path: '/account/connected-apps' },
+  { name: 'account-access-tokens', path: '/account/access-tokens', stub: stubAccessTokens, proof: 'access-token-recreate-at-2' },
+  { name: 'account-access-tokens-new', ...ACCESS_TOKENS_NEW, proof: 'access-token-group-warning' },
+  // 勾了會改動資料的存取範圍：群組 bot 警告轉紅並點名
+  { name: 'account-access-tokens-new-write', ...ACCESS_TOKENS_NEW, act: (page) => page.getByTestId('access-token-scope-trips:write').check(), proofText: '你勾了會改動資料的存取範圍（「修改行程」）' },
+  // #1778 接入說明：從列表與明文對話框開啟的使用者說明
+  { name: 'account-access-tokens-guide', path: '/account/access-tokens/guide', stub: stubAccessTokens, proof: 'access-token-guide-group-risk' },
   { name: 'developer-apps', path: '/developer/apps' },
   { name: 'developer-apps-new', path: '/developer/apps/new' },
   // ── 認證與帳號類補強（#1565）：變更密碼的各狀態、OAuth 授權與同意 ──
@@ -281,6 +313,9 @@ const SCENES = [
   { name: 'change-password-success', ...CHANGE_PASSWORD, stub: stubChangePassword(json({ ok: true })), act: async (page) => { await submitPasswordChange(page); await page.getByTestId('account-page').waitFor(); await page.waitForTimeout(500); }, proof: 'account-page', proofText: '密碼已更新，其他裝置已登出' },
   { name: 'oauth-authorize', ...AUTHORIZE, stub: stubAuthorizeRequest(true), proof: 'authz-continue' },
   { name: 'oauth-authorize-scopes', ...AUTHORIZE, stub: stubAuthorizeRequest(true), act: (page) => page.locator('.tp-authz-disc summary').click(), proof: 'authz-scopes' },
+  { name: 'oauth-authorize-mcp', ...AUTHORIZE, stub: stubMcpAuthorizeRequest(), proof: 'authz-mcp-step1' },
+  { name: 'oauth-authorize-mcp-localhost', ...AUTHORIZE, stub: stubMcpAuthorizeRequest(true), proof: 'authz-localhost-warning' },
+  { name: 'oauth-authorize-mcp-step2', ...AUTHORIZE, stub: stubMcpAuthorizeRequest(), act: mcpStep2Selected, proof: 'authz-mcp-summary' },
   { name: 'oauth-authorize-login', ...AUTHORIZE, stub: stubAuthorizeRequest(false), proof: 'authz-login-form' },
   { name: 'oauth-authorize-login-error', ...AUTHORIZE, stub: stubAuthorizeLoginFails, act: submitAuthorizeLogin, proof: 'authz-login-error', intended: '401 /api/oauth/login' },
   { name: 'oauth-authorize-error', path: '/oauth/authorize?request_id=%21%21', newApi: true, proof: 'authz-error' },
@@ -319,6 +354,7 @@ const SCENES = [
   { name: 'popup-ai-consent-sheet', path: '/chat', stub: stubAiConsentFlow, act: sendChat, scope: '[data-testid="ai-consent-sheet"]', proof: 'ai-consent-quoted' },
   { name: 'popup-ai-data-consent-sheet', path: '/chat', stub: stubAiDataConsentFlow, act: sendChat, scope: '[data-testid="ai-data-consent-sheet"]', proof: 'ai-data-consent-accept' },
   { name: 'popup-share-link-modal', path: `/trip/${TRIP}/print`, stub: stubShares, act: (page) => page.getByTestId('trip-print-share').click(), scope: '[data-testid="share-modal"]', proof: 'share-link-row' },
+  { name: 'popup-access-token-reveal', ...ACCESS_TOKENS_NEW, act: createAccessToken, scope: '[data-testid="access-token-reveal"]', proof: 'access-token-plaintext' },
   { name: 'popup-confirm-modal', path: '/account/sessions', act: (page) => page.getByTestId('sessions-revoke-all').click(), scope: '[data-testid="confirm-modal"]', proof: 'confirm-modal-confirm' },
   { name: 'popup-conflict-modal', path: '/favorites/8001/add-to-trip', stub: stubFavoriteConflict, act: submitFavoriteToTrip, scope: '[data-testid="conflict-modal"]', proof: 'conflict-modal-summary', intended: '409 /api/poi-favorites' },
   { name: 'popup-input-modal', path: '/explore', act: openRegionInput, scope: '[data-testid="input-modal"]', proof: 'input-modal-field' },

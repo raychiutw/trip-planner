@@ -33,3 +33,13 @@
 ## 目前快照
 
 `contracts/openapi.json` 取自 trip-planner-api 分支 `integration/faceid-revoke`（83044ea）本機 `createApp().request('/openapi.json')` 的匯出（2026-11-16，115 條路徑；授權流程的重新驗證模式已隨 trip-planner-api#98 移除，#1744）；部署後要再對 production `GET https://trip-planner-api-production.lean-lean.workers.dev/openapi.json` 用 `--against` 比對一次。從 production 更新的指令：`curl -sS <上述網址> -o /tmp/o.json && node -e "const fs=require('fs');fs.writeFileSync('contracts/openapi.json',JSON.stringify(JSON.parse(fs.readFileSync('/tmp/o.json','utf8')),null,2)+'\\n')" && npm run gen:api`，再跑 `npm run check:api-contract` 與測試。
+
+**局部同步（例外，#1782）**：`components.schemas.Account_ChangePasswordBody` 取自 trip-planner-api 分支 `feat/third-party-mcp`（4edd44a）的匯出，只替換這一個 schema（新增選填 `revoke_access_tokens`）。同一份匯出還有尚未上線的 `/api/account/access-tokens*` 端點，整份覆蓋會一起帶進來，所以這次沒有整份同步；在那些端點上線、恢復整份同步之前，`--against` 會顯示這些已知差異。
+
+**局部同步（例外，#1776）**：`components.schemas.Account_ConnectedApp` 取自 trip-planner-api 分支 `feat/third-party-mcp`（94aafe2）的匯出，只替換這一個 schema（新增必填 `kind: 'oauth' | 'mcp_oauth'` 與選填 `trip_range`）。理由與上一段相同，`--against` 的已知差異也一樣。
+
+**局部同步（例外，#1769）**：`/api/account/access-tokens`（GET、POST）、`/api/account/access-tokens/{id}`（DELETE）兩條路徑，以及它們引用的 `Account_TripRange`、`Account_AccessTokenCreateBody`、`Account_AccessToken`、`Account_AccessTokenCreated`、`Account_AccessTokenList`、`Account_AccessTokenRevoked` 取自 trip-planner-api 分支 `feat/third-party-mcp`（94aafe2）的匯出，逐字複製、依匯出的順序插入，其餘不動（`ApiError` 原本就一致）。web 的存取權杖頁要用這些端點，但同一份匯出的其他尚未上線差異不跟著帶進來；`--against` 對這幾項不再顯示差異，其餘已知差異同上。
+
+**局部同步（例外，#1775）**：取自 trip-planner-api 分支 `feat/third-party-mcp`（fa96a94）的匯出，只替換三處：`components.schemas.OauthMisc_AuthRequestInfo`（新增 `client.kind`、`redirect_host`、`localhost_redirect`、`mcp`）、新增 `components.schemas.OauthMisc_AuthRequestApproveBody`，以及 `paths['/api/oauth/authorize/requests/{id}/approve']`（新增選填 requestBody 與 400 說明）。理由與上一段相同，`--against` 的已知差異也一樣。
+
+**局部同步（例外，#1784）**：取自 trip-planner-api 分支 `ticket/121-oauth-request-gone`（2ce6eb0）的匯出，只替換四處的 `responses`：`paths['/api/oauth/authorize/requests/{id}'].get`、`.../approve`、`.../deny`、`.../intent` 的 post（授權請求不存在、已過期、已使用改回 410 `OAUTH_REQUEST_GONE`，trip-planner-api#121；GET 不再有 400）。引用的 `ApiError` 原本就一致。理由與上一段相同，`--against` 的已知差異也一樣；api 那張票合併進 `feat/third-party-mcp` 後內容不變。

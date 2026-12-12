@@ -47,6 +47,7 @@ describe('ConsentPage', () => {
     expect(screen.getByTestId('consent-scope-openid')).toBeTruthy();
     expect(screen.getByTestId('consent-scope-profile')).toBeTruthy();
     expect(screen.getByTestId('consent-scope-email')).toBeTruthy();
+    expect(screen.getByText(/您可隨時在「帳號設定 → 已連結的應用程式」撤銷授權/)).toBeTruthy();
   });
 
   it('shows scope description in zh-tw', async () => {
