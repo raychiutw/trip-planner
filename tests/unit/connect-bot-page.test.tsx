@@ -82,13 +82,28 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('接上新的 Bot：選工具', () => {
-  it('選 Claude 不建立權杖：顯示可複製的 MCP 網址與分工具說明，完成回 Bot 清單', async () => {
+describe('接上新的 Bot：選擇連線方式', () => {
+  it('第一步說明兩種連線方式並舉例適合的 Bot，不依特定工具分流', async () => {
+    fakeApi();
+    renderPage();
+    expect(await screen.findByRole('heading', { name: '選擇連線方式' })).toBeTruthy();
+    const oauth = screen.getByTestId('connect-bot-mode-oauth').closest('label')!;
+    const token = screen.getByTestId('connect-bot-mode-token').closest('label')!;
+    expect(oauth.textContent).toContain('登入授權（OAuth）');
+    expect(oauth.textContent).toContain('不用複製權杖');
+    expect(oauth.textContent).toContain('例如 Claude、ChatGPT');
+    expect(token.textContent).toContain('存取權杖');
+    expect(token.textContent).toContain('Authorization header');
+    expect(token.textContent).toContain('例如 MuseBot、群組聊天 bot、自己寫的腳本');
+    expect(screen.getAllByRole('radio')).toHaveLength(2);
+  });
+
+  it('登入授權不建立權杖：可複製的 MCP 網址＋通用步驟（沒有分工具分頁），完成回 Bot 清單', async () => {
     const { calls } = fakeApi();
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
     const router = renderPage();
-    fireEvent.click(await screen.findByTestId('connect-bot-tool-claude'));
+    fireEvent.click(await screen.findByTestId('connect-bot-mode-oauth'));
     next();
 
     const step = await screen.findByTestId('connect-bot-oauth');
@@ -96,10 +111,15 @@ describe('接上新的 Bot：選工具', () => {
     fireEvent.click(within(step).getByTestId('connect-bot-copy-mcp-url'));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(PROD_MCP));
     expect(within(step).getByText('已複製')).toBeTruthy();
-    expect(step.textContent).toContain('自訂連接器');
-    fireEvent.click(within(step).getByRole('button', { name: 'Claude Code' }));
-    expect(step.textContent).toContain(`claude mcp add --transport http tripline ${PROD_MCP}`);
-    expect(step.textContent).toContain('在工具那邊登入並授權後，它會出現在「我的 Bot」');
+    const items = within(step).getAllByRole('listitem').map((li) => li.textContent);
+    expect(items).toEqual([
+      expect.stringContaining('連接器或 MCP 設定加入上面的網址'),
+      expect.stringContaining('跳出 Tripline 登入'),
+      expect.stringContaining('同意權限'),
+      expect.stringContaining('出現在「我的 Bot」'),
+    ]);
+    expect(within(step).queryAllByRole('button', { pressed: false })).toHaveLength(0);
+    expect(step.textContent).not.toMatch(/Claude|MuseBot/);
 
     fireEvent.click(screen.getByTestId('connect-bot-finish'));
     await waitFor(() => expect(router.state.location.pathname).toBe('/bot'));
@@ -111,7 +131,7 @@ describe('接上新的 Bot：存取權杖五步', () => {
   it('群組 bot：只勾查看、預設指定行程、顯示群組警告；有進度指示，上一頁回到上一步且保留選擇', async () => {
     fakeApi();
     const router = renderPage();
-    fireEvent.click(await screen.findByTestId('connect-bot-tool-musebot'));
+    fireEvent.click(await screen.findByTestId('connect-bot-mode-token'));
     next();
     expect(screen.getByTestId('connect-bot-progress').textContent).toContain('第 1 步，共 5 步 · 誰會使用');
     expect(screen.getByText(/會建立一組存取權杖/)).toBeTruthy();
@@ -140,7 +160,7 @@ describe('接上新的 Bot：存取權杖五步', () => {
   it('只有我自己：勾查看＋修改、不勾刪除與管理成員、預設全部行程；建立後權杖與設定片段只在完成步驟顯示', async () => {
     const { calls } = fakeApi();
     renderPage();
-    fireEvent.click(await screen.findByTestId('connect-bot-tool-musebot'));
+    fireEvent.click(await screen.findByTestId('connect-bot-mode-token'));
     next();
     fireEvent.click(screen.getByTestId('connect-bot-audience-self'));
     expect(screen.queryByTestId('access-token-group-warning')).toBeNull();
@@ -161,31 +181,21 @@ describe('接上新的 Bot：存取權杖五步', () => {
       name: '我的 MuseBot', scopes: ['trips:read', 'trips:write'], tripRange: { kind: 'all' }, expiresInDays: 90,
     });
     expect(within(done).getByTestId('access-token-plaintext').textContent).toBe(TOKEN);
+    expect(within(done).getByTestId('access-token-config-url').textContent).toBe(PROD_MCP);
+    expect(within(done).getByTestId('access-token-config-header').textContent).toBe(`Authorization: Bearer ${TOKEN}`);
+    const example = within(done).getByTestId('access-token-mcp-json-example');
+    expect(example.textContent).toContain('範例');
     expect(JSON.parse(within(done).getByTestId('access-token-mcp-json').textContent ?? '')).toEqual({
       mcpServers: { tripline: { url: PROD_MCP, headers: { Authorization: `Bearer ${TOKEN}` } } },
     });
+    expect(done.textContent).not.toMatch(/MuseBot|Claude/);
     expect(within(done).queryByTestId('connect-bot-revoke-old')).toBeNull();
-  });
-
-  it('其他只能填 header 的工具：完成步驟給 MCP 網址與 Authorization header', async () => {
-    fakeApi();
-    renderPage();
-    fireEvent.click(await screen.findByTestId('connect-bot-tool-header'));
-    next();
-    fireEvent.click(screen.getByTestId('connect-bot-audience-self'));
-    next(); next(); next();
-    fireEvent.change(screen.getByTestId('access-token-name'), { target: { value: 'x' } });
-    fireEvent.click(screen.getByTestId('connect-bot-create'));
-    const done = await screen.findByTestId('connect-bot-done');
-    expect(within(done).getByTestId('access-token-config-url').textContent).toBe(PROD_MCP);
-    expect(within(done).getByTestId('access-token-config-header').textContent).toBe(`Authorization: Bearer ${TOKEN}`);
-    expect(within(done).queryByTestId('access-token-mcp-json')).toBeNull();
   });
 
   it('已達 10 組上限：停在名稱與到期日並說明要先撤銷', async () => {
     fakeApi({ createStatus: 409 });
     renderPage();
-    fireEvent.click(await screen.findByTestId('connect-bot-tool-musebot'));
+    fireEvent.click(await screen.findByTestId('connect-bot-mode-token'));
     next();
     fireEvent.click(screen.getByTestId('connect-bot-audience-self'));
     next(); next(); next();
@@ -221,7 +231,7 @@ describe('接上新的 Bot：重新建立', () => {
     expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
     fireEvent.click(within(ask).getByTestId('connect-bot-revoke-old-button'));
     expect(screen.getByText('撤銷「我的 MuseBot」？')).toBeTruthy();
-    expect(screen.getByText('「我的 MuseBot」（結尾 …Zz9q）會立即失去存取權，已經貼在工具裡的設定會失效，無法復原。')).toBeTruthy();
+    expect(screen.getByText('「我的 MuseBot」（結尾 …Zz9q）會立即失去存取權，已經貼在 Bot 裡的設定會失效，無法復原。')).toBeTruthy();
     fireEvent.click(screen.getByTestId('confirm-modal-confirm'));
     await screen.findByTestId('connect-bot-revoke-old-done');
     expect(calls.filter((c) => c.method === 'DELETE').map((c) => c.path)).toEqual([expect.stringMatching(/\/account\/access-tokens\/at_2$/)]);
@@ -236,7 +246,7 @@ describe('接上新的 Bot：中途離開', () => {
   it('已填資料要離開：確認「放棄這次設定？」，繼續設定就留下，放棄才離開', async () => {
     fakeApi();
     const router = renderPage();
-    fireEvent.click(await screen.findByTestId('connect-bot-tool-musebot'));
+    fireEvent.click(await screen.findByTestId('connect-bot-mode-token'));
     next();
     fireEvent.click(screen.getByTestId('connect-bot-audience-group'));
     next();
@@ -255,13 +265,13 @@ describe('接上新的 Bot：中途離開', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/bot'));
   });
 
-  it('還沒填資料：選了工具就回上一頁不必確認', async () => {
+  it('還沒填資料：選了連線方式就回上一頁不必確認', async () => {
     fakeApi();
     const router = renderPage();
-    fireEvent.click(await screen.findByTestId('connect-bot-tool-claude'));
+    fireEvent.click(await screen.findByTestId('connect-bot-mode-oauth'));
     next();
     back(router);
-    expect(screen.getByTestId('connect-bot-tool-claude')).toBeTruthy();
+    expect(screen.getByTestId('connect-bot-mode-oauth')).toBeTruthy();
     back(router);
     await waitFor(() => expect(router.state.location.pathname).toBe('/bot'));
     expect(screen.queryByText('放棄這次設定？')).toBeNull();
@@ -270,7 +280,7 @@ describe('接上新的 Bot：中途離開', () => {
   it('完成步驟離開前提醒權杖只顯示一次', async () => {
     fakeApi();
     const router = renderPage();
-    fireEvent.click(await screen.findByTestId('connect-bot-tool-musebot'));
+    fireEvent.click(await screen.findByTestId('connect-bot-mode-token'));
     next();
     fireEvent.click(screen.getByTestId('connect-bot-audience-self'));
     next(); next(); next();

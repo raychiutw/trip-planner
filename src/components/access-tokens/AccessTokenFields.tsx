@@ -98,9 +98,9 @@ export function NameField({ value, onChange }: { value: string; onChange: (v: st
   return (
     <>
       <label className="tp-at-label" htmlFor="access-token-name">名稱</label>
-      <input id="access-token-name" className="tp-at-input" data-testid="access-token-name" placeholder="例如：家族群組 MuseBot" maxLength={50}
+      <input id="access-token-name" className="tp-at-input" data-testid="access-token-name" placeholder="例如：家族群組的 Bot" maxLength={50}
         autoComplete="off" value={value} onChange={(e) => onChange(e.target.value)} aria-describedby="access-token-name-help" />
-      <p id="access-token-name-help" className="tp-at-info">只有你看得到，用來分辨這組權杖給了哪個工具。</p>
+      <p id="access-token-name-help" className="tp-at-info">只有你看得到，用來分辨這組權杖給了哪個 Bot。</p>
     </>
   );
 }
