@@ -1,7 +1,7 @@
 /**
  * useDocumentTitle — 全站唯一設定瀏覽器分頁標題的地方（#1696）。
  * 格式「頁名 · 行程名 — Tripline」；首頁只寫「Tripline」。
- * 行程名：/trip/:id 與 /trips?selected=X 取該行程，其餘有行程脈絡的頁（聊天、地圖）取 active trip；
+ * 行程名：/trip/:id 與 /trips?selected=X 取該行程，其餘有行程脈絡的頁（地圖）取 active trip；
  * 清單查不到（例如分享頁）就省略行程名。
  */
 import { useEffect } from 'react';
@@ -13,7 +13,6 @@ const APP = 'Tripline';
 
 /** 依序比對，第一個命中者為頁名；`trip` 表示標題要帶行程名。 */
 const PAGES: ReadonlyArray<[RegExp, string, boolean]> = [
-  [/^\/chat/, '聊天', true],
   [/^\/map\/?$/, '地圖', true],
   [/^\/trip\/[^/]+\/(?:stop\/[^/]+\/)?map\/?$/, '地圖', true],
   [/^\/trip\/[^/]+\/stop\/[^/]+\/copy/, '複製景點', true],
@@ -33,6 +32,7 @@ const PAGES: ReadonlyArray<[RegExp, string, boolean]> = [
   [/^\/trips/, '行程', false],
   [/^\/(?:favorites|add-to-trip)/, '收藏', false],
   [/^\/explore/, '探索', false],
+  [/^\/bot/, 'Bot', false],
   [/^\/(?:account|settings)/, '帳號', false],
   [/^\/(?:login|auth\/password)/, '登入', false],
   [/^\/signup|^\/auth\/verify-email/, '註冊', false],

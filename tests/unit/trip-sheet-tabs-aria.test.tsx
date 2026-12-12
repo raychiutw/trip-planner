@@ -6,7 +6,7 @@
  * - 每個 [role=tabpanel] 需 unique `id` + `aria-labelledby` 指回對應 tab
  * - 全部 tabpanel 都該存在 DOM 用 `hidden` 切換（不能 conditional unmount，否則 aria-controls 指向不存在的 element）
  *
- * V2 cutover (migration 0046): SHEET_TABS = itinerary / map / chat (3 tabs)。
+ * SHEET_TABS 只剩 map（聊天分頁退場）。
  */
 import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/react';
@@ -60,11 +60,8 @@ describe('TripSheet — ARIA tabs pattern 完整關聯', () => {
   });
 
   it('aria-selected 對應當前 tab', () => {
-    // v2.31.85：itinerary tab 拿掉，改測 chat tab active 時 aria-selected=true
-    const { container } = renderSheet('/trip/test-trip?sheet=chat');
-    const chatTab = container.querySelector(`#${sheetTabId('chat')}`);
-    expect(chatTab?.getAttribute('aria-selected')).toBe('true');
+    const { container } = renderSheet('/trip/test-trip?sheet=map');
     const mapTab = container.querySelector(`#${sheetTabId('map')}`);
-    expect(mapTab?.getAttribute('aria-selected')).toBe('false');
+    expect(mapTab?.getAttribute('aria-selected')).toBe('true');
   });
 });

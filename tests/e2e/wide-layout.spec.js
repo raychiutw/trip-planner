@@ -1,6 +1,6 @@
 /**
  * #1713：720–1023px 寬版（比照 App 的 regular 導覽，ADR-0009）。
- * 頂部全寬 bar（品牌＋4 個 root tab）＋左欄只放「我的行程」（240px）＋帳號左下；
+ * 頂部全寬 bar（品牌＋行程／地圖／收藏）＋左欄放「我的行程」（240px）＋最下面 Bot 與帳號；
  * 無右欄、無底部浮動膠囊、無 header 帳號圓圈。≥1024 與 ≤719 不變。
  */
 import { test, expect } from '@playwright/test';
@@ -30,9 +30,9 @@ for (const width of [720, 768, 1000, 1023]) {
     await expect(tab).toHaveAttribute('aria-current', 'page');
     expect((await box(tab)).y).toBeLessThan(56); // 在頂部 bar 內
 
-    // 4 個 tab 同一橫列
+    // 主導覽 tab 同一橫列
     const ys = [];
-    for (const k of ['chat', 'trips', 'map', 'favorites']) ys.push((await box(page.getByTestId(`sidebar-nav-${k}`))).y);
+    for (const k of ['trips', 'map', 'favorites']) ys.push((await box(page.getByTestId(`sidebar-nav-${k}`))).y);
     expect(Math.max(...ys) - Math.min(...ys)).toBeLessThanOrEqual(2);
 
     // 左欄 240px，只放行程清單；帳號在左下
@@ -47,6 +47,9 @@ for (const width of [720, 768, 1000, 1023]) {
     const a = await box(acct);
     expect(a.x).toBeLessThan(240);
     expect(a.y + a.height).toBeGreaterThan(800 - 80);
+    const bot = await box(page.getByTestId('sidebar-nav-bot'));
+    expect(bot.x).toBeLessThan(240);
+    expect(bot.y + bot.height).toBeLessThanOrEqual(a.y);
 
     // 無底部膠囊、無右欄、無 header 帳號圓圈
     await expect(page.getByTestId('app-shell-bottom-nav')).toBeHidden();
@@ -86,9 +89,14 @@ test('1024 前後切換：1023 tab 在頂部橫排，1024 回側欄直排＋右�
 
   // ≥1200：側欄展開，tab 直排
   await page.setViewportSize({ width: 1280, height: 800 });
-  const chat = await box(page.getByTestId('sidebar-nav-chat'));
   const trips = await box(page.getByTestId('sidebar-nav-trips'));
-  expect(trips.y).toBeGreaterThan(chat.y + 20);
+  const map = await box(page.getByTestId('sidebar-nav-map'));
+  expect(map.y).toBeGreaterThan(trips.y + 20);
+  const bot = await box(page.getByTestId('sidebar-nav-bot'));
+  const list = await box(page.getByTestId('sidebar-trips'));
+  const card = await box(page.getByTestId('sidebar-account-card'));
+  expect(bot.y).toBeGreaterThanOrEqual(list.y + list.height);
+  expect(bot.y + bot.height).toBeLessThanOrEqual(card.y);
   expect((await box(page.getByTestId('desktop-sidebar'))).width).toBeLessThanOrEqual(217);
 
   await page.setViewportSize({ width: 719, height: 800 });

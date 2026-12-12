@@ -29,7 +29,6 @@ const PAGES = [
   { name: 'EditEntry POI 備註', url: `/trip/${TRIP}/stop/101/edit`,
     prepare: async (p) => { await p.getByTestId('edit-entry-poi-note-read-101').click(); } },
   { name: 'Collab', url: `/trip/${TRIP}/collab` },
-  { name: 'Chat', url: `/chat?tripId=${TRIP}` },
   { name: 'Explore', url: '/explore' },
   { name: 'Favorites', url: '/favorites',
     prepare: async (p) => { await p.evaluate(() => fetch('/api/poi-favorites', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ poiId: 1 }) })); await p.reload(); } },

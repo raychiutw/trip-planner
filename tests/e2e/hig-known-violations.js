@@ -41,7 +41,7 @@ module.exports = {
     // 文字直排換成「搜／尋」兩行（47x60），兩邊都 ≥ 44 所以不算觸控違規；macOS 字型較窄，按鈕是 62x38。
     // 清單以 CI 為準；那顆按鈕換行本身是排版問題，另案修正，不屬取證範圍。
     "explore": ["搜尋景點、餐廳、住宿… 228x28"],
-    "chat": [],
+    "bot": [],
     "map": ["Day 1 68x34", "Day 2 68x34", "Day 3 68x34", "Day 4 68x34", "Day 5 68x34", "全部 54x34"],
     "account": [],
     "developer-apps-new": ["dev-app-new-name 292x42", "dev-app-new-scope-email 13x13", "dev-app-new-scope-offlin 13x13", "dev-app-new-scope-openid 13x13", "dev-app-new-scope-profil 13x13", "dev-app-new-type-confide 13x13", "dev-app-new-type-public 13x13"],
@@ -67,7 +67,7 @@ module.exports = {
     // #1587 20：分享對話框的觸控目標已補到 44（✕、區塊 pill、期限分段、輸入框、建立、編輯／重新產生／關閉連結／刪除）。
     // 只剩原生勾選框本身 17x17（label 整列已是 44 高，量測的是 input 元素）；清單以 CI 實測為準。
     "popup-share-link-modal": ["share-anon 17x17"],
-    // 桌機寬量測（TripSheet 手機寬是 display:none）；聊天的建議 chip 與送出鈕，和 chat 場景同一組元件。
+    // 桌機寬量測（TripSheet 手機寬是 display:none）。
     "popup-trip-sheet": [],
     // ── #1566：加入行程表單與錨定選單／下拉面板（Linux 容器量測）──
     "add-to-trip": [],

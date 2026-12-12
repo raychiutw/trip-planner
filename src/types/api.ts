@@ -1,7 +1,7 @@
 /**
  * API-related TypeScript interfaces.
  *
- * Covers: requests, permissions, audit_log tables and the AuthData shape
+ * Covers: permissions, audit_log tables and the AuthData shape
  * used by the middleware. Field names follow the frontend camelCase convention
  * produced by mapRow() (js/map-row.js) where applicable.
  */
@@ -79,16 +79,7 @@ export const ErrorCode = {
   CHANGE_PASSWORD_RATE_LIMITED: 'CHANGE_PASSWORD_RATE_LIMITED',
   ACCOUNT_DELETE_REAUTH_REQUIRED: 'ACCOUNT_DELETE_REAUTH_REQUIRED',
   SIGNUP_CONSENT_REQUIRED: 'SIGNUP_CONSENT_REQUIRED',
-  NOTES_AI_INVALID_OUTPUT: 'NOTES_AI_INVALID_OUTPUT',
-  NOTES_AI_NO_VALID_ITEMS: 'NOTES_AI_NO_VALID_ITEMS',
-  NOTES_AI_JOB_STALE: 'NOTES_AI_JOB_STALE',
   NOTES_AI_NOT_REASSIGNABLE: 'NOTES_AI_NOT_REASSIGNABLE',
-  NOTES_AI_APPLY_FAILED: 'NOTES_AI_APPLY_FAILED',
-  // AI 資料同意（ADR-0012）
-  AI_CONSENT_REQUIRED: 'AI_CONSENT_REQUIRED',
-  AI_CONSENT_OWNER_REQUIRED: 'AI_CONSENT_OWNER_REQUIRED',
-  AI_CONSENT_VERSION_MISMATCH: 'AI_CONSENT_VERSION_MISMATCH',
-  AI_CONSENT_NOT_READY: 'AI_CONSENT_NOT_READY',
   // 存取權杖（ADR-0014）
   ACCESS_TOKEN_LIMIT_REACHED: 'ACCESS_TOKEN_LIMIT_REACHED',
   // 第三方授權：授權請求不存在、已過期、已使用或已失效（api 410，trip-planner-api#121）
@@ -154,15 +145,7 @@ export const ERROR_MESSAGES: Record<ErrorCodeType, string> = {
   CHANGE_PASSWORD_RATE_LIMITED: '嘗試次數過多，請稍後再試',
   ACCOUNT_DELETE_REAUTH_REQUIRED: '請重新驗證身分後再刪除帳號',
   SIGNUP_CONSENT_REQUIRED: '請先閱讀並同意個資條款',
-  NOTES_AI_INVALID_OUTPUT: 'AI 回傳格式不正確，未變更原有內容',
-  NOTES_AI_NO_VALID_ITEMS: 'AI 沒有回傳可用項目，未變更原有內容',
-  NOTES_AI_JOB_STALE: '這次生成已逾時，請重新生成',
-  NOTES_AI_NOT_REASSIGNABLE: '只有原本由 AI 產生的項目可交還 AI 維護',
-  NOTES_AI_APPLY_FAILED: '套用 AI 內容失敗，未變更原有內容',
-  AI_CONSENT_REQUIRED: '請先同意 AI 資料處理',
-  AI_CONSENT_OWNER_REQUIRED: '行程擁有者尚未同意 AI 資料處理',
-  AI_CONSENT_VERSION_MISMATCH: 'AI 資料處理說明已更新，請重新確認',
-  AI_CONSENT_NOT_READY: 'AI 資料處理說明尚未完成，暫時無法同意',
+  NOTES_AI_NOT_REASSIGNABLE: '只有原本由 Bot 寫入的項目可交還 Bot 維護',
   ACCESS_TOKEN_LIMIT_REACHED: '存取權杖已達上限，請先撤銷不用的再建立',
   OAUTH_REQUEST_GONE: '授權請求不存在、已過期或已使用',
 };
@@ -193,69 +176,16 @@ export interface AuthData {
   /** access 與 refresh token 共用的穩定 OAuth grant；敏感操作可綁定它。 */
   grantId?: string;
   /**
-   * Trip-scoped token restriction (v2.55.56, tp-request downscope). When set, the
+   * Trip-scoped token restriction (v2.55.56). When set, the
    * token may ONLY read/write this one trip — hasWritePermission / requireTripReadAccess
-   * deny any other tripId. Issued by /api/oauth/downscope so the automated tp-request
-   * agent, even if prompt-injected, physically cannot touch trips other than the one
-   * its current request belongs to. Undefined for normal (unrestricted) tokens.
+   * deny any other tripId. Undefined for normal (unrestricted) tokens.
    */
   restrictTrip?: string;
   /**
-   * 這個 Bearer token 是否來自**第一方** client（自家 tp-request AI pipeline）。
-   * 由 middleware 依 `clientId === env.TP_REQUEST_CLIENT_ID` 判定 —— 判斷放在
-   * middleware 是因為只有那裡拿得到 env。
-   *
-   * 用途：OAuth scope gate（_auth.ts `hasTripScope`）豁免第一方 client。
-   * 它的授權來自 Consent + restrict_trip 機制而**非 scopes** ——
-   * `ai-authorization.ts` 的 Consent 只存 openid/profile，見該檔 authz-drift 警語。
-   * 不豁免的話，downscope（尚未取得 restrictTrip 的那一步）會被擋，整條 AI pipeline 斷掉。
+   * 這個 Bearer token 是否來自**第一方** client。
+   * 由 middleware 依 client_id 判定 —— 判斷放在 middleware 是因為只有那裡拿得到 env。
    */
   isFirstPartyClient?: boolean;
-}
-
-// ---------------------------------------------------------------------------
-// Request
-// ---------------------------------------------------------------------------
-
-/**
- * Valid request status values — 對齊 migration 0049 的 D1 CHECK constraint。
- *
- * 曾長期漂移：帶著 v2.21.3 就退場的 `received`、缺了 `failed`（而 `failed` 是
- * 後端唯一的失敗終態）。GLOSSARY.md 的「已退場的名字」是權威。
- */
-export type RequestStatus = 'open' | 'processing' | 'completed' | 'failed';
-
-/**
- * 為什麼終結（ADR-0007）。`status` 說結束了沒，這個說原因 —— 兩個欄位，讀取端都要看。
- * DB column `terminal_reason`（migration 0092），非終結狀態時為 null。
- */
-export type RequestTerminalReason = 'cancelled' | 'timed_out' | 'error' | 'needs_consent';
-
-/**
- * A trip-edit / trip-plan request submitted by a traveller.
- *
- * DB table: requests
- * Columns: id, trip_id, mode, message, submitted_by, reply, status, created_at
- *
- * mapRow renames:
- *   trip_id      -> tripId
- *   submitted_by -> submittedBy
- *   created_at   -> createdAt
- */
-export interface Request {
-  id: number;
-  /** DB column `trip_id` */
-  tripId: string;
-  message: string;
-  /** DB column `submitted_by` — email of the submitter */
-  submittedBy?: string | null;
-  reply?: string | null;
-  /** Four-state status: open → processing → completed；failed 為任何狀態皆可到的失敗終態 */
-  status: RequestStatus;
-  /** DB column `terminal_reason` — 終結原因，非終結時為 null（ADR-0007） */
-  terminalReason?: RequestTerminalReason | null;
-  /** DB column `created_at` */
-  createdAt: string;
 }
 
 // ---------------------------------------------------------------------------

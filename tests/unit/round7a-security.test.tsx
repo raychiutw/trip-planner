@@ -5,7 +5,6 @@
  *  1. SessionsPage logout 從 <a href> GET 改 POST button
  *  2. EditEntryPage reservationUrl 套 escUrl + rel="noopener noreferrer"
  *  3. ConsentPage redirect_uri client-side guard（app identity / scope 警告改由 consent-page.test.tsx 測行為）
- *  5. ChatPage markdown=true 只給 role='assistant'
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -14,7 +13,6 @@ import path from 'node:path';
 const SESSIONS_SRC = readFileSync(path.resolve(__dirname, '../../src/pages/SessionsPage.tsx'), 'utf-8');
 const EDIT_ENTRY_SRC = readFileSync(path.resolve(__dirname, '../../src/pages/EditEntryPage.tsx'), 'utf-8');
 const CONSENT_SRC = readFileSync(path.resolve(__dirname, '../../src/pages/ConsentPage.tsx'), 'utf-8');
-const CHAT_SRC = readFileSync(path.resolve(__dirname, '../../src/pages/ChatPage.tsx'), 'utf-8');
 const TRIP_SRC = readFileSync(path.resolve(__dirname, '../../src/pages/TripPage.tsx'), 'utf-8');
 const LOGIN_SRC = readFileSync(path.resolve(__dirname, '../../src/pages/LoginPage.tsx'), 'utf-8');
 
@@ -48,12 +46,6 @@ describe('v2.33.46 round 7a — ConsentPage redirect guard', () => {
     expect(CONSENT_SRC).toMatch(/function isPlausibleRedirectUri/);
     expect(CONSENT_SRC).toMatch(/url\.protocol === ['"]https:['"]/);
     expect(CONSENT_SRC).toMatch(/redirect_uri 不合法/);
-  });
-});
-
-describe('v2.33.46 round 7a — ChatPage markdown role gate', () => {
-  it('markdown=true 只在 role===\'assistant\' 時 render MarkdownText', () => {
-    expect(CHAT_SRC).toMatch(/m\.markdown\s*&&\s*m\.role\s*===\s*['"]assistant['"]/);
   });
 });
 

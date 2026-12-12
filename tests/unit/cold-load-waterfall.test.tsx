@@ -61,7 +61,6 @@ function makeApi(opts: { idToken?: string | null; tokenDelay?: number } = {}) {
     if (path === '/api/oauth/userinfo') return json(USERINFO);
     if (path === '/api/account/stats') return json({ tripCount: 6, totalDays: 45, collaboratorCount: 2 });
     if (path === '/api/account') return json({ hasPassword: true, tripsOwned: 0, collaboratorsAffected: 0 });
-    if (path === '/api/account/ai-data-consent') return json({ status: 'none', enforced: false });
     if (path === '/api/my-trips') return json([{ tripId: 't1', name: '沖繩行', title: '沖繩行' }]);
     return json({});
   };
@@ -116,7 +115,7 @@ describe('冷載入瀑布（#1691）', () => {
     report('id_token', api.log);
     expect(count(api.log, '/api/oauth/userinfo')).toBe(0);
     expect(count(api.log, '/api/oauth/token')).toBe(1);
-    for (const p of ['/api/account', '/api/account/stats', '/api/account/ai-data-consent', '/api/my-trips']) {
+    for (const p of ['/api/account', '/api/account/stats', '/api/my-trips']) {
       expect(count(api.log, p), p).toBe(1);
     }
     expect(depthOf(api.log)).toBeLessThanOrEqual(2);

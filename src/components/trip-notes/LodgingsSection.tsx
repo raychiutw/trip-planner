@@ -16,8 +16,9 @@ import AlertPanel from '../shared/AlertPanel';
 import ConfirmModal from '../shared/ConfirmModal';
 import NoteDateTimeField from './NoteDateTimeField';
 import { typedApi, unwrap } from '../../lib/api/typed';
+import NoteBotSource, { NOTE_BOT_SOURCE_STYLES, type NoteBotSourceFields } from './NoteBotSource';
 
-export interface TripLodging {
+export interface TripLodging extends NoteBotSourceFields {
   id: number;
   sortOrder: number;
   name: string;
@@ -254,6 +255,7 @@ function SortableLodgingRow({ lodging, isEditing, onEdit, onSaveField, onDelete,
         </div>
         {lodging.address && <div className="tp-notes-lodging-note">{lodging.address}</div>}
         {lodging.note && <div className="tp-notes-lodging-note">{lodging.note}</div>}
+        <NoteBotSource botName={lodging.botName} botWrittenAt={lodging.botWrittenAt} />
       </div>
       <div className="tp-notes-lodging-actions">
         <button
@@ -346,7 +348,7 @@ export default function LodgingsSection({ tripId, items, onChange }: LodgingsSec
 
   return (
     <div className="tp-notes-lodgings-section" data-testid="lodgings-section">
-      <style>{SCOPED_STYLES}</style>
+      <style>{SCOPED_STYLES + NOTE_BOT_SOURCE_STYLES}</style>
       {error && (
         <div style={{ padding: '0 16px' }}>
           <AlertPanel

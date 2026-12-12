@@ -48,12 +48,12 @@ function Host({ initialEntry }: { initialEntry: string }) {
         <Nav to="/trip/t1/edit" />
         <Nav to="/trip/t1/collab" />
         <Nav to="/trip/t2/edit" />
-        <Nav to="/chat" />
+        <Nav to="/bot" />
         <Routes>
           <Route path="/trips" element={<div>trips list</div>} />
           <Route path="/trip/:tripId/edit" element={<div>edit</div>} />
           <Route path="/trip/:tripId/collab" element={<div>collab</div>} />
-          <Route path="/chat" element={<div>chat</div>} />
+          <Route path="/bot" element={<div>bot</div>} />
         </Routes>
       </TripPageHost>
     </MemoryRouter>
@@ -89,10 +89,10 @@ describe('TripPageHost — 桌機唯一 <TripPage> 實例，跨路由不 remount
     await waitFor(() => expect(mountLog).toEqual(['mount:t1', 'unmount:t1', 'mount:t2']));
   });
 
-  it('離開 trip 相關頁（/chat）→ <TripPage> unmount，沒有殘留 render', async () => {
+  it('離開 trip 相關頁（/bot）→ <TripPage> unmount，沒有殘留 render', async () => {
     const { getByTestId, queryByTestId } = render(<Host initialEntry="/trip/t1/edit" />);
     await screen.findByTestId('mock-trip-page');
-    fireEvent.click(getByTestId('go-/chat'));
+    fireEvent.click(getByTestId('go-/bot'));
     await waitFor(() => expect(mountLog).toEqual(['mount:t1', 'unmount:t1']));
     expect(queryByTestId('mock-trip-page')).toBeNull();
   });
@@ -106,8 +106,8 @@ describe('TripPageHost — 桌機唯一 <TripPage> 實例，跨路由不 remount
     expect(queryByTestId('mock-trip-page')).toBeNull();
   });
 
-  it('非 trip 相關頁（/chat）一開始就不 render <TripPage>', async () => {
-    const { queryByTestId } = render(<Host initialEntry="/chat" />);
+  it('非 trip 相關頁（/bot）一開始就不 render <TripPage>', async () => {
+    const { queryByTestId } = render(<Host initialEntry="/bot" />);
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(mountLog).toEqual([]);
     expect(queryByTestId('mock-trip-page')).toBeNull();

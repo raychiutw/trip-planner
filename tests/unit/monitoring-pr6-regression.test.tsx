@@ -2,7 +2,6 @@
  * PR6 monitoring regression — v2.33.129
  *
  * G5: CF _middleware.ts catch path → console.error + alertAdminTelegram
- * G9: useRequestSSE pollOnce AbortController 10s timeout
  * G11: ServerStatusBanner mount + offline render
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -12,28 +11,7 @@ import { join } from 'node:path';
 import { ServerStatusBanner } from '../../src/components/ServerStatusBanner';
 import { reportFetchResult } from '../../src/lib/networkBus';
 
-const SSE = readFileSync(join(__dirname, '../../src/hooks/useRequestSSE.ts'), 'utf8');
 const MAIN = readFileSync(join(__dirname, '../../src/entries/main.tsx'), 'utf8');
-
-
-describe('G9: useRequestSSE pollOnce AbortController 10s timeout', () => {
-  it('POLL_FETCH_TIMEOUT_MS 常數 = 10_000', () => {
-    expect(SSE).toMatch(/POLL_FETCH_TIMEOUT_MS = 10_000/);
-  });
-
-  it('pollOnce 內建 new AbortController + setTimeout abort', () => {
-    expect(SSE).toMatch(/const ctrl = new AbortController\(\)/);
-    expect(SSE).toMatch(/setTimeout\(\(\) => ctrl\.abort\(\), POLL_FETCH_TIMEOUT_MS\)/);
-  });
-
-  it('輪詢請求傳 signal: ctrl.signal（typed client 的 GET /api/requests/{id}）', () => {
-    expect(SSE).toMatch(/api\.get\('\/api\/requests\/\{id\}'[\s\S]*?signal: ctrl\.signal/);
-  });
-
-  it('finally clearTimeout 防 timer leak', () => {
-    expect(SSE).toMatch(/} finally \{\s+clearTimeout\(abortTimer\)/);
-  });
-});
 
 describe('G11: ServerStatusBanner', () => {
   beforeEach(() => {

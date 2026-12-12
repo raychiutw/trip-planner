@@ -1,15 +1,14 @@
 #!/usr/bin/env bash
 # scripts/qa-email-flows.sh — 端到端驗發信功能（預設打新 api staging）
 #
-# 涵蓋 5 條 email-send paths (見 .gstack/qa-reports/qa-report-email-flows-2026-05-03.md):
+# 涵蓋 4 條 email-send paths (見 .gstack/qa-reports/qa-report-email-flows-2026-05-03.md):
 #   1. POST /api/oauth/forgot-password      → reset link email
 #   2. POST /api/oauth/send-verification    → verify link email
 #   3. POST /api/oauth/reset-password       → password-changed confirm email
 #   4. POST /api/permissions                → trip invitation email
-#   5. POST /api/requests                   → admin notification email
 #
 # 本腳本 cover #1 #2 (anti-enum 兩種 case) + health probe。
-# #3 #4 #5 涉及修改真實資料/邀請別人,不在腳本內 live test。
+# #3 #4 涉及修改真實資料/邀請別人,不在腳本內 live test。
 #
 # 全部 email 走 mac mini Gmail SMTP (TRIPLINE_API_URL Tailscale Funnel)。
 # 這些端點皆免認證（匿名），腳本不需也不得內嵌任何帳密或 token。

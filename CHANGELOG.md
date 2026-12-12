@@ -28,6 +28,29 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 - 測試：新增 `tests/setup-auth-passthrough.ts`（全域把 `src/lib/auth` 換成穿透版，讓只驗畫面的測試維持 `fetch('/api/...')`；測認證本身的檔案以 `vi.unmock` 用真實作）。e2e 與 HIG 的主站建置另建 `dist-e2e`，以 `E2E_AUTH_PASSTHROUGH=1`（vite.config.ts 的 `authPassthrough` 外掛）換成穿透版；真 auth 的流程由 `playwright.newapi.config.js` 對本機假 api 驗證。
 - `web-api-contract.test.ts` 的 `KNOWN_GAPS` 清空（`POST /api/oauth/login` 的舊入口分支已刪）。`env-production.test.ts` 改為斷言旗標不再出現在 `.env.production` 與 `src/`。
 
+## [2.59.0] - 2026-12-12
+
+### Changed
+- **內建 AI 退場，改由你的 Bot 透過公開 MCP 直接讀寫（ADR-0015）**：Tripline 不再自己跑 AI；查看、編輯與健檢行程都交給使用者接上的第三方工具（介面上稱 Bot）。
+- **主分頁改為行程、地圖、收藏、Bot，聊天頁退場（#1791）**：新增 Bot 頁（`/bot`），最上方是「讓你的 Bot 管理行程」說明卡；登入後可「建立存取權杖」與「用 Claude 連接」，未登入也看得到完整接入說明。桌機側欄 Bot 放在帳號列上方。`/chat`、`/manage` 舊連結轉到 `/bot`；行程 sheet 拿掉聊天分頁，`?sheet=chat` 舊連結退回地圖。
+- **行程健檢與行程筆記改為「請你的 Bot 處理」（#1792）**：健檢頁不再觸發健檢，只顯示最新報告；筆記頁拿掉 AI 生成按鈕。點「請你的 Bot 處理」會顯示含行程名稱的可複製指令與「還沒接 Bot？」連到 Bot 頁；這個面板只對可寫入的成員顯示。Bot 寫入的健檢報告與筆記項目標示「由 {Bot 名稱} 產生於 {日期}」。行程筆記五類空白時都可請 Bot 代寫。⋯ 選單「AI 健檢」改名「行程健檢」。
+- **行前須知、緊急聯絡的「AI 產生」標籤改為「Bot 維護」**；「交還 AI 維護」改為「交還 Bot 維護」。
+- **檢視成員（viewer）看到沒有健檢報告時只顯示「尚未有健檢報告」**。
+- **首頁大標改為「你的行程，你的 Bot」**；首頁、登入頁的「說一句話就改好」「AI 對話記住你」改為接上你的 Bot。
+- 通知設定「行程更新通知」說明改為「旅伴改了行程」。
+
+### Removed
+- **AI 資料同意與 AI 操作授權退場（#1793）**：帳號設定「AI 與資料」、已連結的應用程式頁與新增行程頁的 AI 授權卡、各處 AI 同意 sheet 一併移除；web 不再呼叫 `/api/account/ai-data-consent`、`/api/account/ai-authorization`。
+- **「已排除項目」退場**：行程筆記拿掉「已排除項目」入口、對話框與恢復功能；刪除筆記一律提示「此操作無法復原」，完成後只顯示「已刪除」。
+
+### Fixed
+- 分享設定頁的區塊設定（`visibleSections`）同時接受 JSON 字串與陣列，api 改回傳陣列後仍能正確顯示與預選（trip-planner-api#127）。
+
+### For contributors
+- `contracts/openapi.json` 與 `src/api/schema.d.ts` 同步 api 整合分支：移除內建 AI 端點（含 `AI_CONSENT_*`、`NOTES_AI_*` 錯誤碼）與筆記排除清單／恢復端點，契約快照路徑數 106；健檢報告與五種筆記列新增來源 Bot 欄位。
+- 刪除 ChatPage、useConversation、useRequestSSE、`lib/sse`、AI 同意／授權元件與相關測試；e2e 假 api、HIG 場景與允許清單同步移除已退場端點。
+- ARCHITECTURE.md、DESIGN.md、GLOSSARY.md、README 改寫為 Bot 直接寫入。
+
 ## [2.57.140] - 2026-12-11
 
 ### For contributors

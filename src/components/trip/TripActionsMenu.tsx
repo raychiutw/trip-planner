@@ -180,7 +180,7 @@ export default function TripActionsMenu({ tripId, tripPageRef, onEdit, onCollab,
         data-testid={`trip-embedded-menu-health-${tripId}`}
       >
         <Icon name="sparkle" />
-        <span>AI 健檢</span>
+        <span>行程健檢</span>
       </button>
       {onNotes && (
         <button

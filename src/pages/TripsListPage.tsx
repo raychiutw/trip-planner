@@ -753,8 +753,8 @@ export default function TripsListPage() {
   }, [myTrips, selectedFromUrl, navigate, isWide, activeTripId, tripsStatus]);
 
   // Card click 同步寫 ActiveTripContext — 不能等 embedded TripPage mount 才設，
-  // 否則 user 點完立刻切 bottom-nav 到 /chat，ChatPage 拿舊 activeTripId 會把
-  // 訊息送錯 trip。（activeTripId/setActiveTrip 已在上面 effectiveSelectedId 前取得。）
+  // 否則 user 點完立刻切 bottom-nav 到 /map，會拿到舊 activeTripId。
+  // （activeTripId/setActiveTrip 已在上面 effectiveSelectedId 前取得。）
   function handleCardClick(tripId: string, e: React.MouseEvent | React.KeyboardEvent) {
     e.preventDefault();
     setActiveTrip(tripId);

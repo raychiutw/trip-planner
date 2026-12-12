@@ -44,7 +44,7 @@ const NO_TAB_OVERLAP_PAGES = [
   { name: 'trips', path: '/trips' },
   { name: 'favorites', path: '/favorites' },
   { name: 'account', path: '/account' },
-  { name: 'chat', path: '/chat' },
+  { name: 'bot', path: '/bot' },
   { name: 'access-tokens', path: '/account/access-tokens' },
   { name: 'access-tokens-new', path: '/account/access-tokens/new' },
   { name: 'access-tokens-guide', path: '/account/access-tokens/guide' },
@@ -123,7 +123,7 @@ const SCALING_SELECTORS = [
 const SCALING_PAGES = [
   { name: 'trip-detail', path: `/trips?selected=${TRIP_ID}` },
   { name: 'map', path: `/trip/${TRIP_ID}/map?day=all` },
-  { name: 'chat', path: '/chat' },
+  { name: 'bot', path: '/bot' },
   { name: 'account', path: '/account' },
 ];
 
@@ -135,7 +135,6 @@ const SCALING_PAGES = [
  */
 const TOUCH_TARGETS = [
   { name: 'map-day-tab', path: `/trip/${TRIP_ID}/map?day=all`, selector: '.tp-map-day-tab' },
-  { name: 'chat-send', path: '/chat', selector: '.tp-chat-send' },
   { name: 'favorites-chip', path: '/favorites', selector: '.favorites-chip' },
   { name: 'account-name-edit', path: '/account', selector: '.tp-account-hero-name-edit' },
 ];
@@ -156,7 +155,7 @@ const H1_PAGES = [
   { name: 'notes', path: `/trip/${TRIP_ID}/notes` },
   { name: 'collab', path: `/trip/${TRIP_ID}/collab` },
   { name: 'health', path: `/trip/${TRIP_ID}/health` },
-  { name: 'chat', path: '/chat' },
+  { name: 'bot', path: '/bot' },
   { name: 'favorites', path: '/favorites' },
   { name: 'account', path: '/account' },
   { name: 'sessions', path: '/account/sessions' },
@@ -198,15 +197,6 @@ const NOTES_MOCK = {
 async function setup(page) {
   await setupApiMocks(page);
   // 後註冊的 route 優先於 setupApiMocks 的泛用 /api/trips 處理。
-  await page.route(new RegExp(`/api/trips/${TRIP_ID}/notes/ai-state$`), (route) => route.fulfill({
-    status: 200,
-    contentType: 'application/json',
-    body: JSON.stringify({ jobs: [
-      { docType: 'tips', status: 'idle', jobId: null, requestId: null, generation: 0, exclusionCount: 0 },
-      { docType: 'lodging-tips', status: 'idle', jobId: null, requestId: null, generation: 0, exclusionCount: 0 },
-      { docType: 'emergency', status: 'idle', jobId: null, requestId: null, generation: 0, exclusionCount: 0 },
-    ] }),
-  }));
   // 收藏（篩選 chip 只有在有收藏時才渲染；預設 mock 是空清單，觸控目標守門量不到）。
   await page.route(/\/api\/poi-favorites$/, (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
@@ -463,7 +453,7 @@ test.describe('設計審查守門（#1445）', () => {
           }
         }
 
-        // F15：200% 縮放（195px）下浮動 tab bar 不可比視窗寬，否則聊天與收藏被切半。桌機沒有浮動 tab bar。
+        // F15：200% 縮放（195px）下浮動 tab bar 不可比視窗寬，否則收藏與 Bot 被切半。桌機沒有浮動 tab bar。
         if (width < 1024) {
           test('底部 tab bar 寬度不超過視窗', async ({ page }) => {
             await page.goto('/trips');

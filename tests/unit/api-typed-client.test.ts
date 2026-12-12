@@ -21,8 +21,8 @@ describe('createApi — 請求組裝', () => {
   it('path 參數代入樣板、並 encodeURIComponent', async () => {
     const { calls, fetchStub } = stub(() => json({ id: 1 }));
     const api = createApi({ baseUrl: 'https://api.test', fetch: fetchStub });
-    await api.get('/api/requests/{id}', { path: { id: 'a/b c?d#e' } });
-    expect(calls[0]!.url).toBe('https://api.test/api/requests/a%2Fb%20c%3Fd%23e');
+    await api.get('/api/trips/{id}', { path: { id: 'a/b c?d#e' } });
+    expect(calls[0]!.url).toBe('https://api.test/api/trips/a%2Fb%20c%3Fd%23e');
     expect(calls[0]!.init.method).toBe('GET');
   });
 
@@ -64,8 +64,8 @@ describe('createApi — 請求組裝', () => {
   });
 
   it('沒有 body 的請求不帶 body 與 Content-Type', async () => {
-    const { calls, fetchStub } = stub(() => json({ ticket: 't', expires_in: 30 }));
-    await createApi({ baseUrl: '', fetch: fetchStub }).post('/api/requests/{id}/sse-ticket', { path: { id: '9' } });
+    const { calls, fetchStub } = stub(() => json({ ok: true, tripId: 't', daysCreated: 1 }));
+    await createApi({ baseUrl: '', fetch: fetchStub }).post('/api/share/{token}/clone', { path: { token: '9' } });
     expect(calls[0]!.init.body).toBeUndefined();
     expect(new Headers(calls[0]!.init.headers).has('content-type')).toBe(false);
     expect(calls[0]!.init.method).toBe('POST');
@@ -82,22 +82,22 @@ describe('createApi — 請求組裝', () => {
   it('缺少 path 參數在執行期也丟錯（不會送出含 {id} 的網址）', async () => {
     const { calls, fetchStub } = stub(() => json({}));
     const api = createApi({ baseUrl: '', fetch: fetchStub });
-    await expect(api.get('/api/requests/{id}', { path: {} as never })).rejects.toThrow(/id/);
+    await expect(api.get('/api/trips/{id}', { path: {} as never })).rejects.toThrow(/id/);
     expect(calls).toHaveLength(0);
   });
 });
 
 describe('createApi — 回應判別', () => {
   it('2xx → ok:true 與 data', async () => {
-    const { fetchStub } = stub(() => json({ ticket: 'abc', expires_in: 30 }));
-    const r = await createApi({ baseUrl: '', fetch: fetchStub }).post('/api/requests/{id}/sse-ticket', { path: { id: '1' } });
-    expect(r).toEqual({ ok: true, status: 200, data: { ticket: 'abc', expires_in: 30 } });
+    const { fetchStub } = stub(() => json({ ok: true, tripId: 't1', daysCreated: 2 }));
+    const r = await createApi({ baseUrl: '', fetch: fetchStub }).post('/api/share/{token}/clone', { path: { token: 'tok' } });
+    expect(r).toEqual({ ok: true, status: 200, data: { ok: true, tripId: 't1', daysCreated: 2 } });
   });
 
   it('4xx → ok:false 與 error，error 原樣保留（ApiError 巢狀）', async () => {
     const body = { error: { code: 'DATA_NOT_FOUND', message: '找不到', detail: 'x' } };
     const { fetchStub } = stub(() => json(body, 404));
-    const r = await createApi({ baseUrl: '', fetch: fetchStub }).get('/api/requests/{id}', { path: { id: '1' } });
+    const r = await createApi({ baseUrl: '', fetch: fetchStub }).get('/api/trips/{id}', { path: { id: '1' } });
     expect(r).toEqual({ ok: false, status: 404, error: body });
   });
 
@@ -131,7 +131,7 @@ describe('createApi — 回應判別', () => {
 
   it('非 JSON 回應（text/event-stream、純文字）→ data 為字串', async () => {
     const { fetchStub } = stub(() => new Response('hello', { status: 200, headers: { 'Content-Type': 'text/event-stream' } }));
-    const r = await createApi({ baseUrl: '', fetch: fetchStub }).get('/api/requests/{id}/events', { path: { id: '1' } });
+    const r = await createApi({ baseUrl: '', fetch: fetchStub }).get('/api/trips');
     expect(r).toEqual({ ok: true, status: 200, data: 'hello' });
   });
 

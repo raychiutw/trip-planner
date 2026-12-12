@@ -89,7 +89,7 @@ const SCOPED_STYLES = `
 `;
 
 const PLANNED_TYPES = [
-  { key: 'trip-update', icon: 'home', title: '行程更新通知', helper: '旅伴改了行程、AI 排程完成' },
+  { key: 'trip-update', icon: 'home', title: '行程更新通知', helper: '旅伴改了行程' },
   { key: 'invitation', icon: 'group', title: '旅伴邀請', helper: '收到新的共編邀請' },
   { key: 'system', icon: 'info', title: '系統通知', helper: 'Tripline 維護、版本更新' },
 ];

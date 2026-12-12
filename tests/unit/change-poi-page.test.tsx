@@ -3,6 +3,8 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import ChangePoiPage from '../../src/pages/ChangePoiPage';
 import type { PoiSearchResult } from '../../src/types/poi';
+import { resetToasts } from '../../src/lib/toastBus';
+import { __resetTravelRecomputeState } from '../../src/lib/travelRecompute';
 
 const navigateSpy = vi.fn();
 const mockPoiSearch = vi.hoisted(() => ({
@@ -295,5 +297,41 @@ describe('ChangePoiPage — master search mode', () => {
       }],
     });
     expect(rows).toEqual([expect.objectContaining({ name: '美國村' })]);
+  });
+});
+
+describe('ChangePoiPage — 手機版整頁提示（#1795）', () => {
+  beforeEach(() => {
+    resetToasts();
+    __resetTravelRecomputeState();
+  });
+
+  it('置換景點後車程重算失敗 → 提示「景點已儲存，但車程更新失敗」顯示在頁面上', async () => {
+    expect(window.matchMedia('(min-width: 1024px)').matches).toBe(false);
+    (apiFetchRaw as ReturnType<typeof vi.fn>).mockImplementation((url: string) =>
+      Promise.resolve(
+        url.includes('recompute-travel')
+          ? new Response('{"error":"BOOM"}', { status: 500 })
+          : new Response('{}', { status: 200 }),
+      ),
+    );
+    mockPoiSearch.results = [{
+      place_id: 'ChIJ-toast',
+      name: '提示測試餐廳',
+      address: '沖繩',
+      lat: 26.1,
+      lng: 127.6,
+      category: 'restaurant',
+      country: 'JP',
+      rating: 4.0,
+    }];
+    renderPage('/trip/okinawa-2026/stop/42/change-poi');
+
+    fireEvent.click(screen.getByTestId('change-poi-search-item-ChIJ-toast'));
+    fireEvent.click(screen.getByTestId('change-poi-submit'));
+
+    await waitFor(() => {
+      expect(screen.getByText('景點已儲存，但車程更新失敗，重新整理後再試')).toBeTruthy();
+    });
   });
 });

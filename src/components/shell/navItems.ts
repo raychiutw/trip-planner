@@ -1,15 +1,15 @@
 /**
- * navItems — rev2 primary IA（聊天 / 行程 / 地圖 / 收藏）單一來源。
+ * navItems — primary IA（行程 / 地圖 / 收藏 / Bot）單一來源。
  *
  * GlobalBottomNav（手機底部浮動玻璃膠囊）+ DesktopSidebar（桌機 macOS sidebar 頂部，
- * §10.1 owner 2026-07-19）共用同一份 items + active 判定，避免兩份路徑 pattern 漂移。
+ * §10.1 owner 2026-07-19；Bot 放側欄最下面）共用同一份 items + active 判定，避免兩份路徑 pattern 漂移。
  * 帳號 / 登入已移出 tab slot（手機 header 右上圓圈 / 桌機 sidebar 左下 chip）。
  *
  * 純資料 + 純函式模組（無 React / JSX）→ 可被 mock GlobalBottomNav 的測試安全共用。
  */
 
 export interface NavItem {
-  key: 'chat' | 'trips' | 'map' | 'favorites';
+  key: 'trips' | 'map' | 'favorites' | 'bot';
   label: string;
   href: string;
   icon: string;
@@ -19,6 +19,7 @@ export interface NavItem {
   exactOnly?: boolean;
   /** 額外 path 正則（比 prefix 更精確，例：/trip/:id/map 也算「地圖」active） */
   additionalActivePatterns?: readonly RegExp[];
+  sidebarFooter?: boolean;
 }
 
 // 「地圖」 tab — /map exact + /trip/:id/map + /trip/:id/stop/:id/map（in-trip map view），
@@ -30,10 +31,10 @@ const TRIPS_ACTIVE_PATTERNS = [/^\/trip\/[^/]+(?:\/?$|\/(?!(?:map|stop\/[^/]+\/m
 const FAVORITES_ACTIVE_PATTERNS = [/^\/explore(?:\/|$)/, /^\/favorites\//];
 
 export const PRIMARY_NAV_ITEMS: ReadonlyArray<NavItem> = [
-  { key: 'chat',      label: '聊天', href: '/chat',      icon: 'nav-chat', iconActive: 'nav-chat-fill',  matchPrefixes: ['/chat'] },
   { key: 'trips',     label: '行程', href: '/trips',     icon: 'nav-suitcase', iconActive: 'nav-suitcase-fill', matchPrefixes: ['/trips'], additionalActivePatterns: TRIPS_ACTIVE_PATTERNS },
   { key: 'map',       label: '地圖', href: '/map',       icon: 'nav-map', iconActive: 'nav-map-fill',   matchPrefixes: ['/map'], exactOnly: true, additionalActivePatterns: MAP_ACTIVE_PATTERNS },
   { key: 'favorites', label: '收藏', href: '/favorites', icon: 'nav-fav', iconActive: 'nav-fav-fill',   matchPrefixes: ['/favorites'], additionalActivePatterns: FAVORITES_ACTIVE_PATTERNS },
+  { key: 'bot',       label: 'Bot',  href: '/bot',       icon: 'nav-bot', iconActive: 'nav-bot-fill',   matchPrefixes: ['/bot'], sidebarFooter: true },
   // 帳號不在 tab（HIG 4-tab，grill v2 owner 2026-07-23，supersede #1120 五-tab）：
   // 帳號入口＝手機 header 右上 <AccountCircle/> 圓圈 → Account sheet（W1）／桌機 sidebar 左下 chip。
   // 見 docs/plans/apple-hig-compliance/、DESIGN.md :247。
@@ -65,12 +66,11 @@ export function scrollBranchToTop(): void {
 
 /**
  * 切換 active trip 後要去哪頁（桌機側欄與 trip switcher 共用的唯一判斷）：
- * 聊天 → 留在 /chat 並帶 ?tripId（⌘-click 開新分頁也停在該行程）、地圖 → 該行程地圖、其他 → 行程詳情。
+ * 地圖 → 該行程地圖、其他 → 行程詳情。
  */
 export function tripDestination(pathname: string, tripId: string): string {
   const id = encodeURIComponent(tripId);
   const key = PRIMARY_NAV_ITEMS.find((item) => isItemActive(pathname, item))?.key;
-  if (key === 'chat') return `/chat?tripId=${id}`;
   if (key === 'map') return `/trip/${id}/map`;
   return `/trips?selected=${id}`;
 }

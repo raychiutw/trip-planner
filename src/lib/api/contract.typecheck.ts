@@ -15,14 +15,14 @@ export async function contractUsage(): Promise<void> {
   const api = createApi();
 
   // ---- 對的用法 ----
-  const ticket = await api.post('/api/requests/{id}/sse-ticket', { path: { id: '1' } });
-  if (ticket.ok) {
-    const t: string = ticket.data.ticket;
-    const n: number = ticket.data.expires_in;
+  const clone = await api.post('/api/share/{token}/clone', { path: { token: 'tok' } });
+  if (clone.ok) {
+    const t: string = clone.data.tripId;
+    const n: number = clone.data.daysCreated;
     void [t, n];
   } else {
-    if (ticket.status === 429 || ticket.status === 401 || ticket.status === 404) {
-      const code: string = ticket.error.error.code;
+    if (clone.status === 429 || clone.status === 401 || clone.status === 404) {
+      const code: string = clone.error.error.code;
       void code;
     }
   }
@@ -40,7 +40,7 @@ export async function contractUsage(): Promise<void> {
   await api.get('/api/no-such-path');
 
   // @ts-expect-error 這個路徑沒有 GET（只有 POST）
-  await api.get('/api/requests/{id}/sse-ticket', { path: { id: '1' } });
+  await api.get('/api/share/{token}/clone', { path: { token: 'tok' } });
 
   // @ts-expect-error 缺必填的 body 欄位（role）
   await api.patch('/api/permissions/{id}', { path: { id: '5' }, body: {} });
@@ -49,10 +49,10 @@ export async function contractUsage(): Promise<void> {
   await api.patch('/api/permissions/{id}', { path: { id: '5' }, body: { role: 123 } });
 
   // @ts-expect-error path 參數名稱錯誤（應為 id）
-  await api.get('/api/requests/{id}', { path: { requestId: '1' } });
+  await api.get('/api/trips/{id}', { path: { tripId: '1' } });
 
   // @ts-expect-error 缺 path 參數
-  await api.get('/api/requests/{id}');
+  await api.get('/api/trips/{id}');
 
   // @ts-expect-error 缺必填的 query（q）
   await api.get('/api/poi-search', { query: { limit: 5 } });
@@ -61,16 +61,16 @@ export async function contractUsage(): Promise<void> {
   await api.get('/api/poi-search', { query: { q: 'x', limit: 'many' } });
 
   // @ts-expect-error 沒有 body 的端點不能傳 body
-  await api.post('/api/requests/{id}/sse-ticket', { path: { id: '1' }, body: { a: 1 } });
+  await api.post('/api/share/{token}/clone', { path: { token: 'tok' }, body: { a: 1 } });
 
   // @ts-expect-error 回應上不存在的欄位
-  void ticket.ok && ticket.data.nope;
+  void clone.ok && clone.data.nope;
 
   // @ts-expect-error 沒先判別 ok 就讀 data
-  void ticket.data;
+  void clone.data;
 
-  if (!ticket.ok && ticket.status === 404) {
+  if (!clone.ok && clone.status === 404) {
     // @ts-expect-error 失敗分支沒有 data
-    void ticket.data;
+    void clone.data;
   }
 }

@@ -67,7 +67,7 @@ test('收藏、探索：⌥⌘F 聚焦搜尋欄', async ({ page }) => {
 });
 
 test('沒有對應動作的頁面不做事', async ({ page }) => {
-  await page.goto('/chat');
+  await page.goto('/bot');
   const url = page.url();
   await page.keyboard.press(NEW);
   await page.keyboard.press(SEARCH);

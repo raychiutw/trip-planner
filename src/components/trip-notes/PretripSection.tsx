@@ -1,7 +1,7 @@
 /**
  * PretripSection — 行前須知 section CRUD UI (v2.34.x 行程筆記 PR8)
  *
- * Display: title + content markdown + AI 產生 chip（僅 AI 維護中的項目）
+ * Display: title + content markdown + Bot 維護 chip（僅 Bot 維護中的項目）
  * Edit: title / content；人工編輯 AI 項目後轉為人工維護。
  *
  * AI 來源的人工維護項目可交還 AI；純人工項目不可交還。
@@ -15,8 +15,9 @@ import AlertPanel from '../shared/AlertPanel';
 import ConfirmModal from '../shared/ConfirmModal';
 import { typedApi, unwrap } from '../../lib/api/typed';
 import { showToast } from '../shared/Toast';
+import NoteBotSource, { NOTE_BOT_SOURCE_STYLES, type NoteBotSourceFields } from './NoteBotSource';
 
-export interface TripPretripNote {
+export interface TripPretripNote extends NoteBotSourceFields {
   id: number;
   sortOrder: number;
   section: string;
@@ -34,7 +35,6 @@ interface PretripSectionProps {
   tripId: string;
   items: TripPretripNote[];
   onChange: (next: TripPretripNote[]) => void;
-  onAiStateChange?: () => void;
 }
 
 const SCOPED_STYLES = `
@@ -199,7 +199,7 @@ function SortablePretripRow({
           <div className="tp-notes-pretrip-edit-actions">
             {note.origin === 'ai' && note.managedBy === 'human' && (
               <button type="button" className="tp-btn tp-btn-ghost" onClick={onReturnToAi}>
-                交還 AI 維護
+                交還 Bot 維護
               </button>
             )}
             <button type="button" className="tp-btn tp-btn-ghost" onClick={onClose} data-testid={`pretrip-close-${note.id}`}>
@@ -226,11 +226,12 @@ function SortablePretripRow({
           {(note.managedBy === 'ai' || (!note.managedBy && note.aiGenerated === 1)) && (
             <span className="tp-notes-pretrip-ai-chip">
               <Icon name="sparkle" />
-              AI 產生
+              Bot 維護
             </span>
           )}
         </div>
         {note.content && <div className="tp-notes-pretrip-content">{note.content}</div>}
+        <NoteBotSource botName={note.botName} botWrittenAt={note.botWrittenAt} />
       </div>
       {/* v2.34.44 PR44 user feedback: 拔 edit pencil（row body 點擊已進編輯）+ trash ghost style */}
       <div className="tp-notes-pretrip-actions">
@@ -246,7 +247,6 @@ export default function PretripSection({
   tripId,
   items,
   onChange,
-  onAiStateChange,
 }: PretripSectionProps) {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<number | null>(null);
@@ -285,7 +285,7 @@ export default function PretripSection({
       ) as TripPretripNote;
       onChange(items.map((item) => (item.id === noteId ? updated : item)));
       setEditingId(noteId);
-      showToast('已改為人工維護，重新生成不會覆蓋此項目', 'info', 4000);
+      showToast('已改為人工維護，Bot 不會覆蓋此項目', 'info', 4000);
     } catch (err) {
       setError(err instanceof Error ? err.message : '切換人工維護失敗');
     } finally {
@@ -309,7 +309,7 @@ export default function PretripSection({
       ) as TripPretripNote;
       onChange(items.map((n) => (n.id === noteId ? updated : n)));
       if (note.managedBy === 'ai' && updated.managedBy === 'human') {
-        showToast('已改為人工維護，重新生成不會覆蓋此項目', 'info', 4000);
+        showToast('已改為人工維護，Bot 不會覆蓋此項目', 'info', 4000);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : '儲存失敗');
@@ -319,18 +319,15 @@ export default function PretripSection({
   const handleDelete = useCallback(async (noteId: number) => {
     setError(null);
     try {
-      const result = await unwrap(await typedApi.delete('/api/trips/{id}/notes/pretrip/{rowId}', { path: { id: tripId, rowId: String(noteId) } })) as { excluded?: boolean };
+      await unwrap(await typedApi.delete('/api/trips/{id}/notes/pretrip/{rowId}', { path: { id: tripId, rowId: String(noteId) } }));
       onChange(items.filter((n) => n.id !== noteId));
       setPendingDeleteId(null);
       if (editingId === noteId) setEditingId(null);
-      if (result.excluded) {
-        showToast('已從 AI 生成排除，可在「已排除項目」恢復', 'info', 4000);
-        onAiStateChange?.();
-      }
+      showToast('已刪除', 'info', 4000);
     } catch (err) {
       setError(err instanceof Error ? err.message : '刪除失敗');
     }
-  }, [tripId, items, onChange, editingId, onAiStateChange]);
+  }, [tripId, items, onChange, editingId]);
 
   const handleReturnToAi = useCallback(async (noteId: number) => {
     const note = items.find((item) => item.id === noteId);
@@ -344,9 +341,9 @@ export default function PretripSection({
         }),
       ) as TripPretripNote;
       onChange(items.map((item) => (item.id === noteId ? updated : item)));
-      showToast('已交還 AI 維護，下次重新生成可更新此項目', 'success', 4000);
+      showToast('已交還 Bot 維護，Bot 之後可以更新此項目', 'success', 4000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : '交還 AI 維護失敗');
+      setError(err instanceof Error ? err.message : '交還 Bot 維護失敗');
     }
   }, [tripId, items, onChange]);
 
@@ -373,7 +370,7 @@ export default function PretripSection({
 
   return (
     <div className="tp-notes-pretrip-section" data-testid="pretrip-section">
-      <style>{SCOPED_STYLES}</style>
+      <style>{SCOPED_STYLES + NOTE_BOT_SOURCE_STYLES}</style>
       {error && (
         <div style={{ padding: '0 16px' }}>
           <AlertPanel variant="error" title="行前須知操作失敗" message={`${error}。你的編輯內容還在，請點重試。`} actionLabel="重試" onAction={() => setError(null)} />
@@ -410,9 +407,7 @@ export default function PretripSection({
         open={pendingDeleteNote !== null}
         title="刪除項目？"
         message={pendingDeleteNote
-          ? pendingDeleteNote.origin === 'ai'
-            ? `「${pendingDeleteNote.title || '未命名項目'}」將被刪除並排除後續 AI 生成；之後可從「已排除項目」恢復。`
-            : `「${pendingDeleteNote.title || '未命名項目'}」將被刪除，此操作無法復原。`
+          ? `「${pendingDeleteNote.title || '未命名項目'}」將被刪除，此操作無法復原。`
           : ''}
         confirmLabel="刪除"
         cancelLabel="取消"

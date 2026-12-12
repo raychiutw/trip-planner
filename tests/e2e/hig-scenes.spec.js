@@ -112,8 +112,8 @@ for (const scene of SCENES) {
 
         // 場景用的 API 都該有 mock；回 4xx/5xx 代表畫面其實是錯誤態，不是想取證的那一頁
         // （未登入場景的 userinfo 401 是刻意的）。
-        // 另外三個端點讀不到＝功能關閉（useAiDataConsent 與 LoginPage 都定義為「不強制」），不是錯誤態。
-        const BENIGN = ['/account/ai-data-consent', '/account/ai-authorization', '/public-config'];
+        // /public-config 讀不到＝功能關閉（LoginPage 定義為「不強制」），不是錯誤態。
+        const BENIGN = ['/public-config'];
         // 這些場景（scene.intended）刻意讓某個端點回 4xx/5xx（登入失敗、限流、邀請無效、清單載入失敗），那正是要取證的狀態。
         // 連狀態碼一起比對（`狀態碼 路徑`），其他狀態碼或其他端點的失敗仍然算「沒有 mock」。
         const unexpected = apiFailures.filter(

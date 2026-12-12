@@ -130,7 +130,7 @@ describe('舊的 icon 切換器已移除', () => {
     return readFileSync(join(__dirname, '../..', rel), 'utf8');
   };
 
-  for (const page of ['src/pages/ChatPage.tsx', 'src/pages/MapPage.tsx']) {
+  for (const page of ['src/pages/MapPage.tsx']) {
     it(`${page} 不再有 swap-horiz 圖示按鈕`, () => {
       expect(read(page), 'owner 要求移除切換行程 icon').not.toMatch(/swap-horiz/);
     });
@@ -169,7 +169,7 @@ describe('#1140 story 1–3：render switcher 的頁面都要把 active trip 寫
     .filter((f) => /<TripTitleSwitcher[\s/>]/.test(f.src));
 
   it('掃到的 renderer 數量合理（守衛沒有掃空）', () => {
-    expect(renderers.length, '沒掃到任何 render switcher 的頁面，正則可能失效').toBeGreaterThan(2);
+    expect(renderers.length, '沒掃到任何 render switcher 的頁面，正則可能失效').toBeGreaterThan(1);
   });
 
   it('每個 renderer 都使用 active trip context 或共用 selection hook', () => {

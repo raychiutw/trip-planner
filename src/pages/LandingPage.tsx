@@ -152,10 +152,8 @@ export default function LandingPage() {
         <header className="tp-lp-hero">
           <div className="tp-lp-hero-copy">
             <div className="tp-lp-eyebrow">旅遊行程規劃</div>
-            <h1 className="tp-lp-h1">開始規劃<br /><em>下一趟旅程</em></h1>
-            <p className="tp-lp-sub">
-              登入後建立行程，安排景點與每天的路線。想調整時，說一句話就能改，並看見車程與停留點如何變動。
-            </p>
+            <h1 className="tp-lp-h1">你的行程，<br /><em>你的 Bot</em></h1>
+            <p className="tp-lp-sub">讓 MuseBot、Claude 這類 Bot 以你的身分查看、編輯與健檢行程。</p>
             <div className="tp-lp-cta-row">
               <a className="tp-lp-cta" href="/login">登入後開始規劃</a>
             </div>
@@ -201,15 +199,15 @@ export default function LandingPage() {
 
           <div className="tp-lp-grid">
             <article className="tp-lp-card">
-              <svg className="tp-lp-card-art" viewBox="0 0 240 116" fill="none" role="img" aria-label="對話示意：使用者訊息與系統回覆各一則">
+              <svg className="tp-lp-card-art" viewBox="0 0 240 116" fill="none" role="img" aria-label="對話示意：使用者訊息與 Bot 回覆各一則">
                 <rect x="12" y="16" width="132" height="34" rx="17" fill="var(--color-tertiary)" />
                 <rect x="28" y="29" width="88" height="8" rx="4" fill="var(--color-muted)" opacity=".45" />
                 <rect x="96" y="66" width="132" height="34" rx="17" fill="var(--color-accent-fill)" />
                 <rect x="112" y="79" width="72" height="8" rx="4" fill="var(--color-accent-foreground)" opacity=".85" />
                 <rect x="190" y="79" width="22" height="8" rx="4" fill="var(--color-accent-foreground)" opacity=".5" />
               </svg>
-              <h3>說一句話就改好</h3>
-              <p>講「第三天太趕」，它會動點、重算車程，然後告訴你改了什麼。不用自己一格一格拖。</p>
+              <h3>接上你的 Bot</h3>
+              <p>讓 MuseBot、Claude 這類 Bot 以你的身分查看與編輯行程。講「第三天太趕」，它就幫你調整。</p>
             </article>
 
             <article className="tp-lp-card">

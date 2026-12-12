@@ -45,8 +45,8 @@ describe('resolveDesktopMiddleColumnTripId', () => {
     expect(resolveDesktopMiddleColumnTripId(pathname, '')).toBeNull();
   });
 
-  it('非 trip 相關頁（/chat、/map、/favorites）→ null', () => {
-    expect(resolveDesktopMiddleColumnTripId('/chat', '')).toBeNull();
+  it('非 trip 相關頁（/bot、/map、/favorites）→ null', () => {
+    expect(resolveDesktopMiddleColumnTripId('/bot', '')).toBeNull();
     expect(resolveDesktopMiddleColumnTripId('/map', '')).toBeNull();
     expect(resolveDesktopMiddleColumnTripId('/favorites', '')).toBeNull();
   });

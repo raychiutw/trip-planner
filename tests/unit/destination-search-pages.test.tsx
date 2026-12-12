@@ -14,7 +14,6 @@ vi.mock('../../src/components/shell/AppShell', () => ({ default: ({ main }: { ma
 vi.mock('../../src/components/shell/OperationShell', () => ({ default: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock('../../src/components/shell/DesktopSidebarConnected', () => ({ default: () => null }));
 vi.mock('../../src/components/shell/GlobalBottomNav', () => ({ default: () => null }));
-vi.mock('../../src/components/AiAuthorizeCard', () => ({ default: () => null }));
 
 const poi = { place_id: 'tokyo', name: '東京', address: '日本', lat: 35.6, lng: 139.7, country: 'JP' };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });

@@ -1,7 +1,7 @@
 /**
  * GlobalBottomNav 4-tab unit test — rev2「手機也做」（owner 2026-07-18）
  *
- * 底部 nav 由 5-tab 降 4-tab：聊天 / 行程 / 地圖 / 收藏（帳號/登入 移出 tab slot →
+ * 底部 nav 4-tab：行程 / 地圖 / 收藏 / Bot（ADR-0015：聊天退場，Bot 放最後）（帳號/登入 移出 tab slot →
  * 手機統一 header 右上帳號圓圈 <AccountCircle/>、桌機 sidebar 左下 chip）。
  * 對齊 mockup「4 格：帳號移到 titlebar 右上，不佔 tab slot」。
  *   - authed / anon 皆 4 tab（無帳號、無登入）
@@ -23,12 +23,12 @@ function renderNav(opts: { authed: boolean; pathname: string }) {
 }
 
 describe('GlobalBottomNav — 4-tab IA（HIG 2026-07-23：帳號移出 tab → header 圓圈）', () => {
-  it('logged-in render 4 tabs：聊天 / 行程 / 地圖 / 收藏（帳號不在 tab）', () => {
-    renderNav({ authed: true, pathname: '/trips' });
-    expect(screen.getByTestId('global-bottom-nav-chat')).toBeTruthy();
-    expect(screen.getByTestId('global-bottom-nav-trips')).toBeTruthy();
-    expect(screen.getByTestId('global-bottom-nav-map')).toBeTruthy();
-    expect(screen.getByTestId('global-bottom-nav-favorites')).toBeTruthy();
+  it('logged-in render 4 tabs，順序為行程 / 地圖 / 收藏 / Bot（帳號不在 tab）', () => {
+    const { container } = renderNav({ authed: true, pathname: '/trips' });
+    const tabs = Array.from(container.querySelectorAll('a.tp-global-bottom-nav-btn'));
+    expect(tabs.map((a) => a.textContent)).toEqual(['行程', '地圖', '收藏', 'Bot']);
+    expect(tabs.map((a) => a.getAttribute('href'))).toEqual(['/trips', '/map', '/favorites', '/bot']);
+    expect(screen.queryByTestId('global-bottom-nav-chat')).toBeNull();
     // HIG 4-tab（grill v2，2026-07-23，supersede #1120 五-tab）：帳號/登入 移出 tab slot
     // → header 右上 <AccountCircle/> 圓圈 → Account sheet。
     expect(screen.queryByTestId('global-bottom-nav-account')).toBeNull();
@@ -37,7 +37,7 @@ describe('GlobalBottomNav — 4-tab IA（HIG 2026-07-23：帳號移出 tab → h
 
   it('logged-out 也 4 tab（無帳號、無登入）', () => {
     renderNav({ authed: false, pathname: '/trips' });
-    expect(screen.getByTestId('global-bottom-nav-chat')).toBeTruthy();
+    expect(screen.getByTestId('global-bottom-nav-bot')).toBeTruthy();
     expect(screen.getByTestId('global-bottom-nav-favorites')).toBeTruthy();
     expect(screen.queryByTestId('global-bottom-nav-login')).toBeNull();
     expect(screen.queryByTestId('global-bottom-nav-account')).toBeNull();
@@ -74,9 +74,10 @@ describe('GlobalBottomNav — 4-tab IA（HIG 2026-07-23：帳號移出 tab → h
     expect(screen.getByTestId('global-bottom-nav-trips').className).not.toContain('is-active');
   });
 
-  it('在 /chat「聊天」 tab is-active', () => {
-    renderNav({ authed: true, pathname: '/chat' });
-    expect(screen.getByTestId('global-bottom-nav-chat').className).toContain('is-active');
+  it('在 /bot「Bot」 tab is-active，其餘不 active', () => {
+    renderNav({ authed: true, pathname: '/bot' });
+    expect(screen.getByTestId('global-bottom-nav-bot').className).toContain('is-active');
+    expect(screen.getByTestId('global-bottom-nav-trips').className).not.toContain('is-active');
   });
 
   it('在 /explore「收藏」 tab is-active', () => {

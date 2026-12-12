@@ -51,7 +51,7 @@ import { ServerStatusBanner } from '../components/ServerStatusBanner';
 /**
  * v2.31.25 fix #126: dark mode init root-level component。
  * useDarkMode 之前只在 ThemeToggle / TripPage / GlobalMapPage 三處 mount，
- * user 切「深」模式後切到 /trips /chat /favorites /explore 等 page，
+ * user 切「深」模式後切到 /trips /bot /favorites /explore 等 page，
  * body.dark class 不會被 set → page bg 還是 light（localStorage 已存「dark」但 class 沒同步）。
  * 把 hook mount 在 app root 確保每次 page mount 都 init body.dark。
  */
@@ -66,9 +66,7 @@ import { lazyWithRetry } from '../lib/lazyWithRetry';
 // AdminPage removed 2026-04-26 (PR-O) — admin 共編管理拆進每個 trip 的
 // OverflowMenu →「共編設定」(現為 CollabPage 獨立頁)，一般 user 也可管自己 owner
 // 行程。/admin 維持 backward-compat redirect 到 /trips。
-// ManagePage removed 2026-04-26 — superseded by /chat. tp-request skill on
-// Mac Mini auto-classifies improve-trip vs question intent; the legacy
-// chat-style editor at /manage is redundant. /manage now redirects to /chat.
+// ManagePage removed 2026-04-26 — /manage now redirects to /bot.
 // TripPage is no longer a route component — it's embedded inside TripsListPage
 // when /trips?selected=X. Direct /trip/:tripId index URLs redirect to /trips via
 // TripIndexRedirect. /trip/:tripId/map remains a full-bleed MapPage route.
@@ -80,7 +78,7 @@ const TripLayout = lazyWithRetry(() => import('../pages/TripLayout'));
 // 包住 6 條操作路由；桌機 3 欄詳情+右欄 panel、手機整頁）。
 const TripStackLayout = lazyWithRetry(() => import('../pages/TripStackLayout'));
 const MapPage = lazyWithRetry(() => import('../pages/MapPage'));
-const ChatPage = lazyWithRetry(() => import('../pages/ChatPage'));
+const BotPage = lazyWithRetry(() => import('../pages/BotPage'));
 const GlobalMapPage = lazyWithRetry(() => import('../pages/GlobalMapPage'));
 const ExplorePage = lazyWithRetry(() => import('../pages/ExplorePage'));
 // poi-favorites-rename: 「收藏」primary nav (/favorites)
@@ -249,7 +247,7 @@ function BranchLocationTracker() {
 /**
  * KeyboardInsetTracker — 全站掛一次 useKeyboardInset（app root、return null）。
  * #1140 item 10：讓「軟鍵盤彈出 → 收 root tab（`data-kb-open`）＋ 設 `--kb-inset`」對所有頁面
- * 生效，不只聊天頁。聊天 composer 讀全站的 `--kb-inset` 上移，故 ChatPage 不再各自掛。
+ * 生效。
  */
 function KeyboardInsetTracker() {
   useKeyboardInset();
@@ -295,9 +293,11 @@ if (el) {
               <Route path="/" element={<LandingPage />} />
               <Route path="/admin" element={<Navigate to="/trips" replace />} />
               <Route path="/admin/" element={<Navigate to="/trips" replace />} />
-              <Route path="/manage" element={<Navigate to="/chat" replace />} />
-              <Route path="/manage/" element={<Navigate to="/chat" replace />} />
-              <Route path="/chat" element={<ChatPage />} />
+              <Route path="/manage" element={<Navigate to="/bot" replace />} />
+              <Route path="/manage/" element={<Navigate to="/bot" replace />} />
+              <Route path="/chat" element={<Navigate to="/bot" replace />} />
+              <Route path="/chat/" element={<Navigate to="/bot" replace />} />
+              <Route path="/bot" element={<BotPage />} />
               <Route path="/map" element={<GlobalMapPage />} />
               <Route path="/explore" element={<ExplorePage />} />
               {/* poi-favorites-rename: PoiFavoritesPage primary nav route */}

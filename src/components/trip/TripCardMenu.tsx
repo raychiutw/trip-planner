@@ -77,7 +77,7 @@ export interface TripCardMenuProps {
   onCollab: (tripId: string) => void;
   /** 用戶選「編輯」 — host 開 EditTripModal 預填現有 trip 值。 */
   onEdit: (tripId: string) => void;
-  /** 用戶選「AI 健檢」 — host 通常 navigate 到 `/trip/:id/health`。 */
+  /** 用戶選「行程健檢」 — host 通常 navigate 到 `/trip/:id/health`。 */
   onHealthCheck: (tripId: string) => void;
   /** 用戶選「行程筆記」 — host 通常 navigate 到 `/trip/:id/notes`。 (v2.34.x) */
   onNotes?: (tripId: string) => void;
@@ -270,7 +270,7 @@ export default function TripCardMenu({ tripId, onCollab, onEdit, onHealthCheck, 
         data-testid={`trip-card-menu-health-${tripId}`}
       >
         <Icon name="sparkle" />
-        <span>AI 健檢</span>
+        <span>行程健檢</span>
       </button>
       {onNotes && (
         <button

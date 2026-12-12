@@ -11,7 +11,7 @@
  * Reference: https://www.w3.org/WAI/ARIA/apg/patterns/tabs/examples/tabs-automatic/
  *
  * V2 cutover (migration 0046): 'ideas' tab retired。
- * v2.31.85：'itinerary' tab 拿掉，SHEET_TABS now: map / chat (2 tabs)。
+ * v2.31.85：'itinerary' tab 拿掉；#1791：'chat' tab 拿掉，SHEET_TABS 只剩 map。
  */
 import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent } from '@testing-library/react';
@@ -30,41 +30,11 @@ function getTablist(container: HTMLElement) {
   return el;
 }
 
-describe('TripSheetTabs — keyboard navigation (2-tab map/chat)', () => {
-  it('ArrowRight 切到下一個 tab（map→chat）', () => {
+describe('TripSheetTabs — keyboard navigation（聊天分頁退場後只剩地圖）', () => {
+  it.each(['ArrowRight', 'ArrowLeft', 'Home', 'End'])('%s 停在唯一的地圖分頁', (key) => {
     const { container, onChange } = setup('map');
-    fireEvent.keyDown(getTablist(container), { key: 'ArrowRight' });
-    expect(onChange).toHaveBeenCalledWith('chat');
-  });
-
-  it('ArrowRight 從最後一個 tab（chat）循環回第一個（map）', () => {
-    const { container, onChange } = setup('chat');
-    fireEvent.keyDown(getTablist(container), { key: 'ArrowRight' });
+    fireEvent.keyDown(getTablist(container), { key });
     expect(onChange).toHaveBeenCalledWith('map');
-  });
-
-  it('ArrowLeft 切到前一個 tab（chat→map）', () => {
-    const { container, onChange } = setup('chat');
-    fireEvent.keyDown(getTablist(container), { key: 'ArrowLeft' });
-    expect(onChange).toHaveBeenCalledWith('map');
-  });
-
-  it('ArrowLeft 從第一個 tab（map）循環到最後（chat）', () => {
-    const { container, onChange } = setup('map');
-    fireEvent.keyDown(getTablist(container), { key: 'ArrowLeft' });
-    expect(onChange).toHaveBeenCalledWith('chat');
-  });
-
-  it('Home 跳第一個 tab', () => {
-    const { container, onChange } = setup('chat');
-    fireEvent.keyDown(getTablist(container), { key: 'Home' });
-    expect(onChange).toHaveBeenCalledWith('map');
-  });
-
-  it('End 跳最後一個 tab', () => {
-    const { container, onChange } = setup('map');
-    fireEvent.keyDown(getTablist(container), { key: 'End' });
-    expect(onChange).toHaveBeenCalledWith('chat');
   });
 
   it('其他 key（如 Enter / Space）不觸發 onChange（讓 click handler 處理）', () => {
@@ -81,12 +51,4 @@ describe('TripSheetTabs — keyboard navigation (2-tab map/chat)', () => {
     expect(notDefault).toBe(false);
   });
 
-  it('切換後 focus 移到新 active tab button', () => {
-    const { container, rerender } = setup('map');
-    fireEvent.keyDown(getTablist(container), { key: 'ArrowRight' });
-    // 模擬 parent re-render（onChange 更新 URL → location.search → currentTab='chat'）
-    rerender(<TripSheetTabs currentTab="chat" onChange={vi.fn()} />);
-    const chatBtn = container.querySelector(`#${sheetTabId('chat')}`);
-    expect(document.activeElement).toBe(chatBtn);
-  });
 });

@@ -81,17 +81,17 @@ describe('typedApi 沿用 apiFetch 的 429 重試（遷移不改行為）', () =
     try {
       fetchMock
         .mockResolvedValueOnce(json({ error: { code: 'SYS_RATE_LIMIT' } }, 429, { 'Retry-After': '2' }))
-        .mockResolvedValueOnce(json({ authorized: true }));
-      const p = typedApi.get('/api/account/ai-authorization');
+        .mockResolvedValueOnce(json({ tripCount: 3 }));
+      const p = typedApi.get('/api/account/stats');
       await vi.advanceTimersByTimeAsync(2000);
-      expect(unwrap(await p)).toEqual({ authorized: true });
+      expect(unwrap(await p)).toEqual({ tripCount: 3 });
       expect(fetchMock).toHaveBeenCalledTimes(2);
     } finally { vi.useRealTimers(); }
   });
 
   it('POST 遇 429 不重試（非冪等），直接丟 ApiError', async () => {
     fetchMock.mockResolvedValue(json({ error: { code: 'SYS_RATE_LIMIT' } }, 429, { 'Retry-After': '2' }));
-    const err = await typedApi.post('/api/account/ai-authorization').catch((e: unknown) => e);
+    const err = await typedApi.post('/api/oauth/logout').catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ApiError);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
