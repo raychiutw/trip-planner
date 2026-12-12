@@ -197,15 +197,6 @@ const NOTES_MOCK = {
 async function setup(page) {
   await setupApiMocks(page);
   // 後註冊的 route 優先於 setupApiMocks 的泛用 /api/trips 處理。
-  await page.route(new RegExp(`/api/trips/${TRIP_ID}/notes/ai-state$`), (route) => route.fulfill({
-    status: 200,
-    contentType: 'application/json',
-    body: JSON.stringify({ jobs: [
-      { docType: 'tips', status: 'idle', jobId: null, requestId: null, generation: 0, exclusionCount: 0 },
-      { docType: 'lodging-tips', status: 'idle', jobId: null, requestId: null, generation: 0, exclusionCount: 0 },
-      { docType: 'emergency', status: 'idle', jobId: null, requestId: null, generation: 0, exclusionCount: 0 },
-    ] }),
-  }));
   // 收藏（篩選 chip 只有在有收藏時才渲染；預設 mock 是空清單，觸控目標守門量不到）。
   await page.route(/\/api\/poi-favorites$/, (route) => {
     if (route.request().method() !== 'GET') return route.fallback();

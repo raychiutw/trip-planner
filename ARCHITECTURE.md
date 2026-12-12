@@ -112,7 +112,7 @@ src/
 
 無 Redux / Zustand。狀態拆三層：
 
-1. **Server state** — `useTrip`（SWR-style fetch + cache），`useRequests`（SSE）
+1. **Server state** — `useTrip`（SWR-style fetch + cache）
 2. **Cross-component UI state** — React context（`DarkModeProvider`、`PermissionsProvider`）
 3. **Local state** — `useState` / `useRef`，不外流
 
@@ -191,11 +191,11 @@ Google Places／Routes proxy、kill switch、enrich 端點都在 trip-planner-ap
 | 表 | 用途 |
 |----|------|
 | `trip_permissions` | 誰可以看哪個 trip（email 清單） |
-| `trip_requests` | 旅伴請求（改行程 / 問建議）。`status` 說結束了沒、`terminal_reason` 說為什麼結束（migration 0092），讀取端兩個都要看 —— 見 [ADR-0007](docs/adr/0007-request-termination-cancel-and-reap.md) |
+| `trip_requests` | 舊內建 AI 的旅伴請求（改行程 / 問建議）。**不再寫入**：內建 AI 退場（[ADR-0015](docs/adr/0015-retire-builtin-ai-bots-write-directly.md)），`/api/requests*` 與 SSE 端點已移除（trip-planner-api#128）；表保留作歷史資料（migration 只加不刪） |
 | `audit_log` | 所有寫操作的追蹤 |
 | `api_logs` | 錯誤日誌（`source` 欄位做分類） |
 
-### Trip Notes (v2.34.0+, v2.57.75 AI ownership, v2.57.76 worker contract) — trip-level metadata 5 sections + AI generation
+### Trip Notes (v2.34.0+, v2.57.75 AI ownership) — trip-level metadata 5 sections + Bot 寫入
 
 行程筆記（航班 / 住宿 / 預訂 / 行前須知 / 緊急聯絡）trip-level metadata 集中入 Tripline，user 不再切換 TripIt / Notion / Wanderlog。對齊 design doc `~/.gstack/projects/raychiutw-trip-planner/ray-master-design-20260528-144009.md`。
 
@@ -206,30 +206,20 @@ trip_reservations         預訂 (5-kind CHECK enum)
 trip_pretrip_notes        行前須知 (AI 可生；origin / managed_by / semantic_key 區分來源、維護者與主題)
 trip_emergency_contacts   緊急聯絡 (AI 可生；7-kind CHECK enum + 同一組 AI ownership 欄位)
 trip_note_ai_exclusions   已刪 AI 主題的排除 tombstone；恢復只移除 tombstone
-trip_note_ai_jobs         每 trip + doc_type 的 generation / status / timeout / result summary
+trip_note_ai_jobs         舊內建 AI 筆記生成的 job（不再寫入）
 ```
 
-**AI generation 3 prompts**：
-- `lodging-tips`（住宿在地建議）→ INSERT trip_pretrip_notes with ai_source='lodging-tips'
-- `tips`（一般行前須知）→ INSERT trip_pretrip_notes with ai_source='general-tips'
-- `emergency`（緊急聯絡）→ INSERT trip_emergency_contacts with kind narrowed
-
-Trigger flow（CR-7 + CR-8 pattern）：
-1. POST `/api/trips/:id/notes/:type/generate` → INSERT `trip_requests` + 建立該 `doc_type` 的新 generation；同類型已有 active job 時沿用，三種類型彼此可平行。
-2. Fire-and-forget trigger api-server（8s AbortController for CF Edge → Tailscale Funnel cold path），job 依序為 `pending` → `processing`；10 分鐘未完成時先轉 `timed_out`，再將關聯 request 標記 `failed`，避免 late completion 與 stale queue。
-3. Mac mini api-server tp-request skill 對三種行程筆記 message 走最高優先 JSON-only contract → PATCH `/requests/:id` with strict JSON reply，不直接寫入筆記。
-4. PATCH hook `applyNotesGenerationCompletion` 以 authoritative request/job linkage、generation 與 active status 驗證 callback；舊 callback 或錯誤／空輸出不改既有資料。
-5. D1 batch 只替換同類型且 `managed_by='ai'` 的舊項目；人工維護項目、同主題人工項目與 exclusion tombstone 都保留／略過，完成後記錄新增、替換、保留人工、排除與略過數量。
+內建 AI 筆記生成已退場（ADR-0015）：`/api/trips/:id/notes/:type/generate` 與 `/api/trips/:id/notes/ai-state` 已移除（trip-planner-api#128），`trip_note_ai_jobs` 不再寫入。行前須知、緊急聯絡改由使用者的 Bot 透過公開 MCP 直接寫入。
 
 AI ownership：
 - AI 來源項目第一次編輯前先轉成 `managed_by='human'`，後續重新生成不可覆蓋；使用者可明確「交還 AI 維護」。
 - 刪除 AI 來源項目時，同一 transaction 寫入 `trip_note_ai_exclusions`，後續生成不再重複；「恢復」只解除排除，須等下一次重新生成才可能再次出現。
 - 人工建立／維護的項目也有 canonical `semantic_key`，生成時同主題直接略過，不建立重複項目。
 
-**Frontend** `src/pages/TripNotesPage.tsx`（route `/trip/:tripId/notes`）：5 section accordion，mobile 預設展 航班，desktop ≥768px 全展開。`<FlightsSection>` / `<LodgingsSection>` / `<ReservationsSection>` / `<PretripSection>` / `<EmergencySection>` 每 section 獨立 component 處理 CRUD + autosave OCC + drag-reorder。三個 AI job 獨立顯示進度、逾時／失敗重試與完成摘要；行前須知、緊急聯絡各有「已排除 N 項」對話框，可逐項恢復。
+**Frontend** `src/pages/TripNotesPage.tsx`（route `/trip/:tripId/notes`）：5 section accordion，mobile 預設展 航班，desktop ≥768px 全展開。`<FlightsSection>` / `<LodgingsSection>` / `<ReservationsSection>` / `<PretripSection>` / `<EmergencySection>` 每 section 獨立 component 處理 CRUD + autosave OCC + drag-reorder。「請你的 Bot 處理」面板（`AskBotPanel`）引導使用者請 Bot 代寫；行前須知、緊急聯絡各有「已排除 N 項」對話框，可逐項恢復。
 
 **Tests**：
-- migration 0091 schema/legacy ownership、API callback/race/排除/恢復、前端 job 狀態與 ownership UI、Trip Notes E2E 都有針對性回歸測試；避免維護容易過期的固定總數。
+- migration 0091 schema/legacy ownership、排除/恢復、前端 ownership UI、Trip Notes E2E 都有針對性回歸測試；避免維護容易過期的固定總數。
 
 ---
 

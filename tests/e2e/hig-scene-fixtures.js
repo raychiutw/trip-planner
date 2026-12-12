@@ -382,9 +382,6 @@ async function openScene(page, scene) {
 /** 預設 api-mocks 沒涵蓋、但場景頁面會打的端點。沒有它們頁面會落到錯誤態，取證的就不是想看的那一頁。
  * 形狀照 design-review-guard.spec.js 與各 spec 的既有 fixture。 */
 async function setupSceneExtras(page) {
-  const idle = (docType) => ({ docType, status: 'idle', jobId: null, requestId: null, generation: 0, exclusionCount: 0 });
-  await page.route(new RegExp(`/api/trips/${TRIP}/notes/ai-state$`), (r) =>
-    r.fulfill(json({ jobs: [idle('tips'), idle('lodging-tips'), idle('emergency')] })));
   await page.route(new RegExp(`/api/trips/${TRIP}/notes$`), (r) =>
     r.fulfill(json({
       flights: [{ id: 1, sortOrder: 0, airline: '中華航空', flightNo: 'CI 120', cabinClass: '', departAirport: 'TPE', arriveAirport: 'OKA', departAt: '2026-07-26T09:35', arriveAt: '2026-07-26T12:00', note: '', version: 0 }],
@@ -394,7 +391,6 @@ async function setupSceneExtras(page) {
   await page.route(new RegExp(`/api/trips/${TRIP}/segments$`), (r) =>
     r.fulfill(json([{ id: 1, tripId: TRIP, fromEntryId: 101, toEntryId: 102, mode: 'driving', submode: null, min: 13, distanceM: 6600, source: 'google', computedAt: 1, updatedAt: 1, noTravel: null }])));
   await page.route(new RegExp(`/api/trips/${TRIP}/health-check$`), (r) => r.fulfill(json({ report: null })));
-  await page.route('**/api/requests**', (r) => r.fulfill(json({ items: [], hasMore: false })));
   await page.route('**/api/dev/apps', (r) => {
     if (r.request().method() !== 'GET') return r.fallback();
     return r.fulfill(json({ apps: [{ client_id: 'tp_app', app_name: 'Travel App', client_type: 'public', redirect_uris: [], allowed_scopes: ['openid'], status: 'active', created_at: '2026-09-26T00:00:00Z' }] }));

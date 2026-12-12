@@ -76,250 +76,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/account/ai-authorization": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** AI 授權狀態 */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description 是否已授權 */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Account_AiAuthorizationStatus"];
-                    };
-                };
-                /** @description 未登入、token 無效或已過期（code: AUTH_REQUIRED） */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description token 屬於非第一方的 client，或是 trip 範圍的受限 token（code: PERM_DENIED） */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        /** 授權 Tripline AI */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description 建立（或更新）授權；idempotent，永遠回 authorized: true */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Account_AiAuthorizationStatus"];
-                    };
-                };
-                /** @description 未登入、token 無效或已過期（code: AUTH_REQUIRED） */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description token 屬於非第一方的 client，或是 trip 範圍的受限 token（code: PERM_DENIED） */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/account/ai-data-consent": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** AI 資料同意：狀態與說明文字 */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description 同意狀態（none／valid／stale／withdrawn）、目前版本、已接受版本與時間、目前版本的說明文字、enforced */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Account_AiDataConsentState"];
-                    };
-                };
-                /** @description 未登入、token 無效或已過期（code: AUTH_REQUIRED） */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description token 屬於非第一方的 client，或是 trip 範圍的受限 token（code: PERM_DENIED） */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        /** AI 資料同意：同意目前版本 */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["Account_AiDataConsentBody"];
-                };
-            };
-            responses: {
-                /** @description 已同意（重複同意同一版冪等，不新增事件），回新狀態 */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Account_AiDataConsentState"];
-                    };
-                };
-                /** @description 沒帶 version 或 body 不是合法 JSON（code: DATA_VALIDATION） */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description 未登入、token 無效或已過期（code: AUTH_REQUIRED） */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description token 屬於非第一方的 client，或是 trip 範圍的受限 token（code: PERM_DENIED） */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description body 的 version 未知或不是目前版本（AI_CONSENT_VERSION_MISMATCH）；或目前版本的說明文字尚未填妥（AI_CONSENT_NOT_READY，GET／DELETE 不受影響）。兩者 error 內都帶 currentVersion，且不寫入 */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["AiConsentVersionMismatchError"] | components["schemas"]["AiConsentNotReadyError"];
-                    };
-                };
-            };
-        };
-        /** AI 資料同意：撤回 */
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description 已撤回（冪等；從未同意者回 none、不寫事件）。排隊中尚未開始的請求被終結；已開始的工作不保證能停，已送出的資料收不回來 */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Account_AiDataConsentState"];
-                    };
-                };
-                /** @description 未登入、token 無效或已過期（code: AUTH_REQUIRED） */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description token 屬於非第一方的 client，或是 trip 範圍的受限 token（code: PERM_DENIED） */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-            };
-        };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/account/access-tokens": {
         parameters: {
             query?: never;
@@ -918,7 +674,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description 密碼已更新；其他裝置的登入已全部失效，目前這個登入保留；已寄通知信（寄信失敗不影響結果） */
+                /** @description 密碼已更新；其他裝置的登入已全部失效，目前這個登入保留；revoke_access_tokens 為 true 時所有存取權杖也已撤銷；已寄通知信（寄信失敗不影響結果） */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -927,7 +683,7 @@ export interface paths {
                         "application/json": components["schemas"]["Account_Ok"];
                     };
                 };
-                /** @description 新密碼少於 8 字元（CHANGE_PASSWORD_TOO_SHORT），或與目前密碼相同（CHANGE_PASSWORD_SAME） */
+                /** @description 新密碼少於 8 字元（CHANGE_PASSWORD_TOO_SHORT），或與目前密碼相同（CHANGE_PASSWORD_SAME），或 revoke_access_tokens 不是布林值（DATA_VALIDATION） */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -3754,62 +3510,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/trips/{id}/notes/ai-state": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 行程筆記：AI 生成狀態 */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description 三種 AI 文件類型（lodging-tips／tips／emergency）各自最新一次 job 的狀態 */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Notes_AiState"];
-                    };
-                };
-                /** @description 未帶或無效的 bearer（AUTH_REQUIRED／AUTH_INVALID） */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description 沒有該行程的權限（PERM_DENIED）；列或 id 不屬於該行程時也是 403 */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/trips/{id}/notes/emergency": {
         parameters: {
             query?: never;
@@ -5678,102 +5378,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/trips/{id}/notes/{type}/generate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 行程筆記：AI 生成 */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                    type: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description 同行程同類型已有進行中的 job，回該 job */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Notes_GenerateJob"];
-                    };
-                };
-                /** @description 新建的 AI 生成 job（pending） */
-                202: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Notes_GenerateJob"];
-                    };
-                };
-                /** @description 驗證失敗（DATA_VALIDATION：JSON 無效、欄位型別／enum 不符、id 非正整數…） */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description 未帶或無效的 bearer（AUTH_REQUIRED／AUTH_INVALID） */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description 沒有此行程的寫入權限（PERM_DENIED）；或 AI 資料同意未滿足：行程擁有者自己送出但未同意 AI_CONSENT_REQUIRED（error 帶 requiredVersion 與送出者的 status）、旅伴送出但行程擁有者未同意 AI_CONSENT_OWNER_REQUIRED（只帶 requiredVersion，不帶 status；旅伴自己不需同意），且不建立請求 */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"] | {
-                            error: {
-                                /** @enum {string} */
-                                code: "AI_CONSENT_REQUIRED";
-                                message: string;
-                                detail?: string;
-                                requiredVersion: string;
-                                /**
-                                 * @description 送出者自己目前的同意狀態
-                                 * @enum {string}
-                                 */
-                                status: "none" | "valid" | "stale" | "withdrawn";
-                            };
-                        } | {
-                            error: {
-                                /** @enum {string} */
-                                code: "AI_CONSENT_OWNER_REQUIRED";
-                                message: string;
-                                detail?: string;
-                                requiredVersion: string;
-                            };
-                        };
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/oauth/.well-known/jwks.json": {
         parameters: {
             query?: never;
@@ -5846,6 +5450,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/.well-known/oauth-authorization-server/api/oauth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** OAuth 授權伺服器探索文件（RFC 8414） */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description RFC 8414 Authorization Server Metadata（與 OIDC Discovery 相同） */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OauthMisc_OpenIdConfiguration"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/oauth/authorize": {
         parameters: {
             query?: never;
@@ -5870,6 +5510,8 @@ export interface paths {
                     biometric_hint?: "faceid" | "touchid" | "generic";
                     /** @description App 目前顯示的明暗；light／dark 會原樣帶進 web 授權頁網址，其他值或重複參數當作沒帶 */
                     theme?: "light" | "dark";
+                    /** @description RFC 8707。CIMD client（client_id 是 metadata document 網址）必帶，值必須是公開 MCP 的網址（`${PUBLIC_ORIGIN}/mcp`），否則導回 error=invalid_target；預先註冊的 client 帶了一律忽略（核發的 token 不帶 audience，不能用在 /mcp） */
+                    resource?: string;
                 };
                 header?: never;
                 path?: never;
@@ -6312,84 +5954,6 @@ export interface paths {
                 };
                 /** @description service token、已受限 token，或對該行程無寫入權限（PERM_DENIED） */
                 403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/oauth/mint-restricted": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** （內部）由 request_id 簽發受限 token */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        request_id: string | number;
-                    };
-                };
-            };
-            responses: {
-                /** @description 以 owner 身份簽發的受限 access token（2 小時） */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["OauthMisc_RestrictedToken"];
-                    };
-                };
-                /** @description request_id 必填（DATA_VALIDATION） */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description Authorization 不是 TRIPLINE_API_SECRET（AUTH_REQUIRED） */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description request 狀態不可 mint，或 owner 未授權（無 Consent）（PERM_DENIED） */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description request 或 trip owner 不存在（DATA_NOT_FOUND） */
-                404: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -7562,297 +7126,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/requests": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 請求列表 */
-        get: {
-            parameters: {
-                query?: {
-                    /** @description 不帶時須是帶 ops:trips:read 的 service token */
-                    tripId?: string;
-                    status?: string;
-                    /** @description 預設 10，範圍 1–50；帶 limit／before／after 任一個就回分頁形狀 */
-                    limit?: number | null;
-                    sort?: "asc" | "desc";
-                    before?: string;
-                    beforeId?: string;
-                    after?: string;
-                    afterId?: string;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description 沒帶分頁參數回陣列；帶 limit／before／after 回 { items, hasMore } */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Requests_ListResponse"];
-                    };
-                };
-                /** @description 缺 tripId（且 token 沒有 ops:trips:read） */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description 未帶有效 bearer token */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description 沒有權限 */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        /** 建立請求 */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["Requests_CreateBody"];
-                };
-            };
-            responses: {
-                /** @description 30 秒內相同（trip、message、送出者）且仍在 open／processing 的請求去重，回既有資料列 */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Requests_Row"];
-                    };
-                };
-                /** @description 已建立 */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Requests_Row"];
-                    };
-                };
-                /** @description 缺 tripId 或 message */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description 未帶有效 bearer token */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description 沒有此行程的寫入權限（PERM_DENIED）；或 AI 資料同意未滿足：行程擁有者自己送出但未同意 AI_CONSENT_REQUIRED（error 帶 requiredVersion 與送出者的 status）、旅伴送出但行程擁有者未同意 AI_CONSENT_OWNER_REQUIRED（只帶 requiredVersion，不帶 status；旅伴自己不需同意），且不建立請求 */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"] | {
-                            error: {
-                                /** @enum {string} */
-                                code: "AI_CONSENT_REQUIRED";
-                                message: string;
-                                detail?: string;
-                                requiredVersion: string;
-                                /**
-                                 * @description 送出者自己目前的同意狀態
-                                 * @enum {string}
-                                 */
-                                status: "none" | "valid" | "stale" | "withdrawn";
-                            };
-                        } | {
-                            error: {
-                                /** @enum {string} */
-                                code: "AI_CONSENT_OWNER_REQUIRED";
-                                message: string;
-                                detail?: string;
-                                requiredVersion: string;
-                            };
-                        };
-                    };
-                };
-                /** @description 單一帳號 AI 請求超過頻率上限（SYS_RATE_LIMIT，帶 Retry-After 等待秒數） */
-                429: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/requests/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 單筆請求 */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description 請求資料列（讀取時會順帶收屍逾時的請求） */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Requests_RowWithName"];
-                    };
-                };
-                /** @description 未帶有效 bearer token */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description 對該請求所屬行程沒有權限 */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description 找不到請求 */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** 更新請求（需 companion scope 的 service token，或對該請求所屬行程有寫權限的使用者） */
-        patch: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["Requests_PatchBody"];
-                };
-            };
-            responses: {
-                /** @description 更新後的資料列 */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Requests_Row"];
-                    };
-                };
-                /** @description status／processed_by／terminalReason 值不合法、status 倒退，或沒有任何要更新的欄位 */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description 未帶有效 bearer token */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description 既無 companion scope 也無該行程寫權限 */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description 找不到請求 */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-            };
-        };
-        trace?: never;
-    };
     "/api/reports": {
         parameters: {
             query?: never;
@@ -8765,22 +8038,22 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
-                /** @description token 不存在／已撤銷／已過期（三者回應一致，刻意不可區分） */
+                /** @description DATA_NOT_FOUND：token 不存在／已撤銷／已過期（三者回應一致，刻意不可區分） */
                 404: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Signup_ShareFlatError"];
+                        "application/json": components["schemas"]["ApiError"];
                     };
                 };
-                /** @description per-IP／per-user 額度用盡（附 Retry-After）；注意是扁平字串錯誤 */
+                /** @description SYS_RATE_LIMIT：per-IP／per-user 額度用盡（附 Retry-After） */
                 429: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Signup_ShareFlatError"];
+                        "application/json": components["schemas"]["ApiError"];
                     };
                 };
             };
@@ -9129,7 +8402,7 @@ export interface paths {
                         "application/json": components["schemas"]["Trips_CreateResult"];
                     };
                 };
-                /** @description 資料格式不正確（DATA_VALIDATION） */
+                /** @description DATA_VALIDATION：缺必填欄位、日期不合法、超過天數或目的地上限，或行程數已達上限（每帳號 1000，與匯入相同） */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -9147,8 +8420,17 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
-                /** @description 受限 token（tp-request downscope）不可建立行程 */
+                /** @description 受限 token（tp-request downscope）不可建立行程；委派憑證需 trips:write 且行程範圍為全部行程 */
                 403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description SYS_RATE_LIMIT：per-IP（經 MCP 時為 per-credential）／per-user 額度用盡（附 Retry-After） */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -9214,8 +8496,17 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
-                /** @description 受限 token 不可匯入 */
+                /** @description 受限 token 不可匯入；委派憑證需 trips:write 且行程範圍為全部行程 */
                 403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description SYS_RATE_LIMIT：per-IP（經 MCP 時為 per-credential）／per-user 額度用盡（附 Retry-After），與新建行程同數值、額度分開計 */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -9714,9 +9005,8 @@ export interface paths {
                 };
             };
         };
-        put?: never;
-        /** 觸發行程健檢 */
-        post: {
+        /** 寫入行程健檢報告 */
+        put: {
             parameters: {
                 query?: never;
                 header?: never;
@@ -9725,9 +9015,13 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["Trips_HealthReportSave"];
+                };
+            };
             responses: {
-                /** @description 30 秒內已有 pending 的健檢，直接回傳該報告（未建立新的） */
+                /** @description 已取代為最新的健檢報告（status=completed）；委派憑證寫入時帶來源 Bot 名稱 */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -9736,13 +9030,13 @@ export interface paths {
                         "application/json": components["schemas"]["Trips_HealthCheckTriggerResult"];
                     };
                 };
-                /** @description 已建立新的健檢請求（pending），結果非同步產生 */
-                202: {
+                /** @description findings 格式不正確（DATA_VALIDATION），整份不寫入 */
+                400: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Trips_HealthCheckTriggerResult"];
+                        "application/json": components["schemas"]["ApiError"];
                     };
                 };
                 /** @description 未登入或 token 無效（AUTH_REQUIRED） */
@@ -9754,91 +9048,7 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
-                /** @description 沒有此行程的寫入權限（PERM_DENIED）；或 AI 資料同意未滿足：行程擁有者自己送出但未同意 AI_CONSENT_REQUIRED（error 帶 requiredVersion 與送出者的 status）、旅伴送出但行程擁有者未同意 AI_CONSENT_OWNER_REQUIRED（只帶 requiredVersion，不帶 status；旅伴自己不需同意），且不建立請求 */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"] | {
-                            error: {
-                                /** @enum {string} */
-                                code: "AI_CONSENT_REQUIRED";
-                                message: string;
-                                detail?: string;
-                                requiredVersion: string;
-                                /**
-                                 * @description 送出者自己目前的同意狀態
-                                 * @enum {string}
-                                 */
-                                status: "none" | "valid" | "stale" | "withdrawn";
-                            };
-                        } | {
-                            error: {
-                                /** @enum {string} */
-                                code: "AI_CONSENT_OWNER_REQUIRED";
-                                message: string;
-                                detail?: string;
-                                requiredVersion: string;
-                            };
-                        };
-                    };
-                };
-                /** @description 行程沒有任何景點（TRIP_EMPTY） */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/trips/{id}/ai-authorization": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 行程擁有者的 AI 授權狀態 */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description 行程擁有者是否已授權 Tripline AI（簽發 token 查的是擁有者，不是登入者）；isOwner 表示登入者是否就是擁有者。只回布林 */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Trips_AiAuthorizationStatus"];
-                    };
-                };
-                /** @description 未登入或 token 無效（AUTH_REQUIRED） */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description 沒有此行程的讀取權限 */
+                /** @description 沒有此行程的寫入權限、委派憑證缺 trips:write 或行程不在行程範圍內 */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -9849,7 +9059,6 @@ export interface paths {
                 };
             };
         };
-        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -10358,198 +9567,10 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/requests/{id}/sse-ticket": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 換取一次性 SSE ticket（30 秒、單次、綁定該 request） */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description ticket */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["SseTicketResponse"];
-                    };
-                };
-                /** @description AUTH_REQUIRED */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description request 不存在或無權限（不區分） */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description SYS_RATE_LIMIT */
-                429: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/requests/{id}/events": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 請求狀態即時推送（SSE）。以 `?ticket=` 兌換，或直接帶 Authorization；憑證到期／撤銷時送 `event: reconnect` */
-        get: {
-            parameters: {
-                query?: {
-                    ticket?: string;
-                };
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description text/event-stream；`id:` 為狀態快照；`event: reconnect` 的 data.reason 為 token_expired／grant_revoked／max_duration */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/event-stream": string;
-                    };
-                };
-                /** @description AUTH_REQUIRED（ticket 無效、過期、已用過、跨 request 一律相同） */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-                /** @description DATA_NOT_FOUND */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        Account_AiAuthorizationStatus: {
-            /** @description 目前使用者是否已授權 Tripline AI（tp-request）代為編輯行程 */
-            authorized: boolean;
-        };
-        ApiError: {
-            error: {
-                /** @example DATA_NOT_FOUND */
-                code: string;
-                message: string;
-                detail?: string;
-            };
-        };
-        Account_AiDataConsentState: {
-            /**
-             * @description none＝從未同意；valid＝已接受目前版本；stale＝接受的是舊版；withdrawn＝已撤回
-             * @enum {string}
-             */
-            status: "none" | "valid" | "stale" | "withdrawn";
-            /** @example ai-data-v1 */
-            currentVersion: string;
-            /** @description 已接受的版本（valid／stale）；none／withdrawn 為 null */
-            acceptedVersion: string | null;
-            /** @description 接受時間（UTC ISO 8601）；none／withdrawn 為 null */
-            acceptedAt: string | null;
-            text: components["schemas"]["Account_AiDataConsentText"];
-            /** @description 一律為 true（旗標已移除，保留欄位給舊版 client 相容） */
-            enforced: boolean;
-        };
-        /** @description 目前版本的說明文字（web 與 Flutter 只顯示這份） */
-        Account_AiDataConsentText: {
-            version: string;
-            title: string;
-            intro: string;
-            sections: {
-                heading: string;
-                items: string[];
-            }[];
-            /** @description 撤回的如實說明（新請求立即拒絕、排隊中尚未開始的被終結、已開始的不保證能停、已送出的收不回來） */
-            withdrawal: string[];
-        };
-        AiConsentVersionMismatchError: {
-            error: {
-                /** @enum {string} */
-                code: "AI_CONSENT_VERSION_MISMATCH";
-                message: string;
-                detail?: string;
-                currentVersion: string;
-            };
-        };
-        AiConsentNotReadyError: {
-            error: {
-                /** @enum {string} */
-                code: "AI_CONSENT_NOT_READY";
-                message: string;
-                detail?: string;
-                currentVersion: string;
-            };
-        };
-        Account_AiDataConsentBody: {
-            /**
-             * @description 使用者實際看到的同意版本；必須等於目前版本，否則 409 AI_CONSENT_VERSION_MISMATCH
-             * @example ai-data-v1
-             */
-            version: string;
-        };
         Account_AccessTokenList: {
             accessTokens: components["schemas"]["Account_AccessToken"][];
         };
@@ -10575,6 +9596,14 @@ export interface components {
             /** @enum {string} */
             kind: "selected";
             tripIds: string[];
+        };
+        ApiError: {
+            error: {
+                /** @example DATA_NOT_FOUND */
+                code: string;
+                message: string;
+                detail?: string;
+            };
         };
         Account_AccessTokenCreated: {
             /** @description 存取權杖明文（`tripline_pat_` 開頭）。只在這裡出現一次，伺服器只存雜湊 */
@@ -11268,33 +10297,6 @@ export interface components {
             managedBy: "human" | "ai";
             semanticKey: string | null;
         };
-        Notes_AiState: {
-            jobs: components["schemas"]["Notes_AiJobState"][];
-        };
-        Notes_AiJobState: {
-            /** @enum {string} */
-            docType: "lodging-tips" | "tips" | "emergency";
-            /**
-             * @description 從未生成過為 'idle'；DB 的 timed_out 轉成 'timedOut'。
-             * @enum {string}
-             */
-            status: "idle" | "pending" | "processing" | "completed" | "failed" | "timedOut";
-            jobId: number | null;
-            requestId: number | null;
-            generation: number;
-            insertedCount: number;
-            replacedCount: number;
-            preservedManualCount: number;
-            duplicateExcludedCount: number;
-            suppressedCount: number;
-            errorCode: string | null;
-            errorMessage: string | null;
-            createdAt: string | null;
-            startedAt: string | null;
-            timeoutAt: string | null;
-            completedAt: string | null;
-            exclusionCount: number;
-        };
         Notes_EmergencyContactInput: {
             /** @description 省略時 POST 會自動排到最後（MAX+1）。 */
             sort_order?: number;
@@ -11399,17 +10401,6 @@ export interface components {
         Notes_Ok: {
             ok: boolean;
         };
-        Notes_GenerateJob: {
-            jobId: number;
-            requestId: number;
-            /** @description 新建為 'pending'；已有進行中的 job 時回其目前狀態（pending／processing）。 */
-            status: string;
-            generation: number;
-            timeoutAt: string;
-            tripId: string;
-            /** @enum {string} */
-            docType: "lodging-tips" | "tips" | "emergency";
-        };
         OauthMisc_JwkSet: {
             keys: components["schemas"]["OauthMisc_Jwk"][];
         };
@@ -11437,7 +10428,16 @@ export interface components {
             subject_types_supported: string[];
             id_token_signing_alg_values_supported: string[];
             token_endpoint_auth_methods_supported: string[];
+            revocation_endpoint_auth_methods_supported: string[];
             code_challenge_methods_supported: string[];
+            /** @description RFC 9207：導回 client 的授權回應（含錯誤）都帶 iss */
+            authorization_response_iss_parameter_supported: boolean;
+            dpop_signing_alg_values_supported: string[];
+            /**
+             * @description CIMD；只在 MCP_CIMD_ENABLED=true 時出現
+             * @enum {boolean}
+             */
+            client_id_metadata_document_supported?: true;
             claims_supported: string[];
         };
         OauthMisc_OAuthError: {
@@ -11758,53 +10758,6 @@ export interface components {
                 passwordSignup: boolean;
                 emailVerification: boolean;
             };
-        };
-        Requests_ListResponse: components["schemas"]["Requests_RowWithName"][] | {
-            items: components["schemas"]["Requests_RowWithName"][];
-            hasMore: boolean;
-        };
-        Requests_RowWithName: components["schemas"]["Requests_Row"] & {
-            /** @description 送出者 email；**服務 token 讀取時省略此欄**（資料最小化，ADR-0012），一般使用者照舊 */
-            submittedBy?: string | null;
-            submittedByDisplayName: string | null;
-        };
-        Requests_Row: {
-            id: number;
-            tripId: string;
-            message: string;
-            /** @description 送出者 email */
-            submittedBy: string | null;
-            reply: string | null;
-            /** @enum {string} */
-            status: "open" | "processing" | "completed" | "failed";
-            actionsTaken: string | null;
-            createdAt: string;
-            updatedAt: string | null;
-            /** @enum {string|null} */
-            processedBy: "api" | "job" | null;
-            /** @description cancelled／timed_out／error／needs_consent；未終結為 null */
-            terminalReason: string | null;
-        };
-        Requests_CreateBody: {
-            tripId: string;
-            /** @description 必填，除非改用舊欄位 title + body（合併成 message） */
-            message?: string;
-            title?: string;
-            body?: string;
-            /** @description 已廢棄，handler 忽略 */
-            mode?: string;
-        };
-        Requests_PatchBody: {
-            reply?: string;
-            /**
-             * @description 不可倒退（終結狀態間除外）
-             * @enum {string}
-             */
-            status?: "open" | "processing" | "completed" | "failed";
-            /** @enum {string} */
-            processed_by?: "api" | "job";
-            /** @enum {string} */
-            terminalReason?: "cancelled" | "timed_out" | "error" | "needs_consent";
         };
         Reports_Ok: {
             ok: boolean;
@@ -12217,14 +11170,35 @@ export interface components {
             sourceBotName?: string | null;
             generatedAt?: string | null;
         } | null;
-        Trips_AiAuthorizationStatus: {
-            /** @description 行程擁有者是否已授權 Tripline AI（tp-request） */
-            ownerAuthorized: boolean;
-            /** @description 登入者是否就是行程擁有者 */
-            isOwner: boolean;
-        };
         Trips_HealthCheckTriggerResult: {
             report: components["schemas"]["Trips_HealthReport"];
+        };
+        Trips_HealthReportSave: {
+            findings: {
+                /**
+                 * @description high＝影響能否成行；medium＝體驗打折；low＝可選優化
+                 * @enum {string}
+                 */
+                severity: "high" | "medium" | "low";
+                /**
+                 * @description 審查維度
+                 * @enum {string}
+                 */
+                dimension?: "timing" | "distance" | "meals" | "sights" | "hotel";
+                /** @description 簡短標題（建議 15 字內） */
+                title: string;
+                /** @description 具體描述：哪一站、為何有問題、影響為何 */
+                description: string;
+                /** @description 建議怎麼修 */
+                suggestion?: string;
+                /** @description 點選後要帶使用者去的位置 */
+                action_target?: {
+                    /** @description 第幾天 */
+                    day?: number;
+                    /** @description 行程項目 id（getDay 的 timeline[].id） */
+                    entry_id?: number;
+                };
+            }[];
         };
         Trips_TripHealth: {
             /** @enum {number} */
@@ -12339,11 +11313,6 @@ export interface components {
             scope?: string;
             /** @description 把 code 綁定到這把 DPoP 金鑰（RFC 7638 thumbprint） */
             dpop_jkt?: string;
-        };
-        SseTicketResponse: {
-            ticket: string;
-            /** @example 30 */
-            expires_in: number;
         };
     };
     responses: never;

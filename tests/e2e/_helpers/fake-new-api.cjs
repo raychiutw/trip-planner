@@ -7,7 +7,7 @@
  *   - refresh token 每次輪替；**用過的 refresh token 再出現 = 重放 → 撤銷整個 family**（RFC 9700 §4.14）
  *   - 登出撤銷 family；變更密碼撤銷「其他」family（勾選時連存取權杖一起撤銷）；刪除帳號撤銷全部
  *   - 已連結的應用：MCP OAuth client（kind: 'mcp_oauth'，client_id 是網址）與預先註冊的 client；撤銷時該 client 的 token 一併失效
- *   - SSE 一次性 ticket（用過即失效）、CORS（跨埠，和 production 的 pages.dev ↔ workers.dev 一樣是跨 origin）
+ *   - CORS（跨埠，和 production 的 pages.dev ↔ workers.dev 一樣是跨 origin）
  *   - 授權請求（/api/oauth/authorize/requests/:id）：MCP OAuth client 的勾選規則（#1775，同 api 的 mcp-consent.ts）、
  *     預先註冊 client 帶勾選欄位要 400；勾選不合規則不消耗請求；請求不存在／已使用回 410 OAUTH_REQUEST_GONE（trip-planner-api#121）
  * 它**不是** production 行為的證明（那是 api repo 自己的測試）；它證明的是「web 這端送出的東西合不合 api 的規矩」。
@@ -125,14 +125,11 @@ function reset() {
     access: new Map(), // token -> { family, expired }
     families: new Map(), // id -> { userId, jkt, revoked, scope }
     jtis: new Set(),
-    tickets: new Map(), // ticket -> { userId, requestId, used }
-    stats: { codeGrants: 0, refreshGrants: 0, reuseDetected: 0, ticketsIssued: 0, ticketsConsumed: 0, ticketsRejected: 0, dpopRejected: 0 },
+    stats: { codeGrants: 0, refreshGrants: 0, reuseDetected: 0, dpopRejected: 0 },
     log: [], // { method, path, status }
     unhandled: [],
-    nextRequestId: 100,
     authRequests: AUTH_REQUESTS(),
     decisions: [], // { id, decision, scopes?, trip_range? }
-    done: new Set(), // 已由 SSE 送出 completed 的 request id；在那之前 GET 回 processing（否則輪詢會搶先結案、SSE 根本沒機會連）
   };
 }
 reset();
@@ -363,7 +360,6 @@ async function handle(req, res) {
         return send(req, res, 200, { redirect_to: `${r.redirect}?code=${rand(8)}&state=st` });
       }
     }
-    if (path === '/api/requests' && m === 'GET') return send(req, res, 200, []);
     if (path === '/api/account/stats' && m === 'GET') return send(req, res, 200, { tripCount: 6, totalDays: 45, collaboratorCount: 2 });
 
     if (path === '/api/account' && m === 'GET') {
@@ -430,17 +426,6 @@ async function handle(req, res) {
       return send(req, res, 200, { ok: true, revoked_client_id: clientId });
     }
 
-    // ---- AI 請求與 SSE ticket ----
-    if (path === '/api/requests' && m === 'POST') return send(req, res, 201, { id: ++S.nextRequestId });
-    if ((r = /^\/api\/requests\/(\d+)$/.exec(path)) && m === 'GET') {
-      return send(req, res, 200, { id: Number(r[1]), tripId: 'fake-trip', message: '你好', reply: '好的', status: S.done.has(Number(r[1])) ? 'completed' : 'processing', processedBy: 'worker' });
-    }
-    if ((r = /^\/api\/requests\/(\d+)\/sse-ticket$/.exec(path)) && m === 'POST') {
-      const ticket = rand(16);
-      S.tickets.set(ticket, { userId: user.id, requestId: r[1], used: false });
-      S.stats.ticketsIssued += 1;
-      return send(req, res, 200, { ticket, expires_in: 30 });
-    }
     S.unhandled.push(`${m} ${path}`);
     return err(req, res, 404, 'NOT_FOUND', 'fake api 未實作');
   }
@@ -448,27 +433,6 @@ async function handle(req, res) {
 }
 
 const server = http.createServer((req, res) => {
-  const url = new URL(req.url, ORIGIN);
-  // SSE：ticket 在 query，不走 Authorization
-  const ev = /^\/api\/requests\/(\d+)\/events$/.exec(url.pathname);
-  if (ev && req.method === 'GET') {
-    const t = S.tickets.get(url.searchParams.get('ticket'));
-    if (!t || t.used || t.requestId !== ev[1]) { S.stats.ticketsRejected += 1; return err(req, res, 401, 'AUTH_REQUIRED', 'ticket'); }
-    t.used = true; // 一次性
-    S.stats.ticketsConsumed += 1;
-    cors(req, res);
-    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
-    res.write('retry: 600000\n\n');
-    res.write(`data: ${JSON.stringify({ status: 'processing' })}\n\n`);
-    const timer = setTimeout(() => {
-      S.done.add(Number(ev[1]));
-      res.write(`data: ${JSON.stringify({ status: 'completed', processedBy: 'worker' })}\n\n`);
-      res.end();
-    }, 300);
-    req.on('close', () => clearTimeout(timer));
-    S.log.push({ method: 'GET', path: url.pathname, status: 200 });
-    return;
-  }
   handle(req, res).catch((e) => { try { send(req, res, 500, { error: { code: 'FAKE_INTERNAL', message: String(e) } }); } catch { /* 已送出 */ } });
 });
 server.listen(PORT, () => console.log(`fake new api on ${ORIGIN}`));
