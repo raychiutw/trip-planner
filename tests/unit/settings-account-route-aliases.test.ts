@@ -23,11 +23,6 @@ describe('main.tsx — account/settings cross-prefix route aliases', () => {
     );
   });
 
-  it('/account/connected-apps alias 指 ConnectedAppsPage', () => {
-    expect(MAIN_SRC).toMatch(
-      /path="\/account\/connected-apps"[\s\S]{0,80}<ConnectedAppsPage/,
-    );
-  });
 
   it('/settings/appearance alias 指 AppearanceSettingsPage', () => {
     expect(MAIN_SRC).toMatch(
@@ -43,10 +38,6 @@ describe('main.tsx — account/settings cross-prefix route aliases', () => {
 
   it('原 /settings/sessions canonical 保留', () => {
     expect(MAIN_SRC).toMatch(/path="\/settings\/sessions"[\s\S]{0,80}<SessionsPage/);
-  });
-
-  it('原 /settings/connected-apps canonical 保留', () => {
-    expect(MAIN_SRC).toMatch(/path="\/settings\/connected-apps"[\s\S]{0,80}<ConnectedAppsPage/);
   });
 
   it('原 /account/appearance canonical 保留', () => {

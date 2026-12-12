@@ -69,7 +69,7 @@ describe('接入說明頁', () => {
     const claude = await screen.findByTestId('access-token-guide-claude');
     expect(claude.textContent).toContain(MCP_URL);
     expect(claude.textContent).toContain('OAuth');
-    expect(within(claude).getByRole('link', { name: '已連結的應用程式' }).getAttribute('href')).toBe('/account/connected-apps');
+    expect(within(claude).getByRole('link', { name: '我的 Bot' }).getAttribute('href')).toBe('/bot');
 
     const code = section('claude-code');
     expect(within(code).getByTestId('access-token-guide-claude-code-oauth').textContent).toBe(`claude mcp add --transport http tripline ${MCP_URL}`);

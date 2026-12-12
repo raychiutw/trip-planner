@@ -115,7 +115,7 @@ describe('AccountPage', () => {
     renderPage();
     const keys = {
       application: ['appearance', 'notifications'],
-      collab: ['connected-apps', 'access-tokens', 'developer'],
+      collab: ['developer'],
       account: ['change-password', 'sessions', 'privacy', 'logout', 'delete-account'],
     };
     await waitFor(() => expect(screen.getByTestId('account-row-change-password')).toBeTruthy());
@@ -166,7 +166,6 @@ describe('AccountPage', () => {
     renderPage();
     expect(screen.getByTestId('account-row-appearance')).toBeTruthy();
     expect(screen.getByTestId('account-row-notifications')).toBeTruthy();
-    expect(screen.getByTestId('account-row-connected-apps')).toBeTruthy();
     expect(screen.getByTestId('account-row-developer')).toBeTruthy();
     expect(screen.getByTestId('account-row-sessions')).toBeTruthy();
     expect(screen.getByTestId('account-row-logout')).toBeTruthy();
@@ -176,7 +175,6 @@ describe('AccountPage', () => {
     renderPage();
     expect(screen.getByTestId('account-row-appearance').getAttribute('href')).toBe('/account/appearance');
     expect(screen.getByTestId('account-row-notifications').getAttribute('href')).toBe('/account/notifications');
-    expect(screen.getByTestId('account-row-connected-apps').getAttribute('href')).toBe('/settings/connected-apps');
     // 1c15055 fix: row to=/developer/apps (was /settings/developer-apps which 404'd —
     // canonical route per src/lib/routes.ts:36 developerApps())
     expect(screen.getByTestId('account-row-developer').getAttribute('href')).toBe('/developer/apps');

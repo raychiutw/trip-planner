@@ -144,15 +144,15 @@ describe('SessionsPage', () => {
     await waitFor(() => expect(screen.queryByTestId('sessions-revoke-all')).toBeTruthy());
   });
 
-  it('指向已連結的應用程式頁的連結用頁面標題文案', async () => {
+  it('OAuth 連結指向 Bot 分頁的「我的 Bot」', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
       new Response(JSON.stringify({ sessions: SAMPLE_SESSIONS }), { status: 200 }),
     ));
     vi.useRealTimers();
 
     render(<MemoryRouter><SessionsPage /></MemoryRouter>);
-    const link = await screen.findByRole('link', { name: '已連結的應用程式' });
-    expect(link.getAttribute('href')).toBe('/settings/connected-apps');
+    const link = await screen.findByRole('link', { name: '我的 Bot' });
+    expect(link.getAttribute('href')).toBe('/bot');
   });
 
   it('hides 「登出其他全部裝置」 when only current session', async () => {

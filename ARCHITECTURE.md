@@ -75,9 +75,9 @@ Tripline 的系統組成、資料流、信任邊界與部署拓撲。想改東�
 | Path group | 用途 |
 |-----------|------|
 | `/trips`, `/trip/:tripId/*` | 行程 list + TripLayout (含 collab / health / edit / add-* / stop edit) |
-| `/map`, `/explore`, `/favorites`, `/bot` | global 4-tab pages (有 ActiveTripContext)；`/chat`、`/manage` 轉到 `/bot` |
+| `/map`, `/explore`, `/favorites`, `/bot` | global 4-tab pages (有 ActiveTripContext)；`/chat`、`/manage` 轉到 `/bot`；`/bot/:kind/:id` 是「我的 Bot」詳情頁 |
 | `/login`, `/signup`, `/login/forgot`, `/auth/*` | V2 OAuth 流程 (含 verify email landing v2.33.59) |
-| `/account/*`, `/settings/*` | account hub + sessions / connected-apps / developer (alias) |
+| `/account/*`, `/settings/*` | account hub + sessions / developer (alias)；`/account/access-tokens/*`、`/account/connected-apps`、`/settings/connected-apps` 轉到 `/bot` |
 | `/admin`, `/manage` | 已 2026-04-26 拆，redirect to `/trips` / `/bot` |
 
 BrowserRouter 走 pretty URL (無 hash)。`/manage/` 與 `/admin/` 的 `dist/` 仍有

@@ -497,8 +497,8 @@ POI 類型 → tone，由 `deriveTypeMeta` 決定，驅動卡片同色系淡底 
 | `/map`、行程地圖、全域地圖 | 地圖 |
 | `/favorites`、`/favorites/:id/add-to-trip` | 收藏 |
 | `/explore`、探索結果、POI 詳細 | 收藏（active 同步「收藏」，via `additionalActivePatterns: [/^\/explore/]`）|
-| `/bot`（`/chat`、`/manage` 轉到這裡） | Bot |
-| `/account`、connected apps、developer apps | **（無）** —— 帳號不在 tab slot，這組路由不會有任何 tab 亮起 |
+| `/bot`、我的 Bot 詳情 `/bot/:kind/:id`（`/chat`、`/manage`、`/account/access-tokens/*`、`/account/connected-apps`、`/settings/connected-apps` 轉到 `/bot`） | Bot |
+| `/account`、developer apps | **（無）** —— 帳號不在 tab slot，這組路由不會有任何 tab 亮起 |
 
 ### Day Nav (Trip Detail + Map page 共用視覺)
 

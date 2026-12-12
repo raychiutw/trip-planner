@@ -63,7 +63,7 @@ export function AccessTokensGuideSections() {
 
       <Section id="musebot" title="MuseBot（存取權杖）">
         <ol>
-          <li>在「存取權杖」頁建立一組，複製只顯示一次的明文。</li>
+          <li>在 Bot 分頁按「接上新的 Bot」建立一組存取權杖，複製只顯示一次的明文。</li>
           <li>把下面這段加進 MuseBot 的 <code>mcp.json</code>，把 <code>{TOKEN_PLACEHOLDER}</code> 換成剛才複製的明文。建立完成的對話框也有填好權杖的版本可以直接複製。</li>
         </ol>
         <Code testId="access-token-guide-musebot-json" block>{museBotMcpJson(TOKEN_PLACEHOLDER)}</Code>
@@ -75,7 +75,7 @@ export function AccessTokensGuideSections() {
           <li>在 Claude 的連接器設定新增自訂連接器，網址填 <code>{PUBLIC_MCP_URL}</code>，不必填 client ID 或 secret。</li>
           <li>連線時會開啟 Tripline 的授權頁：登入後確認要給的存取範圍與行程範圍，按同意。</li>
         </ol>
-        <p>這條路走 OAuth，不需要存取權杖。授權過的工具在<Link to="/account/connected-apps">已連結的應用程式</Link>查看與撤銷。</p>
+        <p>這條路走 OAuth，不需要存取權杖。授權過的工具在<Link to="/bot">我的 Bot</Link>查看與撤銷。</p>
       </Section>
 
       <Section id="claude-code" title="Claude Code（OAuth 或存取權杖）">
@@ -104,7 +104,7 @@ export function AccessTokensGuideSections() {
         <ul>
           <li>存取權杖預設 {ACCESS_TOKEN_DEFAULT_DAYS} 天到期，最長 {ACCESS_TOKEN_MAX_DAYS} 天，不能設成永不過期。</li>
           <li>連續 {ACCESS_TOKEN_IDLE_DAYS} 天沒有使用會自動失效。</li>
-          <li>剩 {ACCESS_TOKEN_SOON_DAYS} 天內可在列表按「重新建立」，用同一組設定建立新的，再把新明文換進工具設定。</li>
+          <li>剩 {ACCESS_TOKEN_SOON_DAYS} 天內會標「即將到期」，可在「我的 Bot」的詳情頁按「重新建立」，用同一組設定建立新的，再把新明文換進工具設定。</li>
           <li>撤銷立即失效，無法復原。</li>
         </ul>
       </Section>

@@ -35,11 +35,11 @@ const stubShareRead = (page) =>
   page.route(/\/api\/share\/demo-share$/, (r) =>
     r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ meta: { ...MOCK_TRIP_META_OKINAWA, sharedBy: 'Ray' }, days: [MOCK_DAY1_OKINAWA], notes: SHARE_NOTES }) }));
 // #1769 存取權杖的 mock 在 api-mocks（setupApiMocks 預設就掛上，設計守門與 axe 掃描也用得到）。
-const ACCESS_TOKENS_NEW = { path: '/account/access-tokens/new', stub: stubAccessTokens };
-const createAccessToken = async (page) => {
-  await page.getByTestId('access-token-name').fill('家族群組 MuseBot');
-  await page.getByTestId('access-token-create-submit').click();
+const stubMyBotsEmpty = async (page) => {
+  await page.route(/\/api\/account\/access-tokens$/, (r) => r.fulfill(json({ accessTokens: [] })));
+  await page.route(/\/api\/account\/connected-apps$/, (r) => r.fulfill(json({ apps: [] })));
 };
+const CLAUDE_BOT_PATH = `/bot/oauth/${encodeURIComponent('https://claude.ai/oauth/mcp-client-metadata')}`;
 
 const stubTripsEmpty = (page) =>
   page.route(/\/api\/my-trips$/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
@@ -249,19 +249,18 @@ const SCENES = [
   { name: 'trips-new', path: '/trips/new' },
   { name: 'explore', path: '/explore' },
   { name: 'favorites', path: '/favorites' },
-  { name: 'bot', path: '/bot', proof: 'bot-intro' },
+  { name: 'bot', path: '/bot', stub: stubAccessTokens, proof: 'my-bot-token-at-2' },
+  { name: 'bot-empty', path: '/bot', stub: stubMyBotsEmpty, proof: 'my-bots-empty' },
+  { name: 'bot-guide-open', path: '/bot', stub: stubAccessTokens, act: (page) => page.getByTestId('bot-guide-toggle').click(), proof: 'access-token-guide-group-risk' },
+  { name: 'bot-logged-out', path: '/bot', loggedIn: false, proof: 'bot-intro' },
+  { name: 'bot-token-detail', path: '/bot/token/at-1', stub: stubAccessTokens, proof: 'my-bot-recreate' },
+  { name: 'bot-token-expiring', path: '/bot/token/at-2', stub: stubAccessTokens, proof: 'my-bot-expiring' },
+  { name: 'bot-oauth-detail', path: CLAUDE_BOT_PATH, proof: 'my-bot-revoke', proofText: 'OAuth 連結' },
   { name: 'map', path: '/map' },
   { name: 'account', path: '/account' },
   { name: 'account-appearance', path: '/account/appearance' },
   { name: 'account-notifications', path: '/account/notifications' },
   { name: 'account-sessions', path: '/account/sessions' },
-  { name: 'account-connected-apps', path: '/account/connected-apps' },
-  { name: 'account-access-tokens', path: '/account/access-tokens', stub: stubAccessTokens, proof: 'access-token-recreate-at-2' },
-  { name: 'account-access-tokens-new', ...ACCESS_TOKENS_NEW, proof: 'access-token-group-warning' },
-  // 勾了會改動資料的存取範圍：群組 bot 警告轉紅並點名
-  { name: 'account-access-tokens-new-write', ...ACCESS_TOKENS_NEW, act: (page) => page.getByTestId('access-token-scope-trips:write').check(), proofText: '你勾了會改動資料的存取範圍（「修改行程」）' },
-  // #1778 接入說明：從列表與明文對話框開啟的使用者說明
-  { name: 'account-access-tokens-guide', path: '/account/access-tokens/guide', stub: stubAccessTokens, proof: 'access-token-guide-group-risk' },
   { name: 'developer-apps', path: '/developer/apps' },
   { name: 'developer-apps-new', path: '/developer/apps/new' },
   // ── 認證與帳號類補強（#1565）：變更密碼的各狀態、OAuth 授權與同意 ──
@@ -314,7 +313,7 @@ const SCENES = [
   // ── 彈出層（Sheet／Modal／Dialog／Banner／Toast）──
   { name: 'popup-account-sheet', path: '/trips', act: openAccountSheet, scope: '[role="dialog"][aria-label="帳號"]', proof: 'account-page' },
   { name: 'popup-share-link-modal', path: `/trip/${TRIP}/print`, stub: stubShares, act: (page) => page.getByTestId('trip-print-share').click(), scope: '[data-testid="share-modal"]', proof: 'share-link-row' },
-  { name: 'popup-access-token-reveal', ...ACCESS_TOKENS_NEW, act: createAccessToken, scope: '[data-testid="access-token-reveal"]', proof: 'access-token-plaintext' },
+  { name: 'popup-bot-revoke-confirm', path: '/bot/token/at-1', stub: stubAccessTokens, act: (page) => page.getByTestId('my-bot-revoke').click(), scope: '[data-testid="confirm-modal"]', proof: 'confirm-modal-confirm', proofText: '已經貼在工具裡的設定會失效' },
   { name: 'popup-confirm-modal', path: '/account/sessions', act: (page) => page.getByTestId('sessions-revoke-all').click(), scope: '[data-testid="confirm-modal"]', proof: 'confirm-modal-confirm' },
   { name: 'popup-conflict-modal', path: '/favorites/8001/add-to-trip', stub: stubFavoriteConflict, act: submitFavoriteToTrip, scope: '[data-testid="conflict-modal"]', proof: 'conflict-modal-summary', intended: '409 /api/poi-favorites' },
   { name: 'popup-input-modal', path: '/explore', act: openRegionInput, scope: '[data-testid="input-modal"]', proof: 'input-modal-field' },

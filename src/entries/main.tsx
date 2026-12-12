@@ -79,6 +79,7 @@ const TripLayout = lazyWithRetry(() => import('../pages/TripLayout'));
 const TripStackLayout = lazyWithRetry(() => import('../pages/TripStackLayout'));
 const MapPage = lazyWithRetry(() => import('../pages/MapPage'));
 const BotPage = lazyWithRetry(() => import('../pages/BotPage'));
+const MyBotDetailPage = lazyWithRetry(() => import('../pages/MyBotDetailPage'));
 const GlobalMapPage = lazyWithRetry(() => import('../pages/GlobalMapPage'));
 const ExplorePage = lazyWithRetry(() => import('../pages/ExplorePage'));
 // poi-favorites-rename: 「收藏」primary nav (/favorites)
@@ -89,9 +90,6 @@ const EmailVerifyPendingPage = lazyWithRetry(() => import('../pages/EmailVerifyP
 const ForgotPasswordPage = lazyWithRetry(() => import('../pages/ForgotPasswordPage'));
 const ResetPasswordPage = lazyWithRetry(() => import('../pages/ResetPasswordPage'));
 const VerifyEmailPage = lazyWithRetry(() => import('../pages/VerifyEmailPage'));
-const ConnectedAppsPage = lazyWithRetry(() => import('../pages/ConnectedAppsPage'));
-// #1769：存取權杖（列表與建立表單同一個 Route，見頁面註解）
-const AccessTokensPage = lazyWithRetry(() => import('../pages/AccessTokensPage'));
 const DeveloperAppsPage = lazyWithRetry(() => import('../pages/DeveloperAppsPage'));
 const DeveloperAppNewPage = lazyWithRetry(() => import('../pages/DeveloperAppNewPage'));
 const SessionsPage = lazyWithRetry(() => import('../pages/SessionsPage'));
@@ -215,12 +213,12 @@ function AccountModalRoutes({ children }: { children: (loc: ReturnType<typeof us
               <Route path="/account/notifications" element={<NotificationsSettingsPage />} />
               <Route path="/account/sessions" element={<SessionsPage />} />
               <Route path="/account/password" element={<ChangePasswordPage />} />
-              <Route path="/account/connected-apps" element={<ConnectedAppsPage />} />
-              <Route path="/account/access-tokens/*" element={<AccessTokensPage />} />
+              <Route path="/account/connected-apps" element={<Navigate to="/bot" replace />} />
+              <Route path="/account/access-tokens/*" element={<Navigate to="/bot" replace />} />
               <Route path="/settings/appearance" element={<AppearanceSettingsPage />} />
               <Route path="/settings/notifications" element={<NotificationsSettingsPage />} />
               <Route path="/settings/sessions" element={<SessionsPage />} />
-              <Route path="/settings/connected-apps" element={<ConnectedAppsPage />} />
+              <Route path="/settings/connected-apps" element={<Navigate to="/bot" replace />} />
             </Routes>
           </Suspense>
         </AccountSheet>
@@ -298,6 +296,7 @@ if (el) {
               <Route path="/chat" element={<Navigate to="/bot" replace />} />
               <Route path="/chat/" element={<Navigate to="/bot" replace />} />
               <Route path="/bot" element={<BotPage />} />
+              <Route path="/bot/:kind/:id" element={<MyBotDetailPage />} />
               <Route path="/map" element={<GlobalMapPage />} />
               <Route path="/explore" element={<ExplorePage />} />
               {/* poi-favorites-rename: PoiFavoritesPage primary nav route */}
@@ -317,7 +316,7 @@ if (el) {
               <Route path="/auth/verify-email" element={<VerifyEmailPage />} />
               {/* v2.39.0: 無登入公開分享頁 — token 不可猜，TripSharePage 不呼叫 useRequireAuth */}
               <Route path="/s/:token" element={<TripSharePage />} />
-              <Route path="/settings/connected-apps" element={<ConnectedAppsPage />} />
+              <Route path="/settings/connected-apps" element={<Navigate to="/bot" replace />} />
               <Route path="/developer/apps" element={<DeveloperAppsPage />} />
               {/* 2026-05-03 modal-to-fullpage migration: create-app modal → /developer/apps/new */}
               <Route path="/developer/apps/new" element={<DeveloperAppNewPage />} />
@@ -330,8 +329,8 @@ if (el) {
                   歷史在 /settings/*。User 直接打 URL 或舊書籤可能用任一 prefix → 兩個都 valid。 */}
               <Route path="/account/sessions" element={<SessionsPage />} />
               <Route path="/account/password" element={<ChangePasswordPage />} />
-              <Route path="/account/connected-apps" element={<ConnectedAppsPage />} />
-              <Route path="/account/access-tokens/*" element={<AccessTokensPage />} />
+              <Route path="/account/connected-apps" element={<Navigate to="/bot" replace />} />
+              <Route path="/account/access-tokens/*" element={<Navigate to="/bot" replace />} />
               <Route path="/settings/appearance" element={<AppearanceSettingsPage />} />
               <Route path="/settings/notifications" element={<NotificationsSettingsPage />} />
               <Route path="/oauth/consent" element={<ConsentPage />} />

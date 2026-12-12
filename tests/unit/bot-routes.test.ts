@@ -16,6 +16,20 @@ describe('main.tsx — Bot 頁路由', () => {
     expect(MAIN_SRC).toContain(`<Route path="${p}" element={<Navigate to="/bot" replace />} />`);
   });
 
+  it('/bot/:kind/:id 指我的 Bot 詳情頁', () => {
+    expect(MAIN_SRC).toMatch(/path="\/bot\/:kind\/:id"[\s\S]{0,40}<MyBotDetailPage/);
+  });
+
+  it.each(['/account/access-tokens/*', '/account/connected-apps', '/settings/connected-apps'])('舊網址 %s 轉到 /bot', (p) => {
+    const routes = MAIN_SRC.match(new RegExp(`<Route path="${p.replace(/[/*]/g, (c) => `\\${c}`)}" element=\\{[^}]*\\} />`, 'g')) ?? [];
+    expect(routes.length).toBeGreaterThan(0);
+    for (const r of routes) expect(r).toContain('<Navigate to="/bot" replace />');
+  });
+
+  it('帳號設定不再掛舊的存取權杖、已連結的應用程式頁', () => {
+    expect(MAIN_SRC).not.toMatch(/<AccessTokensPage|<ConnectedAppsPage/);
+  });
+
   it('聊天頁不再存在', () => {
     expect(MAIN_SRC).not.toMatch(/ChatPage/);
     expect(existsSync(path.resolve(__dirname, '../../src/pages/ChatPage.tsx'))).toBe(false);

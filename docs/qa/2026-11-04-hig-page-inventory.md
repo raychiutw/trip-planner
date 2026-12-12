@@ -1,6 +1,6 @@
 # web 頁面完整清單與 mock 場景對照（HIG 取證用）
 
-**目前數字**（#1568 彙整，以 `SCENES` 與路由表為準）：84 個場景、332 張截圖（2026-11-08 扣除隨 Google 登入移除的 `/auth/callback`／`auth-callback`，#1643；2026-12-11 聊天退場，`chat` 換成 `bot`、移除兩個 AI 同意彈出層場景，#1791；2026-12-12 AI 閘門退場，刪除 `AiConsentSheet`、`AiDataConsentSheet` 兩個元件，#1793；2026-12-12 已排除項目退場，刪除 `NoteAiExclusionsDialog` 與 `popup-note-ai-exclusions-dialog` 場景）；路由表 55 條：已取證 46、已排除 8、缺口 1；彈出層 19 個：已取證 16、缺口 3。逐項對照與覆蓋率見 review 報告文末「覆蓋率」。
+**目前數字**（#1568 彙整，以 `SCENES` 與路由表為準）：85 個場景、336 張截圖（2026-11-08 扣除隨 Google 登入移除的 `/auth/callback`／`auth-callback`，#1643；2026-12-11 聊天退場，`chat` 換成 `bot`、移除兩個 AI 同意彈出層場景，#1791；2026-12-12 AI 閘門退場，刪除 `AiConsentSheet`、`AiDataConsentSheet` 兩個元件，#1793；2026-12-12 已排除項目退場，刪除 `NoteAiExclusionsDialog` 與 `popup-note-ai-exclusions-dialog` 場景；2026-12-12 存取權杖與已連結的應用程式移到 Bot 分頁的「我的 Bot」，舊頁改為轉址，刪除 `account-connected-apps`、`account-access-tokens*`、`popup-access-token-reveal` 場景，新增 `bot-*` 與 `popup-bot-revoke-confirm` 場景，#1798）；路由表 56 條：已取證 44、已排除 11、缺口 1；彈出層 19 個：已取證 16、缺口 3。逐項對照與覆蓋率見 review 報告文末「覆蓋率」。
 
 來源：flutter#531、trip-planner#1564。日期：2026-11-04，依 `src/entries/main.tsx` 的路由表產生。
 
@@ -21,12 +21,12 @@
 | `/account/notifications` | NotificationsSettingsPage | 已取證 | 3 | account-notifications |
 | `/account/sessions` | SessionsPage | 已取證 | 5 | account-sessions |
 | `/account/password` | ChangePasswordPage | 已取證 | 0 | change-password、change-password-current-invalid、change-password-too-short、change-password-same、change-password-rate-limited、change-password-success（要旗標，走埠 3001 的建置） |
-| `/account/connected-apps` | ConnectedAppsPage | 已取證 | 3 | account-connected-apps |
-| `/account/access-tokens/*` | AccessTokensPage | 已取證（#1769；列表、`/new` 建立表單與 `/guide` 接入說明（#1778）同一個 Route） | 1 | account-access-tokens、account-access-tokens-new、account-access-tokens-new-write、account-access-tokens-guide（接入說明）、popup-access-token-reveal（明文對話框） |
+| `/account/connected-apps` | Navigate | 已排除（純轉址到 `/bot`，不是畫面，#1798） | 3 | — |
+| `/account/access-tokens/*` | Navigate | 已排除（純轉址到 `/bot`，不是畫面，#1798） | 1 | — |
 | `/settings/appearance` | AppearanceSettingsPage | 已取證（路由別名，同元件） | 0 | account-appearance（同一元件，未另開場景） |
 | `/settings/notifications` | NotificationsSettingsPage | 已取證（路由別名，同元件） | 0 | account-notifications（同一元件，未另開場景） |
 | `/settings/sessions` | SessionsPage | 已取證（路由別名，同元件） | 4 | account-sessions（同一元件，未另開場景） |
-| `/settings/connected-apps` | ConnectedAppsPage | 已取證（路由別名，同元件） | 1 | account-connected-apps（同一元件，未另開場景） |
+| `/settings/connected-apps` | Navigate | 已排除（純轉址到 `/bot`，不是畫面，#1798） | 1 | — |
 | `/` | LandingPage | 已取證 | 0 | landing |
 | `/admin` | Navigate | 已排除（純轉址，不是畫面） | 0 | — |
 | `/admin/` | Navigate | 已排除（純轉址，不是畫面） | 0 | — |
@@ -34,7 +34,8 @@
 | `/manage/` | Navigate | 已排除（純轉址，不是畫面） | 0 | — |
 | `/chat` | Navigate | 已排除（純轉址到 `/bot`，不是畫面） | 0 | — |
 | `/chat/` | Navigate | 已排除（純轉址到 `/bot`，不是畫面） | 0 | — |
-| `/bot` | BotPage | 已取證 | 6 | bot |
+| `/bot` | BotPage | 已取證 | 6 | bot（我的 Bot 清單）、bot-empty（空清單）、bot-guide-open（展開接入說明）、bot-logged-out（未登入） |
+| `/bot/:kind/:id` | MyBotDetailPage | 已取證（#1798） | 1 | bot-token-detail、bot-token-expiring（即將到期）、bot-oauth-detail、popup-bot-revoke-confirm（撤銷確認） |
 | `/map` | GlobalMapPage | 已取證（場景限制：地圖被擋，畫面是「地圖暫停服務」，不是真實地圖） | 9 | map |
 | `/explore` | ExplorePage | 已取證 | 4 | explore |
 | `/favorites` | PoiFavoritesPage | 已取證 | 8 | favorites（空狀態）、favorites-list（有一筆收藏） |
@@ -80,7 +81,7 @@
 | AccountSheet | 帳號頁以 sheet 開在背景頁之上 | 已取證 | `popup-account-sheet` |
 | TripPickerPopover | 探索頁選行程 | 缺口 | 無：元件沒有任何掛載點（`src/` 內只有它自己的檔案與測試引用；`ExplorePage` 只剩註解、`TripsListPage` 剩一組無人使用的 `tripPickerOpen` state），使用者走不到，造不出真實狀態 |
 | ShareLinkModal | 分享連結 | 已取證 | `popup-share-link-modal` |
-| ConfirmModal | 確認對話框 | 已取證 | `popup-confirm-modal`（只有「登出其他所有裝置」一個呼叫端） |
+| ConfirmModal | 確認對話框 | 已取證 | `popup-confirm-modal`（「登出其他所有裝置」）、`popup-bot-revoke-confirm`（我的 Bot 撤銷） |
 | ConflictModal | 衝突對話框 | 已取證 | `popup-conflict-modal` |
 | InputModal | 輸入對話框 | 已取證 | `popup-input-modal`（探索頁「自訂地區」） |
 | CollabSheet | 共編設定 | 缺口 | 無：唯一掛載點是 `TripPage` 內的 `<InfoSheet open={activeSheet === 'collab'}>`，而 `activeSheet` 只會被 `TripPageHandle.openSheet()` 設定，全 `src/` 沒有任何呼叫端；`?sheet=collab` 會直接轉址到 `/trip/:id/collab` 頁。使用者走不到 |

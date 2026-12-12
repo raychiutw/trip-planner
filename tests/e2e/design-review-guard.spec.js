@@ -45,9 +45,8 @@ const NO_TAB_OVERLAP_PAGES = [
   { name: 'favorites', path: '/favorites' },
   { name: 'account', path: '/account' },
   { name: 'bot', path: '/bot' },
-  { name: 'access-tokens', path: '/account/access-tokens' },
-  { name: 'access-tokens-new', path: '/account/access-tokens/new' },
-  { name: 'access-tokens-guide', path: '/account/access-tokens/guide' },
+  { name: 'bot-token-detail', path: '/bot/token/at-2' },
+  { name: 'bot-oauth-detail', path: '/bot/oauth/https%3A%2F%2Fclaude.ai%2Foauth%2Fmcp-client-metadata' },
 ];
 
 /**
@@ -57,7 +56,6 @@ const NO_TAB_OVERLAP_PAGES = [
  */
 const CONTRAST_PAGES = [
   { name: 'sessions', path: '/account/sessions' },
-  { name: 'connected-apps', path: '/account/connected-apps' },
   {
     name: 'notes',
     path: `/trip/${TRIP_ID}/notes`,
@@ -69,9 +67,8 @@ const CONTRAST_PAGES = [
     },
   },
   { name: 'account', path: '/account' },
-  { name: 'access-tokens', path: '/account/access-tokens' },
-  { name: 'access-tokens-new', path: '/account/access-tokens/new' },
-  { name: 'access-tokens-guide', path: '/account/access-tokens/guide' },
+  { name: 'bot-token-detail', path: '/bot/token/at-2' },
+  { name: 'bot-oauth-detail', path: '/bot/oauth/https%3A%2F%2Fclaude.ai%2Foauth%2Fmcp-client-metadata' },
 ];
 
 /**
@@ -160,9 +157,8 @@ const H1_PAGES = [
   { name: 'account', path: '/account' },
   { name: 'sessions', path: '/account/sessions' },
   { name: 'map', path: `/trip/${TRIP_ID}/map?day=all` },
-  { name: 'access-tokens', path: '/account/access-tokens' },
-  { name: 'access-tokens-new', path: '/account/access-tokens/new' },
-  { name: 'access-tokens-guide', path: '/account/access-tokens/guide' },
+  { name: 'bot-token-detail', path: '/bot/token/at-2' },
+  { name: 'bot-oauth-detail', path: '/bot/oauth/https%3A%2F%2Fclaude.ai%2Foauth%2Fmcp-client-metadata' },
 ];
 
 /** @type {PageCase[]} */

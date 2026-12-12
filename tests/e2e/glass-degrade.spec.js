@@ -30,7 +30,7 @@ const TRIP = 'okinawa-trip-2026-Ray';
 // 登入後的頁面：每頁都有已知的玻璃面（桌機 sidebar／titlebar、手機底部 nav、stack 標頭…）。
 const PAGES = [
   '/trips', '/bot', '/explore', '/favorites', '/privacy',
-  '/account', '/account/appearance', '/account/notifications', '/account/sessions', '/account/connected-apps',
+  '/account', '/account/appearance', '/account/notifications', '/account/sessions', '/bot/token/at-1',
   `/trip/${TRIP}/map?day=all`, `/trip/${TRIP}/add-entry`, `/trip/${TRIP}/add-stop`, `/trip/${TRIP}/edit`,
   `/trip/${TRIP}/collab`, `/trip/${TRIP}/health`, `/trip/${TRIP}/notes`,
   `/trip/${TRIP}/stop/101/edit`, `/trip/${TRIP}/stop/101/copy`, `/trip/${TRIP}/stop/101/move`, `/trip/${TRIP}/stop/101/change-poi`,
