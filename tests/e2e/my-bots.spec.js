@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe('我的 Bot（#1798）', () => {
-  test('Bot 分頁最上方是我的 Bot：權杖與 OAuth 連結同一張、即將到期有標示，接入說明預設收合', async ({ page }) => {
+  test('Bot 分頁最上方是我的 Bot：權杖與 登入授權同一張、即將到期有標示，接入說明預設收合', async ({ page }) => {
     await page.goto('/bot');
     const list = page.getByTestId('my-bots');
     await expect(list.getByRole('heading', { name: '我的 Bot' })).toBeVisible();
@@ -21,7 +21,7 @@ test.describe('我的 Bot（#1798）', () => {
     await expect(family).not.toContainText('即將到期');
     await expect(page.getByTestId('my-bot-token-at-2')).toContainText('即將到期');
     const claude = page.getByTestId(`my-bot-oauth-${CLAUDE_ID}`);
-    await expect(claude).toContainText('OAuth 連結');
+    await expect(claude).toContainText('登入授權');
     await expect(claude).toContainText('授權於');
     await expect(page.getByTestId('my-bots-connect')).toHaveAttribute('href', '/bot/connect');
     await expect(list.getByRole('button', { name: /撤銷/ })).toHaveCount(0);
@@ -43,7 +43,7 @@ test.describe('我的 Bot（#1798）', () => {
     await expect(page.getByTestId('my-bot-recreate')).toHaveAttribute('href', '/bot/connect?from=at-1');
     await page.getByTestId('my-bot-revoke').click();
     const dialog = page.getByRole('alertdialog');
-    await expect(dialog).toContainText('「家族群組 MuseBot」會立即失去存取權，已經貼在工具裡的設定會失效，無法復原。');
+    await expect(dialog).toContainText('「家族群組 MuseBot」會立即失去存取權，貼在 Bot 設定裡的這組存取權杖會失效，無法復原。');
     const revoked = page.waitForRequest((r) => r.method() === 'DELETE' && r.url().endsWith('/api/account/access-tokens/at-1'));
     await dialog.getByRole('button', { name: '撤銷' }).click();
     await revoked;
@@ -57,7 +57,7 @@ test.describe('我的 Bot（#1798）', () => {
     await expect(page.getByTestId('my-bot-scopes')).toContainText('修改行程');
   });
 
-  test('OAuth 連結詳情只有撤銷；撤銷可用鍵盤操作、失敗可重試', async ({ page }) => {
+  test('登入授權詳情只有撤銷；撤銷可用鍵盤操作、失敗可重試', async ({ page }) => {
     let deleteCount = 0;
     await page.route(/\/api\/account\/connected-apps\/calendar-exporter$/, async (route) => {
       deleteCount += 1;
@@ -87,13 +87,18 @@ test.describe('我的 Bot（#1798）', () => {
     expect(deleteCount).toBe(2);
   });
 
-  for (const old of ['/account/access-tokens', '/account/access-tokens/new', '/account/access-tokens/guide', '/account/connected-apps', '/settings/connected-apps']) {
+  for (const old of ['/account/access-tokens', '/account/access-tokens/guide', '/account/connected-apps', '/settings/connected-apps']) {
     test(`舊網址 ${old} 導向 Bot 分頁`, async ({ page }) => {
       await page.goto(old);
       await expect(page).toHaveURL(/\/bot$/);
       await expect(page.getByTestId('my-bots')).toBeVisible();
     });
   }
+
+  test('舊的建立網址導向接上新的 Bot', async ({ page }) => {
+    await page.goto('/account/access-tokens/new');
+    await expect(page).toHaveURL(/\/bot\/connect$/);
+  });
 
   test('帳號設定沒有存取權杖、已連結的應用程式入口', async ({ page }) => {
     await page.goto('/account');

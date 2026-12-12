@@ -50,6 +50,7 @@ const PAGES = [
   { name: 'bot', path: '/bot' },
   { name: 'bot-token-detail', path: '/bot/token/at-2' },
   { name: 'bot-oauth-detail', path: '/bot/oauth/https%3A%2F%2Fclaude.ai%2Foauth%2Fmcp-client-metadata' },
+  { name: 'bot-connect', path: '/bot/connect' },
 ];
 
 test.beforeEach(async ({ page }) => {
@@ -415,7 +416,7 @@ const ALL_ENTRY = 101;
 const ALL_PAGES_AUTHED = [
   '/trips', '/trips/new', '/bot', '/explore', '/favorites', '/favorites/1/add-to-trip', '/add-to-trip',
   '/account', '/account/appearance', '/account/notifications', '/account/sessions',
-  '/bot/token/at-1', '/bot/token/at-2', '/bot/oauth/https%3A%2F%2Fclaude.ai%2Foauth%2Fmcp-client-metadata',
+  '/bot/connect', '/bot/token/at-1', '/bot/token/at-2', '/bot/oauth/https%3A%2F%2Fclaude.ai%2Foauth%2Fmcp-client-metadata',
   '/developer/apps', '/developer/apps/new', '/privacy', '/invite',
   `/trip/${ALL_TRIP}/map?day=all`, `/trip/${ALL_TRIP}/print`, `/trip/${ALL_TRIP}/edit`,
   `/trip/${ALL_TRIP}/stop/${ALL_ENTRY}/edit`, `/trip/${ALL_TRIP}/stop/${ALL_ENTRY}/copy`,

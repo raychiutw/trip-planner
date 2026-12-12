@@ -9,7 +9,7 @@ export type MyBot =
   | { kind: 'token'; id: string; name: string; scopes: string[]; tripRange: TripRange; token: AccessToken; sortAt: number }
   | { kind: 'oauth'; id: string; name: string; scopes: string[]; tripRange: TripRange | undefined; app: ConnectedApp; sortAt: number };
 
-export const MY_BOT_KIND_LABEL: Record<MyBot['kind'], string> = { token: '存取權杖', oauth: 'OAuth 連結' };
+export const MY_BOT_KIND_LABEL: Record<MyBot['kind'], string> = { token: '存取權杖', oauth: '登入授權' };
 
 export function toMyBots(tokens: readonly AccessToken[], apps: readonly ConnectedApp[], now = Date.now()): MyBot[] {
   const bots: MyBot[] = [
@@ -44,14 +44,10 @@ export function myBotPath(bot: Pick<MyBot, 'kind' | 'id'>): string {
   return `/bot/${bot.kind}/${encodeURIComponent(bot.id)}`;
 }
 
-export const BOT_CONNECT_PATH = '/bot/connect';
-
-export function botRecreatePath(tokenId: string): string {
-  return `${BOT_CONNECT_PATH}?from=${encodeURIComponent(tokenId)}`;
-}
-
-export function revokeConfirmMessage(name: string): string {
-  return `「${name}」會立即失去存取權，已經貼在工具裡的設定會失效，無法復原。`;
+export function revokeConfirmMessage(bot: Pick<MyBot, 'kind' | 'name'>): string {
+  return bot.kind === 'token'
+    ? `「${bot.name}」會立即失去存取權，貼在 Bot 設定裡的這組存取權杖會失效，無法復原。`
+    : `「${bot.name}」會立即失去存取權，登入授權會被撤銷，要再用得在 Bot 那邊重新登入同意，無法復原。`;
 }
 
 export function formatGrantedAt(grantedAt: number): string | null {

@@ -201,7 +201,7 @@ export default function McpConsent({ appName, email, mcp, busy, approveError, on
           <button type="button" className="tp-btn tp-btn-primary" onClick={approve} disabled={busy || !canApprove} data-testid="authz-approve">同意</button>
         </div>
       )}
-      <p className="tp-mcp-note">可隨時在「帳號設定 → 已連結的應用程式」撤銷。</p>
+      <p className="tp-mcp-note">可隨時在 Bot 分頁的「我的 Bot」撤銷。</p>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { toMyBots, permissionSummary, tripRangeSummary, isExpiringSoon, myBotPath } from '../../src/lib/myBots';
+import { toMyBots, permissionSummary, tripRangeSummary, isExpiringSoon, myBotPath, formatGrantedAt } from '../../src/lib/myBots';
 
 const NOW = new Date('2026-12-11T04:00:00Z').getTime();
 const DAY = 24 * 60 * 60 * 1000;
@@ -16,7 +16,7 @@ const app = (over: Record<string, unknown> = {}) => ({
 }) as never;
 
 describe('toMyBots', () => {
-  it('權杖與 OAuth 連結合成一張，依建立／授權時間新到舊，各帶類型', () => {
+  it('權杖與 登入授權合成一張，依建立／授權時間新到舊，各帶類型', () => {
     const bots = toMyBots([token({ id: 'old', createdAt: iso(NOW - 5 * DAY) }), token({ id: 'new', createdAt: iso(NOW - 1000) })], [app()], NOW);
     expect(bots.map((b) => [b.kind, b.id])).toEqual([
       ['token', 'new'],
@@ -53,7 +53,7 @@ describe('tripRangeSummary', () => {
 });
 
 describe('isExpiringSoon', () => {
-  it('權杖到期前 7 天內算即將到期；OAuth 連結永遠不算', () => {
+  it('權杖到期前 7 天內算即將到期；登入授權永遠不算', () => {
     const [soon] = toMyBots([token({ expiresAt: iso(NOW + 7 * DAY) })], [], NOW);
     const [later] = toMyBots([token({ expiresAt: iso(NOW + 8 * DAY) })], [], NOW);
     const [oauth] = toMyBots([], [app()], NOW);
@@ -64,10 +64,17 @@ describe('isExpiringSoon', () => {
 });
 
 describe('myBotPath', () => {
-  it('權杖與 OAuth 連結各自的詳情網址；client_id 是網址時要編碼', () => {
+  it('權杖與 登入授權各自的詳情網址；client_id 是網址時要編碼', () => {
     const [t] = toMyBots([token()], [], NOW);
     const [o] = toMyBots([], [app()], NOW);
     expect(myBotPath(t!)).toBe('/bot/token/at_1');
     expect(myBotPath(o!)).toBe('/bot/oauth/https%3A%2F%2Fclaude.ai%2Foauth%2Fmcp-client-metadata');
+  });
+});
+
+describe('formatGrantedAt', () => {
+  it('授權時間顯示當地日期；壞掉的時間回 null', () => {
+    expect(formatGrantedAt(Date.UTC(2026, 11, 2, 4))).toBe('2026年12月2日');
+    expect(formatGrantedAt(Number.NaN)).toBeNull();
   });
 });

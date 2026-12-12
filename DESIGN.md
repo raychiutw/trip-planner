@@ -548,6 +548,7 @@ owner 2026-07-18「6 條全接」+ 2026-07-21「桌機三欄 shell panel 化」�
 - `/trip/:id/stop/:eid/edit` — 編輯景點
 - `/trip/:id/stop/:eid/(copy|move)` — 複製/移動景點到其他日
 - `/developer/apps/new` — 建 OAuth client
+- `/bot/connect` — 接上新的 Bot（逐步流程：一步一畫面、進度指示；步驟只在畫面上不進網址，瀏覽器上一頁＝上一步；已填資料離開走「放棄這次設定？」）
 
 **Page 結構**
 - Shell: AppShell (sidebar desktop / bottom nav compact)

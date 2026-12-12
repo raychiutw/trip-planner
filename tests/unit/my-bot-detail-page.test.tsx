@@ -33,8 +33,8 @@ const TRIPS = [
 ];
 
 interface Call { method: string; path: string }
-function fakeApi(opts: { revokeStatus?: number } = {}) {
-  let tokens: Array<Record<string, unknown>> = [FAMILY, MINE];
+function fakeApi(opts: { revokeStatus?: number; revokeBody?: unknown; tokens?: Array<Record<string, unknown>> } = {}) {
+  let tokens: Array<Record<string, unknown>> = opts.tokens ?? [FAMILY, MINE];
   let apps: Array<Record<string, unknown>> = [CLAUDE];
   const calls: Call[] = [];
   const json = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }));
@@ -46,6 +46,7 @@ function fakeApi(opts: { revokeStatus?: number } = {}) {
     if (path.endsWith('/account/access-tokens')) return json({ accessTokens: tokens });
     if (path.endsWith('/account/connected-apps')) return json({ apps });
     if (method === 'DELETE' && opts.revokeStatus) return json({ error: { code: 'X', message: 'x' } }, opts.revokeStatus);
+    if (method === 'DELETE' && opts.revokeBody) return json(opts.revokeBody);
     let m = /\/account\/access-tokens\/([^/]+)$/.exec(path);
     if (m && method === 'DELETE') { tokens = tokens.filter((t) => t.id !== m![1]); return json({ ok: true, revokedId: m[1] }); }
     m = /\/account\/connected-apps\/([^/]+)$/.exec(path);
@@ -114,7 +115,7 @@ describe('我的 Bot 詳情頁：存取權杖', () => {
     fireEvent.click(await screen.findByRole('button', { name: '撤銷' }));
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog.textContent).toContain('撤銷「家族群組 MuseBot」？');
-    expect(dialog.textContent).toContain('「家族群組 MuseBot」會立即失去存取權，已經貼在工具裡的設定會失效，無法復原。');
+    expect(dialog.textContent).toContain('「家族群組 MuseBot」會立即失去存取權，貼在 Bot 設定裡的這組存取權杖會失效，無法復原。');
     expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
     fireEvent.click(screen.getByTestId('confirm-modal-confirm'));
     expect(await screen.findByTestId('my-bots')).toBeTruthy();
@@ -137,17 +138,36 @@ describe('我的 Bot 詳情頁：存取權杖', () => {
   });
 });
 
-describe('我的 Bot 詳情頁：OAuth 連結', () => {
+describe('我的 Bot 詳情頁：伺服器沒確認', () => {
+  it('回應成功但撤銷的不是這一個：不當作已撤銷，留在詳情頁並提示', async () => {
+    fakeApi({ revokeBody: { ok: true, revokedId: 'someone_else' } });
+    renderDetail('/bot/token/at_1');
+    fireEvent.click(await screen.findByRole('button', { name: '撤銷' }));
+    fireEvent.click(screen.getByTestId('confirm-modal-confirm'));
+    expect(await screen.findByText('撤銷失敗，請重試。')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: '家族群組 MuseBot' })).toBeTruthy();
+  });
+
+  it('指定行程查不到名稱（已退出或刪除）時顯示行程 id', async () => {
+    fakeApi({ tokens: [{ ...FAMILY, tripRange: { kind: 'selected', tripIds: ['okinawa', 'gone-trip'] } }] });
+    renderDetail('/bot/token/at_1');
+    const trips = await screen.findByTestId('my-bot-trips');
+    expect(await within(trips).findByText('沖繩五日')).toBeTruthy();
+    expect(within(trips).getByText('gone-trip')).toBeTruthy();
+  });
+});
+
+describe('我的 Bot 詳情頁：登入授權', () => {
   it('只有「撤銷」，顯示授權時間；撤銷後回清單且那一列消失', async () => {
     const { calls } = fakeApi();
     renderDetail(`/bot/oauth/${encodeURIComponent(CLAUDE_ID)}`);
     expect(await screen.findByRole('heading', { level: 1, name: 'Claude' })).toBeTruthy();
     const page = screen.getByTestId('my-bot-detail');
-    expect(page.textContent).toContain('OAuth 連結');
+    expect(page.textContent).toContain('登入授權');
     expect(page.textContent).toContain('2026年12月2日');
     expect(screen.queryByRole('link', { name: '重新建立' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '撤銷' }));
-    expect((await screen.findByRole('alertdialog')).textContent).toContain('「Claude」會立即失去存取權，已經貼在工具裡的設定會失效，無法復原。');
+    expect((await screen.findByRole('alertdialog')).textContent).toContain('「Claude」會立即失去存取權，登入授權會被撤銷，要再用得在 Bot 那邊重新登入同意，無法復原。');
     fireEvent.click(screen.getByTestId('confirm-modal-confirm'));
     await screen.findByRole('link', { name: /家族群組 MuseBot/ });
     expect(screen.queryByRole('link', { name: /Claude/ })).toBeNull();

@@ -26,6 +26,10 @@ describe('main.tsx — Bot 頁路由', () => {
     for (const r of routes) expect(r).toContain('<Navigate to="/bot" replace />');
   });
 
+  it('舊的建立網址 /account/access-tokens/new 轉到 /bot/connect', () => {
+    expect(MAIN_SRC.match(/<Route path="\/account\/access-tokens\/new" element=\{<Navigate to="\/bot\/connect" replace \/>\} \/>/g)).toHaveLength(2);
+  });
+
   it('帳號設定不再掛舊的存取權杖、已連結的應用程式頁', () => {
     expect(MAIN_SRC).not.toMatch(/<AccessTokensPage|<ConnectedAppsPage/);
   });

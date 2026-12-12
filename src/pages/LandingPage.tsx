@@ -153,7 +153,7 @@ export default function LandingPage() {
           <div className="tp-lp-hero-copy">
             <div className="tp-lp-eyebrow">旅遊行程規劃</div>
             <h1 className="tp-lp-h1">你的行程，<br /><em>你的 Bot</em></h1>
-            <p className="tp-lp-sub">讓 MuseBot、Claude 這類 Bot 以你的身分查看、編輯與健檢行程。</p>
+            <p className="tp-lp-sub">用登入授權或存取權杖接上你的 Bot（例如 Claude、MuseBot），它就能以你的身分查看、編輯與健檢行程。</p>
             <div className="tp-lp-cta-row">
               <a className="tp-lp-cta" href="/login">登入後開始規劃</a>
             </div>
@@ -207,7 +207,7 @@ export default function LandingPage() {
                 <rect x="190" y="79" width="22" height="8" rx="4" fill="var(--color-accent-foreground)" opacity=".5" />
               </svg>
               <h3>接上你的 Bot</h3>
-              <p>讓 MuseBot、Claude 這類 Bot 以你的身分查看與編輯行程。講「第三天太趕」，它就幫你調整。</p>
+              <p>用登入授權或存取權杖接上你的 Bot（例如 Claude、MuseBot），它就能以你的身分查看與編輯行程。講「第三天太趕」，它就幫你調整。</p>
             </article>
 
             <article className="tp-lp-card">

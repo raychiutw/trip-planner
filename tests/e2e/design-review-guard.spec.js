@@ -47,6 +47,7 @@ const NO_TAB_OVERLAP_PAGES = [
   { name: 'bot', path: '/bot' },
   { name: 'bot-token-detail', path: '/bot/token/at-2' },
   { name: 'bot-oauth-detail', path: '/bot/oauth/https%3A%2F%2Fclaude.ai%2Foauth%2Fmcp-client-metadata' },
+  { name: 'bot-connect', path: '/bot/connect' },
 ];
 
 /**
@@ -69,6 +70,7 @@ const CONTRAST_PAGES = [
   { name: 'account', path: '/account' },
   { name: 'bot-token-detail', path: '/bot/token/at-2' },
   { name: 'bot-oauth-detail', path: '/bot/oauth/https%3A%2F%2Fclaude.ai%2Foauth%2Fmcp-client-metadata' },
+  { name: 'bot-connect', path: '/bot/connect' },
 ];
 
 /**
@@ -159,6 +161,7 @@ const H1_PAGES = [
   { name: 'map', path: `/trip/${TRIP_ID}/map?day=all` },
   { name: 'bot-token-detail', path: '/bot/token/at-2' },
   { name: 'bot-oauth-detail', path: '/bot/oauth/https%3A%2F%2Fclaude.ai%2Foauth%2Fmcp-client-metadata' },
+  { name: 'bot-connect', path: '/bot/connect' },
 ];
 
 /** @type {PageCase[]} */

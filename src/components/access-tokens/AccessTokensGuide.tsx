@@ -1,7 +1,7 @@
 /**
- * 接入說明（#1778）——Route: /account/access-tokens/guide（由 AccessTokensPage 的 /* 承接，沿用它的 tp-at-* 樣式）。
+ * 接入說明（#1778）——Bot 分頁清單下方的收合區塊（#1798），沿用 tp-at-* 樣式。
  *
- * 給使用者看的第三方工具設定方式：MuseBot（存取權杖）、Claude 連接器（OAuth）、Claude Code（OAuth 或存取權杖），
+ * 給使用者看的連線方式：登入授權（OAuth）與存取權杖，各舉例適合的 Bot，
  * 加上存取範圍的意思、有效期限與群組 bot 的風險。事實來源：ADR-0014 與 2026-12-11 研究報告；詞彙依 GLOSSARY「第三方存取」。
  * 存取範圍文案、網址與指令都取自 lib，和建立表單、明文對話框同一份，不在這裡另寫。
  */
@@ -11,15 +11,12 @@ import {
   ACCESS_TOKEN_IDLE_DAYS,
   ACCESS_TOKEN_MAX_DAYS,
   ACCESS_TOKEN_SOON_DAYS,
-  CLAUDE_CODE_OAUTH_COMMAND,
   GROUP_WARNING,
   PUBLIC_MCP_URL,
   TOKEN_PLACEHOLDER,
-  claudeCodeTokenCommand,
   museBotMcpJson,
 } from '../../lib/accessTokens';
 import { ACCESS_SCOPE_OPTIONS, INTERSECTION_NOTE } from '../../lib/accessScopes';
-import TitleBar from '../shell/TitleBar';
 
 export const ACCESS_TOKENS_GUIDE_STYLES = `
 .tp-at-guide-body { padding: 16px 20px; font-size: var(--font-size-footnote); line-height: 1.65; }
@@ -56,33 +53,30 @@ export function AccessTokensGuideSections() {
   return (
     <>
       <Section id="url" title="公開 MCP 網址">
-        <p>每種工具都填這個網址：</p>
+        <p>兩種連線方式都填這個網址：</p>
         <Code testId="access-token-guide-mcp-url">{PUBLIC_MCP_URL}</Code>
-        <p>存取權杖與 OAuth 授權都只能用在這個網址，不能拿來呼叫 Tripline 其他 API。</p>
+        <p>登入授權與存取權杖都只能用在這個網址，不能拿來呼叫 Tripline 其他 API。</p>
       </Section>
 
-      <Section id="musebot" title="MuseBot（存取權杖）">
+      <Section id="oauth" title="登入授權（OAuth）">
+        <p>在 Bot 那邊用 Tripline 帳號登入並同意權限，不用複製權杖。適合支援 MCP 登入授權的 AI 助理，例如 Claude、ChatGPT。</p>
+        <ol>
+          <li>在 Bot 的連接器或 MCP 設定加入上面的網址，不必填 client ID 或 secret。</li>
+          <li>Bot 會開啟 Tripline 的登入頁：登入後確認要給的存取範圍與行程範圍，按同意。</li>
+          <li>授權完成後，它會出現在<Link to="/bot">我的 Bot</Link>，可隨時查看與撤銷。</li>
+        </ol>
+      </Section>
+
+      <Section id="token" title="存取權杖">
+        <p>建立一組權杖，貼進 Bot 設定的 Authorization header。適合只能填固定 header 的 Bot 或自動化工具，例如 MuseBot、群組聊天 bot、自己寫的腳本。</p>
         <ol>
           <li>在 Bot 分頁按「接上新的 Bot」建立一組存取權杖，複製只顯示一次的明文。</li>
-          <li>把下面這段加進 MuseBot 的 <code>mcp.json</code>，把 <code>{TOKEN_PLACEHOLDER}</code> 換成剛才複製的明文。建立完成的對話框也有填好權杖的版本可以直接複製。</li>
+          <li>在 Bot 的 MCP 設定填上面的網址，並在每個請求帶這個 header，把 <code>{TOKEN_PLACEHOLDER}</code> 換成剛才複製的明文：</li>
         </ol>
-        <Code testId="access-token-guide-musebot-json" block>{museBotMcpJson(TOKEN_PLACEHOLDER)}</Code>
-        <p>MuseBot 會把 <code>headers</code> 帶在每個請求上。權杖以明文存在 <code>mcp.json</code>，請只讓信任的人存取那台主機與設定檔。</p>
-      </Section>
-
-      <Section id="claude" title="Claude 連接器（OAuth）">
-        <ol>
-          <li>在 Claude 的連接器設定新增自訂連接器，網址填 <code>{PUBLIC_MCP_URL}</code>，不必填 client ID 或 secret。</li>
-          <li>連線時會開啟 Tripline 的授權頁：登入後確認要給的存取範圍與行程範圍，按同意。</li>
-        </ol>
-        <p>這條路走 OAuth，不需要存取權杖。授權過的工具在<Link to="/bot">我的 Bot</Link>查看與撤銷。</p>
-      </Section>
-
-      <Section id="claude-code" title="Claude Code（OAuth 或存取權杖）">
-        <p>用 OAuth：加入後在 Claude Code 輸入 <code>/mcp</code>，依提示開瀏覽器登入 Tripline 並同意。</p>
-        <Code testId="access-token-guide-claude-code-oauth">{CLAUDE_CODE_OAUTH_COMMAND}</Code>
-        <p>或用存取權杖：以 <code>--header</code> 帶上，把 <code>{TOKEN_PLACEHOLDER}</code> 換成明文。</p>
-        <Code testId="access-token-guide-claude-code-token">{claudeCodeTokenCommand(TOKEN_PLACEHOLDER)}</Code>
+        <Code testId="access-token-guide-header">{`Authorization: Bearer ${TOKEN_PLACEHOLDER}`}</Code>
+        <p>範例：常見的 <code>mcp.json</code> 格式（實際欄位以你的 Bot 說明為準）。</p>
+        <Code testId="access-token-guide-mcp-json" block>{museBotMcpJson(TOKEN_PLACEHOLDER)}</Code>
+        <p>權杖以明文存在 Bot 的設定裡，請只讓信任的人存取那台主機與設定檔。</p>
       </Section>
 
       <Section id="scopes" title="存取範圍">
@@ -104,7 +98,7 @@ export function AccessTokensGuideSections() {
         <ul>
           <li>存取權杖預設 {ACCESS_TOKEN_DEFAULT_DAYS} 天到期，最長 {ACCESS_TOKEN_MAX_DAYS} 天，不能設成永不過期。</li>
           <li>連續 {ACCESS_TOKEN_IDLE_DAYS} 天沒有使用會自動失效。</li>
-          <li>剩 {ACCESS_TOKEN_SOON_DAYS} 天內會標「即將到期」，可在「我的 Bot」的詳情頁按「重新建立」，用同一組設定建立新的，再把新明文換進工具設定。</li>
+          <li>剩 {ACCESS_TOKEN_SOON_DAYS} 天內會標「即將到期」，可在「我的 Bot」的詳情頁按「重新建立」，用同一組設定建立新的，再把新明文換進 Bot 設定。</li>
           <li>撤銷立即失效，無法復原。</li>
         </ul>
       </Section>
@@ -123,18 +117,5 @@ export function AccessTokensGuideSections() {
         </ul>
       </Section>
     </>
-  );
-}
-
-export default function AccessTokensGuide({ onBack }: { onBack: () => void }) {
-  return (
-    <div className="tp-at-shell" data-testid="access-token-guide">
-      <TitleBar title="接入說明" back={onBack} />
-      <div className="tp-at-inner">
-        <p className="tp-at-lead">讓 MuseBot、Claude 這類第三方工具透過公開 MCP 以你的身分存取行程。只能帶固定 header 的工具用存取權杖；支援 OAuth 登入的工具直接登入授權，不必建立存取權杖。</p>
-
-        <AccessTokensGuideSections />
-      </div>
-    </div>
   );
 }

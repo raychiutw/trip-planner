@@ -80,6 +80,7 @@ const TripStackLayout = lazyWithRetry(() => import('../pages/TripStackLayout'));
 const MapPage = lazyWithRetry(() => import('../pages/MapPage'));
 const BotPage = lazyWithRetry(() => import('../pages/BotPage'));
 const MyBotDetailPage = lazyWithRetry(() => import('../pages/MyBotDetailPage'));
+const ConnectBotPage = lazyWithRetry(() => import('../pages/ConnectBotPage'));
 const GlobalMapPage = lazyWithRetry(() => import('../pages/GlobalMapPage'));
 const ExplorePage = lazyWithRetry(() => import('../pages/ExplorePage'));
 // poi-favorites-rename: 「收藏」primary nav (/favorites)
@@ -214,6 +215,7 @@ function AccountModalRoutes({ children }: { children: (loc: ReturnType<typeof us
               <Route path="/account/sessions" element={<SessionsPage />} />
               <Route path="/account/password" element={<ChangePasswordPage />} />
               <Route path="/account/connected-apps" element={<Navigate to="/bot" replace />} />
+              <Route path="/account/access-tokens/new" element={<Navigate to="/bot/connect" replace />} />
               <Route path="/account/access-tokens/*" element={<Navigate to="/bot" replace />} />
               <Route path="/settings/appearance" element={<AppearanceSettingsPage />} />
               <Route path="/settings/notifications" element={<NotificationsSettingsPage />} />
@@ -297,6 +299,7 @@ if (el) {
               <Route path="/chat/" element={<Navigate to="/bot" replace />} />
               <Route path="/bot" element={<BotPage />} />
               <Route path="/bot/:kind/:id" element={<MyBotDetailPage />} />
+              <Route path="/bot/connect" element={<ConnectBotPage />} />
               <Route path="/map" element={<GlobalMapPage />} />
               <Route path="/explore" element={<ExplorePage />} />
               {/* poi-favorites-rename: PoiFavoritesPage primary nav route */}
@@ -330,6 +333,7 @@ if (el) {
               <Route path="/account/sessions" element={<SessionsPage />} />
               <Route path="/account/password" element={<ChangePasswordPage />} />
               <Route path="/account/connected-apps" element={<Navigate to="/bot" replace />} />
+              <Route path="/account/access-tokens/new" element={<Navigate to="/bot/connect" replace />} />
               <Route path="/account/access-tokens/*" element={<Navigate to="/bot" replace />} />
               <Route path="/settings/appearance" element={<AppearanceSettingsPage />} />
               <Route path="/settings/notifications" element={<NotificationsSettingsPage />} />

@@ -66,7 +66,7 @@ afterEach(() => {
 });
 
 describe('Bot 頁（登入）', () => {
-  it('最上方「我的 Bot」清單：權杖與 OAuth 連結同一張，標籤區分，點列進詳情頁', async () => {
+  it('最上方「我的 Bot」清單：權杖與 登入授權同一張，標籤區分，點列進詳情頁', async () => {
     auth.user = USER;
     renderBot();
     expect(screen.getByRole('heading', { level: 1, name: 'Bot' })).toBeTruthy();
@@ -82,7 +82,7 @@ describe('Bot 頁（登入）', () => {
 
     const claude = within(list).getByRole('link', { name: /Claude/ });
     expect(claude.getAttribute('href')).toBe('/bot/oauth/https%3A%2F%2Fclaude.ai%2Foauth%2Fmcp-client-metadata');
-    expect(claude.textContent).toContain('OAuth 連結');
+    expect(claude.textContent).toContain('登入授權');
     expect(claude.textContent).toContain('可查看、可修改');
     expect(claude.textContent).toContain('全部行程');
     expect(claude.textContent).toContain('授權於 2026年12月2日');
@@ -115,6 +115,7 @@ describe('Bot 頁（登入）', () => {
     const empty = await screen.findByTestId('my-bots-empty');
     expect(empty.textContent).toContain('還沒有接上任何 Bot');
     expect(empty.textContent).toContain('接上新的 Bot');
+    expect(empty.textContent).toContain('選登入授權或存取權杖');
   });
 
   it('不列已過期的權杖', async () => {
@@ -141,7 +142,7 @@ describe('Bot 頁（登入）', () => {
     expect(screen.getByTestId('my-bots').compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(toggle);
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    for (const id of ['url', 'musebot', 'claude', 'claude-code', 'scopes', 'expiry', 'group-risk']) {
+    for (const id of ['url', 'oauth', 'token', 'scopes', 'expiry', 'group-risk']) {
       expect(screen.getByTestId(`access-token-guide-${id}`)).toBeTruthy();
     }
   });
@@ -163,7 +164,7 @@ describe('Bot 頁（未登入）', () => {
     auth.user = null;
     renderBot();
     const intro = screen.getByTestId('bot-intro');
-    for (const id of ['url', 'musebot', 'claude', 'claude-code', 'scopes', 'expiry', 'group-risk']) {
+    for (const id of ['url', 'oauth', 'token', 'scopes', 'expiry', 'group-risk']) {
       const section = screen.getByTestId(`access-token-guide-${id}`);
       expect(intro.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }

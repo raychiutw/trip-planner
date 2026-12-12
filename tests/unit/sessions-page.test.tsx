@@ -144,7 +144,7 @@ describe('SessionsPage', () => {
     await waitFor(() => expect(screen.queryByTestId('sessions-revoke-all')).toBeTruthy());
   });
 
-  it('OAuth 連結指向 Bot 分頁的「我的 Bot」', async () => {
+  it('登入授權指向 Bot 分頁的「我的 Bot」', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
       new Response(JSON.stringify({ sessions: SAMPLE_SESSIONS }), { status: 200 }),
     ));

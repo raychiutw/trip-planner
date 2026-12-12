@@ -5,7 +5,7 @@ import { useMyBots } from '../hooks/useMyBots';
 import { useMyTrips, type MyTrip } from '../hooks/useMyTrips';
 import { daysUntil, formatExpiryDate, formatLastUsed } from '../lib/accessTokens';
 import { isWriteScope, scopeDescription, scopeLabel } from '../lib/accessScopes';
-import { MY_BOT_KIND_LABEL, botRecreatePath, formatGrantedAt, isExpiringSoon, revokeConfirmMessage, type MyBot } from '../lib/myBots';
+import { MY_BOT_KIND_LABEL, formatGrantedAt, isExpiringSoon, revokeConfirmMessage, type MyBot } from '../lib/myBots';
 import { routes } from '../lib/routes';
 import AppShell from '../components/shell/AppShell';
 import DesktopSidebarConnected from '../components/shell/DesktopSidebarConnected';
@@ -31,7 +31,7 @@ function Detail({ bot, trips, onRevoke }: { bot: MyBot; trips: MyTrip[] | undefi
           <span className="tp-at-warn-icon" aria-hidden="true">!</span>
           <div>
             <b>即將到期</b>
-            還有 {Math.max(0, daysUntil(bot.token.expiresAt))} 天就到期，到期後 Bot 就不能再存取你的行程。可以按「重新建立」用同樣的設定建立新的一組，再換進工具的設定。
+            還有 {Math.max(0, daysUntil(bot.token.expiresAt))} 天就到期，到期後 Bot 就不能再存取你的行程。可以按「重新建立」用同樣的設定建立新的一組，再換進 Bot 的設定。
           </div>
         </div>
       )}
@@ -91,7 +91,7 @@ function Detail({ bot, trips, onRevoke }: { bot: MyBot; trips: MyTrip[] | undefi
       )}
 
       <div className="tp-mybot-actions">
-        {bot.kind === 'token' && <Link className="tp-btn" to={botRecreatePath(bot.id)} data-testid="my-bot-recreate">重新建立</Link>}
+        {bot.kind === 'token' && <Link className="tp-btn" to={routes.botConnect(bot.id)} data-testid="my-bot-recreate">重新建立</Link>}
         <button type="button" className="tp-btn tp-btn-destructive" onClick={onRevoke} data-testid="my-bot-revoke">撤銷</button>
       </div>
     </>
@@ -150,11 +150,11 @@ export default function MyBotDetailPage() {
   return (
     <>
       <style>{ACCESS_TOKENS_STYLES + MY_BOTS_STYLES}</style>
-      <AppShell sidebar={<DesktopSidebarConnected />} main={main} bottomNav={<GlobalBottomNav authed={true} />} />
+      <AppShell sidebar={<DesktopSidebarConnected />} main={main} bottomNav={<GlobalBottomNav authed={user !== null} />} />
       <ConfirmModal
         open={confirming && !!bot}
         title={bot ? `撤銷「${bot.name}」？` : ''}
-        message={bot ? revokeConfirmMessage(bot.name) : ''}
+        message={bot ? revokeConfirmMessage(bot) : ''}
         warning={revokeError ?? undefined}
         confirmLabel="撤銷"
         cancelLabel="取消"

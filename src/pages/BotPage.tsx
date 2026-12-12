@@ -5,7 +5,6 @@ import { useMyBots } from '../hooks/useMyBots';
 import { routes } from '../lib/routes';
 import { formatExpiryDate, formatLastUsed } from '../lib/accessTokens';
 import {
-  BOT_CONNECT_PATH,
   MY_BOT_KIND_LABEL,
   formatGrantedAt,
   isExpiringSoon,
@@ -73,14 +72,14 @@ function MyBots() {
           <h2 id="my-bots-h">我的 Bot</h2>
           {bots && bots.length > 0 && <span className="tp-at-count">{bots.length} 個</span>}
         </div>
-        <Link className="tp-btn tp-btn-primary" to={BOT_CONNECT_PATH} data-testid="my-bots-connect">接上新的 Bot</Link>
+        <Link className="tp-btn tp-btn-primary" to={routes.botConnect()} data-testid="my-bots-connect">接上新的 Bot</Link>
       </div>
       {error && <div className="tp-mybot-error"><ErrorBanner message={error} testId="my-bots-error" /></div>}
       {bots === null && !error && <div className="tp-at-loading" data-testid="my-bots-loading">載入中…</div>}
       {bots !== null && bots.length === 0 && (
         <div className="tp-at-empty" data-testid="my-bots-empty">
           <h3>還沒有接上任何 Bot</h3>
-          <p>按「接上新的 Bot」，選你要用的工具，照步驟設定好，它就會出現在這裡。</p>
+          <p>按「接上新的 Bot」，選登入授權或存取權杖，照步驟設定好，它就會出現在這裡。</p>
         </div>
       )}
       {bots?.map((b) => <BotRow key={`${b.kind}:${b.id}`} bot={b} />)}
@@ -121,7 +120,7 @@ export default function BotPage() {
           <>
             <section className="tp-at-section tp-bot-intro" aria-labelledby="bot-intro-h" data-testid="bot-intro">
               <h2 id="bot-intro-h">讓你的 Bot 管理行程</h2>
-              <p>Tripline 不內建 AI。把 MuseBot、Claude 這類 Bot 接上公開 MCP，它就能以你的身分查看與編輯行程、做健檢、整理筆記，改動立即生效。</p>
+              <p>Tripline 不內建 AI。用登入授權或存取權杖把你的 Bot（例如 Claude、MuseBot）接上公開 MCP，它就能以你的身分查看與編輯行程、做健檢、整理筆記，改動立即生效。</p>
               {user === null && (
                 <div className="tp-bot-actions">
                   <Link className="tp-btn tp-btn-primary" to={`${routes.login()}?redirect_after=${encodeURIComponent(routes.bot())}`}>登入</Link>
