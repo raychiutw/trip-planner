@@ -15,7 +15,7 @@ import { useStackSearchParams } from '../hooks/useStackSearchParams';
 import OperationShell from '../components/shell/OperationShell';
 import TitleBarPrimaryAction from '../components/shell/TitleBarPrimaryAction';
 import Icon from '../components/shared/Icon';
-import { showToast } from '../components/shared/Toast';
+import ToastContainer, { showToast } from '../components/shared/Toast';
 import { useNavigateBack } from '../hooks/useNavigateBack';
 import { usePoiSearch } from '../hooks/usePoiSearch';
 import { useTripDestinations } from '../hooks/useTripRead';
@@ -1188,5 +1188,10 @@ export default function ChangePoiPage() {
     </OperationShell>
   );
 
-  return main;
+  return (
+    <>
+      <ToastContainer />
+      {main}
+    </>
+  );
 }
