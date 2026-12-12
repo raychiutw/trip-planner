@@ -380,13 +380,15 @@ test('a11y: 帳號 sheet 的焦點真的關在裡面（aria-modal 不是空頭�
   ).count();
   expect(insideCount, 'sheet 裡應該有可聚焦元素，否則下面的迴圈驗不到東西').toBeGreaterThan(1);
 
-  for (let i = 0; i < insideCount + 3; i++) {
-    await page.keyboard.press('Tab');
-    const stillInside = await page.evaluate(() => {
-      const dialog = document.querySelector('[role="dialog"][aria-modal="true"]');
-      return dialog ? dialog.contains(document.activeElement) : false;
-    });
-    expect(stillInside, `第 ${i + 1} 次 Tab 後焦點跑出 sheet 外了`).toBe(true);
+  const focusInsideDialog = () => page.evaluate(() => {
+    const dialog = document.querySelector('[role="dialog"][aria-modal="true"]');
+    return dialog ? dialog.contains(document.activeElement) : false;
+  });
+  for (const key of ['Tab', 'Shift+Tab']) {
+    for (let i = 0; i < insideCount + 3; i++) {
+      await page.keyboard.press(key);
+      await expect.poll(focusInsideDialog, { message: `第 ${i + 1} 次 ${key} 後焦點跑出 sheet 外了`, timeout: 1000 }).toBe(true);
+    }
   }
 });
 
