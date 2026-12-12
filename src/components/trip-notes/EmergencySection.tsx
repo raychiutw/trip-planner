@@ -3,7 +3,7 @@
  *
  * kind enum: personal / embassy / police / medical / insurance / hotel / other
  *
- * Display: kind icon + name + AI 產生 chip（僅 AI 維護中）+ phone tel: button
+ * Display: kind icon + name + Bot 維護 chip（僅 Bot 維護中）+ phone tel: button
  * Edit: name / relationship / phone / email / kind；人工編輯後轉為人工維護。
  */
 import { useCallback, useState } from 'react';
@@ -311,7 +311,7 @@ function SortableEmergencyRow({
           {(contact.managedBy === 'ai' || (!contact.managedBy && contact.aiGenerated === 1)) && (
             <span className="tp-notes-emergency-ai-chip">
               <Icon name="sparkle" />
-              AI 產生
+              Bot 維護
             </span>
           )}
         </div>
@@ -414,13 +414,11 @@ export default function EmergencySection({
   const handleDelete = useCallback(async (contactId: number) => {
     setError(null);
     try {
-      const result = await unwrap(await typedApi.delete('/api/trips/{id}/notes/emergency/{rowId}', { path: { id: tripId, rowId: String(contactId) } })) as { excluded?: boolean };
+      await unwrap(await typedApi.delete('/api/trips/{id}/notes/emergency/{rowId}', { path: { id: tripId, rowId: String(contactId) } }));
       onChange(items.filter((c) => c.id !== contactId));
       setPendingDeleteId(null);
       if (editingId === contactId) setEditingId(null);
-      if (result.excluded) {
-        showToast('已刪除，可在「已排除項目」恢復', 'info', 4000);
-      }
+      showToast('已刪除', 'info', 4000);
     } catch (err) {
       setError(err instanceof Error ? err.message : '刪除失敗');
     }
@@ -504,9 +502,7 @@ export default function EmergencySection({
         open={pendingDeleteContact !== null}
         title="刪除聯絡人？"
         message={pendingDeleteContact
-          ? pendingDeleteContact.origin === 'ai'
-            ? `「${pendingDeleteContact.name || '未命名聯絡人'}」將被刪除；之後可從「已排除項目」恢復。`
-            : `「${pendingDeleteContact.name || '未命名聯絡人'}」將被刪除，此操作無法復原。`
+          ? `「${pendingDeleteContact.name || '未命名聯絡人'}」將被刪除，此操作無法復原。`
           : ''}
         confirmLabel="刪除"
         cancelLabel="取消"

@@ -205,7 +205,7 @@ trip_lodgings             住宿 (可選 day_id ON DELETE SET NULL)
 trip_reservations         預訂 (5-kind CHECK enum)
 trip_pretrip_notes        行前須知
 trip_emergency_contacts   緊急聯絡 (7-kind CHECK enum)
-trip_note_ai_exclusions   人工刪除 Bot／舊 AI 來源的行前須知、緊急聯絡時留下的紀錄；恢復只移除紀錄
+trip_note_ai_exclusions   舊排除紀錄（已退場，不再寫入或讀取；表保留）
 trip_note_ai_jobs         舊內建 AI 筆記生成的 job（不再寫入）
 ```
 
@@ -220,10 +220,10 @@ Bot 寫入與維護權：
 - 「交還 Bot 維護」（行前須知、緊急聯絡）把人工維護的 Bot 來源項目改回 `managed_by='ai'`，Bot 之後可再更新；原本就是人工建立的項目不能交還（409 `NOTES_AI_NOT_REASSIGNABLE`）。
 - Bot 依 `semantic_key` 去重：同一筆已存在時不重複新增，回傳既有那筆。
 
-**Frontend** `src/pages/TripNotesPage.tsx`（route `/trip/:tripId/notes`）：5 section accordion，mobile 預設展 航班，desktop ≥768px 全展開。`<FlightsSection>` / `<LodgingsSection>` / `<ReservationsSection>` / `<PretripSection>` / `<EmergencySection>` 每 section 獨立 component 處理 CRUD + autosave OCC + drag-reorder。「請你的 Bot 處理」面板（`AskBotPanel`）提供可複製的指令，引導使用者請 Bot 代寫五類筆記；檢視成員（viewer）不能寫入，看不到這個面板。行前須知、緊急聯絡各有「已排除 N 項」對話框，可逐項恢復。
+**Frontend** `src/pages/TripNotesPage.tsx`（route `/trip/:tripId/notes`）：5 section accordion，mobile 預設展 航班，desktop ≥768px 全展開。`<FlightsSection>` / `<LodgingsSection>` / `<ReservationsSection>` / `<PretripSection>` / `<EmergencySection>` 每 section 獨立 component 處理 CRUD + autosave OCC + drag-reorder。「請你的 Bot 處理」面板（`AskBotPanel`）提供可複製的指令，引導使用者請 Bot 代寫五類筆記；檢視成員（viewer）不能寫入，看不到這個面板。刪除筆記不留排除紀錄，Bot 之後可以再新增同主題的項目。
 
 **Tests**：
-- migration 0091 schema/legacy ownership、排除/恢復、前端 ownership UI、Trip Notes E2E 都有針對性回歸測試；避免維護容易過期的固定總數。
+- migration 0091 schema/legacy ownership、前端 ownership UI、Trip Notes E2E 都有針對性回歸測試；避免維護容易過期的固定總數。
 
 ---
 

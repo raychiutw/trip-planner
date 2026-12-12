@@ -1,7 +1,7 @@
 /**
  * PretripSection — 行前須知 section CRUD UI (v2.34.x 行程筆記 PR8)
  *
- * Display: title + content markdown + AI 產生 chip（僅 AI 維護中的項目）
+ * Display: title + content markdown + Bot 維護 chip（僅 Bot 維護中的項目）
  * Edit: title / content；人工編輯 AI 項目後轉為人工維護。
  *
  * AI 來源的人工維護項目可交還 AI；純人工項目不可交還。
@@ -226,7 +226,7 @@ function SortablePretripRow({
           {(note.managedBy === 'ai' || (!note.managedBy && note.aiGenerated === 1)) && (
             <span className="tp-notes-pretrip-ai-chip">
               <Icon name="sparkle" />
-              AI 產生
+              Bot 維護
             </span>
           )}
         </div>
@@ -319,13 +319,11 @@ export default function PretripSection({
   const handleDelete = useCallback(async (noteId: number) => {
     setError(null);
     try {
-      const result = await unwrap(await typedApi.delete('/api/trips/{id}/notes/pretrip/{rowId}', { path: { id: tripId, rowId: String(noteId) } })) as { excluded?: boolean };
+      await unwrap(await typedApi.delete('/api/trips/{id}/notes/pretrip/{rowId}', { path: { id: tripId, rowId: String(noteId) } }));
       onChange(items.filter((n) => n.id !== noteId));
       setPendingDeleteId(null);
       if (editingId === noteId) setEditingId(null);
-      if (result.excluded) {
-        showToast('已刪除，可在「已排除項目」恢復', 'info', 4000);
-      }
+      showToast('已刪除', 'info', 4000);
     } catch (err) {
       setError(err instanceof Error ? err.message : '刪除失敗');
     }
@@ -409,9 +407,7 @@ export default function PretripSection({
         open={pendingDeleteNote !== null}
         title="刪除項目？"
         message={pendingDeleteNote
-          ? pendingDeleteNote.origin === 'ai'
-            ? `「${pendingDeleteNote.title || '未命名項目'}」將被刪除；之後可從「已排除項目」恢復。`
-            : `「${pendingDeleteNote.title || '未命名項目'}」將被刪除，此操作無法復原。`
+          ? `「${pendingDeleteNote.title || '未命名項目'}」將被刪除，此操作無法復原。`
           : ''}
         confirmLabel="刪除"
         cancelLabel="取消"

@@ -32,9 +32,6 @@ import LodgingsSection from '../components/trip-notes/LodgingsSection';
 import ReservationsSection from '../components/trip-notes/ReservationsSection';
 import PretripSection from '../components/trip-notes/PretripSection';
 import EmergencySection from '../components/trip-notes/EmergencySection';
-import NoteAiExclusionsDialog, {
-  type NoteAiDocType,
-} from '../components/trip-notes/NoteAiExclusionsDialog';
 import { typedApi, unwrap } from '../lib/api/typed';
 import AskBotPanel from '../components/bot/AskBotPanel';
 import { useRequireAuth } from '../hooks/useRequireAuth';
@@ -68,8 +65,6 @@ interface SectionMeta {
   countLabel: (n: number) => string;
 }
 
-const PRETRIP_AI_TYPES: NoteAiDocType[] = ['tips', 'lodging-tips'];
-const EMERGENCY_AI_TYPES: NoteAiDocType[] = ['emergency'];
 const SECTIONS: SectionMeta[] = [
   { key: 'flights', title: '航班', icon: 'plane', iconAccent: true, countLabel: (n) => `${n} 個航段` },
   { key: 'lodgings', title: '住宿', icon: 'home', countLabel: (n) => `${n} 間` },
@@ -197,23 +192,6 @@ const SCOPED_STYLES = `
 
 .tp-notes-section-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
 
-.tp-notes-ai-tools {
-  display: grid; gap: 8px; padding: 12px 16px 4px;
-}
-.tp-notes-exclusions-btn {
-  justify-self: start;
-  min-height: var(--spacing-tap-min);
-  padding: 6px 0;
-  border: 0; background: transparent;
-  color: var(--color-accent-text-on-tonal); /* 坐在 accent tint 底上（DESIGN.md：同色系 tint 用 -on-tonal）；淺色 accent-text 只有 3.9–4.5 */
-  font: inherit; font-size: var(--font-size-footnote); font-weight: 650;
-  cursor: pointer;
-}
-.tp-notes-exclusions-btn:hover { text-decoration: underline; }
-.tp-notes-exclusions-btn:focus-visible {
-  outline: 2px solid var(--color-focus-ring); outline-offset: 2px;
-}
-
 .tp-notes-section-chevron {
   pointer-events: none; /* 點擊穿透到標題按鈕：展開時 rotate 建立 stacking context，會疊在按鈕的 ::after 之上吃掉點擊 */
   width: 28px; height: 28px;
@@ -293,10 +271,10 @@ export default function TripNotesPage() {
     return () => mq.removeEventListener('change', handler);
   }, []);
 
-  const loadData = useCallback(async (showLoading = true) => {
+  const loadData = useCallback(async () => {
     if (!tripId) return;
     const request = ++notesRequestRef.current;
-    if (showLoading) setLoading(true);
+    setLoading(true);
     setError(null);
     try {
       const res = unwrap(await typedApi.get('/api/trips/{id}/notes', { path: { id: tripId } })) as unknown as NotesAggregator;
@@ -306,15 +284,13 @@ export default function TripNotesPage() {
       if (request !== notesRequestRef.current || currentTripIdRef.current !== tripId) return;
       setError(err instanceof Error ? err.message : '載入失敗');
     } finally {
-      if (showLoading && request === notesRequestRef.current && currentTripIdRef.current === tripId) setLoading(false);
+      if (request === notesRequestRef.current && currentTripIdRef.current === tripId) setLoading(false);
     }
   }, [tripId]);
 
   useEffect(() => {
     void loadData();
   }, [loadData]);
-
-  const [exclusionsDialog, setExclusionsDialog] = useState<'pretrip' | 'emergency' | null>(null);
 
   const counts = useMemo(() => {
     if (!data) return { flights: 0, lodgings: 0, reservations: 0, pretrip: 0, emergency: 0, total: 0 };
@@ -467,16 +443,6 @@ export default function TripNotesPage() {
                   className="tp-notes-section-body"
                   data-testid={`trip-notes-section-body-${sec.key}`}
                 >
-                  <div className="tp-notes-ai-tools">
-                    <button
-                      type="button"
-                      className="tp-notes-exclusions-btn"
-                      data-testid="trip-notes-exclusions-pretrip"
-                      onClick={() => setExclusionsDialog('pretrip')}
-                    >
-                      已排除項目
-                    </button>
-                  </div>
                   <PretripSection
                     tripId={tripId}
                     items={data.pretripNotes}
@@ -489,16 +455,6 @@ export default function TripNotesPage() {
                   className="tp-notes-section-body"
                   data-testid={`trip-notes-section-body-${sec.key}`}
                 >
-                  <div className="tp-notes-ai-tools">
-                    <button
-                      type="button"
-                      className="tp-notes-exclusions-btn"
-                      data-testid="trip-notes-exclusions-emergency"
-                      onClick={() => setExclusionsDialog('emergency')}
-                    >
-                      已排除項目
-                    </button>
-                  </div>
                   <EmergencySection
                     tripId={tripId}
                     items={data.emergencyContacts}
@@ -510,16 +466,6 @@ export default function TripNotesPage() {
           );
         })}
       </div>
-      {tripId && (
-        <NoteAiExclusionsDialog
-          open={exclusionsDialog !== null}
-          tripId={tripId}
-          docTypes={exclusionsDialog === 'pretrip' ? PRETRIP_AI_TYPES : EMERGENCY_AI_TYPES}
-          title={exclusionsDialog === 'pretrip' ? '已排除的行前須知' : '已排除的緊急聯絡'}
-          onClose={() => setExclusionsDialog(null)}
-          onRestored={() => void loadData(false)}
-        />
-      )}
     </>
   );
 

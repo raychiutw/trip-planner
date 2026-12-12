@@ -168,6 +168,20 @@ describe('TripNotesPage — shell', () => {
     expect(flights.textContent).toContain('建議先填');
   });
 
+  it('行前須知與緊急聯絡沒有「已排除項目」入口', async () => {
+    apiFetchMock.mockResolvedValue({
+      flights: [], lodgings: [], reservations: [], pretripNotes: [], emergencyContacts: [],
+    });
+    renderPage();
+    await waitFor(() => expect(screen.getByTestId('trip-notes-section-head-pretrip')).toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('trip-notes-section-head-pretrip'));
+    fireEvent.click(screen.getByTestId('trip-notes-section-head-emergency'));
+    expect(screen.getByTestId('trip-notes-section-body-pretrip')).toBeInTheDocument();
+    expect(screen.getByTestId('trip-notes-section-body-emergency')).toBeInTheDocument();
+    expect(screen.queryByText(/已排除/)).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('不再查 AI 狀態，也沒有 AI 生成按鈕', async () => {
     apiFetchMock.mockResolvedValue({
       flights: [], lodgings: [], reservations: [], pretripNotes: [], emergencyContacts: [],

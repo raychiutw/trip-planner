@@ -1,6 +1,6 @@
 # web 頁面完整清單與 mock 場景對照（HIG 取證用）
 
-**目前數字**（#1568 彙整，以 `SCENES` 與路由表為準）：85 個場景、336 張截圖（2026-11-08 扣除隨 Google 登入移除的 `/auth/callback`／`auth-callback`，#1643；2026-12-11 聊天退場，`chat` 換成 `bot`、移除兩個 AI 同意彈出層場景，#1791；2026-12-12 AI 閘門退場，刪除 `AiConsentSheet`、`AiDataConsentSheet` 兩個元件，#1793）；路由表 55 條：已取證 46、已排除 8、缺口 1；彈出層 20 個：已取證 17、缺口 3。逐項對照與覆蓋率見 review 報告文末「覆蓋率」。
+**目前數字**（#1568 彙整，以 `SCENES` 與路由表為準）：84 個場景、332 張截圖（2026-11-08 扣除隨 Google 登入移除的 `/auth/callback`／`auth-callback`，#1643；2026-12-11 聊天退場，`chat` 換成 `bot`、移除兩個 AI 同意彈出層場景，#1791；2026-12-12 AI 閘門退場，刪除 `AiConsentSheet`、`AiDataConsentSheet` 兩個元件，#1793；2026-12-12 已排除項目退場，刪除 `NoteAiExclusionsDialog` 與 `popup-note-ai-exclusions-dialog` 場景）；路由表 55 條：已取證 46、已排除 8、缺口 1；彈出層 19 個：已取證 16、缺口 3。逐項對照與覆蓋率見 review 報告文末「覆蓋率」。
 
 來源：flutter#531、trip-planner#1564。日期：2026-11-04，依 `src/entries/main.tsx` 的路由表產生。
 
@@ -83,7 +83,6 @@
 | ConfirmModal | 確認對話框 | 已取證 | `popup-confirm-modal`（只有「登出其他所有裝置」一個呼叫端） |
 | ConflictModal | 衝突對話框 | 已取證 | `popup-conflict-modal` |
 | InputModal | 輸入對話框 | 已取證 | `popup-input-modal`（探索頁「自訂地區」） |
-| NoteAiExclusionsDialog | 筆記 AI 排除 | 已取證 | `popup-note-ai-exclusions-dialog` |
 | CollabSheet | 共編設定 | 缺口 | 無：唯一掛載點是 `TripPage` 內的 `<InfoSheet open={activeSheet === 'collab'}>`，而 `activeSheet` 只會被 `TripPageHandle.openSheet()` 設定，全 `src/` 沒有任何呼叫端；`?sheet=collab` 會直接轉址到 `/trip/:id/collab` 頁。使用者走不到 |
 | InfoSheet | 資訊 | 缺口 | 無：同上，唯一掛載點與 CollabSheet 相同，沒有入口；造不出真實狀態 |
 | TravelPillDialog | 交通方式 | 已取證 | `popup-travel-pill-dialog` |

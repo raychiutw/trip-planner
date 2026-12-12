@@ -79,16 +79,6 @@ const openRegionInput = async (page) => {
   await page.getByTestId('explore-region-pill').click();
   await page.getByTestId('explore-region-option-custom').click();
 };
-// deletedAt 是 D1 的 datetime('now') 格式（空格分隔、無時區），formatDeletedAt 只認這個格式。
-const EXCLUSION = { id: 7, docType: 'emergency', semanticKey: 'police-110', label: '日本警察（110）', deletedAt: '2026-10-28 03:00:00' };
-const stubExclusions = (page) =>
-  page.route(new RegExp(`/api/trips/${TRIP}/notes/emergency/exclusions$`), (r) => r.fulfill(json({ items: [EXCLUSION] })));
-const openEmergencyExclusions = async (page) => {
-  // 桌機寬各區塊預設全展開、手機寬只展開第一區；已展開就不要再點（會收合）。
-  const head = page.getByTestId('trip-notes-section-head-emergency');
-  if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
-  await page.getByTestId('trip-notes-exclusions-emergency').click();
-};
 const stubSessionRevokeFails = (page) =>
   page.route(/\/api\/account\/sessions\/iphone$/, (r) =>
     r.request().method() === 'DELETE' ? r.fulfill(json(errBody('INTERNAL'), 500)) : r.fallback());
@@ -328,7 +318,6 @@ const SCENES = [
   { name: 'popup-confirm-modal', path: '/account/sessions', act: (page) => page.getByTestId('sessions-revoke-all').click(), scope: '[data-testid="confirm-modal"]', proof: 'confirm-modal-confirm' },
   { name: 'popup-conflict-modal', path: '/favorites/8001/add-to-trip', stub: stubFavoriteConflict, act: submitFavoriteToTrip, scope: '[data-testid="conflict-modal"]', proof: 'conflict-modal-summary', intended: '409 /api/poi-favorites' },
   { name: 'popup-input-modal', path: '/explore', act: openRegionInput, scope: '[data-testid="input-modal"]', proof: 'input-modal-field' },
-  { name: 'popup-note-ai-exclusions-dialog', path: `/trip/${TRIP}/notes`, stub: stubExclusions, act: openEmergencyExclusions, scope: '[role="dialog"][aria-labelledby="tp-note-ai-exclusions-title"]', proofText: '日本警察（110）' },
   { name: 'popup-travel-pill-dialog', path: `/trip/${TRIP}`, act: (page) => page.getByTestId('travel-pill').first().click(), scope: '[data-testid="travel-pill-dialog"]', proof: 'travel-dialog-close' },
   { name: 'popup-trip-sheet', path: `/trips?selected=${TRIP}&sheet=map`, viewports: ['desktop'], scope: '[data-testid="trip-sheet"]', proof: 'trip-sheet-tab-map' },
   { name: 'popup-error-banner', path: '/account/sessions', stub: stubSessionRevokeFails, act: (page) => page.getByTestId('sessions-revoke-iphone').click(), scope: '[data-testid="sessions-error"]', proofText: '登出此裝置失敗', noTargets: true, intended: '500 /api/account/sessions' },

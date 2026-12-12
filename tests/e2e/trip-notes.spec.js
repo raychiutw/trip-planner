@@ -94,6 +94,30 @@ test.describe('TripNotesPage E2E happy path', () => {
     expect(aiCalls).toEqual([]);
   });
 
+  test('Bot 維護的項目標「Bot 維護」，沒有已排除項目入口；刪除只提示已刪除、不查排除清單', async ({ page }) => {
+    const exclusionCalls = [];
+    page.on('request', (req) => { if (/\/exclusions/.test(req.url())) exclusionCalls.push(req.url()); });
+    await page.route(new RegExp(`/api/trips/${TRIP_ID}/notes/pretrip/2$`), (route) => {
+      if (route.request().method() !== 'DELETE') return route.fallback();
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) });
+    });
+    await page.goto(`/trip/${TRIP_ID}/notes`);
+    await expect(page.getByTestId('trip-notes-page')).toBeVisible({ timeout: 10000 });
+    await ensureSectionOpen(page, 'pretrip');
+    await ensureSectionOpen(page, 'emergency');
+    await expect(page.getByTestId('pretrip-row-2').getByText('Bot 維護', { exact: true })).toBeVisible();
+    await expect(page.getByTestId('emergency-row-2').getByText('Bot 維護', { exact: true })).toBeVisible();
+    await expect(page.getByTestId('pretrip-row-1').getByText('Bot 維護', { exact: true })).toHaveCount(0);
+    await expect(page.getByText(/AI 產生|已排除/)).toHaveCount(0);
+
+    await page.getByTestId('pretrip-delete-2').click();
+    await expect(page.getByTestId('confirm-modal')).toContainText('將被刪除，此操作無法復原。');
+    await page.getByTestId('confirm-modal-confirm').click();
+    await expect(page.getByTestId('pretrip-row-2')).toHaveCount(0);
+    await expect(page.locator('.tp-toast-region')).toContainText('已刪除');
+    expect(exclusionCalls).toEqual([]);
+  });
+
   test('empty trip → empty hero with 5 dot progress', async ({ page }) => {
     await page.route(new RegExp(`/api/trips/${TRIP_ID}/notes$`), (route) => {
       route.fulfill({
