@@ -1,9 +1,3 @@
-/**
- * BotPage — root tab「Bot」（#1791、ADR-0015）。Route: /bot
- *
- * Tripline 不自己跑 AI，AI 工作交給使用者的 Bot 透過公開 MCP 直接讀寫。
- * 最上方說明卡＋主要動作（登入：建立存取權杖、用 Claude 連接；未登入：登入），下方沿用接入說明（AccessTokensGuideSections）。
- */
 import type { MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useCurrentUser } from '../hooks/useCurrentUser';

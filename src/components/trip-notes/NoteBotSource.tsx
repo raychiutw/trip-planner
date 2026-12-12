@@ -1,14 +1,15 @@
 import { formatBotAttribution } from '../../lib/botAttribution';
 
-const STYLE = {
-  marginTop: 4,
-  fontSize: 'var(--font-size-caption)',
-  lineHeight: '18px',
-  color: 'var(--color-muted)',
-} as const;
+export interface NoteBotSourceFields {
+  botName?: string | null;
+  botWrittenAt?: string | null;
+}
 
-export default function NoteBotSource({ botName, botWrittenAt }: { botName?: string | null; botWrittenAt?: string | null }) {
+export const NOTE_BOT_SOURCE_STYLES = `
+.tp-note-bot-source { margin-top: 4px; font-size: var(--font-size-caption); line-height: 18px; color: var(--color-muted); }
+`;
+
+export default function NoteBotSource({ botName, botWrittenAt }: NoteBotSourceFields) {
   if (!botName?.trim()) return null;
-  const text = formatBotAttribution(botName, botWrittenAt);
-  return <div style={STYLE} data-testid="note-bot-source">{text}</div>;
+  return <div className="tp-note-bot-source" data-testid="note-bot-source">{formatBotAttribution(botName, botWrittenAt)}</div>;
 }

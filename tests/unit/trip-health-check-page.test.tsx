@@ -24,6 +24,11 @@ vi.mock('../../src/hooks/useCurrentUser', () => ({
     reload: () => {},
   }),
 }));
+const myTripsMock = vi.fn();
+vi.mock('../../src/hooks/useMyTrips', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/hooks/useMyTrips')>()),
+  useMyTrips: () => myTripsMock(),
+}));
 vi.mock('../../src/hooks/useNavigateBack', () => ({
   useNavigateBack: () => vi.fn(),
 }));
@@ -79,6 +84,7 @@ function renderPage() {
 
 beforeEach(() => {
   navigateMock.mockReset();
+  myTripsMock.mockReturnValue({ trips: [{ tripId: 'T1', name: 't', role: 'member' }], status: 'ready' });
   vi.useRealTimers();
 });
 
@@ -116,6 +122,16 @@ describe('TripHealthCheckPage', () => {
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('幫我健檢『2026 沖繩七日遊』'));
     expect(await screen.findByRole('button', { name: '已複製指令' })).toBeTruthy();
     expect(screen.getByRole('link', { name: '還沒接 Bot？' }).getAttribute('href')).toBe('/bot');
+  });
+
+  it('檢視成員看不到「請你的 Bot 處理」', async () => {
+    myTripsMock.mockReturnValue({ trips: [{ tripId: 'T1', name: 't', role: 'viewer' }], status: 'ready' });
+    mockSequence([makeResponse({ report: null })]);
+    renderPage();
+
+    await waitFor(() => expect(screen.getByTestId('ai-health-empty')).toBeTruthy());
+    expect(screen.queryByTestId('ai-health-ask-bot')).toBeNull();
+    expect(screen.queryByRole('button', { name: '請你的 Bot 處理' })).toBeNull();
   });
 
   it('Bot 寫入的報告顯示來源 Bot 與日期', async () => {

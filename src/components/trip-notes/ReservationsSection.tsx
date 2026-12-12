@@ -16,9 +16,9 @@ import ConfirmModal from '../shared/ConfirmModal';
 import NoteDateTimeField from './NoteDateTimeField';
 import { TripSelect } from '../TripSelect';
 import { typedApi, unwrap } from '../../lib/api/typed';
-import NoteBotSource from './NoteBotSource';
+import NoteBotSource, { NOTE_BOT_SOURCE_STYLES, type NoteBotSourceFields } from './NoteBotSource';
 
-export interface TripReservation {
+export interface TripReservation extends NoteBotSourceFields {
   id: number;
   sortOrder: number;
   kind: 'restaurant' | 'experience' | 'ticket' | 'transport' | 'other';
@@ -29,8 +29,6 @@ export interface TripReservation {
   phone: string;
   note: string;
   version: number;
-  botName?: string | null;
-  botWrittenAt?: string | null;
 }
 
 interface ReservationsSectionProps {
@@ -366,7 +364,7 @@ export default function ReservationsSection({ tripId, items, onChange }: Reserva
 
   return (
     <div className="tp-notes-reservations-section" data-testid="reservations-section">
-      <style>{SCOPED_STYLES}</style>
+      <style>{SCOPED_STYLES + NOTE_BOT_SOURCE_STYLES}</style>
       {error && (
         <div style={{ padding: '0 16px' }}>
           <AlertPanel

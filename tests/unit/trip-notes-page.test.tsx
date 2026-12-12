@@ -26,7 +26,12 @@ vi.mock('../../src/lib/apiClient', () => ({
   apiFetch: (path: string) => apiFetchMock(path),
 }));
 vi.mock('../../src/hooks/useRequireAuth', () => ({ useRequireAuth: () => ({ ready: true }) }));
-vi.mock('../../src/hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ email: 'u@test' }) }));
+vi.mock('../../src/hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ user: { id: 'u1', email: 'u@test' } }) }));
+const myTripsMock = vi.fn();
+vi.mock('../../src/hooks/useMyTrips', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/hooks/useMyTrips')>()),
+  useMyTrips: () => myTripsMock(),
+}));
 vi.mock('../../src/components/shell/AppShell', () => ({
   default: ({ main, bottomNav }: any) => <div data-testid="app-shell">{main}{bottomNav}</div>,
 }));
@@ -45,6 +50,7 @@ function renderPage(tripId = 'trip-1') {
 
 beforeEach(() => {
   apiFetchMock.mockReset();
+  myTripsMock.mockReturnValue({ trips: [{ tripId: 'trip-1', name: 't', role: 'member' }], status: 'ready' });
   cleanup();
   // Default desktop viewport — mq.matches=false (compact) to test mobile default first
   Object.defineProperty(window, 'matchMedia', {
@@ -115,6 +121,40 @@ describe('TripNotesPage — shell', () => {
     expect(screen.getByTestId('trip-notes-section-reservations')).toBeInTheDocument();
     expect(screen.getByTestId('trip-notes-section-pretrip')).toBeInTheDocument();
     expect(screen.getByTestId('trip-notes-section-emergency')).toBeInTheDocument();
+  });
+
+  it('五類筆記都可請 Bot 代寫，沒有「純手動」標示', async () => {
+    apiFetchMock.mockResolvedValue({
+      flights: [], lodgings: [], reservations: [], pretripNotes: [], emergencyContacts: [],
+    });
+    renderPage();
+    await waitFor(() => expect(screen.getByTestId('trip-notes-empty-hero')).toBeInTheDocument());
+    expect(screen.getByTestId('trip-notes-page').textContent).not.toContain('純手動');
+    expect(screen.getByTestId('trip-notes-empty-hero').textContent).toContain('都可請你的 Bot 代寫');
+    for (const key of ['flights', 'lodgings', 'reservations', 'pretrip', 'emergency']) {
+      expect(screen.getByTestId(`trip-notes-section-${key}`).textContent).toContain('可請 Bot 代寫');
+    }
+  });
+
+  it('有航班時 meta 只顯示航段數，不標「純手動」', async () => {
+    apiFetchMock.mockResolvedValue({
+      flights: [{ id: 1, sortOrder: 0, airline: 'CI', flightNo: 'CI 120' }],
+      lodgings: [], reservations: [], pretripNotes: [], emergencyContacts: [],
+    });
+    renderPage();
+    await waitFor(() => expect(screen.getByTestId('trip-notes-section-flights').textContent).toContain('1 個航段'));
+    expect(screen.getByTestId('trip-notes-section-flights').textContent).not.toContain('純手動');
+  });
+
+  it('檢視成員看不到「請你的 Bot 處理」', async () => {
+    myTripsMock.mockReturnValue({ trips: [{ tripId: 'trip-1', name: 't', role: 'viewer' }], status: 'ready' });
+    apiFetchMock.mockResolvedValue({
+      flights: [], lodgings: [], reservations: [], pretripNotes: [], emergencyContacts: [],
+    });
+    renderPage();
+    await waitFor(() => expect(screen.getByTestId('trip-notes-section-flights')).toBeInTheDocument());
+    expect(screen.queryByTestId('trip-notes-ask-bot')).toBeNull();
+    expect(screen.queryByRole('button', { name: '請你的 Bot 處理' })).toBeNull();
   });
 
   it('航班 section is-suggested border + 建議先填 warn meta when total=0', async () => {
@@ -322,7 +362,8 @@ describe('TripNotesPage — trip name fallback (F1 regression)', () => {
     renderPageWithTrip({ title: '2027圓夢之旅', name: '沖繩' });
     const ask = await screen.findByRole('button', { name: '請你的 Bot 處理' });
     fireEvent.click(ask);
-    expect(screen.getByTestId('ask-bot-command').textContent).toBe('幫我整理『2027圓夢之旅』的行前筆記');
+    expect(screen.getByTestId('ask-bot-command').textContent).toBe('幫我整理『2027圓夢之旅』的行程筆記');
+    expect(screen.getByTestId('trip-notes-ask-bot').textContent).toContain('航班、住宿、預訂、行前須知與緊急聯絡');
     expect(screen.getByRole('link', { name: '還沒接 Bot？' }).getAttribute('href')).toBe('/bot');
   });
 });

@@ -16,8 +16,6 @@
  *
  * CRUD UI per section (PR5-8) 還沒 — section body 顯示 row count + 「加項」placeholder。
  *
- * 內建 AI 退場（ADR-0015）：不再觸發筆記生成、不再查 AI 狀態；改由「請你的 Bot 處理」引導使用者的 Bot 寫入。
- *
  * v2.57.x：遷入 TripStackLayout（owner 2026-07-21「桌機三欄 shell panel 化」）——
  *   桌機：OperationShell bare panel 塞右欄，中欄行程詳情保留。
  *   手機：OperationShell 整頁（bottomNav prop 保留既有 GlobalBottomNav）。
@@ -42,6 +40,7 @@ import AskBotPanel from '../components/bot/AskBotPanel';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useNavigateBack } from '../hooks/useNavigateBack';
+import { canEditTrip, useMyTrips } from '../hooks/useMyTrips';
 import { routes } from '../lib/routes';
 import { TripContext } from '../contexts/TripContext';
 
@@ -66,18 +65,17 @@ interface SectionMeta {
   title: string;
   icon: string;
   iconAccent?: boolean;
-  botFillable: boolean;
   countLabel: (n: number) => string;
 }
 
 const PRETRIP_AI_TYPES: NoteAiDocType[] = ['tips', 'lodging-tips'];
 const EMERGENCY_AI_TYPES: NoteAiDocType[] = ['emergency'];
 const SECTIONS: SectionMeta[] = [
-  { key: 'flights', title: '航班', icon: 'plane', iconAccent: true, botFillable: false, countLabel: (n) => `${n} 個航段 · 純手動` },
-  { key: 'lodgings', title: '住宿', icon: 'home', botFillable: false, countLabel: (n) => `${n} 間` },
-  { key: 'reservations', title: '預訂', icon: 'check-square', botFillable: false, countLabel: (n) => `${n} 筆` },
-  { key: 'pretrip', title: '行前須知', icon: 'info', botFillable: true, countLabel: (n) => `${n} 項` },
-  { key: 'emergency', title: '緊急聯絡', icon: 'phone', botFillable: true, countLabel: (n) => `${n} 個聯絡人` },
+  { key: 'flights', title: '航班', icon: 'plane', iconAccent: true, countLabel: (n) => `${n} 個航段` },
+  { key: 'lodgings', title: '住宿', icon: 'home', countLabel: (n) => `${n} 間` },
+  { key: 'reservations', title: '預訂', icon: 'check-square', countLabel: (n) => `${n} 筆` },
+  { key: 'pretrip', title: '行前須知', icon: 'info', countLabel: (n) => `${n} 項` },
+  { key: 'emergency', title: '緊急聯絡', icon: 'phone', countLabel: (n) => `${n} 個聯絡人` },
 ];
 
 const SCOPED_STYLES = `
@@ -260,6 +258,8 @@ export default function TripNotesPage() {
   useRequireAuth();
   const user = useCurrentUser();
   const { tripId } = useParams<{ tripId: string }>();
+  const { trips: myTrips } = useMyTrips(user.user?.id);
+  const canAskBot = canEditTrip(myTrips?.find((t) => t.tripId === tripId), user.user?.id);
   const handleBack = useNavigateBack(tripId ? routes.tripsSelected(tripId) : routes.trips());
   // Trip name 從 TripLayout 提供的 TripContext 取；不在 layout 範圍內 (test) 時 fallback。
   // v2.34.x QA F1: 對齊 canonical 顯示名 pattern (title || name)。?? 接不到空字串，
@@ -368,8 +368,7 @@ export default function TripNotesPage() {
             <div className="tp-notes-empty-hero-eyebrow">{tripName ?? '此行程'}</div>
             <div className="tp-notes-empty-hero-title">建立行程筆記</div>
             <div className="tp-notes-empty-hero-sub">
-              航班、住宿、預訂、行前須知、緊急聯絡 — 跨工具的雜訊集中在這一頁。
-              行前須知 / 緊急聯絡可請你的 Bot 代寫。
+              航班、住宿、預訂、行前須知、緊急聯絡 — 跨工具的雜訊集中在這一頁，都可請你的 Bot 代寫。
             </div>
             <div className="tp-notes-empty-hero-progress" aria-label="完成 0 / 5">
               {[0, 1, 2, 3, 4].map((i) => (
@@ -379,10 +378,10 @@ export default function TripNotesPage() {
           </div>
         )}
 
-        {!loading && !error && data && (
+        {!loading && !error && data && canAskBot && (
           <AskBotPanel
-            command={tripName ? `幫我整理『${tripName}』的行前筆記` : '幫我整理這個行程的行前筆記'}
-            hint="把這句話貼給你的 Bot，它會讀取行程，把行前須知、緊急聯絡等筆記寫回這裡；你手動維護的項目不會被覆蓋。"
+            command={tripName ? `幫我整理『${tripName}』的行程筆記` : '幫我整理這個行程的筆記'}
+            hint="把這句話貼給你的 Bot，它會讀取行程，把航班、住宿、預訂、行前須知與緊急聯絡寫回這裡；你手動維護的項目不會被覆蓋。"
             testId="trip-notes-ask-bot"
           />
         )}
@@ -392,7 +391,7 @@ export default function TripNotesPage() {
           const isOpen = openSet.has(sec.key);
           const isSuggested = counts.total === 0 && sec.key === 'flights';
           const metaText = n === 0
-            ? (sec.botFillable ? '空 · 可請 Bot 代寫' : (isSuggested ? '建議先填 · 純手動' : '尚未填寫'))
+            ? (isSuggested ? '建議先填 · 可請 Bot 代寫' : '空 · 可請 Bot 代寫')
             : sec.countLabel(n);
           return (
             <div

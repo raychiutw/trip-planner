@@ -4,11 +4,6 @@
  * Route: `/trip/:tripId/health`
  * 入口: TripCardMenu「行程健檢」/ TripPage ⋯ menu「行程健檢」
  *
- * 內建 AI 退場（ADR-0015）：頁面只讀取並顯示最新一份健檢報告，不再觸發健檢、不再輪詢。
- * 報告由使用者的 Bot 透過公開 MCP 直接寫入；「請你的 Bot 處理」提供可複製的指令。
- * Bot 寫入的報告標示來源 Bot 與日期（sourceBotName／generatedAt）。
- * 讀取失敗時保留上次報告並提供重試。
- *
  * 結果儲存：D1 `trip_health_reports` (per-trip latest, PRIMARY KEY trip_id)。
  * 命名：tp-ai-health-* CSS class，避開 v2.23.0 既有 TripHealthBanner（POI lifecycle）。
  *
@@ -28,6 +23,7 @@ import { formatBotAttribution } from '../lib/botAttribution';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useNavigateBack } from '../hooks/useNavigateBack';
+import { canEditTrip, useMyTrips } from '../hooks/useMyTrips';
 import { routes } from '../lib/routes';
 
 type Severity = 'high' | 'medium' | 'low';
@@ -360,6 +356,8 @@ export default function TripHealthCheckPage() {
   const auth = useRequireAuth();
   const { user } = useCurrentUser();
   const { tripId } = useParams<{ tripId: string }>();
+  const { trips: myTrips } = useMyTrips(user?.id);
+  const canAskBot = canEditTrip(myTrips?.find((t) => t.tripId === tripId), user?.id);
   const navigate = useNavigate();
   const handleBack = useNavigateBack(tripId ? routes.tripsSelected(tripId) : routes.trips());
 
@@ -481,11 +479,13 @@ export default function TripHealthCheckPage() {
           )}
         </div>
 
-        <AskBotPanel
-          command={`幫我健檢『${tripTitle}』`}
-          hint="把這句話貼給你的 Bot，它會讀取行程、找出問題，並把報告寫回這裡。"
-          testId="ai-health-ask-bot"
-        />
+        {canAskBot && (
+          <AskBotPanel
+            command={`幫我健檢『${tripTitle}』`}
+            hint="把這句話貼給你的 Bot，它會讀取行程、找出問題，並把報告寫回這裡。"
+            testId="ai-health-ask-bot"
+          />
+        )}
 
         {initialLoading && (
           <div data-testid="ai-health-skeleton" aria-busy="true">

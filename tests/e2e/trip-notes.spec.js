@@ -89,7 +89,7 @@ test.describe('TripNotesPage E2E happy path', () => {
     await expect(page.getByTestId('pretrip-row-1').getByTestId('note-bot-source')).toHaveCount(0);
 
     await page.getByRole('button', { name: '請你的 Bot 處理' }).click();
-    await expect(page.getByTestId('ask-bot-command')).toContainText('的行前筆記');
+    await expect(page.getByTestId('ask-bot-command')).toContainText('的行程筆記');
     await expect(page.getByRole('link', { name: '還沒接 Bot？' })).toHaveAttribute('href', '/bot');
     expect(aiCalls).toEqual([]);
   });

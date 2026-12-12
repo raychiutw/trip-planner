@@ -17,12 +17,18 @@ vi.mock('../../src/lib/apiClient', () => ({
   apiFetch: (path: string, init?: RequestInit) => apiFetchMock(path, init),
 }));
 
+const showToastMock = vi.fn();
+vi.mock('../../src/components/shared/Toast', () => ({
+  showToast: (...args: unknown[]) => showToastMock(...args),
+}));
+
 function withRouter(node: React.ReactNode) {
   return <MemoryRouter>{node}</MemoryRouter>;
 }
 
 beforeEach(() => {
   apiFetchMock.mockReset();
+  showToastMock.mockReset();
   window.scrollTo = vi.fn();
   cleanup();
 });
@@ -190,7 +196,22 @@ describe('PretripSection', () => {
     expect(screen.getByTestId('pretrip-row-1').textContent).not.toContain('AI 產生');
   });
 
-  it('只有 AI 維護中的 row 顯「AI 產生」；人工編輯的 AI 來源 row 可交還 AI', async () => {
+  it('刪除 Bot 來源的項目：確認訊息與排除提示不提 AI', async () => {
+    apiFetchMock.mockResolvedValue({ ok: true, excluded: true });
+    render(<PretripSection
+      tripId="trip-1"
+      items={[mkPretrip({ aiGenerated: 1, origin: 'ai', managedBy: 'ai' })]}
+      onChange={vi.fn()}
+    />);
+    fireEvent.click(screen.getAllByTestId('pretrip-delete-1')[0]);
+    const dialog = screen.getByTestId('confirm-modal');
+    expect(dialog.textContent).toContain('之後可從「已排除項目」恢復');
+    expect(dialog.textContent).not.toContain('AI');
+    fireEvent.click(screen.getByTestId('confirm-modal-confirm'));
+    await waitFor(() => expect(showToastMock).toHaveBeenCalledWith('已刪除，可在「已排除項目」恢復', 'info', 4000));
+  });
+
+  it('只有 AI 維護中的 row 顯「AI 產生」；人工編輯的 Bot 來源 row 可交還 Bot 維護', async () => {
     const onChange = vi.fn();
     apiFetchMock.mockResolvedValue(mkPretrip({
       aiGenerated: 1,
@@ -206,12 +227,13 @@ describe('PretripSection', () => {
     const row = screen.getByTestId('pretrip-row-1');
     expect(row.textContent).not.toContain('AI 產生');
     fireEvent.click(row.querySelector('.tp-notes-pretrip-body')!);
-    fireEvent.click(screen.getByRole('button', { name: '交還 AI 維護' }));
+    fireEvent.click(screen.getByRole('button', { name: '交還 Bot 維護' }));
     await waitFor(() => expect(apiFetchMock).toHaveBeenCalledWith(
       '/trips/trip-1/notes/pretrip/1/maintenance',
       expect.objectContaining({ method: 'PATCH' }),
     ));
     expect(onChange).toHaveBeenCalled();
+    expect(showToastMock).toHaveBeenCalledWith('已交還 Bot 維護，Bot 之後可以更新此項目', 'success', 4000);
   });
 
   it('Add → POST /pretrip + onChange', async () => {
@@ -270,6 +292,21 @@ describe('EmergencySection', () => {
     fireEvent.click(screen.getByTestId('emergency-add-btn'));
     await waitFor(() => expect(apiFetchMock).toHaveBeenCalled());
     expect(apiFetchMock.mock.calls[0][0]).toBe('/trips/trip-1/notes/emergency');
+  });
+
+  it('刪除 Bot 來源的聯絡人：確認訊息與排除提示不提 AI', async () => {
+    apiFetchMock.mockResolvedValue({ ok: true, excluded: true });
+    render(<EmergencySection
+      tripId="trip-1"
+      items={[mkEmergency({ phone: '', aiGenerated: 1, origin: 'ai', managedBy: 'ai' })]}
+      onChange={vi.fn()}
+    />);
+    fireEvent.click(screen.getAllByTestId('emergency-delete-1')[0]);
+    const dialog = screen.getByTestId('confirm-modal');
+    expect(dialog.textContent).toContain('之後可從「已排除項目」恢復');
+    expect(dialog.textContent).not.toContain('AI');
+    fireEvent.click(screen.getByTestId('confirm-modal-confirm'));
+    await waitFor(() => expect(showToastMock).toHaveBeenCalledWith('已刪除，可在「已排除項目」恢復', 'info', 4000));
   });
 
   it('Trash → ConfirmModal「刪除聯絡人？」', () => {

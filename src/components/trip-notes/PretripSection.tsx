@@ -15,9 +15,9 @@ import AlertPanel from '../shared/AlertPanel';
 import ConfirmModal from '../shared/ConfirmModal';
 import { typedApi, unwrap } from '../../lib/api/typed';
 import { showToast } from '../shared/Toast';
-import NoteBotSource from './NoteBotSource';
+import NoteBotSource, { NOTE_BOT_SOURCE_STYLES, type NoteBotSourceFields } from './NoteBotSource';
 
-export interface TripPretripNote {
+export interface TripPretripNote extends NoteBotSourceFields {
   id: number;
   sortOrder: number;
   section: string;
@@ -29,8 +29,6 @@ export interface TripPretripNote {
   managedBy: 'human' | 'ai';
   semanticKey: string | null;
   version: number;
-  botName?: string | null;
-  botWrittenAt?: string | null;
 }
 
 interface PretripSectionProps {
@@ -201,7 +199,7 @@ function SortablePretripRow({
           <div className="tp-notes-pretrip-edit-actions">
             {note.origin === 'ai' && note.managedBy === 'human' && (
               <button type="button" className="tp-btn tp-btn-ghost" onClick={onReturnToAi}>
-                交還 AI 維護
+                交還 Bot 維護
               </button>
             )}
             <button type="button" className="tp-btn tp-btn-ghost" onClick={onClose} data-testid={`pretrip-close-${note.id}`}>
@@ -287,7 +285,7 @@ export default function PretripSection({
       ) as TripPretripNote;
       onChange(items.map((item) => (item.id === noteId ? updated : item)));
       setEditingId(noteId);
-      showToast('已改為人工維護，重新生成不會覆蓋此項目', 'info', 4000);
+      showToast('已改為人工維護，Bot 不會覆蓋此項目', 'info', 4000);
     } catch (err) {
       setError(err instanceof Error ? err.message : '切換人工維護失敗');
     } finally {
@@ -311,7 +309,7 @@ export default function PretripSection({
       ) as TripPretripNote;
       onChange(items.map((n) => (n.id === noteId ? updated : n)));
       if (note.managedBy === 'ai' && updated.managedBy === 'human') {
-        showToast('已改為人工維護，重新生成不會覆蓋此項目', 'info', 4000);
+        showToast('已改為人工維護，Bot 不會覆蓋此項目', 'info', 4000);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : '儲存失敗');
@@ -326,7 +324,7 @@ export default function PretripSection({
       setPendingDeleteId(null);
       if (editingId === noteId) setEditingId(null);
       if (result.excluded) {
-        showToast('已從 AI 生成排除，可在「已排除項目」恢復', 'info', 4000);
+        showToast('已刪除，可在「已排除項目」恢復', 'info', 4000);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : '刪除失敗');
@@ -345,9 +343,9 @@ export default function PretripSection({
         }),
       ) as TripPretripNote;
       onChange(items.map((item) => (item.id === noteId ? updated : item)));
-      showToast('已交還 AI 維護，下次重新生成可更新此項目', 'success', 4000);
+      showToast('已交還 Bot 維護，Bot 之後可以更新此項目', 'success', 4000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : '交還 AI 維護失敗');
+      setError(err instanceof Error ? err.message : '交還 Bot 維護失敗');
     }
   }, [tripId, items, onChange]);
 
@@ -374,7 +372,7 @@ export default function PretripSection({
 
   return (
     <div className="tp-notes-pretrip-section" data-testid="pretrip-section">
-      <style>{SCOPED_STYLES}</style>
+      <style>{SCOPED_STYLES + NOTE_BOT_SOURCE_STYLES}</style>
       {error && (
         <div style={{ padding: '0 16px' }}>
           <AlertPanel variant="error" title="行前須知操作失敗" message={`${error}。你的編輯內容還在，請點重試。`} actionLabel="重試" onAction={() => setError(null)} />
@@ -412,7 +410,7 @@ export default function PretripSection({
         title="刪除項目？"
         message={pendingDeleteNote
           ? pendingDeleteNote.origin === 'ai'
-            ? `「${pendingDeleteNote.title || '未命名項目'}」將被刪除並排除後續 AI 生成；之後可從「已排除項目」恢復。`
+            ? `「${pendingDeleteNote.title || '未命名項目'}」將被刪除；之後可從「已排除項目」恢復。`
             : `「${pendingDeleteNote.title || '未命名項目'}」將被刪除，此操作無法復原。`
           : ''}
         confirmLabel="刪除"

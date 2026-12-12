@@ -16,11 +16,11 @@ import ConfirmModal from '../shared/ConfirmModal';
 import { TripSelect } from '../TripSelect';
 import { typedApi, unwrap } from '../../lib/api/typed';
 import { showToast } from '../shared/Toast';
-import NoteBotSource from './NoteBotSource';
+import NoteBotSource, { NOTE_BOT_SOURCE_STYLES, type NoteBotSourceFields } from './NoteBotSource';
 
 export type EmergencyKind = 'personal' | 'embassy' | 'police' | 'medical' | 'insurance' | 'hotel' | 'other';
 
-export interface TripEmergencyContact {
+export interface TripEmergencyContact extends NoteBotSourceFields {
   id: number;
   sortOrder: number;
   name: string;
@@ -33,8 +33,6 @@ export interface TripEmergencyContact {
   managedBy: 'human' | 'ai';
   semanticKey: string | null;
   version: number;
-  botName?: string | null;
-  botWrittenAt?: string | null;
 }
 
 interface EmergencySectionProps {
@@ -280,7 +278,7 @@ function SortableEmergencyRow({
         <div className="tp-notes-emergency-edit-actions">
           {contact.origin === 'ai' && contact.managedBy === 'human' && (
             <button type="button" className="tp-btn tp-btn-ghost" onClick={onReturnToAi}>
-              交還 AI 維護
+              交還 Bot 維護
             </button>
           )}
           <button type="button" className="tp-btn tp-btn-ghost" onClick={onClose} data-testid={`emergency-close-${contact.id}`}>
@@ -382,7 +380,7 @@ export default function EmergencySection({
       ) as TripEmergencyContact;
       onChange(items.map((item) => (item.id === contactId ? updated : item)));
       setEditingId(contactId);
-      showToast('已改為人工維護，重新生成不會覆蓋此項目', 'info', 4000);
+      showToast('已改為人工維護，Bot 不會覆蓋此項目', 'info', 4000);
     } catch (err) {
       setError(err instanceof Error ? err.message : '切換人工維護失敗');
     } finally {
@@ -406,7 +404,7 @@ export default function EmergencySection({
       ) as TripEmergencyContact;
       onChange(items.map((c) => (c.id === contactId ? updated : c)));
       if (contact.managedBy === 'ai' && updated.managedBy === 'human') {
-        showToast('已改為人工維護，重新生成不會覆蓋此項目', 'info', 4000);
+        showToast('已改為人工維護，Bot 不會覆蓋此項目', 'info', 4000);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : '儲存失敗');
@@ -421,7 +419,7 @@ export default function EmergencySection({
       setPendingDeleteId(null);
       if (editingId === contactId) setEditingId(null);
       if (result.excluded) {
-        showToast('已從 AI 生成排除，可在「已排除項目」恢復', 'info', 4000);
+        showToast('已刪除，可在「已排除項目」恢復', 'info', 4000);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : '刪除失敗');
@@ -440,9 +438,9 @@ export default function EmergencySection({
         }),
       ) as TripEmergencyContact;
       onChange(items.map((item) => (item.id === contactId ? updated : item)));
-      showToast('已交還 AI 維護，下次重新生成可更新此項目', 'success', 4000);
+      showToast('已交還 Bot 維護，Bot 之後可以更新此項目', 'success', 4000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : '交還 AI 維護失敗');
+      setError(err instanceof Error ? err.message : '交還 Bot 維護失敗');
     }
   }, [tripId, items, onChange]);
 
@@ -469,7 +467,7 @@ export default function EmergencySection({
 
   return (
     <div className="tp-notes-emergency-section" data-testid="emergency-section">
-      <style>{SCOPED_STYLES}</style>
+      <style>{SCOPED_STYLES + NOTE_BOT_SOURCE_STYLES}</style>
       {error && (
         <div style={{ padding: '0 16px' }}>
           <AlertPanel variant="error" title="緊急聯絡操作失敗" message={`${error}。你的編輯內容還在，請點重試。`} actionLabel="重試" onAction={() => setError(null)} />
@@ -507,7 +505,7 @@ export default function EmergencySection({
         title="刪除聯絡人？"
         message={pendingDeleteContact
           ? pendingDeleteContact.origin === 'ai'
-            ? `「${pendingDeleteContact.name || '未命名聯絡人'}」將被刪除並排除後續 AI 生成；之後可從「已排除項目」恢復。`
+            ? `「${pendingDeleteContact.name || '未命名聯絡人'}」將被刪除；之後可從「已排除項目」恢復。`
             : `「${pendingDeleteContact.name || '未命名聯絡人'}」將被刪除，此操作無法復原。`
           : ''}
         confirmLabel="刪除"
