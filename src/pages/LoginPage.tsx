@@ -570,8 +570,8 @@ export default function LoginPage() {
                 </svg>
               </div>
               <div className="tp-feat-body">
-                <div className="tp-feat-title">AI 對話記住你</div>
-                <div className="tp-feat-desc">告訴 Tripline 你喜歡什麼，下次規劃自動套你的偏好。</div>
+                <div className="tp-feat-title">接上你的 Bot</div>
+                <div className="tp-feat-desc">讓 MuseBot、Claude 這類 Bot 以你的身分查看與編輯行程。</div>
               </div>
             </div>
           </div>

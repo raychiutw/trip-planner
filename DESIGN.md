@@ -270,17 +270,6 @@ POI 類型 → tone，由 `deriveTypeMeta` 決定，驅動卡片同色系淡底 
 - 視覺（mockup V3「整卡同色」）：cover 用 `--t → --t-deep` 漸層、卡身 `--t-subtle` 淡底、border/hover/選取框/選取點都跟 `--t`、avatar `--t-bg` 底。**字一律 `--color-foreground`/`--color-muted`**（不用 `--t-deep` 當字 —— light mode sage/粉 `-deep` 對 `-subtle` 對比 <4.5:1；色由 cover + 卡底承載）。canonical mockup：`design-sessions/2026-06-07-trips-list-by-destination.html`。
 - 取代了舊的 `--color-cover-*` 國家別 cover 漸層 token（jp/kr/tw/other，v2.54.8 移除）。
 
-**AI聊天 — 比照 App 的角色呈現（`ChatPage`；v2.54.9 三色頭像版已淘汰）**：**不用頭像**。每則訊息上方一行名稱標籤，氣泡依「誰在說話」分色，與 App（`chat_screen.dart` `_MessageBubble`）一致：
-- **自己**：右側；標籤＝帳號名（`--color-accent-text`）；氣泡＝accent 淡染（`--color-accent-bg` 底 + `--color-foreground` 字；App 的 `primaryContainer`）。
-- **AI**：左側；標籤＝「Tripline AI」（`--color-muted`）；氣泡＝`--color-chat-ai-bubble`（淺色 `--color-background`、深色 `--color-tertiary`）+ 1px `--color-border`（App 的 `surfaceContainerHigh`）。淺色不用 `--color-tertiary`：它與自己的 `--color-accent-bg` 只差 ≈5/765，肉眼等於同色。
-- **協作者**：左側；標籤＝對方名字（`--color-collaborator-text`）；氣泡＝靛藍淡染（`color-mix(--color-collaborator var(--collab-bubble-mix), --color-chat-ai-bubble)`，淺 10%／深 18%，App 的 `systemIndigo`）。標籤字不直接用 systemIndigo（深色對聊天底只有 2.75:1），淺 `#4F4DC9`（5.93:1）、深 `#9A98FF`（5.51:1）。
-- 這是**聊天專用**的角色色，不重啟已退場的 sage／pink 三色系統（V3 三色退場，v2.55.88）；靛藍 token 在 `css/tokens.css` 的 plain `:root`／`body.dark`。時間行只剩時間（名稱已搬到氣泡上方）。
-- 為什麼改：V3 三色退場把 `--color-accent-2-bg` 與 `--color-accent-3-bg` 收斂成同值，原本靠它們區分 AI 與旅伴的頭像變成同色；owner 2026-11-07 指示「不用頭像，比照 App」。`tests/unit/chat-role-colors-distinct.test.ts` 把 token 展開成實際色值，三種氣泡底色與三種標籤色都必須兩兩不同，且自己與 AI 的氣泡色差要夠大（RGB 差總和 ≥ 24，擋住「值不同但看起來一樣」）。
-- **聊天底部材質**：訊息區延伸到螢幕底，輸入 dock（`.tp-chat-dock` ＝ 擁有者授權提示條 ＋ composer〔`.tp-glass`〕）與手機 tab 膠囊浮在訊息上面；訊息區底部留白 = dock 高度（含提示條；ResizeObserver 量測，`--chat-composer-h`）+ `--nav-overlay-h` + safe-area。dock 長高（textarea 多行、提示條出現）時，若使用者本來就在底部，捲動位置會重新釘回底部，最新一則不會被蓋住；「跳到最新」按鈕以 dock 為定位容器，在提示條之上。玻璃要有東西可折射——曾經因為用 padding 把訊息擋在輸入列上方，底下只剩純色，blur 數值都對卻看起來是實心。`tests/e2e/chat-composer-glass.spec.js` 驗訊息區真的延伸到 composer 底下、留白隨輸入長高並涵蓋提示條、長高後仍貼底、手機上 composer 在膠囊之上、提示條貼在 composer 上方。
-- **聊天送出鍵（#1699，比照 App）**：輸入框 Return 換行，⌘Return（Windows／Linux 為 Ctrl+Return）送出；IME 組字中的 Return 不送出；送出鈕行為不變。取代舊的「Enter 送出、Shift+Enter 換行」。`tests/e2e/chat-composer-keys.spec.js` 驗證。
-
-**AI 聊天捲動（#1209，owner 核准 A）**：離底部 >80px 時，在 composer 上方 12px、聊天欄置中顯示 44×44px 中性描邊向下箭頭；≤80px 隱藏。按箭頭使用原生平滑捲動，減少動態效果時立即捲動。回到底部的邊界只刷新最新五筆一次；刷新 spinner／失敗重試佔用箭頭位置。距頂 ≤80px 載入較早訊息時，頂部中央以不改變訊息高度的 sticky 狀態顯示載入／失敗重試。獨立與嵌入聊天共用規則。五態原型：[Cloudflare preview](https://59a64497.trip-planner-dby.pages.dev/prototype-1209-chat-scroll.html)。
-
 **帳號 — 依設定分區三色（v2.54.10，`AccountPage`）**：設定 hub 每個分區一色，由 `group.tone` 驅動 row icon chip（mockup V1「輕觸」，只 icon chip 上色）：
 - **應用程式=accent 柔褐**（外觀/通知，你的偏好）、**共編 & 整合=sage**（連結 app/開發者）、**帳號=pink**（裝置/登出）。語意延伸（user 拍板，sage↔pink 與初版 mockup 對調）。**登出=destructive 紅**（`.is-danger` 覆寫、不混三色）。
 - icon chip = `.tp-account-rows[data-tone]` 帶 `--t-bg` 底 + `--color-foreground` glyph（~11–12:1）；tone 規則用 `:not(.is-danger)` 排除登出，讓紅 icon 不被蓋。canonical mockup：`design-sessions/2026-06-08-account-tricolor-by-group.html`。
@@ -356,7 +345,7 @@ POI 類型 → tone，由 `deriveTypeMeta` 決定，驅動卡片同色系淡底 
 - **子頁 toolbar 返回（rev2 §10.5）:** collab / explore 等從某頁進入的子頁，`TitleBar` 用 `backLabelVisible` → macOS toolbar 式「`‹` <backLabel>」可見文字返回（chevron + `--color-accent-text` 文字，`.tp-titlebar-back--labeled`；實作用同值的 `--color-accent-deep`）；行程詳情維持 icon-only 44×44 back（`backLabelVisible` 預設 false）。
 - **表單頁桌機版面（§10.4，帳號頁於 2026-11-13 改版；原 2026-07-19「hero 收窄置中、設定兩欄」作廢）:** account 桌機採**版面 A**——單欄；個人卡橫式（頭像、姓名信箱、三項統計）與各設定分區（含「帳號」群組）垂直堆疊、**同一個容器寬度**；容器 `max-width: 1040px`（Content Width，不新增 token）並填滿，視窗 ≥1440 不再攤開、<1440 隨視窗縮，手機仍直式單欄。統計區三態：載入中＝骨架（`aria-busy`、視覺隱藏「統計載入中」）、失敗＝統計區內的警示列＋「重試」、成功＝數字；統計與「我的行程」清單請求有 15 秒逾時（逾時轉失敗態）。new-trip 桌機加寬（線性表單不 full-bleed）。
   - **帳號 sheet 形態（#1711，owner 2026-11-14 簽核 #1705 變體 A）:** 桌機（視窗 ≥720）帳號開成**置中實心卡片** 560×720（視窗矮時縮到 100vh-48、超出在卡內捲動；圓角 20、backdrop 壓暗、✕ 在右上），比照 App regular form sheet；<720 維持全螢幕。focus trap／Esc／backdrop 關閉沿用 `useSheetBehavior`；帳號入口仍在 sidebar 左下。**卡片內個人卡一律直式** —— 上述版面 A 的橫式規則只在「不在 sheet 內」（直接開 `/account` 全頁）時套用（`.tp-account-shell.is-sheet` 排除），因為卡片寬與視窗寬無關。
-- **Compact shell:** sticky page titlebar + right-side hamburger menu + bottom nav。**底部 tab 常駐，捲動不隱藏**（owner 2026-07-20 / 07-21 兩次要求；捲動隱藏的 scroll-direction 邏輯已於 2026-07-21 整個移除，見 `AppShell.tsx:232`）。**唯一例外：手機軟鍵盤彈出時收起 root tab**（Apple HIG，v2.57.41）——`useKeyboardInset`（app root 全站掛一次）偵測 visualViewport inset > 120px（過濾 Safari URL bar 顯隱）→ documentElement 掛 `data-kb-open` → CSS 把浮動膠囊往下滑出畫面；鍵盤收起沿 transition 滑回。**底部互動元件讓位**：聊天 composer / 地圖 POI 卡用 `--nav-overlay-h`（80px = 膠囊 footprint 72 + 8px 呼吸間距）+ safe-area 讓位，與膠囊間距一致 8px（v2.57.41 從 88px 收緊）。**凡是手機整頁、底部有可互動內容的頁面都要讓出這段高度**（#1445：共編設定的「角色」選項、行程列表最後一張卡、收藏頁最後一張卡原本被蓋住）；膠囊本身 `max-width: 100vw − 16px` 且四個分頁可縮，手機 200% 縮放（195px）不再切掉聊天與收藏。
+- **Compact shell:** sticky page titlebar + right-side hamburger menu + bottom nav。**底部 tab 常駐，捲動不隱藏**（owner 2026-07-20 / 07-21 兩次要求；捲動隱藏的 scroll-direction 邏輯已於 2026-07-21 整個移除，見 `AppShell.tsx:232`）。**唯一例外：手機軟鍵盤彈出時收起 root tab**（Apple HIG，v2.57.41）——`useKeyboardInset`（app root 全站掛一次）偵測 visualViewport inset > 120px（過濾 Safari URL bar 顯隱）→ documentElement 掛 `data-kb-open` → CSS 把浮動膠囊往下滑出畫面；鍵盤收起沿 transition 滑回。**底部互動元件讓位**：地圖 POI 卡用 `--nav-overlay-h`（80px = 膠囊 footprint 72 + 8px 呼吸間距）+ safe-area 讓位，與膠囊間距一致 8px（v2.57.41 從 88px 收緊）。**凡是手機整頁、底部有可互動內容的頁面都要讓出這段高度**（#1445：共編設定的「角色」選項、行程列表最後一張卡、收藏頁最後一張卡原本被蓋住）；膠囊本身 `max-width: 100vw − 16px` 且四個分頁可縮，手機 200% 縮放（195px）不再切掉頭尾分頁。
 - **Compact header trailing（v2.57.42）:** 主功能頁與行程明細 header 右側順序＝**主要動作（＋）· ⋯ · 帳號圓圈**（HIG trailing；`TitleBar` 的 `account` slot 排在 `actions` 之後即最右；桌機由 CSS 隱藏帳號圓圈，走 sidebar 左下帳號 chip）。
 - **Header rule:** 所有主功能頁 titlebar 一律 sticky；桌機與 compact 都是單行標題，不放 eyebrow、meta、helper text。
 - **Map exception:** 地圖頁可 full bleed，仍保留統一 sidebar / titlebar / bottom nav 行為。
@@ -368,7 +357,7 @@ POI 類型 → tone，由 `deriveTypeMeta` 決定，驅動卡片同色系淡底 
 ### Content Width
 - **Standard pages:** content wrapper `max-width: 1040px; margin-inline: auto; padding-inline: 24px` on desktop。
 - **Compact pages:** full width + `16px` horizontal padding，並保留 bottom nav safe-area padding。
-- **Avoid page-local widths:** chat / itinerary / explore / account 不再各自使用 `720/920/960px` 外層寬度；局部卡片或表單可在內部自行限制。
+- **Avoid page-local widths:** itinerary / explore / account 不再各自使用 `720/920/960px` 外層寬度；局部卡片或表單可在內部自行限制。
 - **Map pages:** 地圖 canvas 和 map tool surface 例外，可占滿 shell available width。
 
 ### Responsive Model
@@ -442,9 +431,9 @@ POI 類型 → tone，由 `deriveTypeMeta` 決定，驅動卡片同色系淡底 
 - Title ellipsis (`white-space: nowrap; overflow: hidden; text-overflow: ellipsis`)
 
 **結構**
-- 主功能 root (`/chat` `/trips` `/map` `/favorites` `/account`):
+- 主功能 root (`/trips` `/map` `/favorites` `/bot` `/account`):
   - 左側: 無 back button
-  - 中間: page identity (「聊天」/「行程」/「地圖」/「收藏」/「帳號」)
+  - 中間: page identity (「行程」/「地圖」/「收藏」/「Bot」/「帳號」)
   - 右側: optional action (e.g.「+ 新增行程」/「探索」)。`/favorites` 頁右上 = `.tp-titlebar-action` ghost variant 「探索」（icon: search）→ navigate `/explore`。
 - 第二層 (settings 子頁 / 從某頁進入的獨立子頁如 collab / explore):
   - 左側: 36×36 chevron-left back button + `aria-label`（或 §10.5 的 labeled 返回）
@@ -468,7 +457,7 @@ POI 類型 → tone，由 `deriveTypeMeta` 決定，驅動卡片同色系淡底 
 - `.tp-titlebar-back` — 左側返回 button, 44×44 ghost icon
 - `.tp-titlebar-action` — 右側 action (icon + 文字 / mobile icon-only)，可加 `.is-primary` 變實心 accent CTA
 - `.tp-titlebar-icon-btn` — OverflowMenu kebab trigger, 44×44 icon-only ghost
-- **`TripTitleSwitcher`（標題即切換器，owner 2026-07-21）** — Chat/Map/Trips 三頁共用；標題文字本身是 button、後掛 SVG chevron（`.tp-titlebar-trip-title` + `.tp-titlebar-trip-title-chevron`），取代舊的 `.tp-titlebar-trip-picker`（右側獨立 `⇄ ▾` icon pill，已移除）。點標題展開 `.tp-titlebar-trip-dropdown`（`role="menu"`）。**W6 HIG a11y**：每列 `role="menuitemradio"` + `aria-checked`，目前行程列加 checkmark SVG（`.tp-titlebar-trip-row-check`，accent 色）讓 VoiceOver 讀得出「已選取」；行程 >8 筆時 dropdown 頂顯 scoped 搜尋框（`.tp-titlebar-trip-search`，本地 filter title/name/countries/id，非頁面內容搜尋、不與 W7 page-level 搜尋守衛衝突）。單一行程 → 純文字不給可點假象。
+- **`TripTitleSwitcher`（標題即切換器，owner 2026-07-21）** — Map/Trips 兩頁共用；標題文字本身是 button、後掛 SVG chevron（`.tp-titlebar-trip-title` + `.tp-titlebar-trip-title-chevron`），取代舊的 `.tp-titlebar-trip-picker`（右側獨立 `⇄ ▾` icon pill，已移除）。點標題展開 `.tp-titlebar-trip-dropdown`（`role="menu"`）。**W6 HIG a11y**：每列 `role="menuitemradio"` + `aria-checked`，目前行程列加 checkmark SVG（`.tp-titlebar-trip-row-check`，accent 色）讓 VoiceOver 讀得出「已選取」；行程 >8 筆時 dropdown 頂顯 scoped 搜尋框（`.tp-titlebar-trip-search`，本地 filter title/name/countries/id，非頁面內容搜尋、不與 W7 page-level 搜尋守衛衝突）。單一行程 → 純文字不給可點假象。
 - 漢堡選單 (TripsListPage embedded EmbeddedActionMenu) 直接複用 `.tp-titlebar-action`，不再有獨立 `.tp-embedded-menu-trigger` class
 
 **Sub-content 規則 (TitleBar 下方)**
@@ -484,12 +473,12 @@ POI 類型 → tone，由 `deriveTypeMeta` 決定，驅動卡片同色系淡底 
 ### Desktop Sidebar（`DesktopSidebar`）
 - 只在 desktop mode 顯示。
 - **整欄隱藏（#1708，原型 #1704 變體 A，owner 2026-11-14）：** 品牌列右側有切換鈕（`sidebar.left` 圖示，`aria-expanded`／`aria-controls`，快捷鍵 ⌥⇧S）；收合＝整欄隱藏、不留圖示窄欄，中欄推到最左，切換鈕改浮在中欄左上。預設展開；視窗 <1200px 自動收合，窄視窗手動展開是**推開內容**（不做浮層）。寬視窗的手動選擇存 `localStorage`（`tp-sidebar-collapsed`）；窄視窗的展開只是暫時狀態，跨過 1200px 即重設，因此自動行為不覆寫手動偏好。減少動態效果時欄寬不做動畫。狀態在 `src/lib/sidebarCollapse.ts`。
-- **rev2 owner 2026-07-19（§10.1）：macOS sidebar** — 由上而下＝品牌 → **4-tab 主導覽**（聊天/行程/地圖/收藏）→ 分隔線 → **「我的行程」清單**（`useMyTrips` 注入 `/api/trips?all=1`）→ 帳號 chip 左下 → `/account`。桌機底部膠囊隱藏後，primary nav 回到 sidebar 頂部。主導覽 active 用 accent-bg tint 底＋`--color-selected-fg`（icon 換實心、未選 icon muted，#1707）；清單項連 `/trips?selected=<id>`，active trip（URL 推導）為次，見下 Active state。
+- **rev2 owner 2026-07-19（§10.1）：macOS sidebar** — 由上而下＝品牌 → **主導覽**（行程/地圖/收藏）→ 分隔線 → **「我的行程」清單**（`useMyTrips` 注入 `/api/trips?all=1`）→ Bot（帳號列上方）→ 帳號 chip 左下 → `/account`。桌機底部膠囊隱藏後，primary nav 回到 sidebar 頂部。主導覽 active 用 accent-bg tint 底＋`--color-selected-fg`（icon 換實心、未選 icon muted，#1707）；清單項連 `/trips?selected=<id>`，active trip（URL 推導）為次，見下 Active state。
 - 清單狀態：`trips===undefined` → skeleton（不先渲染空態）；`[]` → 「尚無行程」；有資料 → 逐行 `.tp-trip-item`。
 - Auth loading 不預設成匿名狀態：userinfo 尚未 resolve 時，底部帳號區只保留 neutral loading chip；不得先顯示「登入」「未登入」或 account chip 後再切換。
-- Primary nav 順序（聊天 / 行程 / 地圖 / 收藏）+ active route patterns 由 `navItems.ts`（`PRIMARY_NAV_ITEMS` + `isItemActive`）單一來源掌管，`GlobalBottomNav`（手機膠囊）共用同一份；nav testid＝`sidebar-nav-<key>`（vs 膠囊 `global-bottom-nav-<key>`）。
+- Primary nav 順序（行程 / 地圖 / 收藏 / Bot）+ active route patterns 由 `navItems.ts`（`PRIMARY_NAV_ITEMS` + `isItemActive`）單一來源掌管，`GlobalBottomNav`（手機膠囊）共用同一份；nav testid＝`sidebar-nav-<key>`（vs 膠囊 `global-bottom-nav-<key>`）。
 - **材質＝實底（#1689，owner 2026-11-13 簽核 B，取代先前 vibrancy 半透明毛玻璃）**：`background: var(--color-secondary)` + 右側 `1px solid var(--color-border)` 分隔線；不用半透明、不掛 `tp-glass`；寬度維持 216px、不做 icon rail。文字/hover/border 走主 app token → 自動 light/dark adapt。主導覽**不再**包 `--tabbar-*` 浮動框線卡片（該材質回歸只給手機底部膠囊）。
-- Active state（#1707，ADR-0013）：**主導覽**＝`--color-accent-bg` 底 + `--color-selected-fg` 文字與實心 icon，未選 icon／文字 `--color-muted`；**我的行程目前項目為次**＝無底、`--color-foreground`、字重 700、左側 3px `--color-accent` 短條（聊天頁「聊天」為主、行程為脈絡；`/trips?selected=` 同理）。
+- Active state（#1707，ADR-0013）：**主導覽**＝`--color-accent-bg` 底 + `--color-selected-fg` 文字與實心 icon，未選 icon／文字 `--color-muted`；**我的行程目前項目為次**＝無底、`--color-foreground`、字重 700、左側 3px `--color-accent` 短條（地圖頁「地圖」為主、行程為脈絡；`/trips?selected=` 同理）。
 - 「我的行程」分區標題是 disclosure button（`aria-expanded`，預設展開，摺疊狀態不持久化）；帳號列同時顯示姓名與信箱。
 - 「我的行程」清單（#1709，#1704 變體 A）：頂端常駐過濾欄（placeholder「搜尋行程名稱」，即時篩選）；單行列分兩組——「進行中／即將出發」（結束日 ≥ 今天或無日期，不折疊）與「過去」（可折疊、預設折疊、標題顯示筆數；過濾命中過去行程時自動展開）；已歸檔不列入。`.tp-trip-item` 帶 `flex-shrink:0` 避免列被壓扁。
 - `/trip/:id/map` 與 `/trip/:id/stop/:eid/map` active item = 地圖；其他 `/trip/:id/*` active item = 行程。
@@ -504,11 +493,11 @@ POI 類型 → tone，由 `deriveTypeMeta` 決定，驅動卡片同色系淡底 
 
 | Route family | Active bottom nav |
 |--------------|-------------------|
-| `/chat`、聊天明細 | 聊天 |
 | `/trips`、行程列表、行程明細、新增行程 | 行程 |
 | `/map`、行程地圖、全域地圖 | 地圖 |
 | `/favorites`、`/favorites/:id/add-to-trip` | 收藏 |
 | `/explore`、探索結果、POI 詳細 | 收藏（active 同步「收藏」，via `additionalActivePatterns: [/^\/explore/]`）|
+| `/bot`（`/chat`、`/manage` 轉到這裡） | Bot |
 | `/account`、connected apps、developer apps | **（無）** —— 帳號不在 tab slot，這組路由不會有任何 tab 亮起 |
 
 ### Day Nav (Trip Detail + Map page 共用視覺)
@@ -598,22 +587,6 @@ owner 2026-07-18「6 條全接」+ 2026-07-21「桌機三欄 shell panel 化」�
 - 起訖時間 `TripTimePicker` 開 `clearable`：popover 底部「清除時間」把值設回空 → `start_time`/`end_time` 寫 `null`。空值合法（未定時段的停留點），validation 只在非空時檢查格式與先後。
 - **說明** = entry-level 自由文字（`trip_entries.description`，AI 規劃時生成，例「放好行李休息一下，準備晚餐出門」）。autosave PATCH `/entries/:eid { description }`；純空白 → `null` 清除。與 per-POI 備註（`trip_entry_pois.note`）分屬不同層級、並存不重疊。
 
-### AI Authorize Card（`tp-ai-card`，v2.55.66）
-- NewTripPage 建立行程表單內的就地 AI 授權卡（Phase 2 V1）：讓 owner 授權 Tripline AI（`tripline-tp-request`）以自己身分排行程。先前只有 Ray 有 Consent → 其他 owner fail-closed 用不了 AI，此卡讓每位 owner 就地授權。
-- **卡片**：`--color-accent-subtle` 底 + `--radius-xl`，無框線。左 38px 柔褐 badge（`--color-accent-fill` 底、白 sparkle SVG、`--radius-lg`）+ 標題（15px/700 `--color-foreground`）+ 說明（13px `--color-muted`）。
-- **未授權**：全寬「授權 AI」鈕（`--color-accent-fill` 實心、`--color-accent-foreground` 字、`--radius-lg`、min-height 44px）。
-- **已授權**：綠色確認列（`--color-accent-2-subtle` 底 + `--color-accent-2-deep` 字 —— sage tone =「已生效／無需再動作」）+ checkmark SVG +「已授權 · 可隨時在『已連結應用』撤銷」。撤銷走帳號設定既有 revoke，不在卡上放撤銷鈕。
-- **機制**：Approach B 直接 session 授權（`POST /api/account/ai-authorization` upsert Consent），非 OAuth redirect dance；機器 client 不開 web redirect_uri、不簽 auth code。讀狀態失敗 fail-open 當未授權（顯授權鈕、不卡建立流程）。
-- Mockup：`docs/design-sessions/2026-07-11-tp-request-consent-trigger.html`（sign-off 2026-07-11，選 V1 就地卡片；V2 送出對話框 / V3 建立後獨立頁未採用）。
-
-### AI Consent Sheet（`tp-consent-sheet`，v2.55.77）
-- ChatPage 送出時的就地授權 sheet：**補 NewTripPage 授權卡沒涵蓋的入口** —— 一個「行程已存在、直接用 AI 聊天問」的 owner，在「帳號 → 已連結應用」只找得到撤銷、沒有授權入口（該頁空狀態只提示 Sign in with Tripline）。送出訊息 = 建 `trip_request`；owner 若未授權，後端 `mint-restricted` 簽不出 owner token，該請求永遠 mint 失敗、卡住整條佇列（peek `sort=asc` 每輪撈同一筆）。此 sheet 在送出當下就地問要不要授權。
-- **觸發**：送出時 `GET /api/account/ai-authorization` 為未授權 → 攔下、不建請求、跳 sheet（`aiAuthorized===false` 才攔，**含 GET 讀取失敗 fail-closed 成 false**——與 AiAuthorizeCard 一致、可從 sheet 授權復原；`null`＝授權狀態載入中的數毫秒窗才放行，後端 mint 為最終關卡）。
-- **形態**：底部跳出 sheet（sign-off variant B；A inline 卡 / C fullpage 步驟未採用）。`--color-background` 底、`22px 22px 0 0` 圓角、grip handle。內含**沿用 `tp-ai-card` 視覺**的授權卡（柔褐 badge + 標題 + 說明）+ 送出訊息引用預覽（`--color-background` 底 + `--color-border` 框）。
-- **動作**：全寬「授權並送出」（`--color-accent-fill` 實心 + `--color-accent-foreground` 白字）→ `POST /api/account/ai-authorization` upsert Consent → 續送原訊息；「取消」（ghost）→ 不建請求、保留輸入。Escape／點背景＝取消；授權進行中 disable 主鈕（顯「授權中⋯」）並鎖背景點擊防誤取消。
-- **後端防禦（非 UI）**：`mint-restricted` 遇 `no_consent` 把該 request park 成 `failed` + 寫授權指引 reply（peek 只撈 open/processing → 跳過），確保單一未授權請求不會永久卡死佇列。沿用既有 `failed` status（0049 CHECK 值域）→ 免 migration。並把 `POST /api/requests` 的 30 秒去重加 `status IN ('open','processing')` 濾網 —— 否則 owner 授權後重送同一訊息會在 30 秒內撞回剛 park 的 `failed` 請求、看似又失敗（adversarial F1）。
-- Mockup：`docs/design-sessions/2026-07-15-chat-consent-gate.html`（sign-off 2026-07-15 variant B）。
-
 ### Stop Card（rev2 route-list · Apple Music track row，v2.55.99）
 
 > **⚠ rev2 owner 2026-07-17（mockup Section 02，`docs/artifacts/2026-07-17-v3-desktop-prototype.html`）：停留卡改 Apple Music track row —— 動作從「展開明細一排 icon 工具列」收進單顆 ⋯ context menu（Apple 列表語彙：不在列上排 icon）。**
@@ -640,32 +613,25 @@ owner 2026-07-18「6 條全接」+ 2026-07-21「桌機三欄 shell panel 化」�
 - **端點失效**：換掉某停靠點的 master POI（真正 swap，非 no-op drift-repair）→ 相鄰段 `no_travel` 一併清 `NULL` → recompute 重算（「同一地點」前提隨端點改變而失效）。取捨：若只是重選「同機場另一航廈」這種仍同地點的 POI，會被重算成短程開車，需再標一次免交通。
 - Mockup：`docs/design-sessions/2026-07-10-same-place-no-travel.html`（sign-off 2026-07-10，V1+V3 雙入口）；marker 膠囊化 `docs/design-sessions/2026-07-10-sameplace-pill-consistency.html`（sign-off 2026-07-10，選 V1 中性描邊膠囊）。
 
-### AI Health Check Page (`tp-ai-health-*`)
+### Trip Health Check Page (`tp-ai-health-*`)
 
-行程 AI 健檢全頁。Route `/trip/:tripId/health`。入口：TripsListPage 卡片 ⋯ menu「AI 健檢」+ TripPage ⋯ menu「AI 健檢」。
+行程健檢全頁。Route `/trip/:tripId/health`。入口：TripsListPage 卡片 ⋯ menu「行程健檢」+ TripPage ⋯ menu「行程健檢」。頁面只讀取並顯示最新一份報告；報告由使用者的 Bot 透過公開 MCP 寫入（ADR-0015），頁面不觸發健檢、不輪詢。
 
-**命名注意**：避開 v2.23.0 既有 `<TripHealthBanner>` 與 `.tp-trip-health-banner-*`（POI lifecycle health：closed / missing）。AI 健檢 component 用 `tp-ai-health-*` 前綴與專屬 testid `ai-health-*`，**禁** 重用 `tp-trip-health-*` 或 `<TripHealthBanner>` 容器。
-
-**4 個 state**（依 `trip_health_reports.status`）+ overlay re-generating：
+**命名注意**：避開 v2.23.0 既有 `<TripHealthBanner>` 與 `.tp-trip-health-banner-*`（POI lifecycle health：closed / missing）。健檢頁 component 用 `tp-ai-health-*` 前綴與專屬 testid `ai-health-*`，**禁** 重用 `tp-trip-health-*` 或 `<TripHealthBanner>` 容器。
 
 | State | UI |
 |-------|----|
-| empty (`report === null`) | `tp-ai-health-empty` block + sparkle bubble + 「開始健檢」CTA |
-| pending (無舊 findings) | `tp-ai-health-loading` pulse animation + 「健檢進行中…」 / button 「健檢進行中…」disabled |
-| completed (有 findings) | severity-grouped findings（高/中/低）+ 「重新生成」button |
-| completed (`findings.length===0`) | success bubble + 「看起來沒有問題」 |
-| failed | `tp-ai-health-failed` destructive panel + errorMessage + 「重新生成」button |
-| re-generating (pending + 舊 findings) | 舊 results `opacity: 0.55` dim + 「準備中…」pulse banner + button 「再重新生成」disabled |
+| loading | skeleton（`ai-health-skeleton`） |
+| empty (`report === null`) | `tp-ai-health-empty` block + sparkle bubble +「尚未健檢過此行程」，引導請 Bot 處理 |
+| 有 findings | severity-grouped findings（高/中/低），hero meta 標示「由 〈Bot〉 產生於 〈日期〉」與建議數 |
+| completed 且 `findings.length===0` | success bubble +「看起來沒有問題」 |
+| 讀取失敗 | `ai-health-read-error` 提示 +「重試讀取健檢報告」；有上次報告時保留顯示 |
+
+**請你的 Bot 處理**：hero 下方 `AskBotPanel`，展開後顯示可複製的指令（「幫我健檢『行程名』」）與「還沒接 Bot？」連結到 `/bot`。檢視成員（viewer）不能寫入，不顯示。
 
 **Severity 顏色**：用既有 `--color-priority-{high,medium,low}-{bg,dot}` token（不用 柔褐 — accent 仍保留給 chrome / CTA / sight-food icon）。每張 finding card 左側 6px bar + bg = priority 半透明色 + foreground = priority dot。Count chip 同色系。
 
 **Finding action**：若 `action_target.day` 存在 → 「前往 Day N」accent-filled button，click → navigate `/trip/:id?day=N`。
-
-**Polling**：pending state 每 3000ms `GET /api/trips/:id/health-check` 直到 status 變 completed/failed。`pollRef` 持 timeout id 避免 effect 重渲漏清。`prefers-reduced-motion` → pulse animation 停。
-
-**重新生成 action**（v2.33.110+，v2.57.x 遷入 `OperationShell` 後改位置）：依 state 改 label：開始健檢 / 重新生成 / 再重新生成 / 健檢進行中⋯ / 送出中⋯。原本放 TitleBar `actions` slot；本頁遷入桌機三欄操作堆疊（見上「桌機三欄操作堆疊」）後，外殼改用 `OperationShell` 的共用 `StackPanelHeader`（無 action slot）—— action 移到 body hero 列右側（`.tp-ai-health-hero-top`，class 名沿用 `.tp-titlebar-action` ghost icon button token）。回上一頁改由 `OperationShell` 的共用 `‹`/`✕` 提供，不再是頁面自帶 TitleBar back。`entryCount===0` 時此 action 不顯（empty/idle 走 body 中央主 CTA）。
-
-**Mockup**：`/tmp/TripAIHealth-variants.html` Variant C (sign-off 2026-05-16) — sticky bar 版本，v2.33.110 拔掉 sticky bar 改 title bar action。
 
 **Finding card 結構（v2.31.1 Phase 2 extended）**
 
@@ -684,7 +650,7 @@ owner 2026-07-18「6 條全接」+ 2026-07-21「桌機三欄 shell panel 化」�
 
 ### Trip Notes Page (`tp-notes-*`)
 
-行程筆記全頁（v2.34.x；v2.57.75 補 AI ownership）。Route `/trip/:tripId/notes`。5 section accordion（航班 / 住宿 / 預訂 / 行前須知 / 緊急聯絡）+ 3 個獨立 AI generation job（lodging-tips / general-tips / emergency）寫進 行前須知 + 緊急聯絡兩個 section。
+行程筆記全頁（v2.34.x）。Route `/trip/:tripId/notes`。5 section accordion（航班 / 住宿 / 預訂 / 行前須知 / 緊急聯絡）；五類都可由使用者的 Bot 透過公開 MCP 寫入（ADR-0015）。
 
 **入口**：
 - TripCardMenu「行程筆記」menu item (PR14)
@@ -696,29 +662,24 @@ owner 2026-07-18「6 條全接」+ 2026-07-21「桌機三欄 shell panel 化」�
 - `matchMedia('(min-width: 768px)')` listener 動態切換
 - `<button>` head + `aria-expanded` + `aria-controls` 給 screen reader
 
-**頁面與 AI job state**：
+**頁面 state**：
 
 | State | UI |
 |-------|----|
 | loading | 3 row shimmer skeleton (`prefers-reduced-motion` 停 animation) |
 | error | `<AlertPanel variant="error">` + actionLabel「重試」(對齊 L549) |
-| empty (counts=0) | hero「建立行程筆記」+ 5 dot progress + 航班 is-suggested accent border + 「建議先填」warn meta |
+| empty (counts=0) | hero「建立行程筆記」+ 5 dot progress + 航班 is-suggested accent border + 「建議先填 · 可請 Bot 代寫」warn meta；其他空 section meta「空 · 可請 Bot 代寫」 |
 | hasData | 5 section accordion + meta count |
-| ai-pending / ai-processing | 每個 doc type 獨立 accent-subtle status，顯示等待分鐘與「通常 3–7 分鐘完成」 |
-| ai-completed | persistent status 顯示新增、替換、保留人工、排除、略過摘要 |
-| ai-failed / ai-timedOut | destructive status；明示原有內容未變更並允許重新生成 |
 
-**AI button**：
-- 只在展開的 行前須知 + 緊急聯絡 section header；行前須知分「一般」與「住宿」兩個 action，住宿 action 在尚無住宿資料時 disabled
-- 只停用相同 doc type 的 active job，三種類型可平行；active 時文字改「生成中…」
-- backend 同 trip + doc type 保證單一 active job，10 分鐘 timeout；重新生成建立下一個 generation
+**請你的 Bot 處理**：
+- section 列表上方 `AskBotPanel`，可複製的指令（「幫我整理『行程名』的行程筆記」）涵蓋五類筆記；檢視成員（viewer）不能寫入，不顯示
 
-**AI ownership / exclusions**：
-- AI 項目顯示「AI 維護」chip；第一次進入編輯即轉人工維護，正在執行的 callback 不得覆蓋
-- AI 來源但已人工維護的項目在編輯 actions 顯示「交還 AI 維護」
-- 刪除 AI 來源項目時說明會排除該主題；行前須知與緊急聯絡各顯示「已排除 N 項」入口
-- 排除清單使用可存取對話框（focus trap、Escape、關閉後 focus return、44px controls），可逐項恢復；恢復只允許下次重新生成再次出現，不立即加回
-- 人工項目與人工編輯過的 AI 項目永不被重新生成覆蓋；同主題也不重複新增
+**Bot 來源與維護權**：
+- Bot 寫入的項目在內容下方標示「由 〈Bot〉 產生於 〈日期〉」（`NoteBotSource`）
+- Bot 維護中的行前須知、緊急聯絡另顯示「AI 產生」chip
+- 第一次進入編輯 Bot 來源項目即轉人工維護，之後 Bot 不能修改或刪除
+- Bot 來源但已人工維護的行前須知、緊急聯絡在編輯 actions 顯示「交還 Bot 維護」
+- 刪除 Bot 來源的行前須知、緊急聯絡時記入「已排除 N 項」；排除清單使用可存取對話框（focus trap、Escape、關閉後 focus return、44px controls），可逐項恢復
 
 **Visual specs**：
 - Section card: 12px gap + 1px hairline border + secondary bg + `tp-notes-section.is-open` border 改 `line-strong`
@@ -1225,7 +1186,7 @@ email → user_id 完整切換。
 
 | State | UI | Pattern |
 |-------|----|---------|
-| **loading** | tp-skel skeleton 3 rows | 同 ChatPage / TripsListPage skeleton |
+| **loading** | tp-skel skeleton 3 rows | 同 TripsListPage skeleton |
 | **empty (no trip)** | `tp-empty-cta` block + 「建立第一個行程」 link | dashed border + accent CTA |
 | **conflict (同 day 同時段)** | reuse ConflictModal pattern | 標 v2.20.1 polish |
 | **error (網路/5xx)** | tp-error block (PersistentAlert pattern) | 不用 toast — error 必持久可行動 |
@@ -1308,9 +1269,9 @@ email → user_id 完整切換。
 ## Design Principles（開發時參考）
 1. **DESIGN.md + design-sessions 是單一來源** — `tokens.css` 是實作；若文件和程式衝突，先更新文件再實作。
 2. **柔褐三色 tone 分區** — 玩/看/買（景點·購物·活動）+ active/CTA 用柔褐；住/移動（住宿·交通·停車）用 sage；吃（用餐·咖啡）+ 備選/收藏用粉。同類型同色、不交叉，避免七彩稀釋重點；中性類型維持 ink。展開明細與卡片同色。
-3. **Chrome 一致優先** — 聊天、行程、地圖、收藏、帳號的 sidebar / bottom nav / titlebar 行為要一致；desktop 帳號以 sidebar 左下 account chip 呈現，compact 帳號以 **header 右上圓圈**（`AccountCircle` → Account sheet）呈現；地圖只例外在內容 full bleed。
+3. **Chrome 一致優先** — 行程、地圖、收藏、Bot、帳號的 sidebar / bottom nav / titlebar 行為要一致；desktop 帳號以 sidebar 左下 account chip 呈現，compact 帳號以 **header 右上圓圈**（`AccountCircle` → Account sheet）呈現；地圖只例外在內容 full bleed。
 
-   > ⚠️ **2026-07-26 更正**：原寫「compact 帳號以 **bottom-nav tab** 呈現」。W1（v2.57.20 / PR #1122）已把帳號**移出 tab slot**，底部導覽是 4-tab（聊天／行程／地圖／收藏），`navItems.ts` 的 `PRIMARY_NAV_ITEMS` 只有 4 筆、型別上就沒有 account。
+   > ⚠️ **2026-07-26 更正**：原寫「compact 帳號以 **bottom-nav tab** 呈現」。W1（v2.57.20 / PR #1122）已把帳號**移出 tab slot**，底部導覽是 4-tab（行程／地圖／收藏／Bot），`navItems.ts` 的 `PRIMARY_NAV_ITEMS` 只有 4 筆、型別上就沒有 account。
 4. **內容寬度一致** — 一般頁面統一 `1040px` content max width；局部表單可在內部限寬，但外層節奏一致。
 5. **行程明細單一來源** — Desktop / compact 共用同一份內容樹與狀態來源，只讓 layout responsive。
 6. **Bottom nav 是主功能定位** — 子頁 active item 依所屬主功能，不把 bottom nav 當 breadcrumb。
