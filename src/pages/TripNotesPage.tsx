@@ -27,6 +27,7 @@ import OperationShell from '../components/shell/OperationShell';
 import GlobalBottomNav from '../components/shell/GlobalBottomNav';
 import Icon from '../components/shared/Icon';
 import AlertPanel from '../components/shared/AlertPanel';
+import ToastContainer from '../components/shared/Toast';
 import FlightsSection from '../components/trip-notes/FlightsSection';
 import LodgingsSection from '../components/trip-notes/LodgingsSection';
 import ReservationsSection from '../components/trip-notes/ReservationsSection';
@@ -470,14 +471,17 @@ export default function TripNotesPage() {
   );
 
   return (
-    <OperationShell
-      shellClassName="tp-notes-shell"
-      testId="trip-notes-page"
-      title={tripName ? `行程筆記 — ${tripName}` : '行程筆記'}
-      back={handleBack}
-      bottomNav={<GlobalBottomNav authed={user !== null} />}
-    >
-      {bodyContent}
-    </OperationShell>
+    <>
+      <ToastContainer />
+      <OperationShell
+        shellClassName="tp-notes-shell"
+        testId="trip-notes-page"
+        title={tripName ? `行程筆記 — ${tripName}` : '行程筆記'}
+        back={handleBack}
+        bottomNav={<GlobalBottomNav authed={user !== null} />}
+      >
+        {bodyContent}
+      </OperationShell>
+    </>
   );
 }
