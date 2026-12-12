@@ -28,6 +28,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 - 測試：新增 `tests/setup-auth-passthrough.ts`（全域把 `src/lib/auth` 換成穿透版，讓只驗畫面的測試維持 `fetch('/api/...')`；測認證本身的檔案以 `vi.unmock` 用真實作）。e2e 與 HIG 的主站建置另建 `dist-e2e`，以 `E2E_AUTH_PASSTHROUGH=1`（vite.config.ts 的 `authPassthrough` 外掛）換成穿透版；真 auth 的流程由 `playwright.newapi.config.js` 對本機假 api 驗證。
 - `web-api-contract.test.ts` 的 `KNOWN_GAPS` 清空（`POST /api/oauth/login` 的舊入口分支已刪）。`env-production.test.ts` 改為斷言旗標不再出現在 `.env.production` 與 `src/`。
 
+## [2.59.1] - 2026-12-12
+
+### Fixed
+- **帳號選單（及所有走 `useSheetBehavior` 的模態 sheet）按 Tab 焦點不再跑出去（#1796）**：焦點陷阱原本只在「焦點在最後／第一個可聚焦元素」時攔 Tab，中間交給瀏覽器原生順序。macOS 的 Safari／WebKit 預設 Tab 只停表單欄位、不停按鈕與連結，所以邊界永遠碰不到，焦點從 sheet 直接跳到背景頁的輸入框或瀏覽器介面。現在原生 Tab 若把焦點帶出 panel，會收回 panel 內（Tab 收到第一個、Shift+Tab 收到最後一個）；巢狀對話框（portal 在外層 panel 之外）裡的 Tab 不受影響。
+
+### For contributors
+- `a11y-axe.spec.js`「帳號 sheet 的焦點真的關在裡面」補驗 Shift+Tab，並以 `expect.poll` 等焦點落定。CI 跑 Linux WebKit（Tab 會停所有可聚焦元素，邊界攔截就夠），所以這條在 CI 一直綠、只在 macOS 本機紅；「原生 Tab 跑出 panel 要收回」改由 `tests/unit/dialog-focus-trap.test.tsx` 在 CI 守。
+
 ## [2.59.0] - 2026-12-12
 
 ### Changed
