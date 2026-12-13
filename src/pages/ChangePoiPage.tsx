@@ -1007,7 +1007,7 @@ export default function ChangePoiPage() {
             {searchState.status === 'loading' && <div className="tp-change-poi-empty" role="status">搜尋中⋯</div>}
             {searchState.status === 'error' && (
               <div className="tp-change-poi-empty" role="alert" aria-label="搜尋失敗">
-                {searchState.message ?? '搜尋失敗，請重試'} <button type="button" onClick={retrySearch} aria-label="重新搜尋">重新搜尋</button>
+                {searchState.error?.message ?? '搜尋失敗，請重試'} <button type="button" onClick={retrySearch} aria-label="重新搜尋">重新搜尋</button>
               </div>
             )}
             {searchState.status === 'idle' && query.trim().length === 0 && (

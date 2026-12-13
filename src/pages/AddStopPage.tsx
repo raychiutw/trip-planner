@@ -1055,7 +1055,7 @@ export default function AddStopPage() {
                   {searchState.status === 'loading' && <div className="tp-add-stop-empty" role="status">搜尋中⋯</div>}
                   {searchState.status === 'error' && (
                     <div className="tp-add-stop-empty" role="alert" aria-label="搜尋失敗">
-                      {searchState.message ?? '搜尋失敗，請重試'} <button type="button" onClick={retrySearch} aria-label="重新搜尋">重新搜尋</button>
+                      {searchState.error?.message ?? '搜尋失敗，請重試'} <button type="button" onClick={retrySearch} aria-label="重新搜尋">重新搜尋</button>
                     </div>
                   )}
                   {/* v2.31.55 fix：landing empty state 之前 gate 在
