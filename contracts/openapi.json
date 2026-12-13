@@ -3557,6 +3557,61 @@
           "error"
         ]
       },
+      "MapsUnavailableError": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/MapsQuotaExhaustedError"
+          },
+          {
+            "$ref": "#/components/schemas/ApiError"
+          }
+        ]
+      },
+      "MapsQuotaExhaustedError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "MAPS_QUOTA_EXHAUSTED"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "upstream_rate_limit",
+                  "monthly_limit"
+                ],
+                "description": "upstream_rate_limit：Google 回額度錯誤，稍後即可再試；monthly_limit：本月額度用完"
+              },
+              "resumeAt": {
+                "type": "string",
+                "description": "恢復時間（ISO 8601，UTC）"
+              },
+              "resumeDate": {
+                "type": "string",
+                "description": "恢復日期（台灣日期，YYYY-MM-DD）"
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "reason",
+              "resumeAt",
+              "resumeDate"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
       "Pois_AutocompleteBody": {
         "type": "object",
         "properties": {
@@ -4361,6 +4416,20 @@
           "polyline",
           "duration",
           "distance"
+        ]
+      },
+      "Maps_LoadResponse": {
+        "type": "object",
+        "properties": {
+          "allowed": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          }
+        },
+        "required": [
+          "allowed"
         ]
       },
       "Pois_PublicConfigResponse": {
@@ -14691,6 +14760,43 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/maps/load": {
+      "post": {
+        "summary": "網頁地圖載入登記（公開）",
+        "responses": {
+          "200": {
+            "description": "已計入本月網頁地圖載入次數，可以載入 Google 地圖；Cache-Control no-store",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maps_LoadResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "per-IP 登記過於頻繁（RATE_LIMITED）；帶 Retry-After",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Google Maps 已被手動停用（MAPS_LOCKED），或本月網頁地圖載入額度已用完（MAPS_QUOTA_EXHAUSTED，reason=monthly_limit）；不要載入地圖",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapsUnavailableError"
                 }
               }
             }

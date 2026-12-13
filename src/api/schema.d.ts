@@ -6946,6 +6946,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/maps/load": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 網頁地圖載入登記（公開） */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 已計入本月網頁地圖載入次數，可以載入 Google 地圖；Cache-Control no-store */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Maps_LoadResponse"];
+                    };
+                };
+                /** @description per-IP 登記過於頻繁（RATE_LIMITED）；帶 Retry-After */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Google Maps 已被手動停用（MAPS_LOCKED），或本月網頁地圖載入額度已用完（MAPS_QUOTA_EXHAUSTED，reason=monthly_limit）；不要載入地圖 */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MapsUnavailableError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/public-config": {
         parameters: {
             query?: never;
@@ -10378,6 +10432,23 @@ export interface components {
                 detail: string;
             };
         };
+        MapsUnavailableError: components["schemas"]["MapsQuotaExhaustedError"] | components["schemas"]["ApiError"];
+        MapsQuotaExhaustedError: {
+            error: {
+                /** @enum {string} */
+                code: "MAPS_QUOTA_EXHAUSTED";
+                message: string;
+                /**
+                 * @description upstream_rate_limit：Google 回額度錯誤，稍後即可再試；monthly_limit：本月額度用完
+                 * @enum {string}
+                 */
+                reason: "upstream_rate_limit" | "monthly_limit";
+                /** @description 恢復時間（ISO 8601，UTC） */
+                resumeAt: string;
+                /** @description 恢復日期（台灣日期，YYYY-MM-DD） */
+                resumeDate: string;
+            };
+        };
         Pois_AutocompleteBody: {
             /**
              * @description 搜尋字串（trim 後 2–200 字元）
@@ -10588,6 +10659,10 @@ export interface components {
             duration: number;
             /** @description 公尺 */
             distance: number;
+        };
+        Maps_LoadResponse: {
+            /** @enum {boolean} */
+            allowed: true;
         };
         Pois_PublicConfigResponse: {
             providers: {
