@@ -9,10 +9,11 @@ import path from 'path';
 const configPath = path.resolve(__dirname, '../../lighthouserc.json');
 
 describe('lighthouserc.json', () => {
-  let config: { ci: { collect: { url: string[]; numberOfRuns: number }; assert: { assertions: Record<string, unknown> }; upload: { target: string } } };
+  let raw: string;
+  let config: { ci: { collect: { url?: string[]; numberOfRuns: number }; assert: { assertions: Record<string, unknown> }; upload: { target: string } } };
 
   beforeAll(() => {
-    const raw = fs.readFileSync(configPath, 'utf-8');
+    raw = fs.readFileSync(configPath, 'utf-8');
     config = JSON.parse(raw);
   });
 
@@ -27,14 +28,9 @@ describe('lighthouserc.json', () => {
     expect(config.ci.collect.numberOfRuns).toBeGreaterThanOrEqual(3);
   });
 
-  it('包含 5 個目標 URL（root / trip / stop detail / explore / login — task 6.3 後新 IA public routes）', () => {
-    expect(config.ci.collect.url).toHaveLength(5);
-    const urls = config.ci.collect.url.join('\n');
-    expect(urls).toMatch(/\/$/m); // root
-    expect(urls).toContain('/trip/');
-    expect(urls).toContain('/stop/');
-    expect(urls).toContain('/explore');
-    expect(urls).toContain('/login');
+  it('不寫死目標網址，也不指向正式站（網址由 workflow 依 staging 預覽部署產生）', () => {
+    expect(config.ci.collect.url).toBeUndefined();
+    expect(raw).not.toContain('https://trip-planner-dby.pages.dev');
   });
 
   it('a11y threshold ≥ 0.9（task 6.2 — 新 IA public routes 必達標）', () => {
