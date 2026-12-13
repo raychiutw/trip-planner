@@ -18,6 +18,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useGoogleMap } from '../../hooks/useGoogleMap';
+import { MapLoadBlockedError } from '../../lib/maps/mapLoad';
 import {
   computeArrowKeyStepPixels,
   isValidCoord,
@@ -108,7 +109,7 @@ export function LocationPickerMap(props: LocationPickerMapProps) {
   if (loadError) {
     return (
       <div className="tp-custom-picker-error" role="alert" data-testid="custom-picker-map-error">
-        無法載入地圖，位置尚未選定。請返回上一頁，改用搜尋景點流程。
+        {loadError instanceof MapLoadBlockedError ? `${loadError.message}。` : '無法載入地圖，'}位置尚未選定。請返回上一頁，改用搜尋景點流程。
       </div>
     );
   }
