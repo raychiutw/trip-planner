@@ -39,6 +39,14 @@ describe('GooglePoiCard', () => {
     expect(apiFetchMock.mock.calls[0]![0]).toContain('/places/resolve?placeId=ChIJ-okinawa-1');
   });
 
+  it('asks /places/resolve for the name only (mode=name)', () => {
+    apiFetchMock.mockReturnValue(new Promise(() => {}));
+    render(<GooglePoiCard poi={POI} onClose={vi.fn()} />);
+    const url = new URL(apiFetchMock.mock.calls[0]![0], 'https://x.test');
+    expect(url.searchParams.get('mode')).toBe('name');
+    expect(url.searchParams.get('placeId')).toBe('ChIJ-okinawa-1');
+  });
+
   it('renders the resolved name once /places/resolve returns', async () => {
     apiFetchMock.mockResolvedValue({ placeId: POI.placeId, lat: POI.lat, lng: POI.lng, name: '奧武山公園', address: null, hours: null, priceLevel: null });
     render(<GooglePoiCard poi={POI} onClose={vi.fn()} />);
