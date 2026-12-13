@@ -41,7 +41,7 @@ export default function GooglePoiCard({ poi, onClose }: GooglePoiCardProps) {
     let cancelled = false;
     setLoading(true);
     setName(null);
-    typedApi.get('/api/places/resolve', { query: { placeId: poi.placeId } })
+    typedApi.get('/api/places/resolve', { query: { placeId: poi.placeId, mode: 'name' } })
       .then((r) => {
         const res = unwrap(r) as unknown as PlaceResolveResponse;
         if (cancelled) return;

@@ -273,7 +273,7 @@
           },
           "status": {
             "type": "string",
-            "description": "client_apps.status，例如 active／pending_review／suspended"
+            "description": "client_apps.status；清單只列 active 的應用，恆為 active"
           },
           "scopes": {
             "type": "array",
@@ -3557,6 +3557,61 @@
           "error"
         ]
       },
+      "MapsUnavailableError": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/MapsQuotaExhaustedError"
+          },
+          {
+            "$ref": "#/components/schemas/ApiError"
+          }
+        ]
+      },
+      "MapsQuotaExhaustedError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "MAPS_QUOTA_EXHAUSTED"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "upstream_rate_limit",
+                  "monthly_limit"
+                ],
+                "description": "upstream_rate_limit：Google 回額度錯誤，稍後即可再試；monthly_limit：本月額度用完"
+              },
+              "resumeAt": {
+                "type": "string",
+                "description": "恢復時間（ISO 8601，UTC）"
+              },
+              "resumeDate": {
+                "type": "string",
+                "description": "恢復日期（台灣日期，YYYY-MM-DD）"
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "reason",
+              "resumeAt",
+              "resumeDate"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
       "Pois_AutocompleteBody": {
         "type": "object",
         "properties": {
@@ -4363,6 +4418,20 @@
           "distance"
         ]
       },
+      "Maps_LoadResponse": {
+        "type": "object",
+        "properties": {
+          "allowed": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          }
+        },
+        "required": [
+          "allowed"
+        ]
+      },
       "Pois_PublicConfigResponse": {
         "type": "object",
         "properties": {
@@ -4547,6 +4616,47 @@
           "locked",
           "unlocked_at",
           "previous_reason"
+        ]
+      },
+      "Admin_MapsUsage": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "example": "2026-12",
+            "description": "計費月份（太平洋時間）"
+          },
+          "resumeAt": {
+            "type": "string",
+            "description": "下個計費月份開始的時間（ISO 8601，UTC）"
+          },
+          "methods": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "method": {
+                  "type": "string"
+                },
+                "used": {
+                  "type": "number"
+                },
+                "limit": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "method",
+                "used",
+                "limit"
+              ]
+            }
+          }
+        },
+        "required": [
+          "month",
+          "resumeAt",
+          "methods"
         ]
       },
       "Admin_PoisDueRefresh": {
@@ -6789,7 +6899,7 @@
         ],
         "responses": {
           "200": {
-            "description": "使用者授權過的應用程式（snake_case）",
+            "description": "使用者授權過、且目前為 active 的應用程式（snake_case）；已停用（suspended）或待審核的 client 不列出，其既有授權仍可用 DELETE 撤銷",
             "content": {
               "application/json": {
                 "schema": {
@@ -7854,6 +7964,16 @@
           },
           "409": {
             "description": "此 email 已有此行程的權限，或已有 pending 邀請（code: DATA_CONFLICT）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "單一帳號寄邀請超過頻率上限（code: SYS_RATE_LIMIT，帶 Retry-After）",
             "content": {
               "application/json": {
                 "schema": {
@@ -13785,11 +13905,11 @@
             }
           },
           "503": {
-            "description": "Google Maps 已被 kill switch 鎖定（MAPS_LOCKED）",
+            "description": "Google Maps 已被 kill switch 鎖定（MAPS_LOCKED），或查詢額度用完（MAPS_QUOTA_EXHAUSTED，附 reason／resumeAt／resumeDate）",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/MapsUnavailableError"
                 }
               }
             }
@@ -13826,6 +13946,20 @@
             "description": "帶上 autocomplete 的 sessionToken，兩次呼叫合計為一個計費 session",
             "name": "sessionToken",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "full",
+                "name"
+              ],
+              "description": "full（預設）：含營業時間與價位，Enterprise 計費；name：只查名稱、地址與座標，Pro 計費，hours／priceLevel 固定為 null"
+            },
+            "required": false,
+            "description": "full（預設）：含營業時間與價位，Enterprise 計費；name：只查名稱、地址與座標，Pro 計費，hours／priceLevel 固定為 null",
+            "name": "mode",
+            "in": "query"
           }
         ],
         "responses": {
@@ -13840,7 +13974,7 @@
             }
           },
           "400": {
-            "description": "placeId 缺少或過長（DATA_VALIDATION）",
+            "description": "placeId 缺少或過長、或 mode 不是 full／name（DATA_VALIDATION）",
             "content": {
               "application/json": {
                 "schema": {
@@ -13890,11 +14024,11 @@
             }
           },
           "503": {
-            "description": "Google Maps 已被 kill switch 鎖定（MAPS_LOCKED）",
+            "description": "Google Maps 已被 kill switch 鎖定（MAPS_LOCKED），或查詢額度用完（MAPS_QUOTA_EXHAUSTED，附 reason／resumeAt／resumeDate）",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/MapsUnavailableError"
                 }
               }
             }
@@ -14303,11 +14437,11 @@
             }
           },
           "503": {
-            "description": "Google Maps 已被 kill switch 鎖定（MAPS_LOCKED）",
+            "description": "Google Maps 已被 kill switch 鎖定（MAPS_LOCKED），或查詢額度用完（MAPS_QUOTA_EXHAUSTED，附 reason／resumeAt／resumeDate）",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/MapsUnavailableError"
                 }
               }
             }
@@ -14546,6 +14680,16 @@
               }
             }
           },
+          "429": {
+            "description": "單一帳號重新檢查超過頻率上限（SYS_RATE_LIMIT，帶 Retry-After）；ops:poi 維運 token 不計",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "502": {
             "description": "Google 上游失敗或金鑰未設定（MAPS_UPSTREAM_FAILED）",
             "content": {
@@ -14557,11 +14701,11 @@
             }
           },
           "503": {
-            "description": "Google Maps 已被 kill switch 鎖定（MAPS_LOCKED）",
+            "description": "Google Maps 已被 kill switch 鎖定（MAPS_LOCKED），或查詢額度用完（MAPS_QUOTA_EXHAUSTED，附 reason／resumeAt／resumeDate）",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/MapsUnavailableError"
                 }
               }
             }
@@ -14690,11 +14834,48 @@
             }
           },
           "503": {
-            "description": "Google Maps 已被 kill switch 鎖定（MAPS_LOCKED）",
+            "description": "Google Maps 已被 kill switch 鎖定（MAPS_LOCKED），或查詢額度用完（MAPS_QUOTA_EXHAUSTED，附 reason／resumeAt／resumeDate）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapsUnavailableError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/maps/load": {
+      "post": {
+        "summary": "網頁地圖載入登記（公開）",
+        "responses": {
+          "200": {
+            "description": "已計入本月網頁地圖載入次數，可以載入 Google 地圖；Cache-Control no-store",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maps_LoadResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "per-IP 登記過於頻繁（RATE_LIMITED）；帶 Retry-After",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Google Maps 已被手動停用（MAPS_LOCKED），或本月網頁地圖載入額度已用完（MAPS_QUOTA_EXHAUSTED，reason=monthly_limit）；不要載入地圖",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapsUnavailableError"
                 }
               }
             }
@@ -14975,6 +15156,48 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Admin_MapsUnlock"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未帶有效 bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "token 不是帶 ops:maps scope 的 service token（使用者 token 一律拒絕）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/maps-usage": {
+      "get": {
+        "summary": "Google Maps 各計費方法本月已用次數與上限（需 ops:maps scope）",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "本月用量",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Admin_MapsUsage"
                 }
               }
             }
@@ -16789,11 +17012,11 @@
             }
           },
           "503": {
-            "description": "本月 Google API 配額已用完（MAPS_LOCKED）",
+            "description": "Google Maps 已被 kill switch 鎖定（MAPS_LOCKED），或路線本月額度不足整趟重算所需（MAPS_QUOTA_EXHAUSTED，附 reason／resumeAt／resumeDate）",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/MapsUnavailableError"
                 }
               }
             }
@@ -16943,6 +17166,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "需要重算交通時間時，單一帳號超過頻率上限（SYS_RATE_LIMIT，帶 Retry-After 等待秒數）；手填分鐘與 noTravel 不計",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       }
@@ -17036,6 +17269,16 @@
           },
           "409": {
             "description": "expectedVersion 與目前版本不符（STALE_ENTRY）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "需要重算交通時間時，單一帳號超過頻率上限（SYS_RATE_LIMIT，帶 Retry-After 等待秒數）；手填分鐘與 noTravel 不計",
             "content": {
               "application/json": {
                 "schema": {

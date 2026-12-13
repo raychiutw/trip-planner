@@ -272,7 +272,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description 使用者授權過的應用程式（snake_case） */
+                /** @description 使用者授權過、且目前為 active 的應用程式（snake_case）；已停用（suspended）或待審核的 client 不列出，其既有授權仍可用 DELETE 撤銷 */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -1348,6 +1348,15 @@ export interface paths {
                 };
                 /** @description 此 email 已有此行程的權限，或已有 pending 邀請（code: DATA_CONFLICT） */
                 409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 單一帳號寄邀請超過頻率上限（code: SYS_RATE_LIMIT，帶 Retry-After） */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -6080,13 +6089,13 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
-                /** @description Google Maps 已被 kill switch 鎖定（MAPS_LOCKED） */
+                /** @description Google Maps 已被 kill switch 鎖定（MAPS_LOCKED），或查詢額度用完（MAPS_QUOTA_EXHAUSTED，附 reason／resumeAt／resumeDate） */
                 503: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ApiError"];
+                        "application/json": components["schemas"]["MapsUnavailableError"];
                     };
                 };
             };
@@ -6111,6 +6120,8 @@ export interface paths {
                     placeId: string;
                     /** @description 帶上 autocomplete 的 sessionToken，兩次呼叫合計為一個計費 session */
                     sessionToken?: string;
+                    /** @description full（預設）：含營業時間與價位，Enterprise 計費；name：只查名稱、地址與座標，Pro 計費，hours／priceLevel 固定為 null */
+                    mode?: "full" | "name";
                 };
                 header?: never;
                 path?: never;
@@ -6127,7 +6138,7 @@ export interface paths {
                         "application/json": components["schemas"]["Pois_ResolveResponse"];
                     };
                 };
-                /** @description placeId 缺少或過長（DATA_VALIDATION） */
+                /** @description placeId 缺少或過長、或 mode 不是 full／name（DATA_VALIDATION） */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -6172,13 +6183,13 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
-                /** @description Google Maps 已被 kill switch 鎖定（MAPS_LOCKED） */
+                /** @description Google Maps 已被 kill switch 鎖定（MAPS_LOCKED），或查詢額度用完（MAPS_QUOTA_EXHAUSTED，附 reason／resumeAt／resumeDate） */
                 503: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ApiError"];
+                        "application/json": components["schemas"]["MapsUnavailableError"];
                     };
                 };
             };
@@ -6561,13 +6572,13 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
-                /** @description Google Maps 已被 kill switch 鎖定（MAPS_LOCKED） */
+                /** @description Google Maps 已被 kill switch 鎖定（MAPS_LOCKED），或查詢額度用完（MAPS_QUOTA_EXHAUSTED，附 reason／resumeAt／resumeDate） */
                 503: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ApiError"];
+                        "application/json": components["schemas"]["MapsUnavailableError"];
                     };
                 };
             };
@@ -6785,6 +6796,15 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
+                /** @description 單一帳號重新檢查超過頻率上限（SYS_RATE_LIMIT，帶 Retry-After）；ops:poi 維運 token 不計 */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
                 /** @description Google 上游失敗或金鑰未設定（MAPS_UPSTREAM_FAILED） */
                 502: {
                     headers: {
@@ -6794,13 +6814,13 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
-                /** @description Google Maps 已被 kill switch 鎖定（MAPS_LOCKED） */
+                /** @description Google Maps 已被 kill switch 鎖定（MAPS_LOCKED），或查詢額度用完（MAPS_QUOTA_EXHAUSTED，附 reason／resumeAt／resumeDate） */
                 503: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ApiError"];
+                        "application/json": components["schemas"]["MapsUnavailableError"];
                     };
                 };
             };
@@ -6927,8 +6947,55 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
-                /** @description Google Maps 已被 kill switch 鎖定（MAPS_LOCKED） */
+                /** @description Google Maps 已被 kill switch 鎖定（MAPS_LOCKED），或查詢額度用完（MAPS_QUOTA_EXHAUSTED，附 reason／resumeAt／resumeDate） */
                 503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MapsUnavailableError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/maps/load": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 網頁地圖載入登記（公開） */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 已計入本月網頁地圖載入次數，可以載入 Google 地圖；Cache-Control no-store */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Maps_LoadResponse"];
+                    };
+                };
+                /** @description per-IP 登記過於頻繁（RATE_LIMITED）；帶 Retry-After */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -6936,10 +7003,17 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
+                /** @description Google Maps 已被手動停用（MAPS_LOCKED），或本月網頁地圖載入額度已用完（MAPS_QUOTA_EXHAUSTED，reason=monthly_limit）；不要載入地圖 */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MapsUnavailableError"];
+                    };
+                };
             };
         };
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7320,6 +7394,60 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/maps-usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Google Maps 各計費方法本月已用次數與上限（需 ops:maps scope） */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 本月用量 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Admin_MapsUsage"];
+                    };
+                };
+                /** @description 未帶有效 bearer token */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description token 不是帶 ops:maps scope 的 service token（使用者 token 一律拒絕） */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -9058,13 +9186,13 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
-                /** @description 本月 Google API 配額已用完（MAPS_LOCKED） */
+                /** @description Google Maps 已被 kill switch 鎖定（MAPS_LOCKED），或路線本月額度不足整趟重算所需（MAPS_QUOTA_EXHAUSTED，附 reason／resumeAt／resumeDate） */
                 503: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ApiError"];
+                        "application/json": components["schemas"]["MapsUnavailableError"];
                     };
                 };
             };
@@ -9194,6 +9322,15 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
+                /** @description 需要重算交通時間時，單一帳號超過頻率上限（SYS_RATE_LIMIT，帶 Retry-After 等待秒數）；手填分鐘與 noTravel 不計 */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -9279,6 +9416,15 @@ export interface paths {
                 };
                 /** @description expectedVersion 與目前版本不符（STALE_ENTRY） */
                 409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 需要重算交通時間時，單一帳號超過頻率上限（SYS_RATE_LIMIT，帶 Retry-After 等待秒數）；手填分鐘與 noTravel 不計 */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -9491,7 +9637,7 @@ export interface components {
             app_description: string | null;
             app_logo_url: string | null;
             homepage_url: string | null;
-            /** @description client_apps.status，例如 active／pending_review／suspended */
+            /** @description client_apps.status；清單只列 active 的應用，恆為 active */
             status: string;
             scopes: string[];
             /** @description 授權時間（epoch 毫秒） */
@@ -10380,6 +10526,23 @@ export interface components {
                 detail: string;
             };
         };
+        MapsUnavailableError: components["schemas"]["MapsQuotaExhaustedError"] | components["schemas"]["ApiError"];
+        MapsQuotaExhaustedError: {
+            error: {
+                /** @enum {string} */
+                code: "MAPS_QUOTA_EXHAUSTED";
+                message: string;
+                /**
+                 * @description upstream_rate_limit：Google 回額度錯誤，稍後即可再試；monthly_limit：本月額度用完
+                 * @enum {string}
+                 */
+                reason: "upstream_rate_limit" | "monthly_limit";
+                /** @description 恢復時間（ISO 8601，UTC） */
+                resumeAt: string;
+                /** @description 恢復日期（台灣日期，YYYY-MM-DD） */
+                resumeDate: string;
+            };
+        };
         Pois_AutocompleteBody: {
             /**
              * @description 搜尋字串（trim 後 2–200 字元）
@@ -10591,6 +10754,10 @@ export interface components {
             /** @description 公尺 */
             distance: number;
         };
+        Maps_LoadResponse: {
+            /** @enum {boolean} */
+            allowed: true;
+        };
         Pois_PublicConfigResponse: {
             providers: {
                 /**
@@ -10644,6 +10811,20 @@ export interface components {
             locked: boolean;
             unlocked_at: string;
             previous_reason: string;
+        };
+        Admin_MapsUsage: {
+            /**
+             * @description 計費月份（太平洋時間）
+             * @example 2026-12
+             */
+            month: string;
+            /** @description 下個計費月份開始的時間（ISO 8601，UTC） */
+            resumeAt: string;
+            methods: {
+                method: string;
+                used: number;
+                limit: number;
+            }[];
         };
         Admin_PoisDueRefresh: {
             rows: {
