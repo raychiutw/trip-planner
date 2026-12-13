@@ -141,6 +141,39 @@ describe('ChangePoiPage — alternate mode', () => {
     });
   });
 
+  it('搜尋結果沒有評分：卡片照常顯示名稱與地址、不顯示星等，選取送出時評分為 null', async () => {
+    mockPoiSearch.results = [{
+      place_id: 'ChIJ-no-rating',
+      name: '無評分小店',
+      address: '那霸市',
+      lat: 26.21,
+      lng: 127.68,
+      category: 'restaurant',
+      country: 'JP',
+    }];
+    renderPage();
+
+    const card = screen.getByTestId('change-poi-search-item-ChIJ-no-rating');
+    expect(card.textContent).toContain('無評分小店');
+    expect(card.textContent).toContain('那霸市');
+    expect(card.querySelector('.tp-change-poi-card-meta-sep')).toBeNull();
+    expect(card.textContent).not.toMatch(/\d\.\d/);
+
+    fireEvent.click(card);
+    fireEvent.click(screen.getByTestId('change-poi-submit'));
+
+    await waitFor(() => {
+      expect(apiFetchRaw).toHaveBeenCalledWith(
+        '/trips/okinawa-2026/entries/42/alternates',
+        expect.objectContaining({ method: 'POST' }),
+      );
+    });
+    const call = (apiFetchRaw as ReturnType<typeof vi.fn>).mock.calls[0]!;
+    const body = JSON.parse((call[1] as RequestInit).body as string);
+    expect(body).toMatchObject({ name: '無評分小店', address: '那霸市', source: 'google' });
+    expect(body.rating ?? null).toBeNull();
+  });
+
   it('can add a favorite POI as an alternate from the same screen', async () => {
     (apiFetch as ReturnType<typeof vi.fn>).mockResolvedValue([
       {
