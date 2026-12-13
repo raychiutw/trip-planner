@@ -32,7 +32,7 @@
 
 ## 目前快照
 
-`contracts/openapi.json` 取自 trip-planner-api 分支 `integration/faceid-revoke`（83044ea）本機 `createApp().request('/openapi.json')` 的匯出（2026-11-16，115 條路徑；授權流程的重新驗證模式已隨 trip-planner-api#98 移除，#1744）；部署後要再對 production `GET https://trip-planner-api-production.lean-lean.workers.dev/openapi.json` 用 `--against` 比對一次。從 production 更新的指令：`curl -sS <上述網址> -o /tmp/o.json && node -e "const fs=require('fs');fs.writeFileSync('contracts/openapi.json',JSON.stringify(JSON.parse(fs.readFileSync('/tmp/o.json','utf8')),null,2)+'\\n')" && npm run gen:api`，再跑 `npm run check:api-contract` 與測試。
+`contracts/openapi.json` 取自 trip-planner-api 分支 `feat/third-party-quotas`（ff706e7）本機 `createApp().request('/openapi.json')` 的匯出（2026-12-13，108 條路徑；含 `/api/places/resolve` 的 `mode` 參數，#1809）；部署後要再對 production `GET https://trip-planner-api-production.lean-lean.workers.dev/openapi.json` 用 `--against` 比對一次。從 production 更新的指令：`curl -sS <上述網址> -o /tmp/o.json && node -e "const fs=require('fs');fs.writeFileSync('contracts/openapi.json',JSON.stringify(JSON.parse(fs.readFileSync('/tmp/o.json','utf8')),null,2)+'\\n')" && npm run gen:api`，再跑 `npm run check:api-contract` 與測試。
 
 **局部同步（例外，#1782）**：`components.schemas.Account_ChangePasswordBody` 取自 trip-planner-api 分支 `feat/third-party-mcp`（4edd44a）的匯出，只替換這一個 schema（新增選填 `revoke_access_tokens`）。同一份匯出還有尚未上線的 `/api/account/access-tokens*` 端點，整份覆蓋會一起帶進來，所以這次沒有整份同步；在那些端點上線、恢復整份同步之前，`--against` 會顯示這些已知差異。
 
@@ -47,5 +47,3 @@
 **局部同步（例外，trip-planner-api#127）**：`components.schemas.Signup_ShareListItem` 取自 trip-planner-api 分支 `ai-retire/127-visible-sections`（1196e3e）的匯出，只替換這一個 schema（`visibleSections` 由 JSON 字串改為區塊 enum 陣列）。web 的 `ShareLinkRow.visibleSections` 型別仍維持 `string | string[]`，部署中的舊版 api 回字串也能正常顯示。理由與上面相同，`--against` 的已知差異也一樣。
 
 **局部同步（例外，#1792）**：取自 trip-planner-api 分支 `feat/retire-builtin-ai`（aaa9d38）的匯出，只替換六個 schema：`Trips_HealthReport`（新增選填 `sourceBotName`、`generatedAt`）與 `Notes_Flight`、`Notes_Lodging`、`Notes_Reservation`、`Notes_PretripNote`、`Notes_EmergencyContact`（新增必填 `botName`、`botWrittenAt`；航班、住宿、預訂另新增 `origin`、`managedBy`、`semanticKey`）。健檢頁與筆記頁要顯示來源 Bot，同一份匯出的其他差異不跟著帶進來；理由與上一段相同，`--against` 的已知差異也一樣。
-
-**局部同步（例外，#1810）**：取自 trip-planner-api 分支 `feat/third-party-quotas`（ff706e7）的匯出，只加入 `paths['/api/maps/load']` 與它引用的 `Maps_LoadResponse`、`MapsUnavailableError`、`MapsQuotaExhaustedError` 三個 schema，逐字複製、依匯出的順序插入（`ApiError` 原本就一致）。網頁地圖載入前要先登記每月額度，同一份匯出的其他差異不跟著帶進來；理由與上面相同，`--against` 的已知差異也一樣。
