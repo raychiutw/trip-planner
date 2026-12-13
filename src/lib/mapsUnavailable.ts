@@ -1,8 +1,8 @@
 import { ApiError, ERROR_MESSAGES } from './errors';
 
 function resumeDateLabel(value: unknown): string | null {
-  const match = typeof value === 'string' ? /^\d{4}-(\d{2})-(\d{2})$/.exec(value) : null;
-  return match ? `${Number(match[1])} 月 ${Number(match[2])} 日` : null;
+  const match = typeof value === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(value) : null;
+  return match ? `${Number(match[1])} 年 ${Number(match[2])} 月 ${Number(match[3])} 日` : null;
 }
 
 export function mapsUnavailableMessage(error: unknown): string | null {
@@ -14,7 +14,7 @@ export function mapsUnavailableMessage(error: unknown): string | null {
   if (code !== 'MAPS_QUOTA_EXHAUSTED') return null;
   if (reason === 'monthly_limit') {
     const date = resumeDateLabel(resumeDate);
-    return date ? `本月查詢額度已用完，${date}恢復` : '本月查詢額度已用完';
+    return `本月查詢額度已用完，${date ?? '下個月'}恢復`;
   }
   return reason === 'upstream_rate_limit' ? '查詢額度暫時用完，請稍後再試' : ERROR_MESSAGES.MAPS_QUOTA_EXHAUSTED;
 }

@@ -12,7 +12,7 @@ async function apiError(body: unknown, status = 503): Promise<ApiError> {
 
 describe('mapsUnavailableMessage', () => {
   it('每月額度用完：告訴使用者哪一天恢復', async () => {
-    expect(mapsUnavailableMessage(await apiError(monthly))).toBe('本月查詢額度已用完，1 月 1 日恢復');
+    expect(mapsUnavailableMessage(await apiError(monthly))).toBe('本月查詢額度已用完，2027 年 1 月 1 日恢復');
   });
 
   it('暫時性額度用完：請稍後再試', async () => {
@@ -24,12 +24,12 @@ describe('mapsUnavailableMessage', () => {
   });
 
   it('也接受 typedApiRaw 失敗結果的已解析 body', () => {
-    expect(mapsUnavailableMessage({ ...monthly, error: { ...monthly.error, resumeDate: '2027-02-01' } })).toBe('本月查詢額度已用完，2 月 1 日恢復');
+    expect(mapsUnavailableMessage({ ...monthly, error: { ...monthly.error, resumeDate: '2027-02-01' } })).toBe('本月查詢額度已用完，2027 年 2 月 1 日恢復');
     expect(mapsUnavailableMessage(locked)).toBe('地圖查詢暫停中，請稍後再試');
   });
 
   it('每月額度用完但缺恢復日期時不編造日期', () => {
-    expect(mapsUnavailableMessage({ error: { code: 'MAPS_QUOTA_EXHAUSTED', reason: 'monthly_limit', resumeDate: 'soon' } })).toBe('本月查詢額度已用完');
+    expect(mapsUnavailableMessage({ error: { code: 'MAPS_QUOTA_EXHAUSTED', reason: 'monthly_limit', resumeDate: 'soon' } })).toBe('本月查詢額度已用完，下個月恢復');
   });
 
   it('其他錯誤回 null，讓呼叫端沿用原本的文案', async () => {
