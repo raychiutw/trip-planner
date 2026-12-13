@@ -16,11 +16,8 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { LocationPickerMap } from './LocationPickerMap';
 import { CategoryPicker } from './CategoryPicker';
-import { usePlacesAutocomplete } from '../../hooks/usePlacesAutocomplete';
+import { useAddressLookup } from '../../hooks/useAddressLookup';
 import { useTypeaheadKeyboard } from '../../hooks/useTypeaheadKeyboard';
-import { jsonData, typedApiRaw } from '../../lib/api/typed';
-import { isValidCoord } from '../../lib/locationPicker';
-import { mapsUnavailableMessage } from '../../lib/mapsUnavailable';
 import type { PoiType } from '../../lib/poiCategory';
 
 export type CustomPoiCoord = { lat: number; lng: number };
@@ -49,7 +46,6 @@ type Props = {
   onCategoryChange?: (next: PoiType) => void;
 };
 
-const ADDRESS_UNRESOLVED = '無法取得此地址的位置。請改選其他候選，或拖曳地圖選位置。';
 
 const SCOPED_STYLES = `
 /* LocationPickerMap base styles (component coupling — these used to live in
@@ -331,32 +327,8 @@ export function CustomPoiForm({
 }: Props) {
   const [flyToSignal, setFlyToSignal] =
     useState<{ coord: CustomPoiCoord; zoom?: number } | null>(null);
-  const [addressError, setAddressError] = useState<string | null>(null);
-
-  const typeahead = usePlacesAutocomplete(regionCode ? { regionCode } : undefined);
-  const addressMessage = addressError ?? mapsUnavailableMessage(typeahead.error);
-
-  const handlePick = useCallback(
-    async (placeId: string) => {
-      setAddressError(null);
-      const closingToken = typeahead.pickSuggestion(placeId);
-      try {
-        const res = await typedApiRaw.get('/api/places/resolve', {
-          query: { placeId, ...(closingToken ? { sessionToken: closingToken } : {}) },
-        });
-        if (!res.ok) {
-          setAddressError(mapsUnavailableMessage(res.error) ?? ADDRESS_UNRESOLVED);
-          return;
-        }
-        const data = jsonData(res) as { lat: number; lng: number };
-        if (!isValidCoord({ lat: data.lat, lng: data.lng })) throw new Error('invalid coordinate');
-        setFlyToSignal({ coord: { lat: data.lat, lng: data.lng }, zoom: 15 });
-      } catch (err) {
-        setAddressError(mapsUnavailableMessage(err) ?? ADDRESS_UNRESOLVED);
-      }
-    },
-    [typeahead],
-  );
+  const flyTo = useCallback((coord: CustomPoiCoord) => setFlyToSignal({ coord, zoom: 15 }), []);
+  const { typeahead, addressMessage, pick: handlePick, setQuery } = useAddressLookup(flyTo, regionCode);
 
   const typeaheadKb = useTypeaheadKeyboard({
     listId: `${testIdPrefix}-suggestions`,
@@ -405,7 +377,7 @@ export function CustomPoiForm({
                 id={`${testIdPrefix}-address`}
                 type="text"
                 value={typeahead.query}
-                onChange={(e) => { setAddressError(null); typeahead.setQuery(e.target.value); }}
+                onChange={(e) => setQuery(e.target.value)}
                 placeholder="輸入地址縮放地圖（選填）"
                 autoComplete="off"
                 aria-invalid={addressMessage ? true : undefined}

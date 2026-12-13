@@ -20,7 +20,6 @@ import { useBlocker, useParams, useSearchParams } from 'react-router-dom';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useNavigateBack } from '../hooks/useNavigateBack';
 import { useTripMeta, useTripDays, NO_DESTINATIONS } from '../hooks/useTripRead';
-import { jsonData, typedApiRaw } from '../lib/api/typed';
 import { createEntry } from '../lib/entryMutations';
 import { formatDateLabel } from '../lib/mapDay';
 import AppShell from '../components/shell/AppShell';
@@ -32,14 +31,13 @@ import ConfirmModal from '../components/shared/ConfirmModal';
 import ToastContainer, { showToast } from '../components/shared/Toast';
 import { TripTimePicker } from '../components/TripTimePicker';
 import { LocationPickerMap } from '../components/trip/LocationPickerMap';
-import { usePlacesAutocomplete } from '../hooks/usePlacesAutocomplete';
+import { useAddressLookup } from '../hooks/useAddressLookup';
 import { useTypeaheadKeyboard } from '../hooks/useTypeaheadKeyboard';
 import {
   selectDefaultCenter,
   isValidCoord,
   type Coord,
 } from '../lib/locationPicker';
-import { mapsUnavailableMessage } from '../lib/mapsUnavailable';
 
 interface DayApiRow {
   id: number;
@@ -73,7 +71,6 @@ function deriveDayLabel(day: DayApiRow | null, dayNum: number): string {
   return `Day ${dayNum}${shortDate ? ` · ${shortDate}` : ''}${dow ? `（${dow}）` : ''}`;
 }
 
-const ADDRESS_UNRESOLVED = '無法取得此地址的位置。請改選其他候選，或拖曳地圖選位置。';
 
 const SCOPED_STYLES = `
   .tp-custom-stop-shell {
@@ -406,34 +403,11 @@ export default function AddCustomStopPage() {
     (message: string | null, field?: 'duration') => setSubmitErr(message === null ? null : { message, field }),
     [],
   );
-  const [addressError, setAddressError] = useState<string | null>(null);
   const durationInvalid = submitErr?.field === 'duration';
   const allowLeaveRef = useRef(false);
 
-  const typeahead = usePlacesAutocomplete();
-  const addressMessage = addressError ?? mapsUnavailableMessage(typeahead.error);
-
-  const handlePickSuggestion = useCallback(
-    async (placeId: string) => {
-      setAddressError(null);
-      const closingToken = typeahead.pickSuggestion(placeId);
-      try {
-        const res = await typedApiRaw.get('/api/places/resolve', {
-          query: { placeId, ...(closingToken ? { sessionToken: closingToken } : {}) },
-        });
-        if (!res.ok) {
-          setAddressError(mapsUnavailableMessage(res.error) ?? ADDRESS_UNRESOLVED);
-          return;
-        }
-        const data = jsonData(res) as { lat: number; lng: number };
-        if (!isValidCoord({ lat: data.lat, lng: data.lng })) throw new Error('invalid coordinate');
-        setFlyToSignal({ coord: { lat: data.lat, lng: data.lng }, zoom: 15 });
-      } catch (err) {
-        setAddressError(mapsUnavailableMessage(err) ?? ADDRESS_UNRESOLVED);
-      }
-    },
-    [typeahead],
-  );
+  const flyTo = useCallback((coord: Coord) => setFlyToSignal({ coord, zoom: 15 }), []);
+  const { typeahead, addressMessage, pick: handlePickSuggestion, setQuery } = useAddressLookup(flyTo);
 
   // v2.31.94 a11y: ARIA combobox keyboard nav (Arrow/Enter/Escape) for typeahead.
   const typeaheadKb = useTypeaheadKeyboard({
@@ -608,7 +582,7 @@ export default function AddCustomStopPage() {
                     type="text"
                     className="tp-custom-stop-input"
                     value={typeahead.query}
-                    onChange={(e) => { setAddressError(null); typeahead.setQuery(e.target.value); }}
+                    onChange={(e) => setQuery(e.target.value)}
                     placeholder="輸入地址縮放地圖（選填）"
                     autoComplete="off"
                     aria-invalid={addressMessage ? true : undefined}
