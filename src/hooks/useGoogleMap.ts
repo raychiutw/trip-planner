@@ -25,6 +25,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { setOptions, importLibrary } from '@googlemaps/js-api-loader';
 import { classifyMapClick, type GooglePoiClick } from '../lib/mapHelpers';
+import { registerMapLoad } from '../lib/maps/mapLoad';
 
 declare global {
   interface Window {
@@ -163,8 +164,14 @@ export function useGoogleMap(opts: UseGoogleMapOptions = {}): UseGoogleMap {
     // 嘗試 new google.maps.marker.AdvancedMarkerElement(...) → TypeError，整個 map
     // 進 ErrorBoundary。v2.31.75 把 google.maps.Marker → AdvancedMarkerElement 但漏
     // 等 marker lib，prod 整個 trip detail page 地圖紅屏。
-    Promise.all([importLibrary('maps'), importLibrary('marker')])
-      .then(([mapsLib]) => {
+    registerMapLoad()
+      .then(() => {
+        if (cancelled || authFailed) return undefined;
+        return Promise.all([importLibrary('maps'), importLibrary('marker')]);
+      })
+      .then((libs) => {
+        if (!libs) return;
+        const [mapsLib] = libs;
         if (cancelled || authFailed) return;
         const instance = new mapsLib.Map(el, {
           center,
