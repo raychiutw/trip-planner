@@ -3991,7 +3991,7 @@
             "type": "string"
           },
           "rating": {
-            "type": "number"
+            "nullable": true
           },
           "business_status": {
             "type": "string"
@@ -4003,7 +4003,8 @@
           "address",
           "lat",
           "lng",
-          "category"
+          "category",
+          "rating"
         ]
       },
       "Pois_PoiRow": {
@@ -14350,7 +14351,12 @@
     },
     "/api/poi-search": {
       "get": {
-        "summary": "POI 搜尋（公開）",
+        "summary": "POI 搜尋",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "parameters": [
           {
             "schema": {
@@ -14416,8 +14422,18 @@
               }
             }
           },
+          "401": {
+            "description": "未登入或 token 無效（AUTH_REQUIRED）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "429": {
-            "description": "per-IP 搜尋過於頻繁（RATE_LIMITED）；帶 Retry-After",
+            "description": "每位使用者每日 200 次上限（RATE_LIMITED）；帶 Retry-After",
             "content": {
               "application/json": {
                 "schema": {

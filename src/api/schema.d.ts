@@ -6518,7 +6518,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** POI 搜尋（公開） */
+        /** POI 搜尋 */
         get: {
             parameters: {
                 query: {
@@ -6554,7 +6554,16 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
-                /** @description per-IP 搜尋過於頻繁（RATE_LIMITED）；帶 Retry-After */
+                /** @description 未登入或 token 無效（AUTH_REQUIRED） */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 每位使用者每日 200 次上限（RATE_LIMITED）；帶 Retry-After */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -10648,7 +10657,7 @@ export interface components {
             category: string;
             country?: string;
             country_name?: string;
-            rating?: number;
+            rating: unknown;
             business_status?: string;
         };
         Pois_PoiRow: {
