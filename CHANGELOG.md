@@ -28,6 +28,23 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 - 測試：新增 `tests/setup-auth-passthrough.ts`（全域把 `src/lib/auth` 換成穿透版，讓只驗畫面的測試維持 `fetch('/api/...')`；測認證本身的檔案以 `vi.unmock` 用真實作）。e2e 與 HIG 的主站建置另建 `dist-e2e`，以 `E2E_AUTH_PASSTHROUGH=1`（vite.config.ts 的 `authPassthrough` 外掛）換成穿透版；真 auth 的流程由 `playwright.newapi.config.js` 對本機假 api 驗證。
 - `web-api-contract.test.ts` 的 `KNOWN_GAPS` 清空（`POST /api/oauth/login` 的舊入口分支已刪）。`env-production.test.ts` 改為斷言旗標不再出現在 `.env.production` 與 `src/`。
 
+## [2.61.0] - 2026-12-13
+
+### Added
+- **地圖查詢額度用完時說明原因與恢復日（#1808）**：搜尋、地址建議、地點詳情、車程重算與地圖路線遇到 503 `MAPS_QUOTA_EXHAUSTED`／`MAPS_LOCKED` 時，在既有錯誤位置（路線用既有 toast）顯示 api 回的繁中訊息；每月額度用完再接「M 月 D 日恢復」（不寫年，與 app 一致）。文案集中在 `mapsUnavailableMessage`。
+- **網頁地圖載入前先登記每月額度（#1810）**：載入 Google Maps JS 前先 `POST /api/maps/load`，非 200 就不載入地圖；每月額度用完顯示「本月地圖額度已用完，M 月 D 日恢復」，手動停用、登記太頻繁、登記失敗各有說明，沿用既有的「地圖暫停服務」區塊。
+
+### Changed
+- **搜尋地點改帶登入憑證（#1806）**：`/api/poi-search` 改為需登入（trip-planner-api#141），重新載入後先以 refresh token 還原登入再搜尋；搜尋結果不再有評分。
+- **點地圖上的 Google 地點改用「只查名稱」（#1809）**：`/api/places/resolve` 帶 `mode=name`，以較便宜的計費方式只取名稱。
+- **重算交通時間依 `nextFrom` 續算到完（#1811）**：api 每次最多算一頁，web 帶 `from` 續算並加總結果；同一個 `nextFrom` 重複或超過頁數上限就停止，途中出錯時已算完的頁仍會重新載入。
+- 地圖載入失敗時不再依 Google JS 錯誤字串顯示「本月 Google 地圖已達配額，月初恢復」，額度與停用一律走上面的共用文案。
+
+### For contributors
+- **第三方服務額度清單（#1807）**：新增 `docs/third-party-quotas.md`；ADR-0005 改寫為手動停用開關＋api 每月總額度。Lighthouse CI 改測 Cloudflare Pages 預覽部署、不再打正式站；移除沒用到的 `nodemailer`、`oidc-provider`。
+- `contracts/openapi.json` 整份同步到 api `feat/third-party-quotas`（`/api/maps/load`、`/api/admin/maps-usage`、`MAPS_QUOTA_EXHAUSTED` 錯誤形狀、`/api/places/resolve` 的 `mode`、recompute-travel 的 `from`／`nextFrom`、poi-search 需登入），路徑數 106 → 108。
+- 重構：地址查詢解析與錯誤處理抽成 `useAddressLookup`；`usePoiSearch` 的錯誤狀態改為 `{ kind, message }`；重算交通的事件通知與錯誤狀態重設集中到一處。
+
 ## [2.60.0] - 2026-12-12
 
 ### Added
