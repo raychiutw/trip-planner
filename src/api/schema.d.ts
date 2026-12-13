@@ -9186,7 +9186,7 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
-                /** @description Google Maps 已被 kill switch 鎖定（MAPS_LOCKED），或路線本月額度不足整趟重算所需（MAPS_QUOTA_EXHAUSTED，附 reason／resumeAt／resumeDate） */
+                /** @description Google Maps 已被 kill switch 鎖定（MAPS_LOCKED），或路線本月額度不足本次重算所需（MAPS_QUOTA_EXHAUSTED，附 reason／resumeAt／resumeDate） */
                 503: {
                     headers: {
                         [name: string]: unknown;
