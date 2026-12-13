@@ -203,6 +203,7 @@ export function createFakeOAuthApi() {
       return new Response(null, { status: 204 });
     }
     if (path === '/api/me') return json(200, { email: at.email });
+    if (path === '/api/poi-search') return json(200, { results: [] });
     if (path === '/api/oauth/userinfo') {
       return json(200, {
         id: 'u1', email: at.email, emailVerified: true, displayName: null, avatarUrl: null, createdAt: '2026-01-01T00:00:00Z',

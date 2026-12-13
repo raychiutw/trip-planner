@@ -16,7 +16,7 @@ import { userFromIdToken } from './idToken';
 const PUBLIC_PREFIXES = [
   '/oauth/login', '/oauth/signup', '/oauth/verify', '/oauth/send-verification',
   '/oauth/forgot-password', '/oauth/reset-password', '/oauth/client-info',
-  '/public-config', '/poi-search', '/route', '/reports', '/share/',
+  '/public-config', '/route', '/reports', '/share/',
 ];
 
 export function isPublicApiPath(path: string): boolean {
