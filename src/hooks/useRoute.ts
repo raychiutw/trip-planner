@@ -20,6 +20,8 @@ import { useEffect, useState } from 'react';
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 // v2.33.39 round 4: 走 apiFetchRaw 對齊 sibling hook + 補 polyline shape 驗證。
 import { jsonData, typedApiRaw } from '../lib/api/typed';
+import { mapsUnavailableMessage } from '../lib/mapsUnavailable';
+import { getToasts, showToast } from '../lib/toastBus';
 
 export interface RouteResult {
   /** [lat, lng] points for polyline */
@@ -68,6 +70,12 @@ function getDb(): Promise<IDBPDatabase<RouteCacheSchema>> {
 function cacheKey(from: Coord, to: Coord): string {
   const round = (n: number) => n.toFixed(5);
   return `v1:${round(from.lat)},${round(from.lng)}->${round(to.lat)},${round(to.lng)}`;
+}
+
+function toastMapsUnavailable(error: unknown): void {
+  const message = mapsUnavailableMessage(error);
+  if (!message || getToasts().some((t) => t.message === message)) return;
+  showToast(message, 'error');
 }
 
 async function writeWithLru(entry: CacheEntry): Promise<void> {
@@ -140,7 +148,10 @@ export function useRoute(
         const res = await typedApiRaw.get('/api/route', {
           query: { from: `${from.lng},${from.lat}`, to: `${to.lng},${to.lat}` },
         });
-        if (!res.ok) throw new Error(`status ${res.status}`);
+        if (!res.ok) {
+          if (!cancelled) toastMapsUnavailable(res.error);
+          throw new Error(`status ${res.status}`);
+        }
         const raw = jsonData(res) as Record<string, unknown>;
         // v2.33.39 round 4: validate polyline shape — backend / proxy 可能回
         // 任意物件，下游 cache 100 個 entry，poisoned data 會 replay。
