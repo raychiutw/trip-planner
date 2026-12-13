@@ -153,19 +153,37 @@ export function requestTravelRecompute(
   autoFailedScopes.delete(key);
 
   const p = (async (): Promise<RecomputeTravelResult> => {
-    const res = await typedApiRaw.post('/api/trips/{id}/recompute-travel', {
-      path: { id: tripId },
-      ...(day != null ? { query: { day: String(day) } } : {}),
-    });
-    if (!res.ok) {
-      const seconds = Number(res.headers.get('Retry-After'));
-      lastRateLimit = res.status === 429 ? { retryAfter: Number.isInteger(seconds) && seconds > 0 ? seconds : undefined } : null;
-      throw Object.assign(new Error(`recompute-travel ${res.status}`), { status: res.status });
-    }
+    const total: Required<RecomputeTravelResult> = {
+      pairsComputed: 0,
+      pairsSkippedTransit: 0,
+      pairsSkippedMissingCoords: 0,
+      errorsDetail: [],
+    };
+    let from: string | undefined;
+    let pages = 0;
+    do {
+      const query = { ...(day != null ? { day: String(day) } : {}), ...(from ? { from } : {}) };
+      const res = await typedApiRaw.post('/api/trips/{id}/recompute-travel', {
+        path: { id: tripId },
+        ...(Object.keys(query).length ? { query } : {}),
+      });
+      if (!res.ok) {
+        const seconds = Number(res.headers.get('Retry-After'));
+        lastRateLimit = res.status === 429 ? { retryAfter: Number.isInteger(seconds) && seconds > 0 ? seconds : undefined } : null;
+        if (pages > 0) window.dispatchEvent(new CustomEvent(EVENT.segmentUpdated, { detail: { tripId } }));
+        throw Object.assign(new Error(`recompute-travel ${res.status}`), { status: res.status });
+      }
+      pages++;
+      const data = (res.data && typeof res.data === 'object' ? res.data : {}) as RecomputeTravelResult & { nextFrom?: string };
+      total.pairsComputed += data.pairsComputed ?? 0;
+      total.pairsSkippedTransit += data.pairsSkippedTransit ?? 0;
+      total.pairsSkippedMissingCoords += data.pairsSkippedMissingCoords ?? 0;
+      total.errorsDetail.push(...(data.errorsDetail ?? []));
+      from = data.nextFrom;
+    } while (from);
     lastRateLimit = null;
-    const data = (res.data && typeof res.data === 'object' ? res.data : {}) as RecomputeTravelResult;
     window.dispatchEvent(new CustomEvent(EVENT.segmentUpdated, { detail: { tripId } }));
-    return data;
+    return total;
   })();
 
   inflight.set(key, p);

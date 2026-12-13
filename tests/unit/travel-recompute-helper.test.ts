@@ -17,6 +17,7 @@ import {
   requestTravelRecompute,
   getAutoRecomputeStatus,
   __resetTravelRecomputeState,
+  recomputeFailedMessage,
 } from '../../src/lib/travelRecompute';
 import { EVENT } from '../../src/lib/events';
 
@@ -305,5 +306,100 @@ describe('getAutoRecomputeStatus — 重算狀態回報（唯讀 viewer / 持續
     await expect(pExplicit).rejects.toThrow('recompute-travel 500');
     await Promise.resolve(); // flush observer microtask
     expect(getAutoRecomputeStatus('t1', 3)).toBe('failed');
+  });
+});
+
+describe('requestTravelRecompute — 依 nextFrom 續算', () => {
+  it('回應沒有 nextFrom → 只打一次，統計原樣回傳', async () => {
+    apiFetchRawMock.mockImplementation(() => Promise.resolve(okResponse({
+      pairsComputed: 12, pairsSkippedTransit: 1, pairsSkippedMissingCoords: 0, errorsDetail: [],
+    })));
+    const result = await requestTravelRecompute('t1');
+    expect(apiFetchRawMock).toHaveBeenCalledTimes(1);
+    expect(result).toEqual({ pairsComputed: 12, pairsSkippedTransit: 1, pairsSkippedMissingCoords: 0, errorsDetail: [] });
+  });
+
+  it('有 nextFrom → 帶同樣的 day 與 from 續算到沒有 nextFrom，統計為各頁加總', async () => {
+    apiFetchRawMock
+      .mockResolvedValueOnce(okResponse({
+        pairsComputed: 30, pairsSkippedTransit: 2, pairsSkippedMissingCoords: 1,
+        errorsDetail: [{ entryId: 11, message: 'a' }], nextFrom: '2-5',
+      }))
+      .mockResolvedValueOnce(okResponse({
+        pairsComputed: 30, pairsSkippedTransit: 0, pairsSkippedMissingCoords: 2, errorsDetail: [], nextFrom: '4-9',
+      }))
+      .mockResolvedValueOnce(okResponse({
+        pairsComputed: 7, pairsSkippedTransit: 1, pairsSkippedMissingCoords: 0,
+        errorsDetail: [{ entryId: 42, message: 'b' }],
+      }));
+
+    const result = await requestTravelRecompute('t1');
+
+    expect(apiFetchRawMock.mock.calls.map(([path]) => path)).toEqual([
+      '/trips/t1/recompute-travel',
+      '/trips/t1/recompute-travel?from=2-5',
+      '/trips/t1/recompute-travel?from=4-9',
+    ]);
+    expect(result).toEqual({
+      pairsComputed: 67,
+      pairsSkippedTransit: 3,
+      pairsSkippedMissingCoords: 3,
+      errorsDetail: [{ entryId: 11, message: 'a' }, { entryId: 42, message: 'b' }],
+    });
+  });
+
+  it('單日續算保留 day 參數', async () => {
+    apiFetchRawMock
+      .mockResolvedValueOnce(okResponse({ pairsComputed: 30, nextFrom: '3-31' }))
+      .mockResolvedValueOnce(okResponse({ pairsComputed: 4 }));
+
+    const result = await requestTravelRecompute('t1', 3);
+
+    expect(apiFetchRawMock.mock.calls.map(([path]) => path)).toEqual([
+      '/trips/t1/recompute-travel?day=3',
+      '/trips/t1/recompute-travel?day=3&from=3-31',
+    ]);
+    expect(result?.pairsComputed).toBe(34);
+  });
+
+  it('續算途中回 503 → 停止續算並 reject；已算完的頁仍通知重新載入交通段', async () => {
+    apiFetchRawMock
+      .mockResolvedValueOnce(okResponse({ pairsComputed: 30, nextFrom: '2-5' }))
+      .mockResolvedValueOnce(new Response(
+        JSON.stringify({ error: { code: 'MAPS_QUOTA_EXHAUSTED', message: '本月查詢額度已用完' } }),
+        { status: 503, headers: { 'Content-Type': 'application/json' } },
+      ));
+    const seen: unknown[] = [];
+    const handler = (e: Event) => { seen.push((e as CustomEvent).detail); };
+    window.addEventListener(EVENT.segmentUpdated, handler);
+    try {
+      await expect(requestTravelRecompute('t1')).rejects.toMatchObject({ status: 503 });
+    } finally {
+      window.removeEventListener(EVENT.segmentUpdated, handler);
+    }
+    expect(apiFetchRawMock).toHaveBeenCalledTimes(2);
+    expect(seen).toEqual([{ tripId: 't1' }]);
+  });
+
+  it('續算途中回 429 → 停止續算，失敗提示顯示要等多久', async () => {
+    apiFetchRawMock
+      .mockResolvedValueOnce(okResponse({ pairsComputed: 30, nextFrom: '2-5' }))
+      .mockResolvedValueOnce(new Response('{}', { status: 429, headers: { 'Content-Type': 'application/json', 'Retry-After': '30' } }));
+
+    await expect(requestTravelRecompute('t1')).rejects.toMatchObject({ status: 429 });
+    expect(apiFetchRawMock).toHaveBeenCalledTimes(2);
+    expect(recomputeFailedMessage('預設')).not.toBe('預設');
+  });
+
+  it('第一頁就失敗 → 不通知重新載入', async () => {
+    apiFetchRawMock.mockResolvedValueOnce(failResponse(503));
+    const handler = vi.fn();
+    window.addEventListener(EVENT.segmentUpdated, handler);
+    try {
+      await expect(requestTravelRecompute('t1')).rejects.toMatchObject({ status: 503 });
+    } finally {
+      window.removeEventListener(EVENT.segmentUpdated, handler);
+    }
+    expect(handler).not.toHaveBeenCalled();
   });
 });

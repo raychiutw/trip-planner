@@ -8993,6 +8993,8 @@ export interface paths {
                 query?: {
                     /** @description 正整數（只重算該天）或 `all`；預設重算整個行程。其他值回 400。 */
                     day?: string;
+                    /** @description 續算位置：帶上一次回應的 `nextFrom`，其他值回 400。 */
+                    from?: string;
                 };
                 header?: never;
                 path: {
@@ -9002,7 +9004,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description 重算完成（個別段落失敗記在 errorsDetail，不影響整體 200） */
+                /** @description 本次重算完成（個別段落失敗記在 errorsDetail，不影響整體 200）；有 nextFrom 代表還沒算完，要帶 from 續算 */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -11075,6 +11077,8 @@ export interface components {
                 entryId: number;
                 message: string;
             }[];
+            /** @description 還有段落沒算時才有：用同樣的 day 加上 `from=<nextFrom>` 再呼叫一次，直到回應沒有這個欄位。每次最多算 30 段 Google 路線。 */
+            nextFrom?: string;
         };
         Trips_Segment: {
             id: number;
