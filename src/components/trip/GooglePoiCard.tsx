@@ -20,6 +20,7 @@ import { useEffect, useState } from 'react';
 import Icon from '../shared/Icon';
 import { typedApi, unwrap } from '../../lib/api/typed';
 import { buildMapsUrl } from '../../lib/mapsUrl';
+import { mapsUnavailableMessage } from '../../lib/mapsUnavailable';
 import type { GooglePoiClick } from '../../lib/mapHelpers';
 
 interface PlaceResolveResponse {
@@ -36,20 +37,24 @@ const FALLBACK_NAME = 'Google 地圖地點';
 export default function GooglePoiCard({ poi, onClose }: GooglePoiCardProps) {
   const [name, setName] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [unavailable, setUnavailable] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setName(null);
+    setUnavailable(null);
     typedApi.get('/api/places/resolve', { query: { placeId: poi.placeId, mode: 'name' } })
       .then((r) => {
         const res = unwrap(r) as unknown as PlaceResolveResponse;
         if (cancelled) return;
         setName(res.name?.trim() || FALLBACK_NAME);
       })
-      .catch(() => {
+      .catch((err: unknown) => {
         if (cancelled) return;
-        setName(FALLBACK_NAME);
+        const message = mapsUnavailableMessage(err);
+        if (message) setUnavailable(message);
+        else setName(FALLBACK_NAME);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -70,8 +75,8 @@ export default function GooglePoiCard({ poi, onClose }: GooglePoiCardProps) {
       <style>{SCOPED_STYLES}</style>
       <div className="tp-google-poi-row">
         <span className="tp-google-poi-icon" aria-hidden="true"><Icon name="location-pin" /></span>
-        {loading ? (
-          <span className="tp-google-poi-loading">載入地點名稱…</span>
+        {loading || unavailable ? (
+          <span className="tp-google-poi-loading">{unavailable ?? '載入地點名稱…'}</span>
         ) : (
           <span className="tp-google-poi-name">{name}</span>
         )}

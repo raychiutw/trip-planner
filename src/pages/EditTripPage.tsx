@@ -1230,7 +1230,7 @@ export default function EditTripPage() {
                             <div id="edit-trip-dest-dropdown" className="tp-edit-dest-dropdown" role={poiSearch.status === 'success' && poiSearch.results.length > 0 ? 'listbox' : undefined} data-testid="edit-trip-dest-dropdown">
                               {poiSearch.status === 'loading' && <div className="tp-edit-dest-status" role="status">搜尋中⋯</div>}
                               {poiSearch.status === 'error' && <div className="tp-edit-dest-status" role="alert">
-                                {poiSearch.error === 'http-error' ? '搜尋失敗，請稍後再試' : '網路連線失敗'}
+                                {poiSearch.message ?? (poiSearch.error === 'http-error' ? '搜尋失敗，請稍後再試' : '網路連線失敗')}
                                 <button type="button" className="tp-dest-retry" onClick={retryPoiSearch}>重試搜尋</button>
                               </div>}
                               {poiSearch.status === 'success' && poiSearch.results.length === 0 && (

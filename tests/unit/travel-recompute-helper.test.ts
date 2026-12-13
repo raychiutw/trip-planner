@@ -379,6 +379,7 @@ describe('requestTravelRecompute — 依 nextFrom 續算', () => {
     }
     expect(apiFetchRawMock).toHaveBeenCalledTimes(2);
     expect(seen).toEqual([{ tripId: 't1' }]);
+    expect(recomputeFailedMessage('車程更新失敗')).toContain('查詢額度已用完');
   });
 
   it('續算途中回 429 → 停止續算，失敗提示顯示要等多久', async () => {
@@ -401,5 +402,56 @@ describe('requestTravelRecompute — 依 nextFrom 續算', () => {
       window.removeEventListener(EVENT.segmentUpdated, handler);
     }
     expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('同一個 nextFrom 重複出現 → 停止續算並 reject，失敗提示用呼叫端文案', async () => {
+    apiFetchRawMock
+      .mockResolvedValueOnce(okResponse({ pairsComputed: 30, nextFrom: '2-5' }))
+      .mockResolvedValueOnce(okResponse({ pairsComputed: 0, nextFrom: '2-5' }))
+      .mockResolvedValue(okResponse({ pairsComputed: 0 }));
+    const handler = vi.fn();
+    window.addEventListener(EVENT.segmentUpdated, handler);
+    try {
+      await expect(requestTravelRecompute('t1')).rejects.toThrow();
+    } finally {
+      window.removeEventListener(EVENT.segmentUpdated, handler);
+    }
+    expect(apiFetchRawMock).toHaveBeenCalledTimes(2);
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(recomputeFailedMessage('車程更新失敗')).toBe('車程更新失敗');
+  });
+
+  it('超過 20 頁還有 nextFrom → 停在第 20 頁並 reject', async () => {
+    let page = 0;
+    apiFetchRawMock.mockImplementation(() => {
+      page++;
+      return Promise.resolve(okResponse({ pairsComputed: 30, nextFrom: `${page + 1}-1` }));
+    });
+    await expect(requestTravelRecompute('t1')).rejects.toThrow();
+    expect(apiFetchRawMock).toHaveBeenCalledTimes(20);
+    expect(recomputeFailedMessage('車程更新失敗')).toBe('車程更新失敗');
+  });
+
+  it('剛好 20 頁算完 → 正常回傳加總', async () => {
+    let page = 0;
+    apiFetchRawMock.mockImplementation(() => {
+      page++;
+      return Promise.resolve(okResponse(page < 20 ? { pairsComputed: 30, nextFrom: `${page + 1}-1` } : { pairsComputed: 5 }));
+    });
+    const result = await requestTravelRecompute('t1');
+    expect(apiFetchRawMock).toHaveBeenCalledTimes(20);
+    expect(result?.pairsComputed).toBe(19 * 30 + 5);
+  });
+});
+
+describe('recomputeFailedMessage — 路線額度用完', () => {
+  it('最近一次重算因額度用完失敗時顯示額度文案，其他失敗沿用呼叫端文案', async () => {
+    apiFetchRawMock.mockResolvedValueOnce(new Response(JSON.stringify({ error: { code: 'MAPS_QUOTA_EXHAUSTED', message: '本月查詢額度已用完', reason: 'monthly_limit', resumeAt: '2027-01-01T08:00:00.000Z', resumeDate: '2027-01-01' } }), { status: 503, headers: { 'Content-Type': 'application/json' } }));
+    await expect(requestTravelRecompute('t1', 1)).rejects.toThrow();
+    expect(recomputeFailedMessage('車程更新失敗')).toBe('本月查詢額度已用完，2027 年 1 月 1 日恢復（車程時間尚未更新）');
+
+    apiFetchRawMock.mockResolvedValueOnce(failResponse(502));
+    await expect(requestTravelRecompute('t1', 1)).rejects.toThrow();
+    expect(recomputeFailedMessage('車程更新失敗')).toBe('車程更新失敗');
   });
 });

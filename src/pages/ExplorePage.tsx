@@ -14,6 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { typedApi, unwrap } from '../lib/api/typed';
 import { ApiError } from '../lib/errors';
+import { mapsUnavailableMessage } from '../lib/mapsUnavailable';
 import { mapNominatimCategory, poiCategoryLabel } from '../lib/poiCategory';
 import { poiTypeToTone } from '../lib/timelineUtils';
 import { useRequireAuth } from '../hooks/useRequireAuth';
@@ -531,6 +532,7 @@ export default function ExplorePage() {
   const [searching, setSearching] = useState(false);
   const [queryError, setQueryError] = useState<string | null>(null);
   const [searchError, setSearchError] = useState(false);
+  const [mapsMessage, setMapsMessage] = useState<string | null>(null);
   const [results, setResults] = useState<PoiSearchResult[]>(restored?.results ?? []);
   const [savedKeyRows, setSavedKeyRows] = useState<SavedKeyRow[]>([]);
   const favoriteMutationVersionRef = useRef(0);
@@ -657,6 +659,7 @@ export default function ExplorePage() {
     searchAbortRef.current = ctrl;
     setSearching(true);
     setSearchError(false);
+    setMapsMessage(null);
     try {
       const regionApi = regionToApiParam(region);
       const body = unwrap(await typedApi.get('/api/poi-search', {
@@ -674,12 +677,16 @@ export default function ExplorePage() {
         // 避免上次選的細類 label 在新結果中復活、靜默隱藏結果（在 handler 重置而非 effect）。
         setCategory('all');
       }
-    } catch (_err) {
+    } catch (err) {
       // signal.aborted 直接判 — apiFetch 把 AbortError wrap 成 NET_TIMEOUT，
       // 用 signal state 比 err.name 更精準（avoids ApiError → DOMException name 損失）。
       if (ctrl.signal.aborted) return;
-      showToast('搜尋失敗，請稍後再試', 'error', 3000);
-      if (searchAbortRef.current === ctrl) setSearchError(true);
+      const unavailable = mapsUnavailableMessage(err);
+      showToast(unavailable ?? '搜尋失敗，請稍後再試', 'error', 3000);
+      if (searchAbortRef.current === ctrl) {
+        setSearchError(true);
+        setMapsMessage(unavailable);
+      }
     } finally {
       if (searchAbortRef.current === ctrl) setSearching(false);
     }
@@ -708,9 +715,9 @@ export default function ExplorePage() {
       });
       setNextPageToken(body.nextPageToken ?? null);
       setPagesLoaded((n) => n + 1);
-    } catch {
+    } catch (err) {
       if (generation !== searchGenerationRef.current || ctrl.signal.aborted) return;
-      showToast('載入更多失敗，請稍後再試', 'error', 3000);
+      showToast(mapsUnavailableMessage(err) ?? '載入更多失敗，請稍後再試', 'error', 3000);
       setLoadMoreError(true);
     } finally {
       if (generation === searchGenerationRef.current) {
@@ -984,7 +991,7 @@ export default function ExplorePage() {
 
             {searchError && results.length > 0 && !searching && (
               <div className="explore-search-error" role="alert">
-                <span>搜尋失敗，仍顯示先前結果。</span>
+                <span>{mapsMessage ? `${mapsMessage}，仍顯示先前結果。` : '搜尋失敗，仍顯示先前結果。'}</span>
                 <button type="button" onClick={() => void runSearch(query.trim())}>重新搜尋</button>
               </div>
             )}
@@ -1128,7 +1135,7 @@ export default function ExplorePage() {
             )}
 
             {results.length === 0 && query && !searching && (
-              <div className="explore-empty">{searchError ? '搜尋失敗，請再試一次。' : `沒有找到「${query}」的結果。換個關鍵字試試？`}</div>
+              <div className="explore-empty">{searchError ? mapsMessage ?? '搜尋失敗，請再試一次。' : `沒有找到「${query}」的結果。換個關鍵字試試？`}</div>
             )}
 
             {/* 2026-04-29 (E5):landing empty state 移除,改 mount auto search
@@ -1137,7 +1144,7 @@ export default function ExplorePage() {
             {results.length === 0 && !query && !searching && hasAutoSearched && (
               <div className="explore-landing-empty" data-testid="explore-landing-empty">
                 <div className="landing-eyebrow">沒拿到結果</div>
-                <h3 className="landing-title">{searchError ? '搜尋暫時失敗' : '試試這些'}</h3>
+                <h3 className="landing-title">{searchError ? mapsMessage ?? '搜尋暫時失敗' : '試試這些'}</h3>
                 <p className="landing-copy">{searchError
                   ? '請再試一次，或點下方建議搜尋。'
                   : '看起來這個地區暫時沒結果，點下方建議或自行搜尋。'}</p>
