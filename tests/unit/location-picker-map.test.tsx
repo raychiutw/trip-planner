@@ -60,10 +60,10 @@ describe('LocationPickerMap', () => {
   });
 
   it('shows the monthly quota message when map loading is blocked', () => {
-    loadError = new MapLoadBlockedError('本月查詢額度已用完，2027 年 1 月 1 日恢復');
+    loadError = new MapLoadBlockedError('本月地圖額度已用完，1 月 1 日恢復');
     render(<LocationPickerMap initialCenter={center} onCoordChange={vi.fn()} />);
     const alert = screen.getByRole('alert').textContent ?? '';
-    expect(alert).toContain('本月查詢額度已用完，2027 年 1 月 1 日恢復');
+    expect(alert).toContain('本月地圖額度已用完，1 月 1 日恢復');
     expect(alert).toContain('搜尋景點');
   });
 });
