@@ -44,6 +44,7 @@
 import { typedApiRaw } from './api/typed';
 import { EVENT } from './events';
 import { rateLimitMessage } from './errors';
+import { mapsUnavailableMessage } from './mapsUnavailable';
 
 export interface RecomputeTravelResult {
   pairsComputed?: number;
@@ -77,9 +78,11 @@ function normalizeDayNum(dayNum: number | string | null | undefined): number | n
 
 // shortcut: 全域只記最近一次失敗是否為 429（不分 trip）；失敗提示是緊接失敗後同步讀取，夠用。
 let lastRateLimit: { retryAfter?: number } | null = null;
+let lastMapsUnavailable: string | null = null;
 
 /** 車程重算失敗提示：最近一次是 429 就顯示要等多久，否則用呼叫端原本的文案。 */
 export function recomputeFailedMessage(defaultMessage: string): string {
+  if (lastMapsUnavailable) return `${lastMapsUnavailable}（車程時間尚未更新）`;
   return lastRateLimit ? `${rateLimitMessage(lastRateLimit.retryAfter)}（車程時間尚未更新）` : defaultMessage;
 }
 
@@ -90,6 +93,7 @@ export function __resetTravelRecomputeState(): void {
   autoNoWriteTrips.clear();
   autoFailedScopes.clear();
   lastRateLimit = null;
+  lastMapsUnavailable = null;
 }
 
 export type AutoRecomputeStatus = 'active' | 'blocked' | 'failed';
@@ -160,9 +164,11 @@ export function requestTravelRecompute(
     if (!res.ok) {
       const seconds = Number(res.headers.get('Retry-After'));
       lastRateLimit = res.status === 429 ? { retryAfter: Number.isInteger(seconds) && seconds > 0 ? seconds : undefined } : null;
+      lastMapsUnavailable = mapsUnavailableMessage(res.error);
       throw Object.assign(new Error(`recompute-travel ${res.status}`), { status: res.status });
     }
     lastRateLimit = null;
+    lastMapsUnavailable = null;
     const data = (res.data && typeof res.data === 'object' ? res.data : {}) as RecomputeTravelResult;
     window.dispatchEvent(new CustomEvent(EVENT.segmentUpdated, { detail: { tripId } }));
     return data;

@@ -86,3 +86,18 @@ describe('usePoiSearch current result', () => {
     await waitFor(() => expect(apiFetchRaw).toHaveBeenCalledTimes(4));
   });
 });
+
+describe('usePoiSearch 地圖查詢停用', () => {
+  it('額度用完時 state.message 帶給使用者看的文案；其他錯誤沒有 message', async () => {
+    apiFetchRaw.mockResolvedValueOnce(json({ error: { code: 'MAPS_QUOTA_EXHAUSTED', message: '本月查詢額度已用完', reason: 'monthly_limit', resumeAt: '2027-01-01T08:00:00.000Z', resumeDate: '2027-01-01' } }, 503))
+      .mockResolvedValueOnce(json({ error: { code: 'MAPS_UPSTREAM_FAILED' } }, 502));
+    const { result } = renderHook(() => usePoiSearch({ query: 'tokyo', debounceMs: 0 }));
+    await waitFor(() => expect(result.current.state.status).toBe('error'));
+    expect(result.current.state.message).toBe('本月查詢額度已用完，1 月 1 日恢復');
+    act(() => result.current.retry());
+    await waitFor(() => expect(apiFetchRaw).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(result.current.state.status).toBe('error'));
+    expect(result.current.state.error).toBe('http-error');
+    expect(result.current.state.message).toBeNull();
+  });
+});

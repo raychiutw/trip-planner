@@ -38,6 +38,7 @@ export const ErrorCode = {
   SYS_UPSTREAM_UNAVAILABLE: 'SYS_UPSTREAM_UNAVAILABLE',
   // Google Maps Platform (v2.23.0 google-maps-migration)
   MAPS_LOCKED: 'MAPS_LOCKED',
+  MAPS_QUOTA_EXHAUSTED: 'MAPS_QUOTA_EXHAUSTED',
   MAPS_UPSTREAM_FAILED: 'MAPS_UPSTREAM_FAILED',
   // v2.33.58 round 12 I5: distinct from UPSTREAM_FAILED — config error not transient
   MAPS_CONFIG: 'MAPS_CONFIG',
@@ -109,7 +110,8 @@ export const ERROR_MESSAGES: Record<ErrorCodeType, string> = {
   SYS_DB_ERROR: '資料庫忙碌中，請稍後再試',
   SYS_RATE_LIMIT: '操作太頻繁，請稍等',
   SYS_UPSTREAM_UNAVAILABLE: '伺服器暫時無法回應，請稍後重試',
-  MAPS_LOCKED: '本月 Google API 已達配額，月初恢復',
+  MAPS_LOCKED: '地圖查詢暫停中，請稍後再試',
+  MAPS_QUOTA_EXHAUSTED: '查詢額度已用完，請稍後再試',
   MAPS_UPSTREAM_FAILED: 'Google Maps 服務暫時無法回應，請稍後再試',
   MAPS_CONFIG: 'Google Maps API 設定錯誤，請聯絡管理員',
   STALE_ENTRY: '資料已被其他操作更新，請重新整理',

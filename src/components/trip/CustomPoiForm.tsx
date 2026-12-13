@@ -20,6 +20,7 @@ import { usePlacesAutocomplete } from '../../hooks/usePlacesAutocomplete';
 import { useTypeaheadKeyboard } from '../../hooks/useTypeaheadKeyboard';
 import { jsonData, typedApiRaw } from '../../lib/api/typed';
 import { isValidCoord } from '../../lib/locationPicker';
+import { mapsUnavailableMessage } from '../../lib/mapsUnavailable';
 import type { PoiType } from '../../lib/poiCategory';
 
 export type CustomPoiCoord = { lat: number; lng: number };
@@ -47,6 +48,8 @@ type Props = {
   category?: PoiType;
   onCategoryChange?: (next: PoiType) => void;
 };
+
+const ADDRESS_UNRESOLVED = '無法取得此地址的位置。請改選其他候選，或拖曳地圖選位置。';
 
 const SCOPED_STYLES = `
 /* LocationPickerMap base styles (component coupling — these used to live in
@@ -328,24 +331,28 @@ export function CustomPoiForm({
 }: Props) {
   const [flyToSignal, setFlyToSignal] =
     useState<{ coord: CustomPoiCoord; zoom?: number } | null>(null);
-  const [addressError, setAddressError] = useState(false);
+  const [addressError, setAddressError] = useState<string | null>(null);
 
   const typeahead = usePlacesAutocomplete(regionCode ? { regionCode } : undefined);
+  const addressMessage = addressError ?? mapsUnavailableMessage(typeahead.error);
 
   const handlePick = useCallback(
     async (placeId: string) => {
-      setAddressError(false);
+      setAddressError(null);
       const closingToken = typeahead.pickSuggestion(placeId);
       try {
         const res = await typedApiRaw.get('/api/places/resolve', {
           query: { placeId, ...(closingToken ? { sessionToken: closingToken } : {}) },
         });
-        if (!res.ok) throw new Error('resolve failed');
+        if (!res.ok) {
+          setAddressError(mapsUnavailableMessage(res.error) ?? ADDRESS_UNRESOLVED);
+          return;
+        }
         const data = jsonData(res) as { lat: number; lng: number };
         if (!isValidCoord({ lat: data.lat, lng: data.lng })) throw new Error('invalid coordinate');
         setFlyToSignal({ coord: { lat: data.lat, lng: data.lng }, zoom: 15 });
-      } catch {
-        setAddressError(true);
+      } catch (err) {
+        setAddressError(mapsUnavailableMessage(err) ?? ADDRESS_UNRESOLVED);
       }
     },
     [typeahead],
@@ -398,11 +405,11 @@ export function CustomPoiForm({
                 id={`${testIdPrefix}-address`}
                 type="text"
                 value={typeahead.query}
-                onChange={(e) => { setAddressError(false); typeahead.setQuery(e.target.value); }}
+                onChange={(e) => { setAddressError(null); typeahead.setQuery(e.target.value); }}
                 placeholder="輸入地址縮放地圖（選填）"
                 autoComplete="off"
-                aria-invalid={addressError || undefined}
-                aria-describedby={addressError ? `${testIdPrefix}-address-error` : undefined}
+                aria-invalid={addressMessage ? true : undefined}
+                aria-describedby={addressMessage ? `${testIdPrefix}-address-error` : undefined}
                 data-testid={`${testIdPrefix}-address-typeahead`}
                 {...typeaheadKb.inputProps}
               />
@@ -438,7 +445,7 @@ export function CustomPoiForm({
             <div className="tp-custom-poi-form-helper">
               選填 — 縮放地圖到大概區域。最終 lat/lng 以地圖中心為準。
             </div>
-            {addressError && <div className="tp-custom-poi-form-row-error" id={`${testIdPrefix}-address-error`} role="alert">無法取得此地址的位置。請改選其他候選，或拖曳地圖選位置。</div>}
+            {addressMessage && <div className="tp-custom-poi-form-row-error" id={`${testIdPrefix}-address-error`} role="alert">{addressMessage}</div>}
           </div>
         </div>
 

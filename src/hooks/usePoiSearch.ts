@@ -3,6 +3,7 @@ import type { PoiSearchResult } from '../types/poi';
 // v2.33.39 round 4: 改走 apiFetchRaw，與 sibling hook (useTrip / useChatPagination)
 // 一致。bare fetch 會繞過 reportFetchResult → useOnlineStatus offline-toast 失效。
 import { jsonData, typedApiRaw } from '../lib/api/typed';
+import { mapsUnavailableMessage } from '../lib/mapsUnavailable';
 
 interface UsePoiSearchOptions {
   /** Disable the hook entirely (e.g. when not on search tab). Default: true (enabled). */
@@ -32,6 +33,7 @@ interface UsePoiSearchResult {
     status: 'idle' | 'loading' | 'success' | 'error';
     results: PoiSearchResult[];
     error: 'http-error' | 'network-error' | null;
+    message: string | null;
   };
   retry: () => void;
 }
@@ -83,6 +85,7 @@ export function usePoiSearch({
     status: 'loading' | 'success' | 'error';
     results: PoiSearchResult[];
     error: 'http-error' | 'network-error' | null;
+    message: string | null;
   } | null>(null);
   const [generation, setGeneration] = useState(0);
   const retry = useCallback(() => setGeneration((value) => value + 1), []);
@@ -101,7 +104,7 @@ export function usePoiSearch({
 
   useEffect(() => {
     if (!enabled || trimmed.length < 2) return;
-    setResult({ key, status: 'loading', results: [], error: null });
+    setResult({ key, status: 'loading', results: [], error: null, message: null });
     debounceRef.current = setTimeout(async () => {
       const ctrl = new AbortController();
       abortRef.current = ctrl;
@@ -112,7 +115,7 @@ export function usePoiSearch({
         });
         if (!resp.ok) {
           if (currentKeyRef.current === key && !ctrl.signal.aborted) {
-            setResult({ key, status: 'error', results: [], error: 'http-error' });
+            setResult({ key, status: 'error', results: [], error: 'http-error', message: mapsUnavailableMessage(resp.error) });
           }
           return;
         }
@@ -122,12 +125,12 @@ export function usePoiSearch({
           : Array.isArray(raw) ? raw : (raw as { results?: unknown } | null)?.results;
         const rows = Array.isArray(normalised) ? normalised.filter(isValidPoi) : [];
         if (currentKeyRef.current === key && !ctrl.signal.aborted) {
-          setResult({ key, status: 'success', results: rows, error: null });
+          setResult({ key, status: 'success', results: rows, error: null, message: null });
         }
       } catch (err) {
         if ((err as { name?: string })?.name === 'AbortError') return;
         if (currentKeyRef.current === key && !ctrl.signal.aborted) {
-          setResult({ key, status: 'error', results: [], error: 'network-error' });
+          setResult({ key, status: 'error', results: [], error: 'network-error', message: null });
         }
       }
     }, debounceMs);
@@ -138,9 +141,9 @@ export function usePoiSearch({
   }, [enabled, trimmed, region, limit, debounceMs, key]);
 
   const state = !enabled || trimmed.length < 2
-    ? { status: 'idle' as const, results: [], error: null }
+    ? { status: 'idle' as const, results: [], error: null, message: null }
     : result?.key === key
-      ? { status: result.status, results: result.results, error: result.error }
-      : { status: 'loading' as const, results: [], error: null };
+      ? { status: result.status, results: result.results, error: result.error, message: result.message }
+      : { status: 'loading' as const, results: [], error: null, message: null };
   return { state, retry };
 }

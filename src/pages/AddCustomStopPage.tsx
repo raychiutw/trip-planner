@@ -39,6 +39,7 @@ import {
   isValidCoord,
   type Coord,
 } from '../lib/locationPicker';
+import { mapsUnavailableMessage } from '../lib/mapsUnavailable';
 
 interface DayApiRow {
   id: number;
@@ -71,6 +72,8 @@ function deriveDayLabel(day: DayApiRow | null, dayNum: number): string {
   const shortDate = date ? formatDateLabel(date) : '';
   return `Day ${dayNum}${shortDate ? ` · ${shortDate}` : ''}${dow ? `（${dow}）` : ''}`;
 }
+
+const ADDRESS_UNRESOLVED = '無法取得此地址的位置。請改選其他候選，或拖曳地圖選位置。';
 
 const SCOPED_STYLES = `
   .tp-custom-stop-shell {
@@ -403,26 +406,30 @@ export default function AddCustomStopPage() {
     (message: string | null, field?: 'duration') => setSubmitErr(message === null ? null : { message, field }),
     [],
   );
-  const [addressError, setAddressError] = useState(false);
+  const [addressError, setAddressError] = useState<string | null>(null);
   const durationInvalid = submitErr?.field === 'duration';
   const allowLeaveRef = useRef(false);
 
   const typeahead = usePlacesAutocomplete();
+  const addressMessage = addressError ?? mapsUnavailableMessage(typeahead.error);
 
   const handlePickSuggestion = useCallback(
     async (placeId: string) => {
-      setAddressError(false);
+      setAddressError(null);
       const closingToken = typeahead.pickSuggestion(placeId);
       try {
         const res = await typedApiRaw.get('/api/places/resolve', {
           query: { placeId, ...(closingToken ? { sessionToken: closingToken } : {}) },
         });
-        if (!res.ok) throw new Error('resolve failed');
+        if (!res.ok) {
+          setAddressError(mapsUnavailableMessage(res.error) ?? ADDRESS_UNRESOLVED);
+          return;
+        }
         const data = jsonData(res) as { lat: number; lng: number };
         if (!isValidCoord({ lat: data.lat, lng: data.lng })) throw new Error('invalid coordinate');
         setFlyToSignal({ coord: { lat: data.lat, lng: data.lng }, zoom: 15 });
-      } catch {
-        setAddressError(true);
+      } catch (err) {
+        setAddressError(mapsUnavailableMessage(err) ?? ADDRESS_UNRESOLVED);
       }
     },
     [typeahead],
@@ -601,11 +608,11 @@ export default function AddCustomStopPage() {
                     type="text"
                     className="tp-custom-stop-input"
                     value={typeahead.query}
-                    onChange={(e) => { setAddressError(false); typeahead.setQuery(e.target.value); }}
+                    onChange={(e) => { setAddressError(null); typeahead.setQuery(e.target.value); }}
                     placeholder="輸入地址縮放地圖（選填）"
                     autoComplete="off"
-                    aria-invalid={addressError || undefined}
-                    aria-describedby={addressError ? 'cs-address-error' : undefined}
+                    aria-invalid={addressMessage ? true : undefined}
+                    aria-describedby={addressMessage ? 'cs-address-error' : undefined}
                     data-testid="add-custom-stop-address-typeahead"
                     {...typeaheadKb.inputProps}
                   />
@@ -639,7 +646,7 @@ export default function AddCustomStopPage() {
                   )}
                 </div>
                 <div className="tp-custom-stop-help">選填 — 用來把地圖縮放到大概區域，最終位置仍以地圖中心為準。</div>
-                {addressError && <div className="tp-custom-stop-error" id="cs-address-error" role="alert">無法取得此地址的位置。請改選其他候選，或拖曳地圖選位置。</div>}
+                {addressMessage && <div className="tp-custom-stop-error" id="cs-address-error" role="alert">{addressMessage}</div>}
               </div>
 
               <div className="tp-custom-stop-field">

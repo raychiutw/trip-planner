@@ -19,6 +19,7 @@ vi.mock('../../src/lib/apiClient', () => ({
 }));
 
 import GooglePoiCard from '../../src/components/trip/GooglePoiCard';
+import { ApiError } from '../../src/lib/errors';
 
 const POI = { placeId: 'ChIJ-okinawa-1', lat: 26.2, lng: 127.6 };
 
@@ -49,6 +50,14 @@ describe('GooglePoiCard', () => {
     apiFetchMock.mockRejectedValue(new Error('DATA_NOT_FOUND'));
     render(<GooglePoiCard poi={POI} onClose={vi.fn()} />);
     await waitFor(() => expect(screen.getByText('Google 地圖地點')).toBeInTheDocument());
+  });
+
+  it('shows the maps quota message instead of a place name when resolve is unavailable', async () => {
+    apiFetchMock.mockRejectedValue(new ApiError('MAPS_QUOTA_EXHAUSTED', 503, undefined, { error: { code: 'MAPS_QUOTA_EXHAUSTED', message: '查詢額度暫時用完，請稍後再試', reason: 'upstream_rate_limit', resumeAt: '2026-12-13T09:01:00.000Z', resumeDate: '2026-12-13' } }));
+    render(<GooglePoiCard poi={POI} onClose={vi.fn()} />);
+    await waitFor(() => expect(screen.getByText('查詢額度暫時用完，請稍後再試')).toBeInTheDocument());
+    expect(screen.queryByText('Google 地圖地點')).toBeNull();
+    expect(screen.getByRole('button', { name: /在 Google 地圖開啟/ })).toBeInTheDocument();
   });
 
   it('close button calls onClose', async () => {
