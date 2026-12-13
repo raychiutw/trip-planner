@@ -32,7 +32,7 @@
 
 ## 目前快照
 
-`contracts/openapi.json` 取自 trip-planner-api 分支 `feat/third-party-quotas`（e2d3910）本機 `createApp().request('/openapi.json')` 的匯出（2026-12-13，108 條路徑；含 `/api/places/resolve` 的 `mode` 參數，#1809；重算交通時間的 `from`／`nextFrom` 續算，#1811；`/api/poi-search` 需登入、不回評分、每人每日上限 429，trip-planner-api#141）；部署後要再對 production `GET https://trip-planner-api-production.lean-lean.workers.dev/openapi.json` 用 `--against` 比對一次。從 production 更新的指令：`curl -sS <上述網址> -o /tmp/o.json && node -e "const fs=require('fs');fs.writeFileSync('contracts/openapi.json',JSON.stringify(JSON.parse(fs.readFileSync('/tmp/o.json','utf8')),null,2)+'\\n')" && npm run gen:api`，再跑 `npm run check:api-contract` 與測試。
+`contracts/openapi.json` 取自 trip-planner-api 分支 `feat/third-party-quotas`（97857ce）本機 `createApp().request('/openapi.json')` 的匯出（2026-12-13，108 條路徑；含 `/api/places/resolve` 的 `mode` 參數，#1809；重算交通時間的 `from`／`nextFrom` 續算，#1811；`/api/poi-search` 需登入、不回評分、每人每日上限 429，trip-planner-api#141；交通段 POST／PATCH 的 503 `MapsUnavailableError`、額度錯誤選填 `nextFrom`）；部署後要再對 production `GET https://trip-planner-api-production.lean-lean.workers.dev/openapi.json` 用 `--against` 比對一次。從 production 更新的指令：`curl -sS <上述網址> -o /tmp/o.json && node -e "const fs=require('fs');fs.writeFileSync('contracts/openapi.json',JSON.stringify(JSON.parse(fs.readFileSync('/tmp/o.json','utf8')),null,2)+'\\n')" && npm run gen:api`，再跑 `npm run check:api-contract` 與測試。
 
 **局部同步（例外，#1782）**：`components.schemas.Account_ChangePasswordBody` 取自 trip-planner-api 分支 `feat/third-party-mcp`（4edd44a）的匯出，只替換這一個 schema（新增選填 `revoke_access_tokens`）。同一份匯出還有尚未上線的 `/api/account/access-tokens*` 端點，整份覆蓋會一起帶進來，所以這次沒有整份同步；在那些端點上線、恢復整份同步之前，`--against` 會顯示這些已知差異。
 

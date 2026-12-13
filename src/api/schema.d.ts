@@ -9195,7 +9195,7 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
-                /** @description Google Maps 已被 kill switch 鎖定（MAPS_LOCKED），或路線本月額度不足本次重算所需（MAPS_QUOTA_EXHAUSTED，附 reason／resumeAt／resumeDate） */
+                /** @description Google Maps 已被 kill switch 鎖定（MAPS_LOCKED）；本月路線額度已用完（MAPS_QUOTA_EXHAUSTED，reason=monthly_limit；剩餘額度不足一頁時不回 503，改只算扣得到的段數並回 nextFrom）；或頁中途 Google 回額度錯誤（MAPS_QUOTA_EXHAUSTED，reason=upstream_rate_limit，已算好的段照常寫入，帶 nextFrom 時於 resumeAt 後以 from=nextFrom 續算） */
                 503: {
                     headers: {
                         [name: string]: unknown;
@@ -9340,6 +9340,15 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
+                /** @description 需要重算交通時間時，Google Maps 已被手動停用（MAPS_LOCKED）或路線額度用完（MAPS_QUOTA_EXHAUSTED，附 reason／resumeAt／resumeDate）；交通段不變。其他 Google 失敗不回 503，改保留舊值 */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MapsUnavailableError"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -9439,6 +9448,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 需要重算交通時間時，Google Maps 已被手動停用（MAPS_LOCKED）或路線額度用完（MAPS_QUOTA_EXHAUSTED，附 reason／resumeAt／resumeDate）；交通段不變。其他 Google 失敗不回 503，改保留舊值 */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MapsUnavailableError"];
                     };
                 };
             };
@@ -10550,6 +10568,8 @@ export interface components {
                 resumeAt: string;
                 /** @description 恢復日期（台灣日期，YYYY-MM-DD） */
                 resumeDate: string;
+                /** @description 僅重算交通（recompute-travel）：已寫入到這段之前，之後以 from=<nextFrom> 續算 */
+                nextFrom?: string;
             };
         };
         Pois_AutocompleteBody: {

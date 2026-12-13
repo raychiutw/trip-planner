@@ -46,6 +46,7 @@ import { saveSegment } from '../lib/segmentMutations';
 import { setMaster, deleteEntry, updateEntry, updateEntryPoi, removeAlternate, reorderAlternates } from '../lib/entryMutations';
 import type { ErrorCodeType } from '../types/api';
 import { ApiError } from '../lib/errors';
+import { mapsUnavailableMessage } from '../lib/mapsUnavailable';
 import { escUrl } from '../lib/sanitize';
 import { EVENT } from '../lib/events';
 import { haversineMeters, avgLatLng, CROSS_REGION_THRESHOLD_M, type LatLng } from '../lib/geo';
@@ -1299,7 +1300,7 @@ function EditEntryPageContent() {
     const saveScope = saveScopeRef.current;
     setSubmitting(true);
 
-    const requests: Promise<{ scope: 'entry' | 'segment'; ok: boolean; status: number; text?: string }>[] = [];
+    const requests: Promise<{ scope: 'entry' | 'segment'; ok: boolean; status: number; text?: string; message?: string | null }>[] = [];
 
     if (dirty.entryDirty) {
       const body: Record<string, unknown> = {};
@@ -1333,7 +1334,7 @@ function EditEntryPageContent() {
       requests.push(
         saveSegment(tripId, { segmentId: segment?.id, fromEntryId: prevEntry.id, toEntryId: entryId }, body)
           .then(() => ({ scope: 'segment', ok: true, status: 200 }),
-            (err: unknown) => ({ scope: 'segment', ok: false, status: err instanceof ApiError ? err.status : 0 })),
+            (err: unknown) => ({ scope: 'segment', ok: false, status: err instanceof ApiError ? err.status : 0, message: mapsUnavailableMessage(err) })),
       );
     }
 
@@ -1366,7 +1367,7 @@ function EditEntryPageContent() {
       }
       failedAutoSaveRef.current = draftSignature;
       const msg = failures
-        .map((f) => `${f.scope === 'entry' ? '景點' : '移動方式'}儲存失敗 (${f.status})`)
+        .map((f) => f.message ?? `${f.scope === 'entry' ? '景點' : '移動方式'}儲存失敗 (${f.status})`)
         .join('；');
       // v2.33.136-139: 對齊 mockup spec「儲存失敗 → 重試 + toast error」+
       // user feedback「右上角不用顯示狀態」。失敗走 toast，無 inline / titleBar
