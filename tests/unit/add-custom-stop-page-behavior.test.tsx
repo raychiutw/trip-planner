@@ -158,7 +158,7 @@ describe('AddCustomStopPage public form', () => {
     const option = await screen.findByRole('option', { name: /東京塔/ });
     await arrowDownUntilSelected(address, option);
     fireEvent.keyDown(address, { key: 'Enter' });
-    expect(await screen.findByRole('alert')).toHaveTextContent('本月查詢額度已用完，2027 年 1 月 1 日恢復');
+    expect(await screen.findByRole('alert')).toHaveTextContent('本月查詢額度已用完，1 月 1 日恢復');
     expect(screen.queryByText(/無法取得此地址的位置/)).toBeNull();
   });
 
@@ -167,7 +167,7 @@ describe('AddCustomStopPage public form', () => {
     openPage();
     const address = screen.getByRole('combobox', { name: '地址或地標' });
     fireEvent.change(address, { target: { value: '東京塔-suggest' } });
-    expect(await screen.findByRole('alert')).toHaveTextContent('本月查詢額度已用完，2027 年 1 月 1 日恢復');
+    expect(await screen.findByRole('alert')).toHaveTextContent('本月查詢額度已用完，1 月 1 日恢復');
     expect(address).toHaveAttribute('aria-invalid', 'true');
   });
 

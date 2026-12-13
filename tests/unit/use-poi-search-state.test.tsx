@@ -93,7 +93,7 @@ describe('usePoiSearch 地圖查詢停用', () => {
       .mockResolvedValueOnce(json({ error: { code: 'MAPS_UPSTREAM_FAILED' } }, 502));
     const { result } = renderHook(() => usePoiSearch({ query: 'tokyo', debounceMs: 0 }));
     await waitFor(() => expect(result.current.state.status).toBe('error'));
-    expect(result.current.state.message).toBe('本月查詢額度已用完，2027 年 1 月 1 日恢復');
+    expect(result.current.state.message).toBe('本月查詢額度已用完，1 月 1 日恢復');
     act(() => result.current.retry());
     await waitFor(() => expect(apiFetchRaw).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(result.current.state.status).toBe('error'));

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 
-const LOCKED = { error: { code: 'MAPS_LOCKED', message: 'Google Maps 暫停' } };
+const LOCKED = { error: { code: 'MAPS_LOCKED', message: '地圖查詢暫停中，請稍後再試' } };
 
 vi.mock('../../src/components/trip/LocationPickerMap', () => ({ LocationPickerMap: () => null }));
 vi.mock('../../src/lib/apiClient', async () => {

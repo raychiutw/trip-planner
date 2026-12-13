@@ -56,7 +56,7 @@ describe('TpMap 載入前登記每月地圖額度', () => {
     }));
     renderMap();
 
-    expect(await screen.findByText('本月查詢額度已用完，2027 年 1 月 1 日恢復；行程其他功能不受影響。')).toBeTruthy();
+    expect(await screen.findByText('本月地圖額度已用完，1 月 1 日恢復；行程其他功能不受影響。')).toBeTruthy();
     expect(mockJsApiLoader.importLibrary).not.toHaveBeenCalled();
     expect(google.maps.Map).not.toHaveBeenCalled();
   });

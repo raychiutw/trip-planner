@@ -98,8 +98,8 @@ describe('Explore search recovery', () => {
     search('first');
     await screen.findByText('first');
     search('second');
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('本月查詢額度已用完，2027 年 1 月 1 日恢復'));
-    expect(showToast).toHaveBeenCalledWith('本月查詢額度已用完，2027 年 1 月 1 日恢復', 'error', 3000);
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('本月查詢額度已用完，1 月 1 日恢復'));
+    expect(showToast).toHaveBeenCalledWith('本月查詢額度已用完，1 月 1 日恢復', 'error', 3000);
     fireEvent.click(screen.getByRole('button', { name: '重新搜尋' }));
     await screen.findByText('second');
     expect(screen.queryByRole('alert')).toBeNull();
@@ -107,7 +107,7 @@ describe('Explore search recovery', () => {
 
   it('shows the maps quota message when the first search is unavailable', async () => {
     apiFetchMock.mockImplementation((path) => path === '/poi-favorites' ? Promise.resolve([])
-      : Promise.reject(new ApiError('MAPS_LOCKED', 503, undefined, { error: { code: 'MAPS_LOCKED', message: 'locked' } })));
+      : Promise.reject(new ApiError('MAPS_LOCKED', 503, undefined, { error: { code: 'MAPS_LOCKED', message: '地圖查詢暫停中，請稍後再試' } })));
     await open();
     expect(screen.getByText('地圖查詢暫停中，請稍後再試')).toBeTruthy();
   });

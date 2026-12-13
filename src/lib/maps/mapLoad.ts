@@ -11,7 +11,7 @@ export class MapLoadBlockedError extends Error {
 const FAILED = '地圖載入失敗，請稍後再試';
 
 function blockedMessage(status: number, error: unknown): string {
-  return mapsUnavailableMessage(error) ?? (status === 429 ? '地圖載入太頻繁，請稍後再試' : FAILED);
+  return mapsUnavailableMessage(error, 'map') ?? (status === 429 ? '地圖載入太頻繁，請稍後再試' : FAILED);
 }
 
 export async function registerMapLoad(): Promise<void> {

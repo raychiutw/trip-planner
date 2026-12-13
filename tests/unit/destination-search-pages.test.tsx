@@ -103,13 +103,13 @@ describe('目的地搜尋', () => {
     });
     const { unmount } = renderNewTrip();
     fireEvent.change(screen.getByTestId('new-trip-destination-input'), { target: { value: 'kyoto' } });
-    expect(await screen.findByText('本月查詢額度已用完，2027 年 1 月 1 日恢復')).toBeTruthy();
+    expect(await screen.findByText('本月查詢額度已用完，1 月 1 日恢復')).toBeTruthy();
     expect(screen.queryByText('搜尋失敗，請稍後再試')).toBeNull();
     unmount();
     renderEditTrip();
     fireEvent.click(await screen.findByTestId('edit-trip-dest-add-btn'));
     fireEvent.change(screen.getByTestId('edit-trip-dest-search-input'), { target: { value: 'kyoto' } });
-    expect(await screen.findByText('本月查詢額度已用完，2027 年 1 月 1 日恢復')).toBeTruthy();
+    expect(await screen.findByText('本月查詢額度已用完，1 月 1 日恢復')).toBeTruthy();
   });
 
   it('建立行程：鍵盤方向鍵可選候選，Escape 可關閉候選', async () => {

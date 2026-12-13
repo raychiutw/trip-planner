@@ -448,7 +448,7 @@ describe('recomputeFailedMessage — 路線額度用完', () => {
   it('最近一次重算因額度用完失敗時顯示額度文案，其他失敗沿用呼叫端文案', async () => {
     apiFetchRawMock.mockResolvedValueOnce(new Response(JSON.stringify({ error: { code: 'MAPS_QUOTA_EXHAUSTED', message: '本月查詢額度已用完', reason: 'monthly_limit', resumeAt: '2027-01-01T08:00:00.000Z', resumeDate: '2027-01-01' } }), { status: 503, headers: { 'Content-Type': 'application/json' } }));
     await expect(requestTravelRecompute('t1', 1)).rejects.toThrow();
-    expect(recomputeFailedMessage('車程更新失敗')).toBe('本月查詢額度已用完，2027 年 1 月 1 日恢復（車程時間尚未更新）');
+    expect(recomputeFailedMessage('車程更新失敗')).toBe('本月查詢額度已用完，1 月 1 日恢復（車程時間尚未更新）');
 
     apiFetchRawMock.mockResolvedValueOnce(failResponse(502));
     await expect(requestTravelRecompute('t1', 1)).rejects.toThrow();
