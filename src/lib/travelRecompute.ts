@@ -168,6 +168,11 @@ export function requestTravelRecompute(
     const seenFrom = new Set<string>();
     let from: string | undefined;
     let pages = 0;
+    const settle = (rateLimit: typeof lastRateLimit, mapsUnavailable: string | null) => {
+      lastRateLimit = rateLimit;
+      lastMapsUnavailable = mapsUnavailable;
+      if (pages > 0) window.dispatchEvent(new CustomEvent(EVENT.segmentUpdated, { detail: { tripId } }));
+    };
     do {
       const query = { ...(day != null ? { day: String(day) } : {}), ...(from ? { from } : {}) };
       const res = await typedApiRaw.post('/api/trips/{id}/recompute-travel', {
@@ -176,9 +181,10 @@ export function requestTravelRecompute(
       });
       if (!res.ok) {
         const seconds = Number(res.headers.get('Retry-After'));
-        lastRateLimit = res.status === 429 ? { retryAfter: Number.isInteger(seconds) && seconds > 0 ? seconds : undefined } : null;
-        lastMapsUnavailable = mapsUnavailableMessage(res.error);
-        if (pages > 0) window.dispatchEvent(new CustomEvent(EVENT.segmentUpdated, { detail: { tripId } }));
+        settle(
+          res.status === 429 ? { retryAfter: Number.isInteger(seconds) && seconds > 0 ? seconds : undefined } : null,
+          mapsUnavailableMessage(res.error),
+        );
         throw Object.assign(new Error(`recompute-travel ${res.status}`), { status: res.status });
       }
       pages++;
@@ -189,16 +195,12 @@ export function requestTravelRecompute(
       total.errorsDetail.push(...(data.errorsDetail ?? []));
       from = data.nextFrom;
       if (from && (seenFrom.has(from) || pages >= MAX_RECOMPUTE_PAGES)) {
-        lastRateLimit = null;
-        lastMapsUnavailable = null;
-        window.dispatchEvent(new CustomEvent(EVENT.segmentUpdated, { detail: { tripId } }));
+        settle(null, null);
         throw new Error(`recompute-travel stopped at ${from}`);
       }
       if (from) seenFrom.add(from);
     } while (from);
-    lastRateLimit = null;
-    lastMapsUnavailable = null;
-    window.dispatchEvent(new CustomEvent(EVENT.segmentUpdated, { detail: { tripId } }));
+    settle(null, null);
     return total;
   })();
 
