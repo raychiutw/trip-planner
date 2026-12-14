@@ -38,7 +38,7 @@ const TRIPS: MyTrip[] = [
 
 const STYLES = `
 .tp-bfs-focus { max-width: 480px; margin: 0 auto; padding: 40px 20px 140px; display: flex; flex-direction: column; align-items: stretch; text-align: center; }
-@media (min-width: 761px) { .tp-bfs-focus { padding-top: 72px; } }
+@media (min-width: 761px) { .tp-bfs-focus { padding-top: 72px; max-width: 560px; } }
 .tp-bfs-icon { align-self: center; width: 64px; height: 64px; border-radius: 50%; background: var(--color-accent-subtle, var(--color-tertiary)); color: var(--color-accent-fill); display: grid; place-items: center; margin-bottom: 16px; }
 .tp-bfs-icon .svg-icon, .tp-bfs-icon svg { width: 32px; height: 32px; }
 .tp-bfs-title { margin: 0; font-size: var(--font-size-title2, 1.375rem); font-weight: 800; color: var(--color-foreground); }
@@ -47,6 +47,8 @@ const STYLES = `
 .tp-bfs-cap-label + .tp-bfs-cap, .tp-bfs-cap + .tp-bfs-cap-label { margin-top: 0; }
 .tp-bfs-cap { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 8px 8px 8px 22px; border-radius: var(--radius-full); background: var(--color-tertiary); color: var(--color-foreground); font-family: 'SF Mono', ui-monospace, monospace; font-size: var(--font-size-footnote); text-align: left; box-sizing: border-box; }
 .tp-bfs-cap.is-center { justify-content: center; padding: 14px 22px; font-size: var(--font-size-callout); text-align: center; }
+.tp-bfs-cap.is-token { padding: 14px 24px; font-size: var(--font-size-footnote); }
+.tp-bfs-cap.is-token code { text-align: left; }
 .tp-bfs-cap code { flex: 1; min-width: 0; word-break: break-all; line-height: 1.5; }
 .tp-bfs-cap .tp-btn { flex-shrink: 0; border-radius: var(--radius-full); }
 .tp-bfs-gap { height: 20px; }
@@ -57,9 +59,6 @@ const STYLES = `
 .tp-bfs-actions .tp-btn { width: 100%; min-height: 52px; font-size: var(--font-size-callout); }
 .tp-bfs-soft { background: var(--color-tertiary); border-color: transparent; color: var(--color-accent-fill); }
 .tp-bfs-hint { margin: 0 8px; font-size: var(--font-size-footnote); color: var(--color-muted); line-height: 1.55; }
-.tp-bfs-mini { display: flex; align-items: center; gap: 10px; margin-top: 0; padding: 12px 8px 12px 18px; border: 1px solid var(--color-border); border-radius: var(--radius-full); background: var(--color-background); text-align: left; }
-.tp-bfs-mini code { flex: 1; min-width: 0; font-family: 'SF Mono', ui-monospace, monospace; font-size: var(--font-size-footnote); word-break: break-all; }
-.tp-bfs-mini .tp-btn { flex-shrink: 0; border-radius: var(--radius-full); }
 
 .tp-bfs-actions.is-tight { margin-top: 16px; }
 .tp-bfs-url-label { margin-top: 28px; }
@@ -137,14 +136,6 @@ function ForBot({ copier, text, hint }: { copier: Copier; text: string; hint: st
   );
 }
 
-function Capsule({ copier, id, text, ariaLabel }: { copier: Copier; id: string; text: string; ariaLabel: string }) {
-  return (
-    <div className="tp-bfs-cap"><code>{text}</code><CopyButton copier={copier} id={id} text={text} label="複製" ariaLabel={ariaLabel} /></div>
-  );
-}
-
-const TokenLabel = () => <p className="tp-bfs-cap-label">存取權杖<span className="tp-bfs-once">只會顯示這一次</span></p>;
-
 interface VariantProps { done: () => void }
 
 function Login({ done }: VariantProps) {
@@ -161,38 +152,22 @@ function Login({ done }: VariantProps) {
   );
 }
 
-function TokenC1({ done }: VariantProps) {
+function TokenD({ done }: VariantProps) {
   const copier = useCopier();
   return (
     <Shell title="存取權杖已建立" done={done} copier={copier}>
       <Hero title="把網址和存取權杖交給 Bot" sub="兩個都填進 Bot 的連線設定。" />
       <p className="tp-bfs-cap-label">網址</p>
-      <Capsule copier={copier} id="url" text={FAKE_URL} ariaLabel="複製網址" />
-      <div className="tp-bfs-gap" />
-      <TokenLabel />
-      <Capsule copier={copier} id="token" text={FAKE_TOKEN} ariaLabel="複製存取權杖" />
-      <p className="tp-bfs-note">{PASTE_REMINDER}</p>
-      <ForBot copier={copier} text={BOT_TEXT_TOKEN} hint={FOR_BOT_HINT_TOKEN} />
-    </Shell>
-  );
-}
-
-function TokenC2({ done }: VariantProps) {
-  const copier = useCopier();
-  return (
-    <Shell title="存取權杖已建立" done={done} copier={copier}>
-      <Hero title="把網址和存取權杖交給 Bot" sub="兩個都填進 Bot 的連線設定。" />
-      <TokenLabel />
-      <div className="tp-bfs-cap is-center"><code>{FAKE_TOKEN}</code></div>
+      <div className="tp-bfs-cap is-center"><code>{FAKE_URL}</code></div>
+      <div className="tp-bfs-actions is-tight">
+        <CopyButton copier={copier} id="url" text={FAKE_URL} label="複製網址" className="tp-btn tp-btn-primary" />
+      </div>
+      <p className="tp-bfs-cap-label tp-bfs-url-label">存取權杖<span className="tp-bfs-once">只會顯示這一次</span></p>
+      <div className="tp-bfs-cap is-token"><code>{FAKE_TOKEN}</code></div>
       <div className="tp-bfs-actions is-tight">
         <CopyButton copier={copier} id="token" text={FAKE_TOKEN} label="複製存取權杖" className="tp-btn tp-btn-primary" />
       </div>
       <p className="tp-bfs-note">{PASTE_REMINDER}</p>
-      <p className="tp-bfs-cap-label tp-bfs-url-label">網址</p>
-      <div className="tp-bfs-mini">
-        <code>{FAKE_URL}</code>
-        <CopyButton copier={copier} id="url" text={FAKE_URL} label="複製" ariaLabel="複製網址" />
-      </div>
       <ForBot copier={copier} text={BOT_TEXT_TOKEN} hint={FOR_BOT_HINT_TOKEN} />
     </Shell>
   );
@@ -203,8 +178,7 @@ const SCREENS: Record<Screen, { label: string; variants: { key: string; name: st
   token: {
     label: '用存取權杖',
     variants: [
-      { key: 'C1', name: '網址、權杖兩個膠囊上下排', C: TokenC1 },
-      { key: 'C2', name: '主按鈕複製存取權杖＋網址小膠囊', C: TokenC2 },
+      { key: 'D', name: '網址在前，兩個主按鈕', C: TokenD },
     ],
   },
   login: {

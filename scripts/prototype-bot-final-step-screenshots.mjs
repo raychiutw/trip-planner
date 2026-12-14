@@ -8,10 +8,8 @@ mkdirSync(OUT, { recursive: true });
 
 const SHOTS = [
   ['login', 'C', false],
-  ['token', 'C1', false],
-  ['token', 'C2', false],
+  ['token', 'D', false],
   ['login', 'C', true],
-  ['token', 'C2', false, 'token'],
 ];
 const VIEWPORTS = {
   desktop: { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 },
