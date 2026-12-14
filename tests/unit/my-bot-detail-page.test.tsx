@@ -163,7 +163,7 @@ describe('我的 Bot 詳情頁：登入授權', () => {
     renderDetail(`/bot/oauth/${encodeURIComponent(CLAUDE_ID)}`);
     expect(await screen.findByRole('heading', { level: 1, name: 'Claude' })).toBeTruthy();
     const page = screen.getByTestId('my-bot-detail');
-    expect(page.textContent).toContain('登入授權');
+    expect(page.textContent).toContain('帳號登入');
     expect(page.textContent).toContain('2026年12月2日');
     expect(screen.queryByRole('link', { name: '重新建立' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '撤銷' }));

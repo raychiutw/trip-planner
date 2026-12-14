@@ -25,17 +25,6 @@ export const ACCESS_TOKEN_LIMIT = 10;
  */
 export const PUBLIC_MCP_URL = 'https://trip-planner-api-production.lean-lean.workers.dev/mcp';
 
-/** 群組 bot 警告的標題（建立表單與接入說明共用）。 */
-export const GROUP_WARNING = '填進群組 bot，等於讓群組成員使用你的權限';
-
-/** 說明頁範例裡代替真實權杖的佔位字。 */
-export const TOKEN_PLACEHOLDER = '<你的存取權杖>';
-
-/** 常見 mcp.json 格式的範例（`mcpServers.<name>` 的 url＋headers），存取權杖帶在 Authorization header。 */
-export function mcpJsonExample(token: string): string {
-  return JSON.stringify({ mcpServers: { tripline: { url: PUBLIC_MCP_URL, headers: { Authorization: `Bearer ${token}` } } } }, null, 2);
-}
-
 export const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** 距離到期還有幾天（無條件進位；已到期 ≤ 0）。 */

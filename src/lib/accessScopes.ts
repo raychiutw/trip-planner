@@ -1,6 +1,6 @@
 /**
  * 存取範圍（scope）的單一來源：型別、固定順序、使用者文案（名稱＋補充說明）、「會改動資料」標記，
- * 以及存取範圍與成員角色取交集的共用說明。已連結的應用、存取權杖頁、接入說明與同意頁共用這一份
+ * 以及存取範圍與成員角色取交集的共用說明。已連結的應用、存取權杖頁與同意頁共用這一份
  * （詞彙依 GLOSSARY「第三方存取」）。
  */
 import type { components } from '../api/schema';
@@ -25,7 +25,7 @@ export function isAccessScope(s: unknown): s is AccessScope {
 
 interface ScopeInfo {
   label: string;
-  /** 補充說明（同意頁、建立表單、接入說明顯示）。 */
+  /** 補充說明（同意頁、建立表單顯示）。 */
   desc?: string;
   /** 會改動資料的存取範圍，介面以警示底色區分。 */
   write: boolean;
@@ -71,14 +71,14 @@ export interface AccessScopeOption {
   key: AccessScope;
   label: string;
   desc: string;
-  /** 會改動資料：建立表單的群組 bot 警告會轉紅並點名。 */
+  /** 會改動資料。 */
   write: boolean;
 }
 
-/** 建立表單與接入說明的存取範圍清單（固定順序，含名稱與說明）。 */
+/** 建立表單的存取範圍清單（固定順序，含名稱與說明）。 */
 export const ACCESS_SCOPE_OPTIONS: readonly AccessScopeOption[] = ACCESS_SCOPES.map((key) => ({ key, ...ACCESS_SCOPE_INFO[key] }));
 
-/** 存取範圍與成員角色取交集的說明（建立表單、接入說明、同意頁共用）。 */
+/** 存取範圍與成員角色取交集的說明（建立表單、同意頁共用）。 */
 export const INTERSECTION_NOTE = '實際能做的事是存取範圍與你在該行程的角色取交集：你是唯讀旅伴的行程，勾了「修改行程」也改不了。改密碼、刪帳號、管理憑證不在任何存取範圍內。';
 
 /** 指定行程清單上的角色標籤（/api/my-trips 的 role）。 */

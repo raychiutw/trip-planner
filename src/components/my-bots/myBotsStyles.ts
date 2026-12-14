@@ -10,11 +10,6 @@ export const MY_BOTS_STYLES = `
 .tp-mybot-chevron .svg-icon { width: 16px; height: 16px; }
 .tp-mybot-error { padding: 16px 20px 0; }
 .tp-mybot-warn { margin-bottom: 16px; }
-.tp-mybot-disclosure { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 52px; padding: 14px 20px; border: 0; background: transparent; border-radius: var(--radius-lg); font: inherit; font-size: var(--font-size-headline); font-weight: 700; color: var(--color-foreground); cursor: pointer; text-align: left; }
-.tp-mybot-disclosure:hover { background: var(--color-hover); }
-.tp-mybot-disclosure:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
-.tp-mybot-disclosure .svg-icon { width: 16px; height: 16px; color: var(--color-muted); transition: transform 150ms; transform: rotate(90deg); }
-.tp-mybot-disclosure[aria-expanded="false"] .svg-icon { transform: none; }
 .tp-mybot-dl { margin: 0; padding: 16px 20px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 16px; font-size: var(--font-size-footnote); }
 .tp-mybot-dl dt { color: var(--color-muted); white-space: nowrap; }
 .tp-mybot-dl dd { margin: 0; overflow-wrap: anywhere; }
@@ -24,7 +19,6 @@ export const MY_BOTS_STYLES = `
 .tp-mybot-list .tp-mybot-desc { color: var(--color-muted); }
 .tp-mybot-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 8px; }
 .tp-mybot-actions .tp-btn { text-decoration: none; }
-@media (prefers-reduced-motion: reduce) { .tp-mybot-disclosure .svg-icon { transition: none; } }
 @media (max-width: 600px) {
   .tp-mybot-row { flex-direction: row; align-items: center; }
   .tp-mybot-actions .tp-btn { flex: 1 1 auto; }

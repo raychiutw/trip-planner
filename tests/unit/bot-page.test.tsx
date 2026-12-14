@@ -1,6 +1,6 @@
 /**
- * Bot 頁：登入時最上方是「我的 Bot」清單與「接上新的 Bot」，接入說明在清單下方預設收合；
- * 未登入維持說明卡、登入鈕與接入說明。
+ * Bot 頁：登入時最上方是「我的 Bot」清單與「接上新的 Bot」；
+ * 未登入維持說明卡與登入鈕。
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, within, fireEvent } from '@testing-library/react';
@@ -43,6 +43,12 @@ function stubApi(opts: { tokens?: unknown[]; apps?: unknown[] } = {}) {
   }));
 }
 
+function visibleText(el: HTMLElement) {
+  const clone = el.cloneNode(true) as HTMLElement;
+  clone.querySelectorAll('style').forEach((n) => n.remove());
+  return clone.textContent;
+}
+
 function renderBot() {
   return render(
     <MemoryRouter initialEntries={['/bot']}>
@@ -82,7 +88,7 @@ describe('Bot 頁（登入）', () => {
 
     const claude = within(list).getByRole('link', { name: /Claude/ });
     expect(claude.getAttribute('href')).toBe('/bot/oauth/https%3A%2F%2Fclaude.ai%2Foauth%2Fmcp-client-metadata');
-    expect(claude.textContent).toContain('登入授權');
+    expect(claude.textContent).toContain('帳號登入');
     expect(claude.textContent).toContain('可查看、可修改');
     expect(claude.textContent).toContain('全部行程');
     expect(claude.textContent).toContain('授權於 2026年12月2日');
@@ -125,7 +131,7 @@ describe('Bot 頁（登入）', () => {
     const empty = await screen.findByTestId('my-bots-empty');
     expect(empty.textContent).toContain('還沒有接上任何 Bot');
     expect(empty.textContent).toContain('接上新的 Bot');
-    expect(empty.textContent).toContain('選登入授權或存取權杖');
+    expect(empty.textContent).toContain('選用 Tripline 帳號登入或用存取權杖');
   });
 
   it('不列已過期的權杖', async () => {
@@ -143,18 +149,12 @@ describe('Bot 頁（登入）', () => {
     expect((await screen.findByTestId('my-bots-error')).textContent).toContain('無法載入');
   });
 
-  it('接入說明在清單下方、預設收合，按下展開', async () => {
+  it('清單下方沒有接入說明，也沒有技術名詞', async () => {
     auth.user = USER;
     renderBot();
-    const toggle = screen.getByRole('button', { name: '接入說明' });
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(screen.queryByTestId('access-token-guide-url')).toBeNull();
-    expect(screen.getByTestId('my-bots').compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    fireEvent.click(toggle);
-    expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    for (const id of ['url', 'oauth', 'token', 'scopes', 'expiry', 'group-risk']) {
-      expect(screen.getByTestId(`access-token-guide-${id}`)).toBeTruthy();
-    }
+    await screen.findByText('家族群組 MuseBot');
+    expect(screen.queryByText('接入說明')).toBeNull();
+    expect(visibleText(screen.getByTestId('bot-page'))).not.toMatch(/MCP|OAuth|header|mcp\.json/);
   });
 });
 
@@ -170,14 +170,12 @@ describe('Bot 頁（未登入）', () => {
     expect(screen.queryByTestId('login-page')).toBeNull();
   });
 
-  it('說明卡與登入鈕之下顯示完整接入說明（不收合）', () => {
+  it('只有說明卡與登入鈕，沒有接入說明與技術名詞', () => {
     auth.user = null;
     renderBot();
-    const intro = screen.getByTestId('bot-intro');
-    for (const id of ['url', 'oauth', 'token', 'scopes', 'expiry', 'group-risk']) {
-      const section = screen.getByTestId(`access-token-guide-${id}`);
-      expect(intro.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    }
+    expect(screen.queryByText('接入說明')).toBeNull();
+    expect(screen.queryByTestId('access-token-guide-url')).toBeNull();
+    expect(visibleText(screen.getByTestId('bot-page'))).not.toMatch(/MCP|OAuth|header|mcp\.json/);
   });
 
   it('確認登入中不先畫未登入的登入鈕，也不打 api', () => {

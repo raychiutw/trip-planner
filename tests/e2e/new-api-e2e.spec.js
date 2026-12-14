@@ -286,17 +286,15 @@ test.describe('我的 Bot 與接上新的 Bot', () => {
     await expect(page.getByTestId('my-bot-token-at-1')).toBeVisible();
   };
 
-  test('接上新的 Bot：只有我自己帶查看＋修改、全部行程；明文與設定片段只在完成步驟顯示一次，離開後再進來拿不回來', async ({ page, request }) => {
+  test('接上新的 Bot：預設只勾查看行程、全部行程；明文只在完成步驟顯示一次，離開後再進來拿不回來', async ({ page, request }) => {
     await loginWithPassword(page);
     await expect(page).toHaveURL(/\/trips/);
     const bodies = tokenBodies(page);
     await page.goto('/bot/connect');
     await page.getByTestId('connect-bot-mode-token').check();
     await page.getByTestId('connect-bot-next').click();
-    await page.getByTestId('connect-bot-audience-self').check();
-    await page.getByTestId('connect-bot-next').click();
     await expect(page.getByRole('checkbox', { name: /查看行程/ })).toBeChecked();
-    await expect(page.getByRole('checkbox', { name: /修改行程/ })).toBeChecked();
+    await expect(page.getByRole('checkbox', { name: /修改行程/ })).not.toBeChecked();
     await expect(page.getByRole('checkbox', { name: /刪除行程/ })).not.toBeChecked();
     await page.getByTestId('connect-bot-next').click();
     await expect(page.getByTestId('access-token-trips-all')).toBeChecked();
@@ -309,12 +307,8 @@ test.describe('我的 Bot 與接上新的 Bot', () => {
     await expect(page).toHaveURL(/\/bot\/connect$/);
     const plaintext = (await done.getByTestId('access-token-plaintext').textContent()) ?? '';
     expect(plaintext).toMatch(/^tripline_pat_/);
-    await expect(done.getByTestId('access-token-config-header')).toHaveText(`Authorization: Bearer ${plaintext}`);
-    await expect(done.getByTestId('access-token-mcp-json-example')).toContainText('範例');
-    expect(JSON.parse((await done.getByTestId('access-token-mcp-json').textContent()) ?? '')).toEqual({
-      mcpServers: { tripline: { url: PROD_MCP, headers: { Authorization: `Bearer ${plaintext}` } } },
-    });
-    expect(bodies).toEqual([{ name: '家裡的 MuseBot', scopes: ['trips:read', 'trips:write'], tripRange: { kind: 'all' }, expiresInDays: 30 }]);
+    await expect(done.getByTestId('connect-bot-url')).toHaveText(PROD_MCP);
+    expect(bodies).toEqual([{ name: '家裡的 MuseBot', scopes: ['trips:read'], tripRange: { kind: 'all' }, expiresInDays: 30 }]);
     const s = await apiState(request);
     expect(s.issuedTokens).toBe(1);
     const created = s.accessTokens['u-demo'].find((t) => t.name === '家裡的 MuseBot');
@@ -339,13 +333,13 @@ test.describe('我的 Bot 與接上新的 Bot', () => {
     await page.goto('/bot/connect');
     await page.getByTestId('connect-bot-mode-token').check();
     await page.getByTestId('connect-bot-next').click();
-    await page.getByTestId('connect-bot-audience-group').check();
+    await page.getByTestId('access-token-scope-trips:write').check();
     await page.getByTestId('connect-bot-next').click();
-    await expect(page.getByTestId('connect-bot-progress')).toContainText('第 2 步，共 5 步');
+    await expect(page.getByTestId('connect-bot-progress')).toContainText('第 2 步，共 4 步');
     await expect(page).toHaveURL(/\/bot\/connect$/);
     await page.goBack();
-    await expect(page.getByTestId('connect-bot-progress')).toContainText('第 1 步，共 5 步');
-    await expect(page.getByTestId('connect-bot-audience-group')).toBeChecked();
+    await expect(page.getByTestId('connect-bot-progress')).toContainText('第 1 步，共 4 步');
+    await expect(page.getByTestId('access-token-scope-trips:write')).toBeChecked();
     await page.goBack();
     await expect(page.getByTestId('connect-bot-mode-token')).toBeChecked();
     await page.getByRole('button', { name: '返回' }).click();
@@ -361,7 +355,7 @@ test.describe('我的 Bot 與接上新的 Bot', () => {
 
   test('存取權杖與 登入授權同一張清單；撤銷權杖後 api 端立即撤銷，重新整理也不再出現', async ({ page, request }) => {
     await openList(page);
-    await expect(page.getByTestId(`my-bot-oauth-${CLAUDE_ID}`)).toContainText('登入授權');
+    await expect(page.getByTestId(`my-bot-oauth-${CLAUDE_ID}`)).toContainText('帳號登入');
     await expect(page.getByTestId('my-bot-oauth-calendar-exporter')).toBeVisible();
     await page.getByTestId('my-bot-token-at-1').click();
     await page.getByTestId('my-bot-revoke').click();
@@ -394,8 +388,6 @@ test.describe('我的 Bot 與接上新的 Bot', () => {
     await page.getByTestId('my-bot-recreate').click();
     await expect(page).toHaveURL(/\/bot\/connect\?from=at-2$/);
     await expect(page.getByTestId('access-token-recreate-note')).toContainText('我的 MuseBot');
-    await page.getByTestId('connect-bot-audience-self').check();
-    await page.getByTestId('connect-bot-next').click();
     await expect(page.getByRole('checkbox', { name: /修改行程/ })).toBeChecked();
     await page.getByTestId('connect-bot-next').click();
     await expect(page.getByTestId('access-token-trips-selected')).toBeChecked();
@@ -459,7 +451,7 @@ test.describe('登入授權：MCP OAuth client', () => {
 
     const mcpRow = page.getByTestId(`my-bot-oauth-${MCP_CLIENT_ID}`);
     await expect(mcpRow).toContainText('Claude');
-    await expect(mcpRow).toContainText('登入授權');
+    await expect(mcpRow).toContainText('帳號登入');
     await expect(mcpRow).toContainText('可查看、可修改');
     await expect(mcpRow).toContainText('1 個行程');
     const oauthRow = page.getByTestId('my-bot-oauth-calendar-exporter');

@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe('我的 Bot', () => {
-  test('Bot 分頁最上方是我的 Bot：權杖與 登入授權同一張、即將到期有標示，接入說明預設收合', async ({ page }) => {
+  test('Bot 分頁最上方是我的 Bot：權杖與 登入授權同一張、即將到期有標示，沒有接入說明', async ({ page }) => {
     await page.goto('/bot');
     const list = page.getByTestId('my-bots');
     await expect(list.getByRole('heading', { name: '我的 Bot' })).toBeVisible();
@@ -21,16 +21,11 @@ test.describe('我的 Bot', () => {
     await expect(family).not.toContainText('即將到期');
     await expect(page.getByTestId('my-bot-token-at-2')).toContainText('即將到期');
     const claude = page.getByTestId(`my-bot-oauth-${CLAUDE_ID}`);
-    await expect(claude).toContainText('登入授權');
+    await expect(claude).toContainText('帳號登入');
     await expect(claude).toContainText('授權於');
     await expect(page.getByTestId('my-bots-connect')).toHaveAttribute('href', '/bot/connect');
     await expect(list.getByRole('button', { name: /撤銷/ })).toHaveCount(0);
-
-    const toggle = page.getByTestId('bot-guide-toggle');
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(page.getByTestId('access-token-guide-url')).toHaveCount(0);
-    await toggle.click();
-    await expect(page.getByTestId('access-token-guide-url')).toBeVisible();
+    await expect(page.getByText('接入說明')).toHaveCount(0);
   });
 
   test('點列進詳情頁；權杖有重新建立，撤銷先確認、確認後回清單且那一列消失', async ({ page }) => {

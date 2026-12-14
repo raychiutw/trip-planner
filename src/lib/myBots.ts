@@ -10,7 +10,7 @@ export type TokenBot = MyBotBase & { kind: 'token'; tokenHint: string; expiresAt
 export type OauthBot = MyBotBase & { kind: 'oauth'; description: string | null; grantedAt: number };
 export type MyBot = TokenBot | OauthBot;
 
-export const MY_BOT_KIND_LABEL: Record<MyBot['kind'], string> = { token: '存取權杖', oauth: '登入授權' };
+export const MY_BOT_KIND_LABEL: Record<MyBot['kind'], string> = { token: '存取權杖', oauth: '帳號登入' };
 
 export function toTokenBot(t: AccessToken): TokenBot {
   return {

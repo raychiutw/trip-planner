@@ -1,16 +1,14 @@
-import { useState } from 'react';
 import type { MyTrip } from '../../hooks/useMyTrips';
 import {
   ACCESS_TOKEN_DEFAULT_DAYS,
   ACCESS_TOKEN_EXPIRY_PRESETS,
   ACCESS_TOKEN_MAX_DAYS,
   DAY_MS,
-  GROUP_WARNING,
   expiryDateAfter,
   formatExpiryDate,
   formatLocalDate,
 } from '../../lib/accessTokens';
-import { ACCESS_SCOPES, ACCESS_SCOPE_OPTIONS, INTERSECTION_NOTE, TRIP_ROLE_LABEL, isWriteScope, scopeLabel, type AccessScope, type TripRange } from '../../lib/accessScopes';
+import { ACCESS_SCOPE_OPTIONS, INTERSECTION_NOTE, TRIP_ROLE_LABEL, type AccessScope, type TripRange } from '../../lib/accessScopes';
 import CheckRow from '../shared/CheckRow';
 
 export interface ExpiryChoice { days: number; customDate: string | null }
@@ -26,25 +24,6 @@ export function expiryDaysForDate(value: string, now = Date.now()): number {
 
 export function expiryDays(e: ExpiryChoice): number {
   return e.customDate ? expiryDaysForDate(e.customDate) : e.days;
-}
-
-export function writeScopesOf(scopes: readonly AccessScope[]): AccessScope[] {
-  return ACCESS_SCOPES.filter((s) => isWriteScope(s) && scopes.includes(s));
-}
-
-export function GroupWarning({ writeScopes }: { writeScopes: AccessScope[] }) {
-  const danger = writeScopes.length > 0;
-  return (
-    <div className={`tp-at-warn${danger ? ' is-danger' : ''}`} role={danger ? 'alert' : 'note'} data-testid="access-token-group-warning" data-danger={danger}>
-      <span className="tp-at-warn-icon" aria-hidden="true">!</span>
-      <div>
-        <b>{GROUP_WARNING}</b>
-        {danger
-          ? <>你勾了會改動資料的存取範圍（{writeScopes.map((s) => `「${scopeLabel(s)}」`).join('')}）。群組裡任何人都能透過 bot 用你的身分改動你的行程。給群組 bot 用時，請只勾「查看行程」。</>
-          : '群組裡任何人都能透過 bot 用你的身分讀你的行程。給群組 bot 用時，建議只勾「查看行程」。'}
-      </div>
-    </div>
-  );
 }
 
 export function ScopeFields({ scopes, onToggle, labelledBy }: { scopes: readonly AccessScope[]; onToggle: (k: AccessScope) => void; labelledBy: string }) {
@@ -95,7 +74,7 @@ export function NameField({ value, onChange }: { value: string; onChange: (v: st
   return (
     <>
       <label className="tp-at-label" htmlFor="access-token-name">名稱</label>
-      <input id="access-token-name" className="tp-at-input" data-testid="access-token-name" placeholder="例如：家族群組的 Bot" maxLength={50}
+      <input id="access-token-name" className="tp-at-input" data-testid="access-token-name" placeholder="例如：旅行小幫手" maxLength={50}
         autoComplete="off" value={value} onChange={(e) => onChange(e.target.value)} aria-describedby="access-token-name-help" />
       <p id="access-token-name-help" className="tp-at-info">只有你看得到，用來分辨這組權杖給了哪個 Bot。</p>
     </>
@@ -129,18 +108,4 @@ export function ExpiryFields({ value, onChange, now = Date.now() }: { value: Exp
       </p>
     </>
   );
-}
-
-export function useCopy() {
-  const [copied, setCopied] = useState<{ key: string; ok: boolean } | null>(null);
-  async function copy(key: string, text: string) {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied({ key, ok: true });
-    } catch {
-      setCopied({ key, ok: false });
-    }
-  }
-  const label = (key: string, idle: string) => (copied?.key === key ? (copied.ok ? '已複製' : '複製失敗') : idle);
-  return { copy, label, failed: copied?.ok === false };
 }
