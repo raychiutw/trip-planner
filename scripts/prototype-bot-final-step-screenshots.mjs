@@ -11,6 +11,7 @@ const SHOTS = [
   ['token', 'C1', false],
   ['token', 'C2', false],
   ['login', 'C', true],
+  ['token', 'C2', false, 'token'],
 ];
 const VIEWPORTS = {
   desktop: { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 },
@@ -20,10 +21,10 @@ const VIEWPORTS = {
 const browser = await chromium.launch();
 const files = [];
 for (const [vpName, opts] of Object.entries(VIEWPORTS)) {
-  const ctx = await browser.newContext({ ...opts, colorScheme: 'light' });
+  const ctx = await browser.newContext({ ...opts, colorScheme: 'light', permissions: ['clipboard-read', 'clipboard-write'] });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => console.error(`[pageerror] ${e.message}`));
-  for (const [screen, variant, drawer] of SHOTS) {
+  for (const [screen, variant, drawer, click] of SHOTS) {
     const url = `${BASE}/prototype/bot-final-step?screen=${screen}&variant=${variant}&bar=0${drawer ? '&drawer=1' : ''}`;
     await page.setViewportSize(opts.viewport);
     await page.goto(url, { waitUntil: 'networkidle' });
@@ -34,7 +35,8 @@ for (const [vpName, opts] of Object.entries(VIEWPORTS)) {
         ...[...document.querySelectorAll('*')].filter((el) => /auto|scroll/.test(getComputedStyle(el).overflowY)).map((el) => el.scrollHeight + el.getBoundingClientRect().top)));
       if (h > opts.viewport.height) { await page.setViewportSize({ width: opts.viewport.width, height: Math.ceil(h) + 24 }); await page.waitForTimeout(200); }
     }
-    const file = join(OUT, drawer ? `bot-text-drawer-${vpName}-${opts.viewport.width}.png` : `${screen}-${variant}-${vpName}-${opts.viewport.width}.png`);
+    if (click) { await page.click(`[data-testid="bfs-copy-${click}"]`); await page.waitForTimeout(200); }
+    const file = join(OUT, drawer ? `bot-text-drawer-${vpName}-${opts.viewport.width}.png` : `${screen}-${variant}${click ? `-copied-${click}` : ''}-${vpName}-${opts.viewport.width}.png`);
     await page.screenshot({ path: file, fullPage: true });
     files.push(file);
   }
