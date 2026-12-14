@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useMyBots } from '../hooks/useMyBots';
@@ -19,7 +18,6 @@ import TitleBar from '../components/shell/TitleBar';
 import AccountCircle from '../components/shell/AccountCircle';
 import Icon from '../components/shared/Icon';
 import ErrorBanner from '../components/shared/ErrorBanner';
-import { AccessTokensGuideSections, ACCESS_TOKENS_GUIDE_STYLES } from '../components/access-tokens/AccessTokensGuide';
 import { ACCESS_TOKENS_STYLES } from '../components/access-tokens/accessTokensStyles';
 import { MY_BOTS_STYLES } from '../components/my-bots/myBotsStyles';
 
@@ -70,28 +68,11 @@ function MyBots() {
       {bots !== null && bots.length === 0 && (
         <div className="tp-at-empty" data-testid="my-bots-empty">
           <h3>還沒有接上任何 Bot</h3>
-          <p>按「接上新的 Bot」，選登入授權或存取權杖，照步驟設定好，它就會出現在這裡。</p>
+          <p>按「接上新的 Bot」，選用 Tripline 帳號登入或用存取權杖，照步驟設定好，它就會出現在這裡。</p>
         </div>
       )}
       {bots?.map((b) => <BotRow key={`${b.kind}:${b.id}`} bot={b} />)}
     </section>
-  );
-}
-
-function CollapsedGuide() {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <div className="tp-at-section">
-        <button type="button" className="tp-mybot-disclosure" aria-expanded={open} aria-controls="bot-guide" onClick={() => setOpen((o) => !o)} data-testid="bot-guide-toggle">
-          <span>接入說明</span>
-          <Icon name="chevron-right" />
-        </button>
-      </div>
-      <div id="bot-guide" hidden={!open}>
-        {open && <AccessTokensGuideSections />}
-      </div>
-    </>
   );
 }
 
@@ -103,23 +84,17 @@ export default function BotPage() {
       <TitleBar title="Bot" account={<AccountCircle />} />
       <div className="tp-at-inner">
         {user ? (
-          <>
-            <MyBots />
-            <CollapsedGuide />
-          </>
+          <MyBots />
         ) : (
-          <>
-            <section className="tp-at-section tp-bot-intro" aria-labelledby="bot-intro-h" data-testid="bot-intro">
-              <h2 id="bot-intro-h">讓你的 Bot 管理行程</h2>
-              <p>Tripline 不內建 AI。用登入授權或存取權杖把你的 Bot（例如 Claude、MuseBot）接上公開 MCP，它就能以你的身分查看與編輯行程、做健檢、整理筆記，改動立即生效。</p>
-              {user === null && (
-                <div className="tp-bot-actions">
-                  <Link className="tp-btn tp-btn-primary" to={`${routes.login()}?redirect_after=${encodeURIComponent(routes.bot())}`}>登入</Link>
-                </div>
-              )}
-            </section>
-            <AccessTokensGuideSections />
-          </>
+          <section className="tp-at-section tp-bot-intro" aria-labelledby="bot-intro-h" data-testid="bot-intro">
+            <h2 id="bot-intro-h">讓你的 Bot 管理行程</h2>
+            <p>Tripline 不內建 AI。用 Tripline 帳號登入或存取權杖把你的 Bot（例如 Claude、MuseBot）接上 Tripline，它就能以你的身分查看與編輯行程、做健檢、整理筆記，改動立即生效。</p>
+            {user === null && (
+              <div className="tp-bot-actions">
+                <Link className="tp-btn tp-btn-primary" to={`${routes.login()}?redirect_after=${encodeURIComponent(routes.bot())}`}>登入</Link>
+              </div>
+            )}
+          </section>
         )}
       </div>
     </div>
@@ -127,7 +102,7 @@ export default function BotPage() {
 
   return (
     <>
-      <style>{ACCESS_TOKENS_STYLES + ACCESS_TOKENS_GUIDE_STYLES + MY_BOTS_STYLES + SCOPED_STYLES}</style>
+      <style>{ACCESS_TOKENS_STYLES + MY_BOTS_STYLES + SCOPED_STYLES}</style>
       <AppShell sidebar={<DesktopSidebarConnected />} main={main} bottomNav={<GlobalBottomNav authed={user != null} />} />
     </>
   );
