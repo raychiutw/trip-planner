@@ -6,7 +6,7 @@
   },
   "private": true,
   "scripts": {
-    "prototype:bot-final-step": "VITE_API_BASE_URL=http://127.0.0.1:9 vite --port 5207 --open \"/prototype/bot-final-step?screen=token&variant=A\"",
+    "prototype:bot-final-step": "VITE_API_BASE_URL=http://127.0.0.1:9 vite --port 5207 --open \"/prototype/bot-final-step?screen=login&variant=C\"",
     "dev": "concurrently -n vite,api -c cyan,green \"vite\" \"wrangler pages dev dist --local --port 8788 --d1 DB\"",
     "predev": "node scripts/sync-local-d1-migrations.mjs || true",
     "dev:vite": "vite",

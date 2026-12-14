@@ -7,9 +7,10 @@ const OUT = process.argv[2] ?? 'prototype-bot-final-step-screenshots';
 mkdirSync(OUT, { recursive: true });
 
 const SHOTS = [
-  ...['A', 'B', 'C'].map((v) => ['token', v, false]),
-  ...['A', 'B', 'C'].map((v) => ['login', v, false]),
-  ['token', 'A', true],
+  ['login', 'C', false],
+  ['token', 'C1', false],
+  ['token', 'C2', false],
+  ['login', 'C', true],
 ];
 const VIEWPORTS = {
   desktop: { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 },
