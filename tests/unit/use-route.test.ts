@@ -10,6 +10,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import 'fake-indexeddb/auto';
 import { useRoute, __internal, type Coord } from '../../src/hooks/useRoute';
+import { getToasts, resetToasts } from '../../src/lib/toastBus';
 
 const FROM: Coord = { lat: 26.2124, lng: 127.6792 };
 const TO: Coord = { lat: 26.6933, lng: 127.8773 };
@@ -72,5 +73,57 @@ describe('useRoute', () => {
     expect(result.current?.duration).toBe(1200);
     expect(result.current?.distance).toBe(55000);
     expect(result.current?.polyline).toHaveLength(2);
+  });
+});
+
+describe('useRoute 地圖額度用完或手動停用時提示使用者', () => {
+  let seq = 0;
+  const fresh = (): Coord => ({ lat: 25 + ++seq / 100, lng: 121.5 });
+  const quota = { error: { code: 'MAPS_QUOTA_EXHAUSTED', message: '本月查詢額度已用完', reason: 'monthly_limit', resumeAt: '2027-01-01T08:00:00.000Z', resumeDate: '2027-01-01' } };
+
+  function respond(status: number, body: unknown) {
+    return vi.fn().mockImplementation(async () => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }));
+  }
+
+  beforeEach(() => {
+    resetToasts();
+  });
+
+  it('每月額度用完：以共用文案跳 toast，路線仍回 null', async () => {
+    global.fetch = respond(503, quota);
+    const [a, b] = [fresh(), fresh()];
+    const { result } = renderHook(() => useRoute(a, b));
+
+    await waitFor(() => expect(getToasts().map((t) => [t.message, t.type])).toEqual([['本月查詢額度已用完，1 月 1 日恢復', 'error']]));
+    expect(result.current).toBeNull();
+  });
+
+  it('手動停用：以 server 文案跳 toast', async () => {
+    global.fetch = respond(503, { error: { code: 'MAPS_LOCKED', message: '地圖查詢暫停中，請稍後再試' } });
+    const [a, b] = [fresh(), fresh()];
+    renderHook(() => useRoute(a, b));
+
+    await waitFor(() => expect(getToasts().map((t) => t.message)).toEqual(['地圖查詢暫停中，請稍後再試']));
+  });
+
+  it('多段路線同時失敗只跳一次', async () => {
+    const fetchMock = respond(503, quota);
+    global.fetch = fetchMock;
+    const [a, b, c] = [fresh(), fresh(), fresh()];
+    renderHook(() => { useRoute(a, b); useRoute(b, c); });
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(getToasts()).toHaveLength(1));
+  });
+
+  it('其他上游錯誤不跳 toast', async () => {
+    const fetchMock = respond(502, { error: { code: 'MAPS_UPSTREAM_FAILED', message: '地圖服務暫時無法使用' } });
+    global.fetch = fetchMock;
+    const [a, b] = [fresh(), fresh()];
+    const { result } = renderHook(() => useRoute(a, b));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    await waitFor(() => expect(result.current).toBeNull());
+    expect(getToasts()).toEqual([]);
   });
 });

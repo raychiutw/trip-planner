@@ -1,13 +1,15 @@
 name: Lighthouse CI
 
 on:
-  push:
+  pull_request:
     branches: [master]
+    types: [opened, reopened, ready_for_review]
   workflow_dispatch:
 
 # v2.33.66 round 16 HIGH-1: minimal default permissions
 permissions:
   contents: read
+  checks: read
 
 # v2.33.66 round 16 LOW-3: rapid master push 不要 spawn parallel Lighthouse 雙計
 # (cost + flaky LHCI baseline)。最新 push 取代舊跑。
@@ -29,17 +31,48 @@ jobs:
       - name: 安裝相依套件
         run: npm ci
 
-      # v2.33.66 round 16 LOW-4 note: sleep 30 是 best-effort wait for CF Pages
-      # deploy。實際 deploy 60-120s 常超過此 wait，audit 舊版可能漏掉新 regression。
-      # 未來改 poll CF API for deploy status 是 nice-to-have，目前接受誤差。
-      - name: 等待 Cloudflare Pages 部署完成
-        run: sleep 30
+      - name: 等待 Cloudflare Pages staging 預覽部署完成
+        id: preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          for i in $(seq 1 60); do
+            run=$(gh api "repos/${{ github.repository }}/commits/$SHA/check-runs?check_name=Cloudflare%20Pages" --jq '.check_runs[0] // empty')
+            status=$(jq -r '.status // empty' <<<"$run")
+            if [ "$status" = "completed" ]; then
+              conclusion=$(jq -r '.conclusion' <<<"$run")
+              if [ "$conclusion" != "success" ]; then
+                echo "Cloudflare Pages 預覽部署失敗：$conclusion"
+                exit 1
+              fi
+              base=$(jq -r '.output.summary' <<<"$run" | grep -oE 'https://[0-9a-f]{8}\.trip-planner-dby\.pages\.dev' | head -1)
+              if [ -z "$base" ]; then
+                echo "找不到 Cloudflare Pages 預覽網址"
+                exit 1
+              fi
+              {
+                echo 'urls<<EOF'
+                echo "$base/"
+                echo "$base/trip/okinawa-trip-2026-Ray"
+                echo "$base/trip/okinawa-trip-2026-Ray/stop/419"
+                echo "$base/explore"
+                echo "$base/login"
+                echo 'EOF'
+              } >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "等待 Cloudflare Pages 預覽部署逾時"
+          exit 1
 
       # v2.33.66 round 16 HIGH-3: pin SHA — community-maintained, 收 LHCI_GITHUB_APP_TOKEN
       - name: 執行 Lighthouse CI
         uses: treosh/lighthouse-ci-action@3e7e23fb74242897f95c0ba9cabad3d0227b9b18 # v12
         with:
           configPath: './lighthouserc.json'
+          urls: ${{ steps.preview.outputs.urls }}
           uploadArtifacts: true
         env:
           LHCI_GITHUB_APP_TOKEN: ${{ secrets.LHCI_GITHUB_APP_TOKEN }}

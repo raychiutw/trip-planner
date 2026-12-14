@@ -1,6 +1,6 @@
 {
   "name": "tripline",
-  "version": "2.60.0",
+  "version": "2.61.0",
   "engines": {
     "node": "^22.12.0 || ^24.0.0 || >=26.0.0"
   },
@@ -84,8 +84,6 @@
     "html2pdf.js": "^0.14.0",
     "idb": "^8.0.3",
     "marked": "^18.1.2",
-    "nodemailer": "^10.6.0",
-    "oidc-provider": "^9.16.0",
     "qrcode": "^1.5.4",
     "react": "^19.3.0",
     "react-day-picker": "^10.0.1",

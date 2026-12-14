@@ -44,6 +44,7 @@
 import { typedApiRaw } from './api/typed';
 import { EVENT } from './events';
 import { rateLimitMessage } from './errors';
+import { mapsUnavailableMessage } from './mapsUnavailable';
 
 export interface RecomputeTravelResult {
   pairsComputed?: number;
@@ -59,6 +60,8 @@ const autoAttemptedSig = new Map<string, string>();
 const autoNoWriteTrips = new Set<string>();
 /** auto 終端失敗（非 403）的 scopeKey — status 回報 'failed'，chip 顯「待更新」不假稱計算中。 */
 const autoFailedScopes = new Set<string>();
+
+const MAX_RECOMPUTE_PAGES = 20;
 
 function scopeKey(tripId: string, dayNum: number | null): string {
   return `${tripId}|${dayNum ?? 'all'}`;
@@ -77,9 +80,11 @@ function normalizeDayNum(dayNum: number | string | null | undefined): number | n
 
 // shortcut: 全域只記最近一次失敗是否為 429（不分 trip）；失敗提示是緊接失敗後同步讀取，夠用。
 let lastRateLimit: { retryAfter?: number } | null = null;
+let lastMapsUnavailable: string | null = null;
 
 /** 車程重算失敗提示：最近一次是 429 就顯示要等多久，否則用呼叫端原本的文案。 */
 export function recomputeFailedMessage(defaultMessage: string): string {
+  if (lastMapsUnavailable) return `${lastMapsUnavailable}（車程時間尚未更新）`;
   return lastRateLimit ? `${rateLimitMessage(lastRateLimit.retryAfter)}（車程時間尚未更新）` : defaultMessage;
 }
 
@@ -90,6 +95,7 @@ export function __resetTravelRecomputeState(): void {
   autoNoWriteTrips.clear();
   autoFailedScopes.clear();
   lastRateLimit = null;
+  lastMapsUnavailable = null;
 }
 
 export type AutoRecomputeStatus = 'active' | 'blocked' | 'failed';
@@ -153,19 +159,49 @@ export function requestTravelRecompute(
   autoFailedScopes.delete(key);
 
   const p = (async (): Promise<RecomputeTravelResult> => {
-    const res = await typedApiRaw.post('/api/trips/{id}/recompute-travel', {
-      path: { id: tripId },
-      ...(day != null ? { query: { day: String(day) } } : {}),
-    });
-    if (!res.ok) {
-      const seconds = Number(res.headers.get('Retry-After'));
-      lastRateLimit = res.status === 429 ? { retryAfter: Number.isInteger(seconds) && seconds > 0 ? seconds : undefined } : null;
-      throw Object.assign(new Error(`recompute-travel ${res.status}`), { status: res.status });
-    }
-    lastRateLimit = null;
-    const data = (res.data && typeof res.data === 'object' ? res.data : {}) as RecomputeTravelResult;
-    window.dispatchEvent(new CustomEvent(EVENT.segmentUpdated, { detail: { tripId } }));
-    return data;
+    const total: Required<RecomputeTravelResult> = {
+      pairsComputed: 0,
+      pairsSkippedTransit: 0,
+      pairsSkippedMissingCoords: 0,
+      errorsDetail: [],
+    };
+    const seenFrom = new Set<string>();
+    let from: string | undefined;
+    let pages = 0;
+    const settle = (rateLimit: typeof lastRateLimit, mapsUnavailable: string | null) => {
+      lastRateLimit = rateLimit;
+      lastMapsUnavailable = mapsUnavailable;
+      if (pages > 0) window.dispatchEvent(new CustomEvent(EVENT.segmentUpdated, { detail: { tripId } }));
+    };
+    do {
+      const query = { ...(day != null ? { day: String(day) } : {}), ...(from ? { from } : {}) };
+      const res = await typedApiRaw.post('/api/trips/{id}/recompute-travel', {
+        path: { id: tripId },
+        ...(Object.keys(query).length ? { query } : {}),
+      });
+      if (!res.ok) {
+        const seconds = Number(res.headers.get('Retry-After'));
+        settle(
+          res.status === 429 ? { retryAfter: Number.isInteger(seconds) && seconds > 0 ? seconds : undefined } : null,
+          mapsUnavailableMessage(res.error),
+        );
+        throw Object.assign(new Error(`recompute-travel ${res.status}`), { status: res.status });
+      }
+      pages++;
+      const data = (res.data && typeof res.data === 'object' ? res.data : {}) as RecomputeTravelResult & { nextFrom?: string };
+      total.pairsComputed += data.pairsComputed ?? 0;
+      total.pairsSkippedTransit += data.pairsSkippedTransit ?? 0;
+      total.pairsSkippedMissingCoords += data.pairsSkippedMissingCoords ?? 0;
+      total.errorsDetail.push(...(data.errorsDetail ?? []));
+      from = data.nextFrom;
+      if (from && (seenFrom.has(from) || pages >= MAX_RECOMPUTE_PAGES)) {
+        settle(null, null);
+        throw new Error(`recompute-travel stopped at ${from}`);
+      }
+      if (from) seenFrom.add(from);
+    } while (from);
+    settle(null, null);
+    return total;
   })();
 
   inflight.set(key, p);

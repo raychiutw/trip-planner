@@ -314,3 +314,21 @@ it('新行程讀取緩慢時不把舊行程未儲存表單送到新行程', asyn
   releaseWrite(new Response('{}', { status: 200 }));
   releaseRead({ id: 52, dayId: 8, startTime: '13:00', endTime: '14:00', description: '乙說明' });
 });
+
+const QUOTA_503 = () => new Response(JSON.stringify({ error: { code: 'MAPS_QUOTA_EXHAUSTED', message: '本月查詢額度已用完', reason: 'monthly_limit', resumeAt: '2027-01-01T08:00:00.000Z', resumeDate: '2027-01-01' } }), { status: 503, headers: { 'Content-Type': 'application/json' } });
+
+it('時間軸改交通方式遇到額度用完（503）時顯示共用額度文案', async () => {
+  writes.mockImplementation(async (path) => path.endsWith('/segments/9') ? QUOTA_503() : new Response('{}', { status: 200 }));
+  renderRail();
+  fireEvent.click(await screen.findByTestId('travel-pill'));
+  fireEvent.click(screen.getByTestId('travel-method-walking'));
+  await waitFor(() => expect(getToasts().some((t) => t.type === 'error' && t.message.includes('本月查詢額度已用完，1 月 1 日恢復'))).toBe(true), { timeout: 2500 });
+});
+
+it('編輯頁改移動方式遇到額度用完（503）時顯示共用額度文案', async () => {
+  writes.mockImplementation(async (path) => path.endsWith('/segments/9') ? QUOTA_503() : new Response('{}', { status: 200 }));
+  renderEdit();
+  await waitFor(() => expect(screen.getByTestId('edit-entry-mode-walking')).toBeTruthy());
+  fireEvent.click(screen.getByTestId('edit-entry-mode-walking'));
+  await waitFor(() => expect(getToasts().some((t) => t.type === 'error' && t.message.includes('本月查詢額度已用完，1 月 1 日恢復'))).toBe(true), { timeout: 3000 });
+});

@@ -1,13 +1,6 @@
 {
   "ci": {
     "collect": {
-      "url": [
-        "https://trip-planner-dby.pages.dev/",
-        "https://trip-planner-dby.pages.dev/trip/okinawa-trip-2026-Ray",
-        "https://trip-planner-dby.pages.dev/trip/okinawa-trip-2026-Ray/stop/419",
-        "https://trip-planner-dby.pages.dev/explore",
-        "https://trip-planner-dby.pages.dev/login"
-      ],
       "numberOfRuns": 3,
       "settings": {
         "preset": "desktop",

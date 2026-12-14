@@ -74,13 +74,9 @@ describe('CustomPoiForm — shared contract', () => {
     expect(CUSTOM_FORM_SRC).toMatch(/export type CustomPoiCoord/);
   });
 
-  it('uses usePlacesAutocomplete + useTypeaheadKeyboard (encapsulated)', () => {
-    expect(CUSTOM_FORM_SRC).toContain('usePlacesAutocomplete');
+  it('uses useAddressLookup + useTypeaheadKeyboard (encapsulated)', () => {
+    expect(CUSTOM_FORM_SRC).toContain('useAddressLookup');
     expect(CUSTOM_FORM_SRC).toContain('useTypeaheadKeyboard');
-  });
-
-  it('hits /places/resolve when typeahead suggestion picked', () => {
-    expect(CUSTOM_FORM_SRC).toContain('/places/resolve');
   });
 
   it('renders LocationPickerMap with flyToSignal', () => {

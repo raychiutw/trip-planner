@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { LocationPickerMap } from '../../src/components/trip/LocationPickerMap';
+import { MapLoadBlockedError } from '../../src/lib/maps/mapLoad';
 
 const listeners = new Map<string, () => void>();
 let center = { lat: 35, lng: 139 };
@@ -56,5 +57,13 @@ describe('LocationPickerMap', () => {
     render(<LocationPickerMap initialCenter={center} onCoordChange={onCoordChange} />);
     expect(screen.getByRole('alert').textContent).toContain('搜尋景點');
     expect(onCoordChange).not.toHaveBeenCalled();
+  });
+
+  it('shows the monthly quota message when map loading is blocked', () => {
+    loadError = new MapLoadBlockedError('本月地圖額度已用完，1 月 1 日恢復');
+    render(<LocationPickerMap initialCenter={center} onCoordChange={vi.fn()} />);
+    const alert = screen.getByRole('alert').textContent ?? '';
+    expect(alert).toContain('本月地圖額度已用完，1 月 1 日恢復');
+    expect(alert).toContain('搜尋景點');
   });
 });

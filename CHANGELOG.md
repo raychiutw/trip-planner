@@ -5,10 +5,22 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [2.61.0] - 2026-12-13
+
 ### Added
+- **地圖查詢額度用完時說明原因與恢復日（#1808）**：搜尋、地址建議、地點詳情、車程重算、交通段編輯與地圖路線遇到 503 `MAPS_QUOTA_EXHAUSTED`／`MAPS_LOCKED` 時，在既有錯誤位置（路線用既有 toast）顯示 api 回的繁中訊息；每月額度用完再接「M 月 D 日恢復」（不寫年，與 app 一致）。文案集中在 `mapsUnavailableMessage`。
+- **網頁地圖載入前先登記每月額度（#1810）**：載入 Google Maps JS 前先 `POST /api/maps/load`，非 200 就不載入地圖；每月額度用完顯示「本月地圖額度已用完，M 月 D 日恢復」，手動停用、登記太頻繁、登記失敗各有說明，沿用既有的「地圖暫停服務」區塊。
 - **mobile OAuth callback 搬到 web 主站的前置（#1482，尚未實機驗證）**：AASA 的 `applinks.paths` 改為 `/mobile/oauth/callback`、`/mobile/uat/oauth/callback`（加 `/s/*`），並新增 CI 守門（關聯檔結構、`_headers` Content-Type、路徑不與 SPA 衝突、不得新增對舊 `mobile-callback` 主機的引用）。api 過渡期同時接受新舊 callback；ADR-0010 補記。
 - **新 api 模式的 e2e（`playwright.newapi.config.js`，CI 有獨立步驟）**：對本機有狀態的假 api（驗 PKCE、DPoP 簽章與 htu／ath／jkt、refresh 輪替與重放撤銷、SSE 一次性 ticket、跨埠 CORS）跑真瀏覽器，涵蓋登入回跳（帳密、Google、state 不符）、重新整理仍登入、401 自動 refresh、重放撤銷、登出後舊憑證失效、SSE ticket、變更密碼與帳號刪除的 fresh-auth。不連外網、不用真實帳號。
 - `typedApi`（`src/lib/api/typed.ts`）：契約型別的 typed client，傳輸與錯誤語意沿用 `apiFetch`；變更密碼、刪除帳號、更新顯示名稱三處已改用。
+
+### Changed
+- **搜尋地點改帶登入憑證（#1806）**：`/api/poi-search` 改為需登入（trip-planner-api#141），重新載入後先以 refresh token 還原登入再搜尋；搜尋結果不再有評分。
+- **點地圖上的 Google 地點改用「只查名稱」（#1809）**：`/api/places/resolve` 帶 `mode=name`，以較便宜的計費方式只取名稱。
+- **重算交通時間依 `nextFrom` 續算到完（#1811）**：api 每次最多算一頁，web 帶 `from` 續算並加總結果；同一個 `nextFrom` 重複或超過頁數上限就停止，途中出錯時已算完的頁仍會重新載入。
+- 地圖載入失敗時不再依 Google JS 錯誤字串顯示「本月 Google 地圖已達配額，月初恢復」，額度與停用一律走上面的共用文案。
+- **移除新 api 登入旗標 `VITE_NEW_API_AUTH`：網站只走新認證（尚未部署，切換日期待定）**：登入（帳密與 Google）、登出與所有 `/api` 請求一律是 PKCE＋DPoP、access token 只放記憶體、refresh 輪替、SSE ticket；`.env.production` 的 `VITE_API_BASE_URL` 指向新 api production。舊的同源 cookie 登入／登出、`/api/oauth/login/google` 連結、cookie 的 SSE（`withCredentials`）與帳號刪除的舊重新驗證導向都已刪除。部署這一版後**所有人需要重新登入一次**；回切要重新部署前一版 web（旗標已不存在，無法用設定回切）。
+- `.env.local.example` 補 `VITE_API_BASE_URL`：本機開發現在也必須指定新 api 的網址。
 
 ### Fixed
 - **三支打網站網域 `/api` 的舊腳本處置（#1675）**：舊入口退役後網站網域 `/api/*` 落到 SPA（200 html），腳本會誤判。`scripts/qa-email-flows.sh` 保留，預設 base 改新 api staging，拒絕網站網域，打 production 需 `TRIPLINE_QA_ALLOW_PRODUCTION=1` 且不可 `--send`；`scripts/smoke/poi-favorites-rename-post-deploy.sh`（PR #474 一次性、直寫 production D1）與 `scripts/seed-demo-account.mjs`（cookie 登入、內嵌預設密碼、寫入資料）刪除。
@@ -19,11 +31,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 - **移除 Google 登入（#1643）**：登入頁不再有「使用 Google 登入」按鈕與 `/api/public-config` 探測、`/auth/callback` 回跳頁、auth client 的 `startGoogleLogin`／`finishGoogleLogin` 與其 IndexedDB 暫存；舊入口（`functions/api`）的 `oauth/login/google`、`oauth/callback/google`、`account/delete-reauth` 與相關程式一併刪除。production 48 個帳號全有密碼、0 個 Google 身分。
 - **帳號刪除只走密碼確認**：沒有密碼身分的帳號 fail-closed（不提供輸入欄、不送 DELETE，顯示「此帳號沒有設定密碼，無法在此刪除帳號」）；ADR-0009 標為已被取代。`contracts/openapi.json` 與 `schema.d.ts` 同步到 production 現況（117 → 114 條路徑）。
 
-### Changed
-- **移除新 api 登入旗標 `VITE_NEW_API_AUTH`：網站只走新認證（尚未部署，切換日期待定）**：登入（帳密與 Google）、登出與所有 `/api` 請求一律是 PKCE＋DPoP、access token 只放記憶體、refresh 輪替、SSE ticket；`.env.production` 的 `VITE_API_BASE_URL` 指向新 api production。舊的同源 cookie 登入／登出、`/api/oauth/login/google` 連結、cookie 的 SSE（`withCredentials`）與帳號刪除的舊重新驗證導向都已刪除。部署這一版後**所有人需要重新登入一次**；回切要重新部署前一版 web（旗標已不存在，無法用設定回切）。
-- `.env.local.example` 補 `VITE_API_BASE_URL`：本機開發現在也必須指定新 api 的網址。
-
 ### For contributors
+- **第三方服務額度清單（#1807）**：新增 `docs/third-party-quotas.md`；ADR-0005 改寫為手動停用開關＋api 每月總額度。Lighthouse CI 改測 Cloudflare Pages 預覽部署、不再打正式站；移除沒用到的 `nodemailer`、`oidc-provider`。
+- `contracts/openapi.json` 整份同步到 api `feat/third-party-quotas`（`/api/maps/load`、`/api/admin/maps-usage`、`MAPS_QUOTA_EXHAUSTED` 錯誤形狀、`/api/places/resolve` 的 `mode`、recompute-travel 的 `from`／`nextFrom`、poi-search 需登入），路徑數 106 → 108。
+- 重構：地址查詢解析與錯誤處理抽成 `useAddressLookup`；`usePoiSearch` 的錯誤狀態改為 `{ kind, message }`；重算交通的事件通知與錯誤狀態重設集中到一處。
 - 退役舊入口殘留（#1663、#1627 非破壞性部分）：守門測試改為「舊 mobile-callback 主機、網站網域上的 `/api`、已刪除的 mock auth 說明不得出現在現行程式／設定／文件」，移除待清理清單；`oauth-authorize-page` 測試 fixture 改用主站 callback 網址；`.dev.vars.example`、`.env.local.example`、`wrangler.toml` 註解、CLAUDE.md／AGENTS.md／CONTRIBUTING.md 的舊入口與 mock auth 說明同步清掉。歷史 migration、ADR、CHANGELOG 不改寫。
 - 測試：新增 `tests/setup-auth-passthrough.ts`（全域把 `src/lib/auth` 換成穿透版，讓只驗畫面的測試維持 `fetch('/api/...')`；測認證本身的檔案以 `vi.unmock` 用真實作）。e2e 與 HIG 的主站建置另建 `dist-e2e`，以 `E2E_AUTH_PASSTHROUGH=1`（vite.config.ts 的 `authPassthrough` 外掛）換成穿透版；真 auth 的流程由 `playwright.newapi.config.js` 對本機假 api 驗證。
 - `web-api-contract.test.ts` 的 `KNOWN_GAPS` 清空（`POST /api/oauth/login` 的舊入口分支已刪）。`env-production.test.ts` 改為斷言旗標不再出現在 `.env.production` 與 `src/`。

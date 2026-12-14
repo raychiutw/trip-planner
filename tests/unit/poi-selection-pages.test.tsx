@@ -108,6 +108,20 @@ describe('POI selection page source states', () => {
     expect(await screen.findByTestId(`${prefix}-${prefix === 'add-stop' ? 'search-card' : 'search-item'}-place-1`)).toBeTruthy();
   });
 
+  it.each([
+    ['/trip/t1/add-stop?day=1', 'add-stop'],
+    ['/trip/t1/stop/42/change-poi?mode=alternate', 'change-poi'],
+  ])('%s shows the maps quota message instead of the generic search failure', async (path, prefix) => {
+    apiFetchRaw.mockImplementation(async (url) => url.startsWith('/poi-search')
+      ? json({ error: { code: 'MAPS_QUOTA_EXHAUSTED', message: '查詢額度暫時用完，請稍後再試', reason: 'upstream_rate_limit', resumeAt: '2026-12-13T09:01:00.000Z', resumeDate: '2026-12-13' } }, 503)
+      : json({ id: 11 }, 201));
+    mount(path);
+    fireEvent.input(screen.getByTestId(`${prefix}-search-input`), { target: { value: '東京' } });
+    const alert = await screen.findByRole('alert', { name: '搜尋失敗' });
+    expect(alert).toHaveTextContent('查詢額度暫時用完，請稍後再試');
+    expect(alert).not.toHaveTextContent('搜尋失敗，請重試');
+  });
+
   it('AddStop clears multi-selection when the source or search query changes', async () => {
     apiFetch.mockImplementation(async (url) => url === '/poi-favorites' ? [favorite] : []);
     mount('/trip/t1/add-stop?day=1');
