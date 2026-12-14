@@ -21,7 +21,7 @@ test.describe('我的 Bot', () => {
     await expect(family).not.toContainText('即將到期');
     await expect(page.getByTestId('my-bot-token-at-2')).toContainText('即將到期');
     const claude = page.getByTestId(`my-bot-oauth-${CLAUDE_ID}`);
-    await expect(claude).toContainText('登入授權');
+    await expect(claude).toContainText('帳號登入');
     await expect(claude).toContainText('授權於');
     await expect(page.getByTestId('my-bots-connect')).toHaveAttribute('href', '/bot/connect');
     await expect(list.getByRole('button', { name: /撤銷/ })).toHaveCount(0);

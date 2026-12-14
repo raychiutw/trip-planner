@@ -272,7 +272,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description 使用者授權過、且目前為 active 的應用程式（snake_case）；已停用（suspended）或待審核的 client 不列出，其既有授權仍可用 DELETE 撤銷 */
+                /** @description 使用者授權過、且目前為 active 的應用程式（snake_case）；已停用（suspended）或待審核的 client 不列出，其既有授權仍可用 DELETE 撤銷；Tripline 自家 client（first_party）一律不列出 */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -358,7 +358,7 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
-                /** @description 使用者沒有授權過此 client（code: CONSENT_NOT_FOUND） */
+                /** @description 使用者沒有授權過此 client，或此 client 是 Tripline 自家 client（first_party）（code: CONSENT_NOT_FOUND） */
                 404: {
                     headers: {
                         [name: string]: unknown;

@@ -282,7 +282,7 @@ const SCENES = [
   { name: 'bot-logged-out', path: '/bot', loggedIn: false, proof: 'bot-intro' },
   { name: 'bot-token-detail', path: '/bot/token/at-1', stub: stubAccessTokens, proof: 'my-bot-recreate' },
   { name: 'bot-token-expiring', path: '/bot/token/at-2', stub: stubAccessTokens, proof: 'my-bot-expiring' },
-  { name: 'bot-oauth-detail', path: CLAUDE_BOT_PATH, proof: 'my-bot-revoke', proofText: '登入授權' },
+  { name: 'bot-oauth-detail', path: CLAUDE_BOT_PATH, proof: 'my-bot-revoke', proofText: '帳號登入' },
   { name: 'map', path: '/map' },
   { name: 'account', path: '/account' },
   { name: 'account-appearance', path: '/account/appearance' },

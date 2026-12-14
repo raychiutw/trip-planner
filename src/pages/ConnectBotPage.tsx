@@ -99,6 +99,19 @@ const COPIED: Record<CopyTarget, string> = {
   forBot: '已複製給 Bot 的連線說明',
 };
 
+const FOR_BOT_HINT = '複製一段連線說明貼給 Bot，它就知道怎麼接上 Tripline。';
+
+const UNBROKEN_TAIL_LENGTH = 4;
+
+const STEP_TITLE: Partial<Record<ConnectStep, string>> = {
+  oauth: '用 Tripline 帳號登入',
+  done: '存取權杖已建立',
+};
+
+function pageTitle(step: ConnectStep, recreate: boolean): string {
+  return STEP_TITLE[step] ?? (recreate ? '重新建立存取權杖' : '接上新的 Bot');
+}
+
 function stepOf(state: unknown): ConnectStep | undefined {
   return (state as { connectStep?: ConnectStep } | null)?.connectStep;
 }
@@ -147,7 +160,7 @@ function CopyButton({ copier, target, text, label, soft = false }: { copier: Cop
 }
 
 function Unbroken({ text, testId }: { text: string; testId: string }) {
-  return <code data-testid={testId}>{text.slice(0, -4)}<span>{text.slice(-4)}</span></code>;
+  return <code data-testid={testId}>{text.slice(0, -UNBROKEN_TAIL_LENGTH)}<span>{text.slice(-UNBROKEN_TAIL_LENGTH)}</span></code>;
 }
 
 function Hero({ title, sub, headingRef }: { title: string; sub: string; headingRef: RefObject<HTMLHeadingElement | null> }) {
@@ -156,6 +169,17 @@ function Hero({ title, sub, headingRef }: { title: string; sub: string; headingR
       <span className="tp-bc-icon" aria-hidden="true"><Icon name="nav-bot" /></span>
       <h2 className="tp-bc-title" ref={headingRef} tabIndex={-1}>{title}</h2>
       <p className="tp-bc-sub">{sub}</p>
+    </>
+  );
+}
+
+function UrlCopy({ copier }: { copier: Copier }) {
+  return (
+    <>
+      <div className="tp-bc-cap"><Unbroken text={PUBLIC_MCP_URL} testId="connect-bot-url" /></div>
+      <div className="tp-bc-buttons">
+        <CopyButton copier={copier} target="url" text={PUBLIC_MCP_URL} label="複製網址" />
+      </div>
     </>
   );
 }
@@ -174,11 +198,8 @@ function OauthStep({ headingRef }: { headingRef: RefObject<HTMLHeadingElement | 
   return (
     <div className="tp-bc-focus" data-testid="connect-bot-oauth">
       <Hero title="把這個網址交給 Bot" sub="連線時會要求登入 Tripline。" headingRef={headingRef} />
-      <div className="tp-bc-cap"><Unbroken text={PUBLIC_MCP_URL} testId="connect-bot-url" /></div>
-      <div className="tp-bc-buttons">
-        <CopyButton copier={copier} target="url" text={PUBLIC_MCP_URL} label="複製網址" />
-      </div>
-      <ForBot copier={copier} mode="oauth" hint="複製一段連線說明貼給 Bot，它就知道怎麼接上 Tripline。" />
+      <UrlCopy copier={copier} />
+      <ForBot copier={copier} mode="oauth" hint={FOR_BOT_HINT} />
       {copier.node}
     </div>
   );
@@ -213,17 +234,14 @@ function DoneStep({ created, source, headingRef }: {
     <div className="tp-bc-focus" data-testid="connect-bot-done">
       <Hero title="把網址和存取權杖交給 Bot" sub="兩個都填進 Bot 的連線設定。" headingRef={headingRef} />
       <p className="tp-bc-cap-label">網址</p>
-      <div className="tp-bc-cap"><Unbroken text={PUBLIC_MCP_URL} testId="connect-bot-url" /></div>
-      <div className="tp-bc-buttons">
-        <CopyButton copier={copier} target="url" text={PUBLIC_MCP_URL} label="複製網址" />
-      </div>
+      <UrlCopy copier={copier} />
       <p className="tp-bc-cap-label is-later">存取權杖<span className="tp-bc-once">只會顯示這一次</span></p>
       <div className="tp-bc-cap"><Unbroken text={created.token} testId="access-token-plaintext" /></div>
       <div className="tp-bc-buttons">
         <CopyButton copier={copier} target="token" text={created.token} label="複製存取權杖" />
       </div>
       <p className="tp-bc-note">{PASTE_REMINDER}</p>
-      <ForBot copier={copier} mode="token" hint="複製一段連線說明貼給 Bot，它就知道怎麼接上 Tripline。說明裡不含存取權杖。" />
+      <ForBot copier={copier} mode="token" hint={`${FOR_BOT_HINT}說明裡不含存取權杖。`} />
       {copier.node}
 
       {source && (
@@ -392,12 +410,11 @@ function ConnectFlow({ source, notFound }: { source: TokenBot | undefined; notFo
     details: '名稱與到期日',
   };
   const stepHeading = heading[step];
-  const title = step === 'oauth' ? '用 Tripline 帳號登入' : step === 'done' ? '存取權杖已建立' : recreate ? '重新建立存取權杖' : '接上新的 Bot';
 
   const main = (
     <div className="tp-at-shell" data-testid="connect-bot-page" data-step={step}>
       <TitleBar
-        title={title}
+        title={pageTitle(step, recreate)}
         back={step === 'done' ? undefined : goBack}
         backDisabled={busy}
         actions={action}

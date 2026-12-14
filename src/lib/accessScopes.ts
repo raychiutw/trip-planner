@@ -71,7 +71,7 @@ export interface AccessScopeOption {
   key: AccessScope;
   label: string;
   desc: string;
-  /** 會改動資料：建立表單的群組 bot 警告會轉紅並點名。 */
+  /** 會改動資料。 */
   write: boolean;
 }
 

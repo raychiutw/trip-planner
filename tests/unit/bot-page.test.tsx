@@ -88,7 +88,7 @@ describe('Bot 頁（登入）', () => {
 
     const claude = within(list).getByRole('link', { name: /Claude/ });
     expect(claude.getAttribute('href')).toBe('/bot/oauth/https%3A%2F%2Fclaude.ai%2Foauth%2Fmcp-client-metadata');
-    expect(claude.textContent).toContain('登入授權');
+    expect(claude.textContent).toContain('帳號登入');
     expect(claude.textContent).toContain('可查看、可修改');
     expect(claude.textContent).toContain('全部行程');
     expect(claude.textContent).toContain('授權於 2026年12月2日');

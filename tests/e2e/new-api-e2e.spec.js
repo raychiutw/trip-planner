@@ -355,7 +355,7 @@ test.describe('我的 Bot 與接上新的 Bot', () => {
 
   test('存取權杖與 登入授權同一張清單；撤銷權杖後 api 端立即撤銷，重新整理也不再出現', async ({ page, request }) => {
     await openList(page);
-    await expect(page.getByTestId(`my-bot-oauth-${CLAUDE_ID}`)).toContainText('登入授權');
+    await expect(page.getByTestId(`my-bot-oauth-${CLAUDE_ID}`)).toContainText('帳號登入');
     await expect(page.getByTestId('my-bot-oauth-calendar-exporter')).toBeVisible();
     await page.getByTestId('my-bot-token-at-1').click();
     await page.getByTestId('my-bot-revoke').click();
@@ -451,7 +451,7 @@ test.describe('登入授權：MCP OAuth client', () => {
 
     const mcpRow = page.getByTestId(`my-bot-oauth-${MCP_CLIENT_ID}`);
     await expect(mcpRow).toContainText('Claude');
-    await expect(mcpRow).toContainText('登入授權');
+    await expect(mcpRow).toContainText('帳號登入');
     await expect(mcpRow).toContainText('可查看、可修改');
     await expect(mcpRow).toContainText('1 個行程');
     const oauthRow = page.getByTestId('my-bot-oauth-calendar-exporter');
