@@ -1020,6 +1020,7 @@ describe('EditEntryPage — v2.27.0 alternates section', () => {
       await waitFor(() => expect(screen.queryByTestId('edit-entry-alt-down-201')).toBeTruthy());
       fireEvent.click(screen.getByTestId('edit-entry-alt-down-201'));
       await waitFor(() => expect(sent).toHaveLength(1));
+      await waitFor(() => expect(screen.queryByText('備選清單已在別處更新，已重新載入，請再試一次')).toBeTruthy());
       await waitFor(() => expect((screen.getByTestId('edit-entry-alt-down-201') as HTMLButtonElement).disabled).toBe(false));
       fireEvent.click(screen.getByTestId('edit-entry-alt-down-201'));
       await waitFor(() => expect(sent).toHaveLength(2));
@@ -1038,9 +1039,24 @@ describe('EditEntryPage — v2.27.0 alternates section', () => {
       await waitFor(() => expect(screen.queryByTestId('edit-entry-alt-delete-201')).toBeTruthy());
       await removeOnce();
       await waitFor(() => expect(sent).toHaveLength(1));
+      await waitFor(() => expect(screen.queryByText('備選清單已在別處更新，已重新載入，請再試一次')).toBeTruthy());
       await removeOnce();
       await waitFor(() => expect(sent).toHaveLength(2));
       expect(sent).toEqual(['2026-05-11T12:00:00', FRESH_VERSION]);
+    });
+
+    it('排序 409 且重抓也失敗 → 不宣稱已重新載入，改請使用者重新整理頁面', async () => {
+      const sent = setupStaleMocks((url, opts) => url.endsWith('/alternates/reorder') && opts?.method === 'PATCH');
+      const base = (apiFetch as ReturnType<typeof vi.fn>).getMockImplementation()!;
+      (apiFetch as ReturnType<typeof vi.fn>).mockImplementation((url: string) => {
+        if (sent.length > 0 && url.includes('/days/3')) return Promise.reject(new Error('network down'));
+        return base(url);
+      });
+      renderPage();
+      await waitFor(() => expect(screen.queryByTestId('edit-entry-alt-down-201')).toBeTruthy());
+      fireEvent.click(screen.getByTestId('edit-entry-alt-down-201'));
+      await waitFor(() => expect(screen.queryByText('備選清單已在別處更新，請重新整理頁面後再試')).toBeTruthy());
+      expect(screen.queryByText(/已重新載入/)).toBeNull();
     });
   });
 
