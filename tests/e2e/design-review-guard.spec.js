@@ -143,8 +143,8 @@ const TOUCH_TARGETS = [
  * 否則第 5 天被截掉、使用者不知道右邊還有東西。條沒有溢出（桌機、天數少）時不要求。
  */
 const SCROLL_HINT_STRIPS = [
-  { name: 'map', path: `/trip/${TRIP_ID}/map?day=all`, selector: '.tp-map-day-tabs' },
-  { name: 'trip-detail', path: `/trips?selected=${TRIP_ID}`, selector: '.tp-map-day-tabs--sticky' },
+  { name: 'map', path: `/trip/${TRIP_ID}/map?day=all`, selector: '.tp-map-day-tabs-scroll' },
+  { name: 'trip-detail', path: `/trips?selected=${TRIP_ID}`, selector: '.tp-map-day-tabs--sticky .tp-map-day-tabs-scroll' },
 ];
 
 /** 每頁應恰好一個 <h1>（可為 sr-only）。F11：行程筆記頁手機版是 0 個（桌機 1 個）。 */
@@ -599,7 +599,7 @@ test.describe('設計審查守門（#1445）', () => {
             await page.keyboard.press('Tab'); // 讓之後的 focus() 被判為鍵盤焦點（:focus-visible）
             const last = page.locator('.tp-map-day-tab').last();
             await last.focus();
-            const mask = await page.locator('.tp-map-day-tabs').evaluate((el) => {
+            const mask = await page.locator('.tp-map-day-tabs-scroll').evaluate((el) => {
               const cs = getComputedStyle(el);
               return cs.maskImage || cs.getPropertyValue('-webkit-mask-image') || 'none';
             });

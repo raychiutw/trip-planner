@@ -22,7 +22,7 @@ import { getLocalToday } from '../lib/constants';
 import { downloadTripJson } from '../lib/tripExport';
 import { renderTripPrintPdf } from '../components/print/renderTripPrintPdf';
 import { showToast } from '../lib/toastBus';
-import { computeActiveDayIndex, getStableViewportH, computeInitialHash } from '../lib/scrollSpy';
+import { computeActiveDayIndex, getStableViewportH, computeInitialHash, getDayStripOffset } from '../lib/scrollSpy';
 import { useScrollRestoreOnBack } from '../hooks/useScrollRestoreOnBack';
 import { TripIdContext } from '../contexts/TripIdContext';
 import { TripDaysContext } from '../contexts/TripDaysContext';
@@ -659,10 +659,10 @@ function TripPageInner(
   /* --- scrollMarginTop dynamic alignment (#7) --- */
   useEffect(() => {
     function align() {
-      const nav = document.getElementById('stickyNav');
-      if (!nav) return;
-      const margin = (nav.offsetHeight + (parseFloat(getComputedStyle(nav).top) || 0) + 4) + 'px';
-      document.querySelectorAll('.day-header').forEach((h) => {
+      const offset = getDayStripOffset();
+      if (!offset) return;
+      const margin = (offset + 4) + 'px';
+      document.querySelectorAll('.tp-hero').forEach((h) => {
         (h as HTMLElement).style.scrollMarginTop = margin;
       });
     }
@@ -685,8 +685,7 @@ function TripPageInner(
     const scroller = findScrollContainer(firstHeader);
 
     function onScroll() {
-      const nav = document.getElementById('stickyNav');
-      const navH = nav ? nav.offsetHeight + (parseFloat(getComputedStyle(nav).top) || 0) : 0;
+      const navH = getDayStripOffset();
       const headerTops = dayNums.map((n) => {
         const h = document.getElementById('day' + n);
         return h ? h.getBoundingClientRect().top : null;

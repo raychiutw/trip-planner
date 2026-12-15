@@ -5,6 +5,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [2.62.1] - 2026-12-15
+
+### Fixed
+- **Day 條捲動後邊緣失去玻璃效果**：淡出遮罩原本和玻璃底、模糊、邊框、落影寫在同一個元素上，捲動後邊緣 28px 整段被遮成透明，後面的時間軸直接透出。改成外層 `.tp-map-day-tabs` 負責玻璃，內層 `.tp-map-day-tabs-scroll` 負責捲動與淡出，淡出只作用在 tab 內容；鍵盤聚焦時取消遮罩的行為保留。行程明細與地圖頁的 Day 條都適用，版面不變。
+- **點 Day 跳轉後標題被 Day 條蓋住約 7px**：`--day-strip-h` 由 37px 修正為實測的 45px，`--sticky-chrome-h` 補算 Day 條與 titlebar 之間的 8px（新增 `--day-strip-gap`，與 sticky `top` 共用）。
+- **scroll-spy 與跳轉對齊取不到 Day 條高度**：`TripPage` 找的是不存在的 `#stickyNav`（實際 id 是 `navPills`），導覽高度一直是 0，對齊程式也找不到 `.day-header`。改用 `getDayStripOffset()` 取得 Day 條高度，對齊套在實際的 day 標題 `.tp-hero`。
 ## [2.62.0] - 2026-12-14
 
 ### Changed

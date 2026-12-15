@@ -24,8 +24,8 @@ describe('tokens.css — .tp-map-day-tabs horizontal scroll', () => {
   });
 
   it('overflow-x: auto + scrollbar-width: none 保留', () => {
-    expect(TOKENS_CSS).toMatch(/\.tp-map-day-tabs\s*\{[\s\S]{0,400}overflow-x:\s*auto/);
-    expect(TOKENS_CSS).toMatch(/\.tp-map-day-tabs\s*\{[\s\S]{0,400}scrollbar-width:\s*none/);
+    expect(TOKENS_CSS).toMatch(/\.tp-map-day-tabs-scroll\s*\{[\s\S]{0,400}overflow-x:\s*auto/);
+    expect(TOKENS_CSS).toMatch(/\.tp-map-day-tabs-scroll\s*\{[\s\S]{0,400}scrollbar-width:\s*none/);
   });
 });
 

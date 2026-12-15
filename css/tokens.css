@@ -221,8 +221,9 @@ body:not(.dark) { color-scheme: light; }
      * Compact: 56 + 37 = 93
      * scroll-margin-top adds ~9px breathing room. */
     --titlebar-h: 64px;
-    --day-strip-h: 37px;
-    --sticky-chrome-h: calc(var(--titlebar-h) + var(--day-strip-h));
+    --day-strip-h: 45px;
+    --day-strip-gap: 8px;
+    --sticky-chrome-h: calc(var(--titlebar-h) + var(--day-strip-gap) + var(--day-strip-h));
     --anchor-scroll-margin: calc(var(--sticky-chrome-h) + 9px);
 
     /* Z-index */
@@ -1587,16 +1588,11 @@ body.dark .tp-toast { background: var(--color-secondary); }
    容器縮成圓角玻璃 pill（fit-content，內容從後流過＝真玻璃）；active tab = accent 實心 thumb 取代底線。 */
 .tp-map-day-tabs {
   flex-shrink: 0;
-  display: flex;
-  gap: 3px;
-  overflow-x: auto;
-  scrollbar-width: none;
   width: fit-content;
   max-width: calc(100% - 24px);
   /* rev2 D-review #4：fit-content 膠囊在中欄/視窗水平置中（原 margin-left 12px 靠左，
      桌機寬中欄下明顯偏左）。auto 左右 margin 置中,少天時置中、多天時仍可捲。 */
   margin: 6px auto 8px;
-  padding: 5px 4px; /* 上下 5px：讓 tab 的不可見點擊區（見 .tp-map-day-tab::before）不被 overflow 裁掉，合計 ≥44px */
   /* rev2 owner 2026-07-19「day tab 比照功能tab（底部浮動膠囊）的效果」：與 .tp-global-bottom-nav
    * 同一玻璃材質族 —— 浮動玻璃膠囊（較強暖落影 + 亮 specular 上緣）。
    * （原本這裡還記著「secondary 底 88%，比 nav 62% 略實」的理由，已於 2026-07-21
@@ -1621,20 +1617,28 @@ body.dark .tp-toast { background: var(--color-secondary); }
     inset 0 1px 0 rgba(255, 255, 255, 0.45);
   border-radius: var(--radius-full);
 }
-.tp-map-day-tabs::-webkit-scrollbar { display: none; }
+.tp-map-day-tabs-scroll {
+  display: flex;
+  gap: 3px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 5px 4px; /* 上下 5px：讓 tab 的不可見點擊區（見 .tp-map-day-tab::before）不被 overflow 裁掉，合計 ≥44px */
+  border-radius: inherit;
+}
+.tp-map-day-tabs-scroll::-webkit-scrollbar { display: none; }
 /* #1445 F9：strip 溢出時，還能捲的那一側做邊緣漸層（useDayStripNav 標 data-fade-start / data-fade-end）。
  * mask 連容器的玻璃邊框一起淡出，這是刻意的：邊緣「消失」本身就是還有內容的暗示。 */
-.tp-map-day-tabs[data-fade-start="true"],
-.tp-map-day-tabs[data-fade-end="true"] {
+.tp-map-day-tabs-scroll[data-fade-start="true"],
+.tp-map-day-tabs-scroll[data-fade-end="true"] {
   --day-fade-l: 0px;
   --day-fade-r: 0px;
   -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--day-fade-l), #000 calc(100% - var(--day-fade-r)), transparent 100%);
   mask-image: linear-gradient(to right, transparent 0, #000 var(--day-fade-l), #000 calc(100% - var(--day-fade-r)), transparent 100%);
 }
-.tp-map-day-tabs[data-fade-start="true"] { --day-fade-l: 28px; }
+.tp-map-day-tabs-scroll[data-fade-start="true"] { --day-fade-l: 28px; }
 /* 鍵盤聚焦其中一個 tab 時取消遮罩：邊緣 28px 的漸層會把焦點環吃掉（WCAG 2.4.11 focus not obscured）。 */
-.tp-map-day-tabs:has(.tp-map-day-tab:focus-visible) { -webkit-mask-image: none; mask-image: none; }
-.tp-map-day-tabs[data-fade-end="true"] { --day-fade-r: 28px; }
+.tp-map-day-tabs-scroll:has(.tp-map-day-tab:focus-visible) { -webkit-mask-image: none; mask-image: none; }
+.tp-map-day-tabs-scroll[data-fade-end="true"] { --day-fade-r: 28px; }
 /* #1445 F4：tab 視覺高 34px，點擊區用不可見 pseudo 擴成 44px（HIG／專案 tap-min）。 */
 .tp-map-day-tab::before { content: ''; position: absolute; inset: -5px 0; }
 .tp-map-day-tab {
@@ -1706,7 +1710,7 @@ body.dark .tp-toast { background: var(--color-secondary); }
 .tp-map-day-tabs--sticky {
   position: sticky;
   /* rev2 D-review #5：捲動 sticky 時與（玻璃）titlebar 保留 8px 間距,不緊貼/不穿透。 */
-  top: calc(var(--titlebar-h) + 8px);
+  top: calc(var(--titlebar-h) + var(--day-strip-gap));
   z-index: calc(var(--z-sticky-nav, 200) - 1);
   border-top: none;
   border-bottom: 1px solid var(--color-border);

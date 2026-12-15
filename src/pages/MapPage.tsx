@@ -540,28 +540,32 @@ export default function MapPage() {
 
       {dayTabs.length > 1 && (
         <nav
-          ref={dayTabsRef}
           className="tp-map-day-tabs"
           aria-label="行程日期"
           onKeyDown={onDayTabsKeyDown}
         >
-          {/* 「全部」tab prepend 於 Day 1 之前 */}
-          <MapDayTab
-            key="overview"
-            dayLabel="全部"
-            isActive={isOverview}
-            onClick={() => handleTabClick('overview')}
-            testId="map-day-overview"
-          />
-          {dayTabs.map((t) => (
+          <div
+            ref={dayTabsRef}
+            className="tp-map-day-tabs-scroll"
+          >
+            {/* 「全部」tab prepend 於 Day 1 之前 */}
             <MapDayTab
-              key={t.dayNum}
-              dayLabel={`Day ${t.dayNum}`}
-              isActive={!isOverview && t.dayNum === activeTab}
-              onClick={() => handleTabClick(t.dayNum)}
-              testId={`map-day-${t.dayNum}`}
+              key="overview"
+              dayLabel="全部"
+              isActive={isOverview}
+              onClick={() => handleTabClick('overview')}
+              testId="map-day-overview"
             />
-          ))}
+            {dayTabs.map((t) => (
+              <MapDayTab
+                key={t.dayNum}
+                dayLabel={`Day ${t.dayNum}`}
+                isActive={!isOverview && t.dayNum === activeTab}
+                onClick={() => handleTabClick(t.dayNum)}
+                testId={`map-day-${t.dayNum}`}
+              />
+            ))}
+          </div>
         </nav>
       )}
 
