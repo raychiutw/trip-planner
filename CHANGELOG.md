@@ -5,6 +5,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [2.62.2] - 2026-12-15
+
+### Fixed
+- **外部網址改成另開分頁（#1822）**：停留點說明、備註、備選景點等 markdown 文字裡的 http(s) 連結（含自動轉成連結的裸網址）一律加上 `target="_blank"` 與 `rel="noopener noreferrer"`，點了不會離開 Tripline。站內相對路徑（例如 AI 健檢的 `/trip/:id/health`）、`#` 錨點、`tel:`、`mailto:` 維持同分頁；sanitize 的既有安全規則不變。
+
 ## [2.62.1] - 2026-12-15
 
 ### Fixed

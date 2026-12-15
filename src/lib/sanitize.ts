@@ -61,11 +61,13 @@ export function sanitizeHtml(html: string): string {
         }
       }
     });
-    if (
-      el.tagName === 'A' &&
-      (el as HTMLAnchorElement).getAttribute('target') === '_blank'
-    ) {
-      el.setAttribute('rel', 'noopener noreferrer');
+    if (el.tagName === 'A') {
+      if (/^https?:/i.test((el.getAttribute('href') || '').trim())) {
+        el.setAttribute('target', '_blank');
+      }
+      if (el.getAttribute('target') === '_blank') {
+        el.setAttribute('rel', 'noopener noreferrer');
+      }
     }
   });
   return (doc.body as HTMLElement).innerHTML;
