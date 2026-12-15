@@ -22,7 +22,7 @@ import { getLocalToday } from '../lib/constants';
 import { downloadTripJson } from '../lib/tripExport';
 import { renderTripPrintPdf } from '../components/print/renderTripPrintPdf';
 import { showToast } from '../lib/toastBus';
-import { computeActiveDayIndex, getStableViewportH, computeInitialHash } from '../lib/scrollSpy';
+import { computeActiveDayIndex, getStableViewportH, computeInitialHash, getDayStripOffset } from '../lib/scrollSpy';
 import { useScrollRestoreOnBack } from '../hooks/useScrollRestoreOnBack';
 import { TripIdContext } from '../contexts/TripIdContext';
 import { TripDaysContext } from '../contexts/TripDaysContext';
@@ -173,7 +173,7 @@ function findScrollContainer(el: HTMLElement): HTMLElement | Window {
 function scrollToDay(dayNum: number): void {
   const header = document.getElementById('day' + dayNum);
   if (!header) return;
-  // scroll-margin-top on the header (set in the align effect below) handles
+  // scroll-margin-top on the header (--anchor-scroll-margin in tokens.css) handles
   // the day-strip sticky offset, so we just use scrollIntoView here.
   header.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -656,21 +656,6 @@ function TripPageInner(
     // 變動由 initialScrollDone latch 擋住重跑。
   }, [loading, dayNums, autoScrollDates, switchDay, localToday, navigate, resolveState, activeTripId]);
 
-  /* --- scrollMarginTop dynamic alignment (#7) --- */
-  useEffect(() => {
-    function align() {
-      const nav = document.getElementById('stickyNav');
-      if (!nav) return;
-      const margin = (nav.offsetHeight + (parseFloat(getComputedStyle(nav).top) || 0) + 4) + 'px';
-      document.querySelectorAll('.day-header').forEach((h) => {
-        (h as HTMLElement).style.scrollMarginTop = margin;
-      });
-    }
-    align();
-    window.addEventListener('resize', align, { passive: true });
-    return () => window.removeEventListener('resize', align);
-  }, [loading]);
-
   /* --- ⑨ 連續捲動 scroll-spy：捲動時依 day header 位置更新 active day + hash（owner 2026-07-20
    * 回退 rev2 單日檢視 57814b67）。AppShell 的 `.app-shell-main { overflow-y:auto }` 是 scroll
    * container（window 不捲），listener 掛在 day header 的實際捲動祖先。
@@ -685,8 +670,7 @@ function TripPageInner(
     const scroller = findScrollContainer(firstHeader);
 
     function onScroll() {
-      const nav = document.getElementById('stickyNav');
-      const navH = nav ? nav.offsetHeight + (parseFloat(getComputedStyle(nav).top) || 0) : 0;
+      const navH = getDayStripOffset();
       const headerTops = dayNums.map((n) => {
         const h = document.getElementById('day' + n);
         return h ? h.getBoundingClientRect().top : null;

@@ -64,25 +64,26 @@ export default function DayNav({
 
   return (
     <nav
-      ref={navRef}
       id="navPills"
       className="tp-map-day-tabs tp-map-day-tabs--sticky"
       aria-label="行程日期"
       onKeyDown={handleKeyDown}
     >
-      {tabs.map(({ dayNum, dayLabel, ariaLabel }) => {
-        const isActive = dayNum === currentDayNum;
-        return (
-          <MapDayTab
-            key={dayNum}
-            dayLabel={dayLabel}
-            isActive={isActive}
-            onClick={() => onSwitchDay(dayNum)}
-            ariaLabel={ariaLabel}
-            testId={`dn-day-${dayNum}`}
-          />
-        );
-      })}
+      <div ref={navRef} className="tp-map-day-tabs-scroll">
+        {tabs.map(({ dayNum, dayLabel, ariaLabel }) => {
+          const isActive = dayNum === currentDayNum;
+          return (
+            <MapDayTab
+              key={dayNum}
+              dayLabel={dayLabel}
+              isActive={isActive}
+              onClick={() => onSwitchDay(dayNum)}
+              ariaLabel={ariaLabel}
+              testId={`dn-day-${dayNum}`}
+            />
+          );
+        })}
+      </div>
     </nav>
   );
 }
