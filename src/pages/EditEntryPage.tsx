@@ -1609,6 +1609,11 @@ function EditEntryPageContent() {
       // 顯示成功 toast（Codex 2nd-pass review CRITICAL）。
       // round 4 fix F3: OCC token travels via query string (DELETE has no body).
       const r = await removeAlternate(tripId, entryId, entryDayNumRef.current, alt.poiId, entryPoisVersion);
+      if (!r.ok && r.code === 'STALE_ENTRY') {
+        // 同排序：重抓版本，讓使用者看到最新清單後再決定要不要移除。
+        await refreshEntryPois();
+        throw new Error('備選清單已在別處更新，已重新載入，請再試一次');
+      }
       if (!r.ok) throw new Error(`移除備選失敗 (${r.status})${r.message ? `: ${r.message.slice(0, 120)}` : ''}`);
       setAltRemoveConfirm(null);
       await refreshEntryPois();
@@ -1637,7 +1642,15 @@ function EditEntryPageContent() {
     setAltError(null);
     try {
       const r = await reorderAlternates(tripId, entryId, entryDayNumRef.current, newOrder, entryPoisVersion);
-      if (!r.ok) throw new Error(r.message || '排序失敗');
+      if (!r.ok) {
+        // 409 STALE_ENTRY：不重抓的話 entryPoisVersion 卡舊值，之後每次排序都必然 409。
+        // 不自動 retry —— newOrder 由舊的備選清單算出，清單可能已被其他分頁改過。
+        if (r.code === 'STALE_ENTRY') {
+          await refreshEntryPois();
+          throw new Error('備選清單已在別處更新，已重新載入，請再試一次');
+        }
+        throw new Error(r.message || '排序失敗');
+      }
       await refreshEntryPois();
     } catch (err) {
       setAltError(err instanceof Error ? err.message : '排序失敗');
