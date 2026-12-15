@@ -1,9 +1,40 @@
 import { describe, it, expect, vi, beforeAll } from 'vitest';
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import DayNav from '../../src/components/trip/DayNav';
 import type { DaySummary } from '../../src/types/trip';
+
+vi.mock('react-router-dom', async (importOriginal) => {
+  const orig = await importOriginal<typeof import('react-router-dom')>();
+  return { ...orig, useNavigate: () => vi.fn(), useParams: () => ({ tripId: 'test-trip' }) };
+});
+
+vi.mock('../../src/contexts/TripContext', async (importOriginal) => {
+  const orig = await importOriginal<typeof import('../../src/contexts/TripContext')>();
+  return {
+    ...orig,
+    useTripContext: () => ({
+      trip: { id: 'test-trip', title: 'Test Trip' },
+      allDays: {
+        1: { dayNum: 1, date: '2026-07-29', label: '北谷', entries: [] },
+        2: { dayNum: 2, date: '2026-07-30', label: '那覇', entries: [] },
+      },
+      loading: false,
+      days: [],
+      currentDay: undefined,
+      currentDayNum: 1,
+      switchDay: vi.fn(),
+      refetchCurrentDay: vi.fn(),
+      docs: [],
+      error: null,
+    }),
+  };
+});
+
+vi.mock('../../src/components/trip/TpMap', () => ({ default: () => null }));
+vi.mock('../../src/hooks/useOnlineStatus', () => ({ useOnlineStatus: () => true }));
 
 const read = (rel: string) => readFileSync(join(__dirname, '../..', rel), 'utf8');
 const TOKENS = read('css/tokens.css').replace(/\/\*[\s\S]*?\*\//g, '');
@@ -71,8 +102,21 @@ describe('Day 條：玻璃層與淡出遮罩分在不同元素', () => {
     expect(scroller!.querySelectorAll('.tp-map-day-tab')).toHaveLength(3);
   });
 
-  it('MapPage：hook 的 ref 掛在內層捲動元素', () => {
-    const src = read('src/pages/MapPage.tsx');
-    expect(src).toMatch(/ref=\{dayTabsRef\}\s*\n\s*className="tp-map-day-tabs-scroll"/);
+  it('MapPage：捲動提示標在內層，內層包住「全部」與各天 tab，外層才是玻璃', async () => {
+    const { default: MapPage } = await import('../../src/pages/MapPage');
+    render(
+      <MemoryRouter initialEntries={['/trip/test-trip/map?day=1']}>
+        <Routes>
+          <Route path="/trip/:tripId/map" element={<MapPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    const scroller = screen.getByTestId('map-day-overview').closest('.tp-map-day-tabs-scroll') as HTMLElement | null;
+    expect(scroller).toBeTruthy();
+    const glass = scroller!.parentElement as HTMLElement;
+    expect(glass.classList.contains('tp-map-day-tabs')).toBe(true);
+    expect(scroller!.dataset.fadeStart).toBeDefined();
+    expect(glass.dataset.fadeStart).toBeUndefined();
+    expect(scroller!.querySelectorAll('.tp-map-day-tab')).toHaveLength(3);
   });
 });

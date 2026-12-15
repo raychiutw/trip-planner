@@ -544,10 +544,7 @@ export default function MapPage() {
           aria-label="行程日期"
           onKeyDown={onDayTabsKeyDown}
         >
-          <div
-            ref={dayTabsRef}
-            className="tp-map-day-tabs-scroll"
-          >
+          <div ref={dayTabsRef} className="tp-map-day-tabs-scroll">
             {/* 「全部」tab prepend 於 Day 1 之前 */}
             <MapDayTab
               key="overview"

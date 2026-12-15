@@ -32,14 +32,7 @@ describe('Day 條高度：scroll-spy 與跳轉對齊', () => {
   it('TripPage 不再找不存在的 #stickyNav，改用 getDayStripOffset', () => {
     const src = strip(read('src/pages/TripPage.tsx'));
     expect(src).not.toMatch(/stickyNav/);
-    expect((src.match(/getDayStripOffset\(\)/g) ?? []).length).toBeGreaterThanOrEqual(2);
-  });
-
-  it('跳轉對齊套在實際的 day 標題（DaySection 的 .tp-hero），不是不存在的 .day-header', () => {
-    expect(read('src/components/trip/DaySection.tsx')).toMatch(/className="tp-hero" id=\{`day\$\{dayNum\}`\}/);
-    const src = strip(read('src/pages/TripPage.tsx'));
-    expect(src).not.toMatch(/querySelectorAll\('\.day-header'\)/);
-    expect(src).toMatch(/querySelectorAll\('\.tp-hero'\)/);
+    expect((src.match(/getDayStripOffset\(\)/g) ?? []).length).toBeGreaterThanOrEqual(1);
   });
 });
 

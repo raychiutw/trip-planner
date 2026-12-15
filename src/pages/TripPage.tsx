@@ -173,7 +173,7 @@ function findScrollContainer(el: HTMLElement): HTMLElement | Window {
 function scrollToDay(dayNum: number): void {
   const header = document.getElementById('day' + dayNum);
   if (!header) return;
-  // scroll-margin-top on the header (set in the align effect below) handles
+  // scroll-margin-top on the header (--anchor-scroll-margin in tokens.css) handles
   // the day-strip sticky offset, so we just use scrollIntoView here.
   header.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -655,21 +655,6 @@ function TripPageInner(
     // 取 .tripId（render 時可能是 loading variant → TS error）；依賴整個 resolveState 物件，
     // 變動由 initialScrollDone latch 擋住重跑。
   }, [loading, dayNums, autoScrollDates, switchDay, localToday, navigate, resolveState, activeTripId]);
-
-  /* --- scrollMarginTop dynamic alignment (#7) --- */
-  useEffect(() => {
-    function align() {
-      const offset = getDayStripOffset();
-      if (!offset) return;
-      const margin = (offset + 4) + 'px';
-      document.querySelectorAll('.tp-hero').forEach((h) => {
-        (h as HTMLElement).style.scrollMarginTop = margin;
-      });
-    }
-    align();
-    window.addEventListener('resize', align, { passive: true });
-    return () => window.removeEventListener('resize', align);
-  }, [loading]);
 
   /* --- ⑨ 連續捲動 scroll-spy：捲動時依 day header 位置更新 active day + hash（owner 2026-07-20
    * 回退 rev2 單日檢視 57814b67）。AppShell 的 `.app-shell-main { overflow-y:auto }` 是 scroll

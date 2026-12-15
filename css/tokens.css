@@ -1719,7 +1719,7 @@ body.dark .tp-toast { background: var(--color-secondary); }
  * 刻意「無 titlebar」，故曾把此處 day-tabs sticky top 收到 8px 避免與中欄頂端的 day-header
  * 字疊字。2026-07-21 owner「開啟第三欄時第二欄 header 不要消失」補回中欄 TitleBar 後，
  * 中欄與 /trips 嵌入模式一樣有 64/56px titlebar，改用下方一般 `.tp-map-day-tabs--sticky`
- * 預設偏移（top: calc(var(--titlebar-h) + 8px)）即可，此 override 已移除。 */
+ * 預設偏移（top: calc(var(--titlebar-h) + var(--day-strip-gap))）即可，此 override 已移除。 */
 body.print-mode .tp-map-day-tabs--sticky { display: none; }
 
 /* 桌機操作堆疊中欄的表面（owner 2026-07-22 回報「第二欄 header 分隔線下方多一塊黑色」）。
