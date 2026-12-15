@@ -217,8 +217,8 @@ body:not(.dark) { color-scheme: light; }
     /* Sticky chrome dynamic heights — single source of truth for TitleBar +
      * DayNav strip + #dayN anchor scroll-margin. Dynamic via @media so anchor
      * offset stays in sync if heights change.
-     * Desktop: 64 (titlebar) + 37 (day strip = min-height 36 + 1 border) = 101
-     * Compact: 56 + 37 = 93
+     * Desktop: 64 (titlebar) + 8 (gap) + 45 (day strip) = 117
+     * Compact: 56 + 8 + 45 = 109
      * scroll-margin-top adds ~9px breathing room. */
     --titlebar-h: 64px;
     --day-strip-h: 45px;
@@ -951,8 +951,8 @@ body.dark {
     .tp-side-card-title { font-size: var(--font-size-caption2); font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--color-muted); }
 
     /* Day section wrapper.
-     * scroll-margin-top 統一在 .tp-hero 主規則 (line ~421) 設 110px desktop /
-     * 100px compact (TitleBar 64/56 + DayNav strip 37 + 9px breathing)。
+     * scroll-margin-top 統一在 .tp-hero 主規則用 --anchor-scroll-margin，126px desktop /
+     * 118px compact (TitleBar 64/56 + gap 8 + DayNav strip 45 + 9px breathing)。
      * 不在這邊覆寫 — 之前用 200px 過頭近 100px 留白，現用實測精確值。 */
     .tp-day + .tp-day { margin-top: 24px; }
 
@@ -1627,7 +1627,7 @@ body.dark .tp-toast { background: var(--color-secondary); }
 }
 .tp-map-day-tabs-scroll::-webkit-scrollbar { display: none; }
 /* #1445 F9：strip 溢出時，還能捲的那一側做邊緣漸層（useDayStripNav 標 data-fade-start / data-fade-end）。
- * mask 連容器的玻璃邊框一起淡出，這是刻意的：邊緣「消失」本身就是還有內容的暗示。 */
+ * mask 只套在內層捲動容器，淡出 tab 內容；外層 .tp-map-day-tabs 的玻璃底、模糊、邊框與落影保持完整。 */
 .tp-map-day-tabs-scroll[data-fade-start="true"],
 .tp-map-day-tabs-scroll[data-fade-end="true"] {
   --day-fade-l: 0px;
@@ -1692,8 +1692,8 @@ body.dark .tp-toast { background: var(--color-secondary); }
 /* .tp-map-day-tab-date 已移除（owner 2026-07-17：day 膠囊改單行 DAY N、去日期副標）。 */
 
 /* #1140 item 4（owner 2026-07-24）：桌機每個 Day tab 固定寬、水平可捲（原生捲動，**不加**
- * 左右箭頭 —— owner 明示不要箭頭）。容器 `.tp-map-day-tabs` 本就 overflow-x:auto + max-width，
- * 捲動與 fade 遮罩已具備，這裡只把桌機的膠囊從內容寬改成等寬、置中對齊。手機維持內容寬
+ * 左右箭頭 —— owner 明示不要箭頭）。外層 `.tp-map-day-tabs` 負責 max-width 與玻璃，
+ * 內層 `.tp-map-day-tabs-scroll` 負責 overflow-x:auto 與 fade 遮罩，這裡只把桌機的膠囊從內容寬改成等寬、置中對齊。手機維持內容寬
  *（窄螢幕塞得下更多天、且觸控捲動順手）。 */
 @media (min-width: 1024px) {
   .tp-map-day-tab {
