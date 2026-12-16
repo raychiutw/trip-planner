@@ -99,13 +99,11 @@ Prod `TRIPLINE_API_URL`: funnel listens `:443`, not `:8443`.
 
 ## Deploy（stage／production 分流，#1825）
 
-照 purrdr.ios 的 beta／正式分流。**合併 master 只部署 stage，正式上線只能手動。**
+**合併 master 只部署 stage，正式上線只能手動觸發 `deploy-production.yml`。** 流程、守門、發版步驟與 **Pages Git 整合的切換順序與回退**都在 [`docs/deploy.md`](docs/deploy.md)。要點：
 
-- `deploy-staging.yml`：push master（`paths-ignore`：`**/*.md`、`docs/**`，守門要求固定這兩項）→ `npm run build:staging`（Vite mode `staging`，連 stage api）→ `wrangler pages deploy --branch=staging`。沒有手動入口，同 commit 重新部署用 Re-run。版本號 = `scripts/beta-version.sh`（max(tag 算法, package.json)），以 `VITE_APP_VERSION` 注入，帳號頁頁尾顯示 `Stage · v…`。
-- `deploy-production.yml`：只有 `workflow_dispatch`、限 master。`scripts/production-preflight.sh`（版本、CHANGELOG 段落、tag／Release 不存在、同內容已部署 stage）→ CI 確認 → `npm run build` → `scripts/scan-dist.sh production`（不含 stage 網址）→ `--branch=master` → 事後檢查（`/version.json`、api `/api/health`）→ `v<版本>` Release（說明取自 `CHANGELOG.md`）。
-- `public/_headers` 的 CSP `connect-src` 只寫佔位符 `__API_ORIGIN__`，build 時由 `vite.config.ts` 的外掛依該 mode 的 `VITE_API_BASE_URL` 取代（`scripts/render-headers.mjs`）。build 也產出 `dist/version.json`。
-- 結構守門：`scripts/check-{staging,production}-workflow.sh`（共同不變式在 `check-deploy-common.sh`，結構式解析 YAML：checkout 不得有 `ref`、run 內禁止 `||`／`set +e`／`git checkout|switch|reset`（只有允許清單逐條放行）、禁止 `continue-on-error`、`secrets` 只能出現在步驟層 env 的值、各自 concurrency 且不取消部署）、`scripts/check-api-origin.sh`；測試與 mutation 在 `scripts/tests/`，CI 的 `release-guards` job 跑。改 workflow 結構要同步改守門與測試。
-- 發版：開遞增 `package.json` 版本並寫 `CHANGELOG.md` 段落（`## [x.y.z] - 日期`）的 PR，合併、stage 驗證後由維護者手動觸發 `deploy-production.yml`。
+- `public/_headers` 的 CSP `connect-src` 只寫佔位符 `__API_ORIGIN__`，build 時依 mode 取代；`src/lib/accessTokens.ts` 的 `publicMcpUrl()` 由 `VITE_API_BASE_URL` 推導，**不要在原始碼寫死任何環境的 api 網址**（`scripts/scan-dist.sh` 零例外）。
+- 部署 workflow 的結構以 YAML 語法樹守門（`scripts/workflow-guards.rb` 與 purrdr.ios 同一份實作、`scripts/workflow-spec-*.rb`），測試與 mutation 在 `scripts/tests/`，CI 的 `release-guards` 跑。改 workflow 結構要同步改守門與測試。
+- 發版：遞增 `package.json` 版本並寫 `CHANGELOG.md` 段落 → 合併 → stage 驗證 → 手動觸發 production。
 
 ## Design SoT
 

@@ -1,7 +1,8 @@
 #!/bin/sh
 # 部署前掃描建好的 dist(#1825):確認「這份產物屬於這個環境」,錯了就在上傳前失敗。
 #   production:不含 stage api 網址與 staging 別名網址;_headers 連的是 production api
-#   staging:不含 production api 網址(除了顯示用的 <production api>/mcp);_headers 連的是 stage api
+#   staging:不含 production api 網址;_headers 連的是 stage api
+#   兩者:JS bundle 含本環境的 api 網址;沒有任何例外
 #   兩者:沒有殘留的 __API_ORIGIN__ 佔位符;有 version.json 且環境值相符
 # 網址取自 .env.production / .env.staging(scripts/check-api-origin.sh 另守它們不被改壞)。
 # 用法:scripts/scan-dist.sh <production|staging> [dist 路徑]
@@ -29,15 +30,10 @@ if grep -rqF '__API_ORIGIN__' "$dist"; then err "殘留佔位符 __API_ORIGIN__"
 if [ -f "$dist/_headers" ] && ! grep -qF "connect-src 'self' $own " "$dist/_headers"; then
   err "_headers 的 connect-src 沒有連到 $own"
 fi
-# 例外:stage 產物裡的 production MCP 網址(`<production api>/mcp`)。那是「連接機器人」頁顯示給使用者貼進第三方工具的字串
-# (src/lib/accessTokens.ts 的 PUBLIC_MCP_URL,刻意固定指向正式環境),不是 stage 網頁的連線目標。
-all="$(grep -rhoF -- "$other" "$dist" | wc -l | tr -d ' ')"
-shown="$(grep -rhoF -- "$other/mcp" "$dist" | wc -l | tr -d ' ')"
-if [ "$mode" = staging ]; then
-  [ "$all" -eq "$shown" ] || err "產物含另一個環境的 api 網址 $other(只有 $other/mcp 顯示字串可例外)"
-elif [ "$all" -gt 0 ]; then
-  err "產物含另一個環境的 api 網址 $other"
-fi
+# 沒有任何例外:產物不得含另一個環境的 api 網址;JS bundle 必須含本環境的 api 網址(VITE_API_BASE_URL 是 build 時內嵌的,
+# 殘留的環境變數蓋過 env 檔時,bundle 裡的網址就會與 _headers 對不上)。
+if grep -rqF -- "$other" "$dist"; then err "產物含另一個環境的 api 網址 $other"; fi
+if ! grep -rqF --include='*.js' -- "$own" "$dist"; then err "JS bundle 沒有本環境的 api 網址 $own(build 時 VITE_API_BASE_URL 不是 env 檔的值?)"; fi
 if [ "$mode" = production ] && grep -rqE 'staging\.[A-Za-z0-9.-]*pages\.dev' "$dist"; then
   err "產物含 staging 別名網址"
 fi
