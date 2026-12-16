@@ -97,6 +97,16 @@ npm run dev        # vite 5173 + wrangler 8788
 本機不需要 `.dev.vars`：舊入口與 mock auth 已刪除（#1627），Pages Functions 只用 `DB` binding。
 Prod `TRIPLINE_API_URL`: funnel listens `:443`, not `:8443`.
 
+## Deploy（stage／production 分流，#1825）
+
+照 purrdr.ios 的 beta／正式分流。**合併 master 只部署 stage，正式上線只能手動。**
+
+- `deploy-staging.yml`：push master（`paths-ignore`：`**/*.md`、`docs/**`，守門要求固定這兩項）→ `npm run build:staging`（Vite mode `staging`，連 stage api）→ `wrangler pages deploy --branch=staging`。沒有手動入口，同 commit 重新部署用 Re-run。版本號 = `scripts/beta-version.sh`（max(tag 算法, package.json)），以 `VITE_APP_VERSION` 注入，帳號頁頁尾顯示 `Stage · v…`。
+- `deploy-production.yml`：只有 `workflow_dispatch`、限 master。`scripts/production-preflight.sh`（版本、CHANGELOG 段落、tag／Release 不存在、同內容已部署 stage）→ CI 確認 → `npm run build` → `scripts/scan-dist.sh production`（不含 stage 網址）→ `--branch=master` → 事後檢查（`/version.json`、api `/api/health`）→ `v<版本>` Release（說明取自 `CHANGELOG.md`）。
+- `public/_headers` 的 CSP `connect-src` 只寫佔位符 `__API_ORIGIN__`，build 時由 `vite.config.ts` 的外掛依該 mode 的 `VITE_API_BASE_URL` 取代（`scripts/render-headers.mjs`）。build 也產出 `dist/version.json`。
+- 結構守門：`scripts/check-{staging,production}-workflow.sh`（共同不變式在 `check-deploy-common.sh`，結構式解析 YAML：checkout 不得有 `ref`、run 內禁止 `||`／`set +e`／`git checkout|switch|reset`（只有允許清單逐條放行）、禁止 `continue-on-error`、`secrets` 只能出現在步驟層 env 的值、各自 concurrency 且不取消部署）、`scripts/check-api-origin.sh`；測試與 mutation 在 `scripts/tests/`，CI 的 `release-guards` job 跑。改 workflow 結構要同步改守門與測試。
+- 發版：開遞增 `package.json` 版本並寫 `CHANGELOG.md` 段落（`## [x.y.z] - 日期`）的 PR，合併、stage 驗證後由維護者手動觸發 `deploy-production.yml`。
+
 ## Design SoT
 
 For this Web/PWA, apply WCAG 2.2 to web accessibility acceptance, Apple HIG as the iOS/macOS interaction reference, and the owner-approved decisions in `DESIGN.md` to product styling (the old mockup files were removed). Native pt values are not CSS px requirements. See [`DESIGN.md` — Web 設計驗收與來源](DESIGN.md#web-設計驗收與來源) for source-specific thresholds, brand exceptions, and unresolved cases. Do not copy AI-generated example imagery as a visual specification. Resolve conflicts with the owner before changing a settled design; the prototype gate above applies to new layout regardless of old project exemptions.

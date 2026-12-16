@@ -24,6 +24,9 @@ import { useSheetMode } from '../contexts/SheetModeContext';
 import Icon from '../components/shared/Icon';
 import ConfirmModal from '../components/shared/ConfirmModal';
 import { writeAuthHint } from '../lib/authHint';
+import { stageLabel } from '../lib/stage-label';
+
+const stageBadge = stageLabel(import.meta.env.VITE_APP_ENVIRONMENT, __APP_VERSION__);
 
 interface AccountStats {
   tripCount: number;
@@ -659,6 +662,12 @@ export default function AccountPage() {
           <span>Tripline v{__APP_VERSION__}</span>
           <span className="tp-account-version-sep" aria-hidden="true">·</span>
           <span className="tp-account-version-commit">{__APP_COMMIT__}</span>
+          {stageBadge && (
+            <>
+              <span className="tp-account-version-sep" aria-hidden="true">·</span>
+              <strong data-testid="stage-badge">{stageBadge}</strong>
+            </>
+          )}
         </div>
       </div>
 
