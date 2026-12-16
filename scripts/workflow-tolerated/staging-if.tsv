@@ -1,0 +1,6 @@
+# 每行:理由<TAB>位置(job 或 job/步驟名稱)<TAB>完整 if 條件字串。不在這裡的 if 一律被 workflow-guards.rb 擋下(#1396)。
+重跑(Re-run)時才取回先前 build 的 dist,第一次執行不取	build/取回先前的 dist(重跑時)	github.run_attempt != '1'
+dist 已由前次 build 取回就不重裝相依	build/Install dependencies	steps.reuse.outputs.reused != 'true'
+dist 已由前次 build 取回就不重 build(scan-dist 不帶 if,一律掃描)	build/Build（stage 模式,連 stage api）	steps.reuse.outputs.reused != 'true'
+沿用的 dist 不重複保存	build/保存 dist 供重跑	steps.reuse.outputs.reused != 'true'
+stage 部署只在 master	deploy	github.ref == 'refs/heads/master'

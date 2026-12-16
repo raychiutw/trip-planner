@@ -17,17 +17,19 @@ mkroot() { # 目錄:複製要檢查的三個檔案
   mkdir -p "$1/public"; cp .env.production .env.staging "$1/"; cp public/_headers "$1/public/_headers"
 }
 check() { sh scripts/check-api-origin.sh "$1"; }
+# sed -i 改檔後必須真的有變(.bak 是原檔),沒改到就記 FAIL,不讓恆真的 mutation 溜過去。
+sedi() { sed -i.bak "$1" "$2"; if cmp -s "$2" "$2.bak"; then bad "mutation 沒有改到東西:$1 $2"; fi; }
 mkroot "$work/ok"; expect_ok "目前的設定通過" check "$work/ok"
 
-mkroot "$work/m1"; sed -i.bak "s#^VITE_API_BASE_URL=.*#VITE_API_BASE_URL=$STAGE#" "$work/m1/.env.production"
+mkroot "$work/m1"; sedi "s#^VITE_API_BASE_URL=.*#VITE_API_BASE_URL=$STAGE#" "$work/m1/.env.production"
 expect_fail "mutation:.env.production 改成 stage 網址" check "$work/m1"
-mkroot "$work/m2"; sed -i.bak "s#^VITE_API_BASE_URL=.*#VITE_API_BASE_URL=$PROD#" "$work/m2/.env.staging"
+mkroot "$work/m2"; sedi "s#^VITE_API_BASE_URL=.*#VITE_API_BASE_URL=$PROD#" "$work/m2/.env.staging"
 expect_fail "mutation:.env.staging 改成 production 網址" check "$work/m2"
-mkroot "$work/m3"; sed -i.bak "s#__API_ORIGIN__#$PROD#" "$work/m3/public/_headers"
+mkroot "$work/m3"; sedi "s#__API_ORIGIN__#$PROD#" "$work/m3/public/_headers"
 expect_fail "mutation:_headers 寫死 api 網址" check "$work/m3"
-mkroot "$work/m4"; sed -i.bak "s#__API_ORIGIN__#https://x.example#" "$work/m4/public/_headers"
+mkroot "$work/m4"; sedi "s#__API_ORIGIN__#https://x.example#" "$work/m4/public/_headers"
 expect_fail "mutation:_headers 沒有佔位符" check "$work/m4"
-mkroot "$work/m5"; sed -i.bak '/^VITE_APP_ENVIRONMENT=/d' "$work/m5/.env.staging"
+mkroot "$work/m5"; sedi '/^VITE_APP_ENVIRONMENT=/d' "$work/m5/.env.staging"
 expect_fail "mutation:.env.staging 沒有 VITE_APP_ENVIRONMENT=staging" check "$work/m5"
 mkroot "$work/m6"; printf 'VITE_APP_ENVIRONMENT=staging\n' >> "$work/m6/.env.production"
 expect_fail "mutation:.env.production 帶 staging 環境值" check "$work/m6"
@@ -53,7 +55,7 @@ mkdist "$work/p3" production "$PROD"; echo "__API_ORIGIN__" >> "$work/p3/_header
 expect_fail "mutation:殘留佔位符" scan production "$work/p3"
 mkdist "$work/p4" production "$PROD"; rm "$work/p4/version.json"
 expect_fail "mutation:沒有 version.json" scan production "$work/p4"
-mkdist "$work/p5" production "$PROD"; sed -i.bak 's/"production"/"staging"/' "$work/p5/version.json"
+mkdist "$work/p5" production "$PROD"; sedi 's/"production"/"staging"/' "$work/p5/version.json"
 expect_fail "mutation:version.json 環境不符" scan production "$work/p5"
 mkdist "$work/p6" production "$PROD"; rm "$work/p6/_headers"
 expect_fail "mutation:沒有 _headers" scan production "$work/p6"

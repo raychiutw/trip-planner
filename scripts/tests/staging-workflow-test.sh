@@ -11,13 +11,17 @@ expect_fail() { name="$1"; shift; if "$@" >/dev/null 2>&1; then bad "$name(預�
 work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
 wf=".github/workflows/deploy-staging.yml"
 check() { sh scripts/check-staging-workflow.sh "$1"; }
-guard_only() { ruby scripts/workflow-guards.rb "$1" --group deploy-staging; }
+guard_only() { ruby scripts/workflow-guards.rb "$1" --group deploy-staging --allowed-if scripts/workflow-tolerated/staging-if.tsv; }
 expect_ok "目前的 stage workflow 通過" check "$wf"
 
-mutate() { name="$1"; script="$2"; sed "$script" "$wf" > "$work/m.yml"; if [ ! -s "$work/m.yml" ] || cmp -s "$wf" "$work/m.yml"; then bad "mutation 沒有改到任何東西:$name"; fi; expect_fail "mutation:$name" check "$work/m.yml"; }
+. scripts/tests/mutation-helper.sh
+mutate() { name="$1"; script="$2"; sed_mutation "mutation:$name" "$script" "$wf" "$work/m.yml" && expect_fail "mutation:$name" check "$work/m.yml"; }
 
 # 共同的四條結構式不變式(移植自 purrdr.ios 的 mutation 清單)
 HAS_CALL=0
+REQ_RE='= "staging" \]'
+REQ_TXT='= "staging" ]'
+JOB_NOIF=build
 sed 's/@ENV@/staging/g' scripts/tests/workflow-guard-mutations.sh > "$work/guard-mutations.sh"
 . "$work/guard-mutations.sh"
 workflow_guard_mutations

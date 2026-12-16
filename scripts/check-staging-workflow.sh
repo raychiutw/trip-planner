@@ -8,6 +8,6 @@ set -eu
 cd "$(dirname "$0")/.."
 file="${1:-.github/workflows/deploy-staging.yml}"
 fail=0
-ruby scripts/workflow-guards.rb "$file" --group deploy-staging || fail=1
+ruby scripts/workflow-guards.rb "$file" --group deploy-staging --allowed-if scripts/workflow-tolerated/staging-if.tsv || fail=1
 ruby scripts/workflow-spec-staging.rb "$file" || fail=1
 exit "$fail"

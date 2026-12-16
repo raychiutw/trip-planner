@@ -37,9 +37,23 @@ class WF
 
   def steps(job_name) = (job(job_name) || {})["steps"] || []
   def needs(job_name) = Array((job(job_name) || {})["needs"]).map(&:to_s).sort
-  # run 的內容去掉 shell 註解(整行或行尾 ` # …`):註解裡寫著指令不算「有這個指令」。
-  def strip_comments(text) = text.lines.map { |l| l.sub(/(\A|\s)#.*$/, "") }.join
-  def run_of(step) = strip_comments(step["run"].to_s)
+  # run 實際會執行的指令:交給共用守門的 effective_commands(scripts/workflow-guards.rb --print-commands)
+  # 去掉 shell 註解(單雙引號內的 `#`、`$#`、`${#x}`、`\#` 不算註解),不在這裡自己寫一份簡化版。
+  def run_of(step)
+    text = step["run"].to_s
+    @effective ||= {}
+    @effective[text] ||= begin
+      require "open3"
+      require "tempfile"
+      Tempfile.create(["step", ".yml"]) do |f|
+        f.write({ "jobs" => { "j" => { "steps" => [{ "run" => text }] } } }.to_yaml)
+        f.flush
+        out, err, st = Open3.capture3("ruby", File.expand_path("workflow-guards.rb", __dir__), f.path, "--print-commands")
+        abort "workflow-guards.rb --print-commands 失敗:#{err}" unless st.success?
+        out
+      end
+    end
+  end
 
   def step_where(job_name)
     steps(job_name).each_with_index { |s, i| return [s, i] if yield(s) }
