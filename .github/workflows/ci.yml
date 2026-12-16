@@ -39,6 +39,7 @@ jobs:
           sh scripts/tests/api-origin-test.sh
           sh scripts/tests/staging-workflow-test.sh
           sh scripts/tests/production-workflow-test.sh
+          sh scripts/tests/workflow-guard-commands-json-test.sh
 
   ci:
     runs-on: ubuntu-latest

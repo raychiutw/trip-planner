@@ -37,22 +37,29 @@ class WF
 
   def steps(job_name) = (job(job_name) || {})["steps"] || []
   def needs(job_name) = Array((job(job_name) || {})["needs"]).map(&:to_s).sort
-  # run 實際會執行的指令:交給共用守門的 effective_commands(scripts/workflow-guards.rb --print-commands)
-  # 去掉 shell 註解(單雙引號內的 `#`、`$#`、`${#x}`、`\#` 不算註解),不在這裡自己寫一份簡化版。
+  # run 實際會執行的指令:整份 workflow 只呼叫一次共用守門的 `--print-commands-json`
+  # (scripts/workflow-guards.rb,去掉 shell 註解;單雙引號內的 `#`、`$#`、`${#x}`、`\#` 不算註解),
+  # 依 job id 與步驟序號對應回每個 step;不在這裡自己寫一份解析。
   def run_of(step)
-    text = step["run"].to_s
-    @effective ||= {}
-    @effective[text] ||= begin
-      require "open3"
-      require "tempfile"
-      Tempfile.create(["step", ".yml"]) do |f|
-        f.write({ "jobs" => { "j" => { "steps" => [{ "run" => text }] } } }.to_yaml)
-        f.flush
-        out, err, st = Open3.capture3("ruby", File.expand_path("workflow-guards.rb", __dir__), f.path, "--print-commands")
-        abort "workflow-guards.rb --print-commands 失敗:#{err}" unless st.success?
-        out
+    @commands ||= load_commands
+    @commands[step.object_id].to_s
+  end
+
+  def load_commands
+    require "json"
+    require "open3"
+    out, err, st = Open3.capture3("ruby", File.expand_path("workflow-guards.rb", __dir__), @path, "--print-commands-json")
+    abort "workflow-guards.rb --print-commands-json 失敗:#{err}" unless st.success?
+    by_job = JSON.parse(out)["jobs"]
+    map = {}
+    @jobs.each do |jn, j|
+      (j["steps"] || []).each_with_index do |s, i|
+        entry = by_job.dig(jn, i)
+        abort "#{@path}: jobs.#{jn}.steps[#{i}] 與 --print-commands-json 的序號不一致" unless entry && entry["index"] == i
+        map[s.object_id] = entry["commands"]
       end
     end
+    map
   end
 
   def step_where(job_name)
