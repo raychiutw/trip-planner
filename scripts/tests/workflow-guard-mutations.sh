@@ -1,5 +1,5 @@
 #!/bin/sh
-# 發版 workflow 結構式不變式(scripts/workflow-guards.rb,來源 purrdr.ios #1391、#1393 @ f5b90713)的 mutation,stage 與 production 的測試共用。
+# 發版 workflow 結構式不變式(scripts/workflow-guards.rb,來源 purrdr.ios #1391、#1393 @ 840ced54)的 mutation,stage 與 production 的測試共用。
 # mutation 清單移植自 purrdr.ios 的 scripts/tests/workflow-guard-mutations.sh,錨點改成本 repo 的 workflow。
 # 載入前要先有 mutate、expect_ok、expect_fail、work、wf,並定義 guard_only <檔案>(只跑 workflow-guards.rb)與變數 HAS_CALL(1 表示有 uses: ./.github/workflows/ci.yml 的 job);
 # 檔內的 @ENV@ 由載入端換成該 workflow 的 environment 名稱(sed 後再 source)。
@@ -143,4 +143,32 @@ permissions:/'
   mutate "cancel-in-progress 改 true" 's/cancel-in-progress: false/cancel-in-progress: true/'
   mutate "cancel-in-progress 改成運算式" 's/cancel-in-progress: false/cancel-in-progress: ${{ false }}/'
   mutate "拿掉 concurrency" '/^concurrency:/,/^  cancel-in-progress/d'
+
+  # with 必須是 mapping(#1393);只跑守門,確保是 with 規則本身擋下。
+  mutate_guard() { name="$1"; script="$2"; sed "$script" "$wf" > "$work/mg.yml"; if [ ! -s "$work/mg.yml" ] || cmp -s "$wf" "$work/mg.yml"; then bad "mutation 沒有改到任何東西:$name"; fi; expect_fail "mutation(只跑守門):$name" guard_only "$work/mg.yml"; }
+  awk '/uses: actions\/checkout/ {print; getline; if ($0 ~ /^        with:$/) {print "        with: ${{ fromJSON('"'"'{\"ref\":\"main\"}'"'"') }}"; getline; getline; next}} {print}' "$wf" > "$work/mg.yml"
+  if cmp -s "$wf" "$work/mg.yml"; then bad "mutation 沒有改到任何東西:checkout 的 with 是運算式字串"; fi
+  expect_fail "mutation(只跑守門):checkout 的 with 是運算式字串(藏 ref)" guard_only "$work/mg.yml"
+  mutate_guard "其他步驟的 with 是字串" 's/^      - name: Install dependencies/&\
+        with: "x"/'
+
+  # 機密只能在宣告它的那一步用;env 帶機密的步驟 run 內不得出現檔案變數名(結構式,heredoc 跨行也擋)。
+  mutate_guard "未宣告機密的步驟用機密衍生變數" 's/run: npm ci --ignore-scripts/run: echo "$CLOUDFLARE_API_TOKEN"/'
+  mutate_guard "宣告機密的那一步把它寫進 GITHUB_ENV" '/: "\${CLOUDFLARE_API_TOKEN:?/a\
+          echo "KEY=$CLOUDFLARE_API_TOKEN" >> "$GITHUB_ENV"'
+  mutate_guard "宣告機密的那一步把它寫進 GITHUB_OUTPUT" '/: "\${CLOUDFLARE_API_TOKEN:?/a\
+          echo "key=${CLOUDFLARE_API_TOKEN}" >> "$GITHUB_OUTPUT"'
+  mutate_guard "heredoc 把機密寫進 GITHUB_ENV(跨行)" '/: "\${CLOUDFLARE_API_TOKEN:?/a\
+          cat >> "$GITHUB_ENV" <<EOF\
+          KEY=$CLOUDFLARE_API_TOKEN\
+          EOF'
+  mutate_guard "heredoc 寫進 GITHUB_OUTPUT" '/: "\${CLOUDFLARE_API_TOKEN:?/a\
+          cat >> "$GITHUB_OUTPUT" <<EOF\
+          key=$CLOUDFLARE_API_TOKEN\
+          EOF'
+  mutate_guard "機密步驟提到 GITHUB_STEP_SUMMARY" '/: "\${CLOUDFLARE_API_TOKEN:?/a\
+          echo hi >> "$GITHUB_STEP_SUMMARY"'
+  mutate_guard "機密步驟提到 GITHUB_STATE" '/: "\${CLOUDFLARE_API_TOKEN:?/a\
+          echo hi >> "$GITHUB_STATE"'
+  mutate_guard "把機密衍生變數寫進 GITHUB_ENV(未宣告的步驟)" 's/run: npm ci --ignore-scripts/run: echo "K=$CLOUDFLARE_ACCOUNT_ID" >> "$GITHUB_ENV"/'
 }

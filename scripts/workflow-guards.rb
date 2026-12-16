@@ -1,5 +1,5 @@
 #!/usr/bin/env ruby
-# 來源:raychiutw/purrdr.ios 的 scripts/workflow-guards.rb(origin/integration/ui-polish-1374-1376 @ f5b90713,#1391、#1393)。
+# 來源:raychiutw/purrdr.ios 的 scripts/workflow-guards.rb(840ced54,#1391、#1393)。
 # 四個 repo(purrdr.ios、trip-planner、trip-planner-api、其他)的發版守門共用同一份實作:改動請先改 purrdr.ios 再同步,不要在這裡分歧。
 # 發版 workflow 的四條結構式不變式(#1391);由 check-beta-workflow.sh、check-production-workflow.sh 呼叫。
 # 用法:ruby scripts/workflow-guards.rb <workflow> --group <concurrency group> [--tolerated <tsv>] [--tolerate-step <完整步驟名稱>]...
@@ -9,9 +9,9 @@
 #   2. 不容錯:任何層級的 continue-on-error(任何值)一律禁止,只有 --tolerate-step 逐一列出的步驟(完整名稱、值必須是 true)放行;
 #      run 內任何 `||` 一律禁止,只有 --tolerated 檔(每行「理由<TAB>完整那一行」)逐條放行,且該行只能有一個 `||`;
 #      run 內 set 指令的參數若有 + 開頭的選項或單獨的 `-` 也禁止(解析參數,不看前面有什麼選項),以 `; true`／`&& :` 收尾也禁止;
-#      檔內含多份 YAML 文件直接失敗;步驟層 shell 與任何層級的 defaults.run.shell 只能是字面 `bash`(#1393,其他值可能關掉 errexit)。
+#      檔內含多份 YAML 文件直接失敗;任何步驟的 with 存在時必須是 mapping(運算式字串會讓 ref 看不見,#1393);步驟層 shell 與任何層級的 defaults.run.shell 只能是字面 `bash`(#1393,其他值可能關掉 errexit)。
 #   3. 機密:`secrets` 這個字(點號、bracket、key、run 內文都算)只能出現在步驟層 env 的值,而且值必須剛好是 ${{ secrets.NAME }},
-#      該步驟的 run 還要真的用到 $NAME。
+#      該步驟的 run 還要真的用到 $NAME;機密衍生變數(env 宣告的 NAME)只能在宣告它的那一步 run 用,env 帶機密的步驟 run 內不得出現 GITHUB_ENV／GITHUB_OUTPUT／GITHUB_STEP_SUMMARY／GITHUB_STATE 這幾個字(結構式,不看那一行,#1393)。
 #   4. concurrency:最上層 group 等於指定值、cancel-in-progress 是布林 false;job 層不得另設。
 require "yaml"
 
@@ -101,6 +101,16 @@ defaults_shells.each do |node, where|
   err.("#{where} 的 defaults.run.shell 只能是 bash(目前:#{run_defaults["shell"].inspect})") unless run_defaults["shell"] == "bash"
 end
 
+# 機密衍生變數:任何步驟層 env 以機密宣告的名稱;只有宣告它的那一步可以在 run 用(#1393)。
+secret_names = []
+jobs.each_value do |j|
+  (j["steps"] || []).each do |st|
+    next unless st["env"].is_a?(Hash)
+    st["env"].each { |k, v| secret_names << k.to_s if v.to_s =~ /\bsecrets\b/ }
+  end
+end
+secret_names.uniq!
+
 # ---- 1/2/3 逐步驟
 jobs.each do |jname, job|
   steps = job["steps"] || []
@@ -108,7 +118,10 @@ jobs.each do |jname, job|
     label = "jobs.#{jname}.steps[#{i}](#{step["name"] || step["id"] || step["uses"]})"
     run = step["run"].to_s
 
-    # 1. 鎖 commit
+    # 1. 鎖 commit。任何步驟的 with 若存在都必須是 mapping(#1393):`with: ${{ fromJSON(...) }}` 這類字串會讓 ref 檢查看不見。
+    if step.key?("with") && !step["with"].is_a?(Hash)
+      err.("#{label} 的 with 必須是 mapping(目前:#{step["with"].inspect})")
+    end
     if step["uses"].to_s.start_with?("actions/checkout")
       with = step["with"].is_a?(Hash) ? step["with"] : {}
       %w[ref repository].each { |k| err.("#{label} 的 checkout 不可以指定 #{k}(一律建 github.sha)") if with.key?(k) }
@@ -140,6 +153,18 @@ jobs.each do |jname, job|
         end
       end
       err.("#{label} 的 run 不可以用 ; true／&& : 收尾吞掉失敗:#{s}") if s =~ /(;|&&)\s*(true|:)\s*$/
+    end
+
+    # 3a. 機密只能在宣告它的那一步用
+    declared_here = step["env"].is_a?(Hash) ? step["env"].keys.map(&:to_s) : []
+    secret_names.each do |n|
+      next unless run =~ /\$\{?#{Regexp.escape(n)}\b/
+      err.("#{label} 的 run 用了機密衍生變數 #{n},但這一步的 env 沒有宣告它") unless declared_here.include?(n)
+    end
+    # 3b. 結構式:env 帶任何機密的步驟,run 內不得出現這些檔案變數名(不論怎麼寫,heredoc 跨行也一樣)
+    has_secret_env = step["env"].is_a?(Hash) && step["env"].values.any? { |v| v.to_s =~ /\bsecrets\b/ }
+    if has_secret_env && (m = run.match(/GITHUB_(ENV|OUTPUT|STEP_SUMMARY|STATE)\b/))
+      err.("#{label} 的 env 帶有機密,run 內不可以出現 #{m[0]}(會把機密流到其他步驟或日誌)")
     end
 
     # 3. 步驟層 env 的機密必須是單純的 ${{ secrets.NAME }},且 run 要用到
