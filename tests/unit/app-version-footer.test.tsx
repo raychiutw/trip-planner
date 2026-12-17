@@ -29,7 +29,7 @@ describe('版本注入 — 單一來源模組', () => {
 
   it('版本源自 package.json 的 version，不是硬寫字串', () => {
     // 硬寫版本號一定會忘記更新。/ship 會 bump package.json，讓它當唯一權威。
-    expect(versionModule).toMatch(/appVersion\s*=\s*process\.env\.npm_package_version/);
+    expect(versionModule).toMatch(/appVersion\s*=\s*process\.env\.VITE_APP_VERSION\s*\|\|\s*process\.env\.npm_package_version/);
     expect(versionModule).toMatch(/__APP_VERSION__:\s*JSON\.stringify\(appVersion\)/);
   });
 

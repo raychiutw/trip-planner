@@ -1,0 +1,10 @@
+# 每行:理由<TAB>位置(job 或 job/步驟名稱)<TAB>完整 if 條件字串。不在這裡的 if 一律被 workflow-guards.rb 擋下(#1396)。
+CI 已通過就略過 ci.yml 的測試 job	test	needs.check.outputs.tested != 'true'
+build 只在 master 且前置 job 成功(或測試被略過)時執行	build	${{ !cancelled() && github.ref == 'refs/heads/master' && needs.preflight.result == 'success' && needs.check.result == 'success' && (needs.test.result == 'success' || needs.test.result == 'skipped') }}
+重跑(Re-run)時才取回先前 build 的 dist,第一次執行不取	build/取回先前的 dist(重跑時)	github.run_attempt != '1'
+dist 已由前次 build 取回就不重裝相依	build/Install dependencies	steps.reuse.outputs.reused != 'true'
+dist 已由前次 build 取回就不重 build(scan-dist 不帶 if,一律掃描)	build/Build（production 模式,連 production api）	steps.reuse.outputs.reused != 'true'
+沿用的 dist 不重複保存	build/保存 dist 供重跑	steps.reuse.outputs.reused != 'true'
+deploy 只在 master 且 build 成功時執行	deploy	${{ !cancelled() && github.ref == 'refs/heads/master' && needs.build.result == 'success' }}
+deploy 成功才驗證	verify	${{ !cancelled() && needs.deploy.result == 'success' }}
+verify 成功才建立 GitHub Release	github-release	${{ !cancelled() && needs.verify.result == 'success' }}

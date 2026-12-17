@@ -1,0 +1,271 @@
+name: Deploy Production（手動，限 master）
+
+# 正式上線(#1825;照 purrdr.ios 的 testflight-production.yml,ADR-0026):
+#   - 只有 workflow_dispatch(使用者下令才跑),只能在 master(非 master 觸發時 preflight 明確失敗);合併 master 只部署 stage,不會上線。
+#   - 流程:preflight → 確認 CI → build(production 模式)→ 掃描產物 → 存 dist artifact → 部署 production → 事後檢查 → 建 GitHub Release。
+#   - preflight(scripts/production-preflight.sh):package.json 版本是 x.y.z 且大於最近 tag、CHANGELOG 有該版段落、
+#     tag 與 Release 尚未存在、同一份內容已成功部署到 stage。
+#   - 掃描(scripts/scan-dist.sh production)在部署之前:產物不含 stage api 網址與 staging 別名網址。
+#   - 上傳向 Cloudflare 逾時會自動重試;失敗後 Re-run failed jobs 會沿用已 build 的 dist,不重建。
+#   - Release 的「本版更新」取自 CHANGELOG.md(scripts/changelog-section.sh);已存在就略過。
+#
+# 需要的設定(GitHub):
+#   environment production(部署分支限定 master、無審核人)
+#   變數 CF_PAGES_PROJECT        Cloudflare Pages 專案名稱
+#   secret CLOUDFLARE_API_TOKEN  需有 Pages Edit 權限
+#   secret CF_ACCOUNT_ID         Cloudflare 帳號 ID
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    name: 發版前檢查
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      # 非 master 手動觸發要明確失敗(整個 workflow 紅),不是靜默略過;下游 job 再各自限 master。
+      - name: 只能在 master 執行
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/master" ]; then
+            echo "::error::deploy-production 只能在 master 上執行(目前是 $GITHUB_REF)"
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Preflight
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: scripts/production-preflight.sh "$GITHUB_SHA"
+
+      - id: version
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+
+  # 同一份程式碼不測兩次:這個 commit 是 PR 的 merge commit,而且那個 PR 的 CI 成功過,就不再跑。
+  check:
+    name: 確認 PR 的 CI 已通過
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      tested: ${{ steps.check.outputs.tested }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          # merge commit 的第二個 parent 是 PR 的 head;pull_request 觸發的 CI 記的 head_sha 就是它。
+          head="$(gh api "repos/$REPO/commits/$SHA" --jq '.parents[1].sha // ""')"
+          tested=false
+          if [ -n "$head" ]; then
+            for _ in $(seq 1 60); do
+              pending="$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$head&event=pull_request" \
+                --jq '[.workflow_runs[] | select(.status != "completed")] | length')"
+              [ "$pending" -eq 0 ] && break
+              echo "PR 的 CI 還在跑($pending 個),30 秒後再看"
+              sleep 30
+            done
+            runs="$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$head&event=pull_request&status=success" --jq '.total_count')"
+            if [ "$runs" -gt 0 ]; then tested=true; fi
+          fi
+          echo "PR head:${head:-(不是 merge commit)},CI 已通過:$tested"
+          echo "tested=$tested" >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: check
+    if: needs.check.outputs.tested != 'true'
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    name: Build（production 模式）並掃描
+    needs: [preflight, check, test]
+    # test 被略過(PR 的 CI 已通過)時也要繼續,所以不用預設的 success()。
+    if: ${{ !cancelled() && github.ref == 'refs/heads/master' && needs.preflight.result == 'success' && needs.check.result == 'success' && (needs.test.result == 'success' || needs.test.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      # 重跑時沿用同一次 run 先前存下的 dist,不重建;取不回(或不完整)就當作沒有,照常重新 build。
+      - name: 取回先前的 dist(重跑時)
+        id: reuse
+        if: github.run_attempt != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rm -rf dist
+          if gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "dist-production-$GITHUB_RUN_ID" -D dist && [ -f dist/version.json ]; then
+            echo "reused=true" >> "$GITHUB_OUTPUT"
+            echo "沿用先前的 dist,略過 build"
+          else
+            rm -rf dist
+            echo "::warning::沒有可沿用的 dist,重新 build"
+          fi
+
+      - name: Install dependencies
+        if: steps.reuse.outputs.reused != 'true'
+        run: npm ci
+
+      - name: Build（production 模式,連 production api）
+        if: steps.reuse.outputs.reused != 'true'
+        run: npm run build
+
+      # 掃描必須在上傳 artifact 與部署之前;沿用的 dist 也要掃。
+      - name: 掃描產物是 production 產物（不含 stage 網址）
+        run: scripts/scan-dist.sh production dist
+
+      - name: 保存 dist 供重跑
+        if: steps.reuse.outputs.reused != 'true'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: dist-production-${{ github.run_id }}
+          path: dist
+          retention-days: 2
+          if-no-files-found: error
+
+  deploy:
+    name: 部署到 production（Pages master）
+    needs: [preflight, build]
+    if: ${{ !cancelled() && github.ref == 'refs/heads/master' && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    env:
+      CF_PAGES_PROJECT: ${{ vars.CF_PAGES_PROJECT }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      # wrangler 用 package-lock 鎖定的版本。
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist-production-${{ github.run_id }}
+          path: dist
+
+      # wrangler 向 Cloudflare 上傳逾時會失敗:重試 3 次(間隔 60、120 秒)。
+      # Cloudflare 機密只放在用到它的這一步(job 層沒有,npm ci 的 lifecycle script 拿不到)。
+      - name: 部署(wrangler pages deploy,帶重試)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          : "${CF_PAGES_PROJECT:?缺少 Actions 變數 CF_PAGES_PROJECT}"
+          : "${CLOUDFLARE_API_TOKEN:?缺少 secret CLOUDFLARE_API_TOKEN}"
+          : "${CLOUDFLARE_ACCOUNT_ID:?缺少 secret CF_ACCOUNT_ID}"
+          deploy_with_retry() {
+            attempt=1
+            while :; do
+              if npx wrangler pages deploy dist --project-name "$CF_PAGES_PROJECT" --branch=master --commit-hash "$GITHUB_SHA" --commit-dirty=true; then
+                return 0
+              fi
+              if [ "$attempt" -ge 3 ]; then return 1; fi
+              echo "::warning::部署失敗(第 $attempt 次),$((60 * attempt)) 秒後重試"
+              sleep $((60 * attempt))
+              attempt=$((attempt + 1))
+            done
+          }
+          deploy_with_retry
+
+  verify:
+    name: 事後檢查
+    needs: [preflight, deploy]
+    if: ${{ !cancelled() && needs.deploy.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CF_PAGES_PROJECT: ${{ vars.CF_PAGES_PROJECT }}
+      EXPECTED_VERSION: ${{ needs.preflight.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # 網頁回 200 且 /version.json 是這一版(CDN 傳播要時間,最多等 5 分鐘),再確認 production api 健康。
+      - name: 檢查網頁與 production api
+        run: |
+          set -euo pipefail
+          url="https://${CF_PAGES_PROJECT}.pages.dev"
+          api="$(sed -n 's/^VITE_API_BASE_URL=//p' .env.production | tail -1)"
+          for i in $(seq 1 20); do
+            # 輪詢等 CDN 傳播:單次連不上只是還沒就緒,20 次都不行由迴圈結尾失敗。
+            if ! code="$(curl -s -o /dev/null -w '%{http_code}' "$url/")"; then code=000; fi
+            if ! info="$(curl -fsS "$url/version.json" 2>/dev/null)"; then info=''; fi
+            if [ "$code" = "200" ] \
+              && [ "$(printf '%s' "$info" | jq -r '.version // empty' 2>/dev/null)" = "$EXPECTED_VERSION" ] \
+              && [ "$(printf '%s' "$info" | jq -r '.environment // empty' 2>/dev/null)" = "production" ]; then
+              break
+            fi
+            if [ "$i" -eq 20 ]; then
+              echo "production 部署後檢查逾時:$url 的 /version.json 不是 v$EXPECTED_VERSION" >&2
+              exit 1
+            fi
+            echo "還沒就緒(HTTP $code,version.json:${info:-無}),15 秒後再看($i/20)"
+            sleep 15
+          done
+          curl -fsS "$api/api/health" >/dev/null
+          echo "production 已上線:$url(v$EXPECTED_VERSION),api 健康" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # 「本版更新」取自 CHANGELOG.md 那個版本的段落;已存在就略過。
+  github-release:
+    name: 建立 GitHub Release
+    needs: [preflight, verify]
+    if: ${{ !cancelled() && needs.verify.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: 建立 Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.preflight.outputs.version }}
+        run: |
+          set -euo pipefail
+          TAG="v${VERSION}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG 已存在,略過"
+            exit 0
+          fi
+          notes="$(scripts/changelog-section.sh "$VERSION")"
+          printf '## 本版更新\n\n%s\n' "$notes" > "$RUNNER_TEMP/release-notes.md"
+          gh release create "$TAG" \
+            --target "$GITHUB_SHA" \
+            --title "Tripline ${VERSION}" \
+            --notes-file "$RUNNER_TEMP/release-notes.md" \
+            --latest

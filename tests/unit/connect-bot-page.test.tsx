@@ -16,6 +16,8 @@ const NOW = new Date('2026-12-11T04:00:00Z').getTime();
 const DAY = 24 * 60 * 60 * 1000;
 const iso = (ms: number) => new Date(ms).toISOString();
 const PROD_MCP = 'https://trip-planner-api-production.lean-lean.workers.dev/mcp';
+// MCP 網址由該環境的 VITE_API_BASE_URL 推導（#1825）：每條測試以 stubEnv 指定。
+const API_BASE = 'https://trip-planner-api-production.lean-lean.workers.dev';
 const TOKEN = 'tripline_pat_SECRETplaintextVALUE0000000000000000000000NEW1';
 
 const BOT_TEXT_TOKEN = `請幫我把 Tripline（旅遊行程規劃服務）加成 MCP 連線（Streamable HTTP）。
@@ -96,11 +98,13 @@ const checkedIds = () => screen.getAllByRole('checkbox').filter((c) => (c as HTM
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(NOW);
+  vi.stubEnv('VITE_API_BASE_URL', API_BASE);
   window.scrollTo = vi.fn();
   __clearMyTripsCache();
 });
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   vi.useRealTimers();
 });
 

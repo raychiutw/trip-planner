@@ -268,7 +268,7 @@ test.describe('變更密碼（fresh-auth：必須提供目前密碼）', () => {
 
 test.describe('我的 Bot 與接上新的 Bot', () => {
   const CLAUDE_ID = 'https://claude.ai/oauth/mcp-client-metadata';
-  const PROD_MCP = 'https://trip-planner-api-production.lean-lean.workers.dev/mcp';
+  const MCP_URL = `${API}/mcp`;
   const tokenBodies = (page) => {
     const bodies = [];
     page.on('request', (r) => { if (r.method() === 'POST' && r.url().endsWith('/api/account/access-tokens')) bodies.push(r.postDataJSON()); });
@@ -307,7 +307,7 @@ test.describe('我的 Bot 與接上新的 Bot', () => {
     await expect(page).toHaveURL(/\/bot\/connect$/);
     const plaintext = (await done.getByTestId('access-token-plaintext').textContent()) ?? '';
     expect(plaintext).toMatch(/^tripline_pat_/);
-    await expect(done.getByTestId('connect-bot-url')).toHaveText(PROD_MCP);
+    await expect(done.getByTestId('connect-bot-url')).toHaveText(MCP_URL);
     expect(bodies).toEqual([{ name: '家裡的 MuseBot', scopes: ['trips:read'], tripRange: { kind: 'all' }, expiresInDays: 30 }]);
     const s = await apiState(request);
     expect(s.issuedTokens).toBe(1);
