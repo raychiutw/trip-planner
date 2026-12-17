@@ -12,6 +12,7 @@ expect_fail() { name="$1"; shift; if "$@" >/dev/null 2>&1; then bad "$name(é æœ
 work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
 cd "$work" && git init -q -b master repo && cd repo
 git config user.email t@t; git config user.name t; git config commit.gpgsign false
+unset GITHUB_SHA
 export PREFLIGHT_ROOT="$work/repo" PREFLIGHT_SKIP_RELEASE_LOOKUP=1
 pre() { sh "$script" "$@"; }
 setver() { printf '{\n  "name": "tripline",\n  "version": "%s"\n}\n' "$1" > package.json; }
