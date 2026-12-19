@@ -12,7 +12,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 
-export function ServerStatusBanner(): React.JSX.Element | null {
+export function ServerStatusBanner({ pendingCount = 0 }: { pendingCount?: number } = {}): React.JSX.Element | null {
   const isOnline = useOnlineStatus();
   const ref = useRef<HTMLDivElement>(null);
 
@@ -50,7 +50,8 @@ export function ServerStatusBanner(): React.JSX.Element | null {
         borderBottom: '1px solid var(--color-destructive)',
       }}
     >
-      連線中斷，等待恢復網路中。已輸入的資料會在連線後自動上傳。
+      目前離線，畫面顯示的是裝置上的資料，連線恢復前變更可能無法送出。
+      {pendingCount > 0 && <span data-testid="offline-pending-count" style={{ marginLeft: 8, fontWeight: 600 }}>{pendingCount} 筆尚未送出</span>}
     </div>
   );
 }
