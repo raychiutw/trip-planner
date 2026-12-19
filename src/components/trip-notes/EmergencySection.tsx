@@ -14,7 +14,7 @@ import Icon from '../shared/Icon';
 import AlertPanel from '../shared/AlertPanel';
 import ConfirmModal from '../shared/ConfirmModal';
 import { TripSelect } from '../TripSelect';
-import { typedApi, unwrap } from '../../lib/api/typed';
+import { createNote, updateNoteField, deleteNote, reorderNotes, setNoteMaintenance } from '../../lib/noteMutations';
 import { showToast } from '../shared/Toast';
 import NoteBotSource, { NOTE_BOT_SOURCE_STYLES, type NoteBotSourceFields } from './NoteBotSource';
 
@@ -352,7 +352,7 @@ export default function EmergencySection({
     if (busy) return;
     setBusy(true); setError(null);
     try {
-      const created = await unwrap(await typedApi.post('/api/trips/{id}/notes/emergency', { path: { id: tripId }, body: {} })) as TripEmergencyContact;
+      const created = await createNote<TripEmergencyContact>(tripId, 'emergency');
       onChange([...items, created]);
       setEditingId(created.id);
     } catch (err) {
@@ -372,12 +372,7 @@ export default function EmergencySection({
     setBusy(true);
     setError(null);
     try {
-      const updated = await unwrap(
-        await typedApi.patch('/api/trips/{id}/notes/{section}/{rowId}/maintenance', {
-          path: { id: tripId, section: 'emergency', rowId: String(contactId) },
-          body: { managedBy: 'human', expectedVersion: contact.version },
-        }),
-      ) as TripEmergencyContact;
+      const updated = await setNoteMaintenance<TripEmergencyContact>(tripId, 'emergency', contact, 'human');
       onChange(items.map((item) => (item.id === contactId ? updated : item)));
       setEditingId(contactId);
       showToast('已改為人工維護，Bot 不會覆蓋此項目', 'info', 4000);
@@ -395,13 +390,7 @@ export default function EmergencySection({
     if (contact[field] === value) return;
     setError(null);
     try {
-      const snakeField = (field as string).replace(/[A-Z]/g, (m) => '_' + m.toLowerCase());
-      const updated = await unwrap(
-        await typedApi.patch('/api/trips/{id}/notes/emergency/{rowId}', {
-          path: { id: tripId, rowId: String(contactId) },
-          body: { [snakeField]: value, expectedVersion: contact.version },
-        }),
-      ) as TripEmergencyContact;
+      const updated = await updateNoteField<TripEmergencyContact>(tripId, 'emergency', contact, field as string, value);
       onChange(items.map((c) => (c.id === contactId ? updated : c)));
       if (contact.managedBy === 'ai' && updated.managedBy === 'human') {
         showToast('已改為人工維護，Bot 不會覆蓋此項目', 'info', 4000);
@@ -414,7 +403,7 @@ export default function EmergencySection({
   const handleDelete = useCallback(async (contactId: number) => {
     setError(null);
     try {
-      await unwrap(await typedApi.delete('/api/trips/{id}/notes/emergency/{rowId}', { path: { id: tripId, rowId: String(contactId) } }));
+      await deleteNote(tripId, 'emergency', contactId);
       onChange(items.filter((c) => c.id !== contactId));
       setPendingDeleteId(null);
       if (editingId === contactId) setEditingId(null);
@@ -429,12 +418,7 @@ export default function EmergencySection({
     if (!contact || contact.origin !== 'ai' || contact.managedBy !== 'human') return;
     setError(null);
     try {
-      const updated = await unwrap(
-        await typedApi.patch('/api/trips/{id}/notes/{section}/{rowId}/maintenance', {
-          path: { id: tripId, section: 'emergency', rowId: String(contactId) },
-          body: { managedBy: 'ai', expectedVersion: contact.version },
-        }),
-      ) as TripEmergencyContact;
+      const updated = await setNoteMaintenance<TripEmergencyContact>(tripId, 'emergency', contact, 'ai');
       onChange(items.map((item) => (item.id === contactId ? updated : item)));
       showToast('已交還 Bot 維護，Bot 之後可以更新此項目', 'success', 4000);
     } catch (err) {
@@ -451,10 +435,7 @@ export default function EmergencySection({
     const reordered = arrayMove(items, oldIndex, newIndex);
     onChange(reordered);
     try {
-      await typedApi.patch('/api/trips/{id}/notes/emergency/reorder', {
-        path: { id: tripId },
-        body: { items: reordered.map((c, i) => ({ id: c.id, sortOrder: i })) },
-      });
+      await reorderNotes(tripId, 'emergency', reordered.map((c) => c.id));
     } catch (err) {
       setError(err instanceof Error ? err.message : '排序失敗');
       onChange(items);

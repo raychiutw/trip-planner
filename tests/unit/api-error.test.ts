@@ -55,10 +55,10 @@ describe('ApiError.fromResponse', () => {
 });
 
 describe('ApiError.fromNetworkError', () => {
-  it('AbortError → NET_TIMEOUT', () => {
+  it('AbortError → NET_ABORTED', () => {
     const err = ApiError.fromNetworkError(new DOMException('aborted', 'AbortError'));
-    expect(err.code).toBe('NET_TIMEOUT');
-    expect(err.severity).toBe('background');
+    expect(err.code).toBe('NET_ABORTED');
+    expect(err.severity).toBe('minor');
   });
 
   it('TypeError → NET_TIMEOUT (default)', () => {
