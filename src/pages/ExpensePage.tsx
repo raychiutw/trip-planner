@@ -20,6 +20,10 @@ import type { LocalLedger, LocalLedgerState } from '../lib/expense/localLedger';
 import type { ExpenseLedger } from '../lib/expense/types';
 import { ConflictsEntry } from '../components/expense/ConflictsEntry';
 import { getConflictInbox } from '../lib/offline';
+import { typedApiRaw } from '../lib/api/typed';
+import { ApiError } from '../lib/errors';
+import type { ExpenseSettingsPatch } from '../lib/tripCurrencies';
+import type { SettlementSettingsPatch } from '../components/expense/ExpenseSettlement';
 
 const STYLES = `
 .tp-expense-shell { min-height: 100%; background: var(--color-secondary); }
@@ -166,6 +170,7 @@ function ReadyExpensePage({ tripId, state, handle, ledger, title, authed }: {
     pendingIds: state.pendingIds,
     banner: <ConflictsEntry inbox={inbox} tripId={tripId} />,
     conflicts: { items: conflictItems, resolve: (id, choice) => inbox.resolve(id, choice) },
+    saveSettings: (patch) => saveSettlementSettings(tripId, ledger, patch, handle),
   });
   return (
     <ExpenseShell
@@ -180,4 +185,29 @@ function ReadyExpensePage({ tripId, state, handle, ledger, title, authed }: {
       overlays={home.overlays}
     />
   );
+}
+
+async function saveSettlementSettings(tripId: string, ledger: ExpenseLedger, patch: SettlementSettingsPatch, handle: LocalLedger | null): Promise<string | null> {
+  const { settings } = ledger;
+  const body = {
+    expectedVersion: settings.version,
+    ...(settings.version === 0 ? { homeCurrency: settings.homeCurrency, travelCurrencies: settings.travelCurrencies } : {}),
+    settlementCurrency: patch.settlementCurrency,
+    rates: patch.rates,
+  } as ExpenseSettingsPatch;
+  try {
+    const res = await typedApiRaw.patch('/api/trips/{id}/expense-settings', { path: { id: tripId }, body });
+    if (res.ok) {
+      await handle?.refresh();
+      return null;
+    }
+    const err = ApiError.fromResult(res);
+    if (err.code === 'STALE_ENTRY') {
+      await handle?.refresh();
+      return '別人剛改過幣別設定，已重新載入，請再確認一次匯率。';
+    }
+    return '沒有存到匯率，請稍後再試。';
+  } catch {
+    return '需要連線才能儲存匯率。';
+  }
 }

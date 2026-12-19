@@ -16,6 +16,7 @@ const serverLedger = (overrides: Partial<ExpenseLedger> = {}): ExpenseLedger => 
   settings: { tripId: TRIP, homeCurrency: 'TWD', travelCurrencies: [], settlementCurrency: null, rates: {}, version: 0, updatedAt: null },
   members: [{ id: ME, name: '我', userId: 'u1', defaultIncluded: true, defaultShares: 1, sortOrder: 0, version: 0 }],
   expenses: [],
+  repayments: [],
   myMemberId: ME,
   canWrite: true,
   ...overrides,
@@ -108,6 +109,33 @@ describe('本機帳本', () => {
     expect(calls).toEqual([`PUT /api/trips/${TRIP}/expenses/${E1}`, `PATCH /api/trips/${TRIP}/expenses/${E1}`]);
     expect(ledger.getSnapshot()).toMatchObject({ pending: 0, pendingIds: [] });
     expect(ledger.getSnapshot().ledger?.expenses).toMatchObject([{ id: E1, amount: 650, version: 2 }]);
+  });
+
+  it('離線記一筆還款：帳本立即反映、排進佇列，恢復連線後 PUT 到還款路徑', async () => {
+    const AMY = '22222222-2222-4222-8222-222222222222';
+    const R1 = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+    const calls: string[] = [];
+    let online = false;
+    const send: OfflineSend = async (method, path) => {
+      if (!online) throw offline();
+      calls.push(`${method} ${path}`);
+      return {};
+    };
+    const members = [...serverLedger().members, { id: AMY, name: 'Amy', userId: null, defaultIncluded: true, defaultShares: 1, sortOrder: 1, version: 1 }];
+    const { hub, queue } = setup({ fetchLedger: async () => serverLedger({ members }), send });
+    await queue.setAccount('u1');
+    const ledger = hub.open('u1', TRIP);
+    await ledger.whenIdle();
+
+    await ledger.submit({ type: 'repayment.put', id: R1, body: { currency: 'TWD', amount: 300, fromId: AMY, toId: ME, date: '2027-03-04' } });
+    await ledger.whenIdle();
+
+    expect(ledger.getSnapshot()).toMatchObject({ pending: 1, pendingIds: [R1] });
+    expect(ledger.getSnapshot().ledger?.repayments).toMatchObject([{ id: R1, amount: 300, fromId: AMY, toId: ME, version: 0 }]);
+
+    online = true;
+    await queue.flush();
+    expect(calls).toEqual([`PUT /api/trips/${TRIP}/repayments/${R1}`]);
   });
 
   it('不能寫的帳本拒絕送出操作，也不排進佇列', async () => {
