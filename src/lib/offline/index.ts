@@ -1,8 +1,9 @@
 import { typedApi, unwrap } from '../api/typed';
 import { browserLock, createOfflineQueue, type OfflineOpSpec, type OfflineQueue, type OfflineRejection, type OfflineSend } from './queueEngine';
 import { createIdbQueueStore } from './queueStore';
+import { EXPENSE_OFFLINE_OPS } from '../expense/ops';
 
-export const APP_OFFLINE_OPS: readonly OfflineOpSpec[] = [];
+export const APP_OFFLINE_OPS: readonly OfflineOpSpec[] = [...EXPENSE_OFFLINE_OPS];
 
 const rejectionListeners = new Set<(rejection: OfflineRejection) => void>();
 
