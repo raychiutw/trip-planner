@@ -1,8 +1,14 @@
-export const EXPENSE_OFFLINE_OPS = [
-  { type: 'expense.put' },
-  { type: 'expense.patch' },
-  { type: 'expense.delete' },
-  { type: 'expenseMember.put' },
-  { type: 'expenseMember.patch' },
-  { type: 'expenseMember.delete' },
-] as const;
+import type { OfflineOpSpec } from '../offline/queueEngine';
+
+export const EXPENSE_MONEY_FIELDS = ['amount', 'currency', 'splitMethod', 'splits'] as const;
+
+const FIELD_GROUPS: Record<string, readonly (readonly string[])[]> = {
+  expense: [EXPENSE_MONEY_FIELDS],
+  expenseMember: [],
+};
+
+export const EXPENSE_OFFLINE_OPS: readonly OfflineOpSpec[] = Object.entries(FIELD_GROUPS).flatMap(([entity, fieldGroups]) => [
+  { type: `${entity}.put`, keepWhenRejected: true },
+  { type: `${entity}.patch`, keepWhenRejected: true, rebase: { fieldGroups } },
+  { type: `${entity}.delete`, keepWhenRejected: true },
+]);

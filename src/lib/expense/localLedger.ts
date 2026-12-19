@@ -46,19 +46,26 @@ export interface LocalLedger {
 
 const LOADING: LocalLedgerState = { status: 'loading', ledger: null, canWrite: false, pending: 0, pendingIds: [] };
 
-function toRequest(tripId: string, op: LedgerOp) {
+function currentRecord(ledger: ExpenseLedger | null, op: LedgerOp): Record<string, unknown> | undefined {
+  if (!ledger || op.type.endsWith('.put')) return undefined;
+  const rows: readonly { id: string }[] = op.type.startsWith('expenseMember.') ? ledger.members : ledger.expenses;
+  const row = rows.find((r) => r.id === op.id);
+  return row ? { ...row } : undefined;
+}
+
+function toRequest(tripId: string, op: LedgerOp, base?: Record<string, unknown>) {
   const collection = op.type.startsWith('expenseMember.') ? 'expense-members' : 'expenses';
-  const base = `/api/trips/${encodeURIComponent(tripId)}/${collection}/${encodeURIComponent(op.id)}`;
+  const path = `/api/trips/${encodeURIComponent(tripId)}/${collection}/${encodeURIComponent(op.id)}`;
   switch (op.type) {
     case 'expense.put':
     case 'expenseMember.put':
-      return { type: op.type, method: 'PUT' as const, path: base, body: op.body };
+      return { type: op.type, method: 'PUT' as const, path, body: op.body };
     case 'expense.patch':
     case 'expenseMember.patch':
-      return { type: op.type, method: 'PATCH' as const, path: base, body: { ...op.body, expectedVersion: op.expectedVersion } };
+      return { type: op.type, method: 'PATCH' as const, path, body: { ...op.body, expectedVersion: op.expectedVersion }, ...(base ? { base } : {}) };
     case 'expense.delete':
     case 'expenseMember.delete':
-      return { type: op.type, method: 'DELETE' as const, path: `${base}?expectedVersion=${op.expectedVersion}` };
+      return { type: op.type, method: 'DELETE' as const, path: `${path}?expectedVersion=${op.expectedVersion}`, ...(base ? { base } : {}) };
   }
 }
 
@@ -150,7 +157,7 @@ function createLocalLedger(accountId: string, tripId: string, { store, queue, fe
     async submit(op) {
       await enqueueWork(async () => {
         if (!state.canWrite) throw new Error('沒有這趟行程分帳的寫入權限');
-        await queue.enqueue(toRequest(tripId, op));
+        await queue.enqueue(toRequest(tripId, op, currentRecord(state.ledger, op)));
         ops = await readPending();
         project();
       });

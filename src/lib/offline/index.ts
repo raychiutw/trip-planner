@@ -1,6 +1,8 @@
 import { typedApi, unwrap } from '../api/typed';
 import { browserLock, createOfflineQueue, type OfflineOpSpec, type OfflineQueue, type OfflineRejection, type OfflineSend } from './queueEngine';
 import { createIdbQueueStore } from './queueStore';
+import { createConflictInbox, type ConflictInbox } from './conflictInbox';
+import { createIdbConflictStore } from './conflictStore';
 import { EXPENSE_OFFLINE_OPS } from '../expense/ops';
 
 export const APP_OFFLINE_OPS: readonly OfflineOpSpec[] = [...EXPENSE_OFFLINE_OPS];
@@ -19,6 +21,8 @@ export const sendViaTypedApi: OfflineSend = async (method, path, body) =>
   unwrap(await callers[method.toLowerCase() as Lowercase<typeof method>](path, body === undefined ? {} : { body }));
 
 let singleton: OfflineQueue | null = null;
+let inbox: ConflictInbox | null = null;
+const conflictStore = createIdbConflictStore();
 
 export function getOfflineQueue(): OfflineQueue {
   singleton ??= createOfflineQueue({
@@ -27,6 +31,13 @@ export function getOfflineQueue(): OfflineQueue {
     ops: APP_OFFLINE_OPS,
     lock: browserLock(),
     onRejected: (rejection) => { for (const listener of rejectionListeners) listener(rejection); },
+    conflicts: conflictStore,
+    onConflict: () => { void getConflictInbox().refresh().catch(() => undefined); },
   });
   return singleton;
+}
+
+export function getConflictInbox(): ConflictInbox {
+  inbox ??= createConflictInbox({ store: conflictStore, queue: getOfflineQueue() });
+  return inbox;
 }
