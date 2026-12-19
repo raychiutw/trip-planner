@@ -55,6 +55,8 @@ import ToastContainer from '../components/shared/Toast';
 import { TripDatePicker } from '../components/TripDatePicker';
 import { TP_DRAG_ACCESSIBILITY } from '../lib/drag-announcements';
 import { TRIP_FORM_STYLES } from '../components/trip/_tripFormStyles';
+import TripCountryField from '../components/trip/TripCountryField';
+import { NO_COUNTRY_CHOICES, addCountry, isTripCountry, removeCountry, resolveTripCountries } from '../lib/tripCountries';
 import { usePoiSearch } from '../hooks/usePoiSearch';
 import { handleSearchOptionKeys } from '../lib/searchOptionKeys';
 import type { PoiSearchResult } from '../types/poi';
@@ -506,6 +508,10 @@ export default function NewTripPage() {
     setFlexDays((d) => Math.min(MAX_FLEX_DAYS, Math.max(MIN_FLEX_DAYS, d + delta)));
   }
 
+  const [countryChoices, setCountryChoices] = useState(NO_COUNTRY_CHOICES);
+  const destinationCountries = selectedPois.map((poi) => poi.country?.toUpperCase()).filter(isTripCountry);
+  const countries = resolveTripCountries([], destinationCountries, countryChoices);
+
   const datesValid = dateMode === 'flexible' ? !!flexMonth && flexDays >= MIN_FLEX_DAYS : !!startDate && !!endDate;
   const canSubmit = selectedPois.length > 0 && datesValid && !submitting;
 
@@ -516,7 +522,8 @@ export default function NewTripPage() {
     selectedPois.length > 0 ||
     startDate !== '' ||
     endDate !== '' ||
-    preferences.trim() !== '';
+    preferences.trim() !== '' ||
+    countryChoices.added.length > 0;
   const handleBackGuarded = useCallback(() => {
     if (dirty) setDiscardOpen(true);
     else handleBack();
@@ -541,7 +548,6 @@ export default function NewTripPage() {
     const dates = dateMode === 'flexible'
       ? flexDatesFromMonth(flexMonth, flexDays)
       : { start: startDate, end: endDate };
-    const countries = Array.from(new Set(selectedPois.map((poi) => poi.country || 'JP'))).join(',');
     let combinedDescription = preferences.trim();
     if (selectedPois.length >= 2 && totalTripDays > 0 && destDaysSum === totalTripDays) {
       const allocation = selectedPois
@@ -563,7 +569,7 @@ export default function NewTripPage() {
           name: tripName,
           startDate: dates.start,
           endDate: dates.end,
-          countries,
+          countries: countries.length > 0 ? countries.join(',') : undefined,
           description: combinedDescription || undefined,
           // published 不再由前端指定 —— 後端預設 0（不公開）。
           // 2026-07-21 之前這裡寫死 1，於是每個新建行程都立刻進 GET /api/trips
@@ -774,6 +780,15 @@ export default function NewTripPage() {
                   </>
                 )}
               </div>
+
+              <TripCountryField
+                rowClassName="tp-new-form-row"
+                selected={countries}
+                suggested={destinationCountries}
+                hasDestinations={selectedPois.length > 0}
+                onAdd={(code) => setCountryChoices((c) => addCountry(c, code))}
+                onRemove={(code) => setCountryChoices((c) => removeCountry(c, code))}
+              />
 
               <div className="tp-new-form-row">
                 <label>日期</label>
