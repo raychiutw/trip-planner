@@ -461,7 +461,7 @@ HIG 結論的依據：本輪沒有查 Apple 一手文件；A1（44px）是專案
 
 ## 場景索引
 
-場景總數：**95**（75 個頁面與狀態、20 個彈出層），截圖共 **376** 張。
+場景總數：**97**（77 個頁面與狀態、20 個彈出層），截圖共 **384** 張。
 
 | 場景 | 類型 | 截圖數 | 截圖（手淺／手深／桌淺／桌深） | 對應清單項目 |
 |---|---|---|---|---|
@@ -490,6 +490,8 @@ HIG 結論的依據：本輪沒有查 Apple 一手文件；A1（44px）是專案
 | `bot-connect-recreate` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/bot-connect-recreate.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/bot-connect-recreate.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/bot-connect-recreate.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/bot-connect-recreate.png) | 路由 `/bot/connect`（#1799，重新建立：帶入原設定） |
 | `bot-connect-recreate-done` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/bot-connect-recreate-done.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/bot-connect-recreate-done.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/bot-connect-recreate-done.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/bot-connect-recreate-done.png) | 路由 `/bot/connect`（#1799，重新建立完成：詢問撤銷舊權杖） |
 | `map` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/map.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/map.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/map.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/map.png) | 路由 `/map` |
+| `expense` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/expense.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/expense.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/expense.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/expense.png) | 路由 `/trip/:tripId/expense`（#1847，分帳 tab 外殼，空帳本） |
+| `expense-no-trips` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/expense-no-trips.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/expense-no-trips.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/expense-no-trips.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/expense-no-trips.png) | 路由 `/expense`（#1847，沒有任何行程時的建立引導） |
 | `account` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/account.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/account.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/account.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/account.png) | 路由 `/account` |
 | `account-appearance` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/account-appearance.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/account-appearance.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/account-appearance.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/account-appearance.png) | 路由 `/account/appearance` |
 | `account-notifications` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/account-notifications.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/account-notifications.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/account-notifications.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/account-notifications.png) | 路由 `/account/notifications` |
