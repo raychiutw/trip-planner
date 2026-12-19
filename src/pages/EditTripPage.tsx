@@ -47,6 +47,12 @@ import { TripSelect } from '../components/TripSelect';
 import { TP_DRAG_ACCESSIBILITY } from '../lib/drag-announcements';
 import { TRIP_FORM_STYLES } from '../components/trip/_tripFormStyles';
 import TripCountryField from '../components/trip/TripCountryField';
+import TripCurrencyField, { currencyLabel } from '../components/trip/TripCurrencyField';
+import { useCurrencies } from '../hooks/useCurrencies';
+import { useTripExpenseSettings } from '../hooks/useTripExpenseSettings';
+import { canEditTrip, useMyTrips } from '../hooks/useMyTrips';
+import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { suggestTravelCurrencies } from '../lib/splitCore';
 import { NO_COUNTRY_CHOICES, addCountry, isTripCountry, parseTripCountries, removeCountry, resolveTripCountries } from '../lib/tripCountries';
 import { usePoiSearch } from '../hooks/usePoiSearch';
 import { handleSearchOptionKeys } from '../lib/searchOptionKeys';
@@ -735,6 +741,7 @@ export default function EditTripPage() {
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [failedSnapshot, setFailedSnapshot] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
 
   // v2.33.0: days management — immediate-mutation pattern (cascade delete 不可
@@ -986,6 +993,20 @@ export default function EditTripPage() {
   const destinationCountries = destinations.map((d) => d.country).filter(isTripCountry);
   const countries = resolveTripCountries(baseCountries, destinationCountries, countryChoices);
   const countriesValue = countries.join(',');
+  const currencies = useCurrencies();
+  const currencyLabelOf = useCallback((code: string) => currencyLabel(code, currencies ?? []), [currencies]);
+  const currencySuggestion = useMemo(() => suggestTravelCurrencies(countriesValue ? countriesValue.split(',') : [], currencies ?? [], null), [countriesValue, currencies]);
+  const expenseSettings = useTripExpenseSettings(tripId, !!auth.user, currencyLabelOf, currencySuggestion);
+  const { trips: myTrips } = useMyTrips(auth.user?.id);
+  const canEditCurrencies = canEditTrip(myTrips?.find((t) => t.tripId === tripId), auth.user?.id);
+  const online = useOnlineStatus();
+  const currencyNotice = !online
+    ? '幣別設定需要連線，恢復連線後才能修改。'
+    : expenseSettings.unconfirmed
+      ? canEditCurrencies
+        ? '這趟行程還沒設定旅行幣別。以下依國家建議，確認後就能開始記帳。'
+        : '這趟行程還沒設定旅行幣別，以下是依國家的建議。'
+      : null;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -1041,6 +1062,7 @@ export default function EditTripPage() {
       setSubmitting(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : '儲存變更失敗');
+      setFailedSnapshot(JSON.stringify([title, description, lang, published, destinations, countriesValue]));
       setSubmitting(false);
     }
   }
@@ -1064,13 +1086,14 @@ export default function EditTripPage() {
   }, [original, originalDests, title, description, lang, published, destinations, countriesValue, savedCountries]);
 
   // v2.33.108: debounce auto-save effect — 800ms 後 fire handleSubmit。
+  const formSnapshot = JSON.stringify([title, description, lang, published, destinations, countriesValue]);
   useEffect(() => {
-    if (!isDirty || submitting) return;
+    if (!isDirty || submitting || formSnapshot === failedSnapshot) return;
     const timer = setTimeout(() => {
       formRef.current?.requestSubmit();
     }, 800);
     return () => clearTimeout(timer);
-  }, [isDirty, submitting, title, description, lang, published, destinations, countriesValue]);
+  }, [isDirty, submitting, formSnapshot, failedSnapshot]);
 
   if (!auth.user) return null;
 
@@ -1283,6 +1306,21 @@ export default function EditTripPage() {
                     onAdd={(code) => setCountryChoices((c) => addCountry(c, code))}
                     onRemove={(code) => setCountryChoices((c) => removeCountry(c, code))}
                   />
+
+                  {currencies && expenseSettings.draft && (
+                    <TripCurrencyField
+                      rowClassName="tp-edit-row"
+                      currencies={currencies}
+                      value={expenseSettings.draft}
+                      suggested={expenseSettings.unconfirmed ? currencySuggestion : []}
+                      onChange={canEditCurrencies ? (next) => void expenseSettings.save(next) : undefined}
+                      disabled={expenseSettings.saving || !online}
+                      notice={currencyNotice}
+                      error={expenseSettings.error}
+                      onConfirm={canEditCurrencies && expenseSettings.unconfirmed ? () => void expenseSettings.confirm() : undefined}
+                      footnote="匯率與合併結算在「分帳 › 幣別與匯率」設定。"
+                    />
+                  )}
 
                   {/* v2.33.0: 行程天數（取代 v2.32.5 之前的 read-only date section）。
                       增/減天即時呼叫 backend；移除有 entries 的天 → ConfirmModal。 */}
