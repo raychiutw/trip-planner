@@ -190,6 +190,10 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
       await store.setAccountId(null);
       update({ accountId: null, pending: 0, paused: true });
     },
+    async listPending(): Promise<QueuedOp[]> {
+      const accountId = snapshot.accountId;
+      return accountId ? store.list(accountId) : [];
+    },
     async enqueue(op: NewQueuedOp): Promise<QueuedOp> {
       if (!types.has(op.type)) throw new Error(`未註冊的離線操作：${op.type}`);
       const accountId = snapshot.accountId;
@@ -200,10 +204,6 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
     },
     resolveTempIds(path: string): string {
       return resolveOp({ type: '', method: 'POST', path }).path;
-    },
-    async pendingOps(): Promise<QueuedOp[]> {
-      const accountId = snapshot.accountId;
-      return accountId ? store.list(accountId) : [];
     },
     async flush(): Promise<FlushResult> {
       const accountId = snapshot.accountId;

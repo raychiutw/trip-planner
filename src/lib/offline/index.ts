@@ -3,8 +3,9 @@ import { browserLock, createOfflineQueue, type OfflineOpSpec, type OfflineQueue,
 import { createIdbQueueStore, type QueuedOp } from './queueStore';
 import { createIdbReadCacheStore, createReadCache, type ReadCache } from './readCache';
 import { TRIP_OFFLINE_OPS } from './tripOfflineOps';
+import { EXPENSE_OFFLINE_OPS } from '../expense/ops';
 
-export const APP_OFFLINE_OPS: readonly OfflineOpSpec[] = [...TRIP_OFFLINE_OPS];
+export const APP_OFFLINE_OPS: readonly OfflineOpSpec[] = [...TRIP_OFFLINE_OPS, ...EXPENSE_OFFLINE_OPS];
 
 const syncedListeners = new Set<(op: QueuedOp, response: unknown) => void>();
 

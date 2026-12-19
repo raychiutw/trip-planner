@@ -336,7 +336,7 @@ describe('離線新增的暫時 id', () => {
 
     const restarted = createOfflineQueue({ send, store, ops: ROW_OPS });
     await restarted.setAccount('u1');
-    expect((await restarted.pendingOps()).map((op) => [op.path, op.args])).toEqual([['/api/trips/t1/notes/flights/41', { rowId: 41 }]]);
+    expect((await restarted.listPending()).map((op) => [op.path, op.args])).toEqual([['/api/trips/t1/notes/flights/41', { rowId: 41 }]]);
     offline = false;
     await restarted.flush();
     expect(calls.at(-1)!.path).toBe('/api/trips/t1/notes/flights/41');
@@ -351,7 +351,7 @@ describe('離線新增的暫時 id', () => {
 
     expect(queue.resolveTempIds('/api/trips/t1/notes/flights/-7')).toBe('/api/trips/t1/notes/flights/41');
     await queue.enqueue({ type: 'note.delete', method: 'DELETE', path: '/api/trips/t1/notes/flights/-7', args: { rowId: -7 } });
-    expect((await queue.pendingOps())[0]!.args).toEqual({ rowId: 41 });
+    expect((await queue.listPending())[0]!.args).toEqual({ rowId: 41 });
     await queue.flush();
     expect(calls.at(-1)!.path).toBe('/api/trips/t1/notes/flights/41');
   });

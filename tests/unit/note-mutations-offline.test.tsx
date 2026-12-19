@@ -114,7 +114,7 @@ describe('離線時的筆記寫入', () => {
     await deleteNote('t1', 'flights', 2);
 
     expect(calls).toEqual([]);
-    expect((await getOfflineQueue().pendingOps()).map((op) => op.path)).toEqual([
+    expect((await getOfflineQueue().listPending()).map((op) => op.path)).toEqual([
       '/api/trips/t1/notes/flights/1',
       '/api/trips/t1/notes/flights/2',
     ]);

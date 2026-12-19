@@ -92,7 +92,7 @@ export function createIdbReadCacheStore(opts: { indexedDB?: IDBFactory } = {}): 
   };
 }
 
-type CacheQueue = Pick<OfflineQueue, 'getSnapshot' | 'pendingOps'>;
+type CacheQueue = Pick<OfflineQueue, 'getSnapshot' | 'listPending'>;
 
 export function createReadCache({ store, queue, ops }: { store: ReadCacheStore; queue: CacheQueue; ops: readonly OfflineOpSpec[] }) {
   const specs = new Map(ops.map((spec) => [spec.type, spec]));
@@ -100,7 +100,7 @@ export function createReadCache({ store, queue, ops }: { store: ReadCacheStore; 
   const applyPending = async (key: string, data: unknown): Promise<unknown> => {
     let pending: QueuedOp[];
     try {
-      pending = await queue.pendingOps();
+      pending = await queue.listPending();
     } catch {
       return data;
     }
