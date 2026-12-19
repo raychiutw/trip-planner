@@ -82,3 +82,6 @@ jobs:
       # 新 api 模式（旗標開啟）的 e2e：另建一份旗標開啟的 dist 並啟動本機假 api；不連外網、不用真實帳號。
       - name: Playwright new-api mode e2e (chromium)
         run: npx playwright test -c playwright.newapi.config.js
+
+      - name: Playwright offline navigation e2e (chromium, service worker allowed)
+        run: npx playwright test -c playwright.offline.config.js

@@ -42,7 +42,8 @@ describe('G11: ServerStatusBanner', () => {
   });
 
   it('mount 在 main.tsx root（ErrorBoundary > BrowserRouter 下 DarkModeInit 旁）', () => {
-    expect(MAIN).toMatch(/import \{ ServerStatusBanner \} from '\.\.\/components\/ServerStatusBanner'/);
-    expect(MAIN).toMatch(/<DarkModeInit \/>\s+<ServerStatusBanner \/>/);
+    expect(MAIN).toMatch(/import \{ OfflineQueueStatus \} from '\.\.\/components\/OfflineQueueStatus'/);
+    expect(MAIN).toMatch(/<DarkModeInit \/>\s+<OfflineQueueStatusHost \/>/);
+    expect(readFileSync(join(__dirname, '../../src/components/OfflineQueueStatus.tsx'), 'utf8')).toMatch(/<ServerStatusBanner pendingCount=\{pending\} \/>/);
   });
 });

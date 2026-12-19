@@ -46,7 +46,9 @@ import { Suspense, StrictMode, useEffect, useRef, type ReactNode } from 'react';
 import { useDarkMode } from '../hooks/useDarkMode';
 import { useKeyboardInset } from '../hooks/useKeyboardInset';
 import { useGlobalShortcuts } from '../lib/globalShortcuts';
-import { ServerStatusBanner } from '../components/ServerStatusBanner';
+import { OfflineQueueStatus } from '../components/OfflineQueueStatus';
+import { useCurrentUser } from '../hooks/useCurrentUser';
+import { getOfflineQueue } from '../lib/offline';
 
 /**
  * v2.31.25 fix #126: dark mode init root-level component。
@@ -256,6 +258,11 @@ function KeyboardInsetTracker() {
   return null;
 }
 
+function OfflineQueueStatusHost() {
+  const { user } = useCurrentUser();
+  return <OfflineQueueStatus queue={getOfflineQueue()} userId={user === undefined ? undefined : user?.id ?? null} />;
+}
+
 /** DocumentTitleTracker — 全站掛一次 useDocumentTitle（#1696）。需在 ActiveTripProvider 內。 */
 function DocumentTitleTracker() {
   useDocumentTitle();
@@ -274,7 +281,7 @@ if (el) {
   const router = createBrowserRouter([{ path: '*', element: (
           <AccountSheetProvider>
           <DarkModeInit />
-          <ServerStatusBanner />
+          <OfflineQueueStatusHost />
           <BranchLocationTracker />
           <KeyboardInsetTracker />
           <ActiveTripProvider>

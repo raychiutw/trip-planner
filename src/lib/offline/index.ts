@@ -1,0 +1,31 @@
+import { typedApi, unwrap } from '../api/typed';
+import { browserLock, createOfflineQueue, type OfflineOpSpec, type OfflineQueue, type OfflineRejection, type OfflineSend } from './queueEngine';
+import { createIdbQueueStore } from './queueStore';
+
+export const APP_OFFLINE_OPS: readonly OfflineOpSpec[] = [];
+
+const rejectionListeners = new Set<(rejection: OfflineRejection) => void>();
+
+export function onOfflineRejected(listener: (rejection: OfflineRejection) => void): () => void {
+  rejectionListeners.add(listener);
+  return () => { rejectionListeners.delete(listener); };
+}
+
+type UntypedCaller = (path: string, options?: { body?: unknown }) => Promise<{ ok: boolean }>;
+const callers = typedApi as unknown as Record<'post' | 'put' | 'patch' | 'delete', UntypedCaller>;
+
+export const sendViaTypedApi: OfflineSend = async (method, path, body) =>
+  unwrap(await callers[method.toLowerCase() as Lowercase<typeof method>](path, body === undefined ? {} : { body }));
+
+let singleton: OfflineQueue | null = null;
+
+export function getOfflineQueue(): OfflineQueue {
+  singleton ??= createOfflineQueue({
+    send: sendViaTypedApi,
+    store: createIdbQueueStore(),
+    ops: APP_OFFLINE_OPS,
+    lock: browserLock(),
+    onRejected: (rejection) => { for (const listener of rejectionListeners) listener(rejection); },
+  });
+  return singleton;
+}
