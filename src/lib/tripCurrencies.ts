@@ -14,6 +14,16 @@ export type SettingsPatchResult =
 
 type CurrencyCode = ExpenseSettingsPatch['homeCurrency'] & string;
 
+export const DEFAULT_HOME_CURRENCY = 'TWD';
+
+export function initialSettingsPatch(draft: CurrencyDraft): ExpenseSettingsPatch {
+  return {
+    expectedVersion: 0,
+    ...(draft.homeCurrency !== DEFAULT_HOME_CURRENCY ? { homeCurrency: draft.homeCurrency as CurrencyCode } : {}),
+    travelCurrencies: draft.travelCurrencies as CurrencyCode[],
+  };
+}
+
 export function buildSettingsPatch(saved: ExpenseSettings, next: CurrencyDraft): SettingsPatchResult {
   const kept = new Set([next.homeCurrency, ...next.travelCurrencies]);
   if (saved.settlementCurrency && !kept.has(saved.settlementCurrency)) return { ok: false, settlementCurrency: saved.settlementCurrency };
