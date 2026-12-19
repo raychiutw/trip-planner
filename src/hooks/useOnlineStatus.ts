@@ -9,10 +9,9 @@ export { registerNetworkCallbacks, reportFetchResult };
 /* ===== Hook ===== */
 
 /**
- * Returns the current online status, combining three signals:
+ * Returns the current online status, combining two signals:
  *   1. navigator.onLine events  — instant but imprecise
- *   2. SW postMessage           — precise but may lag
- *   3. apiFetch result          — precise, driven by reportFetchResult()
+ *   2. apiFetch result          — precise, driven by reportFetchResult()
  *
  * Going offline is debounced 3 s to prevent flicker on transient errors.
  * Going online is applied immediately.
@@ -42,20 +41,9 @@ export function useOnlineStatus(): boolean {
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
 
-    // Listen for SW postMessage NETWORK_STATUS notifications
-    const handleMessage = (event: MessageEvent) => {
-      // Validate message source: must be a ServiceWorker, not a page/iframe/window
-      if (event.source && !(event.source instanceof ServiceWorker)) return;
-      if (event.data?.type === 'NETWORK_STATUS') {
-        updateStatus(event.data.online as boolean);
-      }
-    };
-    navigator.serviceWorker?.addEventListener('message', handleMessage);
-
     return () => {
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
-      navigator.serviceWorker?.removeEventListener('message', handleMessage);
       if (debounceRef.current) clearTimeout(debounceRef.current);
       unsubscribe();
     };
