@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useSyncExternalStore, type ReactNode } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useTripSelection } from '../hooks/useMyTrips';
@@ -12,6 +12,12 @@ import AccountCircle from '../components/shell/AccountCircle';
 import TripTitleSwitcher from '../components/shell/TripTitleSwitcher';
 import { tripDestination } from '../components/shell/navItems';
 import Icon from '../components/shared/Icon';
+import { useExpenseHome } from '../components/expense/useExpenseHome';
+import { useCurrencyCatalog, type CatalogCurrency } from '../lib/expense/currencyCatalog';
+import { useMediaQuery } from '../hooks/useMediaQuery';
+import { MQ_DESKTOP } from '../lib/breakpoints';
+import type { LocalLedger, LocalLedgerState } from '../lib/expense/localLedger';
+import type { ExpenseLedger } from '../lib/expense/types';
 import { ConflictsEntry } from '../components/expense/ConflictsEntry';
 import { getConflictInbox } from '../lib/offline';
 
@@ -82,35 +88,96 @@ export default function ExpensePage() {
         <button type="button" className="tp-expense-cta" onClick={() => { void ledger.ledgerHandle?.refresh(); }}>重試</button>
       </Card>
     );
-  } else if (ledger.status === 'ready') {
-    body = <Card title="還沒有支出" text="記下第一筆支出後，這裡會顯示你目前應收或應付的金額。" testId="expense-empty" />;
+  }
+
+  const titleSwitcher = tripId ? (
+    <TripTitleSwitcher
+      label={label}
+      trips={trips ?? []}
+      activeTripId={tripId}
+      onPick={(id) => { if (id !== tripId) navigate(tripDestination('/expense', id)); }}
+      testIdPrefix="expense"
+    />
+  ) : '分帳';
+
+  if (tripId && ledger.status === 'ready' && ledger.ledger) {
+    return <ReadyExpensePage tripId={tripId} state={ledger} handle={ledger.ledgerHandle} ledger={ledger.ledger} title={titleSwitcher} authed={user !== null} />;
   }
 
   return (
-    <AppShell
-      sidebar={<DesktopSidebarConnected />}
-      bottomNav={<GlobalBottomNav authed={user !== null} />}
-      main={
-        <div className="tp-expense-shell" data-testid="expense-page" data-trip-id={tripId ?? ''} data-can-write={tripId && ledger.status === 'ready' ? String(ledger.canWrite) : undefined}>
-          <style>{STYLES}</style>
-          <TitleBar
-            title={tripId ? (
-              <TripTitleSwitcher
-                label={label}
-                trips={trips ?? []}
-                activeTripId={tripId}
-                onPick={(id) => { if (id !== tripId) navigate(tripDestination('/expense', id)); }}
-                testIdPrefix="expense"
-              />
-            ) : '分帳'}
-            account={<AccountCircle />}
-          />
-          <main className="tp-expense-body">
-            {tripId && <ConflictsEntry inbox={getConflictInbox()} tripId={tripId} />}
-            {body}
-          </main>
-        </div>
-      }
+    <ExpenseShell
+      tripId={tripId}
+      canWrite={undefined}
+      authed={user !== null}
+      titleBar={<TitleBar title={titleSwitcher} account={<AccountCircle />} />}
+      main={<main className="tp-expense-body">{tripId && <ConflictsEntry inbox={getConflictInbox()} tripId={tripId} />}{body}</main>}
+    />
+  );
+}
+
+function ExpenseShell({ tripId, canWrite, authed, titleBar, main, pane, overlays }: {
+  tripId: string | undefined;
+  canWrite: boolean | undefined;
+  authed: boolean;
+  titleBar: ReactNode;
+  main: ReactNode;
+  pane?: ReactNode;
+  overlays?: ReactNode;
+}) {
+  return (
+    <>
+      <AppShell
+        sidebar={<DesktopSidebarConnected />}
+        bottomNav={<GlobalBottomNav authed={authed} />}
+        sheet={pane ?? undefined}
+        main={
+          <div className="tp-expense-shell" data-testid="expense-page" data-trip-id={tripId ?? ''} data-can-write={canWrite === undefined ? undefined : String(canWrite)}>
+            <style>{STYLES}</style>
+            {titleBar}
+            {main}
+          </div>
+        }
+      />
+      {overlays}
+    </>
+  );
+}
+
+const NO_CURRENCIES: CatalogCurrency[] = [];
+
+function ReadyExpensePage({ tripId, state, handle, ledger, title, authed }: {
+  tripId: string;
+  state: LocalLedgerState;
+  handle: LocalLedger | null;
+  ledger: ExpenseLedger;
+  title: ReactNode;
+  authed: boolean;
+}) {
+  const desktop = useMediaQuery(MQ_DESKTOP);
+  const currencies = useCurrencyCatalog();
+  const inbox = getConflictInbox();
+  const conflictItems = useSyncExternalStore(inbox.subscribe, inbox.getSnapshot).items;
+  const home = useExpenseHome({
+    ledger,
+    canWrite: state.canWrite,
+    currencies: currencies ?? NO_CURRENCIES,
+    submit: async (op) => { if (!handle) throw new Error('帳本還沒載入'); await handle.submit(op); },
+    desktop,
+    pendingIds: state.pendingIds,
+    banner: <ConflictsEntry inbox={inbox} tripId={tripId} />,
+    conflicts: { items: conflictItems, resolve: (id, choice) => inbox.resolve(id, choice) },
+  });
+  return (
+    <ExpenseShell
+      tripId={tripId}
+      canWrite={state.canWrite}
+      authed={authed}
+      titleBar={home.opTitle !== null
+        ? <TitleBar title={home.opTitle} back={home.back ?? undefined} backLabel="分帳" backLabelVisible actions={home.actions} account={<AccountCircle />} />
+        : <TitleBar title={title} actions={home.actions} account={<AccountCircle />} />}
+      main={home.main}
+      pane={home.pane}
+      overlays={home.overlays}
     />
   );
 }

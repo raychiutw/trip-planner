@@ -4,11 +4,8 @@ import { createIdbLedgerStore } from './ledgerStore';
 import { createLocalLedgerHub, type LocalLedgerHub } from './localLedger';
 import type { ExpenseLedger } from './types';
 
-type UntypedGet = (path: string) => Promise<{ ok: boolean }>;
-
 export async function fetchLedger(tripId: string): Promise<ExpenseLedger> {
-  const get = (typedApi as unknown as { get: UntypedGet }).get;
-  return unwrap(await get(`/api/trips/${encodeURIComponent(tripId)}/ledger`)) as unknown as ExpenseLedger;
+  return unwrap(await typedApi.get('/api/trips/{id}/ledger', { path: { id: tripId } }));
 }
 
 let singleton: LocalLedgerHub | null = null;

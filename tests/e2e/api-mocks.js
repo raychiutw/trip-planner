@@ -733,29 +733,73 @@ function mockExpenseSettings(tripId) {
   return { tripId, homeCurrency: 'TWD', travelCurrencies: [], settlementCurrency: null, rates: {}, version: 0, updatedAt: null };
 }
 
+const MOCK_LEDGER_MEMBERS = [
+  { id: '6a2f1c3e-0000-5000-8000-000000000001', name: MOCK_USER.displayName, userId: MOCK_USER.id, defaultIncluded: true, defaultShares: 1, sortOrder: 0, version: 0 },
+  { id: '6a2f1c3e-0000-5000-8000-000000000002', name: '小美', userId: 'user-mei', defaultIncluded: true, defaultShares: 1, sortOrder: 1, version: 0 },
+  { id: '6a2f1c3e-0000-5000-8000-000000000003', name: '大雄', userId: 'user-xiong', defaultIncluded: true, defaultShares: 1, sortOrder: 2, version: 0 },
+];
+
 function mockEmptyLedger(tripId, { canWrite = true } = {}) {
-  const myMemberId = `member-${tripId}-${MOCK_USER.id}`;
   return {
     tripId,
-    myMemberId,
+    myMemberId: MOCK_LEDGER_MEMBERS[0].id,
     canWrite,
-    members: [{ id: myMemberId, name: MOCK_USER.displayName, userId: MOCK_USER.id, includeByDefault: true, defaultShares: 1, version: 0 }],
+    members: MOCK_LEDGER_MEMBERS.map((m) => ({ ...m })),
     expenses: [],
     repayments: [],
     settings: mockExpenseSettings(tripId),
   };
 }
 
-function expenseRoute(path, method) {
-  if (method !== 'GET') return null;
-  const settings = path.match(EXPENSE_SETTINGS_PATH);
-  if (settings) return mockExpenseSettings(decodeURIComponent(settings[1]));
-  const ledger = path.match(EXPENSE_LEDGER_PATH);
-  if (ledger) {
-    const tripId = decodeURIComponent(ledger[1]);
-    return mockEmptyLedger(tripId, { canWrite: tripId !== MOCK_VIEWER_TRIP.tripId });
-  }
-  return null;
+const EXPENSE_WRITE_PATH = /^\/api\/trips\/([^/]+)\/(expenses|expense-members)\/([^/]+)$/;
+
+/** 每個 page 一份可寫的帳本：PUT／PATCH／DELETE 照 api 語意改這份，GET /ledger 回目前內容。 */
+function createLedgerMockStore() {
+  const ledgers = new Map();
+  const ledgerOf = (tripId) => {
+    if (!ledgers.has(tripId)) ledgers.set(tripId, mockEmptyLedger(tripId, { canWrite: tripId !== MOCK_VIEWER_TRIP.tripId }));
+    return ledgers.get(tripId);
+  };
+  const sortExpenses = (list) => list.sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999') || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+  return function handle(path, method, rawBody, search) {
+    const read = path.match(EXPENSE_LEDGER_PATH);
+    if (read && method === 'GET') return { status: 200, body: ledgerOf(decodeURIComponent(read[1])) };
+    const settings = path.match(EXPENSE_SETTINGS_PATH);
+    if (settings && method === 'GET') return { status: 200, body: ledgerOf(decodeURIComponent(settings[1])).settings };
+    const write = path.match(EXPENSE_WRITE_PATH);
+    if (!write) return null;
+    const ledger = ledgerOf(decodeURIComponent(write[1]));
+    if (!ledger.canWrite) return { status: 403, body: { error: { code: 'PERM_DENIED', message: '沒有權限' } } };
+    const list = write[2] === 'expenses' ? ledger.expenses : ledger.members;
+    const id = decodeURIComponent(write[3]);
+    const body = rawBody ? JSON.parse(rawBody) : {};
+    const now = new Date().toISOString();
+    const index = list.findIndex((x) => x.id === id);
+    if (method === 'PUT') {
+      if (index !== -1) return { status: 200, body: list[index] };
+      const row = write[2] === 'expenses'
+        ? { title: null, date: null, category: null, note: null, ...body, id, createdBy: MOCK_USER.id, updatedBy: MOCK_USER.id, createdByBot: null, updatedByBot: null, version: 1, createdAt: now, updatedAt: now }
+        : { userId: null, defaultIncluded: true, defaultShares: 1, sortOrder: list.length, ...body, id, version: 1 };
+      list.push(row);
+      if (write[2] === 'expenses') sortExpenses(list);
+      return { status: 201, body: row };
+    }
+    if (index === -1) return { status: 404, body: { error: { code: 'DATA_NOT_FOUND', message: '找不到' } } };
+    const current = list[index];
+    if (method === 'PATCH') {
+      const { expectedVersion, ...fields } = body;
+      if (expectedVersion !== current.version) return { status: 409, body: { error: { code: 'STALE_ENTRY', message: '版本不符', current } } };
+      const row = { ...current, ...fields, version: current.version + 1, ...(write[2] === 'expenses' ? { updatedAt: now, updatedBy: MOCK_USER.id } : {}) };
+      list[index] = row;
+      return { status: 200, body: row };
+    }
+    if (method === 'DELETE') {
+      if (Number(new URLSearchParams(search).get('expectedVersion')) !== current.version) return { status: 409, body: { error: { code: 'STALE_ENTRY', message: '版本不符', current } } };
+      list.splice(index, 1);
+      return { status: 200, body: { id, deleted: true } };
+    }
+    return null;
+  };
 }
 
 const stubViewerTrip = (page) => page.route(/\/api\/my-trips$/, (r) => r.fulfill({
@@ -768,6 +812,7 @@ const stubNoTrips = (page) => page.route(/\/api\/my-trips$/, (r) => r.fulfill({
 
 async function setupApiMocks(page) {
   const savedPois = initialSavedPois();
+  const ledgerMock = createLedgerMockStore();
   // V2 cutover: tripIdeas removed — concept retired in migration 0046
   const sessions = MOCK_SESSIONS.map((s) => ({ ...s }));
   const connectedApps = MOCK_CONNECTED_APPS.map((a) => ({ ...a }));
@@ -960,8 +1005,8 @@ async function setupApiMocks(page) {
     const path = new URL(url).pathname;
     const method = route.request().method();
 
-    const expense = expenseRoute(path, method);
-    if (expense) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(expense) });
+    const expense = ledgerMock(path, method, route.request().postData(), new URL(url).search);
+    if (expense) return route.fulfill({ status: expense.status, contentType: 'application/json', body: JSON.stringify(expense.body) });
 
     // Pattern: POST /api/trips/:id/days/:num/entries
     const entryCreateMatch = path.match(/^\/api\/trips\/([^/]+)\/days\/(\d+)\/entries$/);
@@ -1132,6 +1177,7 @@ module.exports = {
   EXPENSE_LEDGER_PATH,
   mockExpenseSettings,
   mockEmptyLedger,
+  MOCK_LEDGER_MEMBERS,
   MOCK_TRIPS_LIST,
   MOCK_USER,
   MOCK_TRIP_META_OKINAWA,

@@ -4,7 +4,7 @@
  * hig-a11y-collect.spec.js（axe、重排、鍵盤焦點的收集）共用，避免兩邊的場景清單各自過期。
  */
 const { expect } = require('@playwright/test');
-const { MOCK_TRIPS_LIST, MOCK_TRIP_META_OKINAWA, MOCK_DAY1_OKINAWA, stubAccessTokens } = require('./api-mocks');
+const { MOCK_TRIPS_LIST, MOCK_TRIP_META_OKINAWA, MOCK_DAY1_OKINAWA, stubAccessTokens, mockEmptyLedger, MOCK_LEDGER_MEMBERS } = require('./api-mocks');
 
 const TRIP = MOCK_TRIPS_LIST[0].tripId;
 
@@ -68,6 +68,25 @@ const leaveConnect = async (page) => {
   await page.getByRole('button', { name: '返回' }).click();
 };
 const CLAUDE_BOT_PATH = `/bot/oauth/${encodeURIComponent('https://claude.ai/oauth/mcp-client-metadata')}`;
+
+const EXPENSE_ID = '9b1c2d3e-0000-4000-8000-000000000001';
+const expenseRow = (id, over) => ({
+  id, currency: 'TWD', payerId: MOCK_LEDGER_MEMBERS[0].id, splitMethod: 'equal', category: 'food', note: null,
+  splits: MOCK_LEDGER_MEMBERS.map((m) => ({ memberId: m.id })),
+  createdBy: 'user-ray', updatedBy: 'user-ray', createdByBot: null, updatedByBot: null, version: 1,
+  createdAt: '2026-07-02T12:00:00Z', updatedAt: '2026-07-02T12:00:00Z', ...over,
+});
+const stubLedgerWithExpenses = (page) => page.route(/\/api\/trips\/[^/]+\/ledger$/, (r) => {
+  const tripId = decodeURIComponent(new URL(r.request().url()).pathname.split('/')[3]);
+  const ledger = mockEmptyLedger(tripId);
+  ledger.members = [...ledger.members.map((m) => ({ ...m, version: 1 })), { id: '6a2f1c3e-0000-5000-8000-000000000004', name: '阿明的媽媽', userId: null, defaultIncluded: false, defaultShares: 1, sortOrder: 3, version: 1 }];
+  ledger.expenses = [
+    expenseRow(EXPENSE_ID, { amount: 4800, title: '海鮮丼', date: '2026-07-02' }),
+    expenseRow('9b1c2d3e-0000-4000-8000-000000000002', { amount: 9600, title: '租車', date: '2026-07-03', category: 'transport', payerId: MOCK_LEDGER_MEMBERS[1].id, splitMethod: 'shares', splits: MOCK_LEDGER_MEMBERS.map((m, i) => ({ memberId: m.id, value: i === 0 ? 2 : 1 })) }),
+  ];
+  return r.fulfill(json(ledger));
+});
+const EXPENSE_PATH = `/trip/${TRIP}/expense`;
 
 const stubTripsEmpty = (page) =>
   page.route(/\/api\/my-trips$/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
@@ -286,6 +305,10 @@ const SCENES = [
   { name: 'map', path: '/map' },
   { name: 'expense', path: `/trip/${TRIP}/expense`, proof: 'expense-empty' },
   { name: 'expense-no-trips', path: '/expense', stub: stubTripsEmpty, proof: 'expense-no-trips' },
+  { name: 'expense-ledger', path: EXPENSE_PATH, stub: stubLedgerWithExpenses, proofText: '海鮮丼' },
+  { name: 'expense-detail', path: `${EXPENSE_PATH}?op=detail&sel=${EXPENSE_ID}`, stub: stubLedgerWithExpenses, proof: 'expense-detail', proofText: '海鮮丼' },
+  { name: 'expense-members', path: `${EXPENSE_PATH}?op=members`, stub: stubLedgerWithExpenses, proof: 'expense-members', proofText: '阿明的媽媽' },
+  { name: 'expense-member-edit', path: `${EXPENSE_PATH}?op=members&sel=6a2f1c3e-0000-5000-8000-000000000004`, stub: stubLedgerWithExpenses, proof: 'expense-member-editor' },
   { name: 'account', path: '/account' },
   { name: 'account-appearance', path: '/account/appearance' },
   { name: 'account-notifications', path: '/account/notifications' },
@@ -351,6 +374,8 @@ const SCENES = [
   // ── 彈出層（Sheet／Modal／Dialog／Banner／Toast）──
   { name: 'popup-account-sheet', path: '/trips', act: openAccountSheet, scope: '[role="dialog"][aria-label="帳號"]', proof: 'account-page' },
   { name: 'popup-share-link-modal', path: `/trip/${TRIP}/print`, stub: stubShares, act: (page) => page.getByTestId('trip-print-share').click(), scope: '[data-testid="share-modal"]', proof: 'share-link-row' },
+  { name: 'popup-expense-sheet', path: EXPENSE_PATH, stub: stubLedgerWithExpenses, act: (page) => page.getByTestId('expense-add').click(), scope: '[data-testid="expense-sheet"]', proof: 'expense-split-rows', proofText: '新增支出' },
+  { name: 'popup-expense-menu', path: EXPENSE_PATH, stub: stubLedgerWithExpenses, act: (page) => page.getByTestId('expense-more').click(), scope: '[data-testid="expense-menu"]', proofText: '分帳成員' },
   { name: 'popup-bot-revoke-confirm', path: '/bot/token/at-1', stub: stubAccessTokens, act: (page) => page.getByTestId('my-bot-revoke').click(), scope: '[data-testid="confirm-modal"]', proof: 'confirm-modal-confirm', proofText: '貼在 Bot 設定裡的這組存取權杖會失效' },
   { name: 'popup-bot-connect-leave', ...BOT_CONNECT, act: leaveConnect, scope: '[data-testid="confirm-modal"]', proofText: '放棄這次設定？' },
   { name: 'popup-bot-connect-revoke-old', ...BOT_RECREATE, act: connectThrough('revoke-old', { mode: null }), scope: '[data-testid="confirm-modal"]', proofText: '會立即失去存取權，已經貼在 Bot 裡的設定會失效，無法復原' },
