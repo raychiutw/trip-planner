@@ -6750,6 +6750,357 @@
           "updatedAt"
         ]
       },
+      "ExpenseCurrencyInUseError": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "EXPENSE_CURRENCY_IN_USE"
+                ]
+              },
+              "currencies": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "已有支出或還款使用、因此不能移除的幣別"
+              },
+              "message": {
+                "type": "string"
+              },
+              "detail": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "currencies",
+              "message"
+            ]
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "ExpenseSettingsPatch": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "必填。目前的 version（沒設定過為 0）；不符 → 409 STALE_ENTRY"
+          },
+          "homeCurrency": {
+            "type": "string",
+            "enum": [
+              "TWD",
+              "JPY",
+              "KRW",
+              "HKD",
+              "MOP",
+              "CNY",
+              "THB",
+              "VND",
+              "SGD",
+              "MYR",
+              "PHP",
+              "IDR",
+              "KHR",
+              "USD",
+              "CAD",
+              "AUD",
+              "NZD",
+              "EUR",
+              "GBP",
+              "CHF",
+              "CZK",
+              "HUF",
+              "DKK",
+              "SEK",
+              "NOK",
+              "ISK",
+              "TRY",
+              "AED",
+              "INR",
+              "MNT"
+            ],
+            "description": "幣別代碼，必須在 GET /api/currencies 的清單內"
+          },
+          "travelCurrencies": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "TWD",
+                "JPY",
+                "KRW",
+                "HKD",
+                "MOP",
+                "CNY",
+                "THB",
+                "VND",
+                "SGD",
+                "MYR",
+                "PHP",
+                "IDR",
+                "KHR",
+                "USD",
+                "CAD",
+                "AUD",
+                "NZD",
+                "EUR",
+                "GBP",
+                "CHF",
+                "CZK",
+                "HUF",
+                "DKK",
+                "SEK",
+                "NOK",
+                "ISK",
+                "TRY",
+                "AED",
+                "INR",
+                "MNT"
+              ],
+              "description": "幣別代碼，必須在 GET /api/currencies 的清單內"
+            },
+            "description": "不可重複、不可包含本國幣別"
+          },
+          "settlementCurrency": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "TWD",
+              "JPY",
+              "KRW",
+              "HKD",
+              "MOP",
+              "CNY",
+              "THB",
+              "VND",
+              "SGD",
+              "MYR",
+              "PHP",
+              "IDR",
+              "KHR",
+              "USD",
+              "CAD",
+              "AUD",
+              "NZD",
+              "EUR",
+              "GBP",
+              "CHF",
+              "CZK",
+              "HUF",
+              "DKK",
+              "SEK",
+              "NOK",
+              "ISK",
+              "TRY",
+              "AED",
+              "INR",
+              "MNT",
+              null
+            ],
+            "description": "必須是本國幣別或旅行幣別之一；null＝不合併結算（此時 rates 必須為空）"
+          },
+          "rates": {
+            "type": "object",
+            "properties": {
+              "TWD": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d{0,11})(\\.\\d{1,8})?$",
+                "example": "0.2134",
+                "description": "正的十進位字串，最多 8 位小數"
+              },
+              "JPY": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d{0,11})(\\.\\d{1,8})?$",
+                "example": "0.2134",
+                "description": "正的十進位字串，最多 8 位小數"
+              },
+              "KRW": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d{0,11})(\\.\\d{1,8})?$",
+                "example": "0.2134",
+                "description": "正的十進位字串，最多 8 位小數"
+              },
+              "HKD": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d{0,11})(\\.\\d{1,8})?$",
+                "example": "0.2134",
+                "description": "正的十進位字串，最多 8 位小數"
+              },
+              "MOP": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d{0,11})(\\.\\d{1,8})?$",
+                "example": "0.2134",
+                "description": "正的十進位字串，最多 8 位小數"
+              },
+              "CNY": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d{0,11})(\\.\\d{1,8})?$",
+                "example": "0.2134",
+                "description": "正的十進位字串，最多 8 位小數"
+              },
+              "THB": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d{0,11})(\\.\\d{1,8})?$",
+                "example": "0.2134",
+                "description": "正的十進位字串，最多 8 位小數"
+              },
+              "VND": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d{0,11})(\\.\\d{1,8})?$",
+                "example": "0.2134",
+                "description": "正的十進位字串，最多 8 位小數"
+              },
+              "SGD": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d{0,11})(\\.\\d{1,8})?$",
+                "example": "0.2134",
+                "description": "正的十進位字串，最多 8 位小數"
+              },
+              "MYR": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d{0,11})(\\.\\d{1,8})?$",
+                "example": "0.2134",
+                "description": "正的十進位字串，最多 8 位小數"
+              },
+              "PHP": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d{0,11})(\\.\\d{1,8})?$",
+                "example": "0.2134",
+                "description": "正的十進位字串，最多 8 位小數"
+              },
+              "IDR": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d{0,11})(\\.\\d{1,8})?$",
+                "example": "0.2134",
+                "description": "正的十進位字串，最多 8 位小數"
+              },
+              "KHR": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d{0,11})(\\.\\d{1,8})?$",
+                "example": "0.2134",
+                "description": "正的十進位字串，最多 8 位小數"
+              },
+              "USD": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d{0,11})(\\.\\d{1,8})?$",
+                "example": "0.2134",
+                "description": "正的十進位字串，最多 8 位小數"
+              },
+              "CAD": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d{0,11})(\\.\\d{1,8})?$",
+                "example": "0.2134",
+                "description": "正的十進位字串，最多 8 位小數"
+              },
+              "AUD": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d{0,11})(\\.\\d{1,8})?$",
+                "example": "0.2134",
+                "description": "正的十進位字串，最多 8 位小數"
+              },
+              "NZD": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d{0,11})(\\.\\d{1,8})?$",
+                "example": "0.2134",
+                "description": "正的十進位字串，最多 8 位小數"
+              },
+              "EUR": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d{0,11})(\\.\\d{1,8})?$",
+                "example": "0.2134",
+                "description": "正的十進位字串，最多 8 位小數"
+              },
+              "GBP": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d{0,11})(\\.\\d{1,8})?$",
+                "example": "0.2134",
+                "description": "正的十進位字串，最多 8 位小數"
+              },
+              "CHF": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d{0,11})(\\.\\d{1,8})?$",
+                "example": "0.2134",
+                "description": "正的十進位字串，最多 8 位小數"
+              },
+              "CZK": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d{0,11})(\\.\\d{1,8})?$",
+                "example": "0.2134",
+                "description": "正的十進位字串，最多 8 位小數"
+              },
+              "HUF": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d{0,11})(\\.\\d{1,8})?$",
+                "example": "0.2134",
+                "description": "正的十進位字串，最多 8 位小數"
+              },
+              "DKK": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d{0,11})(\\.\\d{1,8})?$",
+                "example": "0.2134",
+                "description": "正的十進位字串，最多 8 位小數"
+              },
+              "SEK": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d{0,11})(\\.\\d{1,8})?$",
+                "example": "0.2134",
+                "description": "正的十進位字串，最多 8 位小數"
+              },
+              "NOK": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d{0,11})(\\.\\d{1,8})?$",
+                "example": "0.2134",
+                "description": "正的十進位字串，最多 8 位小數"
+              },
+              "ISK": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d{0,11})(\\.\\d{1,8})?$",
+                "example": "0.2134",
+                "description": "正的十進位字串，最多 8 位小數"
+              },
+              "TRY": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d{0,11})(\\.\\d{1,8})?$",
+                "example": "0.2134",
+                "description": "正的十進位字串，最多 8 位小數"
+              },
+              "AED": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d{0,11})(\\.\\d{1,8})?$",
+                "example": "0.2134",
+                "description": "正的十進位字串，最多 8 位小數"
+              },
+              "INR": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d{0,11})(\\.\\d{1,8})?$",
+                "example": "0.2134",
+                "description": "正的十進位字串，最多 8 位小數"
+              },
+              "MNT": {
+                "type": "string",
+                "pattern": "^(0|[1-9]\\d{0,11})(\\.\\d{1,8})?$",
+                "example": "0.2134",
+                "description": "正的十進位字串，最多 8 位小數"
+              }
+            },
+            "description": "整份取代。鍵必須是本國幣別或旅行幣別、且不是結算幣別"
+          }
+        },
+        "required": [
+          "expectedVersion"
+        ],
+        "description": "只改送出的欄位，至少要有一個；檢查以修改後的整份設定為準"
+      },
       "ExpenseMember": {
         "type": "object",
         "properties": {
@@ -11444,6 +11795,155 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CurrencyList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/trips/{id}/expense-settings": {
+      "get": {
+        "summary": "分帳設定：讀取",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "這趟行程的分帳設定；沒設定過回預設值（version 0）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpenseSettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未帶或無效的 bearer（AUTH_REQUIRED／AUTH_INVALID）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "不是這趟行程的成員（PERM_DENIED）；修改時 viewer 也是 403。已發布行程的非成員同樣讀不到",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "行程不存在（DATA_NOT_FOUND）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "分帳設定：修改",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpenseSettingsPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "修改後的分帳設定（version 加 1）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpenseSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "驗證失敗（DATA_VALIDATION：JSON 無效、幣別不在清單內或重複、匯率格式不符…）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未帶或無效的 bearer（AUTH_REQUIRED／AUTH_INVALID）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "不是這趟行程的成員（PERM_DENIED）；修改時 viewer 也是 403。已發布行程的非成員同樣讀不到",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "版本衝突（STALE_ENTRY）：expectedVersion 與目前的 version 不符；或要移除的本國、旅行幣別已有支出或還款使用（EXPENSE_CURRENCY_IN_USE，error.currencies 列出這些幣別）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ExpenseCurrencyInUseError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    }
+                  ]
                 }
               }
             }

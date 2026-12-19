@@ -43,6 +43,8 @@ const STYLES = `
 }
 `;
 
+const COLLAPSED_COUNT = 8;
+
 interface TripCountryFieldProps {
   selected: readonly string[];
   suggested: readonly string[];
@@ -54,6 +56,7 @@ interface TripCountryFieldProps {
 
 export default function TripCountryField({ selected, suggested, hasDestinations, onAdd, onRemove, rowClassName }: TripCountryFieldProps) {
   const [picking, setPicking] = useState(false);
+  const [showAll, setShowAll] = useState(false);
   const empty = selected.length === 0;
   const showChips = empty || picking;
   return (
@@ -99,7 +102,7 @@ export default function TripCountryField({ selected, suggested, hasDestinations,
       )}
       {showChips && (
         <div className="tp-trip-country-chips" aria-label="常去國家">
-          {TRIP_COUNTRIES.map(({ code, name }) => {
+          {TRIP_COUNTRIES.filter(({ code }, index) => showAll || index < COLLAPSED_COUNT || selected.includes(code)).map(({ code, name }) => {
             const on = selected.includes(code);
             return (
               <button
@@ -114,6 +117,11 @@ export default function TripCountryField({ selected, suggested, hasDestinations,
               </button>
             );
           })}
+          {!showAll && (
+            <button type="button" className="tp-trip-country-pick" onClick={() => setShowAll(true)}>
+              更多國家
+            </button>
+          )}
         </div>
       )}
     </div>
