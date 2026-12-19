@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useTripSelection } from '../hooks/useMyTrips';
+import { useLocalLedger } from '../hooks/useLocalLedger';
 import { useNewTrip } from '../contexts/NewTripContext';
 import AppShell from '../components/shell/AppShell';
 import DesktopSidebarConnected from '../components/shell/DesktopSidebarConnected';
@@ -41,6 +42,7 @@ export default function ExpensePage() {
   const navigate = useNavigate();
   const { openModal: openNewTrip } = useNewTrip();
   const { trips, status, activeTripId } = useTripSelection(user?.id, { explicitTripId: tripId ?? null });
+  const ledger = useLocalLedger(user?.id, tripId);
 
   if (!tripId) {
     const targetId = status === 'ready'
@@ -68,9 +70,17 @@ export default function ExpensePage() {
         </button>
       </Card>
     );
-  } else if (status === 'ready' && !trip) {
+  } else if (ledger.status === 'denied') {
     body = <Card title="看不到這趟行程的分帳" text="只有這趟行程的成員能看分帳。" testId="expense-not-member" />;
-  } else if (trip) {
+  } else if (ledger.status === 'needsOnline') {
+    body = <Card title="需要先連線一次" text="這趟行程的分帳還沒存到這台裝置。連上網路打開一次後，離線時也能查看。" testId="expense-needs-online" />;
+  } else if (ledger.status === 'error') {
+    body = (
+      <Card title="無法載入分帳" testId="expense-ledger-error" role="alert">
+        <button type="button" className="tp-expense-cta" onClick={() => { void ledger.ledgerHandle?.refresh(); }}>重試</button>
+      </Card>
+    );
+  } else if (ledger.status === 'ready') {
     body = <Card title="還沒有支出" text="記下第一筆支出後，這裡會顯示你目前應收或應付的金額。" testId="expense-empty" />;
   }
 
@@ -79,7 +89,7 @@ export default function ExpensePage() {
       sidebar={<DesktopSidebarConnected />}
       bottomNav={<GlobalBottomNav authed={user !== null} />}
       main={
-        <div className="tp-expense-shell" data-testid="expense-page" data-trip-id={tripId ?? ''}>
+        <div className="tp-expense-shell" data-testid="expense-page" data-trip-id={tripId ?? ''} data-can-write={tripId && ledger.status === 'ready' ? String(ledger.canWrite) : undefined}>
           <style>{STYLES}</style>
           <TitleBar
             title={tripId ? (
