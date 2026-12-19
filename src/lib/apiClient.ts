@@ -3,7 +3,7 @@
 // v2.33.54 round 10: import from lib/networkBus (was '../hooks/useOnlineStatus'
 // — broke lib→hooks reverse import, lib is leaf layer).
 import { reportFetchResult } from './networkBus';
-import { ApiError } from './errors';
+import { ApiError, isAbortError } from './errors';
 import * as Sentry from '@sentry/react';
 import { getNewApiAuth, getNewApiBase } from './auth';
 import { sendViaNewApi } from './auth/transport';
@@ -61,7 +61,7 @@ export function apiFetchRaw(path: string, opts?: RequestInit): Promise<Response>
   }
   return sendApi(path, { ...opts, headers }).then(
     (r) => { reportFetchResult(true); return r; },
-    (e) => { reportFetchResult(false); throw ApiError.fromNetworkError(e); },
+    (e) => { if (!isAbortError(e)) reportFetchResult(false); throw ApiError.fromNetworkError(e); },
   );
 }
 
@@ -126,7 +126,7 @@ export async function apiFetch<T>(path: string, opts?: RequestInit & { signal?: 
     try {
       return await sendApi(path, { ...opts, headers });
     } catch (networkError) {
-      reportFetchResult(false);
+      if (!isAbortError(networkError)) reportFetchResult(false);
       throw ApiError.fromNetworkError(networkError);
     }
   };
