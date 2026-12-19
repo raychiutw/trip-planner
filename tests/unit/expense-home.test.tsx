@@ -1,0 +1,246 @@
+import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { useExpenseHome, type ExpenseHomeOptions } from '../../src/components/expense/useExpenseHome';
+import type { ExpenseLedger } from '../../src/lib/expense/types';
+
+const A = '00000000-0000-4000-8000-00000000000a';
+const B = '00000000-0000-4000-8000-00000000000b';
+const C = '00000000-0000-4000-8000-00000000000c';
+const E1 = '22222222-2222-4222-8222-222222222222';
+
+const CURRENCIES = [
+  { code: 'TWD', name: '新台幣', decimals: 0, countries: ['TW'] },
+  { code: 'JPY', name: '日圓', decimals: 0, countries: ['JP'] },
+  { code: 'KRW', name: '韓元', decimals: 0, countries: ['KR'] },
+];
+
+function ledger(over: Partial<ExpenseLedger> = {}): ExpenseLedger {
+  return {
+    tripId: 't1',
+    settings: { tripId: 't1', homeCurrency: 'TWD', travelCurrencies: ['JPY'], settlementCurrency: null, rates: {}, version: 1, updatedAt: null },
+    members: [
+      { id: A, name: '阿明', userId: 'u1', defaultIncluded: true, defaultShares: 1, sortOrder: 0, version: 0 },
+      { id: B, name: '小美', userId: 'u2', defaultIncluded: true, defaultShares: 1, sortOrder: 1, version: 1 },
+      { id: C, name: '小宇', userId: null, defaultIncluded: true, defaultShares: 1, sortOrder: 2, version: 1 },
+    ],
+    expenses: [{
+      id: E1, currency: 'JPY', amount: 4800, payerId: A, splitMethod: 'equal',
+      splits: [{ memberId: A }, { memberId: B }, { memberId: C }],
+      title: '一蘭拉麵', date: '2027-03-12', category: 'food', note: null,
+      createdBy: 'u1', updatedBy: 'u1', createdByBot: null, updatedByBot: null, version: 1, createdAt: '2027-03-12T10:00:00Z', updatedAt: '2027-03-12T10:00:00Z',
+    }],
+    myMemberId: B,
+    canWrite: true,
+    ...over,
+  };
+}
+
+function Harness(props: ExpenseHomeOptions) {
+  const home = useExpenseHome(props);
+  return (
+    <>
+      <div data-testid="actions">{home.actions}</div>
+      <div data-testid="main">{home.main}</div>
+      <div data-testid="pane">{home.pane}</div>
+      {home.overlays}
+    </>
+  );
+}
+
+function setup(over: Partial<ExpenseHomeOptions> = {}, url = '/trip/t1/expense') {
+  const submit = vi.fn().mockResolvedValue(undefined);
+  const l = over.ledger ?? ledger();
+  render(
+    <MemoryRouter initialEntries={[url]}>
+      <Harness ledger={l} canWrite={l.canWrite} currencies={CURRENCIES} submit={submit} desktop={false} today="2027-03-14" {...over} />
+    </MemoryRouter>,
+  );
+  return { submit };
+}
+
+describe('帳本列表', () => {
+  it('每列顯示名稱、付款人、金額與我的份', () => {
+    setup();
+    const row = screen.getByRole('button', { name: /一蘭拉麵/ });
+    expect(row).toHaveTextContent('阿明付');
+    expect(row).toHaveTextContent('¥4,800');
+    expect(row).toHaveTextContent('你的份 ¥1,600');
+  });
+
+  it('自己付的那筆顯示借出的金額', () => {
+    setup({ ledger: ledger({ myMemberId: A }) });
+    expect(screen.getByRole('button', { name: /一蘭拉麵/ })).toHaveTextContent('你借出 ¥3,200');
+  });
+});
+
+describe('viewer 唯讀', () => {
+  it('帳本首頁沒有新增支出，右鍵也不出編輯選單', () => {
+    setup({ ledger: ledger({ canWrite: false }) });
+    expect(screen.queryByRole('button', { name: '新增支出' })).toBeNull();
+    fireEvent.contextMenu(screen.getByRole('button', { name: /一蘭拉麵/ }));
+    expect(screen.queryByRole('menuitem', { name: '編輯…' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: '刪除' })).toBeNull();
+  });
+
+  it('看不到新增、編輯、刪除的入口', () => {
+    setup({ ledger: ledger({ canWrite: false }) }, `/trip/t1/expense?op=detail&sel=${E1}`);
+    expect(screen.queryByRole('button', { name: '新增支出' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '編輯' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '刪除支出' })).toBeNull();
+    expect(screen.getAllByText('一蘭拉麵').length).toBeGreaterThan(0);
+  });
+});
+
+describe('記一筆支出', () => {
+  it('均分：付款人預設是自己、幣別預設日圓，送出一筆 expense.put', async () => {
+    const { submit } = setup();
+    fireEvent.click(screen.getByRole('button', { name: '新增支出' }));
+    const dialog = screen.getByRole('dialog', { name: '新增支出' });
+    expect(within(dialog).getByRole('combobox', { name: '付款人' })).toHaveValue(B);
+    expect(within(dialog).getByRole('combobox', { name: '幣別' })).toHaveValue('JPY');
+    fireEvent.change(within(dialog).getByRole('textbox', { name: '金額' }), { target: { value: '900' } });
+    fireEvent.change(within(dialog).getByRole('textbox', { name: '名稱' }), { target: { value: '計程車' } });
+    expect(within(dialog).getByText('3 人均分，每人 ¥300')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: '加入' }));
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+    const op = submit.mock.calls[0]![0];
+    expect(op.type).toBe('expense.put');
+    expect(op.id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(op.body).toMatchObject({ currency: 'JPY', amount: 900, payerId: B, splitMethod: 'equal', title: '計程車', date: '2027-03-14' });
+    expect(op.body.splits).toEqual([{ memberId: A }, { memberId: B }, { memberId: C }]);
+  });
+
+  it('只有部分人參與：取消勾選的人顯示不參與，不在分攤裡', async () => {
+    const { submit } = setup();
+    fireEvent.click(screen.getByRole('button', { name: '新增支出' }));
+    const dialog = screen.getByRole('dialog', { name: '新增支出' });
+    fireEvent.change(within(dialog).getByRole('textbox', { name: '金額' }), { target: { value: '1000' } });
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: /小宇/ }));
+    expect(within(dialog).getByText('不參與')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: '加入' }));
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+    expect(submit.mock.calls[0]![0].body.splits).toEqual([{ memberId: A }, { memberId: B }]);
+  });
+
+  it('指定金額加總不符時紅字提示還差多少，且不能加入', () => {
+    const { submit } = setup();
+    fireEvent.click(screen.getByRole('button', { name: '新增支出' }));
+    const dialog = screen.getByRole('dialog', { name: '新增支出' });
+    fireEvent.change(within(dialog).getByRole('textbox', { name: '金額' }), { target: { value: '1000' } });
+    fireEvent.click(within(dialog).getByRole('radio', { name: '金額' }));
+    fireEvent.change(within(dialog).getByRole('textbox', { name: '阿明的金額' }), { target: { value: '300' } });
+    expect(within(dialog).getByText('還差 ¥700')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: '加入' }));
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it('日圓輸入小數時提示金額格式', () => {
+    setup();
+    fireEvent.click(screen.getByRole('button', { name: '新增支出' }));
+    const dialog = screen.getByRole('dialog', { name: '新增支出' });
+    fireEvent.change(within(dialog).getByRole('textbox', { name: '金額' }), { target: { value: '12.5' } });
+    expect(within(dialog).getByText('日圓不能有小數')).toBeTruthy();
+  });
+});
+
+describe('編輯與刪除', () => {
+  it('明細按編輯，改金額後完成，送出只含改動欄位的 expense.patch', async () => {
+    const { submit } = setup({}, `/trip/t1/expense?op=detail&sel=${E1}`);
+    fireEvent.click(screen.getByRole('button', { name: '編輯' }));
+    const dialog = screen.getByRole('dialog', { name: '編輯支出' });
+    fireEvent.change(within(dialog).getByRole('textbox', { name: '金額' }), { target: { value: '6000' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: '完成' }));
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+    expect(submit.mock.calls[0]![0]).toEqual({ type: 'expense.patch', id: E1, expectedVersion: 1, body: { amount: 6000 } });
+  });
+
+  it('明細的刪除支出先確認，再送 expense.delete', async () => {
+    const { submit } = setup({}, `/trip/t1/expense?op=detail&sel=${E1}`);
+    fireEvent.click(screen.getByRole('button', { name: '刪除支出' }));
+    const alert = screen.getByRole('alertdialog');
+    expect(alert).toHaveTextContent('刪除「一蘭拉麵」？');
+    fireEvent.click(within(alert).getByRole('button', { name: '刪除支出' }));
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledWith({ type: 'expense.delete', id: E1, expectedVersion: 1 }));
+  });
+
+  it('有修改過再按取消，先確認是否捨棄', () => {
+    setup();
+    fireEvent.click(screen.getByRole('button', { name: '新增支出' }));
+    const dialog = screen.getByRole('dialog', { name: '新增支出' });
+    fireEvent.change(within(dialog).getByRole('textbox', { name: '金額' }), { target: { value: '5' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: '取消' }));
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('捨棄這筆支出？');
+  });
+});
+
+describe('分帳成員', () => {
+  it('新增只有名字的成員', async () => {
+    const { submit } = setup({}, '/trip/t1/expense?op=members');
+    fireEvent.click(screen.getByRole('button', { name: '新增成員' }));
+    fireEvent.change(screen.getByRole('textbox', { name: '名字' }), { target: { value: '阿明的媽媽' } });
+    fireEvent.click(screen.getByRole('button', { name: '加入' }));
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+    expect(submit.mock.calls[0]![0]).toMatchObject({ type: 'expenseMember.put', body: { name: '阿明的媽媽', defaultIncluded: true, defaultShares: 1 } });
+  });
+
+  it('改名、取消預設包含、改預設份數，送出 expenseMember.patch', async () => {
+    const { submit } = setup({}, `/trip/t1/expense?op=members&sel=${C}`);
+    fireEvent.change(screen.getByRole('textbox', { name: '名字' }), { target: { value: '小宇（小孩）' } });
+    fireEvent.click(screen.getByRole('switch', { name: '新支出預設包含' }));
+    fireEvent.change(screen.getByRole('spinbutton', { name: '預設份數' }), { target: { value: '2' } });
+    fireEvent.click(screen.getByRole('button', { name: '完成' }));
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+    expect(submit.mock.calls[0]![0]).toEqual({ type: 'expenseMember.patch', id: C, expectedVersion: 1, body: { name: '小宇（小孩）', defaultIncluded: false, defaultShares: 2 } });
+  });
+
+  it('只有名字的成員可以對應到旅伴的帳號；已對應的可以取消對應', async () => {
+    const { submit } = setup({}, `/trip/t1/expense?op=members&sel=${C}`);
+    fireEvent.change(screen.getByRole('combobox', { name: '對應帳號' }), { target: { value: 'u1' } });
+    fireEvent.click(screen.getByRole('button', { name: '完成' }));
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledWith({ type: 'expenseMember.patch', id: C, expectedVersion: 1, body: { userId: 'u1' } }));
+  });
+
+  it('viewer 只能看成員，沒有新增與修改', () => {
+    setup({ ledger: ledger({ canWrite: false }) }, '/trip/t1/expense?op=members');
+    expect(screen.getByText('小宇')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '新增成員' })).toBeNull();
+  });
+});
+
+describe('衝突待處理的「修正…」', () => {
+  it('被拒絕的新增支出：用離線時送出的內容打開編輯，修正後用同一個 id 重新新增，並移除那筆衝突', async () => {
+    const NEW = '33333333-3333-4333-8333-333333333333';
+    const resolve = vi.fn().mockResolvedValue(undefined);
+    const conflict = {
+      id: 7, accountId: 'u2', createdAt: 'x', kind: 'rejected' as const, type: 'expense.put', method: 'PUT' as const,
+      path: `/api/trips/t1/expenses/${NEW}`, fields: [], errorCode: 'EXPENSE_INVALID', reason: 'CURRENCY_NOT_ALLOWED',
+      body: { currency: 'KRW', amount: 38000, payerId: A, splitMethod: 'equal', splits: [{ memberId: A }, { memberId: B }], title: '藥妝店', date: '2027-03-13', category: null, note: null },
+    };
+    const { submit } = setup({ conflicts: { items: [conflict], resolve } }, `/trip/t1/expense?op=edit&sel=${NEW}&conflict=7`);
+    const dialog = screen.getByRole('dialog', { name: '修正支出' });
+    expect(within(dialog).getByRole('textbox', { name: '名稱' })).toHaveValue('藥妝店');
+    expect(within(dialog).getByText('這個幣別不在這趟行程的幣別裡')).toBeTruthy();
+    fireEvent.change(within(dialog).getByRole('combobox', { name: '幣別' }), { target: { value: 'JPY' } });
+    fireEvent.change(within(dialog).getByRole('textbox', { name: '金額' }), { target: { value: '4000' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: '完成' }));
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+    expect(submit.mock.calls[0]![0]).toMatchObject({ type: 'expense.put', id: NEW, body: { currency: 'JPY', amount: 4000, title: '藥妝店' } });
+    await vi.waitFor(() => expect(resolve).toHaveBeenCalledWith(7, 'discard'));
+  });
+
+  it('被拒絕的修改：以目前那筆加上我的修改打開，送出相對目前版本的修改', async () => {
+    const resolve = vi.fn().mockResolvedValue(undefined);
+    const conflict = {
+      id: 8, accountId: 'u2', createdAt: 'x', kind: 'rejected' as const, type: 'expense.patch', method: 'PATCH' as const,
+      path: `/api/trips/t1/expenses/${E1}`, fields: ['payerId'], errorCode: 'EXPENSE_INVALID', reason: 'PAYER_UNKNOWN',
+      body: { title: '一蘭拉麵（加點）', expectedVersion: 1 },
+    };
+    const { submit } = setup({ conflicts: { items: [conflict], resolve } }, `/trip/t1/expense?op=edit&sel=${E1}&conflict=8`);
+    const dialog = screen.getByRole('dialog', { name: '修正支出' });
+    expect(within(dialog).getByRole('textbox', { name: '名稱' })).toHaveValue('一蘭拉麵（加點）');
+    fireEvent.click(within(dialog).getByRole('button', { name: '完成' }));
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledWith({ type: 'expense.patch', id: E1, expectedVersion: 1, body: { title: '一蘭拉麵（加點）' } }));
+    await vi.waitFor(() => expect(resolve).toHaveBeenCalledWith(8, 'discard'));
+  });
+});

@@ -352,7 +352,7 @@ POI 類型 → tone，由 `deriveTypeMeta` 決定，驅動卡片同色系淡底 
 - **Trip detail DayNav:** sticky 在 titlebar 下方，**常駐不隨捲動隱藏**（與 bottom nav 同 2026-07-21 決策）。
 - **Trip detail source:** 行程明細頁 desktop / compact 必須共用同一個內容結構與狀態來源；只允許外層 layout responsive，避免兩套明細頁造成行為與 UI 漂移。
 - **Operation stacking（rev2，v2.55.96）:** 6 條操作流程（加景點 / 新增 / 複製移動 / 換景點 / 編輯景點 / 編輯行程）在**桌機（≥1024）以右欄堆疊面板**呈現、**不是整頁**：`TripStackLayout`（pathless layout route，包 6 條操作路由）render 三欄 host（sidebar｜`<TripPage noShell>` 中欄行程詳情｜右欄 sheet = 操作面板），操作面板走 `OperationShell` bare 形態（`StackPanelHeader` = `‹` 前一頁 / `✕` 整個關閉），中欄詳情 context 全程保留。**堆疊層級語意（rev2 F9，mockup `layer.l2/l3`）**：桌機**第一層**（從 timeline / ⋯ menu 進的操作，L2 modal）**只給右上「✕」關閉、不給「‹」**；**從另一操作 push 進來**（如 編輯景點 →「變更景點」，L3+）才左上「‹」回前頁 + 右上「✕」。操作是 route-swap（`SheetStackContext` 只有 `inStack` boolean、無真 component stack），故靠 `navigate` 帶 `state.depth`（L3 push 時 +1；EditEntry→ChangePoi 帶 depth:2）標記層級；`OperationShell` 的 `showBack = !inStack || depth>1`（手機全頁下鑽一律 ‹+✕）。**‹ 的 Back 語意（G-S1「Back moves one level」）**：`depth>1` → `navigate(-1)` 退回上一操作頁（委派瀏覽器 history，與 back/forward 同步）；`depth≤1`（手機 L2 / deep-link 冷啟）→ 頁自帶 explicit `back`（回 trip，**不** navigate(-1) → 不踢出 app；depth gate 避開 v2.33.139 移除 blanket navigate(-1) 的 footgun）。`✕`=closeStack 回 trip。**`StackPanelHeader` ‹/✕ 皆有 44 CSS px hit area**（專案目標，見 Web 驗收表）。**手機（<1024）維持整頁 drill-down**（`OperationShell` render `AppShell + TitleBar`）。URL 不變（`/trip/:id/*`），deep-link 不破。
-  - **手機的堆疊層級語意（2026-07-23 補齊；原本此段只規範桌機）**：手機不像桌機能「第一層只給 ✕」—— 因為整頁下鑽時使用者需要一個明確的返回。現況是 `showBack` 在手機恆真（‹ 與 ✕ 都顯），但**10/11 條操作路由的 ‹ 與 ✕ 落在同一個目的地**（都回 `/trips?selected=:id`，只差 push/replace），兩顆鈕語意無法區分。**判定為落差**（wayfinder map #1110，P0-5）：手機第一層應收斂為單一返回鍵（回行程詳情），只有從另一操作 push 進來（depth>1）才同時給「‹ 回上一操作」與「✕ 回行程」。**本輪只立規範，收斂實作屬後續變更**（會牽動 `OperationShell` 的 `showBack` 與各頁 explicit `back`）。新操作頁一律用 `OperationShell` 取代 hardcode `<AppShell>+<TitleBar>`，並把路由掛進 `TripStackLayout` group 才會有右欄堆疊行為。`.tp-page-bottom-bar` 在 sheet 內須 `sticky`（非整頁 `fixed`）以收進 panel 寬度。
+  - **手機的堆疊層級語意（2026-07-23 補齊；原本此段只規範桌機）**：手機不像桌機能「第一層只給 ✕」—— 因為整頁下鑽時使用者需要一個明確的返回。現況是 `showBack` 在手機恆真（‹ 與 ✕ 都顯），但**10/11 條操作路由的 ‹ 與 ✕ 落在同一個目的地**（都回 `/trips?selected=:id`，只差 push/replace），兩顆鈕語意無法區分。**判定為落差**（wayfinder map #1110，P0-5）：手機第一層應收斂為單一返回鍵（回行程詳情），只有從另一操作 push 進來（depth>1）才同時給「‹ 回上一操作」與「✕ 回行程」。**本輪只立規範，收斂實作屬後續變更**（會牽動 `OperationShell` 的 `showBack` 與各頁 explicit `back`）。**例外：分帳頁**（#1828 owner 決定，見 §分帳頁）新增／編輯支出用 sheet、明細與分帳成員才開右欄。新操作頁一律用 `OperationShell` 取代 hardcode `<AppShell>+<TitleBar>`，並把路由掛進 `TripStackLayout` group 才會有右欄堆疊行為。`.tp-page-bottom-bar` 在 sheet 內須 `sticky`（非整頁 `fixed`）以收進 panel 寬度。
 
 ### Content Width
 - **Standard pages:** content wrapper `max-width: 1040px; margin-inline: auto; padding-inline: 24px` on desktop。
@@ -512,6 +512,25 @@ POI 類型 → tone，由 `deriveTypeMeta` 決定，驅動卡片同色系淡底 
   - 金額依幣別的最小單位格式化（幣別小數位數以 `/api/currencies` 為準，不照 ISO 4217）。
 - **完成**：只套用有選的那幾筆；沒選的留著。全部處理完回到分帳頁；什麼都沒選直接回去。
 - 原型的預設勾選（「你的」）不沿用：不替使用者預選，避免按「完成」就覆蓋別人的修改。
+
+### 分帳頁：帳本、記支出、分帳成員（#1850，依 #1828 原型）
+
+**這一節是「操作頁在桌機一律開右欄」（§Layout Operation stacking）的例外**：分帳依 #1828 owner 決定改走 macOS 慣例，新增／編輯用 sheet，看明細與分帳成員用右欄。Web 與 App 有差異時以 App 為準。
+
+- **標題列**：只有一個直接動作「＋」（新增支出，`aria-label="新增支出"`），其他放「⋯」選單（目前是「分帳成員」；記一筆還款、結算、幣別與匯率由後續票加進同一個選單）。viewer 沒有「＋」，「⋯」只剩唯讀的項目。
+- **帳本**：
+  - 手機（<1024）：iOS 清單，依日期分組；每列名稱、「〈付款人〉付 · N 人均分」、金額，右側是「你的份」或「你借出」（自己付的那筆）。還沒送出的列加註「尚未同步」。點列開明細（整頁，左上返回「分帳」）。觸控時**左滑露出「刪除」**、**長按出情境選單**（編輯…、複製一筆、刪除）；兩者都另有鍵盤與輔助技術可用的路徑（明細頁的編輯與刪除、右鍵／Shift+F10）。viewer 沒有左滑與長按選單。
+  - 桌機（≥1024）：macOS 表格（欄位標頭、金額靠右、隔行底色）。**單擊是選取**，右欄（inspector）顯示該筆明細；右欄打開時先收起日期與分攤兩欄。右鍵／Shift+F10 出情境選單（打開明細、編輯…、複製一筆、刪除），選取列按 Delete 等於刪除。Esc 關閉右欄。
+- **記支出／編輯支出：單頁 sheet**（`role="dialog"` + `aria-modal`，接 `useSheetBehavior`）。
+  - 手機：全螢幕 sheet，標題列「取消／新增支出／加入」，編輯時右側是「完成」。
+  - 桌機：置中 sheet（寬 540），標題在左上，「取消」「加入／完成」在右下角。
+  - 有修改過再按取消或 Esc，先出 ConfirmModal 確認是否捨棄。
+  - 欄位：金額（依幣別最小單位限制，日圓不能有小數、美元最多兩位）＋幣別彈出式按鈕；名稱；付款人彈出式按鈕（預設自己對應的成員）；分攤方式分段控制「均分／金額／比例／份數」；每位成員一列勾選參與與即時預覽金額（不參與的顯示「不參與」）；指定金額與比例加總不符時紅字「還差／多了」；日期、分類、備註。送出前用分帳核心 `validateExpense` 檢查，有錯不能按「加入」。幣別預設是預設幣別（旅行幣別第一個，沒有就是本國幣別）。
+  - 彈出式按鈕用原生 `<select>`（目前值打勾由系統選單提供），外觀是目前值加上下箭頭。
+- **明細**：名稱、金額、分類與日期、付款人、每人分攤金額、記錄者與最後修改者（Bot 寫的標「Bot」）。「編輯」在標題列右側（桌機在右欄標題列），「刪除支出」是清單底部的紅字列，按下先出 ConfirmModal（標題含支出名稱，按鈕「刪除支出」）。還沒同步的那筆不能編輯或刪除，同步後才可以。
+- **分帳成員**：手機整頁、桌機右欄。清單列出每位成員（已對應帳號／只有名字、不預設包含、預設份數）。「新增」只能加只有名字的成員；點成員進編輯：名字、對應帳號（可對應到行程自動帶入、還沒被別人對應的旅伴帳號，或「不對應」）、新支出預設包含（switch）、預設份數；「完成」在標題列右側。沒有被支出用到的成員可以刪除（先確認）。viewer 全部唯讀。
+- **快捷鍵**：新增支出綁 `⌥⇧N`（全域 `shortcutAttrs('new')`），桌機另外接 `⌘N`／`Ctrl+N`（原型的決定）。一般瀏覽器分頁會把 `⌘N` 留給自己開新視窗、頁面收不到，只有安裝成 App 的視窗才有效，所以 `⌥⇧N` 是保底。
+- **網址**：`?op=expense|edit|detail|members&sel=<id>`，複製一筆是 `op=expense&copy=<id>`；衝突待處理的「修正…」帶 `op=edit&sel=<id>&conflict=<衝突 id>`，開「修正支出」sheet，送出後移除那筆衝突。
 
 ### Day Nav (Trip Detail + Map page 共用視覺)
 
