@@ -7,16 +7,16 @@ export function useOfflineQueueSync(queue: OfflineQueue, userId: string | null |
   const isOnline = useOnlineStatus();
 
   useEffect(() => {
-    void queue.restore();
+    queue.restore().catch(() => undefined);
   }, [queue]);
 
   useEffect(() => {
     if (userId === undefined) return;
-    void queue.setAccount(userId).then(() => (userId ? queue.flush() : undefined));
+    queue.setAccount(userId).then(() => (userId ? queue.flush() : undefined)).catch(() => undefined);
   }, [queue, userId]);
 
   useEffect(() => {
-    if (isOnline && queue.getSnapshot().pending > 0) void queue.flush();
+    if (isOnline && queue.getSnapshot().pending > 0) queue.flush().catch(() => undefined);
   }, [queue, isOnline]);
 
   return pending;
