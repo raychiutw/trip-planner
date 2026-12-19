@@ -79,6 +79,8 @@ const TripLayout = lazyWithRetry(() => import('../pages/TripLayout'));
 const TripStackLayout = lazyWithRetry(() => import('../pages/TripStackLayout'));
 const MapPage = lazyWithRetry(() => import('../pages/MapPage'));
 const BotPage = lazyWithRetry(() => import('../pages/BotPage'));
+// PROTOTYPE（#1828）：分帳原型頁，只在 throwaway 分支。
+const ExpensePrototypePage = lazyWithRetry(() => import('../pages/ExpensePrototypePage'));
 const MyBotDetailPage = lazyWithRetry(() => import('../pages/MyBotDetailPage'));
 const ConnectBotPage = lazyWithRetry(() => import('../pages/ConnectBotPage'));
 const GlobalMapPage = lazyWithRetry(() => import('../pages/GlobalMapPage'));
@@ -298,6 +300,7 @@ if (el) {
               <Route path="/chat" element={<Navigate to="/bot" replace />} />
               <Route path="/chat/" element={<Navigate to="/bot" replace />} />
               <Route path="/bot" element={<BotPage />} />
+              <Route path="/expense" element={<ExpensePrototypePage />} />
               <Route path="/bot/:kind/:id" element={<MyBotDetailPage />} />
               <Route path="/bot/connect" element={<ConnectBotPage />} />
               <Route path="/map" element={<GlobalMapPage />} />

@@ -9,7 +9,7 @@
  */
 
 export interface NavItem {
-  key: 'trips' | 'map' | 'favorites' | 'bot';
+  key: 'trips' | 'map' | 'expense' | 'favorites' | 'bot';
   label: string;
   href: string;
   icon: string;
@@ -33,6 +33,8 @@ const FAVORITES_ACTIVE_PATTERNS = [/^\/explore(?:\/|$)/, /^\/favorites\//];
 export const PRIMARY_NAV_ITEMS: ReadonlyArray<NavItem> = [
   { key: 'trips',     label: '行程', href: '/trips',     icon: 'nav-suitcase', iconActive: 'nav-suitcase-fill', matchPrefixes: ['/trips'], additionalActivePatterns: TRIPS_ACTIVE_PATTERNS },
   { key: 'map',       label: '地圖', href: '/map',       icon: 'nav-map', iconActive: 'nav-map-fill',   matchPrefixes: ['/map'], exactOnly: true, additionalActivePatterns: MAP_ACTIVE_PATTERNS },
+  // PROTOTYPE（#1828）：第五個 root tab「分帳」，只在 throwaway 分支。
+  { key: 'expense',   label: '分帳', href: '/expense',   icon: 'nav-split', iconActive: 'nav-split-fill', matchPrefixes: ['/expense'] },
   { key: 'favorites', label: '收藏', href: '/favorites', icon: 'nav-fav', iconActive: 'nav-fav-fill',   matchPrefixes: ['/favorites'], additionalActivePatterns: FAVORITES_ACTIVE_PATTERNS },
   { key: 'bot',       label: 'Bot',  href: '/bot',       icon: 'nav-bot', iconActive: 'nav-bot-fill',   matchPrefixes: ['/bot'], sidebarFooter: true },
   // 帳號不在 tab（HIG 4-tab，grill v2 owner 2026-07-23，supersede #1120 五-tab）：

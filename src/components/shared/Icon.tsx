@@ -113,6 +113,9 @@ const ICONS: Record<string, string> = {
   'nav-map-fill': '<path stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" d="M3.5 7 8.4 5.35v11.5L3.5 19zM9.6 5.2 14.4 6.8v12L9.6 17.2zM15.6 6.8 20.5 5v12l-4.9 1.8z"/>',
   'nav-fav-fill': '<path stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" d="M12 20.3l-1.35-1.23C5.9 14.9 3 12.1 3 8.75 3 6.2 5.05 4.2 7.6 4.2c1.44 0 2.82.67 3.72 1.73l.68.8.68-.8c.9-1.06 2.28-1.73 3.72-1.73C18.95 4.2 21 6.2 21 8.75c0 3.35-2.9 6.15-7.65 10.33L12 20.3z"/>',
   'nav-map': '<path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M9 5 3.5 7v12L9 17l6 2 5.5-2V5l-5.5 2L9 5zM9 5v12M15 7v12"/>',
+  // PROTOTYPE（#1828）：分帳 tab，對應 App 的 arrow_right_arrow_left_circle。
+  'nav-split': '<circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M8 9.5h8m-2.4-2.4L16 9.5l-2.4 2.4M16 14.5H8m2.4-2.4L8 14.5l2.4 2.4"/>',
+  'nav-split-fill': '<path fill-rule="evenodd" d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zm1.05 3.55a.85.85 0 0 0 0 1.2l.9.9H8a.85.85 0 0 0 0 1.7h5.95l-.9.9a.85.85 0 1 0 1.2 1.2l2.35-2.35a.85.85 0 0 0 0-1.2l-2.35-2.35a.85.85 0 0 0-1.2 0zm-2.1 5.4a.85.85 0 0 0-1.2 0L7.4 14.3a.85.85 0 0 0 0 1.2l2.35 2.35a.85.85 0 1 0 1.2-1.2l-.9-.9H16a.85.85 0 0 0 0-1.7h-5.95l.9-.9a.85.85 0 0 0 0-1.2z"/>',
   'nav-fav': '<path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M12 20.3l-1.35-1.23C5.9 14.9 3 12.1 3 8.75 3 6.2 5.05 4.2 7.6 4.2c1.44 0 2.82.67 3.72 1.73l.68.8.68-.8c.9-1.06 2.28-1.73 3.72-1.73C18.95 4.2 21 6.2 21 8.75c0 3.35-2.9 6.15-7.65 10.33L12 20.3z"/>',
   // 底部 tab 的「帳號」。線條風格對齊其他 nav-*（stroke 1.7、round cap），
   // 不用實心的 'user'/'sidebar-user' —— 那兩個是別處的形制，混用會讓
