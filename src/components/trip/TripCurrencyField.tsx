@@ -65,9 +65,10 @@ interface TripCurrencyFieldProps {
 }
 
 export default function TripCurrencyField({ rowClassName, currencies, value, suggested, onChange, disabled = false, notice, error, onConfirm, footnote }: TripCurrencyFieldProps) {
-  const [editing, setEditing] = useState(false);
+  const [editingOn, setEditing] = useState(false);
   const editable = !!onChange;
   const travel = value.travelCurrencies;
+  const editing = editingOn && travel.length > 0;
   const label = (code: string) => currencyLabel(code, currencies);
   const update = (travelCurrencies: string[]) => onChange?.({ ...value, travelCurrencies });
   const move = (from: number, to: number) => {

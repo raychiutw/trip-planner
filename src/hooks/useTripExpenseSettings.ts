@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { jsonData, typedApiRaw } from '../lib/api/typed';
 import { ApiError } from '../lib/errors';
 import { buildSettingsPatch, settingsSaveErrorMessage, type CurrencyDraft, type ExpenseSettings } from '../lib/tripCurrencies';
@@ -69,9 +69,9 @@ export function useTripExpenseSettings(tripId: string | undefined, enabled: bool
     }
   }, [tripId, settings, saving, label, reload]);
 
-  const draft: CurrencyDraft | null = pending ?? (!settings ? null : unconfirmed
+  const draft = useMemo<CurrencyDraft | null>(() => pending ?? (!settings ? null : unconfirmed
     ? localDraft ?? { homeCurrency: settings.homeCurrency, travelCurrencies: suggestion.filter((c) => c !== settings.homeCurrency) }
-    : { homeCurrency: settings.homeCurrency, travelCurrencies: settings.travelCurrencies });
+    : { homeCurrency: settings.homeCurrency, travelCurrencies: settings.travelCurrencies }), [pending, settings, unconfirmed, localDraft, suggestion]);
 
   const save = useCallback(async (next: CurrencyDraft) => {
     if (unconfirmed) {
