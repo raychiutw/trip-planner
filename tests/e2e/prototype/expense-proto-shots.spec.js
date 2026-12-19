@@ -5,27 +5,29 @@ const { setupApiMocks } = require('../api-mocks');
 const OUT = process.env.PROTO_OUT || 'proto-shots';
 
 const cases = [
-  ['w375', 375, 740, '/expense?variant=A'],
-  ['w320', 320, 640, '/expense?variant=A'],
-  ['w375-op-expense', 375, 740, '/expense?variant=A&op=expense'],
-  ['w375-conflict', 375, 740, '/expense?variant=A&op=conflict'],
-  ['w800', 800, 900, '/expense?variant=A'],
-  ['w800-op-expense', 800, 900, '/expense?variant=A&op=expense'],
-  ['w1280-A', 1280, 820, '/expense?variant=A'],
-  ['w1280-B', 1280, 820, '/expense?variant=B'],
-  ['w1280-C', 1280, 820, '/expense?variant=C'],
-  ['w1280-A-op-expense', 1280, 820, '/expense?variant=A&op=expense'],
-  ['w1280-B-op-repay', 1280, 820, '/expense?variant=B&op=repay'],
-  ['w1280-C-op-members', 1280, 820, '/expense?variant=C&op=members'],
-  ['w1280-conflict', 1280, 820, '/expense?variant=A&op=conflict'],
+  ['w375', 375, 740, '/expense?x=1'],
+  ['w320', 320, 640, '/expense?x=1'],
+  ['w375-scroll', 375, 740, '/expense?x=1', 700],
+  ['w375-op-expense', 375, 740, '/expense?op=expense'],
+  ['w375-detail', 375, 740, '/expense?op=detail&sel=e3'],
+  ['w375-conflict', 375, 740, '/expense?op=conflict'],
+  ['w800', 800, 900, '/expense?x=1'],
+  ['w1280', 1280, 820, '/expense?x=1'],
+  ['w1280-detail', 1280, 820, '/expense?op=detail&sel=e3'],
+  ['w1280-ctx', 1280, 820, '/expense?ctx=e4'],
+  ['w1280-op-expense', 1280, 820, '/expense?op=expense'],
+  ['w1280-op-repay', 1280, 820, '/expense?op=repay'],
+  ['w1280-op-members', 1280, 820, '/expense?op=members'],
+  ['w1280-conflict', 1280, 820, '/expense?op=conflict'],
 ];
 
-for (const [name, w, h, url] of cases) {
+for (const [name, w, h, url, scroll] of cases) {
   test(`shot ${name}`, async ({ page }) => {
     await setupApiMocks(page);
     await page.setViewportSize({ width: w, height: h });
     await page.goto(url + '&sw=0');
     await page.getByTestId('expense-proto').waitFor();
+    if (scroll) await page.mouse.wheel(0, scroll);
     await page.waitForTimeout(800);
     await page.screenshot({ path: `${OUT}/${name}.png` });
   });
