@@ -28,8 +28,8 @@ export interface NavItem {
 // 但 /manage/map-xxx 不誤觸（純文字 prefix 不夠精確）。
 const MAP_ACTIVE_PATTERNS = [/^\/trip\/[^/]+\/map\/?$/, /^\/trip\/[^/]+\/stop\/[^/]+\/map\/?$/];
 // 「行程」 tab — /trips + /trip/:id + 子路由 active，但 /trip/:id/map 與 stop/:id/map 算地圖。
-const TRIPS_ACTIVE_PATTERNS = [/^\/trip\/[^/]+(?:\/?$|\/(?!(?:map|expense|stop\/[^/]+\/map)\/?$).*)/];
-const EXPENSE_ACTIVE_PATTERNS = [/^\/trip\/[^/]+\/expense\/?$/];
+const TRIPS_ACTIVE_PATTERNS = [/^\/trip\/[^/]+(?:\/?$|\/(?!(?:map|expense|expense\/conflicts|stop\/[^/]+\/map)\/?$).*)/];
+const EXPENSE_ACTIVE_PATTERNS = [/^\/trip\/[^/]+\/expense(?:\/conflicts)?\/?$/];
 // 「收藏」 tab — /favorites primary + /favorites/* 子路由 + /explore（secondary entry）。
 const FAVORITES_ACTIVE_PATTERNS = [/^\/explore(?:\/|$)/, /^\/favorites\//];
 

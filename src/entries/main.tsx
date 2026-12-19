@@ -85,6 +85,7 @@ const MyBotDetailPage = lazyWithRetry(() => import('../pages/MyBotDetailPage'));
 const ConnectBotPage = lazyWithRetry(() => import('../pages/ConnectBotPage'));
 const GlobalMapPage = lazyWithRetry(() => import('../pages/GlobalMapPage'));
 const ExpensePage = lazyWithRetry(() => import('../pages/ExpensePage'));
+const ExpenseConflictsPage = lazyWithRetry(() => import('../pages/ExpenseConflictsPage'));
 const ExplorePage = lazyWithRetry(() => import('../pages/ExplorePage'));
 // poi-favorites-rename: 「收藏」primary nav (/favorites)
 const PoiFavoritesPage = lazyWithRetry(() => import('../pages/PoiFavoritesPage'));
@@ -357,6 +358,7 @@ if (el) {
               <Route path="/trip/:tripId" element={<TripIndexRedirect />} />
               <Route path="/trip/:tripId/stop/:entryId" element={<StopDetailRedirect />} />
               <Route path="/trip/:tripId/expense" element={<ExpensePage />} />
+              <Route path="/trip/:tripId/expense/conflicts" element={<ExpenseConflictsPage />} />
               <Route path="/trip/:tripId" element={<TripLayout />}>
                 <Route path="map" element={<MapPage />} />
                 <Route path="stop/:entryId/map" element={<MapPage />} />

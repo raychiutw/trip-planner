@@ -18,6 +18,11 @@ describe('分帳 tab（#1847）', () => {
     expect(activeNavItem('/trip/a/expense/')?.key).toBe('expense');
   });
 
+  it('衝突待處理頁也是分帳 tab，在那裡換行程去該行程的分帳（#1846）', () => {
+    expect(activeNavItem('/trip/a/expense/conflicts')?.key).toBe('expense');
+    expect(tripDestination('/trip/a/expense/conflicts', 'b')).toBe('/trip/b/expense');
+  });
+
   it('行程的其他子頁仍是行程 tab', () => {
     expect(activeNavItem('/trip/a/notes')?.key).toBe('trips');
     expect(activeNavItem('/trip/a/expenses-old')?.key).toBe('trips');

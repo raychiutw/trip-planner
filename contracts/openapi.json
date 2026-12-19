@@ -6586,6 +6586,443 @@
           "code_challenge",
           "code_challenge_method"
         ]
+      },
+      "CurrencyList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Currency"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "Currency": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "JPY",
+            "description": "ISO 4217 代碼"
+          },
+          "name": {
+            "type": "string",
+            "example": "日圓"
+          },
+          "decimals": {
+            "anyOf": [
+              {
+                "type": "number",
+                "enum": [
+                  0
+                ]
+              },
+              {
+                "type": "number",
+                "enum": [
+                  2
+                ]
+              }
+            ],
+            "description": "最小單位：0＝整數，2＝小數兩位（依實際付現習慣，不完全照 ISO 4217）"
+          },
+          "countries": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "對應的 ISO 3166-1 alpha-2 國家／地區代碼，依此建議旅行幣別"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "decimals",
+          "countries"
+        ]
+      },
+      "ExpenseLedger": {
+        "type": "object",
+        "properties": {
+          "tripId": {
+            "type": "string"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/ExpenseSettings"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExpenseMember"
+            },
+            "description": "依 sortOrder 排序；已刪除的不列出"
+          },
+          "expenses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Expense"
+            },
+            "description": "依日期（沒有日期的排最後）、建立時間排序"
+          },
+          "repayments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Repayment"
+            },
+            "description": "依日期、建立時間排序"
+          },
+          "myMemberId": {
+            "type": "string",
+            "nullable": true,
+            "description": "呼叫者對應的分帳成員 id；沒有對應時為 null"
+          },
+          "canWrite": {
+            "type": "boolean",
+            "description": "呼叫者能不能新增、修改、刪除分帳資料"
+          }
+        },
+        "required": [
+          "tripId",
+          "settings",
+          "members",
+          "expenses",
+          "repayments",
+          "myMemberId",
+          "canWrite"
+        ]
+      },
+      "ExpenseSettings": {
+        "type": "object",
+        "properties": {
+          "tripId": {
+            "type": "string"
+          },
+          "homeCurrency": {
+            "type": "string",
+            "example": "TWD",
+            "description": "本國幣別；沒設定過為 TWD"
+          },
+          "travelCurrencies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "example": [
+              "JPY"
+            ],
+            "description": "旅行幣別，有序；第一個是預設幣別；可以為空"
+          },
+          "settlementCurrency": {
+            "type": "string",
+            "nullable": true,
+            "description": "合併結算用的結算幣別；null＝只做分開結算"
+          },
+          "rates": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "example": {
+              "TWD": "0.2"
+            },
+            "description": "其他幣別 → 結算幣別的匯率（十進位字串）：1 單位該幣別＝多少結算幣別"
+          },
+          "version": {
+            "type": "integer",
+            "description": "樂觀鎖版本；沒設定過為 0，每次修改加 1"
+          },
+          "updatedAt": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "tripId",
+          "homeCurrency",
+          "travelCurrencies",
+          "settlementCurrency",
+          "rates",
+          "version",
+          "updatedAt"
+        ]
+      },
+      "ExpenseMember": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string",
+            "nullable": true,
+            "description": "對應的帳號 id；只在該帳號目前仍是行程成員時回傳，否則為 null"
+          },
+          "defaultIncluded": {
+            "type": "boolean",
+            "description": "新支出預設包含"
+          },
+          "defaultShares": {
+            "type": "integer",
+            "description": "預設份數（正整數）"
+          },
+          "sortOrder": {
+            "type": "integer"
+          },
+          "version": {
+            "type": "integer",
+            "description": "樂觀鎖版本。自動帶入、還沒存進資料庫的成員為 0；存進資料庫時為 1，之後每次修改加 1"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "userId",
+          "defaultIncluded",
+          "defaultShares",
+          "sortOrder",
+          "version"
+        ]
+      },
+      "Expense": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "integer",
+            "description": "金額，以該幣別的最小單位整數表示"
+          },
+          "payerId": {
+            "type": "string"
+          },
+          "splitMethod": {
+            "type": "string",
+            "enum": [
+              "equal",
+              "exact",
+              "percent",
+              "shares"
+            ],
+            "description": "equal 均分、exact 指定金額、percent 百分比（萬分比）、shares 份數"
+          },
+          "splits": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "memberId": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "integer",
+                  "description": "均分不帶；指定金額為最小單位整數；百分比為萬分比整數（加總 10000）；份數為正整數"
+                }
+              },
+              "required": [
+                "memberId"
+              ]
+            }
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "date": {
+            "type": "string",
+            "nullable": true
+          },
+          "category": {
+            "type": "string",
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdBy": {
+            "type": "string",
+            "nullable": true,
+            "description": "建立者的帳號 id；帳號刪除後為 null"
+          },
+          "updatedBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdByBot": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "credentialId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "credentialId"
+            ],
+            "description": "經由 Bot（委派憑證）寫入時的 Bot 名稱與憑證 id；人工寫入為 null"
+          },
+          "updatedByBot": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "credentialId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "credentialId"
+            ],
+            "description": "經由 Bot（委派憑證）寫入時的 Bot 名稱與憑證 id；人工寫入為 null"
+          },
+          "version": {
+            "type": "integer",
+            "description": "樂觀鎖版本；建立時為 1，每次修改加 1"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "currency",
+          "amount",
+          "payerId",
+          "splitMethod",
+          "splits",
+          "title",
+          "date",
+          "category",
+          "note",
+          "createdBy",
+          "updatedBy",
+          "createdByBot",
+          "updatedByBot",
+          "version",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "Repayment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "integer",
+            "description": "金額，以該幣別的最小單位整數表示"
+          },
+          "fromId": {
+            "type": "string",
+            "description": "付款（還錢）的分帳成員"
+          },
+          "toId": {
+            "type": "string",
+            "description": "收款的分帳成員"
+          },
+          "date": {
+            "type": "string",
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdBy": {
+            "type": "string",
+            "nullable": true,
+            "description": "建立者的帳號 id；帳號刪除後為 null"
+          },
+          "updatedBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdByBot": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "credentialId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "credentialId"
+            ],
+            "description": "經由 Bot（委派憑證）寫入時的 Bot 名稱與憑證 id；人工寫入為 null"
+          },
+          "updatedByBot": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "credentialId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "credentialId"
+            ],
+            "description": "經由 Bot（委派憑證）寫入時的 Bot 名稱與憑證 id；人工寫入為 null"
+          },
+          "version": {
+            "type": "integer",
+            "description": "樂觀鎖版本；建立時為 1，每次修改加 1"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "currency",
+          "amount",
+          "fromId",
+          "toId",
+          "date",
+          "note",
+          "createdBy",
+          "updatedBy",
+          "createdByBot",
+          "updatedByBot",
+          "version",
+          "createdAt",
+          "updatedAt"
+        ]
       }
     },
     "parameters": {}
@@ -10990,6 +11427,23 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/currencies": {
+      "get": {
+        "summary": "分帳：幣別清單",
+        "responses": {
+          "200": {
+            "description": "支援的幣別（代碼、中文名稱、最小單位、對應國家）；Cache-Control public 1 小時",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrencyList"
                 }
               }
             }
@@ -17438,6 +17892,68 @@
           },
           "429": {
             "description": "LOGIN_RATE_LIMITED：IP × 帳號錯 10 次鎖 10 分鐘、再錯 10 次鎖 30 分鐘（附 Retry-After）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/trips/{id}/ledger": {
+      "get": {
+        "summary": "帳本：整本讀取",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "分帳設定、分帳成員（含自動帶入、尚未存的成員）、支出，以及呼叫者對應的成員與能不能寫",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpenseLedger"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未帶或無效的 bearer（AUTH_REQUIRED／AUTH_INVALID）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "不是這趟行程的成員（PERM_DENIED）；寫入時 viewer 或沒有 trips:write（刪除為 trips:delete）的憑證也是 403。已發布行程的非成員同樣讀不到",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "行程不存在，或這個 id 不屬於這趟行程、已被刪除（DATA_NOT_FOUND）",
             "content": {
               "application/json": {
                 "schema": {

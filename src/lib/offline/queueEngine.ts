@@ -1,4 +1,6 @@
 import { ApiError } from '../errors';
+import type { ConflictRecord, OfflineConflictStore } from './conflictStore';
+import { settleRejection, type ConflictAwareSpec } from './conflicts';
 import type { NewQueuedOp, OfflineMethod, OfflineQueueStore, QueuedOp } from './queueStore';
 
 export type OfflineSend = (method: OfflineMethod, path: string, body?: unknown) => Promise<unknown>;
@@ -8,7 +10,7 @@ export interface SyncedRow {
   version?: number;
 }
 
-export interface OfflineOpSpec {
+export interface OfflineOpSpec extends ConflictAwareSpec {
   type: string;
   syncedRow?: (op: QueuedOp, response: unknown) => SyncedRow | null | undefined;
   cacheKeys?: (op: QueuedOp) => string[];
@@ -40,6 +42,8 @@ export interface OfflineQueueOptions {
   onRejected?: (rejection: OfflineRejection) => void;
   onSynced?: (op: QueuedOp, response: unknown) => void;
   lock?: OfflineLock;
+  conflicts?: OfflineConflictStore;
+  onConflict?: (conflict: ConflictRecord) => void;
 }
 
 type Outcome = 'synced' | 'retryLater' | 'rejected';
@@ -87,7 +91,7 @@ function withExpectedVersion(op: QueuedOp, version: number): QueuedOp {
   return { ...op, body: { ...body, expectedVersion: version } };
 }
 
-export function createOfflineQueue({ send, store, ops, onRejected, onSynced, lock = createInProcessLock() }: OfflineQueueOptions) {
+export function createOfflineQueue({ send, store, ops, onRejected, onSynced, lock = createInProcessLock(), conflicts, onConflict }: OfflineQueueOptions) {
   const types = new Set(ops.map((op) => op.type));
   const specs = new Map(ops.map((op) => [op.type, op]));
   const resolvedIds = new Map<number, number>();
@@ -142,6 +146,18 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
       } catch (e) {
         failure = e;
         outcome = classify(op, e);
+        const spec = specs.get(op.type);
+        if (outcome === 'rejected' && conflicts && (spec?.keepWhenRejected || spec?.rebase)) {
+          const settled = await settleRejection(op, e as ApiError, spec, (o) => send(o.method, o.path, o.body));
+          if (settled.outcome === 'conflict') {
+            const record = await conflicts.add(accountId, settled.conflict);
+            onConflict?.(record);
+            await store.remove(accountId, op.seq);
+            continue;
+          }
+          outcome = settled.outcome;
+          failure = settled.outcome === 'synced' ? undefined : settled.error;
+        }
       }
       if (outcome === 'retryLater') {
         if (failure instanceof ApiError && failure.status === 401) update({ paused: true });
@@ -187,6 +203,7 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
       const accountId = snapshot.accountId ?? (await store.getAccountId());
       accountConfirmed = false;
       if (accountId) await store.clear(accountId);
+      if (accountId) await conflicts?.clear(accountId);
       await store.setAccountId(null);
       update({ accountId: null, pending: 0, paused: true });
     },

@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest';
+import type { ConflictRecord } from '../../src/lib/offline/conflictStore';
+import { describeConflict, formatMoney } from '../../src/lib/expenseConflictView';
+
+const CURRENCIES = [
+  { code: 'JPY', decimals: 0, countries: ['JP'] },
+  { code: 'EUR', decimals: 2, countries: ['DE'] },
+  { code: 'TWD', decimals: 0, countries: ['TW'] },
+  { code: 'KRW', decimals: 0, countries: ['KR'] },
+];
+const MEMBERS = new Map([['a', '大雄'], ['b', '小美'], ['c', '胖虎']]);
+const ctx = { currencies: CURRENCIES, memberName: (id: string) => MEMBERS.get(id) ?? null, userName: (id: string) => (id === 'u-b' ? '小美' : null) };
+
+const BASE = { id: 'e1', title: '居酒屋續攤', category: 'food', amount: 12000, currency: 'JPY', payerId: 'a', splitMethod: 'equal', splits: [{ memberId: 'a' }, { memberId: 'b' }, { memberId: 'c' }], version: 3 };
+
+function record(extra: Partial<ConflictRecord>): ConflictRecord {
+  return { id: 7, accountId: 'u1', createdAt: '2026-12-20T00:00:00Z', kind: 'stale', type: 'expense.patch', method: 'PATCH', path: '/api/trips/t1/expenses/e1', body: {}, base: BASE, theirs: null, fields: [], ...extra };
+}
+
+describe('金額依幣別最小單位格式化', () => {
+  it('整數幣別不帶小數、兩位小數幣別帶兩位，千分位分隔', () => {
+    expect(formatMoney(12500, 'JPY', CURRENCIES)).toMatch(/12,500$/);
+    expect(formatMoney(12500, 'JPY', CURRENCIES)).not.toMatch(/\./);
+    expect(formatMoney(1250, 'EUR', CURRENCIES)).toMatch(/12\.50$/);
+    expect(formatMoney(123456, 'TWD', CURRENCIES)).toMatch(/123,456$/);
+  });
+});
+
+describe('衝突卡片內容', () => {
+  it('雙方都改到金額與分攤：一起選，顯示雙方的值與對方名字，列出已自動合併的欄位', () => {
+    const theirs = { ...BASE, splitMethod: 'exact', splits: [{ memberId: 'a', value: 6600 }, { memberId: 'b', value: 6600 }], amount: 13200, updatedBy: 'u-b', version: 4 };
+    const view = describeConflict(record({ body: { amount: 12500, title: '居酒屋', expectedVersion: 3 }, theirs, fields: ['amount', 'currency', 'splitMethod', 'splits'] }), ctx);
+
+    expect(view.kindLabel).toBe('雙方都改到 · 支出');
+    expect(view.title).toBe('居酒屋');
+    expect(view.theirsLabel).toBe('小美的');
+    expect(view.groups).toHaveLength(1);
+    expect(view.groups[0].label).toBe('金額與分攤（一起選）');
+    expect(view.groups[0].mine.join(' ')).toMatch(/12,500.*3 人均分/);
+    expect(view.groups[0].theirs.join(' ')).toMatch(/13,200.*指定金額/);
+    expect(view.autoMerged).toBe('名稱只有你改到，會自動合併。');
+    expect(view.choices).toEqual(['mine', 'theirs', 'discard']);
+  });
+
+  it('被拒絕：說明原因（幣別已不在旅行幣別），可修正或捨棄，修正連到編輯畫面', () => {
+    const body = { currency: 'KRW', amount: 38000, payerId: 'a', splitMethod: 'equal', splits: [{ memberId: 'a' }, { memberId: 'b' }, { memberId: 'c' }, { memberId: 'x' }], title: '藥妝店' };
+    const view = describeConflict(record({ kind: 'rejected', method: 'PUT', body, base: null, errorCode: 'EXPENSE_INVALID', reason: 'CURRENCY_NOT_ALLOWED' }), ctx);
+
+    expect(view.kindLabel).toBe('被拒絕、請修正 · 支出');
+    expect(view.danger).toBe(true);
+    expect(view.title).toBe('藥妝店');
+    expect(view.summary).toMatch(/38,000 · 大雄付 · 4 人均分/);
+    expect(view.message).toBe('幣別「KRW」已不在這趟行程的旅行幣別裡，這筆沒有存進去。修正後再送出，或捨棄這筆。');
+    expect(view.choices).toEqual(['discard']);
+    expect(view.editHref).toBe('/trip/t1/expense?op=edit&sel=e1&conflict=7');
+  });
+
+  it('刪除與修改衝突：你的是刪除，對方的是改過的金額', () => {
+    const theirs = { ...BASE, title: '計程車', currency: 'EUR', amount: 1840, version: 4 };
+    const view = describeConflict(record({ kind: 'deleteStale', method: 'DELETE', path: '/api/trips/t1/expenses/e1?expectedVersion=3', base: { ...theirs, amount: 1250, version: 3 }, theirs }), ctx);
+
+    expect(view.kindLabel).toBe('刪除與修改衝突 · 支出');
+    expect(view.title).toBe('計程車');
+    expect(view.groups[0].mine).toEqual(['刪除這筆']);
+    expect(view.groups[0].theirs.join(' ')).toMatch(/12\.50 → .*18\.40/);
+    expect(view.choices).toEqual(['mine', 'theirs']);
+  });
+
+  it('分帳成員被別人刪除時，修改被拒絕', () => {
+    const view = describeConflict(record({ kind: 'rejected', type: 'expenseMember.patch', path: '/api/trips/t1/expense-members/m1', body: { name: '阿福', expectedVersion: 0 }, base: { id: 'm1', name: '小夫', version: 0 }, errorCode: 'DATA_NOT_FOUND' }), ctx);
+
+    expect(view.kindLabel).toBe('被拒絕、請修正 · 分帳成員');
+    expect(view.title).toBe('阿福');
+    expect(view.message).toBe('這筆已被別人刪除，這次的修改沒有存進去。');
+  });
+});

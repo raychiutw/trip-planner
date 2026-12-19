@@ -7,6 +7,7 @@ export interface NewQueuedOp {
   body?: unknown;
   args?: Record<string, unknown>;
   tempId?: number;
+  base?: Record<string, unknown>;
 }
 
 export interface QueuedOp extends NewQueuedOp {

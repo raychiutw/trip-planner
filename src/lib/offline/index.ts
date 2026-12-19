@@ -3,6 +3,8 @@ import { browserLock, createOfflineQueue, type OfflineOpSpec, type OfflineQueue,
 import { createIdbQueueStore, type QueuedOp } from './queueStore';
 import { createIdbReadCacheStore, createReadCache, type ReadCache } from './readCache';
 import { TRIP_OFFLINE_OPS } from './tripOfflineOps';
+import { createConflictInbox, type ConflictInbox } from './conflictInbox';
+import { createIdbConflictStore } from './conflictStore';
 import { EXPENSE_OFFLINE_OPS } from '../expense/ops';
 
 export const APP_OFFLINE_OPS: readonly OfflineOpSpec[] = [...TRIP_OFFLINE_OPS, ...EXPENSE_OFFLINE_OPS];
@@ -28,6 +30,8 @@ export const sendViaTypedApi: OfflineSend = async (method, path, body) =>
   unwrap(await callers[method.toLowerCase() as Lowercase<typeof method>](path, body === undefined ? {} : { body }));
 
 let singleton: OfflineQueue | null = null;
+let inbox: ConflictInbox | null = null;
+const conflictStore = createIdbConflictStore();
 
 export function getOfflineQueue(): OfflineQueue {
   singleton ??= createOfflineQueue({
@@ -37,6 +41,8 @@ export function getOfflineQueue(): OfflineQueue {
     lock: browserLock(),
     onRejected: (rejection) => { for (const listener of rejectionListeners) listener(rejection); },
     onSynced: (op, response) => { for (const listener of syncedListeners) listener(op, response); },
+    conflicts: conflictStore,
+    onConflict: () => { void getConflictInbox().refresh().catch(() => undefined); },
   });
   return singleton;
 }
@@ -52,4 +58,9 @@ let readCache: ReadCache | null = null;
 export function getReadCache(): ReadCache {
   readCache ??= createReadCache({ store: createIdbReadCacheStore(), queue: getOfflineQueue(), ops: APP_OFFLINE_OPS });
   return readCache;
+}
+
+export function getConflictInbox(): ConflictInbox {
+  inbox ??= createConflictInbox({ store: conflictStore, queue: getOfflineQueue() });
+  return inbox;
 }
