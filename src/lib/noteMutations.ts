@@ -7,11 +7,6 @@
 import { typedApi, unwrap } from './api/typed';
 
 export type NoteSection = 'lodgings' | 'flights' | 'emergency' | 'reservations' | 'pretrip';
-
-type CollectionPath = '/api/trips/{id}/notes/lodgings';
-type RowPath = '/api/trips/{id}/notes/lodgings/{rowId}';
-type ReorderPath = '/api/trips/{id}/notes/lodgings/reorder';
-
 export type MaintainedNoteSection = Extract<NoteSection, 'emergency' | 'pretrip'>;
 
 export interface NoteRowRef {
@@ -19,20 +14,56 @@ export interface NoteRowRef {
   version: number;
 }
 
-function collectionPath(section: NoteSection): CollectionPath {
-  return `/api/trips/{id}/notes/${section}` as CollectionPath;
+type FieldPatch = { [field: string]: string | number; expectedVersion: number };
+type SortItem = { id: number; sortOrder: number };
+type Sent = Promise<{ ok: boolean }>;
+
+interface SectionRoutes {
+  create: (id: string) => Sent;
+  update: (id: string, rowId: string, body: FieldPatch) => Sent;
+  remove: (id: string, rowId: string) => Sent;
+  reorder: (id: string, items: SortItem[]) => Sent;
 }
 
-function rowPath(section: NoteSection): RowPath {
-  return `/api/trips/{id}/notes/${section}/{rowId}` as RowPath;
-}
+const ROUTES: Record<NoteSection, SectionRoutes> = {
+  lodgings: {
+    create: (id) => typedApi.post('/api/trips/{id}/notes/lodgings', { path: { id }, body: {} }),
+    update: (id, rowId, body) => typedApi.patch('/api/trips/{id}/notes/lodgings/{rowId}', { path: { id, rowId }, body }),
+    remove: (id, rowId) => typedApi.delete('/api/trips/{id}/notes/lodgings/{rowId}', { path: { id, rowId } }),
+    reorder: (id, items) => typedApi.patch('/api/trips/{id}/notes/lodgings/reorder', { path: { id }, body: { items } }),
+  },
+  flights: {
+    create: (id) => typedApi.post('/api/trips/{id}/notes/flights', { path: { id }, body: {} }),
+    update: (id, rowId, body) => typedApi.patch('/api/trips/{id}/notes/flights/{rowId}', { path: { id, rowId }, body }),
+    remove: (id, rowId) => typedApi.delete('/api/trips/{id}/notes/flights/{rowId}', { path: { id, rowId } }),
+    reorder: (id, items) => typedApi.patch('/api/trips/{id}/notes/flights/reorder', { path: { id }, body: { items } }),
+  },
+  emergency: {
+    create: (id) => typedApi.post('/api/trips/{id}/notes/emergency', { path: { id }, body: {} }),
+    update: (id, rowId, body) => typedApi.patch('/api/trips/{id}/notes/emergency/{rowId}', { path: { id, rowId }, body }),
+    remove: (id, rowId) => typedApi.delete('/api/trips/{id}/notes/emergency/{rowId}', { path: { id, rowId } }),
+    reorder: (id, items) => typedApi.patch('/api/trips/{id}/notes/emergency/reorder', { path: { id }, body: { items } }),
+  },
+  reservations: {
+    create: (id) => typedApi.post('/api/trips/{id}/notes/reservations', { path: { id }, body: {} }),
+    update: (id, rowId, body) => typedApi.patch('/api/trips/{id}/notes/reservations/{rowId}', { path: { id, rowId }, body }),
+    remove: (id, rowId) => typedApi.delete('/api/trips/{id}/notes/reservations/{rowId}', { path: { id, rowId } }),
+    reorder: (id, items) => typedApi.patch('/api/trips/{id}/notes/reservations/reorder', { path: { id }, body: { items } }),
+  },
+  pretrip: {
+    create: (id) => typedApi.post('/api/trips/{id}/notes/pretrip', { path: { id }, body: {} }),
+    update: (id, rowId, body) => typedApi.patch('/api/trips/{id}/notes/pretrip/{rowId}', { path: { id, rowId }, body }),
+    remove: (id, rowId) => typedApi.delete('/api/trips/{id}/notes/pretrip/{rowId}', { path: { id, rowId } }),
+    reorder: (id, items) => typedApi.patch('/api/trips/{id}/notes/pretrip/reorder', { path: { id }, body: { items } }),
+  },
+};
 
 function toSnake(field: string): string {
   return field.replace(/[A-Z]/g, (m) => '_' + m.toLowerCase());
 }
 
 export async function createNote<T>(tripId: string, section: NoteSection): Promise<T> {
-  return unwrap(await typedApi.post(collectionPath(section), { path: { id: tripId }, body: {} })) as T;
+  return unwrap(await ROUTES[section].create(tripId)) as T;
 }
 
 export async function updateNoteField<T>(
@@ -43,22 +74,16 @@ export async function updateNoteField<T>(
   value: string | number,
 ): Promise<T> {
   return unwrap(
-    await typedApi.patch(rowPath(section), {
-      path: { id: tripId, rowId: String(row.id) },
-      body: { [toSnake(field)]: value, expectedVersion: row.version },
-    }),
+    await ROUTES[section].update(tripId, String(row.id), { [toSnake(field)]: value, expectedVersion: row.version }),
   ) as T;
 }
 
 export async function deleteNote(tripId: string, section: NoteSection, rowId: number): Promise<void> {
-  unwrap(await typedApi.delete(rowPath(section), { path: { id: tripId, rowId: String(rowId) } }));
+  unwrap(await ROUTES[section].remove(tripId, String(rowId)));
 }
 
 export async function reorderNotes(tripId: string, section: NoteSection, orderedIds: readonly number[]): Promise<void> {
-  await typedApi.patch(`/api/trips/{id}/notes/${section}/reorder` as ReorderPath, {
-    path: { id: tripId },
-    body: { items: orderedIds.map((id, i) => ({ id, sortOrder: i })) },
-  });
+  await ROUTES[section].reorder(tripId, orderedIds.map((id, i) => ({ id, sortOrder: i })));
 }
 
 export async function setNoteMaintenance<T>(
