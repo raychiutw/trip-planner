@@ -36,6 +36,9 @@ jobs:
       - name: API contract (generated types in sync)
         run: npm run check:api-contract
 
+      - name: Split core copy (sha256 matches api)
+        run: npm run check:split-core
+
       - name: TypeScript check (frontend)
         run: npx tsc --noEmit
 
