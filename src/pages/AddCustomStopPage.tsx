@@ -444,7 +444,7 @@ export default function AddCustomStopPage() {
         lng: pickedCoord.lng,
         source: 'custom' as const,
       };
-      const r = await createEntry(tripId, dayNum, body);
+      const r = await createEntry(tripId, dayNum, body, { queueWhenOffline: true });
       if (!r.ok) throw new Error(`儲存失敗 (${r.status})`);
       showToast('已加入自訂景點', 'success');
       allowLeaveRef.current = true;

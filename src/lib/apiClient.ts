@@ -61,7 +61,7 @@ export function apiFetchRaw(path: string, opts?: RequestInit): Promise<Response>
   }
   return sendApi(path, { ...opts, headers }).then(
     (r) => { reportFetchResult(true); return r; },
-    (e) => { if (!isAbortError(e)) reportFetchResult(false); throw ApiError.fromNetworkError(e); },
+    (e) => { if (!isAbortError(e)) reportFetchResult(false); throw ApiError.fromNetworkError(e, opts?.method); },
   );
 }
 
@@ -127,7 +127,7 @@ export async function apiFetch<T>(path: string, opts?: RequestInit & { signal?: 
       return await sendApi(path, { ...opts, headers });
     } catch (networkError) {
       if (!isAbortError(networkError)) reportFetchResult(false);
-      throw ApiError.fromNetworkError(networkError);
+      throw ApiError.fromNetworkError(networkError, method);
     }
   };
 

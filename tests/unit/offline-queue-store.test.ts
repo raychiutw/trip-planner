@@ -38,6 +38,21 @@ describe.each(adapters)('離線佇列儲存（%s）', (_name, make) => {
     expect((await store.list('u2')).map((op) => op.path)).toEqual(['/x']);
   });
 
+  it('改寫已排入的操作，保留順序與 seq；別的帳號改不到', async () => {
+    const store = make();
+    const first = await store.append('u1', { type: 'a', method: 'POST', path: '/1', tempId: -5, args: { rowId: -5 } });
+    await store.append('u1', { type: 'b', method: 'PATCH', path: '/1/-5', body: { expectedVersion: 0 } });
+
+    await store.replace('u1', { ...first, path: '/1/9', args: { rowId: 9 } });
+    await store.replace('u2', { ...first, path: '/hijack' });
+
+    const ops = await store.list('u1');
+    expect(ops.map((op) => [op.seq, op.path, op.args, op.tempId])).toEqual([
+      [first.seq, '/1/9', { rowId: 9 }, -5],
+      [ops[1].seq, '/1/-5', undefined, undefined],
+    ]);
+  });
+
   it('記住目前的帳號', async () => {
     const store = make();
     expect(await store.getAccountId()).toBeNull();

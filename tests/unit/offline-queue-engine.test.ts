@@ -279,3 +279,92 @@ describe('離線寫入佇列引擎', () => {
     expect(queue.getSnapshot().pending).toBe(0);
   });
 });
+
+describe('離線新增的暫時 id', () => {
+  const ROW_OPS = [
+    { type: 'note.create', syncedRow: (_op: unknown, res: unknown) => res as { id: number; version?: number } },
+    { type: 'note.update', syncedRow: (_op: unknown, res: unknown) => res as { id: number; version?: number } },
+    { type: 'note.delete' },
+  ];
+
+  it('新增送成功後，後面對暫時 id 的操作改用伺服器 id 與新 version', async () => {
+    const { send, calls } = recordingSend((call) => (call.method === 'POST' ? { id: 41, version: 0 } : { id: 41, version: 1 }));
+    const queue = createOfflineQueue({ send, store: createMemoryQueueStore(), ops: ROW_OPS });
+    await queue.setAccount('u1');
+
+    await queue.enqueue({ type: 'note.create', method: 'POST', path: '/api/trips/t1/notes/lodgings', body: {}, tempId: -7, args: { rowId: -7 } });
+    await queue.enqueue({ type: 'note.update', method: 'PATCH', path: '/api/trips/t1/notes/lodgings/-7', body: { name: 'A', expectedVersion: 0 }, args: { rowId: -7 } });
+    await queue.enqueue({ type: 'note.update', method: 'PATCH', path: '/api/trips/t1/notes/lodgings/-7', body: { phone: '1', expectedVersion: 0 }, args: { rowId: -7 } });
+    await queue.enqueue({ type: 'note.delete', method: 'DELETE', path: '/api/trips/t1/notes/lodgings/-7', args: { rowId: -7 } });
+
+    const result = await queue.flush();
+
+    expect(result.synced).toBe(4);
+    expect(calls).toEqual([
+      { method: 'POST', path: '/api/trips/t1/notes/lodgings', body: {} },
+      { method: 'PATCH', path: '/api/trips/t1/notes/lodgings/41', body: { name: 'A', expectedVersion: 0 } },
+      { method: 'PATCH', path: '/api/trips/t1/notes/lodgings/41', body: { phone: '1', expectedVersion: 1 } },
+      { method: 'DELETE', path: '/api/trips/t1/notes/lodgings/41', body: undefined },
+    ]);
+  });
+
+  it('只換完整的路徑片段：-7 不會改到 -70', async () => {
+    const { send, calls } = recordingSend((call) => (call.method === 'POST' ? { id: 41 } : {}));
+    const queue = createOfflineQueue({ send, store: createMemoryQueueStore(), ops: ROW_OPS });
+    await queue.setAccount('u1');
+    await queue.enqueue({ type: 'note.create', method: 'POST', path: '/api/trips/t1/notes/flights', tempId: -7 });
+    await queue.enqueue({ type: 'note.delete', method: 'DELETE', path: '/api/trips/t1/notes/flights/-70' });
+
+    await queue.flush();
+
+    expect(calls[1]!.path).toBe('/api/trips/t1/notes/flights/-70');
+  });
+
+  it('改寫會存回佇列：新增送成功後中斷，下次重送的仍是伺服器 id', async () => {
+    let offline = false;
+    const { send, calls } = recordingSend((call) => {
+      if (call.method === 'POST') { offline = true; return { id: 41, version: 0 }; }
+      if (offline) throw new ApiError('NET_OFFLINE', 0);
+      return {};
+    });
+    const store = createMemoryQueueStore();
+    const queue = createOfflineQueue({ send, store, ops: ROW_OPS });
+    await queue.setAccount('u1');
+    await queue.enqueue({ type: 'note.create', method: 'POST', path: '/api/trips/t1/notes/flights', tempId: -7 });
+    await queue.enqueue({ type: 'note.delete', method: 'DELETE', path: '/api/trips/t1/notes/flights/-7', args: { rowId: -7 } });
+    await queue.flush();
+
+    const restarted = createOfflineQueue({ send, store, ops: ROW_OPS });
+    await restarted.setAccount('u1');
+    expect((await restarted.listPending()).map((op) => [op.path, op.args])).toEqual([['/api/trips/t1/notes/flights/41', { rowId: 41 }]]);
+    offline = false;
+    await restarted.flush();
+    expect(calls.at(-1)!.path).toBe('/api/trips/t1/notes/flights/41');
+  });
+
+  it('暫時 id 已換成伺服器 id 之後才排入的操作，直接用伺服器 id', async () => {
+    const { send, calls } = recordingSend((call) => (call.method === 'POST' ? { id: 41 } : {}));
+    const queue = createOfflineQueue({ send, store: createMemoryQueueStore(), ops: ROW_OPS });
+    await queue.setAccount('u1');
+    await queue.enqueue({ type: 'note.create', method: 'POST', path: '/api/trips/t1/notes/flights', tempId: -7 });
+    await queue.flush();
+
+    expect(queue.resolveTempIds('/api/trips/t1/notes/flights/-7')).toBe('/api/trips/t1/notes/flights/41');
+    await queue.enqueue({ type: 'note.delete', method: 'DELETE', path: '/api/trips/t1/notes/flights/-7', args: { rowId: -7 } });
+    expect((await queue.listPending())[0]!.args).toEqual({ rowId: 41 });
+    await queue.flush();
+    expect(calls.at(-1)!.path).toBe('/api/trips/t1/notes/flights/41');
+  });
+
+  it('每筆送成功都通知 onSynced，帶伺服器回應', async () => {
+    const synced: Array<[string, unknown]> = [];
+    const { send } = recordingSend(() => ({ id: 41 }));
+    const queue = createOfflineQueue({ send, store: createMemoryQueueStore(), ops: ROW_OPS, onSynced: (op, res) => synced.push([op.type, res]) });
+    await queue.setAccount('u1');
+    await queue.enqueue({ type: 'note.create', method: 'POST', path: '/api/trips/t1/notes/flights', tempId: -7 });
+
+    await queue.flush();
+
+    expect(synced).toEqual([['note.create', { id: 41 }]]);
+  });
+});

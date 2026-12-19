@@ -1,7 +1,7 @@
 /**
  * 前端 ApiError 測試 — 解析新舊格式 + 網路錯誤 + severity mapping
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { ApiError } from '../../src/lib/errors';
 
 describe('ApiError.fromResponse', () => {
@@ -59,6 +59,17 @@ describe('ApiError.fromNetworkError', () => {
     const err = ApiError.fromNetworkError(new DOMException('aborted', 'AbortError'));
     expect(err.code).toBe('NET_ABORTED');
     expect(err.severity).toBe('minor');
+  });
+
+  it('離線時的寫入 → NET_OFFLINE_WRITE「需要連線」；讀取仍是 NET_OFFLINE', () => {
+    const spy = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const write = ApiError.fromNetworkError(new TypeError('Failed to fetch'), 'PATCH');
+    expect(write.code).toBe('NET_OFFLINE_WRITE');
+    expect(write.status).toBe(0);
+    expect(write.message).toContain('需要連線');
+    expect(ApiError.fromNetworkError(new TypeError('Failed to fetch'), 'GET').code).toBe('NET_OFFLINE');
+    expect(ApiError.fromNetworkError(new TypeError('Failed to fetch')).code).toBe('NET_OFFLINE');
+    spy.mockRestore();
   });
 
   it('TypeError → NET_TIMEOUT (default)', () => {

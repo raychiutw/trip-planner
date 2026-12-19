@@ -1,11 +1,20 @@
 import { typedApi, unwrap } from '../api/typed';
 import { browserLock, createOfflineQueue, type OfflineOpSpec, type OfflineQueue, type OfflineRejection, type OfflineSend } from './queueEngine';
-import { createIdbQueueStore } from './queueStore';
+import { createIdbQueueStore, type QueuedOp } from './queueStore';
+import { createIdbReadCacheStore, createReadCache, type ReadCache } from './readCache';
+import { TRIP_OFFLINE_OPS } from './tripOfflineOps';
 import { createConflictInbox, type ConflictInbox } from './conflictInbox';
 import { createIdbConflictStore } from './conflictStore';
 import { EXPENSE_OFFLINE_OPS } from '../expense/ops';
 
-export const APP_OFFLINE_OPS: readonly OfflineOpSpec[] = [...EXPENSE_OFFLINE_OPS];
+export const APP_OFFLINE_OPS: readonly OfflineOpSpec[] = [...TRIP_OFFLINE_OPS, ...EXPENSE_OFFLINE_OPS];
+
+const syncedListeners = new Set<(op: QueuedOp, response: unknown) => void>();
+
+export function onOfflineSynced(listener: (op: QueuedOp, response: unknown) => void): () => void {
+  syncedListeners.add(listener);
+  return () => { syncedListeners.delete(listener); };
+}
 
 const rejectionListeners = new Set<(rejection: OfflineRejection) => void>();
 
@@ -31,10 +40,24 @@ export function getOfflineQueue(): OfflineQueue {
     ops: APP_OFFLINE_OPS,
     lock: browserLock(),
     onRejected: (rejection) => { for (const listener of rejectionListeners) listener(rejection); },
+    onSynced: (op, response) => { for (const listener of syncedListeners) listener(op, response); },
     conflicts: conflictStore,
     onConflict: () => { void getConflictInbox().refresh().catch(() => undefined); },
   });
   return singleton;
+}
+
+export async function rememberedAccountId(): Promise<string | null> {
+  const queue = getOfflineQueue();
+  await queue.restore();
+  return queue.getSnapshot().accountId;
+}
+
+let readCache: ReadCache | null = null;
+
+export function getReadCache(): ReadCache {
+  readCache ??= createReadCache({ store: createIdbReadCacheStore(), queue: getOfflineQueue(), ops: APP_OFFLINE_OPS });
+  return readCache;
 }
 
 export function getConflictInbox(): ConflictInbox {

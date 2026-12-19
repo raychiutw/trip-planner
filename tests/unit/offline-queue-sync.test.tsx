@@ -67,4 +67,25 @@ describe('離線佇列接上 app', () => {
     await waitFor(() => expect(queue.getSnapshot().pending).toBe(0));
     expect(calls).toHaveLength(2);
   });
+
+  it('短暫斷線（還沒顯示離線）後收到 online 事件也會重送', async () => {
+    setNavigatorOnline(true);
+    let reachable = false;
+    const calls: string[] = [];
+    const queue = await seededQueue(async (_m, path) => {
+      calls.push(path);
+      if (!reachable) throw new ApiError('NET_TIMEOUT', 0);
+      return {};
+    }, 1);
+
+    render(<OfflineQueueStatus queue={queue} userId="u1" />);
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(queue.getSnapshot().pending).toBe(1);
+
+    reachable = true;
+    act(() => { window.dispatchEvent(new Event('online')); });
+
+    await waitFor(() => expect(queue.getSnapshot().pending).toBe(0));
+    expect(calls).toHaveLength(2);
+  });
 });
