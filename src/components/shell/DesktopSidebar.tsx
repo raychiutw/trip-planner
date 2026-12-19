@@ -18,7 +18,7 @@ import type { MyTrip, MyTripsState } from '../../hooks/useMyTrips';
 import Icon from '../shared/Icon';
 import SidebarToggle from './SidebarToggle';
 import TripCardMenu, { type TripCardMenuProps } from '../trip/TripCardMenu';
-import { PRIMARY_NAV_ITEMS, isItemActive, scrollBranchToTop, tripDestination, type NavItem } from './navItems';
+import { PRIMARY_NAV_ITEMS, isItemActive, scrollBranchToTop, tabDestination, tripDestination, type NavItem } from './navItems';
 import { useActiveTrip } from '../../contexts/ActiveTripContext';
 
 const SCOPED_STYLES = `
@@ -289,7 +289,7 @@ export default function DesktopSidebar({ user, trips, tripsStatus, activeTripId,
   const [query, setQuery] = useState('');
   const [pastOpen, setPastOpen] = useState(false);
   const { openSheet } = useAccountSheet();
-  const { setActiveTrip } = useActiveTrip();
+  const { activeTripId: contextTripId, setActiveTrip } = useActiveTrip();
 
   const navLink = (item: NavItem) => {
     const active = isItemActive(pathname, item);
@@ -307,10 +307,10 @@ export default function DesktopSidebar({ user, trips, tripsStatus, activeTripId,
             scrollBranchToTop();
           } else if (!active) {
             // per-branch stack：切到別的 tab → 回它記住的完整位置，非 bare href。
-            const remembered = getRememberedBranchLocation(item.key);
-            if (remembered && remembered !== item.href) {
+            const destination = tabDestination(item, getRememberedBranchLocation(item.key), contextTripId);
+            if (destination !== item.href) {
               e.preventDefault();
-              navigate(remembered);
+              navigate(destination);
             }
           }
         }}

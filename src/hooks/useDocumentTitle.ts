@@ -8,13 +8,12 @@ import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useCurrentUser } from './useCurrentUser';
 import { useTripSelection } from './useMyTrips';
+import { activeNavItem, tripIdOfLocation } from '../components/shell/navItems';
 
 const APP = 'Tripline';
 
 /** 依序比對，第一個命中者為頁名；`trip` 表示標題要帶行程名。 */
-const PAGES: ReadonlyArray<[RegExp, string, boolean]> = [
-  [/^\/map\/?$/, '地圖', true],
-  [/^\/trip\/[^/]+\/(?:stop\/[^/]+\/)?map\/?$/, '地圖', true],
+const PAGES_BEFORE_TABS: ReadonlyArray<[RegExp, string, boolean]> = [
   [/^\/trip\/[^/]+\/stop\/[^/]+\/copy/, '複製景點', true],
   [/^\/trip\/[^/]+\/stop\/[^/]+\/move/, '移動景點', true],
   [/^\/trip\/[^/]+\/stop\/[^/]+\/change-poi/, '更換景點', true],
@@ -27,12 +26,12 @@ const PAGES: ReadonlyArray<[RegExp, string, boolean]> = [
   [/^\/trip\/[^/]+\/health/, '行程健檢', true],
   [/^\/trip\/[^/]+\/notes/, '筆記', true],
   [/^\/trip\/[^/]+\/print/, '列印', true],
-  [/^\/trip\/[^/]+/, '行程', true],
   [/^\/trips\/new/, '新增行程', false],
-  [/^\/trips/, '行程', false],
-  [/^\/(?:favorites|add-to-trip)/, '收藏', false],
   [/^\/explore/, '探索', false],
-  [/^\/bot/, 'Bot', false],
+];
+
+const PAGES_AFTER_TABS: ReadonlyArray<[RegExp, string, boolean]> = [
+  [/^\/add-to-trip/, '收藏', false],
   [/^\/(?:account|settings)/, '帳號', false],
   [/^\/(?:login|auth\/password)/, '登入', false],
   [/^\/signup|^\/auth\/verify-email/, '註冊', false],
@@ -43,10 +42,20 @@ const PAGES: ReadonlyArray<[RegExp, string, boolean]> = [
   [/^\/s\//, '分享行程', false],
 ];
 
+function resolveTab(pathname: string): [string, boolean] | null {
+  const tab = activeNavItem(pathname);
+  if (!tab) return null;
+  const showsTrip = !!tab.tripHref && !(tab.rootListsTrips && tripIdOfLocation(pathname) === null);
+  return [tab.label, showsTrip];
+}
+
 /** 路徑 → [頁名, 是否帶行程名]；沒有對應回 null（標題退回 Tripline）。 */
 export function resolvePage(pathname: string): [string, boolean] | null {
-  const hit = PAGES.find(([re]) => re.test(pathname));
-  return hit ? [hit[1], hit[2]] : null;
+  const match = (pages: ReadonlyArray<[RegExp, string, boolean]>): [string, boolean] | null => {
+    const hit = pages.find(([re]) => re.test(pathname));
+    return hit ? [hit[1], hit[2]] : null;
+  };
+  return match(PAGES_BEFORE_TABS) ?? resolveTab(pathname) ?? match(PAGES_AFTER_TABS);
 }
 
 export function useDocumentTitle() {
