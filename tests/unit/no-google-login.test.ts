@@ -58,12 +58,12 @@ describe('Google 登入已整個移除', () => {
 
 });
 
-describe('契約快照同步到 api 整合分支（108 路徑，含尚未上 production 的 intent、存取權杖與地圖額度端點）', () => {
+describe('契約快照同步到 api 整合分支（110 路徑，含尚未上 production 的 intent、存取權杖與地圖額度端點，以及 #1846 局部同步的幣別清單與帳本讀取）', () => {
   const spec = JSON.parse(readFileSync(join(ROOT, 'contracts/openapi.json'), 'utf8')) as { paths: Record<string, unknown> };
   const paths = Object.keys(spec.paths);
 
-  it('路徑數 108', () => {
-    expect(paths).toHaveLength(108);
+  it('路徑數 110', () => {
+    expect(paths).toHaveLength(110);
   });
 
   it('不含已退場的內建 AI 路徑（trip-planner-api#128）', () => {

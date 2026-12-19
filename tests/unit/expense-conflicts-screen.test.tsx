@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import ConflictsScreen from '../../src/components/expense/ConflictsScreen';
+import { ApiError } from '../../src/lib/errors';
+import { createConflictInbox } from '../../src/lib/offline/conflictInbox';
+import { createMemoryConflictStore } from '../../src/lib/offline/conflictStore';
+import { EXPENSE_OFFLINE_OPS } from '../../src/lib/expense/ops';
+import { createOfflineQueue, type OfflineSend } from '../../src/lib/offline/queueEngine';
+import { createMemoryQueueStore } from '../../src/lib/offline/queueStore';
+import type { ErrorCodeType } from '../../src/types/api';
+
+const CTX = {
+  currencies: [{ code: 'JPY', decimals: 0, countries: ['JP'] }, { code: 'KRW', decimals: 0, countries: ['KR'] }],
+  memberName: (id: string) => ({ a: '大雄', b: '小美' } as Record<string, string>)[id] ?? null,
+  userName: (id: string) => (id === 'u-b' ? '小美' : null),
+};
+const BASE = { id: 'e1', title: '居酒屋', amount: 12000, currency: 'JPY', payerId: 'a', splitMethod: 'equal', splits: [{ memberId: 'a' }, { memberId: 'b' }], version: 3 };
+const THEIRS = { ...BASE, amount: 13200, updatedBy: 'u-b', version: 4 };
+
+function err(status: number, code: string, extra: Record<string, unknown> = {}) {
+  return new ApiError(code as ErrorCodeType, status, undefined, { error: { code, ...extra } });
+}
+
+async function setup() {
+  const calls: { method: string; path: string; body?: unknown }[] = [];
+  const failures = [err(409, 'STALE_ENTRY', { current: THEIRS }), err(400, 'EXPENSE_INVALID', { reason: 'CURRENCY_NOT_ALLOWED' })];
+  const send: OfflineSend = async (method, path, body) => {
+    calls.push({ method, path, body });
+    const failure = failures.shift();
+    if (failure) throw failure;
+    return {};
+  };
+  const store = createMemoryConflictStore();
+  const queue = createOfflineQueue({ send, store: createMemoryQueueStore(), ops: EXPENSE_OFFLINE_OPS, conflicts: store });
+  const inbox = createConflictInbox({ store, queue });
+  await queue.setAccount('u1');
+  await queue.enqueue({ type: 'expense.patch', method: 'PATCH', path: '/api/trips/t1/expenses/e1', body: { amount: 12500, expectedVersion: 3 }, base: BASE });
+  await queue.enqueue({ type: 'expense.put', method: 'PUT', path: '/api/trips/t1/expenses/e2', body: { title: '藥妝店', currency: 'KRW', amount: 38000, payerId: 'a', splitMethod: 'equal', splits: [{ memberId: 'a' }] } });
+  await queue.flush();
+  await inbox.refresh();
+  calls.length = 0;
+
+  render(
+    <MemoryRouter initialEntries={['/trip/t1/expense/conflicts']}>
+      <Routes>
+        <Route path="/trip/:tripId/expense/conflicts" element={<ConflictsScreen inbox={inbox} tripId="t1" ctx={CTX} />} />
+        <Route path="/trip/:tripId/expense" element={<div data-testid="back-to-expense" />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  return { calls, inbox };
+}
+
+describe('衝突待處理畫面', () => {
+  it('逐筆卡片：雙方的值依幣別格式化，被拒絕的有說明與修正連結', async () => {
+    await setup();
+    const cards = screen.getAllByRole('article');
+    expect(cards).toHaveLength(2);
+
+    const stale = within(cards[0]);
+    expect(stale.getByText('雙方都改到 · 支出')).toBeTruthy();
+    expect(stale.getByRole('radio', { name: /你的.*12,500/ })).toBeTruthy();
+    expect(stale.getByRole('radio', { name: /小美的.*13,200/ })).toBeTruthy();
+    expect(stale.getByRole('radio', { name: /放棄/ })).toBeTruthy();
+
+    const rejected = within(cards[1]);
+    expect(rejected.getByText('被拒絕、請修正 · 支出')).toBeTruthy();
+    expect(rejected.getByText(/幣別「KRW」已不在/)).toBeTruthy();
+    expect(rejected.getByRole('link', { name: '修正…' }).getAttribute('href')).toMatch(/^\/trip\/t1\/expense\?op=edit&sel=e2&conflict=\d+$/);
+  });
+
+  it('選好後按右上「完成」才套用：保留我的重送，捨棄的移除，全部處理完回到分帳', async () => {
+    const { calls, inbox } = await setup();
+    const [stale, rejected] = screen.getAllByRole('article');
+
+    fireEvent.click(within(stale).getByRole('radio', { name: /^你的/ }));
+    fireEvent.click(within(rejected).getByRole('button', { name: '捨棄' }));
+    expect(calls).toEqual([]);
+
+    fireEvent.click(screen.getByRole('button', { name: '完成' }));
+
+    await waitFor(() => expect(screen.getByTestId('back-to-expense')).toBeTruthy());
+    expect(calls).toEqual([{ method: 'PATCH', path: '/api/trips/t1/expenses/e1', body: { amount: 12500, expectedVersion: 4 } }]);
+    expect(inbox.getSnapshot().items).toEqual([]);
+  });
+
+  it('沒選的那筆留著，畫面不離開', async () => {
+    const { inbox } = await setup();
+    const [stale] = screen.getAllByRole('article');
+
+    fireEvent.click(within(stale).getByRole('radio', { name: /小美的/ }));
+    fireEvent.click(screen.getByRole('button', { name: '完成' }));
+
+    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(1));
+    expect(inbox.getSnapshot().items).toHaveLength(1);
+    expect(screen.queryByTestId('back-to-expense')).toBeNull();
+  });
+});
+
+describe('分帳頁的衝突入口', () => {
+  it('這趟行程有待處理的衝突時顯示筆數，連到衝突待處理頁；別趟的不算', async () => {
+    const { ConflictsEntry } = await import('../../src/components/expense/ConflictsEntry');
+    const store = createMemoryConflictStore();
+    const queue = createOfflineQueue({ send: async () => ({}), store: createMemoryQueueStore(), ops: EXPENSE_OFFLINE_OPS, conflicts: store });
+    await queue.setAccount('u1');
+    const inbox = createConflictInbox({ store, queue });
+    const c = { kind: 'rejected' as const, type: 'expense.put', method: 'PUT' as const, fields: [], errorCode: 'EXPENSE_INVALID' };
+    await store.add('u1', { ...c, path: '/api/trips/t1/expenses/a' });
+    await store.add('u1', { ...c, path: '/api/trips/t1/expenses/b' });
+    await store.add('u1', { ...c, path: '/api/trips/t2/expenses/c' });
+    await inbox.refresh();
+
+    render(<MemoryRouter><ConflictsEntry inbox={inbox} tripId="t1" /></MemoryRouter>);
+
+    expect(screen.getByRole('link', { name: /2 筆離線時的變更需要處理/ }).getAttribute('href')).toBe('/trip/t1/expense/conflicts');
+  });
+});

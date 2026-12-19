@@ -12,6 +12,8 @@ import AccountCircle from '../components/shell/AccountCircle';
 import TripTitleSwitcher from '../components/shell/TripTitleSwitcher';
 import { tripDestination } from '../components/shell/navItems';
 import Icon from '../components/shared/Icon';
+import { ConflictsEntry } from '../components/expense/ConflictsEntry';
+import { getConflictInbox } from '../lib/offline';
 
 const STYLES = `
 .tp-expense-shell { min-height: 100%; background: var(--color-secondary); }
@@ -103,7 +105,10 @@ export default function ExpensePage() {
             ) : '分帳'}
             account={<AccountCircle />}
           />
-          <main className="tp-expense-body">{body}</main>
+          <main className="tp-expense-body">
+            {tripId && <ConflictsEntry inbox={getConflictInbox()} tripId={tripId} />}
+            {body}
+          </main>
         </div>
       }
     />

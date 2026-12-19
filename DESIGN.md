@@ -495,11 +495,23 @@ POI 類型 → tone，由 `deriveTypeMeta` 決定，驅動卡片同色系淡底 
 |--------------|-------------------|
 | `/trips`、行程列表、行程明細、新增行程 | 行程 |
 | `/map`、行程地圖、全域地圖 | 地圖 |
-| `/expense`、行程分帳 `/trip/:id/expense` | 分帳（行程 tab 不亮；分帳頁不掛在 `TripLayout` 下，不載入整趟行程的天數；沒有任何行程時 `/expense` 顯示建立行程的引導） |
+| `/expense`、行程分帳 `/trip/:id/expense`、衝突待處理 `/trip/:id/expense/conflicts` | 分帳（行程 tab 不亮；分帳頁不掛在 `TripLayout` 下，不載入整趟行程的天數；沒有任何行程時 `/expense` 顯示建立行程的引導） |
 | `/favorites`、`/favorites/:id/add-to-trip` | 收藏 |
 | `/explore`、探索結果、POI 詳細 | 收藏（active 同步「收藏」，via `additionalActivePatterns: [/^\/explore/]`）|
 | `/bot`、我的 Bot 詳情 `/bot/:kind/:id`（`/chat`、`/manage`、`/account/access-tokens/*`、`/account/connected-apps`、`/settings/connected-apps` 轉到 `/bot`） | Bot |
 | `/account`、developer apps | **（無）** —— 帳號不在 tab slot，這組路由不會有任何 tab 亮起 |
+
+### 分帳的衝突待處理（#1846，依 #1828 原型）
+
+- **入口**：分帳頁頂端一列「N 筆離線時的變更需要處理」（只算這趟行程），點了開 `/trip/:id/expense/conflicts`。
+- **全頁**：手機、桌機都是全頁（桌機不開右欄、不用 sheet）；標題「同步衝突」，左上返回「分帳」，**右上「完成」**。
+- **A 逐筆卡片**：每筆一張卡，上方小字是類型（「雙方都改到 · 支出」「刪除與修改衝突 · 支出」「被拒絕、請修正 · 支出」，被拒絕用 destructive 色），下方是名稱。
+  - 雙方都改到：radio 三選一「你的／〈對方名字〉的／放棄這次修改」。金額、幣別、分攤方式、分攤值是一組，一起選；只有你改到的欄位在卡片下方註明「會自動合併」。選「對方的」時，那些自動合併的欄位仍會送出；選「放棄」則都不送。
+  - 刪除與修改衝突：radio 二選一「你的（刪除這筆）／對方的（改過的值）」。
+  - 被拒絕、請修正：顯示「你離線時記的」摘要與原因，按鈕「捨棄」「修正…」（修正開編輯畫面，帶 `conflict` 參數）。
+  - 金額依幣別的最小單位格式化（幣別小數位數以 `/api/currencies` 為準，不照 ISO 4217）。
+- **完成**：只套用有選的那幾筆；沒選的留著。全部處理完回到分帳頁；什麼都沒選直接回去。
+- 原型的預設勾選（「你的」）不沿用：不替使用者預選，避免按「完成」就覆蓋別人的修改。
 
 ### Day Nav (Trip Detail + Map page 共用視覺)
 

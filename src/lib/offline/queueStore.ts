@@ -5,6 +5,7 @@ export interface NewQueuedOp {
   method: OfflineMethod;
   path: string;
   body?: unknown;
+  base?: Record<string, unknown>;
 }
 
 export interface QueuedOp extends NewQueuedOp {
