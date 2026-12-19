@@ -3,10 +3,11 @@
  * 丟棄式程式碼，只在 prototype/1828-expense-ui 分支。
  *
  * 首頁採 owner 選的 C「我的收支」。桌機主區兩欄：左邊帳本（macOS 表格），右邊我的收支與轉帳。
- * 操作（新增支出、還款、成員、支出明細）開在右欄（rev2 既有模式），按鈕在底部右側。
+ * 桌機依 macOS 慣例（owner 2026-12-20 拍板）：新增支出、新增還款、編輯支出用 sheet（模態，按鈕在右下）；
+ * 支出明細、分帳成員開在右欄（inspector）。
  *
  * 網址參數：
- *   ?op=expense|repay|members|detail|conflict   操作頁（≥1024 開在右欄，<1024 取代主區）
+ *   ?op=expense|repay|edit|members|detail|conflict   操作頁（≥1024 開在右欄，<1024 取代主區）
  *   &sel=e3   桌機選取的支出列（op=detail 時看它的明細）
  *   &ctx=e3   在那一列打開右鍵選單（截圖用）
  * 快捷鍵：⌘N 新增支出、Esc 關閉右欄。不打 API、全是假資料。
@@ -119,6 +120,12 @@ const STYLES = `
 .xp-vs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .xp-choice { display: flex; gap: 8px; align-items: flex-start; padding: 10px; border-radius: 10px; background: var(--color-background); }
 .xp-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; flex-wrap: wrap; }
+.xp-mac-backdrop { position: fixed; inset: 0; z-index: 400; background: rgba(0,0,0,.18); display: flex; justify-content: center; align-items: flex-start; padding-top: 72px; }
+.xp-mac-sheet { width: 520px; max-height: calc(100vh - 104px); display: flex; flex-direction: column; background: var(--color-background); border-radius: 16px;
+  box-shadow: 0 24px 64px rgba(0,0,0,.28), 0 0 0 .5px rgba(0,0,0,.2); overflow: hidden; }
+.xp-mac-title { margin: 0; padding: 18px 20px 4px; font-size: var(--font-size-headline); font-weight: 700; }
+.xp-mac-body { flex: 1; overflow: auto; }
+.xp-mac-sheet .xp-footer { border-top: 0; }
 .xp-destructive { color: var(--color-destructive); background: none; border: 0; font: inherit; padding: 0; cursor: pointer; }
 `;
 
@@ -348,12 +355,13 @@ function ConflictPage() {
   );
 }
 
-const OP_TITLES: Record<string, string> = { expense: '新增支出', repay: '新增還款', members: '分帳成員', detail: '支出明細', conflict: '同步衝突' };
+const MODAL_OPS = ['expense', 'repay', 'edit'];
+const OP_TITLES: Record<string, string> = { edit: '編輯支出', expense: '新增支出', repay: '新增還款', members: '分帳成員', detail: '支出明細', conflict: '同步衝突' };
 const OP_BODY: Record<string, (p: { sel: string }) => ReactElement> = {
-  expense: () => <ExpenseForm />, repay: () => <RepayForm />, members: () => <MembersOp />, detail: ({ sel }) => <DetailView id={sel} />, conflict: () => <ConflictPage />,
+  expense: () => <ExpenseForm />, edit: () => <ExpenseForm />, repay: () => <RepayForm />, members: () => <MembersOp />, detail: ({ sel }) => <DetailView id={sel} />, conflict: () => <ConflictPage />,
 };
 // 表單的確認鈕。明細的「編輯」、成員的「新增」放在標題列。
-const OP_SUBMIT: Record<string, string> = { expense: '加入', repay: '加入', conflict: '完成' };
+const OP_SUBMIT: Record<string, string> = { edit: '完成', expense: '加入', repay: '加入', conflict: '完成' };
 
 function useDesktop() {
   return typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches;
@@ -397,8 +405,10 @@ export default function ExpensePrototypePage() {
       <MyTransfers onRepay={() => set({ op: 'repay' })} />
     </div>
   );
+  // macOS 慣例：新增／編輯一筆用 sheet（模態，附在視窗上）；看明細、管成員用右欄（inspector）。
+  const modalOp = desktop && MODAL_OPS.includes(op);
   // 右欄打開時主區變窄：帳本表格獨佔一欄，我的收支移到下方。
-  const paneOpen = desktop && !!op && op !== 'conflict';
+  const paneOpen = desktop && !!op && op !== 'conflict' && !modalOp;
   const body = desktop ? (
     <div className="xp-inner" data-desk={String(!paneOpen)}>
       <div>
@@ -412,10 +422,10 @@ export default function ExpensePrototypePage() {
   );
 
   const Body = op ? OP_BODY[op] : undefined;
-  const opInPane = desktop && !!Body && op !== 'conflict';
-  const opReplacesMain = !!Body && !opInPane;
+  const opInPane = desktop && !!Body && op !== 'conflict' && !modalOp;
+  const opReplacesMain = !!Body && !opInPane && !modalOp;
   const submit = OP_SUBMIT[op];
-  const headerAction = op === 'detail' ? <button className="tp-btn">編輯</button> : op === 'members' ? <button className="tp-btn">新增</button> : undefined;
+  const headerAction = op === 'detail' ? <button className="tp-btn" onClick={() => set({ op: 'edit' })}>編輯</button> : op === 'members' ? <button className="tp-btn">新增</button> : undefined;
 
   const main = opReplacesMain && Body ? (
     <div className="xp-shell" data-testid="expense-proto">
@@ -448,6 +458,18 @@ export default function ExpensePrototypePage() {
     <>
       <style>{STYLES}</style>
       <AppShell sidebar={<DesktopSidebarConnected />} main={main} sheet={sheet} bottomNav={<GlobalBottomNav authed />} />
+      {modalOp && Body && (
+        <div className="xp-mac-backdrop" onClick={(e) => { if (e.target === e.currentTarget) set({ op: '' }); }}>
+          <div className="xp-mac-sheet" role="dialog" aria-modal="true" aria-labelledby="xp-mac-title">
+            <h2 id="xp-mac-title" className="xp-mac-title">{OP_TITLES[op]}</h2>
+            <div className="xp-mac-body"><Body sel={sel} /></div>
+            <div className="xp-footer">
+              <button className="tp-btn" onClick={() => set({ op: '' })}>取消</button>
+              <button className="tp-btn tp-btn-primary" autoFocus>{submit}</button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

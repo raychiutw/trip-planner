@@ -18,6 +18,7 @@ const cases = [
   ['w1280-op-expense', 1280, 820, '/expense?op=expense'],
   ['w1280-op-repay', 1280, 820, '/expense?op=repay'],
   ['w1280-op-members', 1280, 820, '/expense?op=members'],
+  ['w1280-op-edit', 1280, 820, '/expense?op=edit&sel=e3'],
   ['w1280-conflict', 1280, 820, '/expense?op=conflict'],
 ];
 
