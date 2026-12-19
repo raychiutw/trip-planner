@@ -40,7 +40,7 @@ import AccountSheet from '../components/shell/AccountSheet';
 import { AccountSheetProvider, useAccountSheet } from '../contexts/AccountSheetContext';
 import { RefreshProvider } from '../contexts/RefreshContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
-import { PRIMARY_NAV_ITEMS, isItemActive } from '../components/shell/navItems';
+import { activeNavItem } from '../components/shell/navItems';
 import { rememberBranchLocation } from '../lib/branchMemory';
 import { Suspense, StrictMode, useEffect, useRef, type ReactNode } from 'react';
 import { useDarkMode } from '../hooks/useDarkMode';
@@ -236,7 +236,7 @@ function AccountModalRoutes({ children }: { children: (loc: ReturnType<typeof us
 function BranchLocationTracker() {
   const location = useLocation();
   useEffect(() => {
-    const active = PRIMARY_NAV_ITEMS.find((item) => isItemActive(location.pathname, item));
+    const active = activeNavItem(location.pathname);
     if (active) {
       rememberBranchLocation(active.key, location.pathname + location.search + location.hash);
     }
