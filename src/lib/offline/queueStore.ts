@@ -5,6 +5,8 @@ export interface NewQueuedOp {
   method: OfflineMethod;
   path: string;
   body?: unknown;
+  args?: Record<string, unknown>;
+  tempId?: number;
 }
 
 export interface QueuedOp extends NewQueuedOp {
@@ -16,6 +18,7 @@ export interface QueuedOp extends NewQueuedOp {
 export interface OfflineQueueStore {
   list(accountId: string): Promise<QueuedOp[]>;
   append(accountId: string, op: NewQueuedOp): Promise<QueuedOp>;
+  replace(accountId: string, op: QueuedOp): Promise<void>;
   remove(accountId: string, seq: number): Promise<void>;
   clear(accountId: string): Promise<void>;
   getAccountId(): Promise<string | null>;
@@ -33,6 +36,7 @@ export function createMemoryQueueStore(): OfflineQueueStore {
       ops.push(queued);
       return { ...queued };
     },
+    async replace(id, op) { ops = ops.map((cur) => (cur.accountId === id && cur.seq === op.seq ? { ...op, accountId: id } : cur)); },
     async remove(id, seq) { ops = ops.filter((op) => !(op.accountId === id && op.seq === seq)); },
     async clear(id) { ops = ops.filter((op) => op.accountId !== id); },
     async getAccountId() { return accountId; },
@@ -85,6 +89,13 @@ export function createIdbQueueStore(opts: { indexedDB?: IDBFactory } = {}): Offl
       const row = { ...op, accountId, createdAt: new Date().toISOString() };
       const seq = await run([OPS], 'readwrite', (tx) => tx.objectStore(OPS).add(row));
       return { ...row, seq: seq as number };
+    },
+    async replace(accountId, op) {
+      await run([OPS], 'readwrite', (tx) => {
+        const store = tx.objectStore(OPS);
+        const req = store.get(op.seq);
+        req.onsuccess = () => { if ((req.result as QueuedOp | undefined)?.accountId === accountId) store.put({ ...op, accountId }); };
+      });
     },
     async remove(accountId, seq) {
       await run([OPS], 'readwrite', (tx) => {

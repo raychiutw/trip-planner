@@ -15,6 +15,7 @@ export const ErrorCode = {
   NET_TIMEOUT: 'NET_TIMEOUT',
   NET_OFFLINE: 'NET_OFFLINE',
   NET_ABORTED: 'NET_ABORTED',
+  NET_OFFLINE_WRITE: 'NET_OFFLINE_WRITE',
   // 認證
   AUTH_REQUIRED: 'AUTH_REQUIRED',
   AUTH_EXPIRED: 'AUTH_EXPIRED',
@@ -97,6 +98,7 @@ export const ERROR_MESSAGES: Record<ErrorCodeType, string> = {
   NET_TIMEOUT: '連線逾時，請檢查網路',
   NET_OFFLINE: '目前離線，顯示快取資料',
   NET_ABORTED: '請求已取消',
+  NET_OFFLINE_WRITE: '需要連線才能儲存這項變更，請連上網路後再試',
   AUTH_REQUIRED: '請先登入',
   AUTH_EXPIRED: '登入已過期，請重新登入',
   AUTH_INVALID: '認證失敗，請重新登入',

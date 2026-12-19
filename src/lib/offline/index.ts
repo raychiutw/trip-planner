@@ -1,8 +1,17 @@
 import { typedApi, unwrap } from '../api/typed';
 import { browserLock, createOfflineQueue, type OfflineOpSpec, type OfflineQueue, type OfflineRejection, type OfflineSend } from './queueEngine';
-import { createIdbQueueStore } from './queueStore';
+import { createIdbQueueStore, type QueuedOp } from './queueStore';
+import { createIdbReadCacheStore, createReadCache, type ReadCache } from './readCache';
+import { TRIP_OFFLINE_OPS } from './tripOfflineOps';
 
-export const APP_OFFLINE_OPS: readonly OfflineOpSpec[] = [];
+export const APP_OFFLINE_OPS: readonly OfflineOpSpec[] = [...TRIP_OFFLINE_OPS];
+
+const syncedListeners = new Set<(op: QueuedOp, response: unknown) => void>();
+
+export function onOfflineSynced(listener: (op: QueuedOp, response: unknown) => void): () => void {
+  syncedListeners.add(listener);
+  return () => { syncedListeners.delete(listener); };
+}
 
 const rejectionListeners = new Set<(rejection: OfflineRejection) => void>();
 
@@ -26,6 +35,14 @@ export function getOfflineQueue(): OfflineQueue {
     ops: APP_OFFLINE_OPS,
     lock: browserLock(),
     onRejected: (rejection) => { for (const listener of rejectionListeners) listener(rejection); },
+    onSynced: (op, response) => { for (const listener of syncedListeners) listener(op, response); },
   });
   return singleton;
+}
+
+let readCache: ReadCache | null = null;
+
+export function getReadCache(): ReadCache {
+  readCache ??= createReadCache({ store: createIdbReadCacheStore(), queue: getOfflineQueue(), ops: APP_OFFLINE_OPS });
+  return readCache;
 }

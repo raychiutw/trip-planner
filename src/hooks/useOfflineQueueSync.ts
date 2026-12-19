@@ -19,5 +19,11 @@ export function useOfflineQueueSync(queue: OfflineQueue, userId: string | null |
     if (isOnline && queue.getSnapshot().pending > 0) queue.flush().catch(() => undefined);
   }, [queue, isOnline]);
 
+  useEffect(() => {
+    const onOnline = () => { if (queue.getSnapshot().pending > 0) queue.flush().catch(() => undefined); };
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, [queue]);
+
   return pending;
 }

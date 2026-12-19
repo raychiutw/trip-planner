@@ -5,6 +5,8 @@
  * 失敗照 typedApi 的語意丟 ApiError（不轉 Result），錯誤訊息與提示仍由畫面決定。
  */
 import { typedApi, unwrap } from './api/typed';
+import { resolveTempId, sendOrQueue } from './offline/sendOrQueue';
+import { newTempId, optimisticNoteRow } from './offline/tripOfflineOps';
 
 export type NoteSection = 'lodgings' | 'flights' | 'emergency' | 'reservations' | 'pretrip';
 export type MaintainedNoteSection = Extract<NoteSection, 'emergency' | 'pretrip'>;
@@ -62,8 +64,18 @@ function toSnake(field: string): string {
   return field.replace(/[A-Z]/g, (m) => '_' + m.toLowerCase());
 }
 
+function notePath(tripId: string, section: NoteSection, rowId?: number): string {
+  return `/api/trips/${encodeURIComponent(tripId)}/notes/${section}${rowId === undefined ? '' : `/${rowId}`}`;
+}
+
 export async function createNote<T>(tripId: string, section: NoteSection): Promise<T> {
-  return unwrap(await ROUTES[section].create(tripId)) as T;
+  const tempId = newTempId();
+  const row = optimisticNoteRow(section, tempId);
+  const sent = await sendOrQueue(
+    { type: 'note.create', method: 'POST', path: notePath(tripId, section), body: {}, tempId, args: { tripId, section, row } },
+    async () => unwrap(await ROUTES[section].create(tripId)) as T,
+  );
+  return sent.queued ? (row as T) : sent.result;
 }
 
 export async function updateNoteField<T>(
@@ -73,13 +85,21 @@ export async function updateNoteField<T>(
   field: string,
   value: string | number,
 ): Promise<T> {
-  return unwrap(
-    await ROUTES[section].update(tripId, String(row.id), { [toSnake(field)]: value, expectedVersion: row.version }),
-  ) as T;
+  const rowId = resolveTempId(row.id);
+  const body = { [toSnake(field)]: value, expectedVersion: row.version };
+  const sent = await sendOrQueue(
+    { type: 'note.update', method: 'PATCH', path: notePath(tripId, section, rowId), body, args: { tripId, section, rowId, fields: { [field]: value } } },
+    async () => unwrap(await ROUTES[section].update(tripId, String(rowId), body)) as T,
+  );
+  return sent.queued ? ({ ...row, id: rowId, [field]: value } as T) : sent.result;
 }
 
 export async function deleteNote(tripId: string, section: NoteSection, rowId: number): Promise<void> {
-  unwrap(await ROUTES[section].remove(tripId, String(rowId)));
+  const id = resolveTempId(rowId);
+  await sendOrQueue(
+    { type: 'note.delete', method: 'DELETE', path: notePath(tripId, section, id), args: { tripId, section, rowId: id } },
+    async () => { unwrap(await ROUTES[section].remove(tripId, String(id))); },
+  );
 }
 
 export async function reorderNotes(tripId: string, section: NoteSection, orderedIds: readonly number[]): Promise<void> {

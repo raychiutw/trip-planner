@@ -100,12 +100,13 @@ export class ApiError extends Error {
   }
 
   /** 從 fetch 失敗（TypeError / AbortError）產生 */
-  static fromNetworkError(err: unknown): ApiError {
+  static fromNetworkError(err: unknown, method = 'GET'): ApiError {
     if (isAbortError(err)) {
       return new ApiError('NET_ABORTED', 0);
     }
     if (!navigator.onLine) {
-      return new ApiError('NET_OFFLINE', 0);
+      const upper = method.toUpperCase();
+      return new ApiError(upper === 'GET' || upper === 'HEAD' ? 'NET_OFFLINE' : 'NET_OFFLINE_WRITE', 0);
     }
     return new ApiError('NET_TIMEOUT', 0);
   }

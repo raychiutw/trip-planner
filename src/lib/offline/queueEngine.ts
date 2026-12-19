@@ -3,8 +3,16 @@ import type { NewQueuedOp, OfflineMethod, OfflineQueueStore, QueuedOp } from './
 
 export type OfflineSend = (method: OfflineMethod, path: string, body?: unknown) => Promise<unknown>;
 
+export interface SyncedRow {
+  id: number;
+  version?: number;
+}
+
 export interface OfflineOpSpec {
   type: string;
+  syncedRow?: (op: QueuedOp, response: unknown) => SyncedRow | null | undefined;
+  cacheKeys?: (op: QueuedOp) => string[];
+  patch?: (cached: unknown, op: QueuedOp, key: string) => unknown;
 }
 
 export interface OfflineQueueSnapshot {
@@ -30,6 +38,7 @@ export interface OfflineQueueOptions {
   store: OfflineQueueStore;
   ops: readonly OfflineOpSpec[];
   onRejected?: (rejection: OfflineRejection) => void;
+  onSynced?: (op: QueuedOp, response: unknown) => void;
   lock?: OfflineLock;
 }
 
@@ -60,8 +69,28 @@ export function browserLock(): OfflineLock {
   return (name, fn) => locks.request(name, fn);
 }
 
-export function createOfflineQueue({ send, store, ops, onRejected, lock = createInProcessLock() }: OfflineQueueOptions) {
+function replaceId(path: string, from: number, to: number): string {
+  return path.split('/').map((seg) => (seg === String(from) ? String(to) : seg)).join('/');
+}
+
+function remapOp<T extends NewQueuedOp>(op: T, from: number, to: number): T {
+  const path = replaceId(op.path, from, to);
+  const args = op.args && Object.values(op.args).includes(from)
+    ? Object.fromEntries(Object.entries(op.args).map(([k, v]) => [k, v === from ? to : v]))
+    : op.args;
+  return path === op.path && args === op.args ? op : { ...op, path, args };
+}
+
+function withExpectedVersion(op: QueuedOp, version: number): QueuedOp {
+  const body = op.body as Record<string, unknown> | undefined;
+  if (!body || typeof body !== 'object' || typeof body.expectedVersion !== 'number' || body.expectedVersion === version) return op;
+  return { ...op, body: { ...body, expectedVersion: version } };
+}
+
+export function createOfflineQueue({ send, store, ops, onRejected, onSynced, lock = createInProcessLock() }: OfflineQueueOptions) {
   const types = new Set(ops.map((op) => op.type));
+  const specs = new Map(ops.map((op) => [op.type, op]));
+  const resolvedIds = new Map<number, number>();
   const listeners = new Set<() => void>();
   let snapshot: OfflineQueueSnapshot = { accountId: null, pending: 0, paused: true };
   let accountConfirmed = false;
@@ -81,37 +110,53 @@ export function createOfflineQueue({ send, store, ops, onRejected, lock = create
     if (snapshot.accountId === accountId) update({ pending });
   };
 
+  const resolveOp = <T extends NewQueuedOp>(op: T): T => {
+    let next = op;
+    for (const [from, to] of resolvedIds) next = remapOp(next, from, to);
+    return next;
+  };
+
+  const applySyncedRow = async (accountId: string, op: QueuedOp, response: unknown) => {
+    const row = specs.get(op.type)?.syncedRow?.(op, response);
+    if (!row || typeof row.id !== 'number') return;
+    const rowPath = op.tempId != null ? `${op.path}/${row.id}` : op.path;
+    if (op.tempId != null) resolvedIds.set(op.tempId, row.id);
+    for (const later of await store.list(accountId)) {
+      let next = op.tempId != null ? remapOp(later, op.tempId, row.id) : later;
+      if (typeof row.version === 'number' && next.path === rowPath) next = withExpectedVersion(next, row.version);
+      if (next !== later) await store.replace(accountId, next);
+    }
+  };
+
   const flushAccount = async (accountId: string): Promise<FlushResult> => {
     let synced = 0;
     const rejected: OfflineRejection[] = [];
-    let stopped = false;
-    let batch = await store.list(accountId);
-    while (batch.length > 0 && !stopped) {
-      for (const op of batch) {
-        if (snapshot.paused || snapshot.accountId !== accountId) { stopped = true; break; }
-        let outcome: Outcome = 'synced';
-        let failure: unknown;
-        try {
-          await send(op.method, op.path, op.body);
-        } catch (e) {
-          failure = e;
-          outcome = classify(op, e);
-        }
-        if (outcome === 'retryLater') {
-          if (failure instanceof ApiError && failure.status === 401) update({ paused: true });
-          stopped = true;
-          break;
-        }
-        await store.remove(accountId, op.seq);
-        if (outcome === 'synced') {
-          synced++;
-        } else {
-          const rejection = { op, error: failure as ApiError };
-          rejected.push(rejection);
-          onRejected?.(rejection);
-        }
+    for (;;) {
+      const [op] = await store.list(accountId);
+      if (!op || snapshot.paused || snapshot.accountId !== accountId) break;
+      let outcome: Outcome = 'synced';
+      let failure: unknown;
+      let response: unknown;
+      try {
+        response = await send(op.method, op.path, op.body);
+      } catch (e) {
+        failure = e;
+        outcome = classify(op, e);
       }
-      if (!stopped) batch = await store.list(accountId);
+      if (outcome === 'retryLater') {
+        if (failure instanceof ApiError && failure.status === 401) update({ paused: true });
+        break;
+      }
+      await store.remove(accountId, op.seq);
+      if (outcome === 'synced') {
+        synced++;
+        await applySyncedRow(accountId, op, response);
+        onSynced?.(op, response);
+      } else {
+        const rejection = { op, error: failure as ApiError };
+        rejected.push(rejection);
+        onRejected?.(rejection);
+      }
     }
     await refresh();
     return { synced, rejected };
@@ -149,9 +194,16 @@ export function createOfflineQueue({ send, store, ops, onRejected, lock = create
       if (!types.has(op.type)) throw new Error(`未註冊的離線操作：${op.type}`);
       const accountId = snapshot.accountId;
       if (!accountId) throw new Error('尚未確認帳號，不能排入離線佇列');
-      const queued = await store.append(accountId, op);
+      const queued = await store.append(accountId, resolveOp(op));
       await refresh();
       return queued;
+    },
+    resolveTempIds(path: string): string {
+      return resolveOp({ type: '', method: 'POST', path }).path;
+    },
+    async pendingOps(): Promise<QueuedOp[]> {
+      const accountId = snapshot.accountId;
+      return accountId ? store.list(accountId) : [];
     },
     async flush(): Promise<FlushResult> {
       const accountId = snapshot.accountId;

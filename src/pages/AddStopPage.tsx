@@ -828,7 +828,7 @@ export default function AddStopPage() {
       if (payloads.length === 0) return;
 
       // #1261：每筆走 entry 變更 module（emit + day-scope 重算在 module，helper single-flight 合併）。
-      const results = await Promise.all(payloads.map((body) => createEntry(tripId, dayNum, body)));
+      const results = await Promise.all(payloads.map((body) => createEntry(tripId, dayNum, body, { queueWhenOffline: true })));
       results.forEach((result, index) => {
         const key = payloadKeys[index];
         if (result.ok && key !== undefined) selection.remove(key);
