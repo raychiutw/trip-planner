@@ -3463,6 +3463,169 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/currencies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 分帳：幣別清單 */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 支援的幣別（代碼、中文名稱、最小單位、對應國家）；Cache-Control public 1 小時 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CurrencyList"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/{id}/expense-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 分帳設定：讀取 */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 這趟行程的分帳設定；沒設定過回預設值（version 0） */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExpenseSettings"];
+                    };
+                };
+                /** @description 未帶或無效的 bearer（AUTH_REQUIRED／AUTH_INVALID） */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 不是這趟行程的成員（PERM_DENIED）；修改時 viewer 也是 403。已發布行程的非成員同樣讀不到 */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 行程不存在（DATA_NOT_FOUND） */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** 分帳設定：修改 */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ExpenseSettingsPatch"];
+                };
+            };
+            responses: {
+                /** @description 修改後的分帳設定（version 加 1） */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExpenseSettings"];
+                    };
+                };
+                /** @description 驗證失敗（DATA_VALIDATION：JSON 無效、幣別不在清單內或重複、匯率格式不符…） */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 未帶或無效的 bearer（AUTH_REQUIRED／AUTH_INVALID） */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 不是這趟行程的成員（PERM_DENIED）；修改時 viewer 也是 403。已發布行程的非成員同樣讀不到 */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 版本衝突（STALE_ENTRY）：expectedVersion 與目前的 version 不符；或要移除的本國、旅行幣別已有支出或還款使用（EXPENSE_CURRENCY_IN_USE，error.currencies 列出這些幣別） */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExpenseCurrencyInUseError"] | components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
     "/api/trips/{id}/notes": {
         parameters: {
             query?: never;
@@ -10196,6 +10359,231 @@ export interface components {
             note: string | null;
             reservation: string | null;
             reservationUrl: string | null;
+        };
+        CurrencyList: {
+            items: components["schemas"]["Currency"][];
+        };
+        Currency: {
+            /**
+             * @description ISO 4217 代碼
+             * @example JPY
+             */
+            code: string;
+            /** @example 日圓 */
+            name: string;
+            /** @description 最小單位：0＝整數，2＝小數兩位（依實際付現習慣，不完全照 ISO 4217） */
+            decimals: 0 | 2;
+            /** @description 對應的 ISO 3166-1 alpha-2 國家／地區代碼，依此建議旅行幣別 */
+            countries: string[];
+        };
+        ExpenseSettings: {
+            tripId: string;
+            /**
+             * @description 本國幣別；沒設定過為 TWD
+             * @example TWD
+             */
+            homeCurrency: string;
+            /**
+             * @description 旅行幣別，有序；第一個是預設幣別；可以為空
+             * @example [
+             *       "JPY"
+             *     ]
+             */
+            travelCurrencies: string[];
+            /** @description 合併結算用的結算幣別；null＝只做分開結算 */
+            settlementCurrency: string | null;
+            /**
+             * @description 其他幣別 → 結算幣別的匯率（十進位字串）：1 單位該幣別＝多少結算幣別
+             * @example {
+             *       "TWD": "0.2"
+             *     }
+             */
+            rates: {
+                [key: string]: string;
+            };
+            /** @description 樂觀鎖版本；沒設定過為 0，每次修改加 1 */
+            version: number;
+            updatedAt: string | null;
+        };
+        ExpenseCurrencyInUseError: {
+            error: {
+                /** @enum {string} */
+                code: "EXPENSE_CURRENCY_IN_USE";
+                /** @description 已有支出或還款使用、因此不能移除的幣別 */
+                currencies: string[];
+                message: string;
+                detail?: string;
+            };
+        };
+        /** @description 只改送出的欄位，至少要有一個；檢查以修改後的整份設定為準 */
+        ExpenseSettingsPatch: {
+            /** @description 必填。目前的 version（沒設定過為 0）；不符 → 409 STALE_ENTRY */
+            expectedVersion: number;
+            /**
+             * @description 幣別代碼，必須在 GET /api/currencies 的清單內
+             * @enum {string}
+             */
+            homeCurrency?: "TWD" | "JPY" | "KRW" | "HKD" | "MOP" | "CNY" | "THB" | "VND" | "SGD" | "MYR" | "PHP" | "IDR" | "KHR" | "USD" | "CAD" | "AUD" | "NZD" | "EUR" | "GBP" | "CHF" | "CZK" | "HUF" | "DKK" | "SEK" | "NOK" | "ISK" | "TRY" | "AED" | "INR" | "MNT";
+            /** @description 不可重複、不可包含本國幣別 */
+            travelCurrencies?: ("TWD" | "JPY" | "KRW" | "HKD" | "MOP" | "CNY" | "THB" | "VND" | "SGD" | "MYR" | "PHP" | "IDR" | "KHR" | "USD" | "CAD" | "AUD" | "NZD" | "EUR" | "GBP" | "CHF" | "CZK" | "HUF" | "DKK" | "SEK" | "NOK" | "ISK" | "TRY" | "AED" | "INR" | "MNT")[];
+            /**
+             * @description 必須是本國幣別或旅行幣別之一；null＝不合併結算（此時 rates 必須為空）
+             * @enum {string|null}
+             */
+            settlementCurrency?: "TWD" | "JPY" | "KRW" | "HKD" | "MOP" | "CNY" | "THB" | "VND" | "SGD" | "MYR" | "PHP" | "IDR" | "KHR" | "USD" | "CAD" | "AUD" | "NZD" | "EUR" | "GBP" | "CHF" | "CZK" | "HUF" | "DKK" | "SEK" | "NOK" | "ISK" | "TRY" | "AED" | "INR" | "MNT" | null;
+            /** @description 整份取代。鍵必須是本國幣別或旅行幣別、且不是結算幣別 */
+            rates?: {
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                TWD?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                JPY?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                KRW?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                HKD?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                MOP?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                CNY?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                THB?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                VND?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                SGD?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                MYR?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                PHP?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                IDR?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                KHR?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                USD?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                CAD?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                AUD?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                NZD?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                EUR?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                GBP?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                CHF?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                CZK?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                HUF?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                DKK?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                SEK?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                NOK?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                ISK?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                TRY?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                AED?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                INR?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                MNT?: string;
+            };
         };
         Notes_Aggregate: {
             flights: components["schemas"]["Notes_Flight"][];
