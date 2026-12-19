@@ -680,6 +680,92 @@ const MOCK_CONNECTED_APPS = [
  * Uses URL parsing to dispatch to the correct mock data.
  * @param {import('@playwright/test').Page} page
  */
+/* ===== 分帳（#1847 起共用） ===== */
+const MOCK_CURRENCIES = [
+  { code: 'TWD', name: '新台幣', decimals: 0, countries: ['TW'] },
+  { code: 'JPY', name: '日圓', decimals: 0, countries: ['JP'] },
+  { code: 'KRW', name: '韓元', decimals: 0, countries: ['KR'] },
+  { code: 'HKD', name: '港幣', decimals: 2, countries: ['HK'] },
+  { code: 'MOP', name: '澳門幣', decimals: 2, countries: ['MO'] },
+  { code: 'CNY', name: '人民幣', decimals: 2, countries: ['CN'] },
+  { code: 'THB', name: '泰銖', decimals: 2, countries: ['TH'] },
+  { code: 'VND', name: '越南盾', decimals: 0, countries: ['VN'] },
+  { code: 'SGD', name: '新加坡幣', decimals: 2, countries: ['SG'] },
+  { code: 'MYR', name: '馬來西亞令吉', decimals: 2, countries: ['MY'] },
+  { code: 'PHP', name: '菲律賓披索', decimals: 2, countries: ['PH'] },
+  { code: 'IDR', name: '印尼盾', decimals: 0, countries: ['ID'] },
+  { code: 'KHR', name: '柬埔寨瑞爾', decimals: 0, countries: ['KH'] },
+  { code: 'USD', name: '美元', decimals: 2, countries: ['US', 'GU', 'MP', 'PW'] },
+  { code: 'CAD', name: '加幣', decimals: 2, countries: ['CA'] },
+  { code: 'AUD', name: '澳幣', decimals: 2, countries: ['AU'] },
+  { code: 'NZD', name: '紐幣', decimals: 2, countries: ['NZ'] },
+  { code: 'EUR', name: '歐元', decimals: 2, countries: ['DE', 'FR', 'IT', 'ES', 'NL', 'BE', 'AT', 'PT', 'GR', 'FI', 'IE', 'LU', 'SK', 'SI', 'EE', 'LV', 'LT', 'MT', 'CY', 'HR'] },
+  { code: 'GBP', name: '英鎊', decimals: 2, countries: ['GB'] },
+  { code: 'CHF', name: '瑞士法郎', decimals: 2, countries: ['CH'] },
+  { code: 'CZK', name: '捷克克朗', decimals: 0, countries: ['CZ'] },
+  { code: 'HUF', name: '匈牙利福林', decimals: 0, countries: ['HU'] },
+  { code: 'DKK', name: '丹麥克朗', decimals: 2, countries: ['DK'] },
+  { code: 'SEK', name: '瑞典克朗', decimals: 0, countries: ['SE'] },
+  { code: 'NOK', name: '挪威克朗', decimals: 0, countries: ['NO'] },
+  { code: 'ISK', name: '冰島克朗', decimals: 0, countries: ['IS'] },
+  { code: 'TRY', name: '土耳其里拉', decimals: 2, countries: ['TR'] },
+  { code: 'AED', name: '阿聯迪拉姆', decimals: 2, countries: ['AE'] },
+  { code: 'INR', name: '印度盧比', decimals: 2, countries: ['IN'] },
+  { code: 'MNT', name: '蒙古圖格里克', decimals: 0, countries: ['MN'] },
+];
+
+const MOCK_VIEWER_TRIP = {
+  tripId: 'kyoto-trip-2026-Viewer',
+  name: '京都四日遊',
+  owner: 'Demo',
+  title: '2026 京都四日遊',
+  role: 'viewer',
+  countries: '["JP"]',
+  published: 0,
+  lang: 'zh-TW',
+  dataSource: 'manual',
+};
+
+const EXPENSE_SETTINGS_PATH = /^\/api\/trips\/([^/]+)\/expense-settings$/;
+const EXPENSE_LEDGER_PATH = /^\/api\/trips\/([^/]+)\/ledger$/;
+
+function mockExpenseSettings(tripId) {
+  return { tripId, homeCurrency: 'TWD', travelCurrencies: [], settlementCurrency: null, rates: {}, version: 0, updatedAt: null };
+}
+
+function mockEmptyLedger(tripId, { canWrite = true } = {}) {
+  const myMemberId = `member-${tripId}-${MOCK_USER.id}`;
+  return {
+    tripId,
+    myMemberId,
+    canWrite,
+    members: [{ id: myMemberId, name: MOCK_USER.displayName, userId: MOCK_USER.id, includeByDefault: true, defaultShares: 1, version: 0 }],
+    expenses: [],
+    repayments: [],
+    settings: mockExpenseSettings(tripId),
+  };
+}
+
+function expenseRoute(path, method) {
+  if (method !== 'GET') return null;
+  const settings = path.match(EXPENSE_SETTINGS_PATH);
+  if (settings) return mockExpenseSettings(decodeURIComponent(settings[1]));
+  const ledger = path.match(EXPENSE_LEDGER_PATH);
+  if (ledger) {
+    const tripId = decodeURIComponent(ledger[1]);
+    return mockEmptyLedger(tripId, { canWrite: tripId !== MOCK_VIEWER_TRIP.tripId });
+  }
+  return null;
+}
+
+const stubViewerTrip = (page) => page.route(/\/api\/my-trips$/, (r) => r.fulfill({
+  status: 200, contentType: 'application/json', body: JSON.stringify([...MOCK_TRIPS_LIST, MOCK_VIEWER_TRIP]),
+}));
+
+const stubNoTrips = (page) => page.route(/\/api\/my-trips$/, (r) => r.fulfill({
+  status: 200, contentType: 'application/json', body: JSON.stringify([]),
+}));
+
 async function setupApiMocks(page) {
   const savedPois = initialSavedPois();
   // V2 cutover: tripIdeas removed — concept retired in migration 0046
@@ -862,6 +948,9 @@ async function setupApiMocks(page) {
       ]),
     });
   });
+  await page.route(/\/api\/currencies$/, (route) => route.fulfill({
+    status: 200, contentType: 'application/json', body: JSON.stringify({ items: MOCK_CURRENCIES }),
+  }));
   await page.route(/\/api\/invitations(?:\?.*)?$/, (route) => route.fulfill({
     status: 200, contentType: 'application/json', body: JSON.stringify({ items: [] }),
   }));
@@ -870,6 +959,9 @@ async function setupApiMocks(page) {
     const url = route.request().url();
     const path = new URL(url).pathname;
     const method = route.request().method();
+
+    const expense = expenseRoute(path, method);
+    if (expense) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(expense) });
 
     // Pattern: POST /api/trips/:id/days/:num/entries
     const entryCreateMatch = path.match(/^\/api\/trips\/([^/]+)\/days\/(\d+)\/entries$/);
@@ -1033,6 +1125,13 @@ const stubAccessTokens = (page) => {
 module.exports = {
   setupApiMocks,
   stubAccessTokens,
+  stubViewerTrip,
+  stubNoTrips,
+  MOCK_CURRENCIES,
+  MOCK_VIEWER_TRIP,
+  EXPENSE_LEDGER_PATH,
+  mockExpenseSettings,
+  mockEmptyLedger,
   MOCK_TRIPS_LIST,
   MOCK_USER,
   MOCK_TRIP_META_OKINAWA,

@@ -69,10 +69,10 @@ describe('DesktopSidebar rev2 — 我的行程清單', () => {
     expect(inactive.classList.contains('is-active')).toBe(false);
   });
 
-  it('primary nav 在 sidebar 頂部：行程/地圖/收藏，不含聊天與 Bot', () => {
+  it('primary nav 在 sidebar 頂部：行程/地圖/分帳/收藏，不含聊天與 Bot', () => {
     const { container } = renderSidebar({ trips: TRIPS });
     const nav = container.querySelector('[aria-label="主要導覽"]')!;
-    expect(Array.from(nav.querySelectorAll('a')).map((a) => a.getAttribute('href'))).toEqual(['/trips', '/map', '/favorites']);
+    expect(Array.from(nav.querySelectorAll('a')).map((a) => a.getAttribute('href'))).toEqual(['/trips', '/map', '/expense', '/favorites']);
     expect(container.querySelector('[data-testid="sidebar-nav-chat"]')).toBeNull();
   });
 

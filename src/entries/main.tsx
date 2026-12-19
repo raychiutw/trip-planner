@@ -82,6 +82,7 @@ const BotPage = lazyWithRetry(() => import('../pages/BotPage'));
 const MyBotDetailPage = lazyWithRetry(() => import('../pages/MyBotDetailPage'));
 const ConnectBotPage = lazyWithRetry(() => import('../pages/ConnectBotPage'));
 const GlobalMapPage = lazyWithRetry(() => import('../pages/GlobalMapPage'));
+const ExpensePage = lazyWithRetry(() => import('../pages/ExpensePage'));
 const ExplorePage = lazyWithRetry(() => import('../pages/ExplorePage'));
 // poi-favorites-rename: 「收藏」primary nav (/favorites)
 const PoiFavoritesPage = lazyWithRetry(() => import('../pages/PoiFavoritesPage'));
@@ -301,6 +302,7 @@ if (el) {
               <Route path="/bot/:kind/:id" element={<MyBotDetailPage />} />
               <Route path="/bot/connect" element={<ConnectBotPage />} />
               <Route path="/map" element={<GlobalMapPage />} />
+              <Route path="/expense" element={<ExpensePage />} />
               <Route path="/explore" element={<ExplorePage />} />
               {/* poi-favorites-rename: PoiFavoritesPage primary nav route */}
               <Route path="/favorites" element={<PoiFavoritesPage />} />
@@ -347,6 +349,7 @@ if (el) {
               {/* 只做轉址的兩條放在 TripLayout 外：放裡面會先抓一次行程，轉到 /trips 後 TripPage 又抓一次。 */}
               <Route path="/trip/:tripId" element={<TripIndexRedirect />} />
               <Route path="/trip/:tripId/stop/:entryId" element={<StopDetailRedirect />} />
+              <Route path="/trip/:tripId/expense" element={<ExpensePage />} />
               <Route path="/trip/:tripId" element={<TripLayout />}>
                 <Route path="map" element={<MapPage />} />
                 <Route path="stop/:entryId/map" element={<MapPage />} />

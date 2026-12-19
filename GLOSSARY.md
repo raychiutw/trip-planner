@@ -155,7 +155,7 @@ _Avoid_: 警示面板、alert panel
 _Avoid_: 深度、L2/L3（口語可用，寫文件時用「第一層／更深層」）
 
 **導覽 tab（三種別搞混，2026-07-24 grill 釘）**：
-- **root tab（主 tab）**：底部 5-tab 導覽（行程／地圖／分帳／收藏／Bot；分帳 2026-12-20 grill 定案、尚未實作），app 的 primary IA；預設停在行程（2026-12-11）。**常駐**（捲動不隱；只有手機鍵盤彈出時才收起）。
+- **root tab（主 tab）**：底部 5-tab 導覽（行程／地圖／分帳／收藏／Bot；分帳 2026-12-20 grill 定案，ADR-0017），app 的 primary IA；預設停在行程（2026-12-11）。**常駐**（捲動不隱；只有手機鍵盤彈出時才收起）。
 - **Day tab（日期 tab）**：行程明細與地圖**共用**的日期切換列（全部／Day 1–N）。視覺比照 root tab。
 - **trip switcher（選擇行程下拉）**：titlebar「行程名稱 + ⌄」，切換 **active trip**。行程、地圖、分帳三個 tab 都以 active trip 為準；上次檢視的行程不等同 active trip。
 - **trips 篩選 tab**：行程清單頁的 全部／我的／共編／已歸檔，只出現在行程清單頁。

@@ -284,6 +284,8 @@ const SCENES = [
   { name: 'bot-token-expiring', path: '/bot/token/at-2', stub: stubAccessTokens, proof: 'my-bot-expiring' },
   { name: 'bot-oauth-detail', path: CLAUDE_BOT_PATH, proof: 'my-bot-revoke', proofText: '帳號登入' },
   { name: 'map', path: '/map' },
+  { name: 'expense', path: `/trip/${TRIP}/expense`, proof: 'expense-empty' },
+  { name: 'expense-no-trips', path: '/expense', stub: stubTripsEmpty, proof: 'expense-no-trips' },
   { name: 'account', path: '/account' },
   { name: 'account-appearance', path: '/account/appearance' },
   { name: 'account-notifications', path: '/account/notifications' },
