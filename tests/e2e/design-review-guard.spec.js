@@ -47,6 +47,7 @@ const NO_TAB_OVERLAP_PAGES = [
   { name: 'bot', path: '/bot' },
   { name: 'expense', path: `/trip/${TRIP_ID}/expense` },
   { name: 'expense-members', path: `/trip/${TRIP_ID}/expense?op=members` },
+  { name: 'expense-settle', path: `/trip/${TRIP_ID}/expense?op=settle` },
   { name: 'bot-token-detail', path: '/bot/token/at-2' },
   { name: 'bot-oauth-detail', path: '/bot/oauth/https%3A%2F%2Fclaude.ai%2Foauth%2Fmcp-client-metadata' },
   { name: 'bot-connect', path: '/bot/connect' },

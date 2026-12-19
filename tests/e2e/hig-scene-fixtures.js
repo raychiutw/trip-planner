@@ -86,6 +86,23 @@ const stubLedgerWithExpenses = (page) => page.route(/\/api\/trips\/[^/]+\/ledger
   ];
   return r.fulfill(json(ledger));
 });
+const stubLedgerForSettlement = (page) => page.route(/\/api\/trips\/[^/]+\/ledger$/, (r) => {
+  const tripId = decodeURIComponent(new URL(r.request().url()).pathname.split('/')[3]);
+  const ledger = mockEmptyLedger(tripId);
+  ledger.settings = { ...ledger.settings, travelCurrencies: ['JPY'], version: 1 };
+  ledger.members = ledger.members.map((m) => ({ ...m, version: 1 }));
+  ledger.expenses = [
+    expenseRow(EXPENSE_ID, { currency: 'JPY', amount: 4800, title: '海鮮丼', date: '2026-07-02', payerId: MOCK_LEDGER_MEMBERS[1].id }),
+    expenseRow('9b1c2d3e-0000-4000-8000-000000000002', { amount: 1800, title: '機場接送', date: '2026-07-01', category: 'transport' }),
+  ];
+  const repaid = (id, fromId) => ({
+    id, currency: 'TWD', amount: 600, fromId, toId: MOCK_LEDGER_MEMBERS[0].id,
+    date: '2026-07-03', note: null, createdBy: 'user-ray', updatedBy: 'user-ray', createdByBot: null, updatedByBot: null, version: 1,
+    createdAt: '2026-07-03T12:00:00Z', updatedAt: '2026-07-03T12:00:00Z',
+  });
+  ledger.repayments = [repaid('9b1c2d3e-0000-4000-8000-0000000000f1', MOCK_LEDGER_MEMBERS[1].id), repaid('9b1c2d3e-0000-4000-8000-0000000000f2', MOCK_LEDGER_MEMBERS[2].id)];
+  return r.fulfill(json(ledger));
+});
 const EXPENSE_PATH = `/trip/${TRIP}/expense`;
 
 const stubTripsEmpty = (page) =>
@@ -307,6 +324,8 @@ const SCENES = [
   { name: 'expense-no-trips', path: '/expense', stub: stubTripsEmpty, proof: 'expense-no-trips' },
   { name: 'expense-ledger', path: EXPENSE_PATH, stub: stubLedgerWithExpenses, proofText: '海鮮丼' },
   { name: 'expense-detail', path: `${EXPENSE_PATH}?op=detail&sel=${EXPENSE_ID}`, stub: stubLedgerWithExpenses, proof: 'expense-detail', proofText: '海鮮丼' },
+  { name: 'expense-settle', path: `${EXPENSE_PATH}?op=settle`, stub: stubLedgerForSettlement, proof: 'settle-card-JPY', proofText: '已結清' },
+  { name: 'expense-settle-combined', path: `${EXPENSE_PATH}?op=settle`, stub: stubLedgerForSettlement, act: (page) => page.getByTestId('settle-mode-combined').click(), proof: 'settle-rates', proofText: '還缺' },
   { name: 'expense-members', path: `${EXPENSE_PATH}?op=members`, stub: stubLedgerWithExpenses, proof: 'expense-members', proofText: '阿明的媽媽' },
   { name: 'expense-member-edit', path: `${EXPENSE_PATH}?op=members&sel=6a2f1c3e-0000-5000-8000-000000000004`, stub: stubLedgerWithExpenses, proof: 'expense-member-editor' },
   { name: 'account', path: '/account' },
@@ -375,6 +394,7 @@ const SCENES = [
   { name: 'popup-account-sheet', path: '/trips', act: openAccountSheet, scope: '[role="dialog"][aria-label="帳號"]', proof: 'account-page' },
   { name: 'popup-share-link-modal', path: `/trip/${TRIP}/print`, stub: stubShares, act: (page) => page.getByTestId('trip-print-share').click(), scope: '[data-testid="share-modal"]', proof: 'share-link-row' },
   { name: 'popup-expense-sheet', path: EXPENSE_PATH, stub: stubLedgerWithExpenses, act: (page) => page.getByTestId('expense-add').click(), scope: '[data-testid="expense-sheet"]', proof: 'expense-split-rows', proofText: '新增支出' },
+  { name: 'popup-repayment-sheet', path: EXPENSE_PATH, stub: stubLedgerForSettlement, act: (page) => page.getByTestId('expense-transfer-repay').first().click(), scope: '[data-testid="repayment-sheet"]', proof: 'repayment-amount', proofText: '新增還款' },
   { name: 'popup-expense-menu', path: EXPENSE_PATH, stub: stubLedgerWithExpenses, act: (page) => page.getByTestId('expense-more').click(), scope: '[data-testid="expense-menu"]', proofText: '分帳成員' },
   { name: 'popup-bot-revoke-confirm', path: '/bot/token/at-1', stub: stubAccessTokens, act: (page) => page.getByTestId('my-bot-revoke').click(), scope: '[data-testid="confirm-modal"]', proof: 'confirm-modal-confirm', proofText: '貼在 Bot 設定裡的這組存取權杖會失效' },
   { name: 'popup-bot-connect-leave', ...BOT_CONNECT, act: leaveConnect, scope: '[data-testid="confirm-modal"]', proofText: '放棄這次設定？' },

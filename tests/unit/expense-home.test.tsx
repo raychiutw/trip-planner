@@ -30,6 +30,7 @@ function ledger(over: Partial<ExpenseLedger> = {}): ExpenseLedger {
       title: '一蘭拉麵', date: '2027-03-12', category: 'food', note: null,
       createdBy: 'u1', updatedBy: 'u1', createdByBot: null, updatedByBot: null, version: 1, createdAt: '2027-03-12T10:00:00Z', updatedAt: '2027-03-12T10:00:00Z',
     }],
+    repayments: [],
     myMemberId: B,
     canWrite: true,
     ...over,
@@ -242,5 +243,120 @@ describe('衝突待處理的「修正…」', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: '完成' }));
     await vi.waitFor(() => expect(submit).toHaveBeenCalledWith({ type: 'expense.patch', id: E1, expectedVersion: 1, body: { title: '一蘭拉麵（加點）' } }));
     await vi.waitFor(() => expect(resolve).toHaveBeenCalledWith(8, 'discard'));
+  });
+});
+
+describe('我的收支', () => {
+  it('成員看到自己各幣別的應收應付，與跟自己有關的轉帳', () => {
+    setup();
+    const summary = screen.getByRole('region', { name: '我的收支' });
+    expect(summary).toHaveTextContent('應付');
+    expect(summary).toHaveTextContent('¥1,600');
+    const transfers = screen.getByRole('region', { name: '跟你有關的轉帳' });
+    expect(within(transfers).getAllByRole('listitem')).toHaveLength(1);
+    expect(transfers).toHaveTextContent('小美（你） → 阿明');
+    expect(within(transfers).getByRole('button', { name: '記還款：小美（你）付給阿明 ¥1,600' })).toBeTruthy();
+  });
+
+  it('不是成員的 viewer 看這趟總花費與全部建議轉帳，沒有記還款', () => {
+    setup({ ledger: ledger({ myMemberId: null, canWrite: false }) });
+    expect(screen.getByRole('region', { name: '這趟總花費' })).toHaveTextContent('¥4,800');
+    const transfers = screen.getByRole('region', { name: '建議轉帳' });
+    expect(within(transfers).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(transfers).queryByRole('button', { name: /記還款/ })).toBeNull();
+  });
+});
+
+describe('記一筆還款', () => {
+  it('從建議轉帳帶入：付款人、收款人、金額、幣別都已填好，送出一筆 repayment.put', async () => {
+    const { submit } = setup();
+    fireEvent.click(screen.getByRole('button', { name: /^記還款：/ }));
+    const dialog = screen.getByRole('dialog', { name: '新增還款' });
+    expect(within(dialog).getByRole('combobox', { name: '付錢的人' })).toHaveValue(B);
+    expect(within(dialog).getByRole('combobox', { name: '收錢的人' })).toHaveValue(A);
+    expect(within(dialog).getByRole('textbox', { name: '金額' })).toHaveValue('1600');
+    expect(within(dialog).getByRole('combobox', { name: '幣別' })).toHaveValue('JPY');
+    fireEvent.click(within(dialog).getByRole('button', { name: '加入' }));
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+    const op = submit.mock.calls[0]![0];
+    expect(op.type).toBe('repayment.put');
+    expect(op.id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(op.body).toEqual({ currency: 'JPY', amount: 1600, fromId: B, toId: A, date: '2027-03-14', note: null });
+  });
+
+  it('改用別的幣別還：提示分開結算不會沖抵原本幣別的債', () => {
+    setup();
+    fireEvent.click(screen.getByRole('button', { name: /^記還款：/ }));
+    const dialog = screen.getByRole('dialog', { name: '新增還款' });
+    expect(within(dialog).queryByText(/不會沖抵/)).toBeNull();
+    fireEvent.change(within(dialog).getByRole('combobox', { name: '幣別' }), { target: { value: 'TWD' } });
+    expect(within(dialog).getByText(/不會沖抵日圓/)).toBeTruthy();
+  });
+
+  it('從「⋯」選單記一筆：付錢的人預設是自己，選同一個人不能送出', () => {
+    setup();
+    fireEvent.click(screen.getByRole('button', { name: '更多' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: '記一筆還款' }));
+    const dialog = screen.getByRole('dialog', { name: '新增還款' });
+    expect(within(dialog).getByRole('combobox', { name: '付錢的人' })).toHaveValue(B);
+    fireEvent.change(within(dialog).getByRole('textbox', { name: '金額' }), { target: { value: '500' } });
+    fireEvent.change(within(dialog).getByRole('combobox', { name: '收錢的人' }), { target: { value: B } });
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('付錢和收錢的人不能是同一位');
+    expect(within(dialog).getByRole('button', { name: '加入' })).toBeDisabled();
+  });
+
+  it('viewer 的「⋯」選單只有結算，沒有記一筆還款', () => {
+    setup({ ledger: ledger({ canWrite: false }) });
+    fireEvent.click(screen.getByRole('button', { name: '更多' }));
+    expect(screen.getByRole('menuitem', { name: '結算' })).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: '記一筆還款' })).toBeNull();
+  });
+});
+
+describe('結算畫面', () => {
+  const settleUrl = '/trip/t1/expense?op=settle';
+
+  it('分開結算：每個幣別一張卡片，列出每人已付與應付和建議轉帳', () => {
+    setup({}, settleUrl);
+    const card = screen.getByRole('region', { name: '日圓 JPY' });
+    const amin = within(card).getByTestId(`settle-balance-${A}`);
+    expect(amin).toHaveTextContent('已付 ¥4,800');
+    expect(amin).toHaveTextContent('應付 ¥1,600');
+    expect(within(card).getAllByTestId('expense-transfer')).toHaveLength(2);
+    expect(within(card).getAllByRole('button', { name: /^記還款：/ })).toHaveLength(2);
+  });
+
+  it('還清之後顯示已結清', () => {
+    const repaid = (id: string, fromId: string) => ({ id, currency: 'JPY', amount: 1600, fromId, toId: A, date: '2027-03-14', note: null, createdBy: 'u1', updatedBy: 'u1', createdByBot: null, updatedByBot: null, version: 1, createdAt: '2027-03-14T00:00:00Z', updatedAt: '2027-03-14T00:00:00Z' });
+    setup({ ledger: ledger({ repayments: [repaid('r1', B), repaid('r2', C)] }) }, settleUrl);
+    expect(within(screen.getByRole('region', { name: '日圓 JPY' })).getByText('已結清')).toBeTruthy();
+    expect(screen.getByRole('region', { name: '還款紀錄' })).toHaveTextContent('小美（你） → 阿明');
+  });
+
+  it('合併結算缺匯率：列出缺哪些幣別，輸入匯率後寫入分帳設定', async () => {
+    const saveSettings = vi.fn().mockResolvedValue(null);
+    setup({ ledger: ledger({ settings: { tripId: 't1', homeCurrency: 'TWD', travelCurrencies: ['JPY'], settlementCurrency: 'TWD', rates: {}, version: 3, updatedAt: null } }), saveSettings }, settleUrl);
+    fireEvent.click(screen.getByRole('radio', { name: '合併' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('還缺 日圓 JPY 的匯率');
+    fireEvent.change(screen.getByRole('textbox', { name: '1 日圓 換多少新台幣' }), { target: { value: '0.21' } });
+    fireEvent.click(screen.getByRole('button', { name: '儲存匯率' }));
+    await vi.waitFor(() => expect(saveSettings).toHaveBeenCalledWith({ settlementCurrency: 'TWD', rates: { JPY: '0.21' } }));
+  });
+
+  it('合併結算有匯率：只剩結算幣別的建議轉帳', () => {
+    setup({ ledger: ledger({ settings: { tripId: 't1', homeCurrency: 'TWD', travelCurrencies: ['JPY'], settlementCurrency: 'TWD', rates: { JPY: '0.2' } , version: 3, updatedAt: null } }) }, settleUrl);
+    expect(screen.getByRole('radio', { name: '合併' })).toHaveAttribute('aria-checked', 'true');
+    const card = screen.getByRole('region', { name: '合併成 新台幣 TWD' });
+    expect(within(card).getAllByTestId('expense-transfer')[0]).toHaveTextContent('NT$320');
+  });
+
+  it('viewer 看得到結算，看不到記還款，也不能改匯率', () => {
+    setup({ ledger: ledger({ canWrite: false, settings: { tripId: 't1', homeCurrency: 'TWD', travelCurrencies: ['JPY'], settlementCurrency: 'TWD', rates: {}, version: 3, updatedAt: null } }) }, settleUrl);
+    fireEvent.click(screen.getByRole('radio', { name: '分開' }));
+    expect(screen.getAllByTestId('expense-transfer').length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: /^記還款/ })).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: '合併' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('還缺 日圓 JPY 的匯率');
+    expect(screen.queryByRole('textbox', { name: /換多少/ })).toBeNull();
   });
 });

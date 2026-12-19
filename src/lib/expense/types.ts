@@ -45,11 +45,29 @@ export interface LedgerExpense {
   updatedAt: string;
 }
 
+export interface LedgerRepayment {
+  id: string;
+  currency: string;
+  amount: number;
+  fromId: string;
+  toId: string;
+  date: string | null;
+  note: string | null;
+  createdBy: string | null;
+  updatedBy: string | null;
+  createdByBot: BotSource | null;
+  updatedByBot: BotSource | null;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface ExpenseLedger {
   tripId: string;
   settings: ExpenseSettings;
   members: ExpenseMember[];
   expenses: LedgerExpense[];
+  repayments: LedgerRepayment[];
   myMemberId: string | null;
   canWrite: boolean;
 }

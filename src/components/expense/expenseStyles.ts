@@ -7,6 +7,19 @@ export const EXPENSE_STYLES = `
 .tp-xp-amt { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
 .tp-xp-pos { color: var(--color-success-text, var(--color-foreground)); }
 .tp-xp-group { background: var(--color-background); border: 1px solid var(--color-border); border-radius: var(--radius-lg); overflow: hidden; }
+.tp-xp-home[data-split="true"] { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; align-items: start; }
+.tp-xp-list { list-style: none; margin: 0; padding: 0; }
+.tp-xp-card { padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
+.tp-xp-bal { display: flex; align-items: baseline; gap: 8px; }
+.tp-xp-big { font-size: var(--font-size-title2, 22px); font-weight: 700; }
+.tp-xp-big[data-sign="pos"] { color: var(--color-success-text, var(--color-foreground)); }
+.tp-xp-amt[data-sign="pos"] { color: var(--color-success-text, var(--color-foreground)); }
+.tp-xp-settle-card { display: flex; flex-direction: column; }
+.tp-xp-settle-card .tp-xp-group { border: 0; border-top: 1px solid var(--color-border); border-radius: 0; }
+.tp-xp-settle-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px; }
+.tp-xp-settle-head h3 { margin: 0; font-size: var(--font-size-headline); font-weight: 700; }
+.tp-xp-badge { font-size: var(--font-size-footnote); font-weight: 600; padding: 2px 10px; border-radius: var(--radius-full); background: var(--color-accent-subtle); color: var(--color-accent-text); }
+.tp-xp-settle-card .tp-xp-list > .tp-xp-field:first-child { border-top: 1px solid var(--color-border); }
 .tp-xp-date { font-size: var(--font-size-footnote); color: var(--color-muted); margin: 14px 4px 6px; }
 .tp-xp-swipe { position: relative; overflow: hidden; border-top: 1px solid var(--color-border); }
 .tp-xp-swipe:first-child { border-top: 0; }

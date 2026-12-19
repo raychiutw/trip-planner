@@ -3,7 +3,7 @@ import type { OfflineQueue } from '../offline/queueEngine';
 import type { QueuedOp } from '../offline/queueStore';
 import { applyPendingOps, parseLedgerPath } from './applyPending';
 import type { LedgerSnapshotStore } from './ledgerStore';
-import type { ExpenseLedger, ExpenseMember, LedgerExpense } from './types';
+import type { ExpenseLedger, ExpenseMember, LedgerExpense, LedgerRepayment } from './types';
 
 export type LocalLedgerStatus = 'loading' | 'ready' | 'needsOnline' | 'denied' | 'error';
 
@@ -17,6 +17,8 @@ export interface LocalLedgerState {
 
 type ExpenseFields = Omit<LedgerExpense, 'id' | 'createdBy' | 'updatedBy' | 'createdByBot' | 'updatedByBot' | 'version' | 'createdAt' | 'updatedAt'>;
 type ExpenseCreate = Pick<ExpenseFields, 'currency' | 'amount' | 'payerId' | 'splitMethod' | 'splits'> & Partial<ExpenseFields>;
+type RepaymentFields = Pick<LedgerRepayment, 'currency' | 'amount' | 'fromId' | 'toId' | 'date' | 'note'>;
+type RepaymentCreate = Omit<RepaymentFields, 'note'> & { date: string; note?: string | null };
 type MemberFields = Omit<ExpenseMember, 'id' | 'version'>;
 type MemberCreate = Pick<MemberFields, 'name'> & Partial<MemberFields>;
 
@@ -26,7 +28,10 @@ export type LedgerOp =
   | { type: 'expense.delete'; id: string; expectedVersion: number }
   | { type: 'expenseMember.put'; id: string; body: MemberCreate }
   | { type: 'expenseMember.patch'; id: string; expectedVersion: number; body: Partial<MemberFields> }
-  | { type: 'expenseMember.delete'; id: string; expectedVersion: number };
+  | { type: 'expenseMember.delete'; id: string; expectedVersion: number }
+  | { type: 'repayment.put'; id: string; body: RepaymentCreate }
+  | { type: 'repayment.patch'; id: string; expectedVersion: number; body: Partial<RepaymentFields> }
+  | { type: 'repayment.delete'; id: string; expectedVersion: number };
 
 export type LedgerQueue = Pick<OfflineQueue, 'enqueue' | 'flush' | 'listPending' | 'subscribe' | 'getSnapshot'>;
 
@@ -48,23 +53,26 @@ const LOADING: LocalLedgerState = { status: 'loading', ledger: null, canWrite: f
 
 function currentRecord(ledger: ExpenseLedger | null, op: LedgerOp): Record<string, unknown> | undefined {
   if (!ledger || op.type.endsWith('.put')) return undefined;
-  const rows: readonly { id: string }[] = op.type.startsWith('expenseMember.') ? ledger.members : ledger.expenses;
+  const rows: readonly { id: string }[] = op.type.startsWith('expenseMember.') ? ledger.members : op.type.startsWith('repayment.') ? ledger.repayments : ledger.expenses;
   const row = rows.find((r) => r.id === op.id);
   return row ? { ...row } : undefined;
 }
 
 function toRequest(tripId: string, op: LedgerOp, base?: Record<string, unknown>) {
-  const collection = op.type.startsWith('expenseMember.') ? 'expense-members' : 'expenses';
+  const collection = op.type.startsWith('expenseMember.') ? 'expense-members' : op.type.startsWith('repayment.') ? 'repayments' : 'expenses';
   const path = `/api/trips/${encodeURIComponent(tripId)}/${collection}/${encodeURIComponent(op.id)}`;
   switch (op.type) {
     case 'expense.put':
     case 'expenseMember.put':
+    case 'repayment.put':
       return { type: op.type, method: 'PUT' as const, path, body: op.body };
     case 'expense.patch':
     case 'expenseMember.patch':
+    case 'repayment.patch':
       return { type: op.type, method: 'PATCH' as const, path, body: { ...op.body, expectedVersion: op.expectedVersion }, ...(base ? { base } : {}) };
     case 'expense.delete':
     case 'expenseMember.delete':
+    case 'repayment.delete':
       return { type: op.type, method: 'DELETE' as const, path: `${path}?expectedVersion=${op.expectedVersion}`, ...(base ? { base } : {}) };
   }
 }

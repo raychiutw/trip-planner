@@ -23,6 +23,7 @@ const snapshot: ExpenseLedger = {
       createdAt: '2027-03-01T03:00:00.000Z', updatedAt: '2027-03-01T03:00:00.000Z',
     },
   ],
+  repayments: [],
   myMemberId: ME,
   canWrite: true,
 };
@@ -84,5 +85,19 @@ describe('套用未送出的分帳操作', () => {
     ]);
     expect(ledger.members.map((m) => m.id)).toEqual([ME]);
     expect(ledger.expenses.map((e) => e.id)).toEqual([E1]);
+  });
+
+  it('離線記一筆還款：出現在還款清單，依日期排序；之後刪除就不見', () => {
+    const R1 = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+    const R2 = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+    const added = applyPendingOps(snapshot, [
+      op('PUT', `/api/trips/${TRIP}/repayments/${R1}`, { currency: 'JPY', amount: 1500, fromId: AMY, toId: ME, date: '2027-03-05' }),
+      op('PUT', `/api/trips/${TRIP}/repayments/${R2}`, { currency: 'TWD', amount: 300, fromId: AMY, toId: ME, date: '2027-03-04', note: '咖啡' }),
+    ]);
+    expect(added.repayments.map((r) => r.id)).toEqual([R2, R1]);
+    expect(added.repayments[1]).toMatchObject({ id: R1, currency: 'JPY', amount: 1500, fromId: AMY, toId: ME, date: '2027-03-05', note: null, version: 0, createdBy: 'u1' });
+
+    const removed = applyPendingOps(added, [op('DELETE', `/api/trips/${TRIP}/repayments/${R2}?expectedVersion=0`)]);
+    expect(removed.repayments.map((r) => r.id)).toEqual([R1]);
   });
 });

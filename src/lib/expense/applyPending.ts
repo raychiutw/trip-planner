@@ -1,4 +1,4 @@
-import type { ExpenseLedger, ExpenseMember, LedgerExpense } from './types';
+import type { ExpenseLedger, ExpenseMember, LedgerExpense, LedgerRepayment } from './types';
 
 export interface PendingLedgerOp {
   method: 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -8,10 +8,10 @@ export interface PendingLedgerOp {
   accountId: string;
 }
 
-const COLLECTIONS = { expenses: 'expenses', 'expense-members': 'members' } as const;
+const COLLECTIONS = { expenses: 'expenses', 'expense-members': 'members', repayments: 'repayments' } as const;
 type Collection = (typeof COLLECTIONS)[keyof typeof COLLECTIONS];
 
-const PATH = /^\/api\/trips\/([^/?]+)\/(expenses|expense-members)\/([^/?]+)(?:\?.*)?$/;
+const PATH = /^\/api\/trips\/([^/?]+)\/(expenses|expense-members|repayments)\/([^/?]+)(?:\?.*)?$/;
 
 export function parseLedgerPath(path: string): { tripId: string; collection: Collection; id: string } | null {
   const match = PATH.exec(path);
@@ -37,6 +37,16 @@ function createExpense(id: string, op: PendingLedgerOp): LedgerExpense {
   } as LedgerExpense;
 }
 
+function createRepayment(id: string, op: PendingLedgerOp): LedgerRepayment {
+  return {
+    date: null, note: null,
+    ...withoutVersion(op.body),
+    id,
+    createdBy: op.accountId, updatedBy: op.accountId, createdByBot: null, updatedByBot: null,
+    version: 0, createdAt: op.createdAt, updatedAt: op.createdAt,
+  } as LedgerRepayment;
+}
+
 function patchExpense(expense: LedgerExpense, op: PendingLedgerOp): LedgerExpense {
   return { ...expense, ...withoutVersion(op.body), updatedBy: op.accountId, updatedByBot: null, updatedAt: op.createdAt } as LedgerExpense;
 }
@@ -50,7 +60,7 @@ function patchMember(member: ExpenseMember, op: PendingLedgerOp): ExpenseMember 
   return { ...member, ...withoutVersion(op.body) } as ExpenseMember;
 }
 
-function compareExpenses(a: LedgerExpense, b: LedgerExpense): number {
+function compareExpenses(a: Pick<LedgerExpense, 'id' | 'date' | 'createdAt'>, b: Pick<LedgerExpense, 'id' | 'date' | 'createdAt'>): number {
   if (a.date !== b.date) {
     if (a.date === null) return 1;
     if (b.date === null) return -1;
@@ -68,6 +78,7 @@ function compareMembers(a: ExpenseMember, b: ExpenseMember): number {
 export function applyPendingOps(snapshot: ExpenseLedger, ops: readonly PendingLedgerOp[]): ExpenseLedger {
   let expenses = snapshot.expenses;
   let members = snapshot.members;
+  let repayments = snapshot.repayments ?? [];
   for (const op of ops) {
     const target = parseLedgerPath(op.path);
     if (!target || target.tripId !== snapshot.tripId) continue;
@@ -77,6 +88,11 @@ export function applyPendingOps(snapshot: ExpenseLedger, ops: readonly PendingLe
       if (op.method === 'PUT' && !current) expenses = [...expenses, createExpense(id, op)];
       else if (op.method === 'PATCH' && current) expenses = expenses.map((e) => (e.id === id ? patchExpense(e, op) : e));
       else if (op.method === 'DELETE') expenses = expenses.filter((e) => e.id !== id);
+    } else if (target.collection === 'repayments') {
+      const current = repayments.find((r) => r.id === id);
+      if (op.method === 'PUT' && !current) repayments = [...repayments, createRepayment(id, op)];
+      else if (op.method === 'PATCH' && current) repayments = repayments.map((r) => (r.id === id ? { ...r, ...withoutVersion(op.body), updatedBy: op.accountId, updatedByBot: null, updatedAt: op.createdAt } as LedgerRepayment : r));
+      else if (op.method === 'DELETE') repayments = repayments.filter((r) => r.id !== id);
     } else {
       const current = members.find((m) => m.id === id);
       if (op.method === 'PUT' && !current) members = [...members, createMember(id, op, members)];
@@ -84,6 +100,6 @@ export function applyPendingOps(snapshot: ExpenseLedger, ops: readonly PendingLe
       else if (op.method === 'DELETE') members = members.filter((m) => m.id !== id);
     }
   }
-  if (expenses === snapshot.expenses && members === snapshot.members) return snapshot;
-  return { ...snapshot, expenses: [...expenses].sort(compareExpenses), members: [...members].sort(compareMembers) };
+  if (expenses === snapshot.expenses && members === snapshot.members && repayments === snapshot.repayments) return snapshot;
+  return { ...snapshot, expenses: [...expenses].sort(compareExpenses), members: [...members].sort(compareMembers), repayments: [...repayments].sort(compareExpenses) };
 }

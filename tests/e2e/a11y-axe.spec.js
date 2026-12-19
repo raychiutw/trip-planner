@@ -50,6 +50,8 @@ const PAGES = [
   { name: 'expense', path: '/trip/okinawa-trip-2026-Ray/expense' },
   { name: 'expense-sheet', path: '/trip/okinawa-trip-2026-Ray/expense?op=expense' },
   { name: 'expense-members', path: '/trip/okinawa-trip-2026-Ray/expense?op=members' },
+  { name: 'expense-settle', path: '/trip/okinawa-trip-2026-Ray/expense?op=settle' },
+  { name: 'repayment-sheet', path: '/trip/okinawa-trip-2026-Ray/expense?repay=1' },
   { name: 'bot', path: '/bot' },
   { name: 'bot-token-detail', path: '/bot/token/at-2' },
   { name: 'bot-oauth-detail', path: '/bot/oauth/https%3A%2F%2Fclaude.ai%2Foauth%2Fmcp-client-metadata' },
