@@ -13,6 +13,18 @@ describe('resolvePage 路由對應頁名', () => {
     ['/oauth/consent', '授權', false],
     ['/s/tok', '分享行程', false],
     ['/bot', 'Bot', false],
+    ['/map', '地圖', true],
+    ['/trip/abc/map', '地圖', true],
+    ['/trip/abc/stop/9/edit', '編輯景點', true],
+    ['/trip/abc/stop/9', '行程', true],
+    ['/trips', '行程', false],
+    ['/trips/', '行程', false],
+    ['/favorites', '收藏', false],
+    ['/favorites/12', '收藏', false],
+    ['/explore', '探索', false],
+    ['/explore/abc', '探索', false],
+    ['/bot/connect', 'Bot', false],
+    ['/account', '帳號', false],
   ];
   for (const [path, label, withTrip] of cases) {
     it(path, () => expect(resolvePage(path)).toEqual([label, withTrip]));
