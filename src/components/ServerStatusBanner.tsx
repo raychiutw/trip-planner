@@ -6,7 +6,7 @@
  * 時 sticky banner top-of-page 提示。online 時不 render。
  *
  * 不檢 /api/health endpoint：useOnlineStatus 已 cover apiFetch 失敗 +
- * navigator.onLine + SW message 三個 signal source，再加 health ping 是
+ * navigator.onLine 兩個 signal source，再加 health ping 是
  * 重複 + 加 quota burn。Health endpoint 給外部 uptime monitor 用。
  */
 import { useLayoutEffect, useRef } from 'react';
