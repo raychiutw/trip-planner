@@ -1,10 +1,10 @@
 /**
- * GlobalBottomNav 4-tab unit test — rev2「手機也做」（owner 2026-07-18）
+ * GlobalBottomNav 5-tab unit test — rev2「手機也做」（owner 2026-07-18）
  *
- * 底部 nav 4-tab：行程 / 地圖 / 收藏 / Bot（ADR-0015：聊天退場，Bot 放最後）（帳號/登入 移出 tab slot →
+ * 底部 nav 5-tab：行程 / 地圖 / 分帳 / 收藏 / Bot（#1847 加入分帳）（ADR-0015：聊天退場，Bot 放最後）（帳號/登入 移出 tab slot →
  * 手機統一 header 右上帳號圓圈 <AccountCircle/>、桌機 sidebar 左下 chip）。
  * 對齊 mockup「4 格：帳號移到 titlebar 右上，不佔 tab slot」。
- *   - authed / anon 皆 4 tab（無帳號、無登入）
+ *   - authed / anon 皆 5 tab（無帳號、無登入）
  *   - 「地圖」 active 對 /map + /trip/:id/map（不對 /manage/map-xxx）
  *   - 「行程」 active 對 /trips + /trip/:id（不對 /trip/:id/map）
  *   - 觸控目標 ≥44px
@@ -22,12 +22,12 @@ function renderNav(opts: { authed: boolean; pathname: string }) {
   );
 }
 
-describe('GlobalBottomNav — 4-tab IA（HIG 2026-07-23：帳號移出 tab → header 圓圈）', () => {
-  it('logged-in render 4 tabs，順序為行程 / 地圖 / 收藏 / Bot（帳號不在 tab）', () => {
+describe('GlobalBottomNav — 5-tab IA（HIG 2026-07-23：帳號移出 tab → header 圓圈）', () => {
+  it('logged-in render 5 tabs，順序為行程 / 地圖 / 分帳 / 收藏 / Bot（帳號不在 tab）', () => {
     const { container } = renderNav({ authed: true, pathname: '/trips' });
     const tabs = Array.from(container.querySelectorAll('a.tp-global-bottom-nav-btn'));
-    expect(tabs.map((a) => a.textContent)).toEqual(['行程', '地圖', '收藏', 'Bot']);
-    expect(tabs.map((a) => a.getAttribute('href'))).toEqual(['/trips', '/map', '/favorites', '/bot']);
+    expect(tabs.map((a) => a.textContent)).toEqual(['行程', '地圖', '分帳', '收藏', 'Bot']);
+    expect(tabs.map((a) => a.getAttribute('href'))).toEqual(['/trips', '/map', '/expense', '/favorites', '/bot']);
     expect(screen.queryByTestId('global-bottom-nav-chat')).toBeNull();
     // HIG 4-tab（grill v2，2026-07-23，supersede #1120 五-tab）：帳號/登入 移出 tab slot
     // → header 右上 <AccountCircle/> 圓圈 → Account sheet。
@@ -35,7 +35,7 @@ describe('GlobalBottomNav — 4-tab IA（HIG 2026-07-23：帳號移出 tab → h
     expect(screen.queryByTestId('global-bottom-nav-login')).toBeNull();
   });
 
-  it('logged-out 也 4 tab（無帳號、無登入）', () => {
+  it('logged-out 也 5 tab（無帳號、無登入）', () => {
     renderNav({ authed: false, pathname: '/trips' });
     expect(screen.getByTestId('global-bottom-nav-bot')).toBeTruthy();
     expect(screen.getByTestId('global-bottom-nav-favorites')).toBeTruthy();
@@ -43,9 +43,9 @@ describe('GlobalBottomNav — 4-tab IA（HIG 2026-07-23：帳號移出 tab → h
     expect(screen.queryByTestId('global-bottom-nav-account')).toBeNull();
   });
 
-  it('nav render 4 個連結', () => {
+  it('nav render 5 個連結', () => {
     const { container } = renderNav({ authed: true, pathname: '/trips' });
-    expect(container.querySelectorAll('a.tp-global-bottom-nav-btn').length).toBe(4);
+    expect(container.querySelectorAll('a.tp-global-bottom-nav-btn').length).toBe(5);
   });
 
   it('在 /map「地圖」 tab is-active', () => {
@@ -77,6 +77,12 @@ describe('GlobalBottomNav — 4-tab IA（HIG 2026-07-23：帳號移出 tab → h
   it('在 /bot「Bot」 tab is-active，其餘不 active', () => {
     renderNav({ authed: true, pathname: '/bot' });
     expect(screen.getByTestId('global-bottom-nav-bot').className).toContain('is-active');
+    expect(screen.getByTestId('global-bottom-nav-trips').className).not.toContain('is-active');
+  });
+
+  it('在 /trip/okinawa/expense「分帳」 tab is-active 而「行程」 不 active', () => {
+    renderNav({ authed: true, pathname: '/trip/okinawa/expense' });
+    expect(screen.getByTestId('global-bottom-nav-expense').className).toContain('is-active');
     expect(screen.getByTestId('global-bottom-nav-trips').className).not.toContain('is-active');
   });
 

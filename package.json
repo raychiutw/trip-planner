@@ -19,6 +19,7 @@
     "typecheck:functions": "tsc --noEmit -p tsconfig.functions.json",
     "gen:api": "node scripts/gen-api.mjs",
     "check:api-contract": "node scripts/gen-api.mjs --check",
+    "check:split-core": "node scripts/sync-split-core.mjs --check",
     "test": "vitest run --maxWorkers=2",
     "test:watch": "vitest",
     "test:e2e": "playwright test",

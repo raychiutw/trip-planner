@@ -15,6 +15,8 @@ describe('resolvePage 路由對應頁名', () => {
     ['/bot', 'Bot', false],
     ['/map', '地圖', true],
     ['/trip/abc/map', '地圖', true],
+    ['/expense', '分帳', true],
+    ['/trip/abc/expense', '分帳', true],
     ['/trip/abc/stop/9/edit', '編輯景點', true],
     ['/trip/abc/stop/9', '行程', true],
     ['/trips', '行程', false],

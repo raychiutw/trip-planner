@@ -45,6 +45,7 @@ const NO_TAB_OVERLAP_PAGES = [
   { name: 'favorites', path: '/favorites' },
   { name: 'account', path: '/account' },
   { name: 'bot', path: '/bot' },
+  { name: 'expense', path: `/trip/${TRIP_ID}/expense` },
   { name: 'bot-token-detail', path: '/bot/token/at-2' },
   { name: 'bot-oauth-detail', path: '/bot/oauth/https%3A%2F%2Fclaude.ai%2Foauth%2Fmcp-client-metadata' },
   { name: 'bot-connect', path: '/bot/connect' },
@@ -122,6 +123,7 @@ const SCALING_SELECTORS = [
 const SCALING_PAGES = [
   { name: 'trip-detail', path: `/trips?selected=${TRIP_ID}` },
   { name: 'map', path: `/trip/${TRIP_ID}/map?day=all` },
+  { name: 'expense', path: `/trip/${TRIP_ID}/expense` },
   { name: 'bot', path: '/bot' },
   { name: 'account', path: '/account' },
 ];

@@ -9,7 +9,7 @@
  */
 
 export interface NavItem {
-  key: 'trips' | 'map' | 'favorites' | 'bot';
+  key: 'trips' | 'map' | 'expense' | 'favorites' | 'bot';
   label: string;
   href: string;
   icon: string;
@@ -28,7 +28,8 @@ export interface NavItem {
 // 但 /manage/map-xxx 不誤觸（純文字 prefix 不夠精確）。
 const MAP_ACTIVE_PATTERNS = [/^\/trip\/[^/]+\/map\/?$/, /^\/trip\/[^/]+\/stop\/[^/]+\/map\/?$/];
 // 「行程」 tab — /trips + /trip/:id + 子路由 active，但 /trip/:id/map 與 stop/:id/map 算地圖。
-const TRIPS_ACTIVE_PATTERNS = [/^\/trip\/[^/]+(?:\/?$|\/(?!(?:map|stop\/[^/]+\/map)\/?$).*)/];
+const TRIPS_ACTIVE_PATTERNS = [/^\/trip\/[^/]+(?:\/?$|\/(?!(?:map|expense|stop\/[^/]+\/map)\/?$).*)/];
+const EXPENSE_ACTIVE_PATTERNS = [/^\/trip\/[^/]+\/expense\/?$/];
 // 「收藏」 tab — /favorites primary + /favorites/* 子路由 + /explore（secondary entry）。
 const FAVORITES_ACTIVE_PATTERNS = [/^\/explore(?:\/|$)/, /^\/favorites\//];
 
@@ -37,6 +38,7 @@ const tripDetailHref = (tripId: string) => `/trips?selected=${encodeURIComponent
 export const PRIMARY_NAV_ITEMS: ReadonlyArray<NavItem> = [
   { key: 'trips',     label: '行程', href: '/trips',     icon: 'nav-suitcase', iconActive: 'nav-suitcase-fill', matchPrefixes: ['/trips'], additionalActivePatterns: TRIPS_ACTIVE_PATTERNS, tripHref: tripDetailHref, rootListsTrips: true },
   { key: 'map',       label: '地圖', href: '/map',       icon: 'nav-map', iconActive: 'nav-map-fill',   matchPrefixes: ['/map'], exactOnly: true, additionalActivePatterns: MAP_ACTIVE_PATTERNS, tripHref: (id) => `/trip/${encodeURIComponent(id)}/map` },
+  { key: 'expense',   label: '分帳', href: '/expense',   icon: 'nav-split', iconActive: 'nav-split-fill', matchPrefixes: ['/expense'], exactOnly: true, additionalActivePatterns: EXPENSE_ACTIVE_PATTERNS, tripHref: (id) => `/trip/${encodeURIComponent(id)}/expense` },
   { key: 'favorites', label: '收藏', href: '/favorites', icon: 'nav-fav', iconActive: 'nav-fav-fill',   matchPrefixes: ['/favorites'], additionalActivePatterns: FAVORITES_ACTIVE_PATTERNS },
   { key: 'bot',       label: 'Bot',  href: '/bot',       icon: 'nav-bot', iconActive: 'nav-bot-fill',   matchPrefixes: ['/bot'], sidebarFooter: true },
   // 帳號不在 tab（HIG 4-tab，grill v2 owner 2026-07-23，supersede #1120 五-tab）：

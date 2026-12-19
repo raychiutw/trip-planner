@@ -47,7 +47,7 @@ describe('audit fix source locks — medium tier', () => {
     // GlobalBottomNav（手機膠囊）+ DesktopSidebar（桌機 sidebar）共用同一份、無漂移。
     const nav = read('src/components/shell/navItems.ts');
     // 行程 pattern excludes map + stop/map; map pattern covers both map routes
-    expect(nav).toContain('/^\\/trip\\/[^/]+(?:\\/?$|\\/(?!(?:map|stop\\/[^/]+\\/map)\\/?$).*)/');
+    expect(nav).toContain('/^\\/trip\\/[^/]+(?:\\/?$|\\/(?!(?:map|expense|stop\\/[^/]+\\/map)\\/?$).*)/');
     expect(nav).toMatch(/stop\\\/\[\^\/\]\+\\\/map\\\/\?\$/); // MAP pattern now includes stop/:id/map
   });
 
