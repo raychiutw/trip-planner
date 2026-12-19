@@ -315,6 +315,7 @@ API 的整合測試（miniflare + 真 D1）隨舊入口刪除，現在在 trip-p
 | [0013](docs/adr/0013-selection-style-tonal-bg-solid-icon.md) | 選取樣式：淡柔褐 accent-bg 底 + `--color-selected-fg` + 實心圖示，取代實心 accent-fill 膠囊（Accepted 2026-11-14，#1707） |
 | [0014](docs/adr/0014-third-party-access-token-and-mcp-oauth.md) | 第三方存取：存取權杖與 MCP OAuth 並行、只限公開 MCP、存取範圍與成員角色取交集（Accepted 2026-12-11） |
 | [0015](docs/adr/0015-retire-builtin-ai-bots-write-directly.md) | 內建 AI 退場：聊天、AI 健檢、AI 筆記改由第三方工具（Bot）透過公開 MCP 直接讀寫，取代 0007、0012（Accepted 2026-12-11） |
+| [0016](docs/adr/0016-expense-per-currency-settlement-client-computed.md) | 分帳：每筆只存原幣別、按幣別分開結算、結算時才輸入匯率合併；幣別設定是獨立的分帳設定；結算在用戶端算，TypeScript（api 持有、逐字複製到 web）與 Dart 兩份實作共用測試資料（Accepted 2026-12-20） |
 
 新決策**新增 ADR**，不要改回寫在這裡；被推翻的舊決策標 superseded、不要刪。
 
