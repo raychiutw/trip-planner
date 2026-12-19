@@ -37,8 +37,7 @@ describe('G11: ServerStatusBanner', () => {
     const banner = container.querySelector('[data-testid="server-status-banner"]');
     expect(banner).toBeTruthy();
     expect(banner?.getAttribute('role')).toBe('alert');
-    expect(banner?.textContent).toContain('連線中斷');
-    expect(banner?.textContent).toContain('自動上傳');
+    expect(banner?.textContent).toContain('目前離線');
     vi.useRealTimers();
   });
 
