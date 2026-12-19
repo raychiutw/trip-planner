@@ -4,7 +4,7 @@ const WEB = 3111;
 
 export default defineConfig({
   testDir: './tests/e2e',
-  testMatch: [/offline-navigation\.spec\.js$/],
+  testMatch: [/offline-(navigation|cold-start)\.spec\.js$/],
   timeout: 60000,
   retries: process.env.CI ? 2 : 0,
   workers: 1,

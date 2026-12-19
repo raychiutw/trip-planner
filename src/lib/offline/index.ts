@@ -41,6 +41,12 @@ export function getOfflineQueue(): OfflineQueue {
   return singleton;
 }
 
+export async function rememberedAccountId(): Promise<string | null> {
+  const queue = getOfflineQueue();
+  await queue.restore();
+  return queue.getSnapshot().accountId;
+}
+
 let readCache: ReadCache | null = null;
 
 export function getReadCache(): ReadCache {
