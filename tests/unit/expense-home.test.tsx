@@ -411,3 +411,16 @@ describe('幣別與匯率', () => {
     expect(saveSettings).not.toHaveBeenCalled();
   });
 });
+
+describe('桌機 viewer', () => {
+  it('帳本列沒有情境選單，點列仍打開明細', () => {
+    setup({ ledger: ledger({ canWrite: false }), desktop: true });
+    const row = screen.getByRole("row", { name: /一蘭拉麵/ });
+    fireEvent.contextMenu(row);
+    expect(screen.queryByRole('menu')).toBeNull();
+    fireEvent.keyDown(row, { key: 'F10', shiftKey: true });
+    expect(screen.queryByRole('menu')).toBeNull();
+    fireEvent.click(row);
+    expect(within(screen.getByTestId('pane')).getByTestId('expense-op-detail')).toBeTruthy();
+  });
+});

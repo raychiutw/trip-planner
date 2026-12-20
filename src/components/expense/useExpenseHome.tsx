@@ -228,7 +228,7 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
     }
     return items;
   };
-  const openMenu = canWrite || desktop ? (id: string, x: number, y: number) => setMenu({ id, x, y }) : undefined;
+  const openMenu = canWrite ? (id: string, x: number, y: number) => setMenu({ id, x, y }) : undefined;
 
   const settlement = useMemo(() => ledgerSettlement(ledger, currencies ?? []), [ledger, currencies]);
   const openRepay: RepayHandler | undefined = canWrite
