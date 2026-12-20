@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import Icon from '../shared/Icon';
 import ConfirmModal from '../shared/ConfirmModal';
 import StackPanelHeader from '../shell/StackPanelHeader';
@@ -12,8 +11,8 @@ import { MemberEditor, MemberList, memberDraftOf, memberDraftValid, type MemberD
 import { EXPENSE_STYLES } from './expenseStyles';
 import { CurrencySettingsView, HomeSummary, SettlementView, type RepayHandler, type SaveSettlementSettings } from './ExpenseSettlement';
 import { ledgerSettlement } from '../../lib/expense/settlementView';
-import { isAnySheetOpen } from '../../hooks/useSheetBehavior';
-import { isEditableTarget } from '../../lib/isEditableTarget';
+import { isPaneOp, useExpenseUrlState } from './useExpenseUrlState';
+import { useExpenseShortcuts } from './useExpenseShortcuts';
 import { shortcutAttrs, shortcutTitle } from '../../lib/globalShortcuts';
 import { showToast } from '../../lib/toastBus';
 import { newClientId } from '../../lib/expense/clientId';
@@ -53,13 +52,7 @@ export interface ExpenseHome {
   back: (() => void) | null;
 }
 
-type Op = '' | 'expense' | 'edit' | 'detail' | 'members' | 'settle' | 'currencies';
-const OPS: Op[] = ['expense', 'edit', 'detail', 'members', 'settle', 'currencies'];
 const NEW_MEMBER = 'new';
-
-function isPaneOp(op: Op): boolean {
-  return op === 'detail' || op === 'members' || op === 'settle' || op === 'currencies';
-}
 
 type Confirm =
   | { kind: 'expense'; expense: LedgerExpense }
@@ -75,12 +68,7 @@ function referenced(ledger: ExpenseLedger, memberId: string): boolean {
 }
 
 export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, pendingIds = [], today, banner, conflicts, saveSettings, currencySection }: ExpenseHomeOptions): ExpenseHome {
-  const [params, setParams] = useSearchParams();
-  const rawOp = params.get('op') ?? '';
-  const op: Op = (OPS as string[]).includes(rawOp) ? (rawOp as Op) : '';
-  const sel = params.get('sel');
-  const copyId = params.get('copy');
-  const conflictId = params.get('conflict');
+  const { params, op, sel, copyId, conflictId, go, close, closeAll } = useExpenseUrlState();
   const [menu, setMenu] = useState<{ id: string | null; x: number; y: number } | null>(null);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
@@ -90,37 +78,13 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
   const locked = (record: { id: string; version: number } | null) => !!record && record.version === 0 && pendingIds.includes(record.id);
   const editable = (e: LedgerExpense | null) => canWrite && !!e && e.version > 0;
 
-  const go = useCallback((next: Record<string, string | null>, { push = true }: { push?: boolean } = {}) => {
-    const p = new URLSearchParams(params);
-    for (const [k, v] of Object.entries(next)) { if (v) p.set(k, v); else p.delete(k); }
-    setParams(p, push ? undefined : { replace: true });
-  }, [params, setParams]);
-
-  const close = useCallback((fallback: Record<string, string | null>) => go(fallback, { push: false }), [go]);
-
-  const closeAll = useCallback(() => go({ op: null, sel: null, copy: null }, { push: false }), [go]);
-
   const run = useCallback((op: LedgerOp) => {
     submit(op).catch(() => showToast('沒有存到，你沒有這趟行程分帳的修改權限。', 'error', 5000));
   }, [submit]);
 
   const openNew = useCallback(() => { if (canWrite) go({ op: 'expense', copy: null }); }, [canWrite, go]);
 
-  useEffect(() => {
-    if (!desktop) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.isComposing || e.repeat || e.defaultPrevented) return;
-      if (canWrite && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'n' && !op && !params.get('repay')) {
-        e.preventDefault();
-        openNew();
-      } else if (e.key === 'Escape' && isPaneOp(op) && !isAnySheetOpen() && !isEditableTarget(e.target) && !menu && !confirm) {
-        e.preventDefault();
-        closeAll();
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [desktop, canWrite, op, menu, confirm, openNew, closeAll, params]);
+  useExpenseShortcuts({ desktop, canWrite, op, repayOpen: !!params.get('repay'), overlayOpen: !!menu || !!confirm, openNew, closeAll });
 
   const fix = op === 'edit' && conflictId && sel
     ? conflicts?.items.find((c) => String(c.id) === conflictId && parseConflictPath(c.path).entity === 'expense' && parseConflictPath(c.path).entityId === sel) ?? null
