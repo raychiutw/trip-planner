@@ -37,7 +37,7 @@ report.html
 # D1 daily backup JSON dumps (scripts/dump-d1.js output)
 backups/
 
-# tp-workspace / tp-team-workspace / tp-claude-design-workspace 已移除 2026-07-29：
+# 舊的 eval 工作目錄（*-workspace）已移除 2026-07-29：
 # 它們是 eval 產出目錄放在 .claude/skills/ 下（無 SKILL.md，不是 skill）。
 # 觸發率 fixture 已搬到 tests/skill-triggers/。
 

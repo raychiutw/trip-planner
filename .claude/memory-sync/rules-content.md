@@ -13,12 +13,4 @@
 
 ## Skill 清單
 
-- `/tp-create`：從零產生完整行程 MD 檔案群
-- `/tp-edit`：自然語言描改指定行程 MD
-- `/tp-request`：處理旅伴 GitHub Issue 修改請求
-- `/tp-rebuild`：全面重整單一行程 MD
-- `/tp-rebuild-all`：批次重建所有行程
-- `/tp-check`：唯讀品質規則驗證
-- `/tp-patch`：跨行程局部欄位批次更新
-- `/tp-deploy`：commit + push + 開啟 Cloudflare Pages
-- `/tp-run`、`/tp-shutdown`：本機開發伺服器
+行程資料技能已退場（ADR-0018）；tp skill 只留 `/tp-daily-check`（在 trip-planner-agent repo）。

@@ -95,5 +95,3 @@ label: 北谷          # ≤ 8 字
 
 - `data/dist/` 由 build 產生，嚴禁手動編輯
 - 異動 MD 格式時須同步更新 `data/examples/*.md`
-- tp-create 三階段：Phase 1 讀 examples 產骨架 → Phase 2 並行搜尋充填 → Phase 3 驗證
-- tp-create 易遺漏 `hotel.checkout`
