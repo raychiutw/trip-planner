@@ -9869,7 +9869,7 @@ export interface paths {
                         "application/json": components["schemas"]["ExpenseMember"];
                     };
                 };
-                /** @description 驗證失敗：DATA_VALIDATION（JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion）或 EXPENSE_INVALID（違反分帳規則，見 reason） */
+                /** @description 驗證失敗（DATA_VALIDATION）：JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion；違反分帳規則時另帶 reason */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -9942,7 +9942,7 @@ export interface paths {
                         "application/json": components["schemas"]["ExpenseDeleted"];
                     };
                 };
-                /** @description 驗證失敗：DATA_VALIDATION（JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion）或 EXPENSE_INVALID（違反分帳規則，見 reason） */
+                /** @description 驗證失敗（DATA_VALIDATION）：JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion；違反分帳規則時另帶 reason */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -10017,7 +10017,7 @@ export interface paths {
                         "application/json": components["schemas"]["ExpenseMember"];
                     };
                 };
-                /** @description 驗證失敗：DATA_VALIDATION（JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion）或 EXPENSE_INVALID（違反分帳規則，見 reason） */
+                /** @description 驗證失敗（DATA_VALIDATION）：JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion；違反分帳規則時另帶 reason */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -10109,7 +10109,7 @@ export interface paths {
                         "application/json": components["schemas"]["Expense"];
                     };
                 };
-                /** @description 驗證失敗：DATA_VALIDATION（JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion）或 EXPENSE_INVALID（違反分帳規則，見 reason） */
+                /** @description 驗證失敗（DATA_VALIDATION）：JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion；違反分帳規則時另帶 reason */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -10173,7 +10173,7 @@ export interface paths {
                         "application/json": components["schemas"]["ExpenseDeleted"];
                     };
                 };
-                /** @description 驗證失敗：DATA_VALIDATION（JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion）或 EXPENSE_INVALID（違反分帳規則，見 reason） */
+                /** @description 驗證失敗（DATA_VALIDATION）：JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion；違反分帳規則時另帶 reason */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -10248,7 +10248,7 @@ export interface paths {
                         "application/json": components["schemas"]["Expense"];
                     };
                 };
-                /** @description 驗證失敗：DATA_VALIDATION（JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion）或 EXPENSE_INVALID（違反分帳規則，見 reason） */
+                /** @description 驗證失敗（DATA_VALIDATION）：JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion；違反分帳規則時另帶 reason */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -10340,7 +10340,7 @@ export interface paths {
                         "application/json": components["schemas"]["Repayment"];
                     };
                 };
-                /** @description 驗證失敗：DATA_VALIDATION（JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion）或 EXPENSE_INVALID（違反分帳規則，見 reason） */
+                /** @description 驗證失敗（DATA_VALIDATION）：JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion；違反分帳規則時另帶 reason */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -10404,7 +10404,7 @@ export interface paths {
                         "application/json": components["schemas"]["ExpenseDeleted"];
                     };
                 };
-                /** @description 驗證失敗：DATA_VALIDATION（JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion）或 EXPENSE_INVALID（違反分帳規則，見 reason） */
+                /** @description 驗證失敗（DATA_VALIDATION）：JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion；違反分帳規則時另帶 reason */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -10479,7 +10479,7 @@ export interface paths {
                         "application/json": components["schemas"]["Repayment"];
                     };
                 };
-                /** @description 驗證失敗：DATA_VALIDATION（JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion）或 EXPENSE_INVALID（違反分帳規則，見 reason） */
+                /** @description 驗證失敗（DATA_VALIDATION）：JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion；違反分帳規則時另帶 reason */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -12359,6 +12359,16 @@ export interface components {
             /** @description 樂觀鎖版本；沒設定過為 0，每次修改加 1 */
             version: number;
             updatedAt: string | null;
+            /** @description 經由 Bot（委派憑證）寫入時的 Bot 名稱與憑證 id；人工寫入為 null */
+            createdByBot: {
+                name: string;
+                credentialId: string;
+            } | null;
+            /** @description 經由 Bot（委派憑證）寫入時的 Bot 名稱與憑證 id；人工寫入為 null */
+            updatedByBot: {
+                name: string;
+                credentialId: string;
+            } | null;
         };
         ExpenseCurrencyInUseError: {
             error: {
@@ -12552,6 +12562,16 @@ export interface components {
             sortOrder: number;
             /** @description 樂觀鎖版本。自動帶入、還沒存進資料庫的成員為 0；存進資料庫時為 1，之後每次修改加 1 */
             version: number;
+            /** @description 經由 Bot（委派憑證）寫入時的 Bot 名稱與憑證 id；人工寫入為 null */
+            createdByBot: {
+                name: string;
+                credentialId: string;
+            } | null;
+            /** @description 經由 Bot（委派憑證）寫入時的 Bot 名稱與憑證 id；人工寫入為 null */
+            updatedByBot: {
+                name: string;
+                credentialId: string;
+            } | null;
         };
         Expense: {
             id: string;
@@ -12624,7 +12644,7 @@ export interface components {
         ExpenseInvalidError: {
             error: {
                 /** @enum {string} */
-                code: "EXPENSE_INVALID";
+                code: "DATA_VALIDATION";
                 /** @enum {string} */
                 reason: "CURRENCY_NOT_ALLOWED" | "AMOUNT_INVALID" | "PAYER_UNKNOWN" | "SPLIT_METHOD_INVALID" | "SPLIT_EMPTY" | "SPLIT_MEMBER_UNKNOWN" | "SPLIT_MEMBER_DUPLICATE" | "SPLIT_VALUE_INVALID" | "SPLIT_SUM_MISMATCH" | "MEMBER_UNKNOWN" | "SAME_MEMBER" | "USER_NOT_TRIP_MEMBER";
                 message: string;

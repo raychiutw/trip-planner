@@ -45,7 +45,7 @@ describe('衝突卡片內容', () => {
 
   it('被拒絕：說明原因（幣別已不在旅行幣別），可修正或捨棄，修正連到編輯畫面', () => {
     const body = { currency: 'KRW', amount: 38000, payerId: 'a', splitMethod: 'equal', splits: [{ memberId: 'a' }, { memberId: 'b' }, { memberId: 'c' }, { memberId: 'x' }], title: '藥妝店' };
-    const view = describeConflict(record({ kind: 'rejected', method: 'PUT', body, base: null, errorCode: 'EXPENSE_INVALID', reason: 'CURRENCY_NOT_ALLOWED' }), ctx);
+    const view = describeConflict(record({ kind: 'rejected', method: 'PUT', body, base: null, errorCode: 'DATA_VALIDATION', reason: 'CURRENCY_NOT_ALLOWED' }), ctx);
 
     expect(view.kindLabel).toBe('被拒絕、請修正 · 支出');
     expect(view.danger).toBe(true);

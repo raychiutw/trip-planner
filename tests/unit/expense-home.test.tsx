@@ -215,7 +215,7 @@ describe('衝突待處理的「修正…」', () => {
     const resolve = vi.fn().mockResolvedValue(undefined);
     const conflict = {
       id: 7, accountId: 'u2', createdAt: 'x', kind: 'rejected' as const, type: 'expense.put', method: 'PUT' as const,
-      path: `/api/trips/t1/expenses/${NEW}`, fields: [], errorCode: 'EXPENSE_INVALID', reason: 'CURRENCY_NOT_ALLOWED',
+      path: `/api/trips/t1/expenses/${NEW}`, fields: [], errorCode: 'DATA_VALIDATION', reason: 'CURRENCY_NOT_ALLOWED',
       body: { currency: 'KRW', amount: 38000, payerId: A, splitMethod: 'equal', splits: [{ memberId: A }, { memberId: B }], title: '藥妝店', date: '2027-03-13', category: null, note: null },
     };
     const { submit } = setup({ conflicts: { items: [conflict], resolve } }, `/trip/t1/expense?op=edit&sel=${NEW}&conflict=7`);
@@ -234,7 +234,7 @@ describe('衝突待處理的「修正…」', () => {
     const resolve = vi.fn().mockResolvedValue(undefined);
     const conflict = {
       id: 8, accountId: 'u2', createdAt: 'x', kind: 'rejected' as const, type: 'expense.patch', method: 'PATCH' as const,
-      path: `/api/trips/t1/expenses/${E1}`, fields: ['payerId'], errorCode: 'EXPENSE_INVALID', reason: 'PAYER_UNKNOWN',
+      path: `/api/trips/t1/expenses/${E1}`, fields: ['payerId'], errorCode: 'DATA_VALIDATION', reason: 'PAYER_UNKNOWN',
       body: { title: '一蘭拉麵（加點）', expectedVersion: 1 },
     };
     const { submit } = setup({ conflicts: { items: [conflict], resolve } }, `/trip/t1/expense?op=edit&sel=${E1}&conflict=8`);

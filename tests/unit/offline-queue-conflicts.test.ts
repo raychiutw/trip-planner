@@ -113,14 +113,14 @@ describe('409 STALE_ENTRY 三方合併', () => {
 
 describe('被拒絕', () => {
   it('宣告被拒絕時入庫的類型：400 存成「被拒絕」並附錯誤碼與原因', async () => {
-    const { queue, conflicts, rejected } = setup(() => { throw apiError(400, 'EXPENSE_INVALID', { reason: 'CURRENCY_NOT_ALLOWED' }); });
+    const { queue, conflicts, rejected } = setup(() => { throw apiError(400, 'DATA_VALIDATION', { reason: 'CURRENCY_NOT_ALLOWED' }); });
     await queue.setAccount('u1');
     const body = { currency: 'KRW', amount: 38000, payerId: 'a', splitMethod: 'equal', splits: [{ memberId: 'a' }] };
     await queue.enqueue({ type: 'expense.put', method: 'PUT', path: PATH, body });
 
     const result = await queue.flush();
 
-    expect(await conflicts.list('u1')).toMatchObject([{ kind: 'rejected', errorCode: 'EXPENSE_INVALID', reason: 'CURRENCY_NOT_ALLOWED', body, fields: [] }]);
+    expect(await conflicts.list('u1')).toMatchObject([{ kind: 'rejected', errorCode: 'DATA_VALIDATION', reason: 'CURRENCY_NOT_ALLOWED', body, fields: [] }]);
     expect(result.rejected).toEqual([]);
     expect(rejected).toEqual([]);
   });
@@ -148,7 +148,7 @@ describe('被拒絕', () => {
   });
 
   it('登出時一併清除該帳號的衝突待處理', async () => {
-    const { queue, conflicts } = setup(() => { throw apiError(400, 'EXPENSE_INVALID'); });
+    const { queue, conflicts } = setup(() => { throw apiError(400, 'DATA_VALIDATION'); });
     await queue.setAccount('u1');
     await queue.enqueue({ type: 'expense.put', method: 'PUT', path: PATH, body: {} });
     await queue.flush();
