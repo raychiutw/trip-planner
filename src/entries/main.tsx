@@ -40,13 +40,15 @@ import AccountSheet from '../components/shell/AccountSheet';
 import { AccountSheetProvider, useAccountSheet } from '../contexts/AccountSheetContext';
 import { RefreshProvider } from '../contexts/RefreshContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
-import { PRIMARY_NAV_ITEMS, isItemActive } from '../components/shell/navItems';
+import { activeNavItem } from '../components/shell/navItems';
 import { rememberBranchLocation } from '../lib/branchMemory';
 import { Suspense, StrictMode, useEffect, useRef, type ReactNode } from 'react';
 import { useDarkMode } from '../hooks/useDarkMode';
 import { useKeyboardInset } from '../hooks/useKeyboardInset';
 import { useGlobalShortcuts } from '../lib/globalShortcuts';
-import { ServerStatusBanner } from '../components/ServerStatusBanner';
+import { OfflineQueueStatus } from '../components/OfflineQueueStatus';
+import { useCurrentUser } from '../hooks/useCurrentUser';
+import { getOfflineQueue } from '../lib/offline';
 
 /**
  * v2.31.25 fix #126: dark mode init root-level component。
@@ -82,6 +84,8 @@ const BotPage = lazyWithRetry(() => import('../pages/BotPage'));
 const MyBotDetailPage = lazyWithRetry(() => import('../pages/MyBotDetailPage'));
 const ConnectBotPage = lazyWithRetry(() => import('../pages/ConnectBotPage'));
 const GlobalMapPage = lazyWithRetry(() => import('../pages/GlobalMapPage'));
+const ExpensePage = lazyWithRetry(() => import('../pages/ExpensePage'));
+const ExpenseConflictsPage = lazyWithRetry(() => import('../pages/ExpenseConflictsPage'));
 const ExplorePage = lazyWithRetry(() => import('../pages/ExplorePage'));
 // poi-favorites-rename: 「收藏」primary nav (/favorites)
 const PoiFavoritesPage = lazyWithRetry(() => import('../pages/PoiFavoritesPage'));
@@ -236,7 +240,7 @@ function AccountModalRoutes({ children }: { children: (loc: ReturnType<typeof us
 function BranchLocationTracker() {
   const location = useLocation();
   useEffect(() => {
-    const active = PRIMARY_NAV_ITEMS.find((item) => isItemActive(location.pathname, item));
+    const active = activeNavItem(location.pathname);
     if (active) {
       rememberBranchLocation(active.key, location.pathname + location.search + location.hash);
     }
@@ -253,6 +257,11 @@ function KeyboardInsetTracker() {
   useKeyboardInset();
   useGlobalShortcuts(); // 全域快捷鍵（#1697）同樣全站掛一次
   return null;
+}
+
+function OfflineQueueStatusHost() {
+  const { user } = useCurrentUser();
+  return <OfflineQueueStatus queue={getOfflineQueue()} userId={user === undefined ? undefined : user?.id ?? null} />;
 }
 
 /** DocumentTitleTracker — 全站掛一次 useDocumentTitle（#1696）。需在 ActiveTripProvider 內。 */
@@ -273,7 +282,7 @@ if (el) {
   const router = createBrowserRouter([{ path: '*', element: (
           <AccountSheetProvider>
           <DarkModeInit />
-          <ServerStatusBanner />
+          <OfflineQueueStatusHost />
           <BranchLocationTracker />
           <KeyboardInsetTracker />
           <ActiveTripProvider>
@@ -301,6 +310,7 @@ if (el) {
               <Route path="/bot/:kind/:id" element={<MyBotDetailPage />} />
               <Route path="/bot/connect" element={<ConnectBotPage />} />
               <Route path="/map" element={<GlobalMapPage />} />
+              <Route path="/expense" element={<ExpensePage />} />
               <Route path="/explore" element={<ExplorePage />} />
               {/* poi-favorites-rename: PoiFavoritesPage primary nav route */}
               <Route path="/favorites" element={<PoiFavoritesPage />} />
@@ -347,6 +357,8 @@ if (el) {
               {/* 只做轉址的兩條放在 TripLayout 外：放裡面會先抓一次行程，轉到 /trips 後 TripPage 又抓一次。 */}
               <Route path="/trip/:tripId" element={<TripIndexRedirect />} />
               <Route path="/trip/:tripId/stop/:entryId" element={<StopDetailRedirect />} />
+              <Route path="/trip/:tripId/expense" element={<ExpensePage />} />
+              <Route path="/trip/:tripId/expense/conflicts" element={<ExpenseConflictsPage />} />
               <Route path="/trip/:tripId" element={<TripLayout />}>
                 <Route path="map" element={<MapPage />} />
                 <Route path="stop/:entryId/map" element={<MapPage />} />

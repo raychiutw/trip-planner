@@ -65,7 +65,7 @@ export function EntryTimeChip({ tripId, entryId, dayNum, start, end }: {
     if (nextEnd !== (end || null)) body.end_time = nextEnd;
     if (Object.keys(body).length === 0) return; // 無變動 → 不打
     // #1260：後端已依抵達時間重排當日；module 內 emit + 重算，這裡只決定 toast。
-    const r = await updateEntry(tripId, entryId, dayNum, body);
+    const r = await updateEntry(tripId, entryId, dayNum, body, { queueWhenOffline: true });
     if (!r.ok) {
       // 400 = 起訖倒置（後端 effective merge 驗證）；其餘一律失敗。draft 隨關閉後 re-seed 回原值。
       showToast(r.status === 400 ? '抵達時間需早於離開時間' : '時間儲存失敗', 'error', 5000);

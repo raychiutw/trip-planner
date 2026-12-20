@@ -40,3 +40,13 @@ export function swRuntimeCaching(apiBase) {
     rule(/^http:\/\/localhost:\d+\/api\/trips\/.*/, 'api-cache-dev'),
   ];
 }
+
+const isAppNavigation = ({ request, url }) => request.mode === 'navigate' && !/^\/(manage|admin)(\/|$)/.test(url.pathname);
+
+export function swNavigationFallback() {
+  return {
+    urlPattern: isAppNavigation,
+    handler: 'NetworkOnly',
+    options: { precacheFallback: { fallbackURL: '/index.html' } },
+  };
+}

@@ -47,6 +47,11 @@ const PAGES = [
   // （eyebrow 的 opacity 稀釋 + entry card 的 day palette 當文字），兩者都已在 #1168 修好。
   // 不能用 /map —— GlobalMapPage 在帳號有 trips 時會無條件轉址到 /trip/:id/map。
   { name: 'map', path: '/trip/okinawa-trip-2026-Ray/map?day=all' },
+  { name: 'expense', path: '/trip/okinawa-trip-2026-Ray/expense' },
+  { name: 'expense-sheet', path: '/trip/okinawa-trip-2026-Ray/expense?op=expense' },
+  { name: 'expense-members', path: '/trip/okinawa-trip-2026-Ray/expense?op=members' },
+  { name: 'expense-settle', path: '/trip/okinawa-trip-2026-Ray/expense?op=settle' },
+  { name: 'repayment-sheet', path: '/trip/okinawa-trip-2026-Ray/expense?repay=1' },
   { name: 'bot', path: '/bot' },
   { name: 'bot-token-detail', path: '/bot/token/at-2' },
   { name: 'bot-oauth-detail', path: '/bot/oauth/https%3A%2F%2Fclaude.ai%2Foauth%2Fmcp-client-metadata' },
@@ -416,7 +421,7 @@ test('a11y: 帳號 sheet 的焦點真的關在裡面（aria-modal 不是空頭�
 const ALL_TRIP = 'okinawa-trip-2026-Ray';
 const ALL_ENTRY = 101;
 const ALL_PAGES_AUTHED = [
-  '/trips', '/trips/new', '/bot', '/explore', '/favorites', '/favorites/1/add-to-trip', '/add-to-trip',
+  '/trips', '/trips/new', '/bot', '/explore', `/trip/${ALL_TRIP}/expense`, '/favorites', '/favorites/1/add-to-trip', '/add-to-trip',
   '/account', '/account/appearance', '/account/notifications', '/account/sessions',
   '/bot/connect', '/bot/token/at-1', '/bot/token/at-2', '/bot/oauth/https%3A%2F%2Fclaude.ai%2Foauth%2Fmcp-client-metadata',
   '/developer/apps', '/developer/apps/new', '/privacy', '/invite',

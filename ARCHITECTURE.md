@@ -31,7 +31,7 @@ Tripline 的系統組成、資料流、信任邊界與部署拓撲。想改東�
 │                       使用者瀏覽器                                │
 │  ┌──────────────────────────────────────────────────────────┐  │
 │  │  React SPA (src/entries/main.tsx, BrowserRouter)         │  │
-│  │  4-tab IA: 行程 / 地圖 / 收藏 / Bot + 帳號 sheet        │  │
+│  │  5-tab IA: 行程 / 地圖 / 分帳 / 收藏 / Bot + 帳號 sheet │  │
 │  │  Desktop sidebar nav + 3-pane shell (≥1024px)            │  │
 │  │  /trips list, /trip/:id (TripLayout), /bot, /map,        │  │
 │  │  /favorites, /explore, /account, /auth/* OAuth flow ...  │  │
@@ -69,13 +69,13 @@ Tripline 的系統組成、資料流、信任邊界與部署拓撲。想改東�
 
 ### 入口與路由
 
-`src/entries/main.tsx` 單一 SPA 入口，4-tab IA + 帳號 sheet + 多 sub-route。完整 route table
+`src/entries/main.tsx` 單一 SPA 入口，5-tab IA + 帳號 sheet + 多 sub-route。完整 route table
 見 main.tsx，主要 group:
 
 | Path group | 用途 |
 |-----------|------|
 | `/trips`, `/trip/:tripId/*` | 行程 list + TripLayout (含 collab / health / edit / add-* / stop edit) |
-| `/map`, `/explore`, `/favorites`, `/bot` | global 4-tab pages (有 ActiveTripContext)；`/chat`、`/manage` 轉到 `/bot`；`/bot/:kind/:id` 是「我的 Bot」詳情頁，`/bot/connect` 是接上新的 Bot |
+| `/map`, `/expense`, `/explore`, `/favorites`, `/bot` | global 5-tab pages (有 ActiveTripContext；`/expense` 轉到目前行程的 `/trip/:id/expense`，不掛在 TripLayout 下)；`/chat`、`/manage` 轉到 `/bot`；`/bot/:kind/:id` 是「我的 Bot」詳情頁，`/bot/connect` 是接上新的 Bot |
 | `/login`, `/signup`, `/login/forgot`, `/auth/*` | V2 OAuth 流程 (含 verify email landing v2.33.59) |
 | `/account/*`, `/settings/*` | account hub + sessions / developer (alias)；`/account/access-tokens/new` 轉到 `/bot/connect`，其餘 `/account/access-tokens/*`、`/account/connected-apps`、`/settings/connected-apps` 轉到 `/bot` |
 | `/admin`, `/manage` | 已 2026-04-26 拆，redirect to `/trips` / `/bot` |
@@ -315,6 +315,8 @@ API 的整合測試（miniflare + 真 D1）隨舊入口刪除，現在在 trip-p
 | [0013](docs/adr/0013-selection-style-tonal-bg-solid-icon.md) | 選取樣式：淡柔褐 accent-bg 底 + `--color-selected-fg` + 實心圖示，取代實心 accent-fill 膠囊（Accepted 2026-11-14，#1707） |
 | [0014](docs/adr/0014-third-party-access-token-and-mcp-oauth.md) | 第三方存取：存取權杖與 MCP OAuth 並行、只限公開 MCP、存取範圍與成員角色取交集（Accepted 2026-12-11） |
 | [0015](docs/adr/0015-retire-builtin-ai-bots-write-directly.md) | 內建 AI 退場：聊天、AI 健檢、AI 筆記改由第三方工具（Bot）透過公開 MCP 直接讀寫，取代 0007、0012（Accepted 2026-12-11） |
+| [0016](docs/adr/0016-expense-per-currency-settlement-client-computed.md) | 分帳：每筆只存原幣別、按幣別分開結算、結算時才輸入匯率合併；幣別設定是獨立的分帳設定；結算在用戶端算，TypeScript（api 持有、逐字複製到 web）與 Dart 兩份實作共用測試資料（Accepted 2026-12-20） |
+| [0017](docs/adr/0017-five-root-tabs-with-expense.md) | 主 tab 改為五個（行程／地圖／分帳／收藏／Bot），分帳依目前行程顯示，取代固定四個（Accepted 2026-12-20，#1847） |
 
 新決策**新增 ADR**，不要改回寫在這裡；被推翻的舊決策標 superseded、不要刪。
 

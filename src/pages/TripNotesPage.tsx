@@ -41,6 +41,8 @@ import { useNavigateBack } from '../hooks/useNavigateBack';
 import { canEditTrip, useMyTrips } from '../hooks/useMyTrips';
 import { routes } from '../lib/routes';
 import { TripContext } from '../contexts/TripContext';
+import { getReadCache, onOfflineSynced } from '../lib/offline';
+import { notesKey } from '../lib/offline/tripOfflineOps';
 
 interface TripFlight { id: number; sortOrder: number; airline: string; flightNo: string; cabinClass: string; departAirport: string; arriveAirport: string; departAt: string; arriveAt: string; note: string; version: number; }
 interface TripLodging { id: number; sortOrder: number; name: string; address: string; checkInAt: string; checkOutAt: string; bookingNo: string; phone: string; note: string; version: number; }
@@ -272,13 +274,13 @@ export default function TripNotesPage() {
     return () => mq.removeEventListener('change', handler);
   }, []);
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (silent = false) => {
     if (!tripId) return;
     const request = ++notesRequestRef.current;
-    setLoading(true);
+    if (!silent) setLoading(true);
     setError(null);
     try {
-      const res = unwrap(await typedApi.get('/api/trips/{id}/notes', { path: { id: tripId } })) as unknown as NotesAggregator;
+      const res = await getReadCache().read(notesKey(tripId), async () => unwrap(await typedApi.get('/api/trips/{id}/notes', { path: { id: tripId } })) as unknown as NotesAggregator);
       if (request !== notesRequestRef.current || currentTripIdRef.current !== tripId) return;
       setData(res);
     } catch (err) {
@@ -292,6 +294,13 @@ export default function TripNotesPage() {
   useEffect(() => {
     void loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    if (!tripId) return;
+    return onOfflineSynced((op) => {
+      if (op.type.startsWith('note.') && op.args?.tripId === tripId) void loadData(true);
+    });
+  }, [tripId, loadData]);
 
   const counts = useMemo(() => {
     if (!data) return { flights: 0, lodgings: 0, reservations: 0, pretrip: 0, emergency: 0, total: 0 };

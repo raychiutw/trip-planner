@@ -9,7 +9,7 @@
  * leaflet etc) unrelated to TripsListPage's concern.
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { act, render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { act, render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { NewTripProvider } from '../../src/contexts/NewTripContext';
 import { ActiveTripProvider } from '../../src/contexts/ActiveTripContext';
@@ -182,6 +182,15 @@ describe('TripsListPage', () => {
     // v2.31.31: 對齊 mockup「{owner} · 7/29 出發」spec — 拔掉 memberCount，mobile fit。
     expect(screen.getByText('7/26 – 7/30')).toBeTruthy();
     expect(screen.getByText('韓國 · 4 天')).toBeTruthy();
+  });
+
+  it('#1838 國家為空的行程卡：標籤顯示「行程 · N 天」，配色用預設 accent', async () => {
+    const noCountry = { ...SAMPLE[0], tripId: 'nowhere', name: '未定國家', title: '未定國家', countries: null, dayCount: 3 };
+    vi.stubGlobal('fetch', mockApi([], [noCountry]));
+    render(<MemoryRouter initialEntries={['/trips']}><NewTripProvider><TripsListPage /></NewTripProvider></MemoryRouter>);
+    const card = await screen.findByTestId('trips-list-card-nowhere');
+    expect(card).toHaveAttribute('data-tone', 'accent');
+    expect(within(card).getByText('行程 · 3 天')).toBeInTheDocument();
   });
 
   // 2026-05-03 modal-to-fullpage migration: NewTripModal → /trips/new page。
