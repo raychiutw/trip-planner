@@ -31,7 +31,7 @@ const STYLES = `
 .tp-trip-currency-text-btn {
   border: none; background: transparent; padding: 0; font: inherit;
   font-size: var(--font-size-footnote); color: var(--color-accent-deep);
-  min-height: var(--spacing-tap-min); cursor: pointer;
+  min-width: var(--spacing-tap-min); min-height: var(--spacing-tap-min); cursor: pointer;
 }
 .tp-trip-currency-text-btn:disabled { color: var(--color-muted); cursor: not-allowed; }
 .tp-trip-currency-empty { margin: 0 0 8px; font-size: var(--font-size-footnote); color: var(--color-muted); }

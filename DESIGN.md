@@ -42,6 +42,7 @@
 | `--color-accent-text` | `#8A6038` | 疊頁面／表面色（`-background`／`-secondary`／`-tertiary`／`-hover`）的**文字色** |
 | `--color-accent-text-on-tonal` | `#8A6038` | 疊同色系 tint（`-subtle`／`-bg`）的**文字色** |
 | `--color-accent-fill` | `#8A6038` | 實心填色面（主要按鈕等）+ `--color-accent-foreground` 白字；**不再用於 tab 選中**（見 [ADR-0013](docs/adr/0013-selection-style-tonal-bg-solid-icon.md)） |
+| `--color-switch-thumb` | `#FFFFFF` | 開關（switch）的圓鈕，深淺色都維持白色（iOS 慣例） |
 | `--color-selected-fg` | 淺 `#6F4C2C`／深 `#D0A576` | **選中前景**（root tab／Day tab／側欄選中的 icon 與 label），底是 `--color-accent-bg`；對 accent-bg 6.31／5.74、頁面底 7.42 |
 | `--color-accent-subtle` | `#F6EFE6` | badge bg、selected row |
 | `--color-accent-bg` | `#F1E8DE` | accent panel |

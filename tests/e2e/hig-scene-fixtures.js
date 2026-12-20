@@ -79,6 +79,7 @@ const expenseRow = (id, over) => ({
 const stubLedgerWithExpenses = (page) => page.route(/\/api\/trips\/[^/]+\/ledger$/, (r) => {
   const tripId = decodeURIComponent(new URL(r.request().url()).pathname.split('/')[3]);
   const ledger = mockEmptyLedger(tripId);
+  ledger.settings = { ...ledger.settings, version: 1 };
   ledger.members = [...ledger.members.map((m) => ({ ...m, version: 1 })), { id: '6a2f1c3e-0000-5000-8000-000000000004', name: '阿明的媽媽', userId: null, defaultIncluded: false, defaultShares: 1, sortOrder: 3, version: 1 }];
   ledger.expenses = [
     expenseRow(EXPENSE_ID, { amount: 4800, title: '海鮮丼', date: '2026-07-02' }),
@@ -103,6 +104,13 @@ const stubLedgerForSettlement = (page) => page.route(/\/api\/trips\/[^/]+\/ledge
   ledger.repayments = [repaid('9b1c2d3e-0000-4000-8000-0000000000f1', MOCK_LEDGER_MEMBERS[1].id), repaid('9b1c2d3e-0000-4000-8000-0000000000f2', MOCK_LEDGER_MEMBERS[2].id)];
   return r.fulfill(json(ledger));
 });
+const stubCurrencySettings = async (page) => {
+  await stubLedgerForSettlement(page);
+  await page.route(/\/api\/trips\/[^/]+\/expense-settings$/, (r) => {
+    const tripId = decodeURIComponent(new URL(r.request().url()).pathname.split('/')[3]);
+    return r.fulfill(json({ ...mockEmptyLedger(tripId).settings, travelCurrencies: ['JPY'], version: 1 }));
+  });
+};
 const EXPENSE_PATH = `/trip/${TRIP}/expense`;
 
 const stubTripsEmpty = (page) =>
@@ -326,6 +334,7 @@ const SCENES = [
   { name: 'expense-detail', path: `${EXPENSE_PATH}?op=detail&sel=${EXPENSE_ID}`, stub: stubLedgerWithExpenses, proof: 'expense-detail', proofText: '海鮮丼' },
   { name: 'expense-settle', path: `${EXPENSE_PATH}?op=settle`, stub: stubLedgerForSettlement, proof: 'settle-card-JPY', proofText: '已結清' },
   { name: 'expense-settle-combined', path: `${EXPENSE_PATH}?op=settle`, stub: stubLedgerForSettlement, act: (page) => page.getByTestId('settle-mode-combined').click(), proof: 'settle-rates', proofText: '還缺' },
+  { name: 'expense-currencies', path: `${EXPENSE_PATH}?op=currencies`, stub: stubCurrencySettings, proof: 'trip-currency-field', proofText: '日圓 JPY' },
   { name: 'expense-members', path: `${EXPENSE_PATH}?op=members`, stub: stubLedgerWithExpenses, proof: 'expense-members', proofText: '阿明的媽媽' },
   { name: 'expense-member-edit', path: `${EXPENSE_PATH}?op=members&sel=6a2f1c3e-0000-5000-8000-000000000004`, stub: stubLedgerWithExpenses, proof: 'expense-member-editor' },
   { name: 'account', path: '/account' },
