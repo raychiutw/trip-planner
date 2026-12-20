@@ -8,5 +8,17 @@
         "28:06:F8:E5:6F:D8:D5:1A:30:50:F5:40:0D:83:36:A5:11:78:FF:41:9A:9C:B2:1C:27:88:DC:21:E5:4B:39:B5"
       ]
     }
+  },
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.raychiu.tripline.beta",
+      "sha256_cert_fingerprints": [
+        "6D:4E:7F:94:B6:95:25:6C:73:A5:2E:91:CA:31:84:82:7E:23:17:5B:16:B3:F8:F3:19:47:FA:48:DF:65:EB:5D",
+        "F9:95:A9:3D:73:32:85:1F:AB:FA:5E:95:F8:67:FE:35:9D:0B:A5:CB:8B:B7:9C:93:B6:D3:86:10:BA:1F:2C:96",
+        "10:3A:46:8F:4C:5F:86:0B:7B:64:81:62:CC:E0:4F:31:40:5E:79:3D:8E:B6:3D:7A:D5:EC:BA:68:5E:F4:51:01"
+      ]
+    }
   }
 ]

@@ -57,6 +57,7 @@ repository 的 mobile client seed 只有 `http://127.0.0.1:8765` loopback。它�
   | UAT | `https://trip-planner-dby.pages.dev/mobile/uat/oauth/callback` |
 
 - **過渡期新舊並存**：已發佈的 App 仍用上表的舊 callback，所以 api 每個環境同時接受「舊＋新」兩個精確 redirect（api repo 的 `mobileOAuthContract` 回傳允許集合，`authorize`／`consent`／`token` 改為「在該環境集合內」的精確比對；不開 wildcard、不跨環境、dev 不變）。client 註冊以 additive migration 只追加新值。**舊 callback 與舊主機的移除是另案**，不在此決定。
+- **2026-12-20 更新**：UAT client 改名為 Tripline Beta 專用的 `tripline-mobile-beta`，回跳改為 `/mobile/beta/oauth/callback`（trip-planner-api#153、trip-planner.flutter#687）。AASA 的 Beta 一筆（`8Z6WVFJ574.com.raychiu.tripline.beta`）只登記這條路徑，排在正式 App 之前；正式 App 不再登記 uat 路徑。
 - **關聯檔**：本 repo `public/.well-known/apple-app-site-association` 的 `applinks` paths 改為 `/mobile/oauth/callback`、`/mobile/uat/oauth/callback`、`/s/*`；`assetlinks.json` 內容不變（Android 的 SHA-256 指紋本來就以主機為單位）。舊主機（`mobile-callback` 分支別名）上的檔案由該分支承載，本次不動。`_headers` 對兩個關聯檔強制 `Content-Type: application/json`（既有）。
 - **落地頁**：新路徑沒有專屬頁面，行為與舊別名等價——舊別名服務的是整份 SPA build（沒有專屬 callback 頁，也沒有「App 未安裝」備援），新路徑落到 Pages 的 SPA fallback，再由 SPA 的 `path="*"` 導向 `/trips`。App 已安裝時由 OS 攔截 https callback，不會載入頁面。`tests/unit/mobile-callback-main-site.test.ts` 守住「兩個路徑不被 Functions 路由、`_redirects`／`404.html` 或任何 SPA `<Route>` 吃掉」。
 - **grep 守門**：同一個測試禁止原始碼新增對舊 `mobile-callback` 主機的引用；既有引用列為待清理清單（`functions/api/_mobileOAuth.ts`、`wrangler.toml`、`tests/unit/oauth-authorize-page.test.tsx`）。
