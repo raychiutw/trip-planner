@@ -9,19 +9,24 @@ import { resolve } from 'node:path';
 
 const root = resolve(__dirname, '../..');
 const read = (p: string) => readFileSync(resolve(root, p), 'utf-8');
-const NEW_PATHS = ['/mobile/oauth/callback', '/mobile/uat/oauth/callback'];
+const NEW_PATHS = ['/mobile/oauth/callback'];
 
 describe('apple-app-site-association', () => {
   const aasa = JSON.parse(read('public/.well-known/apple-app-site-association'));
-  const detail = aasa.applinks.details[0];
+  const PROD = '8Z6WVFJ574.com.raychiu.tripline';
+  const BETA = '8Z6WVFJ574.com.raychiu.tripline.beta';
+  const byApp = (id: string) => aasa.applinks.details.find((d: { appID: string }) => d.appID === id);
 
-  it('applinks 精確列出新 callback 與分享連結，沒有 wildcard 之外的萬用路徑', () => {
-    expect(aasa.applinks.details).toHaveLength(1);
-    expect(detail.appID).toBe('8Z6WVFJ574.com.raychiu.tripline');
-    expect(detail.paths).toEqual([...NEW_PATHS, '/s/*']);
+  it('正式 App：精確列出 callback 與分享連結，沒有 wildcard 之外的萬用路徑；改名前的 uat 路徑已移除', () => {
+    expect(byApp(PROD).paths).toEqual([...NEW_PATHS, '/s/*']);
   });
-  it('webcredentials 保留（iOS 17.4+ 用 https callback 的 ASWebAuthenticationSession 需要）', () => {
-    expect(aasa.webcredentials.apps).toEqual([detail.appID]);
+  it('Tripline Beta（trip-planner.flutter#687）：只認 Beta callback，排在正式 App 之前，不搶分享連結與正式 callback', () => {
+    // iOS 依 details 順序取第一個符合的 App；Beta 的路徑只有它自己登記，順序是多一層保險
+    expect(aasa.applinks.details.map((d: { appID: string }) => d.appID)).toEqual([BETA, PROD]);
+    expect(byApp(BETA).paths).toEqual(['/mobile/beta/oauth/callback']);
+  });
+  it('webcredentials 兩顆 App 都有（iOS 17.4+ 用 https callback 的 ASWebAuthenticationSession 需要）', () => {
+    expect(aasa.webcredentials.apps).toEqual([PROD, BETA]);
   });
 });
 

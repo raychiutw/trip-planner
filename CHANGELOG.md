@@ -5,6 +5,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [2.62.3] - 2026-12-20
+
+### Changed
+- **AASA 加入 Tripline Beta（trip-planner.flutter#687）**：`apple-app-site-association` 新增 `8Z6WVFJ574.com.raychiu.tripline.beta`（`webcredentials` 與 `applinks`），Beta 只登記 `/mobile/beta/oauth/callback`，排在正式 App 之前；正式 App 移除已無人使用的 `/mobile/uat/oauth/callback`（UAT client 改名為 `tripline-mobile-beta`，trip-planner-api#153）。`assetlinks.json` 要等 Play 建好 Beta 的 app signing 金鑰後另外補。
+
 ## [2.62.2] - 2026-12-15
 
 ### Fixed
