@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { useExpenseHome, type ExpenseHomeOptions } from '../../src/components/expense/useExpenseHome';
 import type { ExpenseLedger } from '../../src/lib/expense/types';
@@ -358,5 +358,56 @@ describe('結算畫面', () => {
     fireEvent.click(screen.getByRole('radio', { name: '合併' }));
     expect(screen.getByRole('alert')).toHaveTextContent('還缺 日圓 JPY 的匯率');
     expect(screen.queryByRole('textbox', { name: /換多少/ })).toBeNull();
+  });
+});
+
+describe('幣別與匯率', () => {
+  const section = <div data-testid="currency-section">幣別區塊</div>;
+  const unconfirmed = { tripId: 't1', homeCurrency: 'TWD', travelCurrencies: [], settlementCurrency: null, rates: {}, version: 0, updatedAt: null };
+
+  it('「⋯」選單有幣別與匯率，打開後顯示幣別清單與結算幣別、匯率', async () => {
+    const saveSettings = vi.fn().mockResolvedValue(null);
+    setup({ currencySection: section, saveSettings });
+    fireEvent.click(screen.getByRole('button', { name: '更多' }));
+    expect(screen.getByRole('menuitem', { name: '分帳成員' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('menuitem', { name: '幣別與匯率' }));
+    const page = screen.getByTestId('expense-op-currencies');
+    expect(within(page).getByTestId('currency-section')).toBeTruthy();
+    fireEvent.change(within(page).getByRole('textbox', { name: '1 日圓 換多少新台幣' }), { target: { value: '0.21' } });
+    fireEvent.click(within(page).getByRole('button', { name: '儲存匯率' }));
+    await vi.waitFor(() => expect(saveSettings).toHaveBeenCalledWith({ settlementCurrency: 'TWD', rates: { JPY: '0.21' } }));
+  });
+
+  it('viewer 也能打開幣別與匯率，但只能看', () => {
+    setup({ ledger: ledger({ canWrite: false, settings: { tripId: 't1', homeCurrency: 'TWD', travelCurrencies: ['JPY'], settlementCurrency: 'TWD', rates: { JPY: '0.2' }, version: 3, updatedAt: null } }), currencySection: section });
+    fireEvent.click(screen.getByRole('button', { name: '更多' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: '幣別與匯率' }));
+    const page = screen.getByTestId('expense-op-currencies');
+    expect(within(page).getByTestId('currency-section')).toBeTruthy();
+    expect(within(page).queryByRole('textbox')).toBeNull();
+    expect(page).toHaveTextContent('1 日圓 = 0.2 新台幣');
+  });
+
+  it('還沒確認旅行幣別時，分帳頁提示確認；viewer 不提示', () => {
+    setup({ ledger: ledger({ settings: unconfirmed }), currencySection: section });
+    expect(within(screen.getByTestId('main')).getByTestId('currency-section')).toBeTruthy();
+    cleanup();
+    setup({ ledger: ledger({ canWrite: false, settings: unconfirmed }), currencySection: section });
+    expect(screen.queryByTestId('currency-section')).toBeNull();
+  });
+
+  it('確認之後分帳頁不再提示', () => {
+    setup({ currencySection: section });
+    expect(screen.queryByTestId('currency-section')).toBeNull();
+  });
+
+  it('還沒確認旅行幣別時，結算畫面不能直接存匯率，改導去確認幣別', () => {
+    const saveSettings = vi.fn().mockResolvedValue(null);
+    setup({ ledger: ledger({ settings: unconfirmed }), currencySection: section, saveSettings }, '/trip/t1/expense?op=settle');
+    fireEvent.click(screen.getByRole('radio', { name: '合併' }));
+    expect(screen.queryByRole('button', { name: '儲存匯率' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '確認幣別' }));
+    expect(within(screen.getByTestId('expense-op-currencies')).getByTestId('currency-section')).toBeTruthy();
+    expect(saveSettings).not.toHaveBeenCalled();
   });
 });

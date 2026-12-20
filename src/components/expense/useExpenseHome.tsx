@@ -10,7 +10,7 @@ import ExpenseDetail from './ExpenseDetail';
 import { ExpenseMenu, LedgerList, LedgerTable, type MenuItem } from './ExpenseLedgerViews';
 import { MemberEditor, MemberList, memberDraftOf, memberDraftValid, type MemberDraft } from './ExpenseMembers';
 import { EXPENSE_STYLES } from './expenseStyles';
-import { HomeSummary, SettlementView, type RepayHandler, type SaveSettlementSettings } from './ExpenseSettlement';
+import { CurrencySettingsView, HomeSummary, SettlementView, type RepayHandler, type SaveSettlementSettings } from './ExpenseSettlement';
 import { ledgerSettlement } from '../../lib/expense/settlementView';
 import { isAnySheetOpen } from '../../hooks/useSheetBehavior';
 import { isEditableTarget } from '../../lib/isEditableTarget';
@@ -41,6 +41,7 @@ export interface ExpenseHomeOptions {
   banner?: ReactNode;
   conflicts?: ExpenseConflictAccess;
   saveSettings?: SaveSettlementSettings;
+  currencySection?: ReactNode;
 }
 
 export interface ExpenseHome {
@@ -52,12 +53,12 @@ export interface ExpenseHome {
   back: (() => void) | null;
 }
 
-type Op = '' | 'expense' | 'edit' | 'detail' | 'members' | 'settle';
-const OPS: Op[] = ['expense', 'edit', 'detail', 'members', 'settle'];
+type Op = '' | 'expense' | 'edit' | 'detail' | 'members' | 'settle' | 'currencies';
+const OPS: Op[] = ['expense', 'edit', 'detail', 'members', 'settle', 'currencies'];
 const NEW_MEMBER = 'new';
 
 function isPaneOp(op: Op): boolean {
-  return op === 'detail' || op === 'members' || op === 'settle';
+  return op === 'detail' || op === 'members' || op === 'settle' || op === 'currencies';
 }
 
 type Confirm =
@@ -73,7 +74,7 @@ function referenced(ledger: ExpenseLedger, memberId: string): boolean {
   return ledger.expenses.some((e) => e.payerId === memberId || e.splits.some((s) => s.memberId === memberId));
 }
 
-export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, pendingIds = [], today, banner, conflicts, saveSettings }: ExpenseHomeOptions): ExpenseHome {
+export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, pendingIds = [], today, banner, conflicts, saveSettings, currencySection }: ExpenseHomeOptions): ExpenseHome {
   const [params, setParams] = useSearchParams();
   const rawOp = params.get('op') ?? '';
   const op: Op = (OPS as string[]).includes(rawOp) ? (rawOp as Op) : '';
@@ -234,6 +235,7 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
     ? (t) => go({ repay: '1', from: t.fromId, to: t.toId, cur: t.currency, amt: String(t.amount) })
     : undefined;
   const openSettle = () => go({ op: 'settle', sel: null });
+  const openCurrencies = () => go({ op: 'currencies', sel: null });
 
   const selected = op === 'detail' ? expenseById(sel) : null;
   const headBtn = (label: string, onClick: () => void, opts: { disabled?: boolean; testId?: string; ariaLabel?: string } = {}) => (
@@ -258,7 +260,11 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
     opBack = () => close({ op: null, sel: null });
   } else if (op === 'settle') {
     opTitle = '結算';
-    opBody = <SettlementView ledger={ledger} currencies={currencies ?? []} settlement={settlement} onRepay={openRepay} saveSettings={canWrite ? saveSettings : undefined} />;
+    opBody = <SettlementView ledger={ledger} currencies={currencies ?? []} settlement={settlement} onRepay={openRepay} saveSettings={canWrite ? saveSettings : undefined} onConfirmCurrencies={canWrite ? openCurrencies : undefined} />;
+    opBack = () => close({ op: null, sel: null });
+  } else if (op === 'currencies') {
+    opTitle = '幣別與匯率';
+    opBody = <CurrencySettingsView ledger={ledger} currencies={currencies ?? []} settlement={settlement} section={currencySection} saveSettings={canWrite ? saveSettings : undefined} />;
     opBack = () => close({ op: null, sel: null });
   } else if (op === 'members') {
     if (memberKey && memberDraft) {
@@ -303,6 +309,10 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
 
   const summary = ledger.expenses.length === 0 && ledger.repayments.length === 0 ? null : <HomeSummary ledger={ledger} currencies={currencies ?? []} settlement={settlement} onRepay={openRepay} onSettle={openSettle} />;
 
+  const confirmPrompt = canWrite && ledger.settings.version === 0 && currencySection && op !== 'currencies'
+    ? <div className="tp-xp-group tp-xp-currency" data-testid="expense-currency-confirm">{currencySection}</div>
+    : null;
+
   const main = pageMode ? (
     <div className="tp-xp-op-page" data-testid={`expense-op-${op}`}>
       <style>{EXPENSE_STYLES}</style>
@@ -312,6 +322,7 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
     <div className="tp-xp-inner" data-desk={String(desktop)}>
       <style>{EXPENSE_STYLES}</style>
       {banner}
+      {confirmPrompt}
       <div className="tp-xp-home" data-split={String(desktop && !inPane)}>
         {!desktop && summary}
         <div className="tp-xp-ledger">
@@ -350,6 +361,7 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
     ...(canWrite ? [{ label: '記一筆還款', onSelect: () => go({ repay: '1', from: null, to: null, cur: null, amt: null }), testId: 'expense-menu-repay' }] : []),
     { label: '結算', onSelect: openSettle, testId: 'expense-menu-settle' },
     { label: '分帳成員', onSelect: () => go({ op: 'members', sel: null }), testId: 'expense-menu-members', separatorBefore: canWrite },
+    { label: '幣別與匯率', onSelect: openCurrencies, testId: 'expense-menu-currencies' },
   ];
 
   const overlays = (

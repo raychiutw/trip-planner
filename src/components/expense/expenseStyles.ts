@@ -7,6 +7,10 @@ export const EXPENSE_STYLES = `
 .tp-xp-amt { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
 .tp-xp-pos { color: var(--color-success-text, var(--color-foreground)); }
 .tp-xp-group { background: var(--color-background); border: 1px solid var(--color-border); border-radius: var(--radius-lg); overflow: hidden; }
+.tp-xp-currency { padding: 12px 16px; }
+.tp-xp-inner > .tp-xp-currency { margin-bottom: 16px; }
+.tp-xp-currency-row { display: flex; flex-direction: column; gap: 8px; }
+.tp-xp-currency-row > label { font-size: var(--font-size-footnote); font-weight: 700; color: var(--color-foreground); }
 .tp-xp-home[data-split="true"] { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; align-items: start; }
 .tp-xp-list { list-style: none; margin: 0; padding: 0; }
 .tp-xp-card { padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }

@@ -83,6 +83,27 @@ describe('編輯行程的國家（#1838）', () => {
     await waitFor(() => expect(puts.at(-1)?.countries).toBe('JP,KR,TH'), { timeout: 3000 });
   });
 
+  it('移除目的地時，只由它帶進來的國家跟著拿掉，使用者手動選的保留', async () => {
+    setup('JP');
+    await screen.findByTestId('trip-country-field');
+    await addDestination('seoul');
+    await waitFor(() => expect(puts.at(-1)?.countries).toBe('JP,KR'), { timeout: 3000 });
+    fireEvent.click(screen.getByRole('button', { name: '移除目的地：首爾' }));
+    await waitFor(() => expect(puts.at(-1)?.countries).toBe('JP'), { timeout: 3000 });
+    expect(within(field()).queryByTestId('trip-country-row-KR')).toBeNull();
+  });
+
+  it('手動選過的國家，之後由目的地帶入又移除目的地，仍然保留', async () => {
+    setup('JP');
+    await screen.findByTestId('trip-country-field');
+    fireEvent.click(within(field()).getByRole('button', { name: '從常去國家挑' }));
+    fireEvent.click(within(field()).getByRole('button', { name: '韓國' }));
+    await addDestination('seoul');
+    fireEvent.click(screen.getByRole('button', { name: '移除目的地：首爾' }));
+    await waitFor(() => expect(puts.at(-1)?.countries).toBe('JP,KR'), { timeout: 3000 });
+    expect(within(field()).getByTestId('trip-country-row-KR')).toBeInTheDocument();
+  });
+
   it('移除所有國家 → 送空字串清空', async () => {
     setup('JP');
     await screen.findByTestId('trip-country-field');

@@ -44,3 +44,9 @@ export function settingsSaveErrorMessage(code: string | null, payload: unknown, 
   if (code === 'STALE_ENTRY') return '幣別設定已被其他人更新，已改成顯示最新的設定，請再改一次。';
   return '幣別設定沒有存到，已回復成原本的設定。請稍後再試。';
 }
+
+export function currencyNotice(online: boolean, unconfirmed: boolean, canEdit: boolean): string | null {
+  if (!online) return '幣別設定需要連線，恢復連線後才能修改。';
+  if (!unconfirmed) return null;
+  return canEdit ? '這趟行程還沒設定旅行幣別。以下依國家建議，確認後就能開始記帳。' : '這趟行程還沒設定旅行幣別，以下是依國家的建議。';
+}

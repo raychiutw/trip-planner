@@ -1,4 +1,4 @@
-import { useSyncExternalStore, type ReactNode } from 'react';
+import { useCallback, useSyncExternalStore, type ReactNode } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useTripSelection } from '../hooks/useMyTrips';
@@ -23,6 +23,9 @@ import { getConflictInbox } from '../lib/offline';
 import { typedApiRaw } from '../lib/api/typed';
 import { ApiError } from '../lib/errors';
 import type { ExpenseSettingsPatch } from '../lib/tripCurrencies';
+import TripCurrencySection, { useTripCurrencySettings } from '../components/trip/TripCurrencySection';
+import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { parseTripCountries } from '../lib/tripCountries';
 import type { SettlementSettingsPatch } from '../components/expense/ExpenseSettlement';
 
 const STYLES = `
@@ -105,7 +108,7 @@ export default function ExpensePage() {
   ) : '分帳';
 
   if (tripId && ledger.status === 'ready' && ledger.ledger) {
-    return <ReadyExpensePage tripId={tripId} state={ledger} handle={ledger.ledgerHandle} ledger={ledger.ledger} title={titleSwitcher} authed={user !== null} />;
+    return <ReadyExpensePage tripId={tripId} state={ledger} handle={ledger.ledgerHandle} ledger={ledger.ledger} title={titleSwitcher} authed={user !== null} countries={parseTripCountries(trip?.countries)} />;
   }
 
   return (
@@ -149,16 +152,20 @@ function ExpenseShell({ tripId, canWrite, authed, titleBar, main, pane, overlays
 
 const NO_CURRENCIES: CatalogCurrency[] = [];
 
-function ReadyExpensePage({ tripId, state, handle, ledger, title, authed }: {
+function ReadyExpensePage({ tripId, state, handle, ledger, title, authed, countries }: {
   tripId: string;
   state: LocalLedgerState;
   handle: LocalLedger | null;
   ledger: ExpenseLedger;
   title: ReactNode;
   authed: boolean;
+  countries: string[];
 }) {
   const desktop = useMediaQuery(MQ_DESKTOP);
   const currencies = useCurrencyCatalog();
+  const online = useOnlineStatus();
+  const refreshLedger = useCallback(() => { void handle?.refresh(); }, [handle]);
+  const currencySettings = useTripCurrencySettings(tripId, authed, countries, currencies, refreshLedger);
   const inbox = getConflictInbox();
   const conflictItems = useSyncExternalStore(inbox.subscribe, inbox.getSnapshot).items;
   const home = useExpenseHome({
@@ -170,7 +177,14 @@ function ReadyExpensePage({ tripId, state, handle, ledger, title, authed }: {
     pendingIds: state.pendingIds,
     banner: <ConflictsEntry inbox={inbox} tripId={tripId} />,
     conflicts: { items: conflictItems, resolve: (id, choice) => inbox.resolve(id, choice) },
-    saveSettings: (patch) => saveSettlementSettings(tripId, ledger, patch, handle),
+    saveSettings: async (patch) => {
+      const message = await saveSettlementSettings(tripId, ledger, patch, handle);
+      void currencySettings.reload();
+      return message;
+    },
+    currencySection: currencies && currencySettings.draft
+      ? <TripCurrencySection state={currencySettings} currencies={currencies} canEdit={state.canWrite} online={online} rowClassName="tp-xp-currency-row" />
+      : null,
   });
   return (
     <ExpenseShell
@@ -189,9 +203,9 @@ function ReadyExpensePage({ tripId, state, handle, ledger, title, authed }: {
 
 async function saveSettlementSettings(tripId: string, ledger: ExpenseLedger, patch: SettlementSettingsPatch, handle: LocalLedger | null): Promise<string | null> {
   const { settings } = ledger;
+  if (settings.version === 0) return '這趟行程還沒確認旅行幣別，請先到「幣別與匯率」確認。';
   const body = {
     expectedVersion: settings.version,
-    ...(settings.version === 0 ? { homeCurrency: settings.homeCurrency, travelCurrencies: settings.travelCurrencies } : {}),
     settlementCurrency: patch.settlementCurrency,
     rates: patch.rates,
   } as ExpenseSettingsPatch;
