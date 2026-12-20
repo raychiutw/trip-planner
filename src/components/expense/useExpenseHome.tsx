@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import Icon from '../shared/Icon';
 import ConfirmModal from '../shared/ConfirmModal';
 import StackPanelHeader from '../shell/StackPanelHeader';
@@ -10,15 +9,15 @@ import ExpenseDetail from './ExpenseDetail';
 import { ExpenseMenu, LedgerList, LedgerTable, type MenuItem } from './ExpenseLedgerViews';
 import { MemberEditor, MemberList, memberDraftOf, memberDraftValid, type MemberDraft } from './ExpenseMembers';
 import { EXPENSE_STYLES } from './expenseStyles';
-import { HomeSummary, SettlementView, type RepayHandler, type SaveSettlementSettings } from './ExpenseSettlement';
+import { CurrencySettingsView, HomeSummary, SettlementView, type RepayHandler, type SaveSettlementSettings } from './ExpenseSettlement';
 import { ledgerSettlement } from '../../lib/expense/settlementView';
-import { isAnySheetOpen } from '../../hooks/useSheetBehavior';
-import { isEditableTarget } from '../../lib/isEditableTarget';
+import { isPaneOp, useExpenseUrlState } from './useExpenseUrlState';
+import { useExpenseShortcuts } from './useExpenseShortcuts';
 import { shortcutAttrs, shortcutTitle } from '../../lib/globalShortcuts';
 import { showToast } from '../../lib/toastBus';
 import { newClientId } from '../../lib/expense/clientId';
 import { draftFromExpense, expenseBody, newExpenseDraft, type DraftEvaluation, type ExpenseDraft } from '../../lib/expense/expenseDraft';
-import { changedFields, todayIso } from '../../lib/expense/ledgerView';
+import { changedFields, todayIso, UNTITLED_EXPENSE } from '../../lib/expense/ledgerView';
 import type { CatalogCurrency } from '../../lib/expense/currencyCatalog';
 import type { LedgerOp } from '../../lib/expense/localLedger';
 import type { ExpenseLedger, ExpenseMember, LedgerExpense } from '../../lib/expense/types';
@@ -41,6 +40,7 @@ export interface ExpenseHomeOptions {
   banner?: ReactNode;
   conflicts?: ExpenseConflictAccess;
   saveSettings?: SaveSettlementSettings;
+  currencySection?: ReactNode;
 }
 
 export interface ExpenseHome {
@@ -52,8 +52,6 @@ export interface ExpenseHome {
   back: (() => void) | null;
 }
 
-type Op = '' | 'expense' | 'edit' | 'detail' | 'members' | 'settle';
-const OPS: Op[] = ['expense', 'edit', 'detail', 'members', 'settle'];
 const NEW_MEMBER = 'new';
 
 type Confirm =
@@ -69,13 +67,8 @@ function referenced(ledger: ExpenseLedger, memberId: string): boolean {
   return ledger.expenses.some((e) => e.payerId === memberId || e.splits.some((s) => s.memberId === memberId));
 }
 
-export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, pendingIds = [], today, banner, conflicts, saveSettings }: ExpenseHomeOptions): ExpenseHome {
-  const [params, setParams] = useSearchParams();
-  const rawOp = params.get('op') ?? '';
-  const op: Op = (OPS as string[]).includes(rawOp) ? (rawOp as Op) : '';
-  const sel = params.get('sel');
-  const copyId = params.get('copy');
-  const conflictId = params.get('conflict');
+export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, pendingIds = [], today, banner, conflicts, saveSettings, currencySection }: ExpenseHomeOptions): ExpenseHome {
+  const { params, op, sel, copyId, conflictId, go, close, closeAll } = useExpenseUrlState();
   const [menu, setMenu] = useState<{ id: string | null; x: number; y: number } | null>(null);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
@@ -85,37 +78,13 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
   const locked = (record: { id: string; version: number } | null) => !!record && record.version === 0 && pendingIds.includes(record.id);
   const editable = (e: LedgerExpense | null) => canWrite && !!e && e.version > 0;
 
-  const go = useCallback((next: Record<string, string | null>, { push = true }: { push?: boolean } = {}) => {
-    const p = new URLSearchParams(params);
-    for (const [k, v] of Object.entries(next)) { if (v) p.set(k, v); else p.delete(k); }
-    setParams(p, push ? undefined : { replace: true });
-  }, [params, setParams]);
-
-  const close = useCallback((fallback: Record<string, string | null>) => go(fallback, { push: false }), [go]);
-
-  const closeAll = useCallback(() => go({ op: null, sel: null, copy: null }, { push: false }), [go]);
-
   const run = useCallback((op: LedgerOp) => {
     submit(op).catch(() => showToast('沒有存到，你沒有這趟行程分帳的修改權限。', 'error', 5000));
   }, [submit]);
 
   const openNew = useCallback(() => { if (canWrite) go({ op: 'expense', copy: null }); }, [canWrite, go]);
 
-  useEffect(() => {
-    if (!desktop) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.isComposing || e.repeat || e.defaultPrevented) return;
-      if (canWrite && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'n' && !op && !params.get('repay')) {
-        e.preventDefault();
-        openNew();
-      } else if (e.key === 'Escape' && (op === 'detail' || op === 'members' || op === 'settle') && !isAnySheetOpen() && !isEditableTarget(e.target) && !menu && !confirm) {
-        e.preventDefault();
-        closeAll();
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [desktop, canWrite, op, menu, confirm, openNew, closeAll, params]);
+  useExpenseShortcuts({ desktop, canWrite, op, repayOpen: !!params.get('repay'), overlayOpen: !!menu || !!confirm, openNew, closeAll });
 
   const fix = op === 'edit' && conflictId && sel
     ? conflicts?.items.find((c) => String(c.id) === conflictId && parseConflictPath(c.path).entity === 'expense' && parseConflictPath(c.path).entityId === sel) ?? null
@@ -223,13 +192,14 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
     }
     return items;
   };
-  const openMenu = canWrite || desktop ? (id: string, x: number, y: number) => setMenu({ id, x, y }) : undefined;
+  const openMenu = canWrite ? (id: string, x: number, y: number) => setMenu({ id, x, y }) : undefined;
 
   const settlement = useMemo(() => ledgerSettlement(ledger, currencies ?? []), [ledger, currencies]);
   const openRepay: RepayHandler | undefined = canWrite
     ? (t) => go({ repay: '1', from: t.fromId, to: t.toId, cur: t.currency, amt: String(t.amount) })
     : undefined;
   const openSettle = () => go({ op: 'settle', sel: null });
+  const openCurrencies = () => go({ op: 'currencies', sel: null });
 
   const selected = op === 'detail' ? expenseById(sel) : null;
   const headBtn = (label: string, onClick: () => void, opts: { disabled?: boolean; testId?: string; ariaLabel?: string } = {}) => (
@@ -254,7 +224,11 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
     opBack = () => close({ op: null, sel: null });
   } else if (op === 'settle') {
     opTitle = '結算';
-    opBody = <SettlementView ledger={ledger} currencies={currencies ?? []} settlement={settlement} onRepay={openRepay} saveSettings={canWrite ? saveSettings : undefined} />;
+    opBody = <SettlementView ledger={ledger} currencies={currencies ?? []} settlement={settlement} onRepay={openRepay} saveSettings={canWrite ? saveSettings : undefined} onConfirmCurrencies={canWrite ? openCurrencies : undefined} />;
+    opBack = () => close({ op: null, sel: null });
+  } else if (op === 'currencies') {
+    opTitle = '幣別與匯率';
+    opBody = <CurrencySettingsView ledger={ledger} currencies={currencies ?? []} settlement={settlement} section={currencySection} saveSettings={canWrite ? saveSettings : undefined} />;
     opBack = () => close({ op: null, sel: null });
   } else if (op === 'members') {
     if (memberKey && memberDraft) {
@@ -278,8 +252,8 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
     }
   }
 
-  const inPane = desktop && (op === 'detail' || op === 'members' || op === 'settle');
-  const pageMode = !desktop && (op === 'detail' || op === 'members' || op === 'settle');
+  const inPane = desktop && isPaneOp(op);
+  const pageMode = !desktop && isPaneOp(op);
 
   const ledgerView = ledger.expenses.length === 0 ? (
     <div className="tp-xp-empty" data-testid="expense-empty">
@@ -299,6 +273,10 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
 
   const summary = ledger.expenses.length === 0 && ledger.repayments.length === 0 ? null : <HomeSummary ledger={ledger} currencies={currencies ?? []} settlement={settlement} onRepay={openRepay} onSettle={openSettle} />;
 
+  const confirmPrompt = canWrite && ledger.settings.version === 0 && currencySection && op !== 'currencies'
+    ? <div className="tp-xp-group tp-xp-currency" data-testid="expense-currency-confirm">{currencySection}</div>
+    : null;
+
   const main = pageMode ? (
     <div className="tp-xp-op-page" data-testid={`expense-op-${op}`}>
       <style>{EXPENSE_STYLES}</style>
@@ -308,6 +286,7 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
     <div className="tp-xp-inner" data-desk={String(desktop)}>
       <style>{EXPENSE_STYLES}</style>
       {banner}
+      {confirmPrompt}
       <div className="tp-xp-home" data-split={String(desktop && !inPane)}>
         {!desktop && summary}
         <div className="tp-xp-ledger">
@@ -346,6 +325,7 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
     ...(canWrite ? [{ label: '記一筆還款', onSelect: () => go({ repay: '1', from: null, to: null, cur: null, amt: null }), testId: 'expense-menu-repay' }] : []),
     { label: '結算', onSelect: openSettle, testId: 'expense-menu-settle' },
     { label: '分帳成員', onSelect: () => go({ op: 'members', sel: null }), testId: 'expense-menu-members', separatorBefore: canWrite },
+    { label: '幣別與匯率', onSelect: openCurrencies, testId: 'expense-menu-currencies' },
   ];
 
   const overlays = (
@@ -365,7 +345,7 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
       )}
       <ConfirmModal
         open={confirm !== null}
-        title={confirm?.kind === 'expense' ? `刪除「${confirm.expense.title || '未命名支出'}」？` : confirm ? `刪除「${confirm.member.name}」？` : ''}
+        title={confirm?.kind === 'expense' ? `刪除「${confirm.expense.title || UNTITLED_EXPENSE}」？` : confirm ? `刪除「${confirm.member.name}」？` : ''}
         message={confirm?.kind === 'member' ? '這位成員會從分帳成員移除，之後不能再選。' : '這筆支出會從帳本永久刪除，結算也會跟著更新。'}
         confirmLabel={confirm?.kind === 'member' ? '刪除成員' : '刪除支出'}
         onCancel={() => setConfirm(null)}

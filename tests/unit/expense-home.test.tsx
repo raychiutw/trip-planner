@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { useExpenseHome, type ExpenseHomeOptions } from '../../src/components/expense/useExpenseHome';
 import type { ExpenseLedger } from '../../src/lib/expense/types';
@@ -215,7 +215,7 @@ describe('衝突待處理的「修正…」', () => {
     const resolve = vi.fn().mockResolvedValue(undefined);
     const conflict = {
       id: 7, accountId: 'u2', createdAt: 'x', kind: 'rejected' as const, type: 'expense.put', method: 'PUT' as const,
-      path: `/api/trips/t1/expenses/${NEW}`, fields: [], errorCode: 'EXPENSE_INVALID', reason: 'CURRENCY_NOT_ALLOWED',
+      path: `/api/trips/t1/expenses/${NEW}`, fields: [], errorCode: 'DATA_VALIDATION', reason: 'CURRENCY_NOT_ALLOWED',
       body: { currency: 'KRW', amount: 38000, payerId: A, splitMethod: 'equal', splits: [{ memberId: A }, { memberId: B }], title: '藥妝店', date: '2027-03-13', category: null, note: null },
     };
     const { submit } = setup({ conflicts: { items: [conflict], resolve } }, `/trip/t1/expense?op=edit&sel=${NEW}&conflict=7`);
@@ -234,7 +234,7 @@ describe('衝突待處理的「修正…」', () => {
     const resolve = vi.fn().mockResolvedValue(undefined);
     const conflict = {
       id: 8, accountId: 'u2', createdAt: 'x', kind: 'rejected' as const, type: 'expense.patch', method: 'PATCH' as const,
-      path: `/api/trips/t1/expenses/${E1}`, fields: ['payerId'], errorCode: 'EXPENSE_INVALID', reason: 'PAYER_UNKNOWN',
+      path: `/api/trips/t1/expenses/${E1}`, fields: ['payerId'], errorCode: 'DATA_VALIDATION', reason: 'PAYER_UNKNOWN',
       body: { title: '一蘭拉麵（加點）', expectedVersion: 1 },
     };
     const { submit } = setup({ conflicts: { items: [conflict], resolve } }, `/trip/t1/expense?op=edit&sel=${E1}&conflict=8`);
@@ -358,5 +358,69 @@ describe('結算畫面', () => {
     fireEvent.click(screen.getByRole('radio', { name: '合併' }));
     expect(screen.getByRole('alert')).toHaveTextContent('還缺 日圓 JPY 的匯率');
     expect(screen.queryByRole('textbox', { name: /換多少/ })).toBeNull();
+  });
+});
+
+describe('幣別與匯率', () => {
+  const section = <div data-testid="currency-section">幣別區塊</div>;
+  const unconfirmed = { tripId: 't1', homeCurrency: 'TWD', travelCurrencies: [], settlementCurrency: null, rates: {}, version: 0, updatedAt: null };
+
+  it('「⋯」選單有幣別與匯率，打開後顯示幣別清單與結算幣別、匯率', async () => {
+    const saveSettings = vi.fn().mockResolvedValue(null);
+    setup({ currencySection: section, saveSettings });
+    fireEvent.click(screen.getByRole('button', { name: '更多' }));
+    expect(screen.getByRole('menuitem', { name: '分帳成員' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('menuitem', { name: '幣別與匯率' }));
+    const page = screen.getByTestId('expense-op-currencies');
+    expect(within(page).getByTestId('currency-section')).toBeTruthy();
+    fireEvent.change(within(page).getByRole('textbox', { name: '1 日圓 換多少新台幣' }), { target: { value: '0.21' } });
+    fireEvent.click(within(page).getByRole('button', { name: '儲存匯率' }));
+    await vi.waitFor(() => expect(saveSettings).toHaveBeenCalledWith({ settlementCurrency: 'TWD', rates: { JPY: '0.21' } }));
+  });
+
+  it('viewer 也能打開幣別與匯率，但只能看', () => {
+    setup({ ledger: ledger({ canWrite: false, settings: { tripId: 't1', homeCurrency: 'TWD', travelCurrencies: ['JPY'], settlementCurrency: 'TWD', rates: { JPY: '0.2' }, version: 3, updatedAt: null } }), currencySection: section });
+    fireEvent.click(screen.getByRole('button', { name: '更多' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: '幣別與匯率' }));
+    const page = screen.getByTestId('expense-op-currencies');
+    expect(within(page).getByTestId('currency-section')).toBeTruthy();
+    expect(within(page).queryByRole('textbox')).toBeNull();
+    expect(page).toHaveTextContent('1 日圓 = 0.2 新台幣');
+  });
+
+  it('還沒確認旅行幣別時，分帳頁提示確認；viewer 不提示', () => {
+    setup({ ledger: ledger({ settings: unconfirmed }), currencySection: section });
+    expect(within(screen.getByTestId('main')).getByTestId('currency-section')).toBeTruthy();
+    cleanup();
+    setup({ ledger: ledger({ canWrite: false, settings: unconfirmed }), currencySection: section });
+    expect(screen.queryByTestId('currency-section')).toBeNull();
+  });
+
+  it('確認之後分帳頁不再提示', () => {
+    setup({ currencySection: section });
+    expect(screen.queryByTestId('currency-section')).toBeNull();
+  });
+
+  it('還沒確認旅行幣別時，結算畫面不能直接存匯率，改導去確認幣別', () => {
+    const saveSettings = vi.fn().mockResolvedValue(null);
+    setup({ ledger: ledger({ settings: unconfirmed }), currencySection: section, saveSettings }, '/trip/t1/expense?op=settle');
+    fireEvent.click(screen.getByRole('radio', { name: '合併' }));
+    expect(screen.queryByRole('button', { name: '儲存匯率' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '確認幣別' }));
+    expect(within(screen.getByTestId('expense-op-currencies')).getByTestId('currency-section')).toBeTruthy();
+    expect(saveSettings).not.toHaveBeenCalled();
+  });
+});
+
+describe('桌機 viewer', () => {
+  it('帳本列沒有情境選單，點列仍打開明細', () => {
+    setup({ ledger: ledger({ canWrite: false }), desktop: true });
+    const row = screen.getByRole("row", { name: /一蘭拉麵/ });
+    fireEvent.contextMenu(row);
+    expect(screen.queryByRole('menu')).toBeNull();
+    fireEvent.keyDown(row, { key: 'F10', shiftKey: true });
+    expect(screen.queryByRole('menu')).toBeNull();
+    fireEvent.click(row);
+    expect(within(screen.getByTestId('pane')).getByTestId('expense-op-detail')).toBeTruthy();
   });
 });

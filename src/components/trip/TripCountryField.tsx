@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import Icon from '../shared/Icon';
-import { TRIP_COUNTRIES, countryName } from '../../lib/tripCountries';
+import { countryName } from '../../lib/tripCountries';
 
 const STYLES = `
 .tp-trip-country-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
@@ -47,6 +47,7 @@ const COLLAPSED_COUNT = 8;
 
 interface TripCountryFieldProps {
   selected: readonly string[];
+  options: readonly string[] | null;
   suggested: readonly string[];
   hasDestinations: boolean;
   onAdd: (code: string) => void;
@@ -54,7 +55,7 @@ interface TripCountryFieldProps {
   rowClassName: string;
 }
 
-export default function TripCountryField({ selected, suggested, hasDestinations, onAdd, onRemove, rowClassName }: TripCountryFieldProps) {
+export default function TripCountryField({ selected, options, suggested, hasDestinations, onAdd, onRemove, rowClassName }: TripCountryFieldProps) {
   const [picking, setPicking] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const empty = selected.length === 0;
@@ -100,9 +101,12 @@ export default function TripCountryField({ selected, suggested, hasDestinations,
           從常去國家挑
         </button>
       )}
-      {showChips && (
+      {showChips && !options && (
+        <p className="tp-trip-country-note">需要連線才能載入常去國家。</p>
+      )}
+      {showChips && options && (
         <div className="tp-trip-country-chips" aria-label="常去國家">
-          {TRIP_COUNTRIES.filter(({ code }, index) => showAll || index < COLLAPSED_COUNT || selected.includes(code)).map(({ code, name }) => {
+          {options.filter((code, index) => showAll || index < COLLAPSED_COUNT || selected.includes(code)).map((code) => {
             const on = selected.includes(code);
             return (
               <button
@@ -113,11 +117,11 @@ export default function TripCountryField({ selected, suggested, hasDestinations,
                 onClick={() => (on ? onRemove(code) : onAdd(code))}
                 data-testid={`trip-country-chip-${code}`}
               >
-                {name}
+                {countryName(code)}
               </button>
             );
           })}
-          {!showAll && (
+          {!showAll && options.length > COLLAPSED_COUNT && (
             <button type="button" className="tp-trip-country-pick" onClick={() => setShowAll(true)}>
               更多國家
             </button>

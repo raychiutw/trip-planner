@@ -6738,6 +6738,40 @@
           "updatedAt": {
             "type": "string",
             "nullable": true
+          },
+          "createdByBot": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "credentialId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "credentialId"
+            ],
+            "description": "經由 Bot（委派憑證）寫入時的 Bot 名稱與憑證 id；人工寫入為 null"
+          },
+          "updatedByBot": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "credentialId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "credentialId"
+            ],
+            "description": "經由 Bot（委派憑證）寫入時的 Bot 名稱與憑證 id；人工寫入為 null"
           }
         },
         "required": [
@@ -6747,7 +6781,9 @@
           "settlementCurrency",
           "rates",
           "version",
-          "updatedAt"
+          "updatedAt",
+          "createdByBot",
+          "updatedByBot"
         ]
       },
       "ExpenseCurrencyInUseError": {
@@ -7129,6 +7165,40 @@
           "version": {
             "type": "integer",
             "description": "樂觀鎖版本。自動帶入、還沒存進資料庫的成員為 0；存進資料庫時為 1，之後每次修改加 1"
+          },
+          "createdByBot": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "credentialId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "credentialId"
+            ],
+            "description": "經由 Bot（委派憑證）寫入時的 Bot 名稱與憑證 id；人工寫入為 null"
+          },
+          "updatedByBot": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "credentialId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "credentialId"
+            ],
+            "description": "經由 Bot（委派憑證）寫入時的 Bot 名稱與憑證 id；人工寫入為 null"
           }
         },
         "required": [
@@ -7138,7 +7208,9 @@
           "defaultIncluded",
           "defaultShares",
           "sortOrder",
-          "version"
+          "version",
+          "createdByBot",
+          "updatedByBot"
         ]
       },
       "Expense": {
@@ -7384,7 +7456,7 @@
               "code": {
                 "type": "string",
                 "enum": [
-                  "EXPENSE_INVALID"
+                  "DATA_VALIDATION"
                 ]
               },
               "reason": {
@@ -19134,7 +19206,7 @@
             }
           },
           "400": {
-            "description": "驗證失敗：DATA_VALIDATION（JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion）或 EXPENSE_INVALID（違反分帳規則，見 reason）",
+            "description": "驗證失敗（DATA_VALIDATION）：JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion；違反分帳規則時另帶 reason",
             "content": {
               "application/json": {
                 "schema": {
@@ -19246,7 +19318,7 @@
             }
           },
           "400": {
-            "description": "驗證失敗：DATA_VALIDATION（JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion）或 EXPENSE_INVALID（違反分帳規則，見 reason）",
+            "description": "驗證失敗（DATA_VALIDATION）：JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion；違反分帳規則時另帶 reason",
             "content": {
               "application/json": {
                 "schema": {
@@ -19359,7 +19431,7 @@
             }
           },
           "400": {
-            "description": "驗證失敗：DATA_VALIDATION（JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion）或 EXPENSE_INVALID（違反分帳規則，見 reason）",
+            "description": "驗證失敗（DATA_VALIDATION）：JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion；違反分帳規則時另帶 reason",
             "content": {
               "application/json": {
                 "schema": {
@@ -19476,7 +19548,7 @@
             }
           },
           "400": {
-            "description": "驗證失敗：DATA_VALIDATION（JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion）或 EXPENSE_INVALID（違反分帳規則，見 reason）",
+            "description": "驗證失敗（DATA_VALIDATION）：JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion；違反分帳規則時另帶 reason",
             "content": {
               "application/json": {
                 "schema": {
@@ -19571,7 +19643,7 @@
             }
           },
           "400": {
-            "description": "驗證失敗：DATA_VALIDATION（JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion）或 EXPENSE_INVALID（違反分帳規則，見 reason）",
+            "description": "驗證失敗（DATA_VALIDATION）：JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion；違反分帳規則時另帶 reason",
             "content": {
               "application/json": {
                 "schema": {
@@ -19677,7 +19749,7 @@
             }
           },
           "400": {
-            "description": "驗證失敗：DATA_VALIDATION（JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion）或 EXPENSE_INVALID（違反分帳規則，見 reason）",
+            "description": "驗證失敗（DATA_VALIDATION）：JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion；違反分帳規則時另帶 reason",
             "content": {
               "application/json": {
                 "schema": {
@@ -19787,7 +19859,7 @@
             }
           },
           "400": {
-            "description": "驗證失敗：DATA_VALIDATION（JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion）或 EXPENSE_INVALID（違反分帳規則，見 reason）",
+            "description": "驗證失敗（DATA_VALIDATION）：JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion；違反分帳規則時另帶 reason",
             "content": {
               "application/json": {
                 "schema": {
@@ -19882,7 +19954,7 @@
             }
           },
           "400": {
-            "description": "驗證失敗：DATA_VALIDATION（JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion）或 EXPENSE_INVALID（違反分帳規則，見 reason）",
+            "description": "驗證失敗（DATA_VALIDATION）：JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion；違反分帳規則時另帶 reason",
             "content": {
               "application/json": {
                 "schema": {
@@ -19988,7 +20060,7 @@
             }
           },
           "400": {
-            "description": "驗證失敗：DATA_VALIDATION（JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion）或 EXPENSE_INVALID（違反分帳規則，見 reason）",
+            "description": "驗證失敗（DATA_VALIDATION）：JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion；違反分帳規則時另帶 reason",
             "content": {
               "application/json": {
                 "schema": {

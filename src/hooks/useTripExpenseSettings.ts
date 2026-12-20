@@ -15,7 +15,7 @@ export interface TripExpenseSettings {
   reload: () => Promise<void>;
 }
 
-export function useTripExpenseSettings(tripId: string | undefined, enabled: boolean, label: (code: string) => string, suggestion: readonly string[]): TripExpenseSettings {
+export function useTripExpenseSettings(tripId: string | undefined, enabled: boolean, label: (code: string) => string, suggestion: readonly string[], onSaved?: () => void): TripExpenseSettings {
   const [settings, setSettings] = useState<ExpenseSettings | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [pending, setPending] = useState<CurrencyDraft | null>(null);
@@ -44,7 +44,7 @@ export function useTripExpenseSettings(tripId: string | undefined, enabled: bool
     if (!tripId || !settings || saving) return;
     const built = buildSettingsPatch(settings, next);
     if (!built.ok) {
-      setError(`${label(built.settlementCurrency)} 是合併結算用的結算幣別，請先到「分帳 › 幣別與匯率」改結算幣別再移除。`);
+      setError(`${label(built.settlementCurrency)} 是合併結算用的結算幣別，請先到分帳「⋯」選單的「幣別與匯率」改結算幣別再移除。`);
       return;
     }
     setError(null);
@@ -56,6 +56,7 @@ export function useTripExpenseSettings(tripId: string | undefined, enabled: bool
       if (res.ok) {
         setSettings(jsonData(res));
         setLocalDraft(null);
+        onSaved?.();
       } else {
         const err = ApiError.fromResult(res);
         setError(settingsSaveErrorMessage(err.code, err.payload, label));
@@ -67,7 +68,7 @@ export function useTripExpenseSettings(tripId: string | undefined, enabled: bool
       setPending(null);
       setSaving(false);
     }
-  }, [tripId, settings, saving, label, reload]);
+  }, [tripId, settings, saving, label, reload, onSaved]);
 
   const draft = useMemo<CurrencyDraft | null>(() => pending ?? (!settings ? null : unconfirmed
     ? localDraft ?? { homeCurrency: settings.homeCurrency, travelCurrencies: suggestion.filter((c) => c !== settings.homeCurrency) }

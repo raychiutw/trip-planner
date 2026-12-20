@@ -1,5 +1,5 @@
 import { apportion } from '../../lib/splitCore';
-import { categoryLabel, dateLabel, memberName, splitSummary, userName } from '../../lib/expense/ledgerView';
+import { categoryLabel, dateLabel, memberName, splitSummary, UNTITLED_EXPENSE, userName } from '../../lib/expense/ledgerView';
 import { formatMoney } from '../../lib/expense/money';
 import type { CatalogCurrency } from '../../lib/expense/currencyCatalog';
 import type { ExpenseLedger, LedgerExpense } from '../../lib/expense/types';
@@ -32,7 +32,7 @@ export default function ExpenseDetail({ expense, ledger, currencies, pending, on
   return (
     <div className="tp-xp-op" data-testid="expense-detail" data-expense-id={expense.id}>
       <div>
-        <div style={{ fontSize: 'var(--font-size-title3)', fontWeight: 700 }}>{expense.title || '未命名支出'}</div>
+        <div style={{ fontSize: 'var(--font-size-title3)', fontWeight: 700 }}>{expense.title || UNTITLED_EXPENSE}</div>
         <div className="tp-xp-amt" style={{ textAlign: 'left', fontSize: 'var(--font-size-title1, 28px)', fontWeight: 700 }}>{money(expense.amount)}</div>
         <div className="tp-xp-sub">{meta}{pending ? ' · 尚未同步' : ''}</div>
       </div>

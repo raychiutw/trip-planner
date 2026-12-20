@@ -26,13 +26,13 @@ describe.each(adapters)('衝突待處理儲存（%s）', (_name, make) => {
     const store = make();
     await store.add('u1', conflict('/api/trips/t1/expenses/a'));
     await store.add('u2', conflict('/api/trips/t1/expenses/x'));
-    await store.add('u1', conflict('/api/trips/t1/expenses/b', { kind: 'rejected', errorCode: 'EXPENSE_INVALID', reason: 'CURRENCY_NOT_ALLOWED', fields: [] }));
+    await store.add('u1', conflict('/api/trips/t1/expenses/b', { kind: 'rejected', errorCode: 'DATA_VALIDATION', reason: 'CURRENCY_NOT_ALLOWED', fields: [] }));
 
     const list = await store.list('u1');
 
     expect(list.map((c) => [c.path, c.kind, c.errorCode, c.reason])).toEqual([
       ['/api/trips/t1/expenses/a', 'stale', undefined, undefined],
-      ['/api/trips/t1/expenses/b', 'rejected', 'EXPENSE_INVALID', 'CURRENCY_NOT_ALLOWED'],
+      ['/api/trips/t1/expenses/b', 'rejected', 'DATA_VALIDATION', 'CURRENCY_NOT_ALLOWED'],
     ]);
     expect(list[0].id).toBeLessThan(list[1].id);
     expect(list.every((c) => c.accountId === 'u1' && typeof c.createdAt === 'string')).toBe(true);

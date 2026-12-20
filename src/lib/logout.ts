@@ -17,16 +17,8 @@ export async function clearApiCache(): Promise<void> {
   }
 }
 
-async function clearOfflineQueue(): Promise<void> {
-  try {
-    await getOfflineQueue().logout();
-  } catch {
-    // 清不掉不阻擋登出
-  }
-}
-
-async function clearReadCache(): Promise<void> {
-  await Promise.resolve().then(() => getReadCache().clearAll()).catch(() => undefined);
+function quietly(task: () => unknown): Promise<unknown> {
+  return Promise.resolve().then(task).catch(() => undefined);
 }
 
 export async function logoutSession(): Promise<void> {
@@ -35,5 +27,5 @@ export async function logoutSession(): Promise<void> {
   } finally {
     resetCurrentUserCache();
   }
-  await Promise.all([clearApiCache(), clearOfflineQueue(), clearReadCache(), clearLocalLedgers().catch(() => undefined)]);
+  await Promise.all([clearApiCache(), quietly(() => getOfflineQueue().logout()), quietly(() => getReadCache().clearAll()), quietly(clearLocalLedgers)]);
 }

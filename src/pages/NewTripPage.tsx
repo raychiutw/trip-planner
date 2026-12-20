@@ -58,10 +58,11 @@ import { TRIP_FORM_STYLES } from '../components/trip/_tripFormStyles';
 import TripCountryField from '../components/trip/TripCountryField';
 import TripCurrencyField from '../components/trip/TripCurrencyField';
 import { useCurrencies } from '../hooks/useCurrencies';
+import { readCachedCurrencies } from '../lib/expense/currencyCatalog';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { suggestTravelCurrencies } from '../lib/splitCore';
 import { DEFAULT_HOME_CURRENCY, initialSettingsPatch, type CurrencyDraft } from '../lib/tripCurrencies';
-import { NO_COUNTRY_CHOICES, addCountry, isTripCountry, removeCountry, resolveTripCountries } from '../lib/tripCountries';
+import { NO_COUNTRY_CHOICES, addCountry, commonCountries, isTripCountry, removeCountry, resolveTripCountries } from '../lib/tripCountries';
 import { usePoiSearch } from '../hooks/usePoiSearch';
 import { handleSearchOptionKeys } from '../lib/searchOptionKeys';
 import type { PoiSearchResult } from '../types/poi';
@@ -514,9 +515,10 @@ export default function NewTripPage() {
   }
 
   const [countryChoices, setCountryChoices] = useState(NO_COUNTRY_CHOICES);
-  const destinationCountries = selectedPois.map((poi) => poi.country?.toUpperCase()).filter(isTripCountry);
-  const countries = resolveTripCountries([], destinationCountries, countryChoices);
   const currencies = useCurrencies();
+  const countryOptions = useMemo(() => commonCountries(currencies ?? readCachedCurrencies()), [currencies]);
+  const destinationCountries = selectedPois.map((poi) => poi.country).filter((code) => isTripCountry(code, countryOptions)).map((code) => code.toUpperCase());
+  const countries = resolveTripCountries([], destinationCountries, countryChoices);
   const online = useOnlineStatus();
   const [manualCurrencies, setManualCurrencies] = useState<CurrencyDraft | null>(null);
   const currencySuggestion = suggestTravelCurrencies(countries, currencies ?? [], null);
@@ -807,6 +809,7 @@ export default function NewTripPage() {
               </div>
 
               <TripCountryField
+                options={countryOptions}
                 rowClassName="tp-new-form-row"
                 selected={countries}
                 suggested={destinationCountries}

@@ -147,11 +147,12 @@ function Card({ title, settled, children, testId }: { title: string; settled: bo
   );
 }
 
-function RatesForm({ ledger, currencies, settlement, save }: {
+function RatesForm({ ledger, currencies, settlement, save, allCurrencies = false }: {
   ledger: ExpenseLedger;
   currencies: readonly CatalogCurrency[];
   settlement: Settlement;
   save: SaveSettlementSettings;
+  allCurrencies?: boolean;
 }) {
   const { settings } = ledger;
   const options = [...settings.travelCurrencies, settings.homeCurrency].filter((c, i, all) => all.indexOf(c) === i);
@@ -159,7 +160,7 @@ function RatesForm({ ledger, currencies, settlement, save }: {
   const [rates, setRates] = useState<Record<string, string>>(settings.rates);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const needed = settlement.byCurrency.map((c) => c.currency).filter((code) => code !== target);
+  const needed = (allCurrencies ? options : settlement.byCurrency.map((c) => c.currency)).filter((code) => code !== target);
   const name = (code: string) => currencies.find((c) => c.code === code)?.name ?? code;
   const filled = needed.filter((code) => (rates[code] ?? '').trim() !== '');
   const invalid = filled.filter((code) => !rateValid(rates[code]!));
@@ -201,19 +202,70 @@ function RatesForm({ ledger, currencies, settlement, save }: {
   );
 }
 
-export function SettlementView({ ledger, currencies, settlement, onRepay, saveSettings }: {
+function RatesSummary({ ledger, currencies }: { ledger: ExpenseLedger; currencies: readonly CatalogCurrency[] }) {
+  const { settlementCurrency, rates } = ledger.settings;
+  const name = (code: string) => currencies.find((c) => c.code === code)?.name ?? code;
+  if (!settlementCurrency) return <p className="tp-xp-sub" style={{ margin: '0 4px' }}>這趟行程還沒設定合併結算。</p>;
+  return (
+    <ul className="tp-xp-group tp-xp-list" data-testid="settle-rates-summary">
+      <li className="tp-xp-field"><span className="tp-xp-label">結算幣別</span><span>{name(settlementCurrency)}</span></li>
+      {Object.entries(rates).filter(([code]) => code !== settlementCurrency).map(([code, rate]) => (
+        <li className="tp-xp-field" key={code}>1 {name(code)} = {rate} {name(settlementCurrency)}</li>
+      ))}
+    </ul>
+  );
+}
+
+function ConfirmCurrenciesFirst({ onConfirm }: { onConfirm?: () => void }) {
+  return (
+    <div className="tp-xp-group" data-testid="settle-confirm-currencies">
+      <p className="tp-xp-field tp-xp-sub" style={{ margin: 0 }}>這趟行程還沒確認旅行幣別，確認後才能設定結算幣別與匯率。</p>
+      {onConfirm && (
+        <div className="tp-xp-field" style={{ justifyContent: 'flex-end' }}>
+          <button type="button" className="tp-btn tp-btn-primary" onClick={onConfirm} data-testid="settle-confirm-currencies-open">確認幣別</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function CurrencySettingsView({ ledger, currencies, settlement, section, saveSettings }: {
+  ledger: ExpenseLedger;
+  currencies: readonly CatalogCurrency[];
+  settlement: Settlement;
+  section: ReactNode;
+  saveSettings?: SaveSettlementSettings;
+}) {
+  const unconfirmed = ledger.settings.version === 0;
+  return (
+    <div className="tp-xp-op" data-testid="expense-currencies">
+      {section ? <div className="tp-xp-group tp-xp-currency">{section}</div> : <p className="tp-xp-sub" style={{ margin: '0 4px' }}>幣別設定需要連線才能載入。</p>}
+      <Section title="匯率與合併結算">
+        {unconfirmed
+          ? <ConfirmCurrenciesFirst />
+          : saveSettings
+            ? <RatesForm key={`${ledger.settings.settlementCurrency ?? ''}:${JSON.stringify(ledger.settings.rates)}:${ledger.settings.travelCurrencies.join(',')}`} ledger={ledger} currencies={currencies} settlement={settlement} save={saveSettings} allCurrencies />
+            : <RatesSummary ledger={ledger} currencies={currencies} />}
+      </Section>
+    </div>
+  );
+}
+
+export function SettlementView({ ledger, currencies, settlement, onRepay, saveSettings, onConfirmCurrencies }: {
   ledger: ExpenseLedger;
   currencies: readonly CatalogCurrency[];
   settlement: Settlement;
   onRepay?: RepayHandler;
   saveSettings?: SaveSettlementSettings;
+  onConfirmCurrencies?: () => void;
 }) {
+  const unconfirmed = ledger.settings.version === 0;
   const [mode, setMode] = useState<'separate' | 'combined'>(ledger.settings.settlementCurrency ? 'combined' : 'separate');
   const money = (n: number, code: string) => formatMoney(n, code, currencies);
   const target = ledger.settings.settlementCurrency;
   const missing = target
     ? settlement.missingRates
-    : saveSettings ? settlement.byCurrency.map((c) => c.currency).filter((code) => code !== ledger.settings.homeCurrency) : [];
+    : saveSettings && !unconfirmed ? settlement.byCurrency.map((c) => c.currency).filter((code) => code !== ledger.settings.homeCurrency) : [];
   return (
     <div className="tp-xp-op" data-testid="settle-view">
       <div className="tp-xp-seg" role="radiogroup" aria-label="結算方式">
@@ -252,7 +304,8 @@ export function SettlementView({ ledger, currencies, settlement, onRepay, saveSe
             <p className="tp-xp-error" role="alert">還缺 {missing.map((code) => currencyTitle(code, currencies)).join('、')} 的匯率，補上後才能合併結算。</p>
           )}
           {!target && !saveSettings && <p className="tp-xp-sub" style={{ margin: '0 4px' }}>這趟行程還沒設定合併結算。</p>}
-          {saveSettings && <RatesForm key={`${target ?? ''}:${JSON.stringify(ledger.settings.rates)}`} ledger={ledger} currencies={currencies} settlement={settlement} save={saveSettings} />}
+          {saveSettings && unconfirmed && <ConfirmCurrenciesFirst onConfirm={onConfirmCurrencies} />}
+          {saveSettings && !unconfirmed && <RatesForm key={`${target ?? ''}:${JSON.stringify(ledger.settings.rates)}`} ledger={ledger} currencies={currencies} settlement={settlement} save={saveSettings} />}
           {settlement.combined && (
             <Card title={`合併成 ${currencyTitle(settlement.combined.currency, currencies)}`} settled={settlement.combined.settled} testId="settle-card-combined">
               <ul className="tp-xp-list">

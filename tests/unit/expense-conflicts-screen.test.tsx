@@ -24,7 +24,7 @@ function err(status: number, code: string, extra: Record<string, unknown> = {}) 
 
 async function setup() {
   const calls: { method: string; path: string; body?: unknown }[] = [];
-  const failures = [err(409, 'STALE_ENTRY', { current: THEIRS }), err(400, 'EXPENSE_INVALID', { reason: 'CURRENCY_NOT_ALLOWED' })];
+  const failures = [err(409, 'STALE_ENTRY', { current: THEIRS }), err(400, 'DATA_VALIDATION', { reason: 'CURRENCY_NOT_ALLOWED' })];
   const send: OfflineSend = async (method, path, body) => {
     calls.push({ method, path, body });
     const failure = failures.shift();
@@ -105,7 +105,7 @@ describe('分帳頁的衝突入口', () => {
     const queue = createOfflineQueue({ send: async () => ({}), store: createMemoryQueueStore(), ops: EXPENSE_OFFLINE_OPS, conflicts: store });
     await queue.setAccount('u1');
     const inbox = createConflictInbox({ store, queue });
-    const c = { kind: 'rejected' as const, type: 'expense.put', method: 'PUT' as const, fields: [], errorCode: 'EXPENSE_INVALID' };
+    const c = { kind: 'rejected' as const, type: 'expense.put', method: 'PUT' as const, fields: [], errorCode: 'DATA_VALIDATION' };
     await store.add('u1', { ...c, path: '/api/trips/t1/expenses/a' });
     await store.add('u1', { ...c, path: '/api/trips/t1/expenses/b' });
     await store.add('u1', { ...c, path: '/api/trips/t2/expenses/c' });

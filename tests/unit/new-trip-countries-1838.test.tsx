@@ -20,12 +20,19 @@ const pois = [
   { place_id: 'seoul', name: '首爾', address: '韓國首爾', lat: 37.5, lng: 126.9, country: 'KR' },
 ];
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+const CURRENCIES = [
+  { code: 'TWD', name: '新台幣', decimals: 0, countries: ['TW'] },
+  { code: 'JPY', name: '日圓', decimals: 0, countries: ['JP'] },
+  { code: 'KRW', name: '韓元', decimals: 0, countries: ['KR'] },
+  { code: 'THB', name: '泰銖', decimals: 2, countries: ['TH'] },
+];
 let posted: Record<string, unknown> | null = null;
 
 beforeEach(() => {
   posted = null;
   apiFetchRaw.mockReset();
   apiFetchRaw.mockImplementation(async (path, init) => {
+    if (path === '/currencies') return json({ items: CURRENCIES });
     if (path.startsWith('/poi-search')) {
       const q = decodeURIComponent(path.split('q=')[1]?.split('&')[0] ?? '');
       return json({ results: pois.filter((p) => p.place_id === q) });

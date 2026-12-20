@@ -19,7 +19,7 @@ const CONFLICTS = [
   {
     kind: 'rejected', type: 'expense.put', method: 'PUT', path: `/api/trips/${TRIP}/expenses/e2`,
     body: { title: '藥妝店', amount: 38000, currency: 'KRW', payerId: 'm1', splitMethod: 'equal', splits: [{ memberId: 'm1' }] },
-    base: null, theirs: null, fields: [], errorCode: 'EXPENSE_INVALID', reason: 'CURRENCY_NOT_ALLOWED',
+    base: null, theirs: null, fields: [], errorCode: 'DATA_VALIDATION', reason: 'CURRENCY_NOT_ALLOWED',
   },
 ];
 

@@ -31,7 +31,7 @@ const STYLES = `
 .tp-trip-currency-text-btn {
   border: none; background: transparent; padding: 0; font: inherit;
   font-size: var(--font-size-footnote); color: var(--color-accent-deep);
-  min-height: var(--spacing-tap-min); cursor: pointer;
+  min-width: var(--spacing-tap-min); min-height: var(--spacing-tap-min); cursor: pointer;
 }
 .tp-trip-currency-text-btn:disabled { color: var(--color-muted); cursor: not-allowed; }
 .tp-trip-currency-empty { margin: 0 0 8px; font-size: var(--font-size-footnote); color: var(--color-muted); }
@@ -40,7 +40,7 @@ const STYLES = `
 .tp-trip-currency-confirm {
   margin-top: 8px; min-height: var(--spacing-tap-min); padding: 0 16px;
   border: none; border-radius: var(--radius-full);
-  background: var(--color-accent); color: var(--color-accent-foreground, #fff);
+  background: var(--color-accent-fill); color: var(--color-accent-foreground);
   font: inherit; font-size: var(--font-size-footnote); font-weight: 600; cursor: pointer;
 }
 .tp-trip-currency-confirm:disabled { opacity: 0.5; cursor: not-allowed; }

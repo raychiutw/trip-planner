@@ -2,8 +2,10 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import TripCountryField from '../../src/components/trip/TripCountryField';
 
-function mount(selected: string[] = []) {
-  render(<TripCountryField selected={selected} suggested={[]} hasDestinations onAdd={vi.fn()} onRemove={vi.fn()} rowClassName="row" />);
+const OPTIONS = ['TW', 'JP', 'KR', 'HK', 'MO', 'CN', 'TH', 'VN', 'SG', 'IS'];
+
+function mount(selected: string[] = [], options: string[] | null = OPTIONS) {
+  render(<TripCountryField selected={selected} options={options} suggested={[]} hasDestinations onAdd={vi.fn()} onRemove={vi.fn()} rowClassName="row" />);
   return within(screen.getByTestId('trip-country-field'));
 }
 
@@ -21,5 +23,13 @@ describe('常去國家預設收合（#1848）', () => {
     const field = mount(['IS']);
     fireEvent.click(field.getByRole('button', { name: '從常去國家挑' }));
     expect(field.getByRole('button', { name: '冰島' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('常去國家清單載入不到時，提示需要連線，已選的國家照常顯示', () => {
+    const field = mount(['JP'], null);
+    expect(field.getByTestId('trip-country-row-JP')).toHaveTextContent('日本');
+    fireEvent.click(field.getByRole('button', { name: '從常去國家挑' }));
+    expect(field.getByText('需要連線才能載入常去國家。')).toBeInTheDocument();
+    expect(field.queryByRole('button', { name: '台灣' })).toBeNull();
   });
 });

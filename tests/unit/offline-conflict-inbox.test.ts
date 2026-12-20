@@ -100,7 +100,7 @@ describe('衝突待處理：逐筆選擇', () => {
   });
 
   it('被拒絕的不能選保留我的', async () => {
-    const rejected = new ApiError('EXPENSE_INVALID' as ErrorCodeType, 400, undefined, { error: { code: 'EXPENSE_INVALID', reason: 'CURRENCY_NOT_ALLOWED' } });
+    const rejected = new ApiError('DATA_VALIDATION' as ErrorCodeType, 400, undefined, { error: { code: 'DATA_VALIDATION', reason: 'CURRENCY_NOT_ALLOWED' } });
     const { inbox } = await setup(rejected, { type: 'expense.put', method: 'PUT', path: PATH, body: { currency: 'KRW' } });
     const [c] = inbox.getSnapshot().items;
 

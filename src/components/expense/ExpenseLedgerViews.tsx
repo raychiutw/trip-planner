@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import Icon from '../shared/Icon';
 import { useContextMenuTrigger } from '../../hooks/useContextMenuTrigger';
 import { clampToViewport } from '../../lib/menuPosition';
-import { dateLabel, memberName, myPart, splitSummary } from '../../lib/expense/ledgerView';
+import { dateLabel, memberName, myPart, splitSummary, UNTITLED_EXPENSE } from '../../lib/expense/ledgerView';
 import { formatMoney } from '../../lib/expense/money';
 import type { CatalogCurrency } from '../../lib/expense/currencyCatalog';
 import type { ExpenseLedger, LedgerExpense } from '../../lib/expense/types';
@@ -119,7 +119,7 @@ function LedgerRow({ expense, ledger, currencies, pending, onOpen, onMenu, onDel
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
         onClick={onClick} data-testid="expense-row" data-expense-id={expense.id}>
         <span className="tp-xp-row-main">
-          <span className="tp-xp-row-title" style={{ display: 'block' }}>{expense.title || '未命名支出'}{expense.createdByBot ? <span className="tp-xp-sub"> · Bot</span> : null}</span>
+          <span className="tp-xp-row-title" style={{ display: 'block' }}>{expense.title || UNTITLED_EXPENSE}{expense.createdByBot ? <span className="tp-xp-sub"> · Bot</span> : null}</span>
           <span className="tp-xp-sub" style={{ display: 'block' }}>
             {memberName(ledger, expense.payerId)}付 · {splitSummary(expense)}{pending ? <span className="tp-xp-pending"> · 尚未同步</span> : null}
           </span>
@@ -177,7 +177,7 @@ function TableRow({ expense, ledger, currencies, pending, selected, onSelect, on
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(); } }}
       data-testid="expense-row" data-expense-id={expense.id}>
       <td className="tp-xp-opt">{dateLabel(expense.date)}</td>
-      <td className="t">{expense.title || '未命名支出'}{expense.createdByBot ? <span className="tp-xp-sub"> · Bot</span> : null}{pending ? <span className="tp-xp-pending"> · 尚未同步</span> : null}</td>
+      <td className="t">{expense.title || UNTITLED_EXPENSE}{expense.createdByBot ? <span className="tp-xp-sub"> · Bot</span> : null}{pending ? <span className="tp-xp-pending"> · 尚未同步</span> : null}</td>
       <td>{memberName(ledger, expense.payerId)}</td>
       <td className="tp-xp-opt">{splitSummary(expense)}</td>
       <td className="r">{formatMoney(expense.amount, expense.currency, currencies)}</td>

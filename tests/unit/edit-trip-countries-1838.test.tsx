@@ -13,6 +13,12 @@ vi.mock('../../src/components/shell/DesktopSidebarConnected', () => ({ default: 
 vi.mock('../../src/components/shell/GlobalBottomNav', () => ({ default: () => null }));
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+const CURRENCIES = [
+  { code: 'TWD', name: '新台幣', decimals: 0, countries: ['TW'] },
+  { code: 'JPY', name: '日圓', decimals: 0, countries: ['JP'] },
+  { code: 'KRW', name: '韓元', decimals: 0, countries: ['KR'] },
+  { code: 'THB', name: '泰銖', decimals: 2, countries: ['TH'] },
+];
 const pois = [
   { place_id: 'seoul', name: '首爾', address: '韓國首爾', lat: 37.5, lng: 126.9, country: 'KR' },
   { place_id: 'osaka', name: '大阪', address: '日本大阪', lat: 34.7, lng: 135.5, country: 'JP' },
@@ -30,6 +36,8 @@ function setup(countries: string | null) {
       return json({ id: 't1', title: '旅行', description: '', countries, published: 0, destinations: [{ destOrder: 1, name: '大阪' }] });
     }
     if (path === '/trips/t1/days?all=1') return json([]);
+    if (path === '/currencies') return json({ items: CURRENCIES });
+    if (path === '/trips/t1/expense-settings') return json({ tripId: 't1', homeCurrency: 'TWD', travelCurrencies: [], settlementCurrency: null, rates: {}, version: 1, updatedAt: null });
     if (path.startsWith('/poi-search')) {
       const q = decodeURIComponent(path.split('q=')[1]?.split('&')[0] ?? '');
       return json({ results: pois.filter((p) => p.place_id === q) });
@@ -81,6 +89,27 @@ describe('編輯行程的國家（#1838）', () => {
     fireEvent.click(within(field()).getByRole('button', { name: '泰國' }));
     await addDestination('seoul');
     await waitFor(() => expect(puts.at(-1)?.countries).toBe('JP,KR,TH'), { timeout: 3000 });
+  });
+
+  it('移除目的地時，只由它帶進來的國家跟著拿掉，使用者手動選的保留', async () => {
+    setup('JP');
+    await screen.findByTestId('trip-country-field');
+    await addDestination('seoul');
+    await waitFor(() => expect(puts.at(-1)?.countries).toBe('JP,KR'), { timeout: 3000 });
+    fireEvent.click(screen.getByRole('button', { name: '移除目的地：首爾' }));
+    await waitFor(() => expect(puts.at(-1)?.countries).toBe('JP'), { timeout: 3000 });
+    expect(within(field()).queryByTestId('trip-country-row-KR')).toBeNull();
+  });
+
+  it('手動選過的國家，之後由目的地帶入又移除目的地，仍然保留', async () => {
+    setup('JP');
+    await screen.findByTestId('trip-country-field');
+    fireEvent.click(within(field()).getByRole('button', { name: '從常去國家挑' }));
+    fireEvent.click(within(field()).getByRole('button', { name: '韓國' }));
+    await addDestination('seoul');
+    fireEvent.click(screen.getByRole('button', { name: '移除目的地：首爾' }));
+    await waitFor(() => expect(puts.at(-1)?.countries).toBe('JP,KR'), { timeout: 3000 });
+    expect(within(field()).getByTestId('trip-country-row-KR')).toBeInTheDocument();
   });
 
   it('移除所有國家 → 送空字串清空', async () => {

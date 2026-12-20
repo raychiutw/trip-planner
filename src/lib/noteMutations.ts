@@ -1,9 +1,3 @@
-/**
- * 筆記寫入 —— 五個筆記區塊（住宿、航班、緊急聯絡、預訂、行前）的新增、修改、刪除、排序、維護者切換。
- *
- * 以前每個區塊元件各自呼叫 typedApi；集中到這裡，之後的離線佇列只需要接這一處。
- * 失敗照 typedApi 的語意丟 ApiError（不轉 Result），錯誤訊息與提示仍由畫面決定。
- */
 import { typedApi, unwrap } from './api/typed';
 import { resolveTempId, sendOrQueue } from './offline/sendOrQueue';
 import { newTempId, optimisticNoteRow } from './offline/tripOfflineOps';

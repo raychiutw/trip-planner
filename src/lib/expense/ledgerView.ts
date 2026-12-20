@@ -10,6 +10,8 @@ export const CATEGORIES = [
   { value: 'other', label: '其他' },
 ] as const;
 
+export const UNTITLED_EXPENSE = '未命名支出';
+
 export const SPLIT_METHODS: { value: SplitMethod; label: string }[] = [
   { value: 'equal', label: '均分' },
   { value: 'exact', label: '金額' },
