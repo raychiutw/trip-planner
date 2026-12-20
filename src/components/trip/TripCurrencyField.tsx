@@ -40,7 +40,7 @@ const STYLES = `
 .tp-trip-currency-confirm {
   margin-top: 8px; min-height: var(--spacing-tap-min); padding: 0 16px;
   border: none; border-radius: var(--radius-full);
-  background: var(--color-accent); color: var(--color-accent-foreground, #fff);
+  background: var(--color-accent-fill); color: var(--color-accent-foreground);
   font: inherit; font-size: var(--font-size-footnote); font-weight: 600; cursor: pointer;
 }
 .tp-trip-currency-confirm:disabled { opacity: 0.5; cursor: not-allowed; }
