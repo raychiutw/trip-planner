@@ -191,7 +191,7 @@ Google Places／Routes proxy、kill switch、enrich 端點都在 trip-planner-ap
 | 表 | 用途 |
 |----|------|
 | `trip_permissions` | 誰可以看哪個 trip（email 清單） |
-| `trip_requests` | 舊內建 AI 的旅伴請求（改行程 / 問建議）。**不再寫入**：內建 AI 退場（[ADR-0015](docs/adr/0015-retire-builtin-ai-bots-write-directly.md)），`/api/requests*` 與 SSE 端點已移除（trip-planner-api#128）；表保留作歷史資料（migration 只加不刪） |
+| `trip_requests` | 舊內建 AI 的旅伴請求（改行程 / 問建議）。**不再寫入**：內建 AI 退場（[ADR-0015](docs/adr/0015-retire-builtin-ai-bots-write-directly.md)），`/api/requests*` 與 SSE 端點已移除（trip-planner-api#128）；表與子表連同歷史資料 DROP（先匯出一份存擁有者本機，[ADR-0018](docs/adr/0018-drop-ai-request-residue-mail-via-apps-script.md)） |
 | `audit_log` | 所有寫操作的追蹤 |
 | `api_logs` | 錯誤日誌（`source` 欄位做分類） |
 
@@ -317,6 +317,7 @@ API 的整合測試（miniflare + 真 D1）隨舊入口刪除，現在在 trip-p
 | [0015](docs/adr/0015-retire-builtin-ai-bots-write-directly.md) | 內建 AI 退場：聊天、AI 健檢、AI 筆記改由第三方工具（Bot）透過公開 MCP 直接讀寫，取代 0007、0012（Accepted 2026-12-11） |
 | [0016](docs/adr/0016-expense-per-currency-settlement-client-computed.md) | 分帳：每筆只存原幣別、按幣別分開結算、結算時才輸入匯率合併；幣別設定是獨立的分帳設定；結算在用戶端算，TypeScript（api 持有、逐字複製到 web）與 Dart 兩份實作共用測試資料（Accepted 2026-12-20） |
 | [0017](docs/adr/0017-five-root-tabs-with-expense.md) | 主 tab 改為五個（行程／地圖／分帳／收藏／Bot），分帳依目前行程顯示，取代固定四個（Accepted 2026-12-20，#1847） |
+| [0018](docs/adr/0018-drop-ai-request-residue-mail-via-apps-script.md) | 清掉 AI 聊天殘留（DROP `trip_requests`）、tp skill 只留每日健檢、寄信改由 api 直接呼叫 Apps Script，agent 不再接受外部連線 |
 
 新決策**新增 ADR**，不要改回寫在這裡；被推翻的舊決策標 superseded、不要刪。
 
