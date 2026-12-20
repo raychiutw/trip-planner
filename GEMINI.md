@@ -18,7 +18,7 @@
 
 - **Tech**：React 19 + Vite + Cloudflare Pages（靜態 SPA + OG meta Functions；API 在 trip-planner-api）。**不是** vanilla JS、**不是** markdown source。
 - **資料**：行程在 D1 `trips` / `trip_days` / `trip_entries` 表，POI 走 `pois` master + `trip_entry_pois` junction (v2.27.0 多 POI per entry)。`trip_pois` 已 DROP (v2.29.0 migration 0062)。`data/dist/` 已不存在。
-- **Skills**：程式變更依 `AGENTS.md` 的 Matt Pocock 工作流；行程資料由擁有者的 Bot 透過公開 MCP 處理（ADR-0018）；skill 定義放在 `.codex/skills/` 與 `.claude/skills/`。
+- **Skills**：程式變更依 `AGENTS.md` 的 Matt Pocock 工作流；行程資料由擁有者的 Bot 透過公開 MCP 處理（ADR-0018）；`.claude/skills/`、`.codex/skills/` 只放第三方前端／部署 skill 與共用規範 `references/`；tp skill 只留 `tp-daily-check`，在 `trip-planner-agent` repo。
 - **語言**：所有溝通與 commit message 用繁體中文（台灣）。
 - **Workflow**：依工作規模走 Matt Pocock 官方技能鏈，再套用 Tripline 的 feature branch、驗證與 PR 規則，詳見 `AGENTS.md`。
 - **規則**：代理流程依 `AGENTS.md`，架構依 `ARCHITECTURE.md`，UI/UX 依 `DESIGN.md`。

@@ -3,8 +3,6 @@
 此為唯一權威來源。`CLAUDE.md` 等均參照此文件。
 由 `tests/unit/css-hig.test.js` 自動守護，commit 時 pre-commit hook 執行。
 
-Design tokens 速查表見 `../tp-hig/references/tokens.md`。
-頁面結構模式見 `../tp-hig/references/page-structure.md`。
 
 ---
 
@@ -61,7 +59,7 @@ backdrop/overlay 選擇器使用 `var(--overlay)` token，禁止硬編碼 `rgba(
 
 ## 新增頁面 Checklist
 
-1. **HTML 檔案**：複製骨架（見 `../tp-hig/references/page-structure.md`），調整 CSP `connect-src`
+1. **HTML 檔案**：複製既有頁面骨架，調整 CSP `connect-src`
 2. **CSS 檔案**：`css/{page}.css`，第一行註解標明頁面名稱
 3. **JS 檔案**：`js/{page}.js`，載入 `shared.js` + `icons.js`
 4. **捲動基礎設施**：若頁面結構不同於行程頁（模式 A），須中和（見常見陷阱）
