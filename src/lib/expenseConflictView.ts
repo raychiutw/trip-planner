@@ -4,6 +4,8 @@ import type { ConflictRecord } from './offline/conflictStore';
 import { withoutVersion } from './offline/conflicts';
 import type { Fields } from './offline/fieldMerge';
 import { EXPENSE_MONEY_FIELDS } from './expense/ops';
+import { categoryLabel, UNTITLED_EXPENSE } from './expense/ledgerView';
+import { formatMoney } from './expense/money';
 import type { Currency } from './splitCore';
 
 export type ConflictEntity = 'expense' | 'expenseMember' | 'repayment';
@@ -40,34 +42,18 @@ export interface ConflictView {
 const PATH_RE = /^\/api\/trips\/([^/]+)\/(expenses|expense-members|repayments)\/([^/?]+)/;
 const ENTITY_BY_SEGMENT: Record<string, ConflictEntity> = { expenses: 'expense', 'expense-members': 'expenseMember', repayments: 'repayment' };
 const ENTITY_LABEL: Record<ConflictEntity, string> = { expense: '支出', expenseMember: '分帳成員', repayment: '還款' };
-const UNTITLED: Record<ConflictEntity, string> = { expense: '未命名支出', expenseMember: '未命名成員', repayment: '還款' };
+const UNTITLED: Record<ConflictEntity, string> = { expense: UNTITLED_EXPENSE, expenseMember: '未命名成員', repayment: '還款' };
 
 const FIELD_LABEL: Record<string, string> = {
   title: '名稱', date: '日期', category: '分類', note: '備註', payerId: '付款人',
   name: '名字', userId: '對應帳號', defaultIncluded: '新支出預設包含', defaultShares: '預設份數', sortOrder: '順序',
   fromId: '付款人', toId: '收款人', amount: '金額', currency: '幣別', splitMethod: '分攤方式', splits: '分攤',
 };
-const CATEGORY_LABEL: Record<string, string> = { food: '餐飲', transport: '交通', lodging: '住宿', ticket: '票券', shopping: '購物', other: '其他' };
 
 export function parseConflictPath(path: string): { tripId: string | null; entity: ConflictEntity | null; entityId: string | null } {
   const m = PATH_RE.exec(path);
   if (!m) return { tripId: null, entity: null, entityId: null };
   return { tripId: decodeURIComponent(m[1]!), entity: ENTITY_BY_SEGMENT[m[2]!] ?? null, entityId: decodeURIComponent(m[3]!) };
-}
-
-export function formatMoney(amount: number, code: string, currencies: readonly Currency[]): string {
-  const known = currencies.find((c) => c.code === code);
-  try {
-    const options: Intl.NumberFormatOptions = { style: 'currency', currency: code, currencyDisplay: 'narrowSymbol' };
-    if (known) {
-      options.minimumFractionDigits = known.decimals;
-      options.maximumFractionDigits = known.decimals;
-    }
-    const digits = known?.decimals ?? new Intl.NumberFormat('en', { style: 'currency', currency: code }).resolvedOptions().maximumFractionDigits ?? 0;
-    return new Intl.NumberFormat('zh-TW', options).format(amount / 10 ** digits);
-  } catch {
-    return `${code} ${amount}`;
-  }
 }
 
 function splitSummary(fields: Fields): string {
@@ -88,7 +74,7 @@ function moneyLines(fields: Fields, ctx: ConflictViewContext): string[] {
 
 function fieldValue(field: string, value: unknown, ctx: ConflictViewContext): string {
   if (value === null || value === undefined || value === '') return '（空白）';
-  if (field === 'category' && typeof value === 'string') return CATEGORY_LABEL[value] ?? value;
+  if (field === 'category' && typeof value === 'string') return categoryLabel(value) ?? value;
   if ((field === 'payerId' || field === 'fromId' || field === 'toId') && typeof value === 'string') return ctx.memberName(value) ?? '已刪除的成員';
   if (field === 'userId' && typeof value === 'string') return ctx.userName(value) ?? '已對應';
   if (typeof value === 'boolean') return value ? '是' : '否';

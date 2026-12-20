@@ -18,7 +18,7 @@ import { shortcutAttrs, shortcutTitle } from '../../lib/globalShortcuts';
 import { showToast } from '../../lib/toastBus';
 import { newClientId } from '../../lib/expense/clientId';
 import { draftFromExpense, expenseBody, newExpenseDraft, type DraftEvaluation, type ExpenseDraft } from '../../lib/expense/expenseDraft';
-import { changedFields, todayIso } from '../../lib/expense/ledgerView';
+import { changedFields, todayIso, UNTITLED_EXPENSE } from '../../lib/expense/ledgerView';
 import type { CatalogCurrency } from '../../lib/expense/currencyCatalog';
 import type { LedgerOp } from '../../lib/expense/localLedger';
 import type { ExpenseLedger, ExpenseMember, LedgerExpense } from '../../lib/expense/types';
@@ -55,6 +55,10 @@ export interface ExpenseHome {
 type Op = '' | 'expense' | 'edit' | 'detail' | 'members' | 'settle';
 const OPS: Op[] = ['expense', 'edit', 'detail', 'members', 'settle'];
 const NEW_MEMBER = 'new';
+
+function isPaneOp(op: Op): boolean {
+  return op === 'detail' || op === 'members' || op === 'settle';
+}
 
 type Confirm =
   | { kind: 'expense'; expense: LedgerExpense }
@@ -108,7 +112,7 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
       if (canWrite && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'n' && !op && !params.get('repay')) {
         e.preventDefault();
         openNew();
-      } else if (e.key === 'Escape' && (op === 'detail' || op === 'members' || op === 'settle') && !isAnySheetOpen() && !isEditableTarget(e.target) && !menu && !confirm) {
+      } else if (e.key === 'Escape' && isPaneOp(op) && !isAnySheetOpen() && !isEditableTarget(e.target) && !menu && !confirm) {
         e.preventDefault();
         closeAll();
       }
@@ -278,8 +282,8 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
     }
   }
 
-  const inPane = desktop && (op === 'detail' || op === 'members' || op === 'settle');
-  const pageMode = !desktop && (op === 'detail' || op === 'members' || op === 'settle');
+  const inPane = desktop && isPaneOp(op);
+  const pageMode = !desktop && isPaneOp(op);
 
   const ledgerView = ledger.expenses.length === 0 ? (
     <div className="tp-xp-empty" data-testid="expense-empty">
@@ -365,7 +369,7 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
       )}
       <ConfirmModal
         open={confirm !== null}
-        title={confirm?.kind === 'expense' ? `刪除「${confirm.expense.title || '未命名支出'}」？` : confirm ? `刪除「${confirm.member.name}」？` : ''}
+        title={confirm?.kind === 'expense' ? `刪除「${confirm.expense.title || UNTITLED_EXPENSE}」？` : confirm ? `刪除「${confirm.member.name}」？` : ''}
         message={confirm?.kind === 'member' ? '這位成員會從分帳成員移除，之後不能再選。' : '這筆支出會從帳本永久刪除，結算也會跟著更新。'}
         confirmLabel={confirm?.kind === 'member' ? '刪除成員' : '刪除支出'}
         onCancel={() => setConfirm(null)}

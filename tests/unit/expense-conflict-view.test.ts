@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ConflictRecord } from '../../src/lib/offline/conflictStore';
-import { describeConflict, formatMoney } from '../../src/lib/expenseConflictView';
+import { describeConflict } from '../../src/lib/expenseConflictView';
+import { formatMoney } from '../../src/lib/expense/money';
 
 const CURRENCIES = [
   { code: 'JPY', decimals: 0, countries: ['JP'] },
