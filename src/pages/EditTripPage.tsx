@@ -49,9 +49,10 @@ import { TRIP_FORM_STYLES } from '../components/trip/_tripFormStyles';
 import TripCountryField from '../components/trip/TripCountryField';
 import TripCurrencySection, { useTripCurrencySettings } from '../components/trip/TripCurrencySection';
 import { useCurrencies } from '../hooks/useCurrencies';
+import { readCachedCurrencies } from '../lib/expense/currencyCatalog';
 import { canEditTrip, useMyTrips } from '../hooks/useMyTrips';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
-import { NO_COUNTRY_CHOICES, addCountry, isTripCountry, parseTripCountries, removeCountry, resolveTripCountries } from '../lib/tripCountries';
+import { NO_COUNTRY_CHOICES, addCountry, commonCountries, isTripCountry, parseTripCountries, removeCountry, resolveTripCountries } from '../lib/tripCountries';
 import { usePoiSearch } from '../hooks/usePoiSearch';
 import { handleSearchOptionKeys } from '../lib/searchOptionKeys';
 import type { PoiSearchResult } from '../types/poi';
@@ -988,10 +989,11 @@ export default function EditTripPage() {
   }
 
 
-  const destinationCountries = destinations.map((d) => d.country).filter(isTripCountry);
+  const currencies = useCurrencies();
+  const countryOptions = useMemo(() => commonCountries(currencies ?? readCachedCurrencies()), [currencies]);
+  const destinationCountries = destinations.map((d) => d.country).filter((code) => isTripCountry(code, countryOptions)).map((code) => code.toUpperCase());
   const countries = resolveTripCountries(baseCountries, destinationCountries, countryChoices);
   const countriesValue = countries.join(',');
-  const currencies = useCurrencies();
   const expenseSettings = useTripCurrencySettings(tripId, !!auth.user, countries, currencies);
   const { trips: myTrips } = useMyTrips(auth.user?.id);
   const canEditCurrencies = canEditTrip(myTrips?.find((t) => t.tripId === tripId), auth.user?.id);
@@ -1288,6 +1290,7 @@ export default function EditTripPage() {
                   </div>
 
                   <TripCountryField
+                    options={countryOptions}
                     rowClassName="tp-edit-row"
                     selected={countries}
                     suggested={destinationCountries}
