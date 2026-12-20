@@ -43,9 +43,9 @@ On-ramps（匯入主線）：
 
 ## Hard Rules
 
-- **Code change → 走 matt 主線**（`/implement`，或先 `/grill-with-docs` 磨清楚）。`/tp-team` 不再支援，請勿呼叫。行程資料用 `tp-*` data skills 直接打 API，不走 code pipeline。
+- **Code change → 走 matt 主線**（`/implement`，或先 `/grill-with-docs` 磨清楚）。`/tp-team` 不再支援，請勿呼叫。行程資料由擁有者的 Bot 透過公開 MCP 處理（ADR-0018），不走 code pipeline。
 - Feature branch + PR via `/pr`. Never push master directly.
-- `tp-*` skills hit API, not local files。skill 與本機 agent（api-server、排程、`scripts/`）已搬到 `trip-planner-agent` repo，本 repo 不再有。
+- 本機 agent（api-server、排程、每日健檢 `/tp-daily-check`、`scripts/`）在 `trip-planner-agent` repo，本 repo 不再有；tp skill 只留 `tp-daily-check`（ADR-0018）。
 - Agent tool only for worktree isolation（Workflow tool 內部的 `agent()` 不受此限）。
 - 瀏覽器驗證：用 Playwright（repo 既有 e2e），不用 `mcp__claude-in-chrome__*`。
 - **Mockup-first hard gate**：所有 new page / new component（≥1 layout 變化）→ `/prototype` 的 UI branch 產生可比較 prototype → user sign-off → 才寫 React。Bug fix / token drift / 純 prop tweak / 內部 refactor（無 UX 變化）例外。
@@ -95,7 +95,6 @@ Match → invoke `Skill` first。**matt 優先；同一件事 matt 有就用 mat
 | 情境 | 用 |
 |---|---|
 | 已變更程式碼的簡化 | `/simplify` |
-| 專案自訂 commit 前檢查 | `/tp-code-verify` |
 
 Detail: `ARCHITECTURE.md`, `GEMINI.md`, `DESIGN.md`, `docs/agents/`.
 Prod: https://trip-planner-dby.pages.dev/
