@@ -5,6 +5,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [2.63.1] - 2026-12-20
+
+### Changed
+- **tp skill 只留 tp-daily-check（#1860、ADR-0018）**：已退場的 AI 聊天與請求相關 tp skill 不再保留，`.claude/skills` 只剩每日健檢。
+- **文件移除已刪 skill 的引用**：README、CONTRIBUTING、docs 與 agent 說明不再指向已刪除的 tp skill。
+
+### Added
+- **守門測試**：新增測試確認 tp skill 只剩 tp-daily-check，且文件不再引用已刪除的 skill。
+
 ## [2.63.0] - 2026-12-20
 
 ### Added
