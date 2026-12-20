@@ -72,8 +72,9 @@ test('離線新增並修改住宿：畫面先顯示、離開再回來仍在，�
   await expect(page.getByTestId('account-page')).toBeVisible();
   await expect(page.getByTestId('lodgings-section')).toHaveCount(0);
   await spaNavigate(`/trip/${TRIP_ID}/notes`);
-  await expect(page.getByTestId('lodging-row-1')).toBeVisible({ timeout: 10000 });
+  await expect(page.getByTestId('trip-notes-section-lodgings')).toBeVisible({ timeout: 10000 });
   if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
+  await expect(page.getByTestId('lodging-row-1')).toBeVisible();
   await expect(lodgings).toContainText('離線民宿');
 
   offline = false;
