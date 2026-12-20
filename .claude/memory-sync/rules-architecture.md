@@ -2,7 +2,7 @@
 
 ## CSS/JS 拆分規則
 
-> **2026-07-25 刪除。** 原本這裡是一張多頁架構的檔案分工表（`css/style.css`、`css/edit.css`、`js/app.js`、`js/shared.js`…），**那些檔案全部不存在**。現在是 React SPA：CSS 只有 `css/tokens.css` 一個檔，JS 在 `src/`（entry `src/entries/main.tsx`）。元件與外殼結構見 `.claude/skills/tp-ux-verify/references/page-structure.md`。
+> **2026-07-25 刪除。** 原本這裡是一張多頁架構的檔案分工表（`css/style.css`、`css/edit.css`、`js/app.js`、`js/shared.js`…），**那些檔案全部不存在**。現在是 React SPA：CSS 只有 `css/tokens.css` 一個檔，JS 在 `src/`（entry `src/entries/main.tsx`）。元件與外殼結構見 `ARCHITECTURE.md`。
 
 ## 桌機版面
 

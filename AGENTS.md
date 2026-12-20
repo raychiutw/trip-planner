@@ -61,13 +61,12 @@ Matt Pocock skills do not cover the task or the user explicitly requests it.
 
 ## Hard Rules (sync with CLAUDE.md)
 
-- **Code change → follow the Matt Pocock workflow above first. Do not invoke `/tp-team`.** 行程資料用 `tp-*` data skills 直接打 API。
+- **Code change → follow the Matt Pocock workflow above first. Do not invoke `/tp-team`.** 行程資料由擁有者的 Bot 透過公開 MCP 處理（ADR-0018）。
 - Read `CLAUDE.md` for project facts, naming history, and non-conflicting hard
   rules. If its legacy agent pipeline conflicts with the official Matt Pocock
   chain above, this `AGENTS.md` workflow controls.
 - **Mockup-first hard gate**：所有 new page / new component（≥1 layout 變化）→ `/prototype` 的 UI branch 產生可比較 prototype → user sign-off → 才寫 React。Bug fix / token drift / 純 prop tweak / 內部 refactor (無 UX 變化) 例外。
 - Feature branch + GitHub PR. Never push master directly.
-- `tp-*` skills hit API, not local files.
 - Agent tool only for worktree isolation.
 - Browser verification: use the repo Playwright e2e; never `mcp__claude-in-chrome__*`.
 
