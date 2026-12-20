@@ -174,7 +174,7 @@ _Avoid_: 「**POI tab**」—— 歧義（曾同時被拿來指 Day tab 與收�
 |---|---|
 | **web** | 使用者在瀏覽器操作的前端，專案 `trip-planner`。不持有任何後端憑證。 |
 | **api** | 對外提供資料與行為的後端，專案 `trip-planner-api`。擁有資料庫結構與對外契約。 |
-| **agent** | 寄信與排程的常駐服務（2026-12-11 起不再執行 AI 工作），專案 `trip-planner-agent`。_Avoid_：「api-server」「本機 api」（會跟 api 混淆） |
+| **agent** | 跑在擁有者 Mac mini 上的排程服務：每日健檢、清理與資料重新整理等排程，專案 `trip-planner-agent`。2026-12-20 起**不再接受外部連線、不再寄信**（寄信改由 api 直接處理，[ADR-0018](docs/adr/0018-drop-ai-request-residue-mail-via-apps-script.md)）。2026-12-11 起不再執行 AI 工作。_Avoid_：「api-server」「本機 api」（會跟 api 混淆） |
 | **舊入口** | 拆分前就存在、與 api 共用同一份資料的舊後端（Pages Functions 的 `/api/*`）。**已於 2026-11-09 刪除**（#1627）；只在歷史文件與 ADR 出現。 |
 
 ## 已退場的名字 — 不要再用
