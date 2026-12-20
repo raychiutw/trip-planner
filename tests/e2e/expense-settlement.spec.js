@@ -71,7 +71,7 @@ test.describe('手機', () => {
     await sheet.getByRole('button', { name: '加入' }).click();
     await expect(sheet).toHaveCount(0);
     await expect(mine.getByRole('button', { name: /付給小美 ¥1,000/ })).toHaveCount(0);
-    expect(puts).toEqual([expect.objectContaining({ currency: 'JPY', amount: 1000, fromId: ME.id, toId: MEI.id })]);
+    await expect.poll(() => puts).toEqual([expect.objectContaining({ currency: 'JPY', amount: 1000, fromId: ME.id, toId: MEI.id })]);
 
     await page.getByTestId('expense-summary-settle').click();
     const jpy = page.getByTestId('settle-card-JPY');
