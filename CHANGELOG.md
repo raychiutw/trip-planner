@@ -5,6 +5,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [2.62.3] - 2026-12-20
+
+### Changed
+- **AASA 加入 Tripline Beta（trip-planner.flutter#687）**：`apple-app-site-association` 新增 `8Z6WVFJ574.com.raychiu.tripline.beta`（`webcredentials` 與 `applinks`），Beta 只登記 `/mobile/beta/oauth/callback`，排在正式 App 之前；正式 App 移除已無人使用的 `/mobile/uat/oauth/callback`（UAT client 改名為 `tripline-mobile-beta`，trip-planner-api#153）。`assetlinks.json` 新增 `com.raychiu.tripline.beta`，列出 Play 主控台「應用程式簽署」頁的三張憑證 SHA-256（先前、使用中的傳統與後量子），正式 App 的指紋不變。Android 不分路徑，Beta 不搶 `/s/` 分享連結要靠 App 端 manifest（trip-planner.flutter#688）。
+
 ## [2.62.2] - 2026-12-15
 
 ### Fixed
