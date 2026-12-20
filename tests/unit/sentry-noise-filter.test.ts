@@ -91,6 +91,34 @@ describe('isNoiseEvent', () => {
     }))).toBe(true);
   });
 
+  it('drops SW register "bad HTTP response code (5xx)" variant — 抓 sw.js 遇上游暫時性 5xx（issue 7909117768）', () => {
+    for (const code of [502, 503, 504]) {
+      expect(isNoiseEvent(baseEvent({
+        request: { url: 'https://trip-planner-dby.pages.dev/privacy' },
+        exception: {
+          values: [{
+            type: 'TypeError',
+            value: `Failed to register a ServiceWorker for scope ('https://trip-planner-dby.pages.dev/') with script ('https://trip-planner-dby.pages.dev/sw.js'): A bad HTTP response code (${code}) was received when fetching the script.`,
+          }],
+        },
+      }))).toBe(true);
+    }
+  });
+
+  it('keeps SW register "bad HTTP response code" for 4xx（例如 404 = 部署漏了 sw.js，是真問題）', () => {
+    for (const code of [403, 404]) {
+      expect(isNoiseEvent(baseEvent({
+        request: { url: 'https://trip-planner-dby.pages.dev/' },
+        exception: {
+          values: [{
+            type: 'TypeError',
+            value: `Failed to register a ServiceWorker for scope ('https://trip-planner-dby.pages.dev/') with script ('https://trip-planner-dby.pages.dev/sw.js'): A bad HTTP response code (${code}) was received when fetching the script.`,
+          }],
+        },
+      }))).toBe(false);
+    }
+  });
+
   it('keeps a generic "Operation has been aborted" with no SW-register prefix (e.g. fetch abort)', () => {
     expect(isNoiseEvent(baseEvent({
       request: { url: 'https://trip-planner-dby.pages.dev/' },
