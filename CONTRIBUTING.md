@@ -61,6 +61,12 @@ secret（`SESSION_SECRET`、`OAUTH_SIGNING_PRIVATE_KEY`）一律用本機自己�
 `wrangler dev` 起在 8787，web 的 `.env.local` 設 `VITE_API_BASE_URL=http://localhost:8787`（不設 `DEV_API_PROXY_TARGET`）。
 新 api 的 `validate-redirect-uris` 允許 `http://localhost` 的 redirect URI，但 `tripline-web` client 要在本機 D1 登記 `http://localhost:5173/...`。
 
+### staging 網頁版（Beta App 的登入頁）
+
+Tripline Beta App 連 staging api；登入時 api 把使用者導到 `${WEB_ORIGIN}/oauth/authorize`，這頁要由**連 staging api 的網頁版**提供。`scripts/deploy-staging.sh` 會用 staging api 重新建置、把 CSP 的 api origin 換成 staging，部署到 Cloudflare Pages 的 branch alias `https://staging.trip-planner-dby.pages.dev`（不影響正式部署）。staging api 的 `WEB_ORIGIN`、`ALLOWED_ORIGINS` 設在 trip-planner-api 的 `wrangler.toml` 頂層 `[vars]`。
+
+不會自動跟著 master 更新：網頁登入或授權頁有改、Beta 要用到時，從乾淨的 master 跑一次 `./scripts/deploy-staging.sh`（需已登入 wrangler）。
+
 ## 每次改 code 前
 
 **先讀 [AGENTS.md](AGENTS.md)。** 本專案以 Matt Pocock 官方技能鏈為預設：依工作規模走 `/grill-with-docs → /to-spec → /to-tickets → /implement → /code-review`，再套用 Tripline 的 feature branch、驗證與 PR 規則；小型且已定案的單一 session 變更可直接進 `/implement`。
