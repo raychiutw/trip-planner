@@ -782,17 +782,6 @@ function TripPageInner(
       <ToastContainer />
 
       <main className="tp-page">
-        {/* Section 4.10：persistent offline banner — 取代 useOfflineToast 的
-          * 短暫 toast，給 user 一個常駐的「目前在離線模式」 hint */}
-        {!isOnline && !loading && trip && (
-          <div className="px-padding-h">
-            <AlertPanel
-              variant="warning"
-              title="目前是離線模式"
-              message="顯示的是裝置上的快取資料。新增 / 編輯仍會在連線恢復後同步。"
-            />
-          </div>
-        )}
         {!loading && trip && (
           <DayNav
             days={days}

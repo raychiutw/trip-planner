@@ -18,8 +18,12 @@ const HEADLESS_UA_RE = /HeadlessChrome|Playwright|Lighthouse/i;
 // aborted」。main.tsx 已對 getRegistration/update reject 靜默吞；此 reject 來自
 // auto-injected register()，無 catch 點，改在這裡 drop。比對 SW-register 前綴避免誤殺
 // 其他 AbortError（例如 fetch abort 也叫「Operation has been aborted」）。
+// 另一變體「A bad HTTP response code (5xx) was received when fetching the script」：
+// 抓 sw.js 時上游暫時性 5xx（issue 7909117768，Google IP 的舊版 Chrome Mobile，
+// 線上 sw.js 回 200），瀏覽器下次載入會重試。只收 5xx — 4xx（例如 404 部署漏了
+// sw.js）是真問題，必須留在 Sentry。
 const SW_REGISTER_NOISE_RE =
-  /Failed to register a ServiceWorker[\s\S]*?(?:Timed out while trying to start the Service Worker|Operation has been aborted)/i;
+  /Failed to register a ServiceWorker[\s\S]*?(?:Timed out while trying to start the Service Worker|Operation has been aborted|A bad HTTP response code \(5\d\d\) was received when fetching the script)/i;
 // 同一 root cause 還有第三個訊息變體：value 就只是通用的「Rejected」，訊息文字比對
 // 抓不到。改認 stack frame — vite-plugin-pwa 自動注入的 registerSW.js 呼叫
 // navigator.serviceWorker.register() 這個呼叫點穩定不變，比訊息文字更可靠

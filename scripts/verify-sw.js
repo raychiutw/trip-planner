@@ -27,6 +27,8 @@ check('No NavigationRoute (navigation fallback disabled)', !sw.includes('Navigat
 // 2. 不應有 createHandlerBoundToURL
 check('No createHandlerBoundToURL', !sw.includes('createHandlerBoundToURL'));
 
+check('Navigation falls back to precached index.html only when offline', sw.includes('PrecacheFallbackPlugin') && sw.includes('/index.html'));
+
 // 3. 應有 precacheAndRoute
 check('Has precacheAndRoute', sw.includes('precacheAndRoute'));
 

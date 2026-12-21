@@ -100,15 +100,21 @@ export class ApiError extends Error {
   }
 
   /** 從 fetch 失敗（TypeError / AbortError）產生 */
-  static fromNetworkError(err: unknown): ApiError {
-    if (err instanceof DOMException && err.name === 'AbortError') {
-      return new ApiError('NET_TIMEOUT', 0);
+  static fromNetworkError(err: unknown, method = 'GET'): ApiError {
+    if (isAbortError(err)) {
+      return new ApiError('NET_ABORTED', 0);
     }
     if (!navigator.onLine) {
-      return new ApiError('NET_OFFLINE', 0);
+      const upper = method.toUpperCase();
+      return new ApiError(upper === 'GET' || upper === 'HEAD' ? 'NET_OFFLINE' : 'NET_OFFLINE_WRITE', 0);
     }
     return new ApiError('NET_TIMEOUT', 0);
   }
+}
+
+/** 呼叫端自己取消的請求（換頁、元件卸載）；逾時（TimeoutError）不算。 */
+export function isAbortError(err: unknown): boolean {
+  return err instanceof DOMException && err.name === 'AbortError';
 }
 
 /** 從 HTTP status 推斷錯誤碼（舊格式 fallback） */
@@ -143,6 +149,7 @@ function sniffErrorCode(status: number, message: string): ErrorCodeType {
 
 /** 錯誤碼 → 嚴重度 */
 function classifySeverity(code: ErrorCodeType): ErrorSeverity {
+  if (code === 'NET_ABORTED') return 'minor';
   const prefix = code.split('_')[0];
   if (prefix === 'NET') return 'background';
   if (prefix === 'SYS') return 'severe';

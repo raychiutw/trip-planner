@@ -51,10 +51,18 @@ import TitleBarPrimaryAction from '../components/shell/TitleBarPrimaryAction';
 import { FormErrorBanner, FormSummaryBar } from '../components/shell/FormHeaderExtras';
 import ConfirmModal from '../components/shared/ConfirmModal';
 import Icon from '../components/shared/Icon';
-import ToastContainer from '../components/shared/Toast';
+import ToastContainer, { showToast } from '../components/shared/Toast';
 import { TripDatePicker } from '../components/TripDatePicker';
 import { TP_DRAG_ACCESSIBILITY } from '../lib/drag-announcements';
 import { TRIP_FORM_STYLES } from '../components/trip/_tripFormStyles';
+import TripCountryField from '../components/trip/TripCountryField';
+import TripCurrencyField from '../components/trip/TripCurrencyField';
+import { useCurrencies } from '../hooks/useCurrencies';
+import { readCachedCurrencies } from '../lib/expense/currencyCatalog';
+import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { suggestTravelCurrencies } from '../lib/splitCore';
+import { DEFAULT_HOME_CURRENCY, initialSettingsPatch, type CurrencyDraft } from '../lib/tripCurrencies';
+import { NO_COUNTRY_CHOICES, addCountry, commonCountries, isTripCountry, removeCountry, resolveTripCountries } from '../lib/tripCountries';
 import { usePoiSearch } from '../hooks/usePoiSearch';
 import { handleSearchOptionKeys } from '../lib/searchOptionKeys';
 import type { PoiSearchResult } from '../types/poi';
@@ -506,6 +514,19 @@ export default function NewTripPage() {
     setFlexDays((d) => Math.min(MAX_FLEX_DAYS, Math.max(MIN_FLEX_DAYS, d + delta)));
   }
 
+  const [countryChoices, setCountryChoices] = useState(NO_COUNTRY_CHOICES);
+  const currencies = useCurrencies();
+  const countryOptions = useMemo(() => commonCountries(currencies ?? readCachedCurrencies()), [currencies]);
+  const destinationCountries = selectedPois.map((poi) => poi.country).filter((code) => isTripCountry(code, countryOptions)).map((code) => code.toUpperCase());
+  const countries = resolveTripCountries([], destinationCountries, countryChoices);
+  const online = useOnlineStatus();
+  const [manualCurrencies, setManualCurrencies] = useState<CurrencyDraft | null>(null);
+  const currencySuggestion = suggestTravelCurrencies(countries, currencies ?? [], null);
+  const currencyDraft: CurrencyDraft = manualCurrencies ?? {
+    homeCurrency: DEFAULT_HOME_CURRENCY,
+    travelCurrencies: currencySuggestion.filter((c) => c !== DEFAULT_HOME_CURRENCY),
+  };
+
   const datesValid = dateMode === 'flexible' ? !!flexMonth && flexDays >= MIN_FLEX_DAYS : !!startDate && !!endDate;
   const canSubmit = selectedPois.length > 0 && datesValid && !submitting;
 
@@ -516,7 +537,9 @@ export default function NewTripPage() {
     selectedPois.length > 0 ||
     startDate !== '' ||
     endDate !== '' ||
-    preferences.trim() !== '';
+    preferences.trim() !== '' ||
+    countryChoices.added.length > 0 ||
+    manualCurrencies !== null;
   const handleBackGuarded = useCallback(() => {
     if (dirty) setDiscardOpen(true);
     else handleBack();
@@ -541,7 +564,6 @@ export default function NewTripPage() {
     const dates = dateMode === 'flexible'
       ? flexDatesFromMonth(flexMonth, flexDays)
       : { start: startDate, end: endDate };
-    const countries = Array.from(new Set(selectedPois.map((poi) => poi.country || 'JP'))).join(',');
     let combinedDescription = preferences.trim();
     if (selectedPois.length >= 2 && totalTripDays > 0 && destDaysSum === totalTripDays) {
       const allocation = selectedPois
@@ -563,7 +585,7 @@ export default function NewTripPage() {
           name: tripName,
           startDate: dates.start,
           endDate: dates.end,
-          countries,
+          countries: countries.length > 0 ? countries.join(',') : undefined,
           description: combinedDescription || undefined,
           // published 不再由前端指定 —— 後端預設 0（不公開）。
           // 2026-07-21 之前這裡寫死 1，於是每個新建行程都立刻進 GET /api/trips
@@ -579,6 +601,17 @@ export default function NewTripPage() {
         throw new Error(apiErr.code === ErrorCode.SYS_RATE_LIMIT ? apiErr.message : apiErr.detail || '建立行程失敗，請稍後再試。');
       }
       const data = jsonData(res) as { tripId: string };
+      if (currencies) {
+        try {
+          const saved = await typedApiRaw.patch('/api/trips/{id}/expense-settings', {
+            path: { id: data.tripId },
+            body: initialSettingsPatch(currencyDraft),
+          });
+          if (!saved.ok) throw new Error(String(saved.status));
+        } catch {
+          showToast('行程已建立，但幣別沒有存到。請到「編輯行程」再設定一次。', 'error', 6000);
+        }
+      }
       // 廣播 tp-trip-created event 讓 TripsListPage refresh list
       window.dispatchEvent(new CustomEvent(EVENT.tripCreated, { detail: { tripId: data.tripId } }));
       navigate(`/trips?selected=${encodeURIComponent(data.tripId)}`);
@@ -774,6 +807,28 @@ export default function NewTripPage() {
                   </>
                 )}
               </div>
+
+              <TripCountryField
+                options={countryOptions}
+                rowClassName="tp-new-form-row"
+                selected={countries}
+                suggested={destinationCountries}
+                hasDestinations={selectedPois.length > 0}
+                onAdd={(code) => setCountryChoices((c) => addCountry(c, code))}
+                onRemove={(code) => setCountryChoices((c) => removeCountry(c, code))}
+              />
+
+              {currencies && (
+                <TripCurrencyField
+                  rowClassName="tp-new-form-row"
+                  currencies={currencies}
+                  value={currencyDraft}
+                  suggested={currencySuggestion}
+                  onChange={setManualCurrencies}
+                  disabled={!online}
+                  notice={online ? null : '幣別設定需要連線，恢復連線後才能修改。'}
+                />
+              )}
 
               <div className="tp-new-form-row">
                 <label>日期</label>

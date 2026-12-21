@@ -37,6 +37,8 @@ import { EditableCategoryChip } from '../components/trip/EditableCategoryChip';
 import { CATEGORY_ICON } from '../components/trip/CategoryPicker';
 import { useAutosave } from '../hooks/useAutosave';
 import { useTripSegments, type TripSegment } from '../hooks/useTripSegments';
+import { getReadCache } from '../lib/offline';
+import { dayKey, entryKey } from '../lib/offline/tripOfflineOps';
 import { useTripMeta, useTripDays } from '../hooks/useTripRead';
 import { POI_TYPE_LABELS, type PoiType } from '../lib/poiCategory';
 import { poiTypeToTone } from '../lib/timelineUtils';
@@ -1088,7 +1090,7 @@ function EditEntryPageContent() {
     let cancelled = false;
     (async () => {
       try {
-        const data = unwrap(await typedApi.get('/api/trips/{id}/entries/{eid}', { path: { id: tripId, eid: String(entryId) } })) as unknown as EntryApi;
+        const data = await getReadCache().read(entryKey(tripId, entryId), async () => unwrap(await typedApi.get('/api/trips/{id}/entries/{eid}', { path: { id: tripId, eid: String(entryId) } })) as unknown as EntryApi);
         if (cancelled) return;
         setEntry(data);
         if (data.master?.poiId != null) {
@@ -1148,9 +1150,9 @@ function EditEntryPageContent() {
         if (!day) return;
         // 2026-07-06 車程重算：存 dayNum 給 handleDeleteStop 做 day-scoped recompute
         entryDayNumRef.current = day.dayNum;
-        const dayData = unwrap(await typedApi.get('/api/trips/{id}/days/{num}', {
+        const dayData = await getReadCache().read(dayKey(tripId, day.dayNum), async () => unwrap(await typedApi.get('/api/trips/{id}/days/{num}', {
           path: { id: tripId, num: String(day.dayNum) },
-        })) as unknown as DayApi;
+        })) as unknown as DayApi);
         if (cancelled) return;
         const timeline = Array.isArray(dayData.timeline) ? dayData.timeline : [];
         const idx = timeline.findIndex((e) => e.id === entryId);
@@ -1314,7 +1316,7 @@ function EditEntryPageContent() {
       if (Object.keys(body).length > 0) {
         requests.push(
           // #1261：entry 欄位走 entry 變更 module（時間變動後 module 內重算車程 + emit）。
-          updateEntry(tripId, entryId, entryDayNumRef.current, body)
+          updateEntry(tripId, entryId, entryDayNumRef.current, body, { queueWhenOffline: true })
             .then((r) => (r.ok ? { scope: 'entry', ok: true, status: 200, text: undefined } : { scope: 'entry', ok: false, status: r.status, text: r.message })),
         );
       }

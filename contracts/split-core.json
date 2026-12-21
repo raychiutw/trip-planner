@@ -1,0 +1,18 @@
+{
+  "source": {
+    "repo": "raychiutw/trip-planner-api",
+    "commit": "8028583dc120e32a5e0a7d0d47eb6d497e6069e3"
+  },
+  "files": [
+    {
+      "from": "src/lib/split-core.ts",
+      "to": "src/lib/splitCore.ts",
+      "sha256": "4e23db3ae007d826f565312853542f0312e789ed1b6f77cb87a1159aa9bbf4cf"
+    },
+    {
+      "from": "tests/fixtures/split-core-cases.json",
+      "to": "tests/fixtures/split-core-cases.json",
+      "sha256": "db93710285d7a5fb72cf438484d1f8878553c9f60d55995960c4c6e4471368e5"
+    }
+  ]
+}

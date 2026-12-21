@@ -65,6 +65,7 @@ body:not(.dark) { color-scheme: light; }
     --color-foreground: #2A1F18;
     --color-muted: #6F5A47;
     --color-accent-foreground: #FFFFFF;
+    --color-switch-thumb: #FFFFFF;
     --color-border: #EADFCF;
     --color-line-strong: #C8B89F;
     /* 互動控制項邊界（owner 2026-07-20 拍板）：輸入框 / outline 按鈕的背景與頁面同為奶油色，

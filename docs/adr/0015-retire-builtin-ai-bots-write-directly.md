@@ -19,6 +19,7 @@ Tripline 自己跑 AI：聊天、AI 健檢、AI 筆記生成都是建立 `trip_r
 - **兩道 AI 閘門整套退場**：AI 操作授權（含 `tripline-tp-request` client 與既有授權）與 AI 資料同意都移除。第三方工具依 ADR-0014 以使用者身分、在存取範圍內操作，資料交給哪個 AI 是使用者自己選的工具，不由 Tripline 另行取得同意。
 - **agent 收掉 request 管線**：request worker、`/trigger`、`/tp-request`、contained 執行環境、agent MCP，以及 api 的 `mint-restricted`。寄信、每日檢查與清理排程保留。
 - **資料**：`trip_requests` 與子表保留但不再寫入（migration 只加不刪），既有資料以 migration 清空；已產生的健檢報告與筆記保留。
+  - **修訂（2026-12-21）**：清空既有資料的 migration 當時沒有落實（正式仍有 288 筆）；保留空表的做法由 [ADR-0018](0018-drop-ai-request-residue-mail-via-apps-script.md) 改為匯出後 DROP，範圍見 ADR-0018 與 #1866。
 - **介面**：root tab 改為行程、地圖、收藏、Bot；預設停在行程，Bot 放最後、桌機側欄放最下面，不佔顯眼位置。Bot 頁沿用接入說明，主要動作是建立存取權杖與用 Claude 連接。健檢、筆記頁的 AI 按鈕改為「請你的 Bot 處理」：顯示一句可複製的指令，加上連到 Bot 頁的入口。
 - **開工時機**：第三方存取的三個 PR 合併後，從 master／main 開始。
 

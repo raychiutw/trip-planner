@@ -5,10 +5,45 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
-## [2.62.3] - 2026-12-16
+## [2.63.3] - 2026-12-21
 
 ### Fixed
 - **備選排序／移除遇到版本衝突後一直失敗**：編輯停留點時，若備選清單已在其他分頁或被協作者改過，排序或移除會收到 409 `STALE_ENTRY`；之前收到後不會重抓 `entryPoisVersion`，之後每次排序、移除都必然再失敗，只能整頁重載。現在收到衝突會先重新載入備選清單與版本，提示「已重新載入，請再試一次」；重新載入也失敗時改提示重新整理頁面。不自動重送，避免依舊清單算出的順序蓋掉別人的修改。
+
+## [2.63.2] - 2026-12-21
+
+### Added
+- **staging 網頁版自動部署（#1873）**：master 合併後自動建置並部署 `staging.trip-planner-dby.pages.dev`（Beta App 的登入頁），部署後跑 Beta 登入鏈煙霧檢查（authorize 302、授權頁、CORS 預檢）；PR 只建置並檢查產物、不部署。
+- **staging 產物檢查**：殘留正式 api 網址、CSP 未換成 staging、帶到正式 Sentry（DSN 或 CSP 回報）都會擋下。
+
+### Changed
+- **`scripts/deploy-staging.sh` 收斂成單一來源**：共用常數、產物檢查、煙霧檢查拆成獨立腳本，CI 與手動退路共用。
+
+## [2.63.1] - 2026-12-20
+
+### Changed
+- **tp skill 只留 tp-daily-check（#1860、ADR-0018）**：已退場的 AI 聊天與請求相關 tp skill 不再保留，`.claude/skills` 只剩每日健檢。
+- **文件移除已刪 skill 的引用**：README、CONTRIBUTING、docs 與 agent 說明不再指向已刪除的 tp skill。
+
+### Added
+- **守門測試**：新增測試確認 tp skill 只剩 tp-daily-check，且文件不再引用已刪除的 skill。
+
+## [2.63.0] - 2026-12-20
+
+### Added
+- **分帳（#1827）**：旅伴共同墊款、分攤與結算。主 tab 改為五個（行程／地圖／分帳／收藏／Bot，ADR-0017），分帳首頁「我的收支」顯示各幣別應收應付與跟你有關的轉帳；可管理分帳成員、記支出（均分／金額／比例／份數）、記還款、看結算（分開、合併、缺匯率、已結清）。桌機為兩欄版面，新增與編輯用 sheet、明細與分帳成員開在右欄。結算由與 api 逐字相同的分帳核心在前端計算（ADR-0016，CI 以 sha256 比對複本）。
+- **行程表單的國家與幣別（#1838、#1848）**：國家改由使用者選、不再預設 JP，抓不到時從常去國家挑；幣別依國家建議，可調整本國、旅行與結算幣別。
+- **離線寫入佇列（#1844、#1845）**：沒有網路時，筆記、停留點與分帳的寫入先排進佇列，連線後依序送出；行程與筆記有讀取快取，離線重新整理不會被導去登入頁。
+- **衝突待處理（#1846）**：別人同時改過或伺服器拒絕的寫入，逐筆列出讓你選擇保留哪一版或修正。
+
+### Changed
+- **離線判斷與提示（#1832）**：換頁造成的請求取消不再算離線；離線提示統一由上方橫幅顯示。
+- **主 tab 單一來源（#1831）**：切換行程後，各 tab 停在同一趟。
+
+## [2.62.3] - 2026-12-20
+
+### Changed
+- **AASA 加入 Tripline Beta（trip-planner.flutter#687）**：`apple-app-site-association` 新增 `8Z6WVFJ574.com.raychiu.tripline.beta`（`webcredentials` 與 `applinks`），Beta 只登記 `/mobile/beta/oauth/callback`，排在正式 App 之前；正式 App 移除已無人使用的 `/mobile/uat/oauth/callback`（UAT client 改名為 `tripline-mobile-beta`，trip-planner-api#153）。`assetlinks.json` 新增 `com.raychiu.tripline.beta`，列出 Play 主控台「應用程式簽署」頁的三張憑證 SHA-256（先前、使用中的傳統與後量子），正式 App 的指紋不變。Android 不分路徑，Beta 不搶 `/s/` 分享連結要靠 App 端 manifest（trip-planner.flutter#688）。
 
 ## [2.62.2] - 2026-12-15
 
