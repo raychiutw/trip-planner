@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<title>C 分三步</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#000}
+*{box-sizing:border-box}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+a{color:#d9a27a}a:hover{color:#e8b896}
+</style>
+</helmet>
+<div style="width:390px;height:844px;background:#000;font-family:-apple-system,'PingFang TC','Noto Sans TC',sans-serif;color:#fff;position:relative;overflow:hidden">
+  <div style="position:absolute;inset:10px 0 0 0;background:#1c1c1e;border-radius:12px 12px 0 0;display:flex;flex-direction:column">
+    <div style="display:flex;justify-content:center;padding-top:6px"><div style="width:36px;height:5px;border-radius:3px;background:#5a5a5e"></div></div>
+    <div style="display:flex;align-items:center;justify-content:space-between;height:48px;padding:0 16px">
+      <button onClick="{{back}}" style="color:#d9a27a;font-size:17px;min-height:44px;min-width:60px;text-align:left">{{backLabel}}</button>
+      <div style="display:flex;flex-direction:column;align-items:center"><div style="font-size:17px;font-weight:600">{{title}}</div><div style="font-size:12px;color:#8e8e93">{{stepText}}</div></div>
+      <button onClick="{{next}}" style="color:#d9a27a;font-size:17px;font-weight:600;min-height:44px;min-width:60px;text-align:right">{{nextLabel}}</button>
+    </div>
+
+    <sc-if value="{{s1}}" hint-placeholder-val="{{ true }}">
+      <div style="padding:24px 16px;display:flex;flex-direction:column;gap:22px">
+        <div style="background:#2c2c2e;border-radius:10px">
+          <div style="display:flex;align-items:center;min-height:64px;padding:0 16px;gap:10px"><span style="font-size:28px;color:#8e8e93">¥</span><span style="flex:1;font-size:34px;font-weight:600">2,400｜</span><button style="color:#d9a27a;font-size:15px;min-height:44px">JPY ⌄</button></div>
+          <div style="height:1px;background:#3a3a3c;margin-left:16px"></div>
+          <div style="display:flex;align-items:center;min-height:44px;padding:0 16px;font-size:17px;color:#fff">拉麵</div>
+        </div>
+      </div>
+      <div style="flex:1"></div>
+      <div style="height:291px;background:#2b2b2d;display:flex;align-items:center;justify-content:center;color:#8e8e93;font-size:15px">系統數字鍵盤（含小數點）</div>
+    </sc-if>
+
+    <sc-if value="{{s2}}" hint-placeholder-val="{{ false }}">
+      <div style="padding:16px;display:flex;flex-direction:column;gap:22px;overflow:hidden">
+        <div style="background:#2c2c2e;border-radius:10px"><div style="display:flex;justify-content:space-between;align-items:center;min-height:44px;padding:0 16px;font-size:17px">付款人<span style="color:#8e8e93">Ray（你）⌃⌄</span></div></div>
+        <div style="display:flex;background:#2c2c2e;border-radius:9px;padding:2px">
+          <sc-for list="{{modes}}" as="m" hint-placeholder-count="4"><button onClick="{{m.pick}}" style="flex:1;min-height:32px;border-radius:7px;font-size:13px;background:{{m.bg}}">{{m.label}}</button></sc-for>
+        </div>
+        <div style="background:#2c2c2e;border-radius:10px;overflow:hidden">
+          <sc-for list="{{people}}" as="p" hint-placeholder-count="4">
+            <div style="display:flex;align-items:center;min-height:44px;padding:0 16px;gap:12px;font-size:17px;border-top:{{p.border}}">
+              <span style="width:22px;height:22px;border-radius:11px;background:#d9a27a;color:#1c1c1e;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700">✓</span>
+              <span style="flex:1">{{p.name}}</span><span style="color:#8e8e93">¥600</span>
+            </div>
+          </sc-for>
+        </div>
+        <div style="font-size:13px;color:#8e8e93;padding-left:16px">4 人均分，每人 ¥600</div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{s3}}" hint-placeholder-val="{{ false }}">
+      <div style="padding:16px;display:flex;flex-direction:column;gap:22px">
+        <div style="background:#2c2c2e;border-radius:10px">
+          <div style="display:flex;justify-content:space-between;align-items:center;min-height:44px;padding:0 16px;font-size:17px">日期<span style="background:#3a3a3c;border-radius:8px;padding:6px 11px">2027年1月23日</span></div>
+          <div style="height:1px;background:#3a3a3c;margin-left:16px"></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;min-height:44px;padding:0 16px;font-size:17px">分類<span style="color:#8e8e93">餐飲 ⌃⌄</span></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <div style="font-size:13px;color:#8e8e93;padding-left:16px">備註</div>
+          <div style="background:#2c2c2e;border-radius:10px;min-height:120px;padding:11px 16px;font-size:17px">寄放行李費一起算｜</div>
+        </div>
+      </div>
+      <div style="flex:1"></div>
+      <div style="height:291px;background:#2b2b2d;display:flex;align-items:center;justify-content:center;color:#8e8e93;font-size:15px">系統鍵盤（注音）</div>
+    </sc-if>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { step:1, mode:0 }; }
+  renderVals() {
+    const st = this.state.step;
+    const titles = ['金額與名稱', '誰付、怎麼分', '日期、分類、備註'];
+    return {
+      s1: st === 1, s2: st === 2, s3: st === 3,
+      title: titles[st - 1],
+      stepText: st + ' / 3',
+      backLabel: st === 1 ? '取消' : '‹ 上一步',
+      nextLabel: st === 3 ? '加入' : '下一步',
+      back: () => this.setState({ step: Math.max(1, st - 1) }),
+      next: () => this.setState({ step: st === 3 ? 1 : st + 1 }),
+      modes: ['均分','金額','比例','份數'].map((l, i) => ({ label:l, bg: i === this.state.mode ? '#636366' : 'transparent', pick: () => this.setState({ mode:i }) })),
+      people: ['惠云','洋蔥','Ray（你）','hans'].map((n, i) => ({ name:n, border: i ? '1px solid #3a3a3c' : '0' })),
+    };
+  }
+}
+</script>
+</body>
+</html>
