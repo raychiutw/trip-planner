@@ -10,9 +10,9 @@ def gbtn(t,icons,prom=False):
     return f'<div style="display:flex;border-radius:22px;background:{t["glass"]};backdrop-filter:blur(16px);box-shadow:0 2px 10px rgba(0,0,0,.10),inset 0 0 0 .5px rgba(255,255,255,.5)">{inner}</div>'
 def navbar(t,leading='',trailing='',inline=''):
     # iOS 26/27：bar 本身透明，按鈕各自一塊玻璃；inline 標題只在捲動後出現
-    fade=f'background:linear-gradient({t["bg"]} 0%,{t["bg"]}F2 62%,{t["bg"]}00 100%);backdrop-filter:blur(6px);-webkit-mask-image:linear-gradient(#000 70%,transparent)' if inline else f'background:linear-gradient({t["bg"]} 55%,{t["bg"]}00)'
+    fade=f'background:linear-gradient({t["bg"]} 0%,{t["bg"]}F2 62%,{t["bg"]}00 100%);backdrop-filter:blur(6px);-webkit-mask-image:linear-gradient(#000 78%,transparent)' if inline else f'background:linear-gradient({t["bg"]} 55%,{t["bg"]}00)'
     title=f'<div style="position:absolute;left:96px;right:96px;top:58px;text-align:center;font-weight:600;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{inline}</div>' if inline else ''
-    return f'<header style="position:absolute;top:0;left:0;right:0;height:{124 if inline else 110}px;padding:48px 16px 0;box-sizing:border-box;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;{fade};z-index:2">{leading or "<div></div>"}{title}<div style="display:flex;gap:8px">{trailing}</div></header>'
+    return f'<header style="position:absolute;top:0;left:0;right:0;height:{172 if inline else 110}px;padding:48px 16px 0;box-sizing:border-box;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;{fade};z-index:2">{leading or "<div></div>"}{title}<div style="display:flex;gap:8px">{trailing}</div></header>'
 def back(t): return gbtn(t,[('back','返回')])
 def bigtitle(t,txt,sub=''):
     s=f'<div style="font-size:15px;color:{t["mut"]};margin-top:2px">{sub}</div>' if sub else ''
@@ -62,10 +62,13 @@ def trip(t):
     inner+=daystrip(t)+daycard(t,1,'7/1（三）','那霸市區','4 個停留點 · 7 km · 10 小時','晴 31°C · 日落 19:24')+tl(t)
     return navbar(t,back(t),gbtn(t,[('share','分享'),('more','更多')]))+body(t,inner)+tabbar(t,0)
 # 3 捲動後：hero 捲走、inline 標題出現、下一天的 B 色卡
+def pinned_days(t,cur):
+    out=''.join(f'<button aria-pressed="{"true" if i==cur else "false"}" style="flex:1;height:36px;border-radius:18px;border:0;font:600 15px Inter,system-ui;background:{t["accBg"] if i==cur else "transparent"};color:{t["sel"] if i==cur else t["fg"]}">Day {i}</button>' for i in range(1,6))
+    return f'<div style="position:absolute;top:104px;left:16px;right:16px;z-index:3;display:flex;gap:2px;padding:4px;border-radius:22px;background:{t["glass"]};backdrop-filter:blur(16px);box-shadow:0 2px 10px rgba(0,0,0,.10),inset 0 0 0 .5px rgba(255,255,255,.5)">{out}</div>'
 def trip_scrolled(t):
     stops=timeline(t,t['node'],t['accBg'],True)
-    inner=f'<div style="margin-top:-210px">{tl(t)}</div>'+daycard(t,2,'7/2（四）','北部・美麗海','5 個停留點 · 96 km · 11 小時','多雲 30°C · 日落 19:25')+tl(t)
-    return f'<div style="position:absolute;inset:0;overflow:hidden">{body(t,inner)}</div>'+navbar(t,back(t),gbtn(t,[('share','分享'),('more','更多')]),'沖繩自駕五日遊')+tabbar(t,0)
+    inner=f'<div style="margin-top:-14px"></div>'+daycard(t,2,'7/2（四）','北部・美麗海','5 個停留點 · 96 km · 11 小時','多雲 30°C · 日落 19:25')+tl(t)
+    return f'<div style="position:absolute;inset:0;overflow:hidden">{body(t,inner,156)}</div>'+navbar(t,back(t),gbtn(t,[('share','分享'),('more','更多')]),'沖繩自駕五日遊')+pinned_days(t,2)+tabbar(t,0)
 def expense(t):
     rows=irow(t,'food','牧志市場海鮮','小明付 · 4 人均分',f'<span style="font-size:17px;font-weight:600">¥8,400</span>')+irow(t,'car','租車 3 天','我付 · 4 人均分',f'<span style="font-size:17px;font-weight:600">¥24,000</span>')+irow(t,'bag','國際通伴手禮','阿華付 · 只有阿華',f'<span style="font-size:17px;font-weight:600">¥2,600</span>',True)
     inner=bigtitle(t,'分帳','沖繩自駕五日遊')+hero(t,'結算','你應收 ¥3,250','4 人 · 23 筆 · 總支出 ¥42,300',stats(t,[('我付了','¥14,100'),('我的份','¥10,850')]),'yen',False)+ilist(t,'7/1（三）',rows)
@@ -92,7 +95,7 @@ def account(t):
 B={
  'H-trips.dc.html':('行程一覽：A 下一趟＋C 色帶卡',trips(L)),
  'H-trip.dc.html':('行程頁：A hero＋B 每日色卡',trip(L)),
- 'H-trip-scrolled.dc.html':('行程頁捲動後：hero 捲走、標題縮成 inline',trip_scrolled(L)),
+ 'H-trip-scrolled.dc.html':('行程頁捲動後：Day 列置頂、跟著目前這天切換',trip_scrolled(L)),
  'H-expense.dc.html':('分帳：主要動作是右上實心＋',expense(L)),
  'H-favorites.dc.html':('收藏',fav(L)),
  'H-bot.dc.html':('Bot',bot(L)),
@@ -105,5 +108,5 @@ for i,(f,(title,_)) in enumerate(B.items()):
     c['boards'][f]={'x':i*470,'y':4000,'w':390,'h':844,'title':title}
     if f not in c['order']: c['order'].append(f)
 c['notes']['t4']={'x':0,'y':3740,'text':'定案方向：A＋B＋C，依 iOS 27 慣例','kind':'title1','maxW':3700}
-c['notes']['hig']={'x':3760,'y':4000,'w':500,'fill':'orange','text':'套用的 iOS 26／27 慣例\n• 標題列透明，按鈕各自一塊玻璃（返回一組、圖示一組、主要動作單獨一組）\n• 圖示優先；返回只用 chevron，不寫「返回」\n• 主分頁用大標題（34pt），捲動後縮成置中 inline 標題\n• 行程頁的大標題就是 hero 裡的行程名稱，不重複\n• 主要動作一畫面只有一顆實心柔褐：分帳＝右上＋、Bot＝連接；倒數是狀態不是按鈕\n• tab bar 浮動玻璃、圖示單色，只有選中的圖示用柔褐＋實心\n• 列表用 inset grouped、圓角加大、列高 ≥ 60\n• 柔褐都在內容層：A hero、B 每日色卡、C 色帶卡、時間軸節點'}
+c['notes']['hig']={'x':3760,'y':4000,'w':500,'fill':'orange','text':'套用的 iOS 26／27 慣例\n• 標題列透明，按鈕各自一塊玻璃（返回一組、圖示一組、主要動作單獨一組）\n• 圖示優先；返回只用 chevron，不寫「返回」\n• 主分頁用大標題（34pt），捲動後縮成置中 inline 標題\n• 行程頁的大標題就是 hero 裡的行程名稱，不重複\n• 行程頁往下捲：Day 列置頂在標題列下方（獨立一塊玻璃），選中的 Day 跟著捲到的那天切換；點 Day 跳到那天\n• 主要動作一畫面只有一顆實心柔褐：分帳＝右上＋、Bot＝連接；倒數是狀態不是按鈕\n• tab bar 浮動玻璃、圖示單色，只有選中的圖示用柔褐＋實心\n• 列表用 inset grouped、圓角加大、列高 ≥ 60\n• 柔褐都在內容層：A hero、B 每日色卡、C 色帶卡、時間軸節點'}
 json.dump(c,open('project/canvas.json','w'),ensure_ascii=False)
