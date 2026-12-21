@@ -47,7 +47,7 @@ describe('notification settings availability', () => {
     expect(within(page).queryByRole('switch')).toBeNull();
     expect(within(page).queryByRole('checkbox')).toBeNull();
 
-    fireEvent.click(within(page).getByRole('button', { name: '返回' }));
+    fireEvent.click(within(page).getByRole('button', { name: '返回帳號' }));
     expect(screen.getByTestId('account-page')).toBeTruthy();
   });
 });

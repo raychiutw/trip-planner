@@ -101,7 +101,7 @@ export default function NotificationsSettingsPage() {
   const sidebar = <DesktopSidebarConnected />;
   const main = (
     <div className="tp-notif-shell" data-testid="notifications-page">
-      <TitleBar title="通知設定" back={() => navigate('/account')} />
+      <TitleBar title="通知設定" back={() => navigate('/account')} backLabel="返回帳號" />
       <div className="tp-notif-inner">
         <section className="tp-notif-stub">
           <div className="tp-notif-stub-icon" aria-hidden="true"><Icon name="lightbulb" /></div>

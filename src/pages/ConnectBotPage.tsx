@@ -416,6 +416,7 @@ function ConnectFlow({ source, notFound }: { source: TokenBot | undefined; notFo
       <TitleBar
         title={pageTitle(step, recreate)}
         back={step === 'done' ? undefined : goBack}
+        backLabel={step === initialStep ? '返回 Bot' : '返回上一步'}
         backDisabled={busy}
         actions={action}
       />
@@ -527,7 +528,7 @@ export default function ConnectBotPage() {
         <style>{ACCESS_TOKENS_STYLES}</style>
         <AppShell sidebar={<DesktopSidebarConnected />} main={(
           <div className="tp-at-shell" data-testid="connect-bot-page">
-            <TitleBar title="重新建立存取權杖" back={() => navigate(routes.bot())} />
+            <TitleBar title="重新建立存取權杖" back={() => navigate(routes.bot())} backLabel="返回 Bot" />
             <div className="tp-at-loading">載入中…</div>
           </div>
         )} bottomNav={<GlobalBottomNav authed={true} />} />

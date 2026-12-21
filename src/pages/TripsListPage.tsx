@@ -834,6 +834,7 @@ export default function TripsListPage() {
       <div className="tp-trips-shell" data-testid="trips-list-page">
         <TitleBar
           title="我的行程"
+          largeTitle
           account={<AccountCircle />}
           actions={
             <>

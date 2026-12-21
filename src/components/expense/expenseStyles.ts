@@ -6,7 +6,7 @@ export const EXPENSE_STYLES = `
 .tp-xp-sub { font-size: var(--font-size-footnote); color: var(--color-muted); }
 .tp-xp-amt { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
 .tp-xp-pos { color: var(--color-success-text, var(--color-foreground)); }
-.tp-xp-group { background: var(--color-background); border: 1px solid var(--color-border); border-radius: var(--radius-lg); overflow: hidden; }
+.tp-xp-group { background: var(--color-background); border: 1px solid var(--color-border); border-radius: var(--radius-grouped); overflow: hidden; }
 .tp-xp-currency { padding: 12px 16px; }
 .tp-xp-inner > .tp-xp-currency { margin-bottom: 16px; }
 .tp-xp-currency-row { display: flex; flex-direction: column; gap: 8px; }
@@ -28,7 +28,7 @@ export const EXPENSE_STYLES = `
 .tp-xp-swipe { position: relative; overflow: hidden; border-top: 1px solid var(--color-border); }
 .tp-xp-swipe:first-child { border-top: 0; }
 .tp-xp-swipe-del { position: absolute; inset: 0 0 0 auto; width: 88px; border: 0; background: var(--color-priority-high-dot); color: var(--color-accent-foreground); font: inherit; font-weight: 600; cursor: pointer; }
-.tp-xp-row { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 10px 16px; border: 0; background: var(--color-background); font: inherit; color: inherit; text-align: left; cursor: pointer; transition: transform 200ms var(--transition-timing-function-apple); touch-action: pan-y; -webkit-touch-callout: none; user-select: none; }
+.tp-xp-row { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: var(--list-row-min-h); padding: 10px 16px; border: 0; background: var(--color-background); font: inherit; color: inherit; text-align: left; cursor: pointer; transition: transform 200ms var(--transition-timing-function-apple); touch-action: pan-y; -webkit-touch-callout: none; user-select: none; }
 .tp-xp-row:hover { background: var(--color-hover); }
 .tp-xp-row-main { flex: 1; min-width: 0; }
 .tp-xp-row-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
