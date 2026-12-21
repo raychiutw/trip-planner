@@ -705,6 +705,50 @@ body.dark {
      * (.tp-page 只有 TripPage 用)。Hero 自帶 padding，content 不會貼太緊。 */
     .tp-page { padding: 0 40px 48px; max-width: 1440px; margin: 0 auto; }
 
+    .tp-brand-hero {
+        position: relative; overflow: hidden; isolation: isolate;
+        margin: 8px 0 0; padding: 20px;
+        border-radius: 28px;
+        background: linear-gradient(160deg, var(--color-accent-bg), var(--color-accent-subtle));
+        color: var(--color-foreground);
+    }
+    .tp-brand-hero-art {
+        position: absolute; right: -30px; top: -30px; z-index: -1;
+        width: 160px; height: 160px; opacity: 0.5;
+        fill: none; stroke: var(--color-accent);
+    }
+    .tp-brand-hero-art .is-filled { fill: var(--color-accent); fill-opacity: 0.25; stroke: none; }
+    .tp-brand-hero-eyebrow {
+        display: flex; align-items: center; gap: 6px;
+        font-size: var(--font-size-footnote); font-weight: 600;
+        color: var(--color-accent-text);
+    }
+    .tp-brand-hero-title {
+        margin: 6px 0 2px;
+        font-size: var(--font-size-title); font-weight: 700; line-height: 1.2;
+        letter-spacing: -0.01em; overflow-wrap: anywhere;
+        color: var(--color-foreground);
+    }
+    .tp-brand-hero-subtitle { margin: 0; font-size: var(--font-size-subheadline); color: var(--color-muted); }
+    .tp-brand-hero-stats { display: flex; gap: 8px; margin: 16px 0 0; padding: 0; list-style: none; }
+    .tp-brand-hero-stat {
+        flex: 1 1 0; min-width: 0;
+        display: flex; flex-direction: column;
+        padding: 10px 12px; border-radius: 14px;
+        background: var(--color-background); color: var(--color-foreground);
+    }
+    body.dark .tp-brand-hero-stat:not([data-solid]) { background: var(--color-secondary); }
+    .tp-brand-hero-stat-label { font-size: var(--font-size-caption2); color: var(--color-muted); }
+    .tp-brand-hero-stat-value {
+        font-size: var(--font-size-title3); font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .tp-brand-hero-stat[data-solid] { background: var(--color-accent-fill); color: var(--color-accent-foreground); }
+    .tp-brand-hero-stat[data-solid] .tp-brand-hero-stat-label { color: inherit; }
+    .tp-brand-hero-action { margin-top: 16px; }
+    body.print-mode .tp-brand-hero { display: none; }
+
     /* Hero card inside each day — Airbnb editorial white card。
      * scroll-margin-top 用 --anchor-scroll-margin token (隨 chrome 高度變)。 */
     /* v2.55.91 rev2：day-header 大褐卡 → 細 day label（rev2 中欄 .section header 語意）。
@@ -2403,6 +2447,11 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
   }
   .tp-bottom-nav, .tp-page-bottom-bar { background: var(--color-background); }
   body.dark .tp-bottom-nav, body.dark .tp-page-bottom-bar { background: var(--color-secondary); }
+}
+
+@media (prefers-contrast: more) {
+  .tp-brand-hero-eyebrow, .tp-brand-hero-subtitle, .tp-brand-hero-stat-label { color: var(--color-foreground); }
+  .tp-brand-hero-stat[data-solid] .tp-brand-hero-stat-label { color: inherit; }
 }
 
 /* 降級 token（毛玻璃面 module 的另一半）：降低透明度、提高對比任一成立就全部玻璃面一起降級。
