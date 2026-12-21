@@ -143,6 +143,41 @@
 >
 > ⚠ **遷移狀態（別把未遷移當成 regression）**：本規則自 #1156 起對**新 code 一律生效**，既有 call-site 逐頁收斂中 —— 計數口徑 `grep -rhoE '(^|[;{ ])color: var\(--color-accent\)' src/ | wc -l` 命中 **29 個檔、59 處**（`-l` 給檔數、`-ho` 給處數），**不含** `border-color`（邊框走 3:1，本規則允許）。其中 `TripsListPage.tsx` 的 2 處是本節核准的 `aria-hidden` 裝飾例外，不是待遷移 —— **實際待辦是 28 檔 57 處**。已完成：行程一覽頁（#1156）。進行中：信箱驗證等候頁／登入工作階段頁（#1157）、地圖頁 day 標籤（#1168）、titlebar back/action hover（#1169）。其餘尚未開票。看到未遷移的 call-site 請歸到對應票或另開，不要當成本規則的違反紀錄。
 
+#### 柔褐應出現／不應出現（2026-12-22 立，#1879；依據 Apple HIG Branding 2026-09 改版）
+
+HIG Branding 2026-09 改版寫明：品牌色要少用在控制項上，改放到**會捲動的內容層**。完整引文與來源見研究文件 [`docs/research/2026-12-21-ios-liquid-glass-buttons-sheets-accent-color.md`](docs/research/2026-12-21-ios-liquid-glass-buttons-sheets-accent-color.md) 第 8 節；App 與 Web 同一套規則，衝突時以 App 為準。
+
+**五類用途**：每一處柔褐都要說得出屬於哪一類 —— **主要動作、選中、狀態、內容層品牌區塊、可互動文字**。說不出來就不上色。
+
+**✅ 應出現**
+
+| # | 區域 | 呈現 |
+|---|---|---|
+| C1 | 主要動作（完成、建立、儲存） | `--color-accent-fill` 實心底＋`--color-accent-foreground`；每畫面 toolbar ≤1 顆、內容區 ≤2 顆 |
+| C2 | 選中狀態：底部 tab、側欄主導覽、Day tab | `--color-accent-bg` 底＋`--color-selected-fg` 前景＋實心 icon（[ADR-0013](docs/adr/0013-selection-style-tonal-bg-solid-icon.md)） |
+| C3 | 狀態指示：衝突數、未讀、「進行中」「今天」、hero 的倒數格 | 柔褐小 badge／圓點或實心格＋文字（不能只靠顏色） |
+| C4 | 內容層品牌區塊：品牌 hero、每日色卡、行程色帶卡、空狀態插圖 | `--color-accent-bg` → `--color-accent-subtle` 漸層或淡底，放在**捲動內容裡**，不放在 bar 上；區塊內的 eyebrow 可用 `--color-accent-text` |
+| C5 | 內容裡的裝飾圖示與結構線：時間軸節點與連接線、類型 icon 圓底、Day 序號 | `aria-hidden` 裝飾可用 `--color-accent`；承載資訊的用 `-text` 深階 |
+| C6 | 可互動文字：連結、文字鈕 | `--color-accent-text` |
+| C7 | 焦點框 | `--color-focus-ring` |
+| C8 | 空狀態 | 柔褐插圖或圖示＋一顆實心主要動作 |
+
+**❌ 不應出現**
+
+| # | 區域 | 理由 |
+|---|---|---|
+| X1 | 標題列、底部 tab bar、側欄的整片背景 | HIG Toolbars：減少 bar 背景；實心色 bar 會把內容框起來 |
+| X2 | 標題列每一顆圖示都上柔褐 | 全部上色就沒有重點 |
+| X3 | 同一畫面多顆實心柔褐按鈕 | HIG Color：不要替多個控制項的背景上色 |
+| X4 | 非互動的內文、標題（品牌區塊 eyebrow 除外，見 C4） | 與互動色混淆 |
+| X5 | 破壞性動作 | 一律 `--color-destructive` |
+| X6 | 玻璃面上再疊一層柔褐玻璃 | 避免 glass on glass |
+| X7 | 資訊色（info） | info 維持 systemBlue（見 §語意色的角色分離） |
+
+**通則**：內容層的柔褐面積要大於 chrome 的柔褐面積，chrome 只留 C1–C3 的點狀用色；淺色、深色、提高對比三種外觀都要過（文字 ≥4.5:1、非文字 UI ≥3:1）；選中與狀態要有顏色以外的第二訊號；Day palette 10 色例外不變（§Data Visualization 例外）。不新增顏色，新的語意 token 放 plain `:root`／`body`，不放 `@theme`。
+
+**品牌 hero（`BrandHero`，`src/components/shared/BrandHero.tsx`）**：eyebrow（圖示＋文字）、標題、副標、選用統計格、選用主要動作。底是 `--color-accent-bg` → `--color-accent-subtle` 160° 漸層、圓角 28px，右上角同心圓裝飾 `aria-hidden`。統計格底淺色 `--color-background`、深色 `--color-secondary`；**最多一格實心**（`--color-accent-fill`＋`--color-accent-foreground`，用於狀態，如行程倒數），多給的實心旗標只取第一格。行程頁的 hero 標題就是頁面 h1。
+
 
 ### 語意色的角色分離（HIG，2026-07-26 立）
 

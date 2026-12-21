@@ -34,12 +34,13 @@ export const TRIP_TIMEZONE: Record<string, string> = {
 };
 
 /** Get today's date (YYYY-MM-DD) in the trip's destination timezone. */
+export function tripTimeZone(tripId: string | null | undefined): string | undefined {
+  if (!tripId) return undefined;
+  return TRIP_TIMEZONE[tripId.split('-')[0] ?? ''];
+}
+
 export function getLocalToday(tripId: string | null): string {
-  let tz: string | undefined;
-  if (tripId) {
-    const prefix = tripId.split('-')[0] ?? '';
-    tz = TRIP_TIMEZONE[prefix];
-  }
+  const tz = tripTimeZone(tripId);
   if (tz) {
     return new Intl.DateTimeFormat('sv-SE', { timeZone: tz }).format(new Date());
   }

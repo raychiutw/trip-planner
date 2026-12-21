@@ -18,7 +18,7 @@ import { useTripSelection, canEditTrip } from '../hooks/useMyTrips';
 import { useTrip } from '../hooks/useTrip';
 import { useDarkMode } from '../hooks/useDarkMode';
 import { usePrintMode } from '../hooks/usePrintMode';
-import { getLocalToday } from '../lib/constants';
+import { getLocalToday, tripTimeZone } from '../lib/constants';
 import { downloadTripJson } from '../lib/tripExport';
 import { renderTripPrintPdf } from '../components/print/renderTripPrintPdf';
 import { showToast } from '../lib/toastBus';
@@ -31,6 +31,11 @@ import { useTripSegments } from '../hooks/useTripSegments';
 import type { DayOption } from '../lib/entryAction';
 import DayNav from '../components/trip/DayNav';
 import DaySection from '../components/trip/DaySection';
+import TripHero from '../components/trip/TripHero';
+import { useLocalLedger } from '../hooks/useLocalLedger';
+import { useCurrencyCatalog } from '../lib/expense/currencyCatalog';
+import { totalSpend } from '../lib/expense/settlementView';
+import { formatMoney } from '../lib/expense/money';
 import { extractPinsFromDay } from '../hooks/useMapData';
 /* F005: TripSheet 延遲載（內部 lazy load TripMapRail 以避免 Leaflet 進首頁 bundle）*/
 const TripSheet = lazyWithRetry(() => import('../components/trip/TripSheet'));
@@ -703,6 +708,20 @@ function TripPageInner(
     return () => scroller.removeEventListener('scroll', throttledScroll);
   }, [loading, dayNums, switchDay, isPrintMode]);
 
+  const myTrip = myTrips?.find((t) => t.tripId === activeTripId);
+  const ledgerState = useLocalLedger(currentUser?.id, activeTripId ?? undefined);
+  const currencies = useCurrencyCatalog();
+  const spent = useMemo(() => {
+    if (ledgerState.status !== 'ready' || !ledgerState.ledger || !currencies) return null;
+    const first = totalSpend(ledgerState.ledger)[0];
+    return first ? formatMoney(first.amount, first.currency, currencies) : formatMoney(0, ledgerState.ledger.settings.homeCurrency, currencies);
+  }, [ledgerState.status, ledgerState.ledger, currencies]);
+  const stopCount = useMemo(
+    () => dayNums.reduce((sum, n) => sum + (allDays[n]?.timeline.length ?? 0), 0),
+    [dayNums, allDays],
+  );
+  const [heroNow] = useState(() => new Date());
+
   /* --- themeArt memo to avoid defeating DaySection memo with inline object --- */
   const themeArt = useMemo(() => ({ dark: isDark }), [isDark]);
 
@@ -782,6 +801,20 @@ function TripPageInner(
       <ToastContainer />
 
       <main className="tp-page">
+        {!loading && trip && (
+          <TripHero
+            title={trip.title || trip.name}
+            destinations={(trip.destinations ?? []).map((d) => d.name)}
+            countries={trip.countries ?? myTrip?.countries}
+            startDate={myTrip?.startDate ?? autoScrollDates[0]}
+            endDate={myTrip?.endDate ?? autoScrollDates[autoScrollDates.length - 1]}
+            memberCount={myTrip?.memberCount}
+            stopCount={stopCount}
+            spent={spent}
+            timeZone={tripTimeZone(activeTripId)}
+            now={heroNow}
+          />
+        )}
         {!loading && trip && (
           <DayNav
             days={days}
