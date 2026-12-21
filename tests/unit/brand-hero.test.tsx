@@ -10,9 +10,14 @@ describe('BrandHero', () => {
     expect(screen.getByText('7/1（三）– 7/5（日）· 4 位旅伴')).toBeTruthy();
   });
 
+  it('頁面 h1 帶 data-large-title，讓標題列知道何時顯示 inline 標題（#1884 external 模式）', () => {
+    render(<BrandHero title="2026 沖繩自駕五日遊" />);
+    expect(screen.getByRole('heading', { level: 1 }).hasAttribute('data-large-title')).toBe(true);
+  });
+
   it('非頁面主角時可以降為 h2', () => {
     render(<BrandHero title="下一趟" titleLevel={2} />);
-    expect(screen.getByRole('heading', { level: 2, name: '下一趟' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: '下一趟' }).hasAttribute('data-large-title')).toBe(false);
     expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
   });
 

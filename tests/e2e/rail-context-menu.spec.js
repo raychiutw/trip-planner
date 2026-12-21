@@ -12,6 +12,7 @@ test.beforeEach(async ({ page }) => { await setupApiMocks(page); await page.goto
 test('右鍵開 ⋯ 選單，位置跟著游標', async ({ page }) => {
   const row = page.getByTestId(ROW);
   await expect(row).toBeVisible();
+  await row.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const box = await row.boundingBox();
   const x = box.x + 40, y = box.y + 20;
   await row.click({ button: 'right', position: { x: 40, y: 20 } });

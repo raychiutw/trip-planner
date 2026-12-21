@@ -49,7 +49,7 @@ test.beforeEach(async ({ page }) => {
 test.describe('Drag flows — Section 8.1 reorder & cross-day', () => {
   test('Itinerary timeline grip handle visible per row + a11y label（排序模式）', async ({ page }) => {
     await page.goto(`/trips?selected=${TRIP_ID}`);
-    await expect(page.getByRole('heading', { name: /2026 沖繩自駕五日遊/ })).toBeVisible();
+    await expect(page.getByTestId('trip-hero').getByRole('heading', { name: /2026 沖繩自駕五日遊/ })).toBeVisible();
 
     // rev2 F5：grip 只在排序模式顯示（⋯ menu「重新排序」進入）。
     await enterSortMode(page);
@@ -63,7 +63,7 @@ test.describe('Drag flows — Section 8.1 reorder & cross-day', () => {
 
   test('Cross-day move via ⎘/⇅ popover (drag-cross-day UI deferred V2)', async ({ page }) => {
     await page.goto(`/trips?selected=${TRIP_ID}`);
-    await expect(page.getByRole('heading', { name: /2026 沖繩自駕五日遊/ })).toBeVisible();
+    await expect(page.getByTestId('trip-hero').getByRole('heading', { name: /2026 沖繩自駕五日遊/ })).toBeVisible();
 
     // rev2 F4：動作收進 ⋯ context menu — 開 menu 後「移到其他天」即現（cross-day functionally
     // available via menu；drag-cross-day 為 V2 feature）。
@@ -77,7 +77,7 @@ test.describe('Drag flows — Section 8.2 mobile webkit', () => {
   test('mobile viewport renders timeline grip handles with touch tap target', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/trips?selected=${TRIP_ID}`);
-    await expect(page.getByRole('heading', { name: /2026 沖繩自駕五日遊/ })).toBeVisible();
+    await expect(page.getByTestId('trip-hero').getByRole('heading', { name: /2026 沖繩自駕五日遊/ })).toBeVisible();
 
     // rev2 F5：grip 只在排序模式顯示（⋯ menu「重新排序」進入）。
     await enterSortMode(page);
@@ -135,7 +135,7 @@ test.describe('Drag flows — Section 8.3 keyboard a11y', () => {
 
   test('Tab focuses timeline grip handle; Space initiates drag (dnd-kit built-in)', async ({ page }) => {
     await page.goto(`/trips?selected=${TRIP_ID}`);
-    await expect(page.getByRole('heading', { name: /2026 沖繩自駕五日遊/ })).toBeVisible();
+    await expect(page.getByTestId('trip-hero').getByRole('heading', { name: /2026 沖繩自駕五日遊/ })).toBeVisible();
 
     // rev2 F5：grip 只在排序模式顯示（⋯ menu「重新排序」進入）。
     await enterSortMode(page);

@@ -45,7 +45,7 @@ export default function BrandHero({
           <span>{eyebrow}</span>
         </div>
       )}
-      <Heading className="tp-brand-hero-title">{title}</Heading>
+      <Heading className="tp-brand-hero-title" data-large-title={titleLevel === 1 ? '' : undefined}>{title}</Heading>
       {subtitle && <p className="tp-brand-hero-subtitle">{subtitle}</p>}
       {stats && stats.length > 0 && (
         <ul className="tp-brand-hero-stats" aria-label={statsLabel}>

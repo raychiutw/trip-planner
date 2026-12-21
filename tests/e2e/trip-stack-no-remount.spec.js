@@ -48,7 +48,7 @@ test.describe('TripPageHost — 開關第三欄面板不重新抓中欄行程資
     // 進內容」而不是它自己是否 visible —— 直接斷言中欄行程內容（行程標題）有渲染
     // 出來，這才是「已經抓過一次資料且成功顯示」的可觀察基準點（同 drag-flows.spec.js
     // 既有的斷言方式）。
-    await expect(page.getByRole('heading', { name: /2026 沖繩自駕五日遊/ })).toBeVisible({ timeout: 10000 });
+    await expect(page.getByTestId('trip-hero').getByRole('heading', { name: /2026 沖繩自駕五日遊/ })).toBeVisible({ timeout: 10000 });
 
     // ⚠️ 2026-07-29：這裡原本是 `expect(daysRequests.length).toBeGreaterThan(0)`，
     // 靠「標題出現 ⇒ days 已抓過」這個**時序假設**。那是錯的推論 —— 標題可以由
