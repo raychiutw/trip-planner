@@ -1,0 +1,68 @@
+name: Staging web
+# Tripline Beta App 連 staging api，登入頁要由「連 staging api 的網頁版」提供（https://staging.trip-planner-dby.pages.dev）。
+# master 合併後自動以 staging api 建置並部署；PR 只建置＋檢查產物、不部署。正式網頁版（Cloudflare Pages Git 整合）不受影響。
+# 邏輯單一來源在 scripts/deploy-staging.sh、check-staging-dist.sh、staging-smoke.sh；手動退路：本機 ./scripts/deploy-staging.sh。
+#
+# 需要擁有者在 repo 設定 GitHub secrets（agent 不碰值）：
+#   CLOUDFLARE_API_TOKEN  — 只給 Account › Cloudflare Pages › Edit 權限的 token
+#   CLOUDFLARE_ACCOUNT_ID — Cloudflare account id
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+    paths:
+      - 'scripts/deploy-staging.sh'
+      - 'scripts/check-staging-dist.sh'
+      - 'scripts/staging-smoke.sh'
+      - 'scripts/staging-env.sh'
+      - '.github/workflows/staging-web.yml'
+      - 'public/_headers'
+      - 'public/**'
+      - 'src/**'
+      - 'vite.config.ts'
+      - 'package.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# PR 檢查依 ref 分組、新的取代舊的；master 部署固定一組、排隊不取消（取消到一半的 pages deploy 可能留下半套）
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('staging-web-pr-{0}', github.ref) || 'staging-web-deploy' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  staging-web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        run: npm ci
+
+      # PR：只建置＋產物檢查（不需要 secret，fork PR 也能跑）
+      - name: Build and check dist (PR)
+        if: github.event_name == 'pull_request'
+        env:
+          NO_DEPLOY: '1'
+        run: ./scripts/deploy-staging.sh
+
+      # master／手動：建置＋產物檢查＋部署（煙霧檢查獨立成下一步，失敗時一眼看出是哪一段）
+      - name: Build, check and deploy
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SKIP_SMOKE: '1'
+        run: ./scripts/deploy-staging.sh
+
+      # 部署後驗證 Beta 登入鏈：authorize 302、授權頁 200、CORS 預檢 204；任一失敗即紅燈
+      - name: Smoke test (Beta login chain)
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+        run: ./scripts/staging-smoke.sh
