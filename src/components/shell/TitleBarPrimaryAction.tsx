@@ -9,7 +9,8 @@ import Icon from '../shared/Icon';
  * aria-label conventions.
  *
  * Visual: rounded-rect (radius-md), accent filled。
- * **桌機與手機都顯示文字 label**（#1559 owner 簽核：建立／完成／儲存這類關鍵動作 icon-only 辨識度太低）。
+ * **桌機與手機都顯示文字 label**（#1559 owner 簽核）；**例外：「完成」在手機（≤760px）改打勾圖示鈕**（#1877，
+ * 推翻 #1559 當時對「完成」的決定；HIG：有通用符號的動作用符號），aria-label 仍是「完成」。建立／儲存等維持文字。
  * 一般 chrome action（探索、選單）仍是 ≤760px icon-only（W3 規則）；本元件靠
  * `.tp-titlebar-action--labeled` 在 `css/tokens.css` 把 label 還原。hover tooltip (title attr) 保留。
  * 送出中：換 busy label、前置 spinner、`aria-busy` 並 disabled。
@@ -41,7 +42,7 @@ export default function TitleBarPrimaryAction({
   return (
     <button
       type="button"
-      className="tp-titlebar-action tp-titlebar-action--labeled is-primary"
+      className={`tp-titlebar-action tp-titlebar-action--labeled is-primary${label === '完成' ? ' tp-titlebar-action--done' : ''}`}
       onClick={onClick}
       disabled={disabled || busy}
       aria-busy={busy || undefined}

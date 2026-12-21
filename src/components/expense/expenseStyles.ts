@@ -99,7 +99,13 @@ export const EXPENSE_STYLES = `
 .tp-xp-pane { min-height: 100%; display: flex; flex-direction: column; }
 .tp-xp-pane-body { flex: 1; }
 .tp-xp-headbtn { min-height: var(--spacing-tap-min); padding: 0 12px; border-radius: var(--radius-md); border: 0; background: transparent; color: var(--color-accent-text); font: inherit; font-weight: 600; cursor: pointer; }
+/* #1877：手機頂列「完成」＝主色圓形打勾鈕（同 .tp-titlebar-action--done） */
+.tp-xp-headbtn--icon { display: inline-grid; place-items: center; width: var(--spacing-tap-min); height: var(--spacing-tap-min); padding: 0; border-radius: var(--radius-full); background: var(--color-accent-fill); color: var(--color-accent-foreground); }
+.tp-xp-headbtn--icon:hover { background: var(--color-accent-deep); }
+.tp-xp-headbtn--icon:disabled { opacity: 0.5; cursor: not-allowed; }
+.tp-xp-headbtn--icon .svg-icon { width: 22px; height: 22px; }
 .tp-xp-headbtn:hover { background: var(--color-hover); }
+.tp-xp-headbtn--icon:hover:not(:disabled) { background: var(--color-accent-deep); }
 .tp-xp-headbtn:disabled { color: var(--color-muted); cursor: default; background: transparent; }
 
 .tp-xp-sheet-backdrop { position: fixed; inset: 0; z-index: var(--z-modal, 60); background: var(--color-overlay); display: flex; justify-content: center; align-items: flex-start; }

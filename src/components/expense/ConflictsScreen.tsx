@@ -1,4 +1,5 @@
 import { useMemo, useState, useSyncExternalStore } from 'react';
+import Icon from '../shared/Icon';
 import { Link, useNavigate } from 'react-router-dom';
 import TitleBar from '../shell/TitleBar';
 import { describeConflict, parseConflictPath, type ConflictView, type ConflictViewContext } from '../../lib/expenseConflictView';
@@ -117,7 +118,7 @@ export default function ConflictsScreen({ inbox, tripId, ctx }: { inbox: Conflic
         back={back}
         backLabel="分帳"
         backLabelVisible
-        actions={<button type="button" className="tp-titlebar-action is-primary" onClick={() => { void done(); }} disabled={busy}><span className="tp-titlebar-action-label">完成</span></button>}
+        actions={<button type="button" className="tp-titlebar-action tp-titlebar-action--labeled tp-titlebar-action--done is-primary" aria-label="完成" onClick={() => { void done(); }} disabled={busy}><Icon name="check" /><span className="tp-titlebar-action-label">完成</span></button>}
       />
       <main className="tp-conflicts-body">
         {views.length === 0 ? (

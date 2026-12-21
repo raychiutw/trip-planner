@@ -724,7 +724,7 @@ body.dark {
     }
     .tp-hero-chip {
         padding: 0; border: none;
-        font-size: inherit; font-weight: inherit; letter-spacing: 0.04em; text-transform: none; /* Day 01 依 App 不轉大寫（#1692） */
+        font-size: inherit; font-weight: inherit; letter-spacing: 0; text-transform: none; /* 日標籤一律 Day N：不轉大寫、不加寬字距（#1692、#1877） */
         color: var(--color-accent-text-on-tonal); /* #1423：疊在 tonal 底時 accent-text 只有 4.28 */
     }
     .tp-hero-chip::after {
@@ -1675,7 +1675,7 @@ body.dark .tp-toast { background: var(--color-secondary); }
 .tp-map-day-tab-eyebrow {
   font-size: var(--font-size-eyebrow);
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0; /* 日標籤 Day N 不加寬字距（#1877） */
   /* #1168：原本這裡是 `opacity: 0.7`（active 時才 opacity: 1）。那不是挑錯 token，是
    * **用 opacity 當視覺層級**把對比壓到門檻以下 —— 它稀釋掉繼承來的 --color-muted，
    * 合成後只有 3.25:1（10px/700 屬一般文字、門檻 4.5）。
@@ -2059,6 +2059,19 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
     padding: 0 14px;
   }
   .tp-titlebar-action--labeled .tp-titlebar-action-label { display: inline; }
+}
+/* #1877：手機（≤760px）「完成」改主色打勾圖示鈕（推翻 #1559 的顯示文字）；桌機維持文字。
+ * 放在 --labeled 之後，同 specificity 以順序覆蓋。aria-label／title 仍是「完成」。 */
+@media (max-width: 760px) {
+  /* #1877：iOS 主要動作是圓形（擁有者 2026-12-21） */
+  .tp-titlebar-action--done {
+    width: var(--spacing-tap-min);
+    height: var(--spacing-tap-min);
+    min-height: var(--spacing-tap-min);
+    padding: 0;
+    border-radius: var(--radius-full);
+  }
+  .tp-titlebar-action--done .tp-titlebar-action-label { display: none; }
 }
 .tp-titlebar-action-spinner {
   width: 16px;

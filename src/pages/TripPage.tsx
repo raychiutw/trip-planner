@@ -500,7 +500,7 @@ function TripPageInner(
       const r = await moveEntriesBatch(activeTripId, updates, { fromDayNum: sourceOpt?.dayNum ?? null, toDayNum: targetOpt.dayNum });
       if (operationGeneration.current !== generation) return;
       if (!r.ok) throw new Error(`batch ${r.status}`);
-      showToast(`已移到 Day ${String(targetOpt.dayNum).padStart(2, '0')}`, 'success');
+      showToast(`已移到 Day ${targetOpt.dayNum}`, 'success');
     } catch {
       if (operationGeneration.current !== generation) return;
       showToast('跨天移動失敗，請稍後再試', 'error');

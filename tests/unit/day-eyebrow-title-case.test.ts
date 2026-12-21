@@ -11,7 +11,7 @@ const read = (f: string) => readFileSync(join(__dirname, '../../src/pages', f), 
 describe('Day 眉標不寫死全大寫（#1692）', () => {
   it('AddCustomStopPage day chip 寫 Day', () => {
     const src = read('AddCustomStopPage.tsx');
-    expect(src).toMatch(/chip-num">Day \{String\(d\.dayNum\)/);
+    expect(src).toMatch(/chip-num">Day \{d\.dayNum\}/);
     expect(src).not.toMatch(/chip-num">DAY/);
   });
 

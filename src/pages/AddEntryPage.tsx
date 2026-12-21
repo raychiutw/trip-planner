@@ -164,7 +164,7 @@ const SCOPED_STYLES = `
 `;
 
 function formatDayLabel(day: DayApiRow): string {
-  const num = String(day.dayNum).padStart(2, '0');
+  const num = String(day.dayNum);
   const mmdd = (day.date ?? '').slice(5).replace('-', '/');
   const dow = day.dayOfWeek ? `（${day.dayOfWeek}）` : '';
   return `Day ${num} · ${mmdd}${dow}`;
