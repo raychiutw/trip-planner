@@ -18,15 +18,19 @@ on:
       - 'scripts/staging-env.sh'
       - '.github/workflows/staging-web.yml'
       - 'public/_headers'
+      - 'public/**'
+      - 'src/**'
+      - 'vite.config.ts'
+      - 'package.json'
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# 部署一次一個、不取消進行中的（取消到一半的 pages deploy 可能留下半套）
+# PR 檢查依 ref 分組、新的取代舊的；master 部署固定一組、排隊不取消（取消到一半的 pages deploy 可能留下半套）
 concurrency:
-  group: staging-web
-  cancel-in-progress: false
+  group: ${{ github.event_name == 'pull_request' && format('staging-web-pr-{0}', github.ref) || 'staging-web-deploy' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   staging-web:
@@ -51,7 +55,7 @@ jobs:
 
       # master／手動：建置＋產物檢查＋部署（煙霧檢查獨立成下一步，失敗時一眼看出是哪一段）
       - name: Build, check and deploy
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -60,5 +64,5 @@ jobs:
 
       # 部署後驗證 Beta 登入鏈：authorize 302、授權頁 200、CORS 預檢 204；任一失敗即紅燈
       - name: Smoke test (Beta login chain)
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
         run: ./scripts/staging-smoke.sh

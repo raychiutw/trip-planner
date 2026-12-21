@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# staging 部署後煙霧檢查（Beta 登入鏈）：任一步失敗即非 0。會對 staging 發 3 個請求，不寫入資料。
+# staging 部署後煙霧檢查（Beta 登入鏈）：任一步失敗即非 0。會對 staging 發 3 個請求；其中 authorize 會在 staging 寫一筆 10 分鐘 TTL 的授權請求（到期自動失效）。
 # 1. Beta client 的 authorize 請求 302 到 ${STAGING_WEB}/oauth/authorize
 # 2. 該授權頁 HTTP 200
 # 3. 從 staging 網頁 origin 對 staging api 登入端點的 CORS 預檢：204 且 Access-Control-Allow-Origin 等於 staging 網頁 origin
