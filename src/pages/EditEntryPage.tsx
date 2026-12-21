@@ -1534,6 +1534,16 @@ function EditEntryPageContent() {
     }
   }, [tripId, entryId]);
 
+  // 備選排序／移除收到 409 STALE_ENTRY：先重抓 entryPoisVersion，否則版本卡在舊值，
+  // 之後每次操作都必然 409，只能整頁重載。不自動 retry —— 排序的 newOrder 與移除對象
+  // 都依舊清單決定，清單可能已被其他分頁改過，要讓使用者看過最新清單再操作。
+  const refreshAfterStaleAlternates = useCallback(async (): Promise<Error> => {
+    const refreshed = await refreshEntryPois();
+    return new Error(refreshed
+      ? '備選清單已在別處更新，已重新載入，請再試一次'
+      : '備選清單已在別處更新，請重新整理頁面後再試');
+  }, [refreshEntryPois]);
+
   const handleSetAsMaster = useCallback(async (alt: AlternatePoi) => {
     if (!tripId || altPending) return;
     setAltPending(alt.poiId);
@@ -1611,6 +1621,7 @@ function EditEntryPageContent() {
       // 顯示成功 toast（Codex 2nd-pass review CRITICAL）。
       // round 4 fix F3: OCC token travels via query string (DELETE has no body).
       const r = await removeAlternate(tripId, entryId, entryDayNumRef.current, alt.poiId, entryPoisVersion);
+      if (!r.ok && r.code === 'STALE_ENTRY') throw await refreshAfterStaleAlternates();
       if (!r.ok) throw new Error(`移除備選失敗 (${r.status})${r.message ? `: ${r.message.slice(0, 120)}` : ''}`);
       setAltRemoveConfirm(null);
       await refreshEntryPois();
@@ -1621,7 +1632,7 @@ function EditEntryPageContent() {
     } finally {
       setAltPending(null);
     }
-  }, [tripId, entryId, entryPoisVersion, refreshEntryPois]);
+  }, [tripId, entryId, entryPoisVersion, refreshEntryPois, refreshAfterStaleAlternates]);
 
   const handleReorderAlternate = useCallback(async (poiId: number, direction: 'up' | 'down') => {
     if (!tripId || altPending || alternates.length < 2) return;
@@ -1639,6 +1650,7 @@ function EditEntryPageContent() {
     setAltError(null);
     try {
       const r = await reorderAlternates(tripId, entryId, entryDayNumRef.current, newOrder, entryPoisVersion);
+      if (!r.ok && r.code === 'STALE_ENTRY') throw await refreshAfterStaleAlternates();
       if (!r.ok) throw new Error(r.message || '排序失敗');
       await refreshEntryPois();
     } catch (err) {
@@ -1646,7 +1658,7 @@ function EditEntryPageContent() {
     } finally {
       setAltPending(null);
     }
-  }, [tripId, entryId, alternates, altPending, entryPoisVersion, refreshEntryPois]);
+  }, [tripId, entryId, alternates, altPending, entryPoisVersion, refreshEntryPois, refreshAfterStaleAlternates]);
 
   const handleDeleteStop = useCallback(async () => {
     if (!tripId) return;
