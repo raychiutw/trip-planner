@@ -63,9 +63,18 @@ secret（`SESSION_SECRET`、`OAUTH_SIGNING_PRIVATE_KEY`）一律用本機自己�
 
 ### staging 網頁版（Beta App 的登入頁）
 
-Tripline Beta App 連 staging api；登入時 api 把使用者導到 `${WEB_ORIGIN}/oauth/authorize`，這頁要由**連 staging api 的網頁版**提供。`scripts/deploy-staging.sh` 會用 staging api 重新建置、把 CSP 的 api origin 換成 staging，部署到 Cloudflare Pages 的 branch alias `https://staging.trip-planner-dby.pages.dev`（不影響正式部署）。staging api 的 `WEB_ORIGIN`、`ALLOWED_ORIGINS` 設在 trip-planner-api 的 `wrangler.toml` 頂層 `[vars]`。
+Tripline Beta App 連 staging api；登入時 api 把使用者導到 `${WEB_ORIGIN}/oauth/authorize`，這頁要由**連 staging api 的網頁版**提供：`https://staging.trip-planner-dby.pages.dev`（Cloudflare Pages 的 branch alias，不影響正式部署）。staging api 的 `WEB_ORIGIN`、`ALLOWED_ORIGINS` 設在 trip-planner-api 的 `wrangler.toml` 頂層 `[vars]`。
 
-不會自動跟著 master 更新：網頁登入或授權頁有改、Beta 要用到時，從乾淨的 master 跑一次 `./scripts/deploy-staging.sh`（需已登入 wrangler）。
+**自動部署**：`.github/workflows/staging-web.yml` 在 master push（及手動觸發）時以 staging api 重新建置、把 CSP 的 api origin 換成 staging、檢查產物、部署，最後跑煙霧檢查；PR 只建置＋檢查產物、不部署。PR 預覽與正式網頁版的部署（Cloudflare Pages Git 整合）完全不變。
+
+單一來源在三支腳本，workflow 與手動共用：
+- `scripts/deploy-staging.sh`：建置、換 CSP、跑產物檢查、`wrangler pages deploy --branch=staging`、跑煙霧檢查。`NO_DEPLOY=1` 只建置＋檢查；`SKIP_SMOKE=1` 略過煙霧檢查。不帶 `VITE_SENTRY_DSN`，staging 錯誤不進正式 Sentry。
+- `scripts/check-staging-dist.sh`：dist 不得有正式 api 網址（公開 MCP 網址 `…/mcp` 是刻意固定正式的例外）；CSP `connect-src` 必含 staging api、不含正式 api。單元測試：`tests/unit/check-staging-dist.test.ts`。
+- `scripts/staging-smoke.sh`：Beta client 的 authorize 要 302 到 staging 網頁的 `/oauth/authorize`、該頁 200、從 staging 網頁 origin 對 api 登入端點的 CORS 預檢要 204 且放行該 origin。
+
+**GitHub secrets（擁有者設定）**：`CLOUDFLARE_API_TOKEN`（只給 Account › Cloudflare Pages › Edit）、`CLOUDFLARE_ACCOUNT_ID`。沒設時 master 上的 workflow 會在部署步驟失敗。
+
+**壞了看哪裡**：workflow 紅燈先看是「Build, check and deploy」（建置／產物檢查／憑證）還是「Smoke test」（authorize 導向錯＝api 的 `WEB_ORIGIN`；預檢失敗＝api 的 `ALLOWED_ORIGINS`）。手動退路：從乾淨的 master 跑 `./scripts/deploy-staging.sh`（需已登入 wrangler）。
 
 ## 每次改 code 前
 
