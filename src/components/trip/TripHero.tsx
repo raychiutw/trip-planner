@@ -1,6 +1,6 @@
 import BrandHero, { type BrandHeroStat } from '../shared/BrandHero';
 import { parseLocalDate } from '../../lib/mapDay';
-import { countryName } from '../../lib/tripCountries';
+import { countryName, tripCountryCodes } from '../../lib/tripCountries';
 import { tripCountdown, countdownText } from '../../lib/tripCountdown';
 
 export interface TripHeroProps {
@@ -23,16 +23,10 @@ function shortDate(iso: string | null | undefined): string | null {
   return d ? `${d.getMonth() + 1}/${d.getDate()}（${WEEKDAYS[d.getDay()]}）` : null;
 }
 
-function countryCodes(value: string | null | undefined): string[] {
-  if (!value) return [];
-  const codes = value.replace(/[[\]"\s]/g, '').split(',').map((c) => c.toUpperCase()).filter((c) => /^[A-Z]{2}$/.test(c));
-  return [...new Set(codes)];
-}
-
 export default function TripHero({
   title, destinations, countries, startDate, endDate, memberCount, stopCount, spent, timeZone, now,
 }: TripHeroProps) {
-  const eyebrow = [...destinations.slice(0, 2), ...countryCodes(countries).map(countryName)].join(' · ');
+  const eyebrow = [...destinations.slice(0, 2), ...tripCountryCodes(countries).map(countryName)].join(' · ');
   const start = shortDate(startDate);
   const end = shortDate(endDate);
   const range = start && end && start !== end ? `${start}– ${end}` : start;

@@ -39,6 +39,10 @@ export function parseTripCountries(value: string | null | undefined): string[] {
   return [...new Set(codes)];
 }
 
+export function tripCountryCodes(value: string | null | undefined): string[] {
+  return value ? parseTripCountries(value.replace(/[[\]"]/g, '')) : [];
+}
+
 export interface CountryChoices {
   added: readonly string[];
   removed: readonly string[];

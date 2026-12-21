@@ -18,7 +18,8 @@ import { useTripSelection, canEditTrip } from '../hooks/useMyTrips';
 import { useTrip } from '../hooks/useTrip';
 import { useDarkMode } from '../hooks/useDarkMode';
 import { usePrintMode } from '../hooks/usePrintMode';
-import { getLocalToday, tripTimeZone } from '../lib/constants';
+import { getLocalToday } from '../lib/constants';
+import { resolveTripTimeZone } from '../lib/tripCountdown';
 import { downloadTripJson } from '../lib/tripExport';
 import { renderTripPrintPdf } from '../components/print/renderTripPrintPdf';
 import { showToast } from '../lib/toastBus';
@@ -811,7 +812,7 @@ function TripPageInner(
             memberCount={myTrip?.memberCount}
             stopCount={stopCount}
             spent={spent}
-            timeZone={tripTimeZone(activeTripId)}
+            timeZone={resolveTripTimeZone(activeTripId, trip.countries ?? myTrip?.countries)}
             now={heroNow}
           />
         )}

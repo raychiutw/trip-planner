@@ -35,9 +35,9 @@ describe('TripHero', () => {
 
   it('行程中與結束後，倒數格改成狀態', () => {
     const { rerender } = render(<TripHero {...BASE} now={new Date('2026-07-03T09:00:00+09:00')} />);
-    expect(stats()[2]!.textContent).toBe('旅程中第 3 天');
+    expect(stats()[2]!.textContent).toBe('行程中第 3 天');
     rerender(<TripHero {...BASE} now={new Date('2026-07-09T09:00:00+09:00')} />);
-    expect(stats()[2]!.textContent).toBe('旅程已結束');
+    expect(stats()[2]!.textContent).toBe('行程已結束');
   });
 
   it('還沒有日期、旅伴或帳：不顯示假資料', () => {

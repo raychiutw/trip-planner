@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { tripCountdown, countdownText } from '../../src/lib/tripCountdown';
+import { tripCountdown, countdownText, resolveTripTimeZone } from '../../src/lib/tripCountdown';
 
 const OKINAWA = { startDate: '2026-07-01', endDate: '2026-07-05', timeZone: 'Asia/Tokyo' };
 
@@ -17,7 +17,7 @@ describe('tripCountdown', () => {
   it('出發當天：第 1 天，不是 0 天', () => {
     const c = tripCountdown(OKINAWA, new Date('2026-07-01T00:05:00+09:00'));
     expect(c).toEqual({ kind: 'ongoing', day: 1 });
-    expect(countdownText(c!)).toEqual({ label: '旅程中', value: '第 1 天' });
+    expect(countdownText(c!)).toEqual({ label: '行程中', value: '第 1 天' });
   });
 
   it('行程中：第 N 天', () => {
@@ -31,7 +31,7 @@ describe('tripCountdown', () => {
   it('結束後：已結束，不出現負數', () => {
     const c = tripCountdown(OKINAWA, new Date('2026-07-06T00:01:00+09:00'));
     expect(c).toEqual({ kind: 'ended' });
-    expect(countdownText(c!)).toEqual({ label: '旅程', value: '已結束' });
+    expect(countdownText(c!)).toEqual({ label: '行程', value: '已結束' });
   });
 
   it('跨時區：以行程時區的日期為準，不看裝置所在地', () => {
@@ -59,5 +59,39 @@ describe('tripCountdown', () => {
   it('時區名稱無效時退回裝置日期，不丟例外', () => {
     const now = new Date(2026, 5, 29, 12, 0, 0);
     expect(tripCountdown({ ...OKINAWA, timeZone: 'Not/AZone' }, now)).toEqual({ kind: 'upcoming', days: 2 });
+  });
+
+  it('與 App 同一組案例：閏年 2 月底', () => {
+    const trip = { startDate: '2028-03-01', endDate: '2028-03-03', timeZone: 'Asia/Tokyo' };
+    expect(tripCountdown(trip, new Date('2028-02-28T12:00:00+09:00'))).toEqual({ kind: 'upcoming', days: 2 });
+  });
+
+  it('與 App 同一組案例：同一瞬間在不同行程時區', () => {
+    const instant = new Date('2026-06-30T15:30:00Z');
+    expect(tripCountdown(OKINAWA, instant)).toEqual({ kind: 'ongoing', day: 1 });
+    expect(tripCountdown({ ...OKINAWA, timeZone: 'Asia/Taipei' }, instant)).toEqual({ kind: 'upcoming', days: 1 });
+    const lastNight = new Date('2026-07-05T15:00:00Z');
+    expect(tripCountdown({ ...OKINAWA, timeZone: 'Asia/Seoul' }, lastNight)).toEqual({ kind: 'ended' });
+    expect(tripCountdown({ ...OKINAWA, timeZone: 'Asia/Taipei' }, lastNight)).toEqual({ kind: 'ongoing', day: 5 });
+  });
+});
+
+describe('resolveTripTimeZone', () => {
+  it('tripId 前綴優先', () => {
+    expect(resolveTripTimeZone('okinawa-trip-2026-Ray', null)).toBe('Asia/Tokyo');
+    expect(resolveTripTimeZone('busan-x', 'TW')).toBe('Asia/Seoul');
+  });
+
+  it('前綴不認得時，只有一國就用該國時區', () => {
+    expect(resolveTripTimeZone('abc123', 'jp')).toBe('Asia/Tokyo');
+    expect(resolveTripTimeZone('abc123', '["KR"]')).toBe('Asia/Seoul');
+    expect(resolveTripTimeZone('abc123', 'TW')).toBe('Asia/Taipei');
+  });
+
+  it('多國、沒有國家或不認得的國家：未知', () => {
+    expect(resolveTripTimeZone('abc123', 'JP,KR')).toBeUndefined();
+    expect(resolveTripTimeZone('abc123', null)).toBeUndefined();
+    expect(resolveTripTimeZone('abc123', 'FR')).toBeUndefined();
+    expect(resolveTripTimeZone(null, null)).toBeUndefined();
   });
 });

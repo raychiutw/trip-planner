@@ -1,3 +1,6 @@
+import { tripTimeZone } from './constants';
+import { tripCountryCodes } from './tripCountries';
+
 export type TripCountdown =
   | { kind: 'upcoming'; days: number }
   | { kind: 'ongoing'; day: number }
@@ -48,7 +51,20 @@ export function tripCountdown(trip: TripDates, now: Date): TripCountdown | null 
 export function countdownText(c: TripCountdown): { label: string; value: string } {
   switch (c.kind) {
     case 'upcoming': return { label: '出發倒數', value: `${c.days} 天` };
-    case 'ongoing': return { label: '旅程中', value: `第 ${c.day} 天` };
-    case 'ended': return { label: '旅程', value: '已結束' };
+    case 'ongoing': return { label: '行程中', value: `第 ${c.day} 天` };
+    case 'ended': return { label: '行程', value: '已結束' };
   }
+}
+
+const COUNTRY_TIMEZONE: Record<string, string> = {
+  JP: 'Asia/Tokyo',
+  KR: 'Asia/Seoul',
+  TW: 'Asia/Taipei',
+};
+
+export function resolveTripTimeZone(tripId: string | null | undefined, countries: string | null | undefined): string | undefined {
+  const byPrefix = tripTimeZone(tripId);
+  if (byPrefix) return byPrefix;
+  const codes = tripCountryCodes(countries);
+  return codes.length === 1 ? COUNTRY_TIMEZONE[codes[0]!] : undefined;
 }
