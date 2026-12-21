@@ -194,6 +194,7 @@ hard cutover、**沒有 alias**。grep 不到舊名是正常的，對照這張�
 | `pois.photos` | **全站不做 POI 照片**（DESIGN.md）；欄位已 DROP | v2.55.78 |
 | `trip_docs` / `trip_doc_entries` | 行程筆記走 `trip_pretrip_notes` / `trip_emergency_contacts` / `trip_flights` / `trip_lodgings` / `trip_reservations`（migration 0073）。兩張表已 DROP（0094），內容由 0093 搬進 pretrip notes | v2.57.78 |
 | request（請求 / AI 聊天）、`trip_requests` 寫入 | Bot 透過公開 MCP 直接讀寫；`trip_requests` 與子表不再寫入 | 2026-12-11（ADR-0015） |
+| `trip_requests`、`companion_request_actions`、`trip_note_ai_jobs`、`trip_note_ai_exclusions`；`trip_health_reports.request_id`、`audit_log.request_id`、稽核的「依請求篩選」 | 無（表與欄位 DROP，健檢報告標示由哪個 Bot 產生；稽核不再有請求維度） | 2026-12-21（ADR-0018，#1866） |
 | AI 操作授權、`tripline-tp-request` | 第三方工具的存取範圍（ADR-0014） | 2026-12-11（ADR-0015） |
 | AI 資料同意、同意版本、資料同意狀態、受管制入口、擁有者同意 | 不再由 Tripline 取得 AI 同意；資料交給哪個 AI 由使用者選的 Bot 決定 | 2026-12-11（ADR-0015） |
 | 旅伴請求範圍 | 成員角色 ∩ 存取範圍 | 2026-12-11（ADR-0015） |

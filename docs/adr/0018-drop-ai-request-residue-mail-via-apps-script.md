@@ -15,6 +15,13 @@ ADR-0015 讓 Tripline 不再自己跑 AI，但留下殘留：`trip_requests` 與
 
 - **AI 聊天殘留徹底移除**：`trip_requests` 與子表、api 裡的引用、`tripline-tp-request` scope 與相關文件都清掉。Bot 分頁、公開 MCP、登入授權、存取權杖**保留**，它們是現在唯一的 AI 入口。
 - **舊資料直接 DROP**：DROP 前先匯出一份 SQL 存在擁有者本機（不進 git）。順序照 DROP 慣例：先上線不再讀取這些表的程式碼，確認沒有讀取者後才套 DROP。這推翻 ADR-0015「保留空表、migration 只加不刪」的做法：留著的空表只會誤導之後讀 schema 的人與 agent。
+- **DROP 實際範圍（2026-12-21 `/grill-with-docs` 補充，#1866）**：開工前查正式 D1 發現前提不符——`trip_requests` 不是空表（288 筆，ADR-0015 說的清空 migration 沒有落實）、`requests` 正式與 staging 都不存在、`trip_note_ai_jobs` 以 ON DELETE CASCADE 掛在 `trip_requests` 下、`trip_health_reports` 仍在用卻有外鍵指向它。定案：
+  - DROP `trip_requests`、`companion_request_actions`、`trip_note_ai_jobs`、`trip_note_ai_exclusions`（後兩張屬已退場的 AI 筆記生成；筆記內容本身在行前須知等表，不受影響）；`requests` 用 `IF EXISTS`。
+  - `trip_health_reports` 重建拿掉 `request_id`（有外鍵，SQLite 不能直接 DROP COLUMN）；健檢回應不再有 `requestId`。
+  - `audit_log.request_id`（全空、無索引無外鍵）以 `DROP COLUMN` 拿掉；稽核查詢移除 `request_id` 參數，**帶這個參數回 400**（不默默忽略，免得呼叫端以為篩選生效）。`audit_log` 內表名為 `trip_requests` 的舊紀錄保留。
+  - App 的稽核與健檢 model 一併拿掉 `requestId`。
+  - 匯出排除已刪帳號與已刪行程的資料（匯出檔會是那些資料唯一的副本），存擁有者本機、權限 600、不進 git。
+  - migration gate 不改邏輯：以 `--write-baseline` 把這支 DROP migration 納入人工審查過的基準線，PR 明寫是人工放行。
 - **tp skill 只留 `tp-daily-check`**：其餘十一個（資料操作與開發用的 tp-code-verify、tp-claude-design、tp-ux-verify）全部移除。`tp-daily-check` 的自動修復範圍擴大到 app、web、api、agent 四個專案：問題在哪個專案就在那裡修、跑 `/code-review`、開 PR；不再呼叫 `/tp-code-verify`。
 - **每日健檢照舊**：仍由 Mac mini 的 agent 每天 06:10 跑，自動修復與全部檢查項目不變。
 - **agent 保留**：api-server 繼續跑排程（每日健檢、auth-cleanup、Google 地點資料重新整理、log 輪替），手動腳本與 D1 備份腳本也保留。差別只在它**不再接受外部連線**。
