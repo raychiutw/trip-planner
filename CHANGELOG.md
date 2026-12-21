@@ -5,6 +5,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [2.63.2] - 2026-12-21
+
+### Added
+- **staging 網頁版自動部署（#1873）**：master 合併後自動建置並部署 `staging.trip-planner-dby.pages.dev`（Beta App 的登入頁），部署後跑 Beta 登入鏈煙霧檢查（authorize 302、授權頁、CORS 預檢）；PR 只建置並檢查產物、不部署。
+- **staging 產物檢查**：殘留正式 api 網址、CSP 未換成 staging、帶到正式 Sentry（DSN 或 CSP 回報）都會擋下。
+
+### Changed
+- **`scripts/deploy-staging.sh` 收斂成單一來源**：共用常數、產物檢查、煙霧檢查拆成獨立腳本，CI 與手動退路共用。
+
 ## [2.63.1] - 2026-12-20
 
 ### Changed
