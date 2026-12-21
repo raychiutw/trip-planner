@@ -98,7 +98,18 @@ test.describe('手機', () => {
     await page.getByTestId('expense-edit').click();
     const edit = page.getByRole('dialog', { name: '編輯支出' });
     await edit.getByRole('textbox', { name: '金額' }).fill('360');
-    await edit.getByRole('button', { name: '完成' }).click();
+    // #1877：手機頂列「完成」是主色圓形打勾鈕
+    const done = edit.getByRole('button', { name: '完成' });
+    const m = await done.evaluate((el) => {
+      const cs = getComputedStyle(el); const r = el.getBoundingClientRect();
+      return { w: Math.round(r.width), h: Math.round(r.height), radius: parseFloat(cs.borderTopLeftRadius), bg: cs.backgroundColor, text: el.innerText.trim() };
+    });
+    expect(m.text).toBe('');
+    expect(m.w).toBe(m.h);
+    expect(m.w).toBeGreaterThanOrEqual(44);
+    expect(m.radius).toBeGreaterThanOrEqual(m.w / 2);
+    expect(m.bg, '主色實心底').not.toBe('rgba(0, 0, 0, 0)');
+    await done.click();
     await expect(page.getByTestId('expense-detail')).toContainText('NT$360');
 
     await page.getByTestId('expense-delete').click();
