@@ -99,6 +99,8 @@ export const EXPENSE_STYLES = `
 .tp-xp-pane { min-height: 100%; display: flex; flex-direction: column; }
 .tp-xp-pane-body { flex: 1; }
 .tp-xp-headbtn { min-height: var(--spacing-tap-min); padding: 0 12px; border-radius: var(--radius-md); border: 0; background: transparent; color: var(--color-accent-text); font: inherit; font-weight: 600; cursor: pointer; }
+.tp-xp-headbtn--icon { display: inline-grid; place-items: center; min-width: var(--spacing-tap-min); padding: 0; }
+.tp-xp-headbtn--icon .svg-icon { width: 22px; height: 22px; }
 .tp-xp-headbtn:hover { background: var(--color-hover); }
 .tp-xp-headbtn:disabled { color: var(--color-muted); cursor: default; background: transparent; }
 

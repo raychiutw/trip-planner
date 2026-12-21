@@ -183,7 +183,9 @@ export default function ExpenseSheet({ mode, initialDraft, ledger, currencies, d
               <div className="tp-xp-sheet-head">
                 <button type="button" className="tp-xp-headbtn" onClick={requestClose}>取消</button>
                 <h2 id="tp-xp-sheet-title">{title}</h2>
-                <button type="submit" className="tp-xp-headbtn" disabled={!canSubmit} data-testid="expense-submit">{submitLabel}</button>
+                <button type="submit" className={submitLabel === '完成' ? 'tp-xp-headbtn tp-xp-headbtn--icon' : 'tp-xp-headbtn'} disabled={!canSubmit} aria-label={submitLabel === '完成' ? '完成' : undefined} data-testid="expense-submit">
+                  {submitLabel === '完成' ? <Icon name="check" /> : submitLabel}
+                </button>
               </div>
             )}
             <div className="tp-xp-sheet-body">

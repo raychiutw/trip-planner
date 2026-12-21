@@ -203,8 +203,8 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
 
   const selected = op === 'detail' ? expenseById(sel) : null;
   const headBtn = (label: string, onClick: () => void, opts: { disabled?: boolean; testId?: string; ariaLabel?: string } = {}) => (
-    <button type="button" className={desktop ? 'tp-xp-headbtn' : 'tp-titlebar-action tp-titlebar-action--labeled'} onClick={onClick} disabled={opts.disabled}
-      aria-label={opts.ariaLabel} data-testid={opts.testId}>{label}</button>
+    <button type="button" className={desktop ? 'tp-xp-headbtn' : `tp-titlebar-action tp-titlebar-action--labeled${label === '完成' ? ' tp-titlebar-action--done' : ''}`} onClick={onClick} disabled={opts.disabled}
+      aria-label={opts.ariaLabel ?? (!desktop && label === '完成' ? '完成' : undefined)} data-testid={opts.testId}>{!desktop && label === '完成' && <Icon name="check" />}{!desktop && label === '完成' ? <span className="tp-titlebar-action-label">{label}</span> : label}</button>
   );
 
   let opTitle: string | null = null;

@@ -177,7 +177,7 @@ describe('entry 變更的可見資料協調', () => {
     fireEvent.click(screen.getByText('切換乙行程'));
     await screen.findByText('乙景點1');
     await act(async () => { release(); });
-    expect(screen.queryByText('已移到 Day 02')).not.toBeInTheDocument();
+    expect(screen.queryByText('已移到 Day 2')).not.toBeInTheDocument();
     expect(within(day(1)).getByText('乙景點1')).toBeInTheDocument();
   });
 

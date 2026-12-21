@@ -289,3 +289,44 @@ for (const [vpName, vp] of [['手機', MOBILE], ['桌機', DESKTOP]]) {
     expect(small, '低於 44 的鈕').toEqual([]);
   });
 }
+
+// #1877：日標籤一律顯示「Day N」（首字大寫、其餘小寫、不補零）。innerText 會套用 text-transform，
+// 所以全大寫（DAY 1）或補零（Day 01）都會被這裡抓到。
+async function collectDayLabels(page) {
+  return page.evaluate(() => {
+    const out = [];
+    for (const el of document.querySelectorAll('body *')) {
+      if (el.children.length > 0 || el.closest('style,script')) continue;
+      if (/^\s*day\s*\d+/i.test(el.textContent || '') && el.getClientRects().length > 0) out.push(el.innerText.trim());
+    }
+    return out;
+  });
+}
+for (const [name, vp, vpName] of [['trip-detail', MOBILE, '手機'], ['trip-map', MOBILE, '手機'], ['trip-detail', DESKTOP, '桌機']]) {
+  test(`日標籤顯示 Day N（不全大寫、不補零）：${name} · ${vpName}`, async ({ page }) => {
+    await open(page, name, vp);
+    const labels = await collectDayLabels(page);
+    expect(labels.length, '找不到任何日標籤').toBeGreaterThan(0);
+    expect(labels.filter((t) => !/^Day [1-9]\d*(?: · .+)?$/.test(t)), '格式不是 Day N 的日標籤').toEqual([]);
+  });
+}
+
+// #1877：手機操作面板頂列的「完成」是打勾圖示鈕（可存取名稱「完成」、無可見文字、≥44x44）；桌機維持文字。
+async function doneButton(page) {
+  return page.getByTestId('stack-panel-header').getByRole('button', { name: '完成' });
+}
+test('手機操作面板頂列「完成」是打勾圖示：trip-edit · 手機', async ({ page }) => {
+  await open(page, 'trip-edit', MOBILE);
+  const btn = await doneButton(page);
+  await expect(btn).toBeVisible();
+  const m = await btn.evaluate((el) => ({ text: el.innerText.trim(), box: el.getBoundingClientRect().toJSON(), hasSvg: !!el.querySelector('svg') }));
+  expect(m.text, '按鈕內不該有可見文字').toBe('');
+  expect(m.hasSvg, '要有圖示').toBe(true);
+  expect(Math.min(m.box.width, m.box.height), '點擊範圍').toBeGreaterThanOrEqual(44);
+});
+test('桌機操作面板頂列「完成」維持文字：trip-edit · 桌機', async ({ page }) => {
+  await open(page, 'trip-edit', DESKTOP);
+  const btn = await doneButton(page);
+  await expect(btn).toBeVisible();
+  expect((await btn.innerText()).trim()).toBe('完成');
+});

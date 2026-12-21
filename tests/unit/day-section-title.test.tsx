@@ -47,7 +47,7 @@ describe('DaySection day header（v2.55.49 — 日期為主標）', () => {
     expect(document.querySelector('.tp-hero-title')?.textContent).toBe('Day 3');
   });
 
-  it('eyebrow chip 顯示「Day 03」（補零、不再含日期）', () => {
+  it('eyebrow chip 顯示「Day 03」（不補零、不再含日期）', () => {
     dnd(
       <DaySection
         dayNum={3}
@@ -55,7 +55,7 @@ describe('DaySection day header（v2.55.49 — 日期為主標）', () => {
         daySummary={makeSummary({ date: '2026-07-30', dayOfWeek: '四' })}
       />,
     );
-    expect(document.querySelector('.tp-hero-chip')?.textContent).toBe('Day 03');
+    expect(document.querySelector('.tp-hero-chip')?.textContent).toBe('Day 3');
   });
 
   it('eyebrow chip 不被 uppercase 轉成「DAY」（CSS 守門）', () => {

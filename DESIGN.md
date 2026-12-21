@@ -99,7 +99,7 @@
 | `label` | 12px / 16px | 12px / 16px | 600 | 表單 label、metadata、chip label |
 | `sidebar-item` | 14px / 20px | n/a | 600 | Desktop sidebar nav |
 | `bottom-nav-label` | n/a | 11px / 14px | 700 | Compact bottom nav label |
-| `eyebrow` | 10px / 14px | 10px / 14px | 600 | uppercase label；`Day 01` 依 App 不轉大寫（#1692） |
+| `eyebrow` | 10px / 14px | 10px / 14px | 600 | uppercase label；**日標籤一律 `Day N`**（首字大寫、不補零、不轉大寫、不加寬字距；#1692、#1877），其他 eyebrow（`STOPS`、分類）不受影響 |
 
 > **手機全域字級放大（owner 2026-07-24，v2.57.42）**：字級 token 全為 `rem`。`@media (max-width:760px)` 下 root `html { font-size: 106.25% }`（16→17px，iOS HIG body 標準）→ 上表 Compact 欄所有 rem 字級**等比放大 6.25%**（body 實得 17px、footnote 14.9px…）。`spacing`/`radius` 為 px 不受影響（版面不變、只有字變大）；輸入框仍 ≥16px（`max(16px,1em)` 以 1em=17px 計）不觸發 iOS 聚焦縮放。
 
@@ -116,7 +116,7 @@
 - **Font family:** 桌機與 compact 不換 font family，避免品牌語氣分裂與載入成本增加。
 - **Titlebar is chrome:** titlebar 不使用 page-title 字級。桌機 20px、compact 18px 是上限。
 - **Chinese body:** 內文不低於 16px；中文行高保持 26px，手機也不壓縮。
-- **Letter spacing:** 中文一律 `letter-spacing: 0`。Uppercase `eyebrow` 用 `0.12em`。**Latin uppercase 在 chip / pill / segmented label** 可用 `0.04–0.08em`（純拉丁字 / 數字 / 縮寫如 `DAY 01`、`HOTEL`、`SIGHT`），但中英混排或主要中文字段仍須 `0`。
+- **Letter spacing:** 中文一律 `letter-spacing: 0`。Uppercase `eyebrow` 用 `0.12em`。**Latin uppercase 在 chip / pill / segmented label** 可用 `0.04–0.08em`（純拉丁字 / 數字 / 縮寫如 `HOTEL`、`SIGHT`；**日標籤 `Day N` 不適用，一律不轉大寫、不加寬字距**，#1877），但中英混排或主要中文字段仍須 `0`。
 - **Eyebrow / uppercase labels**：`font-size: 10px; line-height: 14px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase;`
 - **Tabular numbers**：時間（16:30）、日期（7/2）一律 `font-variant-numeric: tabular-nums`
 
@@ -616,7 +616,7 @@ owner 2026-07-18「6 條全接」+ 2026-07-21「桌機三欄 shell panel 化」�
 
 - 左側：44×44 返回鈕。返回即取消；有未儲存內容時走既有「捨棄未儲存？」守門，不另放「取消」鈕。
 - 中間：單行標題，過長以 ellipsis 截斷（`min-width:0` + `text-overflow:ellipsis`），完整文字放 `title` attribute。
-- 右側：恰好一顆主要動作（`.tp-titlebar-action.is-primary`），高度 44，寬度至少 44。**表單頁手機也顯示文字 label**（建立／完成／儲存），靠 `.tp-titlebar-action--labeled` 蓋過 ≤760px icon-only 規則；只有非表單頁的 chrome action（探索、選單）維持 icon-only。操作頁的 `✕`（整個關閉）留在主要動作右邊。
+- 右側：恰好一顆主要動作（`.tp-titlebar-action.is-primary`），高度 44，寬度至少 44。**表單頁手機也顯示文字 label**（建立／儲存），靠 `.tp-titlebar-action--labeled` 蓋過 ≤760px icon-only 規則；**「完成」例外（#1877，owner 2026-12-21 推翻 #1559 當時「完成顯示文字」的決定）：手機（≤760px）改主色打勾圖示鈕（`.tp-titlebar-action--done`，`aria-label="完成"`、44×44、停用語意不變），桌機維持文字；有通用符號的動作用符號，「建立／儲存／加入」這類無通用符號者維持文字，鍵盤上方工具列的「完成」（收鍵盤）也維持文字**；只有非表單頁的 chrome action（探索、選單）維持 icon-only。操作頁的 `✕`（整個關閉）留在主要動作右邊。
 - 狀態：
   - 停用（必填未齊）：`disabled` + opacity 0.5（沿用 `.tp-titlebar-action.is-primary:disabled`），不隱藏；停用原因由內容區欄位／摘要列說明。
   - 送出中：label 換成 busy label（「建立中⋯」），前置 spinner，`disabled`、`aria-busy="true"`；返回鈕（操作頁連 `✕`）同時停用避免中途離開（`TitleBar` 的 `backDisabled`、`StackPanelHeader` / `OperationShell` 的 `busy`）。
@@ -1343,4 +1343,4 @@ email → user_id 完整切換。
 9. **Tabular numbers everywhere** — 時間、日期、stats 數字強制 `tabular-nums`。
 10. **無裝飾元素** — 不用 gradient、emoji、decorative SVG、rainbow 類型色；資訊本身是主角。
 
-> **#1692（2026-11-14）**：時間軸 DaySection、新增景點頁（`AddStopPage` 標題／counter／day chip）與地圖 `MapDayTab` 眉標寫 `Day 01`／`Day N`（依 App，不轉大寫）；手機 header 帳號圓圈為線條 person.crop.circle（透明底＋描邊圓＋人像線稿），不再是柔褐實心圓。
+> **#1692（2026-11-14）**：時間軸 DaySection、新增景點頁（`AddStopPage` 標題／counter／day chip）與地圖 `MapDayTab` 眉標寫 `Day 01`／`Day N`（依 App，不轉大寫；#1877 起統一為 `Day N`，不補零）；手機 header 帳號圓圈為線條 person.crop.circle（透明底＋描邊圓＋人像線稿），不再是柔褐實心圓。

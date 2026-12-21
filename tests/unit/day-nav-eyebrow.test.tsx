@@ -46,7 +46,7 @@ describe('DayNav — MapDayTab 共用視覺對齊', () => {
     expect(todayEyebrow).toBe('Day 2 · 今天');
   });
 
-  it('non-today day eyebrow 純「Day 0X」 不含「今天」', () => {
+  it('non-today day eyebrow 純「Day N」 不含「今天」', () => {
     render(
       <DayNav
         days={makeDays()}
