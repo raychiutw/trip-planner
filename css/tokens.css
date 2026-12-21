@@ -2063,9 +2063,13 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
 /* #1877：手機（≤760px）「完成」改主色打勾圖示鈕（推翻 #1559 的顯示文字）；桌機維持文字。
  * 放在 --labeled 之後，同 specificity 以順序覆蓋。aria-label／title 仍是「完成」。 */
 @media (max-width: 760px) {
+  /* #1877：iOS 主要動作是圓形（擁有者 2026-12-21） */
   .tp-titlebar-action--done {
     width: var(--spacing-tap-min);
+    height: var(--spacing-tap-min);
+    min-height: var(--spacing-tap-min);
     padding: 0;
+    border-radius: var(--radius-full);
   }
   .tp-titlebar-action--done .tp-titlebar-action-label { display: none; }
 }

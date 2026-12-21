@@ -319,8 +319,11 @@ test('手機操作面板頂列「完成」是打勾圖示：trip-edit · 手機'
   await open(page, 'trip-edit', MOBILE);
   const btn = await doneButton(page);
   await expect(btn).toBeVisible();
-  const m = await btn.evaluate((el) => ({ text: el.innerText.trim(), box: el.getBoundingClientRect().toJSON(), hasSvg: !!el.querySelector('svg') }));
+  const m = await btn.evaluate((el) => ({ text: el.innerText.trim(), box: el.getBoundingClientRect().toJSON(), hasSvg: !!el.querySelector('svg'), radius: parseFloat(getComputedStyle(el).borderTopLeftRadius) }));
   expect(m.text, '按鈕內不該有可見文字').toBe('');
+  // iOS 主要動作是圓形（擁有者 2026-12-21）：寬高相等、圓角至少半徑
+  expect(Math.round(m.box.width), '圓形：寬＝高').toBe(Math.round(m.box.height));
+  expect(m.radius, '圓形：圓角 ≥ 半徑').toBeGreaterThanOrEqual(m.box.width / 2);
   expect(m.hasSvg, '要有圖示').toBe(true);
   expect(Math.min(m.box.width, m.box.height), '點擊範圍').toBeGreaterThanOrEqual(44);
 });
