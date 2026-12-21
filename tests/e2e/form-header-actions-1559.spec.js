@@ -24,10 +24,17 @@ const header = (page) => (page.url().includes('/trips/new') ? page.getByTestId('
 async function expectHeaderAction(page, testId, labelText) {
   const btn = header(page).getByTestId(testId);
   await expect(btn).toBeVisible();
-  // 手機也要看得到文字（不是 icon-only）
   const label = btn.locator('.tp-titlebar-action-label');
-  await expect(label).toBeVisible();
-  await expect(label).toHaveText(labelText);
+  const compact = (page.viewportSize()?.width ?? 1280) <= 760;
+  if (labelText === '完成' && compact) {
+    // #1877（推翻 #1559 的這一項）：手機「完成」是主色圓形打勾，可存取名稱仍是「完成」
+    await expect(btn).toHaveAccessibleName('完成');
+    await expect(label).toBeHidden();
+  } else {
+    // 其他動作（建立／儲存…）手機也要看得到文字（不是 icon-only）
+    await expect(label).toBeVisible();
+    await expect(label).toHaveText(labelText);
+  }
   const box = await btn.boundingBox();
   expect(box && box.height).toBeGreaterThanOrEqual(44);
   expect(box && box.width).toBeGreaterThanOrEqual(44);
