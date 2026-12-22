@@ -31,7 +31,9 @@ import { useNewTrip } from '../contexts/NewTripContext';
 import ImportTripButton from '../components/trips/ImportTripButton';
 import NextTripHero from '../components/trips/NextTripHero';
 import { BrandHeroArt } from '../components/shared/BrandHero';
-import { pickNextTrip, tripStatus } from '../lib/nextTrip';
+import { pickNextTrip } from '../lib/nextTrip';
+import { tripCountdown } from '../lib/tripCountdown';
+import { resolveTripTimeZone } from '../lib/tripTimeZone';
 import { useTripLifecycleConfirm } from '../hooks/useTripLifecycleConfirm';
 import AppShell from '../components/shell/AppShell';
 import TripTitleSwitcher from '../components/shell/TripTitleSwitcher';
@@ -1100,7 +1102,10 @@ export default function TripsListPage() {
                 const ownerLabel = ownerEmail
                   ? (isOwnTrip ? '由你建立' : (t.ownerDisplayName ?? ownerEmail.split('@')[0]))
                   : '';
-                const ended = tripStatus(t, now)?.kind === 'ended';
+                const ended = tripCountdown(
+                  { startDate: t.startDate, endDate: t.endDate, timeZone: resolveTripTimeZone(t.tripId, t.countries) },
+                  now,
+                )?.kind === 'ended';
                 return (
                   <li key={t.tripId} className="tp-trips-grid-item" data-testid={`trips-list-band-${t.tripId}`}>
                   <TripCardWrap renderMenu={renderTripMenu(t)}>

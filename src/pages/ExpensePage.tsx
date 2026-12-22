@@ -116,14 +116,10 @@ export default function ExpensePage() {
       tripId={tripId}
       canWrite={undefined}
       authed={user !== null}
-      titleBar={<TitleBar title={titleSwitcher} largeTitle={expenseLargeTitle(tripId ? titleSwitcher : undefined)} account={<AccountCircle />} />}
+      titleBar={<TitleBar title={titleSwitcher} largeTitle={{ title: '分帳', subtitle: tripId ? titleSwitcher : undefined }} account={<AccountCircle />} />}
       main={<main className="tp-expense-body">{tripId && <ConflictsEntry inbox={getConflictInbox()} tripId={tripId} />}{body}</main>}
     />
   );
-}
-
-function expenseLargeTitle(subtitle: ReactNode | undefined) {
-  return { title: '分帳', subtitle };
 }
 
 function ExpenseShell({ tripId, canWrite, authed, titleBar, main, pane, overlays }: {
@@ -197,7 +193,7 @@ function ReadyExpensePage({ tripId, state, handle, ledger, title, authed, countr
       authed={authed}
       titleBar={home.opTitle !== null
         ? <TitleBar title={home.opTitle} back={home.back ?? undefined} backLabel="分帳" backLabelVisible actions={home.actions} account={<AccountCircle />} />
-        : <TitleBar title={title} largeTitle={expenseLargeTitle(title)} actions={home.actions} account={<AccountCircle />} />}
+        : <TitleBar title={title} largeTitle={{ title: '分帳', subtitle: title }} actions={home.actions} account={<AccountCircle />} />}
       main={home.main}
       pane={home.pane}
       overlays={home.overlays}
