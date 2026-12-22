@@ -598,9 +598,9 @@ Trip detail 與 Map page 共用同一個 underline tab primitive — `<MapDayTab
 **Strip container（外層 `.tp-map-day-tabs` + 內層 `.tp-map-day-tabs-scroll`）**
 - 外層 `.tp-map-day-tabs`：玻璃膠囊（glass blur 14px、玻璃底、邊框、落影），不加 mask
 - 內層 `.tp-map-day-tabs-scroll`：horizontal scroll + scrollbar hidden；溢出時還能捲的一側做 28px 邊緣淡出（mask 只淡 tab 內容，外層玻璃保持完整），鍵盤聚焦 tab 時取消遮罩
-- Day 條高度 `--day-strip-h: 45px`（tab 34 + 上下 padding 5+5 + 底邊框 1）
-- Trip detail 加 modifier `.tp-map-day-tabs--sticky`：position: sticky, top: `calc(var(--titlebar-h) + var(--day-strip-gap))` = 72px (desktop) / 64px (compact)，與 TitleBar 間距 8px，僅加底邊 hairline
-- 錨點 #dayN 跳轉：`.tp-hero { scroll-margin-top: var(--anchor-scroll-margin) }` = 126px (desktop) / 118px (compact)（TitleBar 64/56 + gap 8 + Day 條 45 + 9px），唯一來源是 CSS token，JS 不覆寫；跳轉後標題落在 Day 條下方約 9px
+- Day 條高度 `--day-strip-h: 46px`（tab 34 + 上下 padding 5+5 + 上下邊框 1+1）
+- Trip detail 加 modifier `.tp-map-day-tabs--sticky`（#1882）：position: sticky, top: `calc(var(--titlebar-h) + env(safe-area-inset-top) + var(--day-strip-gap))` = 72px (desktop) / 64px (compact)，與 TitleBar 間距 8px；滿欄寬的獨立玻璃（`--tabbar-rim`／`--tabbar-shadow`），各天膠囊等寬，選中 `accent-bg`＋`selected-fg`
+- 錨點 #dayN 跳轉：每日色卡 `.tp-day-card { scroll-margin-top: var(--anchor-scroll-margin) }` = 127px (desktop) / 119px (compact)（TitleBar 64/56 + safe-area + gap 8 + Day 條 46 + 9px），唯一來源是 CSS token，JS 不覆寫；跳轉後色卡頂端落在 Day 條下方約 9px
 - TripPage 的 `.ocean-page` 桌機 top padding = 0（讓 sticky day strip 緊貼 TitleBar 無空隙）；mobile 已是 0
 - MapPage 不用 modifier：top border 當作底部 card-rail 上邊界，自然 stack 在頁面 flex column
 - TripPage 內 `<TitleBar>` 已 sticky top:0，`<DayNav>` 設 top:72/64px → 兩者凍結頂部成 sticky chrome group
