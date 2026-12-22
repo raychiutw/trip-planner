@@ -208,7 +208,7 @@ const SCOPED_STYLES = `
   }
   .map-page-cards > * { pointer-events: auto; }
   .map-page-cards .tp-map-entry-card { flex: 0 0 200px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2); }
-  .map-page-cards .tp-map-entry-card-day { color: color-mix(in srgb, var(--entry-day-color) 72%, var(--color-foreground)); }
+  .map-page-cards .tp-map-entry-card-day { color: color-mix(in srgb, var(--entry-day-color, var(--color-foreground)) 72%, var(--color-foreground)); }
   .map-page-card-empty { border-radius: var(--radius-lg); background: var(--tabbar-tint); }
   .map-page-body > .tp-map-fabs { bottom: calc(var(--map-attribution-h) + var(--map-cards-h, 76px) + 12px); }
   .map-page-body .tp-page-error {
