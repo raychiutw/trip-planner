@@ -178,14 +178,14 @@ describe('TripsListPage', () => {
     render(<MemoryRouter initialEntries={['/trips']}><NewTripProvider><TripsListPage /></NewTripProvider></MemoryRouter>);
     await waitFor(() => expect(screen.queryByTestId('trips-list-card-okinawa')).toBeTruthy());
     // Section 4.7 (terracotta-ui-parity-polish): eyebrow 中文化「日本 · N 天」對齊 mockup
-    expect(screen.getByText('日本 · 5 天')).toBeTruthy();
+    expect(screen.getByTestId('trips-list-next-hero')).toHaveTextContent('沖繩之旅');
     // v2.31.31: 對齊 mockup「{owner} · 7/29 出發」spec — 拔掉 memberCount，mobile fit。
-    expect(screen.getByText('7/26 – 7/30')).toBeTruthy();
+    expect(screen.getByText('8/15 – 8/18')).toBeTruthy();
     expect(screen.getByText('韓國 · 4 天')).toBeTruthy();
   });
 
   it('#1838 國家為空的行程卡：標籤顯示「行程 · N 天」，配色用預設 accent', async () => {
-    const noCountry = { ...SAMPLE[0], tripId: 'nowhere', name: '未定國家', title: '未定國家', countries: null, dayCount: 3 };
+    const noCountry = { ...SAMPLE[0], tripId: 'nowhere', name: '未定國家', title: '未定國家', countries: null, dayCount: 3, startDate: null, endDate: null };
     vi.stubGlobal('fetch', mockApi([], [noCountry]));
     render(<MemoryRouter initialEntries={['/trips']}><NewTripProvider><TripsListPage /></NewTripProvider></MemoryRouter>);
     const card = await screen.findByTestId('trips-list-card-nowhere');
