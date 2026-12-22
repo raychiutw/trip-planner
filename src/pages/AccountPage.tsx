@@ -22,6 +22,7 @@ import GlobalBottomNav from '../components/shell/GlobalBottomNav';
 import TitleBar from '../components/shell/TitleBar';
 import { useSheetMode } from '../contexts/SheetModeContext';
 import Icon from '../components/shared/Icon';
+import { BrandHeroArt } from '../components/shared/BrandHero';
 import ConfirmModal from '../components/shared/ConfirmModal';
 import { writeAuthHint } from '../lib/authHint';
 
@@ -78,13 +79,11 @@ const SCOPED_STYLES = `
 
 /* Profile hero (mockup line 7437-7448) */
 .tp-account-hero {
-  background: var(--color-background);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
-  padding: 24px;
-  display: flex; flex-direction: column; align-items: center; gap: 16px;
-  text-align: center;
+  margin: 0;
+  display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 16px;
+  text-align: left;
 }
+.tp-account-hero-text { flex: 1; min-width: 0; }
 .tp-account-hero-avatar {
   width: 64px; height: 64px; border-radius: 50%;
   background: var(--color-accent-fill);
@@ -104,7 +103,7 @@ const SCOPED_STYLES = `
 /* v2.33.122: name + edit pencil icon flex row (置中對齊 avatar 軸) */
 .tp-account-hero-name-row {
   display: flex; align-items: center; gap: 8px;
-  justify-content: center;
+  justify-content: flex-start;
 }
 .tp-account-hero-name-edit {
   position: relative;
@@ -154,11 +153,10 @@ const SCOPED_STYLES = `
 }
 .tp-account-hero-stats {
   display: grid; grid-template-columns: repeat(3, 1fr);
-  gap: 12px; width: 100%;
-  padding-top: 16px;
-  border-top: 1px solid var(--color-border);
+  gap: 8px; width: 100%;
 }
-.tp-account-hero-stat { text-align: center; }
+.tp-account-hero-stat { padding: 10px 12px; border-radius: 14px; background: var(--color-background); }
+body.dark .tp-account-hero-stat { background: var(--color-secondary); }
 .tp-account-hero-stat-value {
   font-size: var(--font-size-title3); font-weight: 800;
   color: var(--color-foreground);
@@ -287,10 +285,9 @@ const SCOPED_STYLES = `
  * 套了個人卡會被擠壞；所以以「是否在 sheet 內」為條件，而非只看視窗寬。 */
 @media (min-width: 1024px) {
   .tp-account-shell:not(.is-sheet) .tp-account-inner { max-width: 1040px; padding-bottom: 80px; }
-  .tp-account-shell:not(.is-sheet) .tp-account-hero { flex-direction: row; text-align: left; flex-wrap: wrap; padding: 20px 24px; }
-  .tp-account-shell:not(.is-sheet) .tp-account-hero-text { flex: 1; min-width: 180px; }
-  .tp-account-shell:not(.is-sheet) .tp-account-hero-name-row { justify-content: flex-start; }
-  .tp-account-shell:not(.is-sheet) .tp-account-hero-stats { width: 300px; padding-top: 0; border-top: none; }
+  .tp-account-shell:not(.is-sheet) .tp-account-hero { flex-direction: row; flex-wrap: nowrap; padding: 20px 24px; }
+  .tp-account-shell:not(.is-sheet) .tp-account-hero-text { min-width: 180px; }
+  .tp-account-shell:not(.is-sheet) .tp-account-hero-stats { width: 340px; flex: none; }
 }
 `;
 
@@ -525,7 +522,8 @@ export default function AccountPage() {
     <div className={`tp-account-shell${inSheet ? ' is-sheet' : ''}`} data-testid="account-page">
       <TitleBar title="帳號" />
       <div className="tp-account-inner">
-        <section className="tp-account-hero" data-testid="account-hero" aria-busy={!loaded || undefined}>
+        <section className="tp-brand-hero tp-account-hero" data-testid="account-hero" aria-busy={!loaded || undefined}>
+          <BrandHeroArt />
           <div className="tp-account-hero-avatar" aria-hidden="true">{loaded ? initial : ''}</div>
           <div className="tp-account-hero-text">
             {!loaded && <span className="sr-only" role="status">載入帳號資料</span>}

@@ -246,24 +246,69 @@ describe('衝突待處理的「修正…」', () => {
   });
 });
 
-describe('我的收支', () => {
-  it('成員看到自己各幣別的應收應付，與跟自己有關的轉帳', () => {
+const E2 = '33333333-3333-4333-8333-333333333333';
+const twdDinner = {
+  ...ledger().expenses[0]!, id: E2, currency: 'TWD', amount: 900, payerId: B, title: '晚餐',
+};
+
+function hero() {
+  return screen.getByTestId('expense-hero');
+}
+
+function statText(name: string) {
+  const item = within(within(hero()).getByRole('list', { name: '我的收支' })).getAllByRole('listitem').find((li) => li.textContent?.startsWith(name));
+  return item?.textContent?.slice(name.length);
+}
+
+describe('結算 hero', () => {
+  it('成員：標題寫應付多少，統計格是我付了、我的份，副標是人數、筆數與總支出', () => {
     setup();
-    const summary = screen.getByRole('region', { name: '我的收支' });
-    expect(summary).toHaveTextContent('應付');
-    expect(summary).toHaveTextContent('¥1,600');
+    expect(within(hero()).getByRole('heading', { level: 2 })).toHaveTextContent('你應付 ¥1,600');
+    expect(statText('我付了')).toBe('¥0');
+    expect(statText('我的份')).toBe('¥1,600');
+    expect(hero()).toHaveTextContent('3 人 · 1 筆 · 總支出 ¥4,800');
     const transfers = screen.getByRole('region', { name: '跟你有關的轉帳' });
     expect(within(transfers).getAllByRole('listitem')).toHaveLength(1);
     expect(transfers).toHaveTextContent('小美（你） → 阿明');
     expect(within(transfers).getByRole('button', { name: '記還款：小美（你）付給阿明 ¥1,600' })).toBeTruthy();
   });
 
-  it('不是成員的 viewer 看這趟總花費與全部建議轉帳，沒有記還款', () => {
+  it('先墊錢的人看到應收', () => {
+    setup({ ledger: ledger({ myMemberId: A }) });
+    expect(within(hero()).getByRole('heading', { level: 2 })).toHaveTextContent('你應收 ¥3,200');
+    expect(statText('我付了')).toBe('¥4,800');
+    expect(statText('我的份')).toBe('¥1,600');
+  });
+
+  it('還清之後標題是已結清', () => {
+    const repaid = (id: string, fromId: string) => ({ id, currency: 'JPY', amount: 1600, fromId, toId: A, date: '2027-03-13', note: null, createdBy: 'u1', updatedBy: 'u1', createdByBot: null, updatedByBot: null, version: 1, createdAt: '2027-03-13T00:00:00Z', updatedAt: '2027-03-13T00:00:00Z' });
+    setup({ ledger: ledger({ repayments: [repaid('r1', B), repaid('r2', C)] }) });
+    expect(within(hero()).getByRole('heading', { level: 2 })).toHaveTextContent('已結清');
+  });
+
+  it('多幣別：應收應付各幣別都列，統計格只列有金額的幣別', () => {
+    const l = ledger();
+    setup({ ledger: { ...l, expenses: [...l.expenses, twdDinner] } });
+    expect(within(hero()).getByRole('heading', { level: 2 })).toHaveTextContent('你應付 ¥1,600、應收 NT$600');
+    expect(statText('我付了')).toBe('NT$900');
+    expect(statText('我的份')).toBe('¥1,600 + NT$300');
+    expect(hero()).toHaveTextContent('3 人 · 2 筆 · 總支出 ¥4,800 + NT$900');
+    expect(hero()).toHaveTextContent('各幣別分開計算');
+  });
+
+  it('不是成員的 viewer：hero 是這趟總花費，沒有我的統計格；仍看全部建議轉帳，沒有記還款', () => {
     setup({ ledger: ledger({ myMemberId: null, canWrite: false }) });
-    expect(screen.getByRole('region', { name: '這趟總花費' })).toHaveTextContent('¥4,800');
+    expect(within(hero()).getByRole('heading', { level: 2 })).toHaveTextContent('總支出 ¥4,800');
+    expect(within(hero()).queryByRole('list')).toBeNull();
     const transfers = screen.getByRole('region', { name: '建議轉帳' });
     expect(within(transfers).getAllByRole('listitem')).toHaveLength(2);
     expect(within(transfers).queryByRole('button', { name: /記還款/ })).toBeNull();
+  });
+
+  it('還沒有支出也有 hero', () => {
+    setup({ ledger: ledger({ expenses: [] }) });
+    expect(within(hero()).getByRole('heading', { level: 2 })).toHaveTextContent('還沒有要結算的帳');
+    expect(screen.getByTestId('expense-empty')).toBeTruthy();
   });
 });
 

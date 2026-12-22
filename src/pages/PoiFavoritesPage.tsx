@@ -29,6 +29,7 @@ import { RailRowMenu, type RailMenuItem } from '../components/trip/RailRowMenu';
 import { RAIL_MENU_STYLES } from '../components/trip/TimelineRail.styles';
 import PageErrorState from '../components/shared/PageErrorState';
 import EmptyState from '../components/shared/EmptyState';
+import BrandHero from '../components/shared/BrandHero';
 import { shortcutAttrs } from '../lib/globalShortcuts';
 import AppShell from '../components/shell/AppShell';
 import { useRegisterRefresh } from '../contexts/RefreshContext';
@@ -100,18 +101,7 @@ const SCOPED_STYLES = `
 /* #1445：手機底部讓出浮動 tab bar 的高度；原固定 32px 比 tab bar 佔位少，捲到底最後一張卡的「加入行程」被蓋住。 */
 @media (max-width: 1023px) { .favorites-wrap { padding: 16px 16px max(32px, calc(var(--nav-overlay-h, 0px) + 16px)); gap: 12px; } }
 
-.favorites-eyebrow {
-  font-size: var(--font-size-eyebrow);
-  font-weight: 700;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: var(--color-muted);
-}
-.favorites-count-meta {
-  color: var(--color-muted); margin: 0;
-  font-size: var(--font-size-footnote);
-  font-variant-numeric: tabular-nums;
-}
+.favorites-wrap > .tp-brand-hero { margin: 0; }
 
 .favorites-search {
   display: flex; align-items: center; gap: 8px;
@@ -152,7 +142,7 @@ const SCOPED_STYLES = `
   position: relative;
   font: inherit; font-size: var(--font-size-footnote); font-weight: 600;
   padding: 6px 14px; border-radius: var(--radius-full);
-  background: var(--color-secondary); color: var(--color-muted);
+  background: var(--color-background); color: var(--color-foreground);
   border: 1px solid var(--color-border);
   cursor: pointer;
   min-height: 36px;
@@ -162,10 +152,11 @@ const SCOPED_STYLES = `
 .favorites-chip::before { content: ''; position: absolute; inset: -4px 0; } /* #1445 F4：視覺 36px，點擊區 44px */
 .favorites-chip:hover { background: var(--color-tertiary); color: var(--color-foreground); }
 .favorites-chip[aria-pressed="true"] {
-  background: var(--color-accent-subtle);
-  color: var(--color-accent-deep);
+  background: var(--color-accent-bg);
+  color: var(--color-selected-fg);
   border-color: var(--color-accent-bg);
 }
+.favorites-chip[aria-pressed="true"] .favorites-chip-count { color: inherit; }
 .favorites-chip-count {
   font-variant-numeric: tabular-nums;
   font-weight: 600; color: var(--color-muted); /* #1423：不用 opacity 稀釋 */
@@ -668,11 +659,6 @@ export default function PoiFavoritesPage() {
 
         {status === 'data' && favorites.length > 0 && (
           <>
-            <div>
-              <div className="favorites-eyebrow" data-testid="favorites-eyebrow">我的收藏</div>
-              <p className="favorites-count-meta" data-testid="favorites-count">{favorites.length} 個收藏景點</p>
-            </div>
-
             <div className="favorites-search">
               <span className="search-icon"><Icon name="search" /></span>
               <input
@@ -685,6 +671,15 @@ export default function PoiFavoritesPage() {
                 aria-label="搜尋收藏"
               />
             </div>
+
+            <BrandHero
+              testId="favorites-hero"
+              titleLevel={2}
+              eyebrow={<span data-testid="favorites-eyebrow">我的收藏</span>}
+              eyebrowIcon="heart"
+              title={<span data-testid="favorites-count">{favorites.length} 個地點</span>}
+              subtitle={regionOptions.slice(0, 3).map((r) => `${r} ${regionCounts.get(r) ?? 0}`).join(' · ') || undefined}
+            />
 
             {/* v2.31.32: 只有 1 region group 時「全部 N / {region} N」count 完全等價，
                 UI 多餘。≥2 group 才顯 row（有實際 filter 意義）。 */}
