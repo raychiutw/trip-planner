@@ -18,6 +18,7 @@ import Icon from '../shared/Icon';
 import TitleBarPrimaryAction from './TitleBarPrimaryAction';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { MQ_COMPACT } from '../../lib/breakpoints';
+import { useRegisteredLargeTitle } from '../../contexts/LargeTitleContext';
 
 export type TitleBarLargeTitle = true | 'external' | { title: ReactNode; subtitle?: ReactNode };
 
@@ -59,7 +60,7 @@ function flatten(node: ReactNode): ReactNode[] {
   );
 }
 
-function useScrollChrome(headerRef: React.RefObject<HTMLElement | null>, largeRef: React.RefObject<HTMLElement | null>, mode: 'own' | 'external' | null, enabled: boolean) {
+function useScrollChrome(headerRef: React.RefObject<HTMLElement | null>, largeRef: React.RefObject<HTMLElement | null>, externalTitle: HTMLElement | null, mode: 'own' | 'external' | null, enabled: boolean) {
   const [state, setState] = useState({ scrolled: false, collapsed: false });
   useEffect(() => {
     const header = headerRef.current;
@@ -71,7 +72,7 @@ function useScrollChrome(headerRef: React.RefObject<HTMLElement | null>, largeRe
       }
       let collapsed = false;
       if (mode) {
-        const large = mode === 'own' ? largeRef.current : document.querySelector('[data-large-title]');
+        const large = mode === 'own' ? largeRef.current : externalTitle;
         collapsed = !large || large.getBoundingClientRect().bottom <= header.getBoundingClientRect().bottom;
       }
       setState((prev) => (prev.scrolled === scrolled && prev.collapsed === collapsed ? prev : { scrolled, collapsed }));
@@ -79,14 +80,11 @@ function useScrollChrome(headerRef: React.RefObject<HTMLElement | null>, largeRe
     compute();
     document.addEventListener('scroll', compute, { capture: true, passive: true });
     window.addEventListener('resize', compute);
-    const mo = mode === 'external' ? new MutationObserver(compute) : null;
-    mo?.observe(document.body, { childList: true, subtree: true });
     return () => {
       document.removeEventListener('scroll', compute, { capture: true });
       window.removeEventListener('resize', compute);
-      mo?.disconnect();
     };
-  }, [headerRef, largeRef, mode, enabled]);
+  }, [headerRef, largeRef, externalTitle, mode, enabled]);
   return state;
 }
 
@@ -97,7 +95,8 @@ export default function TitleBar({ id, className, title, back, actions, backLabe
   const external = largeTitle === 'external';
   const ownLarge = compact && largeTitle !== undefined && !external;
   const mode = external ? 'external' : ownLarge ? 'own' : null;
-  const { scrolled, collapsed } = useScrollChrome(headerRef, largeRef, mode, compact);
+  const externalTitle = useRegisteredLargeTitle();
+  const { scrolled, collapsed } = useScrollChrome(headerRef, largeRef, externalTitle, mode, compact);
 
   const largeText = typeof largeTitle === 'object' ? largeTitle.title : title;
   const largeSubtitle = typeof largeTitle === 'object' ? largeTitle.subtitle : undefined;

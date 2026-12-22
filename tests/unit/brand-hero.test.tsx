@@ -1,6 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import BrandHero from '../../src/components/shared/BrandHero';
+import { LargeTitleProvider, useRegisteredLargeTitle } from '../../src/contexts/LargeTitleContext';
+
+function RegisteredTitle() {
+  const el = useRegisteredLargeTitle();
+  return <output data-testid="registered">{el ? `${el.tagName}:${el.textContent}` : 'none'}</output>;
+}
 
 describe('BrandHero', () => {
   it('標題是頁面 h1，eyebrow 與副標都看得到', () => {
@@ -10,14 +16,15 @@ describe('BrandHero', () => {
     expect(screen.getByText('7/1（三）– 7/5（日）· 4 位旅伴')).toBeTruthy();
   });
 
-  it('頁面 h1 帶 data-large-title，讓標題列知道何時顯示 inline 標題（#1884 external 模式）', () => {
-    render(<BrandHero title="2026 沖繩自駕五日遊" />);
-    expect(screen.getByRole('heading', { level: 1 }).hasAttribute('data-large-title')).toBe(true);
+  it('頁面 h1 向標題列登記為大標題，讓標題列知道何時顯示 inline 標題（#1884 external 模式）', () => {
+    render(<LargeTitleProvider><BrandHero title="2026 沖繩自駕五日遊" /><RegisteredTitle /></LargeTitleProvider>);
+    expect(screen.getByTestId('registered').textContent).toBe('H1:2026 沖繩自駕五日遊');
   });
 
   it('非頁面主角時可以降為 h2', () => {
-    render(<BrandHero title="下一趟" titleLevel={2} />);
-    expect(screen.getByRole('heading', { level: 2, name: '下一趟' }).hasAttribute('data-large-title')).toBe(false);
+    render(<LargeTitleProvider><BrandHero title="下一趟" titleLevel={2} /><RegisteredTitle /></LargeTitleProvider>);
+    expect(screen.getByRole('heading', { level: 2, name: '下一趟' })).toBeTruthy();
+    expect(screen.getByTestId('registered').textContent).toBe('none');
     expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
   });
 

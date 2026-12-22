@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import Icon from './Icon';
+import { useLargeTitleRef } from '../../contexts/LargeTitleContext';
 
 export interface BrandHeroStat {
   label: string;
@@ -41,6 +42,7 @@ export default function BrandHero({
   testId = 'brand-hero',
 }: BrandHeroProps) {
   const Heading = titleLevel === 1 ? 'h1' : 'h2';
+  const largeTitleRef = useLargeTitleRef(titleLevel === 1);
   const solidIndex = stats?.findIndex((s) => s.solid) ?? -1;
   return (
     <section className="tp-brand-hero" data-testid={testId}>
@@ -51,7 +53,7 @@ export default function BrandHero({
           <span>{eyebrow}</span>
         </div>
       )}
-      <Heading className="tp-brand-hero-title" data-large-title={titleLevel === 1 ? '' : undefined}>{title}</Heading>
+      <Heading ref={largeTitleRef} className="tp-brand-hero-title">{title}</Heading>
       {subtitle && <p className="tp-brand-hero-subtitle">{subtitle}</p>}
       {stats && stats.length > 0 && (
         <ul className="tp-brand-hero-stats" aria-label={statsLabel}>
