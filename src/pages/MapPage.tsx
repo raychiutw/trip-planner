@@ -45,7 +45,6 @@ const SCOPED_STYLES = `
   display: flex;
   flex-direction: column;
   padding-bottom: calc(var(--nav-overlay-h, 0px) + env(safe-area-inset-bottom, 0px));
-  --tabbar-tint: var(--glass-reduce-bg, color-mix(in srgb, var(--color-background) 90%, transparent));
   background: var(--color-secondary);
   overflow: hidden;
 }

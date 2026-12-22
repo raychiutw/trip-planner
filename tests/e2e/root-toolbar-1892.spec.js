@@ -235,11 +235,12 @@ for (const scheme of ['light', 'dark']) {
           if (!probe) throw new Error('canvas');
           const found = [...document.querySelectorAll(sel)].map((el) => {
             const r = el.getBoundingClientRect();
+            const clip = (el.closest('.tp-map-day-tabs-scroll, .tp-map-entry-cards') ?? document.body).getBoundingClientRect();
             probe.clearRect(0, 0, 1, 1); probe.fillStyle = getComputedStyle(el).color; probe.fillRect(0, 0, 1, 1);
             return {
               cls: String(el.className), text: el.textContent, fg: [...probe.getImageData(0, 0, 1, 1).data].slice(0, 3),
               box: { x: r.x + r.width * 0.2, y: r.y + r.height * 0.25, width: r.width * 0.6, height: r.height * 0.5 },
-              inView: r.left >= 0 && r.right <= document.documentElement.clientWidth,
+              inView: r.left >= clip.left && r.right <= clip.right,
             };
           }).filter((t) => t.inView);
           const style = document.createElement('style');
@@ -260,13 +261,13 @@ for (const scheme of ['light', 'dark']) {
       await paintMap();
       await page.locator('.tp-map-entry-card').first().click();
       await expect(page.locator('.tp-map-entry-card.is-active')).toHaveCount(1);
-      await check('單日', 7);
+      await check('單日', 6);
       await page.setViewportSize(DESKTOP);
       await page.reload();
       await page.getByTestId('map-day-overview').click();
       await expect(page.locator('.tp-map-entry-card-day').first()).toBeVisible();
       await paintMap();
-      await check('全部', 22);
+      await check('全部', 19);
     });
   }
 }

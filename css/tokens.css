@@ -2383,6 +2383,9 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
    * 整面玻璃在 Chrome 失效（見上方 .tp-bottom-nav 附近的同類說明）。前綴交給建置工具補。 */
   backdrop-filter: var(--glass-reduce-filter, var(--glass-filter, blur(20px)));
 }
+.map-page-wrap {
+  --tabbar-tint: var(--glass-reduce-bg, color-mix(in srgb, var(--color-background) 90%, transparent));
+}
 
 /* ── tab 膠囊材質的可及性降級 ───────────────────────────────────────
  * 放在檔案最後：Tailwind 4 會把所有 @layer 攤平，覆寫靠的是「特異性 + 來源順序」，
