@@ -28,13 +28,15 @@ async function open(page, vp, { trips = TRIPS, scheme = 'light', contrast = 'no-
 
 const visibleSolidAccentButtons = (page) => page.evaluate(() => {
   const probe = document.createElement('div');
-  probe.style.background = 'var(--color-accent-fill)';
   document.body.appendChild(probe);
-  const fill = getComputedStyle(probe).backgroundColor;
+  const solids = ['--color-accent-fill', '--color-accent', '--color-accent-deep'].map((t) => {
+    probe.style.backgroundColor = `var(${t})`;
+    return getComputedStyle(probe).backgroundColor;
+  });
   probe.remove();
   return [...document.querySelectorAll('button, a, [role="button"]')].filter((el) => {
     const r = el.getBoundingClientRect();
-    return r.width > 0 && r.height > 0 && getComputedStyle(el).backgroundColor === fill;
+    return r.width > 0 && r.height > 0 && solids.includes(getComputedStyle(el).backgroundColor);
   }).length;
 });
 
