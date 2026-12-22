@@ -487,6 +487,17 @@ export default function PoiFavoritesPage() {
     return keys;
   }, [regionCounts]);
 
+  const favoritesHero = (
+    <BrandHero
+      testId="favorites-hero"
+      titleLevel={2}
+      eyebrow={<span data-testid="favorites-eyebrow">我的收藏</span>}
+      eyebrowIcon="heart"
+      title={<span data-testid="favorites-count">{favorites.length} 個地點</span>}
+      subtitle={regionOptions.slice(0, 3).map((r) => `${r} ${regionCounts.get(r) ?? 0}`).join(' · ') || undefined}
+    />
+  );
+
   const filteredFavorites = useMemo(() => {
     const q = searchFilter.trim().toLowerCase();
     return favorites.filter((row) => {
@@ -644,6 +655,8 @@ export default function PoiFavoritesPage() {
           />
         )}
 
+        {status === 'data' && favorites.length === 0 && favoritesHero}
+
         {status === 'data' && favorites.length === 0 && (
           <EmptyState
             eyebrow="我的收藏"
@@ -672,14 +685,7 @@ export default function PoiFavoritesPage() {
               />
             </div>
 
-            <BrandHero
-              testId="favorites-hero"
-              titleLevel={2}
-              eyebrow={<span data-testid="favorites-eyebrow">我的收藏</span>}
-              eyebrowIcon="heart"
-              title={<span data-testid="favorites-count">{favorites.length} 個地點</span>}
-              subtitle={regionOptions.slice(0, 3).map((r) => `${r} ${regionCounts.get(r) ?? 0}`).join(' · ') || undefined}
-            />
+            {favoritesHero}
 
             {/* v2.31.32: 只有 1 region group 時「全部 N / {region} N」count 完全等價，
                 UI 多餘。≥2 group 才顯 row（有實際 filter 意義）。 */}

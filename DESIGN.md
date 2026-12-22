@@ -1329,7 +1329,7 @@ email → user_id 完整切換。
 | State | UI |
 |-------|----|
 | loading | `tp-skel` 3-card grid skeleton |
-| empty-pool | `tp-empty-cta` block + 「還沒有收藏。去探索找景點」 CTA → `/explore` |
+| empty-pool | 品牌 hero 照樣顯示「0 個地點」（沒有地區分布，#1879）＋下方 `tp-empty-cta` block + 「還沒有收藏。去探索找景點」 CTA → `/explore` |
 | filter-no-results | hero filters + body 「目前的篩選沒有符合的收藏」+ 「清除篩選」secondary action |
 | error | `PageErrorState` + retry button (fetch /api/poi-favorites 失敗) |
 | data | grid + usage badges + per-card add-to-trip link |
