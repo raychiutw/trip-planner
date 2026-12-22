@@ -646,7 +646,7 @@ export default function NewTripPage() {
             <TitleBar
               title="新增行程"
               back={handleBackGuarded}
-              backLabel="返回前頁"
+              backLabel="前頁"
               backDisabled={submitting}
               actions={
                 <TitleBarPrimaryAction

@@ -114,7 +114,7 @@ export default function ChangePasswordPage() {
       <TitleBar
         title="變更密碼"
         back={() => navigate('/account')}
-        backLabel="返回帳號"
+        backLabel="帳號"
         actions={(
           <TitleBarPrimaryAction
             label="變更"

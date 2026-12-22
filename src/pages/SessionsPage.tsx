@@ -330,7 +330,7 @@ export default function SessionsPage() {
       <TitleBar
         title="登入裝置"
         back={() => navigate('/account')}
-        backLabel="返回帳號"
+        backLabel="帳號"
         actions={otherSessions.length > 0 && (
           <button
             type="button"

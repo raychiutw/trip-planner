@@ -62,11 +62,18 @@ describe('TitleBar — back button', () => {
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 
-  it('傳 backLabel 覆蓋 aria-label', () => {
+  it('backLabel 傳目的地名稱，aria-label 自動補「返回」', () => {
     const { getByLabelText } = render(
-      <TitleBar title="X" back={() => {}} backLabel="返回行程列表" />,
+      <TitleBar title="X" back={() => {}} backLabel="行程列表" />,
     );
     expect(getByLabelText('返回行程列表')).not.toBeNull();
+  });
+
+  it('目的地名稱是英文開頭時，「返回」後面空一格', () => {
+    const { getByLabelText } = render(
+      <TitleBar title="X" back={() => {}} backLabel="Bot" />,
+    );
+    expect(getByLabelText('返回 Bot')).not.toBeNull();
   });
 
   it('無 back prop：不渲染返回 button', () => {

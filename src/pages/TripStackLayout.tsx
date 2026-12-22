@@ -107,7 +107,7 @@ export default function TripStackLayout() {
               <TitleBar
                 title={tripTitle}
                 back={closeStack}
-                backLabel="返回行程列表"
+                backLabel="行程列表"
                 largeTitle="external"
                 actions={(
                   <>

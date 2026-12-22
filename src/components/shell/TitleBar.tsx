@@ -46,6 +46,11 @@ export interface TitleBarProps {
   largeTitle?: TitleBarLargeTitle;
 }
 
+function backAriaLabel(destination: string | undefined): string {
+  if (!destination) return '返回';
+  return /^[A-Za-z0-9]/.test(destination) ? `返回 ${destination}` : `返回${destination}`;
+}
+
 function flatten(node: ReactNode): ReactNode[] {
   return Children.toArray(node).flatMap((child) =>
     isValidElement(child) && child.type === Fragment
@@ -85,7 +90,7 @@ function useScrollChrome(headerRef: React.RefObject<HTMLElement | null>, largeRe
   return state;
 }
 
-export default function TitleBar({ id, className, title, back, actions, backLabel = '返回', backLabelVisible = false, account, backDisabled = false, largeTitle }: TitleBarProps) {
+export default function TitleBar({ id, className, title, back, actions, backLabel, backLabelVisible = false, account, backDisabled = false, largeTitle }: TitleBarProps) {
   const compact = useMediaQuery(MQ_COMPACT);
   const headerRef = useRef<HTMLElement | null>(null);
   const largeRef = useRef<HTMLHeadingElement | null>(null);
@@ -126,10 +131,10 @@ export default function TitleBar({ id, className, title, back, actions, backLabe
           className={backLabelVisible ? 'tp-titlebar-back tp-titlebar-back--labeled' : 'tp-titlebar-back'}
           onClick={back}
           disabled={backDisabled}
-          aria-label={backLabel.startsWith('返回') ? backLabel : `返回${backLabel}`}
+          aria-label={backAriaLabel(backLabel)}
         >
           <Icon name={backLabelVisible ? 'chevron-left' : 'arrow-left'} />
-          {backLabelVisible && <span className="tp-titlebar-back-label">{backLabel}</span>}
+          {backLabelVisible && <span className="tp-titlebar-back-label">{backLabel ?? '返回'}</span>}
         </button>
       )}
       {inline}

@@ -1195,7 +1195,7 @@ export default function TripsListPage() {
           />
         }
         back={clearSelected}
-        backLabel="返回行程列表"
+        backLabel="行程列表"
         largeTitle="external"
         // #1140 item 1（owner 2026-07-24「手機版右上要常駐帳號」）：行程明細 header（行程 tab 檢視
         // 某行程）先前只有 ＋/⋯、缺帳號圓圈。補上 —— 與聊天/地圖/行程列表 header 一致（HIG trailing

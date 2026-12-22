@@ -59,7 +59,7 @@ export default function AppearanceSettingsPage() {
   const sidebar = <DesktopSidebarConnected />;
   const main = (
     <div className="tp-appearance-shell" data-testid="appearance-page">
-      <TitleBar title="外觀設定" back={() => navigate('/account')} backLabel="返回帳號" />
+      <TitleBar title="外觀設定" back={() => navigate('/account')} backLabel="帳號" />
       <div className="tp-appearance-inner">
         <section className="tp-appearance-section">
           <div className="tp-appearance-section-label">深淺模式</div>

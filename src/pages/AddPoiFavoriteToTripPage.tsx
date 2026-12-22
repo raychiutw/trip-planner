@@ -561,7 +561,7 @@ export default function AddPoiFavoriteToTripPage() {
   const main = (
     <div className="tp-app">
       <style>{SCOPED_STYLES}</style>
-      <TitleBar title="加入行程" back={goBack} backLabel={isDirectMode ? '返回探索' : '返回收藏'} />
+      <TitleBar title="加入行程" back={goBack} backLabel={isDirectMode ? '探索' : '收藏'} />
       <main className="tp-page-content">
         {mainContent}
       </main>

@@ -476,7 +476,7 @@ export default function MapPage() {
           />
         }
         back={tripId ? () => navigate(`/trip/${encodeURIComponent(tripId)}`) : undefined}
-        backLabel="返回行程"
+        backLabel="行程"
         account={<AccountCircle />}
       />
 
