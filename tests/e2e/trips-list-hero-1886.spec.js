@@ -58,16 +58,21 @@ for (const [vpName, vp] of [['手機', MOBILE], ['桌機', DESKTOP]]) {
 
     const others = page.getByRole('list', { name: '其他行程' });
     await expect(others.getByRole('button', { name: /2026 沖繩自駕五日遊/ })).toHaveCount(0);
-    for (const t of ['首爾美食三日', '2025 北海道']) {
+    const bandOf = async (t) => {
       const card = others.getByRole('button', { name: new RegExp(t) });
       await expect(card).toBeVisible();
-      const band = card.locator('.tp-trip-card-band');
-      const [bandBg, cardBg] = await Promise.all([
-        band.evaluate((el) => getComputedStyle(el).backgroundImage + getComputedStyle(el).backgroundColor),
-        card.evaluate((el) => getComputedStyle(el).backgroundColor),
-      ]);
-      expect(bandBg).not.toContain(cardBg);
-    }
+      return card.evaluate((el) => {
+        const band = el.firstElementChild;
+        const cs = band ? getComputedStyle(band) : null;
+        return { image: cs?.backgroundImage ?? '', color: cs?.backgroundColor ?? '', card: getComputedStyle(el).backgroundColor };
+      });
+    };
+    const upcoming = await bandOf('首爾美食三日');
+    expect(upcoming.image).toContain('linear-gradient');
+    const ended = await bandOf('2025 北海道');
+    expect(ended.image).toBe('none');
+    expect(ended.color).not.toMatch(/rgba\(0, 0, 0, 0\)/);
+    expect(ended.color).not.toBe(ended.card);
     expect(await visibleSolidAccentButtons(page)).toBeLessThanOrEqual(1);
   });
 }
