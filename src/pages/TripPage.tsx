@@ -175,6 +175,8 @@ function findScrollContainer(el: HTMLElement): HTMLElement | Window {
   return window;
 }
 
+const JUMP_IDLE_MS = 200;
+
 function scrollToDay(dayNum: number): void {
   const header = document.getElementById('day' + dayNum);
   if (!header) return;
@@ -262,6 +264,7 @@ function TripPageInner(
   const userPickedDay = useRef(false);
   // ⑨ 連續捲動：scroll-spy 最後同步過的 day，避免每個 scroll frame 都 switchDay。
   const scrollDayRef = useRef(0);
+  const jumpingRef = useRef(false);
   useEffect(() => { initialScrollDone.current = false; }, [activeTripId]);
 
   /* --- Scroll restore when returning from StopDetailPage --- */
@@ -543,6 +546,8 @@ function TripPageInner(
     (dayNum: number) => {
       manualScrollTs.current = Date.now();
       userPickedDay.current = true;
+      jumpingRef.current = true;
+      scrollDayRef.current = dayNum;
       switchDay(dayNum);
       scrollToDay(dayNum);
       history.replaceState(null, '', '#day' + dayNum);
@@ -617,6 +622,8 @@ function TripPageInner(
       if (dayNums.includes(hashDay)) {
         requestAnimationFrame(() => {
           if (userPickedDay.current) return;
+          jumpingRef.current = true;
+          scrollDayRef.current = hashDay;
           switchDay(hashDay);
           scrollToDay(hashDay);
         });
@@ -642,6 +649,8 @@ function TripPageInner(
     if (todayDayNum !== undefined) {
       rafId = requestAnimationFrame(() => {
         if (userPickedDay.current) return;
+        jumpingRef.current = true;
+        scrollDayRef.current = todayDayNum;
         switchDay(todayDayNum);
         scrollToDay(todayDayNum);
         timeoutId = setTimeout(() => {
@@ -673,8 +682,13 @@ function TripPageInner(
     const firstHeader = document.getElementById('day' + dayNums[0]);
     if (!firstHeader) return;
     const scroller = findScrollContainer(firstHeader);
+    let lastScrollTs = 0;
 
     function onScroll() {
+      const now = Date.now();
+      const resumed = now - lastScrollTs > JUMP_IDLE_MS;
+      lastScrollTs = now;
+      if (resumed && now - manualScrollTs.current > 600) jumpingRef.current = false;
       const navH = getDayStripOffset();
       const headerTops = dayNums.map((n) => {
         const h = document.getElementById('day' + n);
@@ -685,7 +699,7 @@ function TripPageInner(
         const activeDayNum = dayNums[current] ?? -1;
         // 手動選天 / deep-link 後 600ms 內不搶（讓程式化捲動安定、不蓋正確選天）。
         const settled = Date.now() - manualScrollTs.current > 600;
-        if (settled && activeDayNum >= 0 && activeDayNum !== scrollDayRef.current) {
+        if (settled && !jumpingRef.current && activeDayNum >= 0 && activeDayNum !== scrollDayRef.current) {
           scrollDayRef.current = activeDayNum;
           switchDay(activeDayNum);
           const newHash = '#day' + activeDayNum;
@@ -704,8 +718,19 @@ function TripPageInner(
       }
     }
 
+    function releaseJump() {
+      jumpingRef.current = false;
+      manualScrollTs.current = 0;
+    }
+
     scroller.addEventListener('scroll', throttledScroll, { passive: true });
-    return () => scroller.removeEventListener('scroll', throttledScroll);
+    scroller.addEventListener('wheel', releaseJump, { passive: true });
+    scroller.addEventListener('touchmove', releaseJump, { passive: true });
+    return () => {
+      scroller.removeEventListener('scroll', throttledScroll);
+      scroller.removeEventListener('wheel', releaseJump);
+      scroller.removeEventListener('touchmove', releaseJump);
+    };
   }, [loading, dayNums, switchDay, isPrintMode]);
 
   const myTrip = myTrips?.find((t) => t.tripId === activeTripId);

@@ -117,6 +117,26 @@ for (const [name, vp] of [['手機', MOBILE], ['桌機', DESKTOP]]) {
   });
 }
 
+test('隔天色卡也落在上方三分之一時，點 Day 選中的仍是那一天；之後手動捲動照常跟著切換', async ({ page }) => {
+  await open(page, { width: 1280, height: 1100 });
+  await roomBelow(page);
+  await page.getByTestId('dn-day-4').click();
+  await settle(page.locator('#day4'));
+  await page.waitForTimeout(700);
+  const nextDay = await page.evaluate(() => {
+    const nav = /** @type {HTMLElement} */ (document.getElementById('navPills')).getBoundingClientRect();
+    const top = /** @type {HTMLElement} */ (document.getElementById('day5')).getBoundingClientRect().top;
+    return { top, threshold: nav.bottom + (window.innerHeight - nav.bottom) / 3 };
+  });
+  expect(nextDay.top).toBeLessThan(nextDay.threshold);
+  await expect(page.getByTestId('dn-day-4')).toHaveAttribute('aria-current', 'true');
+  await page.mouse.move(640, 700);
+  await expect.poll(async () => {
+    await page.mouse.wheel(0, -200);
+    return page.getByTestId('dn-day-1').getAttribute('aria-current');
+  }, { intervals: [100], timeout: 10000 }).toBe('true');
+});
+
 test('鍵盤操作 Day 列時焦點不被標題列或 tab bar 遮住', async ({ page }) => {
   await open(page, MOBILE);
   await roomBelow(page);

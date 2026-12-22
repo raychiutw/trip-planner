@@ -106,3 +106,17 @@ describe('新增行程的國家（#1838）', () => {
     expect((await submit()).countries).toBe('KR');
   });
 });
+
+describe('新增行程送出目的地的國家（#1891）', () => {
+  it('每個目的地帶上國家；由目的地帶入的國家與手動加的分開記', async () => {
+    mount();
+    await addDestination('osaka');
+    await addDestination('naoshima');
+    fireEvent.click(within(countryField()).getByRole('button', { name: '從常去國家挑' }));
+    fireEvent.click(within(countryField()).getByRole('button', { name: '泰國' }));
+    const body = await submit();
+    expect(body.countries).toBe('JP,TH');
+    expect(body.destination_countries).toBe('JP');
+    expect(body.destinations).toMatchObject([{ name: '大阪', country: 'JP' }, { name: '直島', country: null }]);
+  });
+});
