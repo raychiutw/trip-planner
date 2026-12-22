@@ -117,8 +117,8 @@ const ESC_CASES = [
 const SCALING_SELECTORS = [
   '.tp-titlebar-title',
   '.tp-titlebar-trip-title-text',
-  '.tp-hero-title',
-  '.tp-hero-sub',
+  '.tp-day-card-title',
+  '.tp-day-card-meta',
   '.tp-map-entry-card-title',
   '.tp-map-entry-card-time',
 ];
