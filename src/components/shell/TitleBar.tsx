@@ -43,7 +43,6 @@ export interface TitleBarProps {
   account?: ReactNode;
   /** 送出中：返回鈕停用，避免表單送出途中離開（#1559）。 */
   backDisabled?: boolean;
-  /** 手機大標題：true 用 title；物件自訂標題與副標；'external' 由頁面標 `data-large-title` 的 h1 提供。 */
   largeTitle?: TitleBarLargeTitle;
 }
 

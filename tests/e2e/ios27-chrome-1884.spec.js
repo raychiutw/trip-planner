@@ -1,9 +1,4 @@
 // @ts-check
-/**
- * #1884 iOS 27 外框：標題列透明、按鈕各自在玻璃上、主分頁大標題、浮動 tab bar、inset grouped 列表。
- * 只驗使用者看得到的結果（計算後樣式與幾何），不驗 class 名稱。
- * 執行：npx playwright test tests/e2e/ios27-chrome-1884.spec.js --project=chromium
- */
 import { test, expect } from '@playwright/test';
 const { setupApiMocks } = require('./api-mocks');
 const { SCENES, setupSceneExtras } = require('./hig-scene-fixtures');
@@ -35,7 +30,6 @@ const MAIN_TABS = [
   { scene: 'expense-ledger', title: '分帳' },
 ];
 
-/** 標題列裡看得到的 inline 標題（不論是不是 heading）。 */
 async function inlineTitle(page) {
   return page.evaluate(() => {
     const bar = document.querySelector('[data-testid="titlebar"]');
@@ -81,7 +75,6 @@ for (const { scene, title } of MAIN_TABS) {
   });
 }
 
-/** 把 CSS 色彩字串轉成 [r,g,b,a]；用 probe 解析 token。 */
 async function chromeColors(page) {
   return page.evaluate(() => {
     const probe = document.createElement('span');
@@ -119,7 +112,6 @@ for (const scene of ['trips-list', 'favorites', 'bot', 'expense-ledger', 'accoun
   });
 }
 
-/** 標題列裡每顆可點的東西，往上找到承載它的「面」：玻璃（有 backdrop-filter）或實心底。 */
 async function titlebarSurfaces(page) {
   return page.evaluate(() => {
     const bar = document.querySelector('[data-testid="titlebar"]');

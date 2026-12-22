@@ -33,12 +33,12 @@ export const TRIP_TIMEZONE: Record<string, string> = {
   banqiao: 'Asia/Taipei',
 };
 
-/** Get today's date (YYYY-MM-DD) in the trip's destination timezone. */
 export function tripTimeZone(tripId: string | null | undefined): string | undefined {
   if (!tripId) return undefined;
   return TRIP_TIMEZONE[tripId.split('-')[0] ?? ''];
 }
 
+/** Get today's date (YYYY-MM-DD) in the trip's destination timezone. */
 export function getLocalToday(tripId: string | null): string {
   const tz = tripTimeZone(tripId);
   if (tz) {

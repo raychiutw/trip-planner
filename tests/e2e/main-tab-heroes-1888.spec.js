@@ -1,9 +1,4 @@
 // @ts-check
-/**
- * #1888 分帳、收藏、Bot、帳號的品牌 hero；地圖頁只有選中狀態用柔褐。
- * 只驗使用者看得到的結果（角色、計算後樣式與幾何），不驗 class 名稱。
- * 執行：npx playwright test tests/e2e/main-tab-heroes-1888.spec.js --project=chromium
- */
 import { test, expect } from '@playwright/test';
 const { setupApiMocks } = require('./api-mocks');
 const { SCENES, setupSceneExtras } = require('./hig-scene-fixtures');
@@ -52,7 +47,6 @@ const HEROES = [
   { scene: 'account', hero: 'account-hero', heading: null },
 ];
 
-/** 柔褐 token 解析成計算後顏色。 */
 async function accentColors(page) {
   return page.evaluate(() => {
     const probe = document.createElement('span');
@@ -72,7 +66,6 @@ async function accentColors(page) {
   });
 }
 
-/** 頁面上有渲染（含捲動才看得到）、底色是實心柔褐的按鈕與連結。 */
 async function solidAccentControls(page) {
   return page.evaluate(() => {
     const probe = document.createElement('span');

@@ -218,8 +218,8 @@ body:not(.dark) { color-scheme: light; }
     /* Sticky chrome dynamic heights — single source of truth for TitleBar +
      * DayNav strip + #dayN anchor scroll-margin. Dynamic via @media so anchor
      * offset stays in sync if heights change.
-     * Desktop: 64 (titlebar) + 8 (gap) + 45 (day strip) = 117
-     * Compact: 56 + 8 + 45 = 109
+     * Desktop: 64 (titlebar) + 8 (gap) + 46 (day strip) = 118
+     * Compact: 56 + 8 + 46 = 110
      * scroll-margin-top adds ~9px breathing room. */
     --titlebar-h: 64px;
     --day-strip-h: 46px;
@@ -981,8 +981,8 @@ body.dark {
     .tp-side-card-title { font-size: var(--font-size-caption2); font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--color-muted); }
 
     /* Day section wrapper.
-     * scroll-margin-top 統一在 .tp-day-card 主規則用 --anchor-scroll-margin，126px desktop /
-     * 118px compact (TitleBar 64/56 + gap 8 + DayNav strip 45 + 9px breathing)。
+     * scroll-margin-top 統一在 .tp-day-card 主規則用 --anchor-scroll-margin，127px desktop /
+     * 119px compact (TitleBar 64/56 + gap 8 + DayNav strip 46 + 9px breathing)。
      * 不在這邊覆寫 — 之前用 200px 過頭近 100px 留白，現用實測精確值。 */
     .tp-day + .tp-day { margin-top: 24px; }
 
