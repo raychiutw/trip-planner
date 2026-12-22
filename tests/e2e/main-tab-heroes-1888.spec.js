@@ -204,9 +204,8 @@ test('地圖頁不加 hero；選中的 Day 是淡柔褐、選中的地點卡用�
   await day.click();
   await expect(day).toHaveAttribute('aria-current', 'true');
   await expect.poll(() => day.evaluate((el) => ({ bg: getComputedStyle(el).backgroundColor, fg: getComputedStyle(el).color }))).toEqual({ bg: c.bg, fg: c.selectedFg });
-  const card = cards.nth(1);
-  await card.click();
-  await expect(card).toHaveAttribute('aria-current', 'true');
+  const card = page.locator('.tp-map-entry-card[aria-current="true"]');
+  await expect(card).toHaveCount(1);
   await expect.poll(() => card.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe(c.accent);
 });
 

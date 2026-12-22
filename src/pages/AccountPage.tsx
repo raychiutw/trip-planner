@@ -80,10 +80,9 @@ const SCOPED_STYLES = `
 /* Profile hero (mockup line 7437-7448) */
 .tp-account-hero {
   margin: 0;
-  display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 16px;
-  text-align: left;
+  display: flex; flex-direction: column; align-items: center; gap: 16px;
+  text-align: center;
 }
-.tp-account-hero-text { flex: 1; min-width: 0; }
 .tp-account-hero-avatar {
   width: 64px; height: 64px; border-radius: 50%;
   background: var(--color-accent-fill);
@@ -103,7 +102,7 @@ const SCOPED_STYLES = `
 /* v2.33.122: name + edit pencil icon flex row (置中對齊 avatar 軸) */
 .tp-account-hero-name-row {
   display: flex; align-items: center; gap: 8px;
-  justify-content: flex-start;
+  justify-content: center;
 }
 .tp-account-hero-name-edit {
   position: relative;
@@ -285,9 +284,10 @@ body.dark .tp-account-hero-stat { background: var(--color-secondary); }
  * 套了個人卡會被擠壞；所以以「是否在 sheet 內」為條件，而非只看視窗寬。 */
 @media (min-width: 1024px) {
   .tp-account-shell:not(.is-sheet) .tp-account-inner { max-width: 1040px; padding-bottom: 80px; }
-  .tp-account-shell:not(.is-sheet) .tp-account-hero { flex-direction: row; flex-wrap: nowrap; padding: 20px 24px; }
-  .tp-account-shell:not(.is-sheet) .tp-account-hero-text { min-width: 180px; }
-  .tp-account-shell:not(.is-sheet) .tp-account-hero-stats { width: 340px; flex: none; }
+  .tp-account-shell:not(.is-sheet) .tp-account-hero { flex-direction: row; text-align: left; flex-wrap: wrap; padding: 20px 24px; }
+  .tp-account-shell:not(.is-sheet) .tp-account-hero-text { flex: 1; min-width: 180px; }
+  .tp-account-shell:not(.is-sheet) .tp-account-hero-name-row { justify-content: flex-start; }
+  .tp-account-shell:not(.is-sheet) .tp-account-hero-stats { width: 340px; }
 }
 `;
 
