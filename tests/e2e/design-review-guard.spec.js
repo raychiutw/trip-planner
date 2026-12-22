@@ -143,7 +143,7 @@ const SCALING_PAGES = [
  */
 const TOUCH_TARGETS = [
   { name: 'map-day-tab', path: `/trip/${TRIP_ID}/map?day=all`, selector: '.tp-map-day-tab' },
-  { name: 'favorites-chip', path: '/favorites', selector: '.favorites-chip' },
+  { name: 'favorites-chip', path: '/favorites', selector: '.favorites-chip', open: 'favorites-filter-titlebar' },
   { name: 'account-name-edit', path: '/account', selector: '.tp-account-hero-name-edit' },
 ];
 
@@ -587,6 +587,7 @@ test.describe('設計審查守門（#1445）', () => {
           test('收藏頁兩排篩選各有可見的列標籤', async ({ page }) => {
             await page.goto('/favorites');
             await page.waitForLoadState('networkidle');
+            if (width === 390) await page.getByTestId('favorites-filter-titlebar').click();
             for (const [testid, label] of [['favorites-region-row', '地區'], ['favorites-type-row', '類型']]) {
               const row = page.getByTestId(testid);
               await expect(row, `${testid} 應存在`).toBeVisible();
@@ -630,6 +631,10 @@ test.describe('設計審查守門（#1445）', () => {
             test(`點擊區域 ≥44px：${c.name}`, async ({ page }) => {
               await page.goto(c.path);
               await page.waitForLoadState('networkidle');
+              if (c.open) {
+                await page.getByTestId(c.open).click();
+                await expect(page.locator(c.selector).first()).toBeVisible();
+              }
               const bad = await smallHitAreas(page, c.selector);
               expect(bad, `${c.name} @ ${width}px：\n${bad.join('\n')}`).toEqual([]);
             });

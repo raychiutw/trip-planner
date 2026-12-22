@@ -140,6 +140,7 @@ const ICONS: Record<string, string> = {
   'chevron-up': '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M6 15l6-6 6 6"/>',
   /* mockup-parity-qa-fixes: AddStopModal filter button (SF line.3.horizontal.decrease) */
   'filter': '<path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/>',
+  'filter-lines': '<path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M3 7h18M6.5 12h11M10 17h4"/>',
   /* mockup-parity-qa-fixes: map FAB target/locate icon (SF crosshair outline) */
   'target': '<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="3.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/>',
   'map': '<path d="M20.5 3l-.16.03L15 5.1 9 3 3.36 4.9c-.21.07-.36.25-.36.48V20.5c0 .28.22.5.5.5l.16-.03L9 18.9l6 2.1 5.64-1.9c.21-.07.36-.25.36-.48V3.5c0-.28-.22-.5-.5-.5zM15 19l-6-2.11V5l6 2.11V19z"/>',

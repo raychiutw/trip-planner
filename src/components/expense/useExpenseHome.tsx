@@ -2,7 +2,6 @@ import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import Icon from '../shared/Icon';
 import ConfirmModal from '../shared/ConfirmModal';
 import StackPanelHeader from '../shell/StackPanelHeader';
-import TitleBarPrimaryAction from '../shell/TitleBarPrimaryAction';
 import ExpenseSheet from './ExpenseSheet';
 import RepaymentSheet from './RepaymentSheet';
 import { newRepaymentDraft, repaymentBody, type RepaymentDraft, type RepaymentSuggestion } from '../../lib/expense/repaymentDraft';
@@ -15,6 +14,7 @@ import { ledgerSettlement } from '../../lib/expense/settlementView';
 import { isPaneOp, useExpenseUrlState } from './useExpenseUrlState';
 import { useExpenseShortcuts } from './useExpenseShortcuts';
 import { showToast } from '../../lib/toastBus';
+import { shortcutAttrs, shortcutTitle } from '../../lib/globalShortcuts';
 import { newClientId } from '../../lib/expense/clientId';
 import { draftFromExpense, expenseBody, newExpenseDraft, type DraftEvaluation, type ExpenseDraft } from '../../lib/expense/expenseDraft';
 import { changedFields, todayIso, UNTITLED_EXPENSE } from '../../lib/expense/ledgerView';
@@ -310,9 +310,13 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
   const homeActions = (
     <>
       {canWrite && (
-        <TitleBarPrimaryAction icon="plus" label="新增支出" compactIcon shortcut="new" onClick={openNew} testId="expense-add" />
+        <button type="button" className="tp-titlebar-action" aria-label="新增支出" onClick={openNew} data-testid="expense-add"
+          {...shortcutAttrs('new')} title={shortcutTitle('新增支出', 'new')}>
+          <Icon name="plus" />
+          <span className="tp-titlebar-action-label">新增支出</span>
+        </button>
       )}
-      <button ref={moreRef} type="button" className="tp-titlebar-action" aria-label="更多" aria-haspopup="menu" aria-expanded={menu?.id === null}
+      <button ref={moreRef} type="button" className="tp-titlebar-action tp-titlebar-action--icon-only" aria-label="更多" aria-haspopup="menu" aria-expanded={menu?.id === null}
         onClick={() => { const r = moreRef.current!.getBoundingClientRect(); setMenu({ id: null, x: r.right - 200, y: r.bottom + 6 }); }} data-testid="expense-more">
         <Icon name="ellipsis" />
       </button>
