@@ -73,6 +73,7 @@ export default function PrivacyPage() {
         className="tp-pp-titlebar"
         title="隱私權政策"
         back={handleBack}
+        backLabel="返回上一頁"
         backLabelVisible
       />
 

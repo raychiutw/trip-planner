@@ -183,7 +183,7 @@ const SCOPED_STYLES = `
 .tp-account-rows {
   background: var(--color-background);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-grouped);
   overflow: hidden;
 }
 .tp-account-row {
@@ -197,14 +197,14 @@ const SCOPED_STYLES = `
   color: var(--color-foreground);
   text-decoration: none;
   border-bottom: 1px solid var(--color-border);
-  min-height: var(--spacing-tap-min);
+  min-height: var(--list-row-min-h);
   transition: background 120ms;
 }
 .tp-account-row:last-child { border-bottom: none; }
 .tp-account-row:hover { background: var(--color-hover); }
 .tp-account-row-static:hover { background: transparent; }
 .tp-account-row-icon {
-  width: 36px; height: 36px; border-radius: var(--radius-md);
+  width: 36px; height: 36px; border-radius: var(--radius-full);
   background: var(--color-accent-subtle);
   color: var(--color-accent);
   display: grid; place-items: center;

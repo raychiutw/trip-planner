@@ -3,7 +3,7 @@ export const ACCESS_TOKENS_STYLES = `
 .tp-at-inner { max-width: 720px; margin: 0 auto; padding: 16px 16px 120px; }
 .tp-at-inner.is-form { max-width: 640px; }
 .tp-at-lead { margin: 4px 0 16px; font-size: var(--font-size-footnote); color: var(--color-muted); line-height: 1.55; max-width: 64ch; }
-.tp-at-section { background: var(--color-background); border: 1px solid var(--color-border); border-radius: var(--radius-lg); margin-bottom: 16px; }
+.tp-at-section { background: var(--color-background); border: 1px solid var(--color-border); border-radius: var(--radius-grouped); margin-bottom: 16px; }
 .tp-at-section-h { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; border-bottom: 1px solid var(--color-border); }
 .tp-at-section-h h2 { margin: 0; font-size: var(--font-size-headline); font-weight: 700; }
 .tp-at-count { font-size: var(--font-size-caption2); font-weight: 600; color: var(--color-muted); background: var(--color-tertiary); padding: 2px 8px; border-radius: var(--radius-full); }

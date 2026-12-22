@@ -608,6 +608,7 @@ export default function PoiFavoritesPage() {
       <style>{RAIL_MENU_STYLES}</style>
       <TitleBar
         title="收藏"
+        largeTitle
         account={<AccountCircle />}
         actions={
           <button

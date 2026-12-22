@@ -108,6 +108,7 @@ export default function TripStackLayout() {
                 title={tripTitle}
                 back={closeStack}
                 backLabel="返回行程列表"
+                largeTitle="external"
                 actions={(
                   <>
                     <button

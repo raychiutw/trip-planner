@@ -213,6 +213,7 @@ export default function DeveloperAppsPage() {
       <TitleBar
         title="應用"
         back={() => navigate('/account')}
+        backLabel="返回帳號"
         actions={error !== 'forbidden' ? (
           <button
             type="button"

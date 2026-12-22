@@ -375,6 +375,8 @@ body.dark {
 
 /* ===== Non-utility tokens ===== */
 :root {
+    --radius-grouped: 26px;
+    --list-row-min-h: 60px;
     --scrollbar-thumb: #C8B89F;
     --scrollbar-thumb-hover: #A89978;
     /* TripPage 列印模式的「離開」鈕用 Tailwind 任意值（class 裡直接寫變數名）引用，不是 var() ——
@@ -1946,13 +1948,6 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    border-bottom: 1px solid var(--color-border);
-    /* 2026-07-21（owner：「header 與 day tab 要用 function tab 相同 liquid glass 效果」）：
-       改用與底部 tab 同一組 --tabbar-* token。先前是 `--color-background 80%` +
-       blur(14px) —— 奶油底疊奶油頁、模糊只有底部 tab 的一半，同一個畫面出現兩種玻璃。
-       中性 tint(0.42) + blur(28px) + saturate(190%)，三處材質才是一套。 */
-    background: var(--tabbar-tint);
-    backdrop-filter: var(--tabbar-filter);
   }
   .tp-titlebar-title {
     font-size: 1.0588rem; /* mockup compact 18px (was 22px)；手機 root 17px → 18/17 rem（#1445 改 rem） */
@@ -2014,6 +2009,67 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
 }
 .tp-titlebar-back--labeled .svg-icon { width: 20px; height: 20px; }
 .tp-titlebar-back-label { white-space: nowrap; }
+
+.tp-titlebar-group { display: contents; }
+@media (max-width: 760px) {
+  .tp-titlebar::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 -20px;
+    z-index: -1;
+    pointer-events: none;
+    background: color-mix(in srgb, var(--color-background) 72%, transparent);
+    backdrop-filter: var(--tabbar-filter);
+    mask-image: linear-gradient(#000 55%, transparent);
+    opacity: 0;
+    transition: opacity 200ms;
+  }
+  .tp-titlebar[data-scrolled="true"]::before { opacity: 1; }
+  .tp-titlebar-back,
+  .tp-titlebar-group {
+    border-radius: var(--radius-full);
+    background: var(--tabbar-tint);
+    backdrop-filter: var(--tabbar-filter);
+    border: var(--tabbar-rim);
+    box-shadow: var(--tabbar-shadow);
+  }
+  .tp-titlebar-group { display: flex; align-items: center; }
+  .tp-titlebar-group .tp-titlebar-action,
+  .tp-titlebar-group .tp-titlebar-icon-btn { border-radius: var(--radius-full); }
+  .tp-titlebar-back--labeled { width: var(--spacing-tap-min); padding: 0; justify-content: center; }
+  .tp-titlebar-back--labeled .tp-titlebar-back-label { display: none; }
+  .tp-titlebar[data-large-mode] .tp-titlebar-actions { margin-left: auto; }
+  .tp-titlebar[data-large-mode] .tp-titlebar-title--inline {
+    position: absolute;
+    left: 96px;
+    right: 96px;
+    bottom: 0;
+    height: var(--titlebar-h);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--font-size-headline);
+    font-weight: 600;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 200ms, visibility 200ms;
+  }
+  .tp-titlebar[data-large-mode][data-collapsed="true"] .tp-titlebar-title--inline { opacity: 1; visibility: visible; }
+  .tp-large-title-block { padding: 4px 20px 0; }
+  .tp-large-title {
+    margin: 0;
+    font-size: 2rem;
+    line-height: 1.2;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--color-foreground);
+  }
+  .tp-large-title-sub { margin-top: 2px; font-size: var(--font-size-subheadline); color: var(--color-muted); }
+}
+@media (max-width: 760px) and (prefers-reduced-motion: reduce) {
+  .tp-titlebar::before,
+  .tp-titlebar[data-large-mode] .tp-titlebar-title--inline { transition: none; }
+}
 
 /* TitleBar action button RWD：桌機 (>=761) pill 樣式 icon + 文字 inline；
  * 手機 (<=760) 縮回 icon-only 圓形 (label hidden via @media)。
