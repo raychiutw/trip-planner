@@ -190,7 +190,7 @@ test('桌機側欄：選中的分頁是淡柔褐底', async ({ page }) => {
   expect(await current.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(c.bg);
 });
 
-test('地圖頁不加 hero；選中的 Day 是淡柔褐、選中的地點卡用柔褐框', async ({ page }) => {
+test('地圖頁不加 hero；選中的 Day 是淡柔褐、選中的地點卡序號是實心柔褐', async ({ page }) => {
   await page.setViewportSize(MOBILE);
   await setupApiMocks(page);
   await page.route('**/api/route**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ polyline: [], duration: null, distance: 0, approx: true }) }));
@@ -199,13 +199,14 @@ test('地圖頁不加 hero；選中的 Day 是淡柔褐、選中的地點卡用�
   await expect(cards.first()).toBeVisible();
   const c = await accentColors(page);
   await expect(page.locator('.tp-brand-hero')).toHaveCount(0);
-  const day = page.getByRole('navigation', { name: '行程日期' }).getByRole('button', { name: /Day 1\b/ });
+  const day = page.getByRole('navigation', { name: '行程日期' }).getByRole('button', { name: /Day 2\b/ });
   await day.click();
   await expect(day).toHaveAttribute('aria-current', 'true');
   await expect.poll(() => day.evaluate((el) => ({ bg: getComputedStyle(el).backgroundColor, fg: getComputedStyle(el).color }))).toEqual({ bg: c.bg, fg: c.selectedFg });
-  const card = page.locator('.tp-map-entry-card[aria-current="true"]');
-  await expect(card).toHaveCount(1);
-  await expect.poll(() => card.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe(c.accent);
+  const card = cards.first();
+  await card.click();
+  await expect(card).toHaveAttribute('aria-current', 'true');
+  await expect.poll(() => card.locator('.tp-map-entry-card-num').evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(c.fill);
 });
 
 const HERO_CONTRAST = ['expense-ledger', 'favorites', 'bot', 'account'];
