@@ -44,13 +44,13 @@ for (const [name, size] of [['桌機 1280', { width: 1280, height: 800 }], ['手
       await expect(page.locator('#day3')).toBeAttached();
 
       const day2 = await jumpAndMeasure(page, 2);
-      const day3 = await jumpAndMeasure(page, 3);
+      const day1 = await jumpAndMeasure(page, 1);
 
-      for (const m of [day2, day3]) {
+      for (const m of [day1, day2]) {
         expect(m.scrollMargin).toBeCloseTo(m.token, 0);
         expect(m.gap).toBeGreaterThan(0);
       }
-      expect(Math.abs(day2.gap - day3.gap)).toBeLessThanOrEqual(1);
+      expect(Math.abs(day1.gap - day2.gap)).toBeLessThanOrEqual(1);
     });
   });
 }
