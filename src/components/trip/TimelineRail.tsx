@@ -25,7 +25,6 @@ import { TP_DRAG_ACCESSIBILITY } from '../../lib/drag-announcements';
 import { showToast } from '../shared/Toast';
 import TravelPill from './TravelPill';
 import type { TimelineEntryData } from './TimelineEvent';
-import { parseEntryTime } from '../../lib/timelineUtils';
 import { dayNumFromId } from '../../lib/entryAction';
 import { useDragDrop } from '../../hooks/useDragDrop';
 import { useTripSegments } from '../../hooks/useTripSegments';
@@ -176,23 +175,12 @@ const TimelineRail = memo(function TimelineRail({ events, nowIndex = -1, dayId, 
   // （droppable body），讓「拖到還沒排的天」成立。獨立頁維持 null。
   if ((!events || events.length === 0) && !dndManaged) return null;
 
-  const firstTime = orderedEvents[0] ? parseEntryTime(orderedEvents[0]).start : '';
-  const lastTime = orderedEvents[orderedEvents.length - 1]
-    ? (parseEntryTime(orderedEvents[orderedEvents.length - 1]!).end || parseEntryTime(orderedEvents[orderedEvents.length - 1]!).start)
-    : '';
-
   // PR-K：sortable items list — entry.id 或 fallback `idx-N`（disabled in RailRow）
   const sortableItems = orderedEvents.map((e, i) => e.id ?? `idx-${i}`);
 
   return (
     <div className="tp-rail">
       <style>{TIMELINE_RAIL_SCOPED_STYLES}</style>
-      <div className="tp-rail-header">
-        <span className="tp-rail-eyebrow">行程</span>
-        <span className="tp-rail-meta">
-          {orderedEvents.length} 個停留點{firstTime && lastTime ? ` · ${firstTime}–${lastTime}` : ''}
-        </span>
-      </div>
       {/* 2026-07-07 跨天拖拉雙模：dndManaged = TripPage 統一 DndContext（跨 rail
         * 拖拉 + autoScroll 捲動換天），rail 只掛 monitor 接同日 reorder；
         * 否則（獨立頁）自建 context 維持原行為。嵌套 DndContext 會搶事件，

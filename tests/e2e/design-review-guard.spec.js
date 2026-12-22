@@ -84,7 +84,12 @@ const CONTRAST_PAGES = [
 const ESC_CASES = [
   {
     name: 'trip-title-switcher',
-    trigger: (/** @type {import('@playwright/test').Page} */ page) => page.locator('[data-testid$="-trip-title"]').first(),
+    trigger: (/** @type {import('@playwright/test').Page} */ page) => page.getByTestId('trip-hero-trip-title'),
+    overlay: (page) => page.getByRole('menu'),
+  },
+  {
+    name: 'titlebar-trip-switcher',
+    trigger: (page) => page.getByTestId('trips-trip-title'),
     overlay: (page) => page.getByRole('menu'),
   },
   {
@@ -171,13 +176,12 @@ const H1_PAGES = [
 /** @type {PageCase[]} */
 const PAGES = [
   {
-    // F13：手機行程下拉出界。標題列的行程切換器，是手機切換行程的唯一入口。
+    // F13：手機行程下拉出界。行程 hero 標題旁的切換鈕，是手機不用捲動就能切換行程的入口（#1879）。
     name: 'trip-title-switcher',
     path: `/trips?selected=${TRIP_ID}`,
     open: async (page) => {
-      // 195px（200% 縮放）下標題列擠到只剩 12px 寬的 chevron，Playwright 的 actionability 點不下去
-      // （titlebar 擁擠屬 F3，待 owner 決定）；這裡只驗浮層幾何，所以直接觸發 DOM click。
-      await page.locator('[data-testid$="-trip-title"]').first().evaluate((el) => /** @type {HTMLElement} */ (el).click());
+      await expect(page.getByTestId('trip-hero-trip-title')).toBeInViewport();
+      await page.getByTestId('trip-hero-trip-title').evaluate((el) => /** @type {HTMLElement} */ (el).click());
       await page.getByRole('menu').first().waitFor();
     },
   },
@@ -442,7 +446,8 @@ test.describe('設計審查守門（#1445）', () => {
               await page.goto(`/trips?selected=${TRIP_ID}`);
               await page.waitForLoadState('networkidle');
               const trigger = c.trigger(page);
-              if (width <= 760 && c.name === 'trip-title-switcher') {
+              if (c.name === 'trip-title-switcher') await expect(trigger).toBeInViewport();
+              if (width <= 760 && c.name === 'titlebar-trip-switcher') {
                 await page.mouse.move(width / 2, 400);
                 await page.mouse.wheel(0, 900);
                 await expect(trigger).toBeVisible();

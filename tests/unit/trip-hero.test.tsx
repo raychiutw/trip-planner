@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, within, fireEvent } from '@testing-library/react';
+import { vi } from 'vitest';
 import TripHero from '../../src/components/trip/TripHero';
+import TripTitleSwitcher from '../../src/components/shell/TripTitleSwitcher';
 
 const BASE = {
   title: '2026 沖繩自駕五日遊',
@@ -50,5 +52,29 @@ describe('TripHero', () => {
   it('國家欄位是 JSON 陣列字串時也讀得懂', () => {
     render(<TripHero {...BASE} destinations={[]} countries={'["JP","KR"]'} now={new Date('2026-06-19T12:00:00+09:00')} />);
     expect(screen.getByText('日本 · 韓國')).toBeTruthy();
+  });
+
+  it('標題放行程切換器時，h1 內是切換行程鈕：開啟行程選單、選了就切換', () => {
+    const onPick = vi.fn();
+    const trips = [
+      { tripId: 'okinawa', title: '2026 沖繩自駕五日遊' },
+      { tripId: 'busan', title: '釜山三日' },
+    ];
+    render(<TripHero {...BASE} now={new Date('2026-06-19T12:00:00+09:00')} title={<TripTitleSwitcher label={BASE.title} trips={trips} activeTripId="okinawa" onPick={onPick} testIdPrefix="trip-hero" />} />);
+    const h1 = screen.getByRole('heading', { level: 1, name: '2026 沖繩自駕五日遊' });
+    const trigger = within(h1).getByRole('button', { name: '2026 沖繩自駕五日遊' });
+    expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger).toHaveAttribute('data-testid', 'trip-hero-trip-title');
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /釜山三日/ }));
+    expect(onPick).toHaveBeenCalledWith('busan');
+  });
+
+  it('只有一個行程時標題是純文字、沒有切換鈕', () => {
+    render(<TripHero {...BASE} now={new Date()} title={<TripTitleSwitcher label={BASE.title} trips={[{ tripId: 'okinawa', title: BASE.title }]} activeTripId="okinawa" onPick={vi.fn()} testIdPrefix="trip-hero" />} />);
+    expect(screen.getByRole('heading', { level: 1, name: BASE.title })).toBeTruthy();
+    expect(within(screen.getByRole('heading', { level: 1 })).queryByRole('button')).toBeNull();
   });
 });

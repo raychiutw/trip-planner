@@ -796,15 +796,6 @@ body.dark {
 
     /* Mobile compact rail (設計稿 design_mobile.jsx) */
     .tp-rail { padding: 16px 14px 0; }
-    .tp-rail-header {
-        display: flex; justify-content: space-between; align-items: baseline;
-        margin-bottom: 10px; padding: 0 2px;
-    }
-    .tp-rail-eyebrow {
-        font-size: var(--font-size-caption2); letter-spacing: 0.2em; color: var(--color-muted);
-        text-transform: uppercase; font-weight: 600;
-    }
-    .tp-rail-meta { font-size: var(--font-size-caption2); color: var(--color-muted); }
 
     .tp-rail-body { position: relative; padding: 0; }
     /* v2.55.90 rev2 route spine：連續「中性」軌線串接 hollow 編號 node。
@@ -2265,6 +2256,8 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
 .tp-titlebar-trip-title[aria-expanded="true"] .tp-titlebar-trip-title-chevron {
   transform: rotate(180deg);
 }
+.tp-brand-hero-title .tp-titlebar-trip-title { text-align: start; }
+.tp-brand-hero-title .tp-titlebar-trip-title-text { white-space: normal; overflow-wrap: anywhere; }
 .tp-titlebar-trip-picker {
   /* Ghost icon button — 同 .tp-titlebar-action family，無框透明底，hover 出 --color-hover */
   display: inline-flex; align-items: center; gap: 6px;

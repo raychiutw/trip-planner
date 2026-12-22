@@ -66,7 +66,10 @@ test('手機地圖頁：長行程名稱以省略號截斷，下拉箭頭仍可�
 test('手機行程頁：長行程名稱同樣以省略號截斷、下拉箭頭可見（標題框較窄，旁邊還有操作鈕）', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/trip/${TRIP}`);
-  const text = page.locator('.tp-titlebar-trip-title-text');
+  await expect(page.getByTestId('trip-hero')).toBeVisible();
+  await page.mouse.move(195, 500);
+  await page.mouse.wheel(0, 900);
+  const text = page.locator('.tp-titlebar .tp-titlebar-trip-title-text');
   await expect(text, '切換器（≥2 筆行程）應出現').toBeVisible();
   await text.evaluate((el, t) => { el.textContent = t; }, LONG);
   await expect(text, '長標題被 React 重繪蓋回去了，量到的不是長標題').toHaveText(LONG);

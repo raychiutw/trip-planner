@@ -1,10 +1,11 @@
+import type { ReactNode } from 'react';
 import BrandHero, { type BrandHeroStat } from '../shared/BrandHero';
 import { parseLocalDate } from '../../lib/mapDay';
 import { countryName, tripCountryCodes } from '../../lib/tripCountries';
 import { tripCountdown, countdownText } from '../../lib/tripCountdown';
 
 export interface TripHeroProps {
-  title: string;
+  title: ReactNode;
   destinations: readonly string[];
   countries: string | null | undefined;
   startDate: string | null | undefined;

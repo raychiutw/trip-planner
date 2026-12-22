@@ -33,6 +33,8 @@ import type { DayOption } from '../lib/entryAction';
 import DayNav from '../components/trip/DayNav';
 import DaySection from '../components/trip/DaySection';
 import TripHero from '../components/trip/TripHero';
+import TripTitleSwitcher from '../components/shell/TripTitleSwitcher';
+import { routes } from '../lib/routes';
 import { useLocalLedger } from '../hooks/useLocalLedger';
 import { useCurrencyCatalog } from '../lib/expense/currencyCatalog';
 import { totalSpend } from '../lib/expense/settlementView';
@@ -242,7 +244,7 @@ function TripPageInner(
   const { user: currentUser } = useCurrentUser();
   const explicitTripId = (effectiveUrlTripId && /^[\w-]+$/.test(effectiveUrlTripId))
     ? effectiveUrlTripId : getQueryTrip();
-  const { activeTripId, status: tripsStatus, trips: myTrips } = useTripSelection(currentUser?.id, { explicitTripId });
+  const { activeTripId, status: tripsStatus, trips: myTrips, setActiveTrip } = useTripSelection(currentUser?.id, { explicitTripId });
   // #1695：viewer / 匿名不提供刪除景點（與後端 hasWritePermission 的 role != 'viewer' 一致）。
   const canEditEntries = canEditTrip(myTrips?.find((t) => t.tripId === activeTripId), currentUser?.id);
   const resolveState = useMemo<ResolveState>(() => activeTripId
@@ -804,7 +806,19 @@ function TripPageInner(
       <main className="tp-page">
         {!loading && trip && (
           <TripHero
-            title={trip.title || trip.name}
+            title={(
+              <TripTitleSwitcher
+                label={trip.title || trip.name}
+                trips={myTrips ?? []}
+                activeTripId={activeTripId}
+                onPick={(id) => {
+                  if (id === activeTripId) return;
+                  setActiveTrip(id);
+                  navigate(routes.tripsSelected(id));
+                }}
+                testIdPrefix="trip-hero"
+              />
+            )}
             destinations={(trip.destinations ?? []).map((d) => d.name)}
             countries={trip.countries ?? myTrip?.countries}
             startDate={myTrip?.startDate ?? autoScrollDates[0]}
