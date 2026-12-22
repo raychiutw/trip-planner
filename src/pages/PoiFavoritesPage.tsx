@@ -142,7 +142,7 @@ const SCOPED_STYLES = `
   position: relative;
   font: inherit; font-size: var(--font-size-footnote); font-weight: 600;
   padding: 6px 14px; border-radius: var(--radius-full);
-  background: var(--color-background); color: var(--color-foreground);
+  background: var(--color-secondary); color: var(--color-muted);
   border: 1px solid var(--color-border);
   cursor: pointer;
   min-height: 36px;

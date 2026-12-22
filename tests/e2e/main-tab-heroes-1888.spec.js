@@ -163,6 +163,24 @@ test('收藏：篩選選中是淡柔褐底、選中前景色', async ({ page }) 
   expect(o).not.toBe(c.bg);
 });
 
+for (const scheme of ['light', 'dark']) {
+  test(`收藏：未選中篩選維持 #1888 之前的次要底、次要字（${scheme}）`, async ({ page }) => {
+    await open(page, 'favorites', MOBILE, { scheme });
+    if (scheme === 'dark') await expect(page.locator('body')).toHaveClass(/\bdark\b/);
+    const other = page.getByRole('group', { name: '景點類型篩選' }).getByRole('button', { name: '景點' });
+    await expect(other).toHaveAttribute('aria-pressed', 'false');
+    const s = await other.evaluate((el) => {
+      const probe = document.createElement('span');
+      document.body.appendChild(probe);
+      const resolve = (prop, t) => { probe.style[prop] = `var(${t})`; return getComputedStyle(probe)[prop]; };
+      const want = { bg: resolve('backgroundColor', '--color-secondary'), fg: resolve('color', '--color-muted') };
+      probe.remove();
+      return { bg: getComputedStyle(el).backgroundColor, fg: getComputedStyle(el).color, want };
+    });
+    expect({ bg: s.bg, fg: s.fg }).toEqual(s.want);
+  });
+}
+
 test('帳號：柔褐頭像在 hero 裡，登出維持紅色', async ({ page }) => {
   await open(page, 'account');
   const c = await accentColors(page);
