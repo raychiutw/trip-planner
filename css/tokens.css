@@ -2453,6 +2453,7 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
     --glass-reduce-scrim: #2C2C2E; --glass-reduce-scrim-hover: #1C1C1E;
   }
   body.dark { --glass-reduce-bg: var(--color-secondary); }
+  .tp-titlebar::before { background: var(--glass-reduce-bg); -webkit-mask-image: none; mask-image: none; }
 }
 
 /* 第三欄 sheet（.app-shell-sheet，背景 = --color-tertiary，owner 刻意的「再高一階」表面）。
@@ -2471,6 +2472,7 @@ body.dark .app-shell-sheet { --color-muted: #ABABB0; --color-destructive: #FF806
 @supports not (backdrop-filter: blur(1px)) {
   body { --tabbar-tint: var(--color-background); }
   body.dark { --tabbar-tint: var(--color-secondary); }
+  .tp-titlebar::before { background: var(--tabbar-tint); -webkit-mask-image: none; mask-image: none; }
 }
 
 /* ===== #1445 F16：標題類文字改 rem 後，手機（root 17px）的等值修正 =====

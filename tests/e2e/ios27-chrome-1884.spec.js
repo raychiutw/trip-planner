@@ -75,6 +75,46 @@ for (const { scene, title } of MAIN_TABS) {
   });
 }
 
+async function scrollEdge(page) {
+  return page.evaluate(() => {
+    const bar = document.querySelector('[data-testid="titlebar"]');
+    const cs = getComputedStyle(bar, '::before');
+    return { scrolled: bar.getAttribute('data-scrolled'), bg: cs.backgroundColor, mask: cs.maskImage || cs.webkitMaskImage, opacity: cs.opacity };
+  });
+}
+
+const anyAlpha = (c) => { const slash = c.match(/\/\s*([\d.]+)\s*\)$/); return slash ? parseFloat(slash[1]) : alpha(c); };
+
+test('捲動後標題列底下的 scroll edge 是半透明漸層（對照）：trips-list', async ({ page }) => {
+  await open(page, 'trips-list', { width: 390, height: 420 });
+  await scrollContent(page, 400);
+  const edge = await scrollEdge(page);
+  expect(edge.scrolled).toBe('true');
+  expect(edge.opacity).toBe('1');
+  expect(anyAlpha(edge.bg), `一般模式 scroll edge 半透明（${edge.bg}）`).toBeLessThan(1);
+});
+
+for (const pref of [
+  { name: 'reduced-transparency', feature: { name: 'prefers-reduced-transparency', value: 'reduce' } },
+  { name: 'prefers-contrast', feature: { name: 'prefers-contrast', value: 'more' } },
+]) {
+  for (const scheme of ['light', 'dark']) {
+    test(`${pref.name}：捲動後標題列的 scroll edge 改成不透明、不漸層 — ${scheme}`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Emulation.setEmulatedMedia', { features: [pref.feature] });
+      await open(page, 'trips-list', { width: 390, height: 420 });
+      expect(await page.evaluate((f) => matchMedia(`(${f.name}: ${f.value})`).matches, pref.feature), '模擬沒生效').toBe(true);
+      await scrollContent(page, 400);
+      const edge = await scrollEdge(page);
+      expect(edge.scrolled).toBe('true');
+      expect(edge.opacity).toBe('1');
+      expect(anyAlpha(edge.bg), `scroll edge 要不透明（${edge.bg}）`).toBe(1);
+      expect(edge.mask, 'scroll edge 不再用漸層遮罩淡出').toBe('none');
+    });
+  }
+}
+
 async function chromeColors(page) {
   return page.evaluate(() => {
     const probe = document.createElement('span');
