@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import BrandHero, { type BrandHeroStat } from '../shared/BrandHero';
-import { parseLocalDate } from '../../lib/mapDay';
+import { tripRangeSubtitle } from '../../lib/tripDateText';
 import { countryName, tripCountryCodes } from '../../lib/tripCountries';
 import { countdownText, type TripCountdown } from '../../lib/tripCountdown';
 
@@ -14,22 +14,10 @@ export interface NextTripHeroProps {
   countdown: TripCountdown;
 }
 
-const WEEKDAYS = '日一二三四五六';
-
-function shortDate(iso: string | null | undefined): string | null {
-  const d = parseLocalDate(iso);
-  return d ? `${d.getMonth() + 1}/${d.getDate()}（${WEEKDAYS[d.getDay()]}）` : null;
-}
-
 export default function NextTripHero({
   title, countries, startDate, endDate, dayCount, memberCount, countdown,
 }: NextTripHeroProps) {
   const places = tripCountryCodes(countries).map(countryName);
-  const start = shortDate(startDate);
-  const end = shortDate(endDate);
-  const range = start && end && start !== end ? `${start}– ${end}` : start;
-  const members = memberCount ? `${memberCount} 位旅伴` : null;
-  const subtitle = range && members ? `${range}· ${members}` : range ?? members;
   const stats: BrandHeroStat[] = [];
   if (dayCount) stats.push({ label: '天數', value: `${dayCount} 天` });
   if (memberCount) stats.push({ label: '旅伴', value: `${memberCount} 人` });
@@ -41,7 +29,7 @@ export default function NextTripHero({
       eyebrow={['下一趟', ...places].join(' · ')}
       eyebrowIcon="location-pin"
       title={title}
-      subtitle={subtitle || undefined}
+      subtitle={tripRangeSubtitle({ startDate, endDate, memberCount })}
       stats={stats}
       statsLabel="行程摘要"
     />

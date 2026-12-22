@@ -30,6 +30,7 @@ import { readTripView } from '../lib/tripViewState';
 import { useNewTrip } from '../contexts/NewTripContext';
 import ImportTripButton from '../components/trips/ImportTripButton';
 import NextTripHero from '../components/trips/NextTripHero';
+import { BrandHeroArt } from '../components/shared/BrandHero';
 import { pickNextTrip, tripStatus } from '../lib/nextTrip';
 import { useTripLifecycleConfirm } from '../hooks/useTripLifecycleConfirm';
 import AppShell from '../components/shell/AppShell';
@@ -483,8 +484,8 @@ body.dark .tp-trips-sort {
 
 /* Empty state hero — when user has 0 trips */
 .tp-trips-empty-hero {
-  background: linear-gradient(160deg, var(--color-accent-bg), var(--color-accent-subtle));
-  border-radius: 28px;
+  background: var(--gradient-brand);
+  border-radius: var(--radius-hero);
   padding: 40px 24px 32px;
   text-align: center;
   margin-top: 24px;
@@ -999,11 +1000,7 @@ export default function TripsListPage() {
           {!loading && !error && myTrips.length === 0 && (
             <section className="tp-trips-empty-hero" data-testid="trips-list-empty" aria-labelledby="trips-list-empty-title">
               <div className="tp-hero-icon" aria-hidden="true">
-                <svg className="tp-hero-icon-art" viewBox="0 0 160 160" focusable="false">
-                  <circle cx="80" cy="80" r="70" />
-                  <circle cx="80" cy="80" r="46" />
-                  <circle cx="80" cy="80" r="22" className="is-filled" />
-                </svg>
+                <BrandHeroArt className="tp-hero-icon-art" />
                 <svg className="tp-hero-icon-glyph" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
                   <rect x="3" y="6" width="18" height="14" rx="2" />
                   <line x1="3" y1="10" x2="21" y2="10" />
@@ -1120,11 +1117,7 @@ export default function TripsListPage() {
                         <Icon name="location-pin" />
                         <span className="tp-trip-card-eyebrow">{eyebrow(t.countries, t.dayCount)}</span>
                         {ended && <span className="tp-trip-card-status">已結束</span>}
-                        <svg className="tp-trip-card-band-art" viewBox="0 0 160 160" aria-hidden="true" focusable="false">
-                          <circle cx="80" cy="80" r="70" />
-                          <circle cx="80" cy="80" r="46" />
-                          <circle cx="80" cy="80" r="22" className="is-filled" />
-                        </svg>
+                        <BrandHeroArt className="tp-trip-card-band-art" />
                       </div>
                       <div className="tp-trip-card-body">
                         <h2 className="tp-trip-card-title">{t.title || t.name}</h2>

@@ -19,9 +19,9 @@ export interface BrandHeroProps {
   testId?: string;
 }
 
-export function BrandHeroArt() {
+export function BrandHeroArt({ className = 'tp-brand-hero-art' }: { className?: string }) {
   return (
-    <svg className="tp-brand-hero-art" viewBox="0 0 160 160" aria-hidden="true" focusable="false">
+    <svg className={className} viewBox="0 0 160 160" aria-hidden="true" focusable="false">
       <circle cx="80" cy="80" r="70" />
       <circle cx="80" cy="80" r="46" />
       <circle cx="80" cy="80" r="22" className="is-filled" />

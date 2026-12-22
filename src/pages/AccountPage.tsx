@@ -154,8 +154,6 @@ const SCOPED_STYLES = `
   display: grid; grid-template-columns: repeat(3, 1fr);
   gap: 8px; width: 100%;
 }
-.tp-account-hero-stat { padding: 10px 12px; border-radius: 14px; background: var(--color-background); }
-body.dark .tp-account-hero-stat { background: var(--color-secondary); }
 .tp-account-hero-stat-value {
   font-size: var(--font-size-title3); font-weight: 800;
   color: var(--color-foreground);
@@ -585,7 +583,7 @@ export default function AccountPage() {
               ['totalDays', '天旅程'],
               ['collaboratorCount', '位旅伴'],
             ] as const).map(([key, label]) => (
-              <div className="tp-account-hero-stat" key={key}>
+              <div className="tp-brand-hero-stat tp-account-hero-stat" key={key}>
                 <span className="tp-account-hero-stat-value">
                   {statsLoading
                     ? <span className="tp-account-skeleton" aria-hidden="true" />

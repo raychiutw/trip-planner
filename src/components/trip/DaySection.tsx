@@ -10,7 +10,8 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import clsx from 'clsx';
 import DaySkeleton from './DaySkeleton';
 import Timeline from './Timeline';
-import { parseLocalDate, toTimelineEntry } from '../../lib/mapDay';
+import { toTimelineEntry } from '../../lib/mapDay';
+import { shortDateLabel } from '../../lib/tripDateText';
 import { useTripId } from '../../contexts/TripIdContext';
 import { useTripSegments, type TripSegment } from '../../hooks/useTripSegments';
 import type { Day, DaySummary } from '../../types/trip';
@@ -130,8 +131,6 @@ function getTotalHours(start: string | null, end: string | null): number | null 
   return Math.round(diff / 60);
 }
 
-const WEEKDAYS = '日一二三四五六';
-
 const DaySection = React.memo(function DaySection({
   dayNum,
   day,
@@ -183,10 +182,7 @@ const DaySection = React.memo(function DaySection({
     [day?.timeline],
   );
 
-  const dateLabel = useMemo(() => {
-    const d = parseLocalDate(daySummary?.date ?? day?.date ?? null);
-    return d ? `${d.getMonth() + 1}/${d.getDate()}（${WEEKDAYS[d.getDay()]}）` : '';
-  }, [daySummary?.date, day?.date]);
+  const dateLabel = shortDateLabel(daySummary?.date ?? day?.date) ?? '';
   const label = daySummary?.label ?? day?.label ?? '';
   const title = label || dateLabel;
 
