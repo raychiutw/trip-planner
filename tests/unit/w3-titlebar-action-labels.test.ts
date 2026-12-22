@@ -50,6 +50,6 @@ describe('W3: 桌機 TitleBar action icon + 可見 label（推翻 v2.31.90 icon-
 
   it('PoiFavoritesPage 既有 title 仍 in place (regression check)', () => {
     const favoritesPage = read('src/pages/PoiFavoritesPage.tsx');
-    expect(favoritesPage).toMatch(/title="探索"/);
+    expect(favoritesPage).toMatch(/title="新增收藏"/);
   });
 });

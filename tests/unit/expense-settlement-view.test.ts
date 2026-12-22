@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ledgerSettlement, myPosition, totalSpend, transfersFor } from '../../src/lib/expense/settlementView';
+import { ledgerSettlement, mySpending, myPosition, totalSpend, transfersFor } from '../../src/lib/expense/settlementView';
 import type { ExpenseLedger, LedgerExpense, LedgerRepayment } from '../../src/lib/expense/types';
 
 const TRIP = 'trip-a';
@@ -89,5 +89,26 @@ describe('分帳頁的結算', () => {
 
     expect(totalSpend(ledger)).toEqual([{ currency: 'JPY', amount: 3000 }, { currency: 'TWD', amount: 600 }]);
     expect(transfersFor(settlement, null)).toHaveLength(2);
+  });
+});
+
+describe('分帳 hero：我付了、我的份', () => {
+  it('按幣別加總：我先墊的全額算「我付了」，每筆我分到的算「我的份」', () => {
+    const ledger = ledgerOf({ expenses: [expense('e1', 'JPY', 3000, ME), expense('e2', 'TWD', 600, AMY), expense('e3', 'JPY', 1000, AMY)] });
+    expect(mySpending(ledger)).toEqual([
+      { currency: 'JPY', paid: 3000, share: 2000 },
+      { currency: 'TWD', paid: 0, share: 300 },
+    ]);
+  });
+
+  it('沒參與分攤、也沒付錢的幣別不列；不是成員回空陣列', () => {
+    const solo = { ...expense('e4', 'TWD', 800, AMY), splits: [{ memberId: AMY }] };
+    expect(mySpending(ledgerOf({ expenses: [expense('e1', 'JPY', 3000, ME), solo] }))).toEqual([{ currency: 'JPY', paid: 3000, share: 1500 }]);
+    expect(mySpending(ledgerOf({ myMemberId: null }))).toEqual([]);
+  });
+
+  it('還款不算支出', () => {
+    const ledger = ledgerOf({ expenses: [expense('e1', 'JPY', 3000, ME)], repayments: [repayment('r1', 'JPY', 1500, AMY, ME)] });
+    expect(mySpending(ledger)).toEqual([{ currency: 'JPY', paid: 3000, share: 1500 }]);
   });
 });

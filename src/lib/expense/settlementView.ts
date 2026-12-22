@@ -1,4 +1,4 @@
-import { settle, type Currency, type Settlement, type Transfer } from '../splitCore';
+import { apportion, settle, type Currency, type Settlement, type Transfer } from '../splitCore';
 import type { ExpenseLedger } from './types';
 
 export interface CurrencyTransfer extends Transfer {
@@ -59,4 +59,26 @@ export function totalSpend(ledger: ExpenseLedger): { currency: string; amount: n
   return [...totals.entries()]
     .sort(([a], [b]) => (order.indexOf(a) === -1 ? 99 : order.indexOf(a)) - (order.indexOf(b) === -1 ? 99 : order.indexOf(b)) || a.localeCompare(b))
     .map(([currency, amount]) => ({ currency, amount }));
+}
+
+export interface MySpending {
+  currency: string;
+  paid: number;
+  share: number;
+}
+
+export function mySpending(ledger: ExpenseLedger): MySpending[] {
+  const me = ledger.myMemberId;
+  if (!me) return [];
+  const totals = new Map<string, MySpending>();
+  for (const e of ledger.expenses) {
+    const paid = e.payerId === me ? e.amount : 0;
+    const share = apportion(e).find((s) => s.memberId === me)?.amount ?? 0;
+    if (paid === 0 && share === 0) continue;
+    const t = totals.get(e.currency) ?? { currency: e.currency, paid: 0, share: 0 };
+    totals.set(e.currency, { currency: e.currency, paid: t.paid + paid, share: t.share + share });
+  }
+  const order = [...ledger.settings.travelCurrencies, ledger.settings.homeCurrency];
+  const rank = (c: string) => (order.indexOf(c) === -1 ? 99 : order.indexOf(c));
+  return [...totals.values()].sort((a, b) => rank(a.currency) - rank(b.currency) || a.currency.localeCompare(b.currency));
 }

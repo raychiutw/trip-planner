@@ -143,6 +143,41 @@
 >
 > ⚠ **遷移狀態（別把未遷移當成 regression）**：本規則自 #1156 起對**新 code 一律生效**，既有 call-site 逐頁收斂中 —— 計數口徑 `grep -rhoE '(^|[;{ ])color: var\(--color-accent\)' src/ | wc -l` 命中 **29 個檔、59 處**（`-l` 給檔數、`-ho` 給處數），**不含** `border-color`（邊框走 3:1，本規則允許）。其中 `TripsListPage.tsx` 的 2 處是本節核准的 `aria-hidden` 裝飾例外，不是待遷移 —— **實際待辦是 28 檔 57 處**。已完成：行程一覽頁（#1156）。進行中：信箱驗證等候頁／登入工作階段頁（#1157）、地圖頁 day 標籤（#1168）、titlebar back/action hover（#1169）。其餘尚未開票。看到未遷移的 call-site 請歸到對應票或另開，不要當成本規則的違反紀錄。
 
+#### 柔褐應出現／不應出現（2026-12-22 立，#1879；依據 Apple HIG Branding 2026-09 改版）
+
+HIG Branding 2026-09 改版寫明：品牌色要少用在控制項上，改放到**會捲動的內容層**。完整引文與來源見研究文件 [`docs/research/2026-12-21-ios-liquid-glass-buttons-sheets-accent-color.md`](docs/research/2026-12-21-ios-liquid-glass-buttons-sheets-accent-color.md) 第 8 節；App 與 Web 同一套規則，衝突時以 App 為準。
+
+**五類用途**：每一處柔褐都要說得出屬於哪一類 —— **主要動作、選中、狀態、內容層品牌區塊、可互動文字**。說不出來就不上色。
+
+**✅ 應出現**
+
+| # | 區域 | 呈現 |
+|---|---|---|
+| C1 | 主要動作（完成、建立、儲存） | `--color-accent-fill` 實心底＋`--color-accent-foreground`；每畫面 toolbar ≤1 顆、內容區 ≤2 顆 |
+| C2 | 選中狀態：底部 tab、側欄主導覽、Day tab | `--color-accent-bg` 底＋`--color-selected-fg` 前景＋實心 icon（[ADR-0013](docs/adr/0013-selection-style-tonal-bg-solid-icon.md)） |
+| C3 | 狀態指示：衝突數、未讀、「進行中」「今天」、hero 的倒數格 | 柔褐小 badge／圓點或實心格＋文字（不能只靠顏色） |
+| C4 | 內容層品牌區塊：品牌 hero、每日色卡、行程色帶卡、空狀態插圖 | `--color-accent-bg` → `--color-accent-subtle` 漸層或淡底，放在**捲動內容裡**，不放在 bar 上；區塊內的 eyebrow 可用 `--color-accent-text` |
+| C5 | 內容裡的裝飾圖示與結構線：時間軸節點與連接線、類型 icon 圓底、Day 序號 | `aria-hidden` 裝飾可用 `--color-accent`；承載資訊的用 `-text` 深階 |
+| C6 | 可互動文字：連結、文字鈕 | `--color-accent-text` |
+| C7 | 焦點框 | `--color-focus-ring` |
+| C8 | 空狀態 | 柔褐插圖或圖示＋一顆實心主要動作 |
+
+**❌ 不應出現**
+
+| # | 區域 | 理由 |
+|---|---|---|
+| X1 | 標題列、底部 tab bar、側欄的整片背景 | HIG Toolbars：減少 bar 背景；實心色 bar 會把內容框起來 |
+| X2 | 標題列每一顆圖示都上柔褐 | 全部上色就沒有重點 |
+| X3 | 同一畫面多顆實心柔褐按鈕 | HIG Color：不要替多個控制項的背景上色 |
+| X4 | 非互動的內文、標題（品牌區塊 eyebrow 與時間軸類型小標除外，見 C4、C5） | 與互動色混淆；時間軸類型小標（`.tp-rail-sub-type`）是時間軸結構的一部分，#1882 併票由 owner 確認用 `--color-accent-text` |
+| X5 | 破壞性動作 | 一律 `--color-destructive` |
+| X6 | 玻璃面上再疊一層柔褐玻璃 | 避免 glass on glass |
+| X7 | 資訊色（info） | info 維持 systemBlue（見 §語意色的角色分離） |
+
+**通則**：內容層的柔褐面積要大於 chrome 的柔褐面積，chrome 只留 C1–C3 的點狀用色；淺色、深色、提高對比三種外觀都要過（文字 ≥4.5:1、非文字 UI ≥3:1）；選中與狀態要有顏色以外的第二訊號；Day palette 10 色例外不變（§Data Visualization 例外）。不新增顏色，新的語意 token 放 plain `:root`／`body`，不放 `@theme`。
+
+**品牌 hero（`BrandHero`，`src/components/shared/BrandHero.tsx`）**：eyebrow（圖示＋文字）、標題、副標、選用統計格、選用主要動作。底是 `--color-accent-bg` → `--color-accent-subtle` 160° 漸層、圓角 28px，右上角同心圓裝飾 `aria-hidden`。統計格底淺色 `--color-background`、深色 `--color-secondary`；**最多一格實心**（`--color-accent-fill`＋`--color-accent-foreground`，用於狀態，如行程倒數），多給的實心旗標只取第一格。行程頁的 hero 標題就是頁面 h1；可切換的行程超過一筆時，標題本身是 `TripTitleSwitcher`（testid 前綴 `trip-hero`，行程名稱後接 chevron），手機與桌機都不用捲過 hero 就能切換行程（#1879）。標題列的切換器只在手機保留（hero 捲走後才出現）；桌機標題列的行程名稱是純文字，切換行程只有 hero 一個入口。
+
 
 ### 語意色的角色分離（HIG，2026-07-26 立）
 
@@ -254,7 +289,7 @@ POI 類型 → tone，由 `deriveTypeMeta` 決定，驅動卡片同色系淡底 
 > **tone 套用範圍（v2.54）**：時間軸卡 `.tp-rail-item` + 展開明細 `.tp-rail-detail` + 收藏頁卡 `.favorites-card`（`poiTypeToTone(poiType)` 驅動，因非 `TimelineEntryData`）。**收藏/愛心 affordance = 粉**：ExplorePage `.explore-poi-heart.is-saved` + `.poi-actions button.saved` → `--color-accent-3`（與卡片 tone 無關，永遠粉）。探索卡卡身（`.explore-poi-card`，v2.54.1）依 `poiTypeToTone` 上同色系淡底 + 類型標籤 tone 色。**cover 漸層（v2.54.11）**：從舊的 8 色 hash 裝飾改為**依 POI 類型三色**（`--tone → --tone-deep`，與行程一覽 cover 一致）—— /qa 三色比例稽核發現舊 8 色 cover（5/8 冷色）讓探索整頁像彩虹、非木棕主，故統一回三色。neutral 顯式回 accent。
 > **編輯/輸入面（v2.54.2）**：分類選擇器 `CategoryPicker` 每格 tile 帶 `data-tone={poiTypeToTone(type)}`，**選中態**用該分類自己的 tone（picker = 三色 legend，選餐廳亮粉、住宿亮 sage、景點/購物亮柔褐）；加入行程精靈的 POI 摘要框 `.tp-form-poi-summary`（`AddPoiFavoriteToTripPage`）依加收藏 POI 類型上 tone。至此顯示面 + 編輯面皆涵蓋。
 > **時間軸時間顯示（v2.55.14）**：timeline 卡 sub-line `.tp-rail-sub-time` 顯示**抵達–離開區間**（en-dash「–」，`formatTimeRange(start, end)`）+ 停留時數 `formatDurationCompact`，例「09:00–13:00 · 景點 · 4 hr · ★4.6」。只有抵達（無 end）→ 顯示單一時間不加區間；只有離開（罕見）→ 顯示離開時間。`endTime` 資料早存於 `trip_entries.end_time`、EditEntryPage 可編、用來算停留時數，v2.55.14 才在 timeline sub-line 把**離開時間絕對值**顯示出來（先前只顯示抵達）。列印行程表 `entry.time` 早已是 `start-end` 合成（`mapDay` composedTime，hyphen），故只改互動 timeline。mockup `tp-stop-v-time` 同步加區間（grid time col 60→88px 容納）。
-> **正選細類 label（v2.55.75）**：timeline 卡展開的「景點說明」補上正選（master, `sortOrder=1`）POI 的**細類 label**（`.tp-rail-poi-type`，`poiCategoryLabel(master.category)` → 拉麵/神社/百貨），與 ExplorePage 卡、備選卡同源。**只取細類、不 fallback 粗類 type**：正選已有相鄰的 collapsed row 粗類 badge（`.tp-rail-sub-type` = `deriveTypeMeta`），若再 fallback 粗類會冒出重複回聲；故無 Google `primaryType` 時正選 pill 不顯示（備選卡無相鄰 badge，仍保留 `poi.type` fallback）。**粗類 vs 細類分工**：collapsed row 粗類 badge 驅動三色 tone（景點/用餐，不變）；細類只在展開明細＋探索卡顯示，屬純資訊 label、不影響 tone。修正 v2.30.14「master 升格景點說明」時漏掉細類、導致每日行程頁看不到 v2.55.73 新分類的缺口。
+> **正選細類 label（v2.55.75）**：timeline 卡展開的「景點說明」補上正選（master, `sortOrder=1`）POI 的**細類 label**（`.tp-rail-poi-type`，`poiCategoryLabel(master.category)` → 拉麵/神社/百貨），與 ExplorePage 卡、備選卡同源。**只取細類、不 fallback 粗類 type**：正選已有相鄰的 collapsed row 粗類 badge（`.tp-rail-sub-type` = `deriveTypeMeta`），若再 fallback 粗類會冒出重複回聲；故無 Google `primaryType` 時正選 pill 不顯示（備選卡無相鄰 badge，仍保留 `poi.type` fallback）。**粗類 vs 細類分工**：collapsed row 粗類 badge 驅動卡片三色 tone（景點/用餐，不變），badge 文字本身自 #1882 起一律 `--color-accent-text`（時間軸柔褐，owner 併票確認），不再跟 tone 走 `--tone-deep`；細類只在展開明細＋探索卡顯示，屬純資訊 label、不影響 tone。修正 v2.30.14「master 升格景點說明」時漏掉細類、導致每日行程頁看不到 v2.55.73 新分類的缺口。
 
 > **就地改起訖時間 + 備選升正選 + 依抵達重排（v2.55.51，mockup `docs/design-sessions/2026-07-10-entry-inline-time-promote.html`）**：
 > - **起訖時間 chip（V2）**：sub-line 的時間從唯讀 `.tp-rail-sub-time` 改為可點的 `.tp-rail-time-chip`（柔褐 tonal 膠囊 + pencil；無時間 → 虛線「設定時間」）。點擊 → **portal 浮出**（逃離 `.tp-rail-content` 的 `overflow:hidden` 裁切，`position:fixed` 依 chip rect 定位、z 1000 低於內層 `.tp-time-popover` 1100）小 popup，內含**共用 `TripTimePicker`** 的抵達 / 離開兩欄 + 完成。**存檔於關閉時**（完成 / outside-click）：把 draft 與原值 diff，只送有變欄位、一次 PATCH `/entries/:eid { start_time?, end_time? }`（LWW，同 inline 備註；起訖同批 → 後端只重排一次、不每 pick 一發）。收合狀態亦可改、不必進全編輯頁。**a11y**：sub-line 內含可 focus 的 chip button；若 `.tp-rail-head` 掛 `role="button"`，其子孫依 WAI-ARIA 變 presentational → 吞掉 chip。故 head 保持無語意 `div`（onClick 供滑鼠整列點展），toggle 語意 + `aria-expanded` + 鍵盤 focus 移到獨立 caret `<button>`（`.tp-rail-caret`），chip 為正常曝露的 sibling。popup 為 `role="dialog" aria-modal="true"`；開啟時焦點移入容器（`tabIndex=-1`，否則鍵盤停在 chip、要 tab 過整頁才到 picker），Escape 關閉並存檔、焦點歸還 chip（#1445：用滑鼠點開時焦點留在 chip，popup 自己的 onKeyDown 收不到，另掛 document **capture** 層 Esc——`preventDefault` 讓桌機右欄 panel 的 Esc 不再連帶關閉；IME 組字、長按重複、其他浮層在最上層時讓位；焦點在 popup 內仍由 popup 處理，不會存兩次）。
@@ -340,16 +375,16 @@ POI 類型 → tone，由 `deriveTypeMeta` 決定，驅動卡片同色系淡底 
 > **⚠️ rev2 owner 2026-07-19（桌機 macOS sidebar，§10.1；mockup `docs/design-sessions/2026-07-19-rev2-desktop-macos-sidebar.html` sign-off）**：桌機 primary nav（聊天/行程/地圖/收藏）**搬回左欄 sidebar 頂部**（macOS Music/Mail 形制），**桌機隱藏底部浮動玻璃膠囊**（`AppShell` @≥1024 `.app-shell-bottom-nav display:none`）。sidebar 結構＝品牌 → **主導覽**（現為 5-tab，ADR-0017）→ 「我的行程」清單 → 帳號 chip 左下。**sidebar 材質改 vibrancy 半透明毛玻璃**（暖奶油：`color-mix(--color-background 72%)` + `backdrop-filter: blur(30px)`，走主 app token 自動 light/dark adapt，取代舊固定深棕 `--color-sidebar-*`）〔2026-11-13 更正：材質已改實底 tint source list（#1689），現行描述見 §Desktop Sidebar〕。primary IA + active 判定抽到 `navItems.ts` 單一來源（`GlobalBottomNav` 手機膠囊 + `DesktopSidebar` 共用，無漂移）。三欄 grid `216px 1fr 1fr`（`--grid-3pane-desktop`）。
 - **Primary IA:** 行程 / 地圖 / 分帳 / 收藏 / Bot —— **5-tab**（#1847，[ADR-0017](docs/adr/0017-five-root-tabs-with-expense.md) 取代「固定四個」；分帳字符 `nav-split`／`nav-split-fill` 以 App 的 `CupertinoIcons.arrow_right_arrow_left_circle_fill` 為準，#1828），預設停在行程（單一來源 `navItems.ts` `PRIMARY_NAV_ITEMS`，手機膠囊與桌機 sidebar 共用；Bot 在手機最後一格、桌機 sidebar 最下面帳號列上方，ADR-0015）。**帳號移出 tab slot**：手機 header 右上 `person.crop.circle` 圓圈 → 開有自己 Navigation Stack 的 **Account sheet**（關閉回原頁原狀態、deep-link 相容）；桌機 sidebar 左下 account chip → 同 Account sheet／popover。**桌機（≥1024）：primary nav 在左欄 sidebar 頂部**（§10.1，另有「我的行程」清單與左下 account chip）；**手機（<1024）：底部浮動玻璃膠囊**（`GlobalBottomNav`）。
   - ✅ **帳號入口＝Account sheet（2026-07-23 grill v2 owner 拍板，鏡像 app #82）**：帳號**移出 tab**（當時為 4-tab，現為 5-tab），改 header `person.crop.circle` 圓圈 → Account sheet。圓圈內是人像圖示（`nav-account`，比照 App，不再顯示姓名首字），可及名稱維持「帳號」；桌機 sidebar 帳號列仍顯示姓名與信箱。「行程」root tab 圖示是行李箱（`nav-suitcase`，描邊；`nav-suitcase-fill` 實心版供選取樣式用，2026-11-14 #1701，比照 App），不再是房子。**此決策 supersede 同日稍早 #1120 的「帳號保留第 5 tab」裁定** —— owner 於 grill v2 選定 app #82 的 4-tab + sheet 模型（profile-circle 慣例、釋出 tab slot）。〔實作（W1）：`navItems.ts` 移除 `account` item（5→4）；`AccountCircle` 從導向 `/account` 改為開 Account sheet 容器（自有 nav stack）；圓圈 hit area 放大到 44 CSS px（原視覺尺寸 30×30 過小）。桌機 sidebar 左下 chip 同步指向 sheet。〕
-- **Operation drill-down（rev2，v2.55.97）:** 操作頁（見上 Operation stacking）桌機右欄 panel + **手機全頁下鑽**都用共用 `StackPanelHeader`（`‹` 前一頁 / `✕` 整個關閉，iOS Apple One `.dd-top`），非 TitleBar。完成鈕走標題列右側：`StackPanelHeader` 有右側 primary action slot（`primaryAction`，放在 `✕` 之前），見「Form Pages > 表單頁主要動作」。「探索」自 v2.21.0 起降為 `/favorites` 頁右上 secondary action（ghost variant），保留路由 `/explore` 為次要 entry。`/explore` TitleBar 含**左側返回 button**（v2.23.7）→ `/favorites`；history-aware fallback `/favorites`。
+- **Operation drill-down（rev2，v2.55.97）:** 操作頁（見上 Operation stacking）桌機右欄 panel + **手機全頁下鑽**都用共用 `StackPanelHeader`（`‹` 前一頁 / `✕` 整個關閉，iOS Apple One `.dd-top`），非 TitleBar。完成鈕走標題列右側：`StackPanelHeader` 有右側 primary action slot（`primaryAction`，放在 `✕` 之前），見「Form Pages > 表單頁主要動作」。「探索」自 v2.21.0 起降為 `/favorites` 頁右上 secondary action（#1892 起是膠囊左邊的「新增收藏」），保留路由 `/explore` 為次要 entry。`/explore` TitleBar 含**左側返回 button**（v2.23.7）→ `/favorites`；history-aware fallback `/favorites`。
 - **Desktop shell（rev2 §10.1）:** 三欄 `216px 1fr 1fr` — 左欄 **macOS sidebar**（實底 tint source list，#1689：品牌 → 5-tab 主導覽 → 可摺疊的我的行程清單 → 帳號列左下）｜ 中欄行程 ｜ 右欄地圖 + 堆疊面板；**桌機無底部膠囊**（primary nav 在 sidebar）。 **側欄點行程（#1693）**：留在目前的 root tab——地圖→該行程地圖、分帳→該行程分帳、其他→行程詳情；判斷集中在 `navItems.ts` 的 `tripDestination`，與地圖頁 trip switcher 共用。
 - **中欄／右欄分隔線（#1710，owner 2026-11-14 簽核原型 #1704 變體 A）:** `AppShell` 三欄時第 3 欄左緣有 `role="separator"`（`aria-label="調整中欄與右欄寬度"`、`tabindex=0`、`aria-valuenow`＝中欄百分比）。平時 1px `--color-border`，hover／拖曳／鍵盤聚焦變 3px `--color-accent`；拖曳（Pointer Events）、方向鍵 ±2%、雙擊回 1:1；最小寬 中欄 400／右欄 360。寬度只存在 React state（不持久化）；手機（<1024）與列印隱藏。
 - **子頁 toolbar 返回（rev2 §10.5）:** collab / explore 等從某頁進入的子頁，`TitleBar` 用 `backLabelVisible` → macOS toolbar 式「`‹` <backLabel>」可見文字返回（chevron + `--color-accent-text` 文字，`.tp-titlebar-back--labeled`；實作用同值的 `--color-accent-deep`）；行程詳情維持 icon-only 44×44 back（`backLabelVisible` 預設 false）。
 - **表單頁桌機版面（§10.4，帳號頁於 2026-11-13 改版；原 2026-07-19「hero 收窄置中、設定兩欄」作廢）:** account 桌機採**版面 A**——單欄；個人卡橫式（頭像、姓名信箱、三項統計）與各設定分區（含「帳號」群組）垂直堆疊、**同一個容器寬度**；容器 `max-width: 1040px`（Content Width，不新增 token）並填滿，視窗 ≥1440 不再攤開、<1440 隨視窗縮，手機仍直式單欄。統計區三態：載入中＝骨架（`aria-busy`、視覺隱藏「統計載入中」）、失敗＝統計區內的警示列＋「重試」、成功＝數字；統計與「我的行程」清單請求有 15 秒逾時（逾時轉失敗態）。new-trip 桌機加寬（線性表單不 full-bleed）。
   - **帳號 sheet 形態（#1711，owner 2026-11-14 簽核 #1705 變體 A）:** 桌機（視窗 ≥720）帳號開成**置中實心卡片** 560×720（視窗矮時縮到 100vh-48、超出在卡內捲動；圓角 20、backdrop 壓暗、✕ 在右上），比照 App regular form sheet；<720 維持全螢幕。focus trap／Esc／backdrop 關閉沿用 `useSheetBehavior`；帳號入口仍在 sidebar 左下。**卡片內個人卡一律直式** —— 上述版面 A 的橫式規則只在「不在 sheet 內」（直接開 `/account` 全頁）時套用（`.tp-account-shell.is-sheet` 排除），因為卡片寬與視窗寬無關。
 - **Compact shell:** sticky page titlebar + right-side hamburger menu + bottom nav。**底部 tab 常駐，捲動不隱藏**（owner 2026-07-20 / 07-21 兩次要求；捲動隱藏的 scroll-direction 邏輯已於 2026-07-21 整個移除，見 `AppShell.tsx:232`）。**唯一例外：手機軟鍵盤彈出時收起 root tab**（Apple HIG，v2.57.41）——`useKeyboardInset`（app root 全站掛一次）偵測 visualViewport inset > 120px（過濾 Safari URL bar 顯隱）→ documentElement 掛 `data-kb-open` → CSS 把浮動膠囊往下滑出畫面；鍵盤收起沿 transition 滑回。**底部互動元件讓位**：地圖 POI 卡用 `--nav-overlay-h`（80px = 膠囊 footprint 72 + 8px 呼吸間距）+ safe-area 讓位，與膠囊間距一致 8px（v2.57.41 從 88px 收緊）。**凡是手機整頁、底部有可互動內容的頁面都要讓出這段高度**（#1445：共編設定的「角色」選項、行程列表最後一張卡、收藏頁最後一張卡原本被蓋住）；膠囊本身 `max-width: 100vw − 16px` 且五個分頁可縮，手機 200% 縮放（195px）不再切掉頭尾分頁。
-- **Compact header trailing（v2.57.42）:** 主功能頁與行程明細 header 右側順序＝**主要動作（＋）· ⋯ · 帳號圓圈**（HIG trailing；`TitleBar` 的 `account` slot 排在 `actions` 之後即最右；桌機由 CSS 隱藏帳號圓圈，走 sidebar 左下帳號 chip）。
-- **Header rule:** 所有主功能頁 titlebar 一律 sticky；桌機與 compact 都是單行標題，不放 eyebrow、meta、helper text。
-- **Map exception:** 地圖頁可 full bleed，仍保留統一 sidebar / titlebar / bottom nav 行為。
+- **Compact header trailing（v2.57.42）:** 主功能頁與行程明細 header 右側順序＝**新增（＋）· ⋯ 或篩選 · 帳號圓圈**，前兩顆同一顆玻璃膠囊（#1892）（HIG trailing；`TitleBar` 的 `account` slot 排在 `actions` 之後即最右；桌機由 CSS 隱藏帳號圓圈，走 sidebar 左下帳號 chip）。
+- **Header rule:** 所有主功能頁 titlebar 一律 sticky；桌機是單行標題，compact 主分頁不顯示標題（#1892），不放 eyebrow、meta、helper text。
+- **Map exception:** 地圖頁可 full bleed，仍保留統一 sidebar / titlebar / bottom nav 行為。標題列與底部景點卡不疊在地圖上，頁面底是 `--color-secondary`、行程下拉、景點卡、浮在地圖上的 Day 列共用同一種加深的玻璃底（`--color-background` 90%，降低透明度或提高對比時不透明；#1892，與 App 同一規則）。選中的景點名稱維持 `--color-foreground`，不用柔褐：文字對比不受底圖深淺影響，`tests/e2e/root-toolbar-1892.spec.js` 用截圖像素守 ≥4.5:1。
 - **Trip detail DayNav:** sticky 在 titlebar 下方，**常駐不隨捲動隱藏**（與 bottom nav 同 2026-07-21 決策）。
 - **Trip detail source:** 行程明細頁 desktop / compact 必須共用同一個內容結構與狀態來源；只允許外層 layout responsive，避免兩套明細頁造成行為與 UI 漂移。
 - **Operation stacking（rev2，v2.55.96）:** 6 條操作流程（加景點 / 新增 / 複製移動 / 換景點 / 編輯景點 / 編輯行程）在**桌機（≥1024）以右欄堆疊面板**呈現、**不是整頁**：`TripStackLayout`（pathless layout route，包 6 條操作路由）render 三欄 host（sidebar｜`<TripPage noShell>` 中欄行程詳情｜右欄 sheet = 操作面板），操作面板走 `OperationShell` bare 形態（`StackPanelHeader` = `‹` 前一頁 / `✕` 整個關閉），中欄詳情 context 全程保留。**堆疊層級語意（rev2 F9，mockup `layer.l2/l3`）**：桌機**第一層**（從 timeline / ⋯ menu 進的操作，L2 modal）**只給右上「✕」關閉、不給「‹」**；**從另一操作 push 進來**（如 編輯景點 →「變更景點」，L3+）才左上「‹」回前頁 + 右上「✕」。操作是 route-swap（`SheetStackContext` 只有 `inStack` boolean、無真 component stack），故靠 `navigate` 帶 `state.depth`（L3 push 時 +1；EditEntry→ChangePoi 帶 depth:2）標記層級；`OperationShell` 的 `showBack = !inStack || depth>1`（手機全頁下鑽一律 ‹+✕）。**‹ 的 Back 語意（G-S1「Back moves one level」）**：`depth>1` → `navigate(-1)` 退回上一操作頁（委派瀏覽器 history，與 back/forward 同步）；`depth≤1`（手機 L2 / deep-link 冷啟）→ 頁自帶 explicit `back`（回 trip，**不** navigate(-1) → 不踢出 app；depth gate 避開 v2.33.139 移除 blanket navigate(-1) 的 footgun）。`✕`=closeStack 回 trip。**`StackPanelHeader` ‹/✕ 皆有 44 CSS px hit area**（專案目標，見 Web 驗收表）。**手機（<1024）維持整頁 drill-down**（`OperationShell` render `AppShell + TitleBar`）。URL 不變（`/trip/:id/*`），deep-link 不破。
@@ -435,7 +470,15 @@ POI 類型 → tone，由 `deriveTypeMeta` 決定，驅動卡片同色系淡底 
 - 主功能 root (`/trips` `/map` `/favorites` `/bot` `/account`):
   - 左側: 無 back button
   - 中間: page identity (「行程」/「地圖」/「收藏」/「Bot」/「帳號」)
-  - 右側: optional action (e.g.「+ 新增行程」/「探索」)。`/favorites` 頁右上 = `.tp-titlebar-action` ghost variant 「探索」（icon: search）→ navigate `/explore`。
+  - 右側: 見下「主分頁右上按鈕」
+
+**主分頁標題列（#1892，owner 2026-12-22；[ADR-0019](docs/adr/0019-root-tab-toolbar-group-no-large-title.md)，取代 #1884 的大標題）**
+- **右上按鈕**：兩顆圈成同一顆玻璃膠囊（`.tp-titlebar-group`），左邊「新增」、右邊「…」或篩選；帳號圓圈獨立一顆，在膠囊右側（手機）。行程一覽＝新增行程｜…（匯入行程 JSON）；分帳＝新增支出｜…；收藏＝新增收藏（→ `/explore`）｜篩選。「＋」是玻璃上的圖示，不是實心柔褐。viewer 沒有「新增」時膠囊只剩一顆。
+- **桌機**：同樣的順序與膠囊，按鈕保留文字 label；標題列的頁面名稱維持單行顯示。
+- **手機（≤760px）沒有可見的頁面標題**：捲動前後都不顯示，`TitleBar` 的 `rootTab` 把 h1 留給讀屏（`.sr-only`）。
+- **行程下拉置頂**：分帳用 `TitleBar` 的 `switcher` 放在標題列左側，h1 固定是「分帳」（讀屏用）；手機的分帳與地圖用同一個 `TripTitleSwitcher` 玻璃膠囊（材質同按鈕膠囊），長名稱截斷。收藏沒有行程下拉。
+- **收藏的篩選鈕**：開合「地區／類型」兩排 chip，手機預設收合、>760px 預設展開；收合且有套用條件時，圖示用選中前景色、`aria-label` 寫出條件，清單上方顯示「篩選：…」與「清除篩選」。沒有收藏時停用。
+- 行程頁（非主分頁）的 `largeTitle="external"` 不變：hero 的 h1 捲走後標題列才顯示行程名稱。
 - 第二層 (settings 子頁 / 從某頁進入的獨立子頁如 collab / explore):
   - 左側: 36×36 chevron-left back button + `aria-label`（或 §10.5 的 labeled 返回）
   - 中間: page identity (「共編設定」/「探索」)
@@ -453,12 +496,13 @@ POI 類型 → tone，由 `deriveTypeMeta` 決定，驅動卡片同色系淡底 
 
 **Button family radius 統一規則**
 所有 TitleBar button (含返回 / icon trigger / action) **一律 radius-md (8px)** — 不用 radius-full pill。
+**例外（#1879／#1884，iOS 27 標題列）**：手機（≤760px）的返回鈕玻璃 `.tp-titlebar-back` 與按鈕組玻璃 `.tp-titlebar-group`（含組內按鈕）用 `--radius-full` 膠囊 —— iOS 26 起按鈕預設膠囊形、返回鍵與自訂按鈕各自分組浮在 Liquid Glass 上（研究文件第 3.2、4.2 節），方角會與底部 tab bar 的膠囊玻璃不成一套。桌機只有兩顆以上按鈕的按鈕組用膠囊（#1892），其餘仍是 radius-md。
 
 **全 TitleBar button class** (都 ghost、無 border、44×44 min tap)
 - `.tp-titlebar-back` — 左側返回 button, 44×44 ghost icon
 - `.tp-titlebar-action` — 右側 action (icon + 文字 / mobile icon-only)，可加 `.is-primary` 變實心 accent CTA
 - `.tp-titlebar-icon-btn` — OverflowMenu kebab trigger, 44×44 icon-only ghost
-- **`TripTitleSwitcher`（標題即切換器，owner 2026-07-21）** — Map/Trips 兩頁共用；標題文字本身是 button、後掛 SVG chevron（`.tp-titlebar-trip-title` + `.tp-titlebar-trip-title-chevron`），取代舊的 `.tp-titlebar-trip-picker`（右側獨立 `⇄ ▾` icon pill，已移除）。點標題展開 `.tp-titlebar-trip-dropdown`（`role="menu"`）。**W6 HIG a11y**：每列 `role="menuitemradio"` + `aria-checked`，目前行程列加 checkmark SVG（`.tp-titlebar-trip-row-check`，accent 色）讓 VoiceOver 讀得出「已選取」；行程 >8 筆時 dropdown 頂顯 scoped 搜尋框（`.tp-titlebar-trip-search`，本地 filter title/name/countries/id，非頁面內容搜尋、不與 W7 page-level 搜尋守衛衝突）。單一行程 → 純文字不給可點假象。
+- **`TripTitleSwitcher`（標題即切換器，owner 2026-07-21）** — 地圖、行程（手機）、分帳標題列與行程頁 hero 標題共用（#1879：hero 標題內不截斷、可換行）；標題文字本身是 button、後掛 SVG chevron（`.tp-titlebar-trip-title` + `.tp-titlebar-trip-title-chevron`），取代舊的 `.tp-titlebar-trip-picker`（右側獨立 `⇄ ▾` icon pill，已移除）。點標題展開 `.tp-titlebar-trip-dropdown`（`role="menu"`）。**W6 HIG a11y**：每列 `role="menuitemradio"` + `aria-checked`，目前行程列加 checkmark SVG（`.tp-titlebar-trip-row-check`，accent 色）讓 VoiceOver 讀得出「已選取」；行程 >8 筆時 dropdown 頂顯 scoped 搜尋框（`.tp-titlebar-trip-search`，本地 filter title/name/countries/id，非頁面內容搜尋、不與 W7 page-level 搜尋守衛衝突）。單一行程 → 純文字不給可點假象。
 - 漢堡選單 (TripsListPage embedded EmbeddedActionMenu) 直接複用 `.tp-titlebar-action`，不再有獨立 `.tp-embedded-menu-trigger` class
 
 **Sub-content 規則 (TitleBar 下方)**
@@ -518,7 +562,7 @@ POI 類型 → tone，由 `deriveTypeMeta` 決定，驅動卡片同色系淡底 
 
 **這一節是「操作頁在桌機一律開右欄」（§Layout Operation stacking）的例外**：分帳依 #1828 owner 決定改走 macOS 慣例，新增／編輯用 sheet，看明細與分帳成員用右欄。Web 與 App 有差異時以 App 為準。
 
-- **標題列**：只有一個直接動作「＋」（新增支出，`aria-label="新增支出"`），其他放「⋯」選單（記一筆還款、結算、分帳成員、幣別與匯率）。viewer 沒有「＋」，「⋯」只剩唯讀的項目（結算、分帳成員、幣別與匯率）。
+- **標題列**：左側是行程下拉（#1892）。右側膠囊左邊是「＋」（新增支出，`aria-label="新增支出"`），右邊是「⋯」，其他動作放「⋯」選單（記一筆還款、結算、分帳成員、幣別與匯率）。viewer 沒有「＋」，「⋯」只剩唯讀的項目（結算、分帳成員、幣別與匯率）。
 - **帳本**：
   - 手機（<1024）：iOS 清單，依日期分組；每列名稱、「〈付款人〉付 · N 人均分」、金額，右側是「你的份」或「你借出」（自己付的那筆）。還沒送出的列加註「尚未同步」。點列開明細（整頁，左上返回「分帳」）。觸控時**左滑露出「刪除」**、**長按出情境選單**（編輯…、複製一筆、刪除）；兩者都另有鍵盤與輔助技術可用的路徑（明細頁的編輯與刪除、右鍵／Shift+F10）。viewer 沒有左滑與長按選單。
   - 桌機（≥1024）：macOS 表格（欄位標頭、金額靠右、隔行底色）。**單擊是選取**，右欄（inspector）顯示該筆明細；右欄打開時先收起日期與分攤兩欄。右鍵／Shift+F10 出情境選單（打開明細、編輯…、複製一筆、刪除），選取列按 Delete 等於刪除。Esc 關閉右欄。viewer 沒有情境選單（原型「viewer 都沒有」），單擊仍是選取並開明細。
@@ -531,9 +575,10 @@ POI 類型 → tone，由 `deriveTypeMeta` 決定，驅動卡片同色系淡底 
 - **明細**：名稱、金額、分類與日期、付款人、每人分攤金額、記錄者與最後修改者（Bot 寫的標「Bot」）。「編輯」在標題列右側（桌機在右欄標題列），「刪除支出」是清單底部的紅字列，按下先出 ConfirmModal（標題含支出名稱，按鈕「刪除支出」）。還沒同步的那筆不能編輯或刪除，同步後才可以。
 - **分帳成員**：手機整頁、桌機右欄。清單列出每位成員（已對應帳號／只有名字、不預設包含、預設份數）。「新增」只能加只有名字的成員；點成員進編輯：名字、對應帳號（可對應到行程自動帶入、還沒被別人對應的旅伴帳號，或「不對應」）、新支出預設包含（switch）、預設份數；「完成」在標題列右側。沒有被支出用到的成員可以刪除（先確認）。viewer 全部唯讀。
 - **快捷鍵**：新增支出綁 `⌥⇧N`（全域 `shortcutAttrs('new')`），桌機另外接 `⌘N`／`Ctrl+N`（原型的決定）。一般瀏覽器分頁會把 `⌘N` 留給自己開新視窗、頁面收不到，只有安裝成 App 的視窗才有效，所以 `⌥⇧N` 是保底。
-- **我的收支（#1851，原型首頁 C）**：手機在帳本上方，桌機在帳本右側一欄（寬 340）；右欄（inspector）打開時移到帳本下方。
-  - 成員：「我的收支」列出你目前各幣別的應收／應付（各幣別分開算）；有設定結算幣別且匯率齊全時，附「合併成〈結算幣別〉約…」。接著「跟你有關的轉帳」，每筆有「記還款」（viewer 沒有）。
-  - 不是帳本成員的 viewer：「這趟總花費」（各幣別合計）與全部建議轉帳。
+- **結算 hero（#1888，取代 #1851 的「我的收支」卡）**：手機與桌機都在帳本上方、內容最頂端（品牌 hero，標題是 h2）。「跟你有關的轉帳」手機在帳本上方，桌機在帳本右側一欄（寬 340）；右欄（inspector）打開時移到帳本下方。
+  - 成員：標題是你目前各幣別的應收／應付（「你應收 ¥3,250」，多幣別以「、」分開；淨額全為 0 是「已結清」；還沒有支出是「還沒有要結算的帳」）。副標「N 人 · N 筆 · 總支出…」，多幣別加「各幣別分開計算」，有設定結算幣別且匯率齊全時再附「合併成〈結算幣別〉約…」。統計格「我付了」（你墊付的全額）、「我的份」（你分攤的金額），都不實心；多幣別以「+」相連、只列有金額的幣別。接著「跟你有關的轉帳」，每筆有「記還款」（viewer 沒有）。
+  - 不是帳本成員的 viewer：hero 標題「總支出…」（各幣別合計），沒有統計格；下面是全部建議轉帳。
+  - 新增支出是標題列膠囊裡的「＋」圖示，不是實心柔褐（#1892 取代 #1888）；帳本空白時的「記第一筆支出」與首頁的「確認幣別」維持淡柔褐底。
   - 結算一律由分帳核心在本機算，包含尚未送出的支出與還款。
 - **結算（#1851，原型結算 A 分組卡片）**：手機整頁、桌機右欄（與明細、分帳成員相同）。分段控制「分開／合併」：有結算幣別時預設「合併」，否則「分開」。
   - 分開：每個幣別一張卡片，列出每人已付、應付、已還／收到與淨額，下方是建議轉帳（「記還款」）；淨額全為 0 時卡片標「已結清」。
@@ -562,9 +607,9 @@ Trip detail 與 Map page 共用同一個 underline tab primitive — `<MapDayTab
 **Strip container（外層 `.tp-map-day-tabs` + 內層 `.tp-map-day-tabs-scroll`）**
 - 外層 `.tp-map-day-tabs`：玻璃膠囊（glass blur 14px、玻璃底、邊框、落影），不加 mask
 - 內層 `.tp-map-day-tabs-scroll`：horizontal scroll + scrollbar hidden；溢出時還能捲的一側做 28px 邊緣淡出（mask 只淡 tab 內容，外層玻璃保持完整），鍵盤聚焦 tab 時取消遮罩
-- Day 條高度 `--day-strip-h: 45px`（tab 34 + 上下 padding 5+5 + 底邊框 1）
-- Trip detail 加 modifier `.tp-map-day-tabs--sticky`：position: sticky, top: `calc(var(--titlebar-h) + var(--day-strip-gap))` = 72px (desktop) / 64px (compact)，與 TitleBar 間距 8px，僅加底邊 hairline
-- 錨點 #dayN 跳轉：`.tp-hero { scroll-margin-top: var(--anchor-scroll-margin) }` = 126px (desktop) / 118px (compact)（TitleBar 64/56 + gap 8 + Day 條 45 + 9px），唯一來源是 CSS token，JS 不覆寫；跳轉後標題落在 Day 條下方約 9px
+- Day 條高度 `--day-strip-h: 46px`（tab 34 + 上下 padding 5+5 + 上下邊框 1+1）
+- Trip detail 加 modifier `.tp-map-day-tabs--sticky`（#1882）：position: sticky, top: `calc(var(--titlebar-h) + env(safe-area-inset-top) + var(--day-strip-gap))` = 72px (desktop) / 64px (compact)，與 TitleBar 間距 8px；滿欄寬的獨立玻璃（`--tabbar-rim`／`--tabbar-shadow`），各天膠囊等寬，選中 `accent-bg`＋`selected-fg`
+- 錨點 #dayN 跳轉：每日色卡 `.tp-day-card { scroll-margin-top: var(--anchor-scroll-margin) }` = 127px (desktop) / 119px (compact)（TitleBar 64/56 + safe-area + gap 8 + Day 條 46 + 9px），唯一來源是 CSS token，JS 不覆寫；跳轉後色卡頂端落在 Day 條下方約 9px
 - TripPage 的 `.ocean-page` 桌機 top padding = 0（讓 sticky day strip 緊貼 TitleBar 無空隙）；mobile 已是 0
 - MapPage 不用 modifier：top border 當作底部 card-rail 上邊界，自然 stack 在頁面 flex column
 - TripPage 內 `<TitleBar>` 已 sticky top:0，`<DayNav>` 設 top:72/64px → 兩者凍結頂部成 sticky chrome group
@@ -616,9 +661,9 @@ owner 2026-07-18「6 條全接」+ 2026-07-21「桌機三欄 shell panel 化」�
 
 - 左側：44×44 返回鈕。返回即取消；有未儲存內容時走既有「捨棄未儲存？」守門，不另放「取消」鈕。
 - 中間：單行標題，過長以 ellipsis 截斷（`min-width:0` + `text-overflow:ellipsis`），完整文字放 `title` attribute。
-- 右側：恰好一顆主要動作（`.tp-titlebar-action.is-primary`），高度 44，寬度至少 44。**表單頁手機也顯示文字 label**（建立／儲存），靠 `.tp-titlebar-action--labeled` 蓋過 ≤760px icon-only 規則；**「完成」例外（#1877，owner 2026-12-21 推翻 #1559 當時「完成顯示文字」的決定）：手機（≤760px）改主色打勾圖示鈕（`.tp-titlebar-action--done`，`aria-label="完成"`、44×44、停用語意不變），桌機維持文字；有通用符號的動作用符號，「建立／儲存／加入」這類無通用符號者維持文字，鍵盤上方工具列的「完成」（收鍵盤）也維持文字**；只有非表單頁的 chrome action（探索、選單）維持 icon-only。操作頁的 `✕`（整個關閉）留在主要動作右邊。
+- 右側：恰好一顆主要動作（`.tp-titlebar-action.is-primary`），高度 44，寬度至少 44。**表單頁手機也顯示文字 label**（建立／儲存），靠 `.tp-titlebar-action--labeled` 蓋過 ≤760px icon-only 規則；**「完成」例外（#1877，owner 2026-12-21 推翻 #1559 當時「完成顯示文字」的決定）：手機（≤760px）改主色打勾圖示鈕（`.tp-titlebar-action--done`，`aria-label="完成"`、44×44、停用語意不變），桌機維持文字；有通用符號的動作用符號，「建立／儲存／加入」這類無通用符號者維持文字，鍵盤上方工具列的「完成」（收鍵盤）也維持文字**；只有非表單頁的 chrome action（新增、選單）維持 icon-only。操作頁的 `✕`（整個關閉）留在主要動作右邊。
 - 狀態：
-  - 停用（必填未齊）：`disabled` + opacity 0.5（沿用 `.tp-titlebar-action.is-primary:disabled`），不隱藏；停用原因由內容區欄位／摘要列說明。
+  - 停用（必填未齊）：`disabled` + opacity 0.5（沿用 `.tp-titlebar-action:disabled`），不隱藏；停用原因由內容區欄位／摘要列說明。
   - 送出中：label 換成 busy label（「建立中⋯」），前置 spinner，`disabled`、`aria-busy="true"`；返回鈕（操作頁連 `✕`）同時停用避免中途離開（`TitleBar` 的 `backDisabled`、`StackPanelHeader` / `OperationShell` 的 `busy`）。
   - 錯誤：不放在標題列。錯誤訊息是標題列正下方的 `role="alert"` 橫幅（`FormErrorBanner`，`.tp-form-error-banner`；`OperationShell` 的 `errorMessage`），出現時先 `scrollIntoView`；主要動作回復可點以便重試。
 - 次要資訊與次要動作搬回內容區：
@@ -654,6 +699,7 @@ owner 2026-07-18「6 條全接」+ 2026-07-21「桌機三欄 shell panel 化」�
 
 > **⚠ rev2 owner 2026-07-17（mockup Section 02，`docs/artifacts/2026-07-17-v3-desktop-prototype.html`）：停留卡改 Apple Music track row —— 動作從「展開明細一排 icon 工具列」收進單顆 ⋯ context menu（Apple 列表語彙：不在列上排 icon）。**
 
+- **時間軸上方不放標題列**（#1879）：當天停留點數、距離、時長只在每日色卡顯示，時間軸不再重複「行程 · N 個停留點」。
 - **Grid（`.tp-rail-item`）**：resting = `編號 node(24) | body(1fr)`（桌機手機統一、無常駐 grip 欄 → Apple 乾淨列）；排序模式才插 grip 欄 = `grip(24) | node(24) | body(1fr)`。grip/node/head 皆無顯式 `grid-column`，靠 source order 自動落欄、兩模板通用。類型 icon tile 已退場（v2.55.90），**編號 node 為 route spine 唯一 leading 元素**、類型走 sub-line label；飯店也納入當日連續 stop 編號，不以住宿 icon 取代序號。
 - **Typography**（對齊 mockup `.stop-n:291` / `.stop-s:296`）：標題 `.tp-rail-name` = `--font-size-headline`（17px 桌機 / `--font-size-callout` 16px 手機）/ **weight 500（medium，非 bold；Apple Music track row 質感）** / `letter-spacing: -0.012em`（SF 式緊排）/ nowrap ellipsis；**選中（`[data-expanded]`）→ 600**。副標 `.tp-rail-sub` = `--font-size-subheadline`（15px）/ `letter-spacing: -0.006em` muted，inline 串接 time chip · 類型 · 停留 · ★rating · desc。（先前 15/11px 太小是「不像 Apple」主因；標題此處刻意用 500 medium 而非 card-title 700，為 Apple Music track row 例外。）
 - **內縮分隔線**（mockup `.stop-c::after:278`）：列間 hairline 走 `.tp-rail-item::after`（`left: 44px` 桌機 / `36px` 手機 = padding+node+gap，對齊文字起點）而非全寬 border-bottom；hover / 展開 / 末列隱藏。Apple 列表簽名細節。
@@ -803,7 +849,7 @@ Mockup sign-off：`docs/design-sessions/2026-05-30-share-page.html`（Variant B�
 
 ### Trip Import（v2.38.0 PR3）
 
-`POST /api/trips/import` + 行程列表 TitleBar「匯入」button（`ImportTripButton`，upload icon）。讀 JSON 檔 → 建**新行程**（永不覆寫；owner = 當前 user；`data_source='imported'`）。
+`POST /api/trips/import` + 行程列表 TitleBar「…」選單的「匯入行程 JSON」（`TripsMoreMenu`，#1892）。讀 JSON 檔 → 建**新行程**（永不覆寫；owner = 當前 user；`data_source='imported'`）。
 
 - **安全邊界**（`functions/api/trips/_import.ts`，純函式）：body 是 untrusted JSON → 實際大小上限 512KB（讀 text 非信 Content-Length）→ `schemaVersion` gate → 拒 `__proto__`/`constructor`/`prototype`（含 non-enumerable + symbol key）→ 每陣列上限 + **總數上限**（entries ≤ 1000、pois ≤ 3000，防 D1 batch 爆量）→ 每個 CHECK enum（poi type / segment mode/source / reservation kind / emergency kind）coerce → POI sort_order 重編 1..N（防 UNIQUE 違反）→ segment (from,to) 去重 → 全程 allowlist 讀欄位（絕不 spread）。
 - **D1 orchestration**（`import.ts`）：D1 無 transaction + batch ~100 statement 上限 → **chunked sequential batch（≤50）** with `INSERT…RETURNING id`，逐 chunk track 新 id；任一步失敗 → connect-root rollback（按 trip_id + tracked entry/poi id 連根刪）。每人行程數上限 1000。
@@ -1274,8 +1320,8 @@ email → user_id 完整切換。
 
 | Slot | Content |
 |------|---------|
-| TitleBar | 中=「收藏」（per L298 統一 label，ownership 語意由 hero eyebrow 補回）, 右=「探索」`.tp-titlebar-action` ghost variant (icon: search) → navigate `/explore` |
-| Hero | `tp-page-eyebrow`「我的收藏」+ count meta「N 個收藏 POI」+ region pill row（`role="group"` + `aria-pressed`，reuse ExplorePage L470-885 邏輯）+ type filter row（餐廳 / 景點 / 飯店 / 購物 / 其他）+ search-within-favorites (`<input type="search">` client-side filter，200+ POIs 必須能搜) |
+| TitleBar | 中=「收藏」（per L298 統一 label，ownership 語意由 hero eyebrow 補回）, 右=「新增收藏」（→ `/explore`）｜「篩選」膠囊；手機不顯示標題（#1892，見 §Page Titlebar） |
+| Hero | `tp-page-eyebrow`「我的收藏」+ count meta「N 個收藏 POI」+ region pill row（`role="group"` + `aria-pressed`，reuse ExplorePage L470-885 邏輯）+ type filter row（餐廳 / 景點 / 飯店 / 購物 / 其他）（兩排由標題列篩選鈕開合，手機預設收合，#1892）+ search-within-favorites (`<input type="search">` client-side filter，200+ POIs 必須能搜) |
 | Body | 收藏 POI grid + 「目前在 N 個行程」usage badges + per-card「加入行程 →」link to `/favorites/:id/add-to-trip` |
 | Batch toolbar | sticky bottom toolbar（multi-select 啟動時顯示）：「全選 / 取消 / 刪除」三 action — **不支援 batch add-to-trip**（per-card link 才是加入行程入口，batch 僅刪除） |
 | 桌機多選（#1714） | 與 checkbox 共用同一份選取狀態：⌘／Ctrl-click 卡片加減單張、⇧-click 從最近一次勾選或 ⌘-click 的卡片（錨點）選到該卡；一般點擊不變。Mac 的 Ctrl-click 是右鍵，修飾鍵以 ⌘ 為準 |
@@ -1291,7 +1337,7 @@ email → user_id 完整切換。
 | State | UI |
 |-------|----|
 | loading | `tp-skel` 3-card grid skeleton |
-| empty-pool | `tp-empty-cta` block + 「還沒有收藏。去探索找景點」 CTA → `/explore` |
+| empty-pool | 品牌 hero 照樣顯示「0 個地點」（沒有地區分布，#1879）＋下方 `tp-empty-cta` block + 「還沒有收藏。去探索找景點」 CTA → `/explore` |
 | filter-no-results | hero filters + body 「目前的篩選沒有符合的收藏」+ 「清除篩選」secondary action |
 | error | `PageErrorState` + retry button (fetch /api/poi-favorites 失敗) |
 | data | grid + usage badges + per-card add-to-trip link |

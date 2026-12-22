@@ -30,9 +30,9 @@ test('desktop filter does not remove an accessible trip from the detail picker',
   await expect(page.getByTestId(`trips-list-card-${tripId}`)).toHaveCount(0);
   await page.getByRole('navigation', { name: '我的行程' }).getByRole('link', { name: '釜山三日遊' }).click();
   await expect(page.getByTestId('trip-main-portal')).toBeVisible();
-  await page.getByTestId('trips-trip-title').click();
-  await expect(page.getByTestId(`trips-trip-pick-${tripId}`)).toHaveAttribute('aria-checked', 'true');
-  await expect(page.getByTestId('trips-trip-pick-okinawa-trip-2026-Ray')).toBeVisible();
+  await page.getByTestId('trip-hero-trip-title').click();
+  await expect(page.getByTestId(`trip-hero-trip-pick-${tripId}`)).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByTestId('trip-hero-trip-pick-okinawa-trip-2026-Ray')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL(new RegExp(`selected=${tripId}`));
 });

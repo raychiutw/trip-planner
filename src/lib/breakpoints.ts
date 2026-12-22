@@ -10,3 +10,5 @@ export const MQ_WIDE = `(min-width: ${BP_WIDE}px)`;
 export const MQ_DESKTOP = `(min-width: ${BP_DESKTOP}px)`;
 export const MQ_BELOW_DESKTOP = `(max-width: ${BP_DESKTOP - 1}px)`;
 export const MQ_BELOW_SIDEBAR_AUTO_COLLAPSE = `(max-width: ${BP_SIDEBAR_AUTO_COLLAPSE - 0.02}px)`;
+export const BP_COMPACT_MAX = 760;
+export const MQ_COMPACT = `(max-width: ${BP_COMPACT_MAX}px)`;

@@ -7,7 +7,7 @@
  * 這裡只 cover list page (loading / empty / render / error / navigate)。
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, fireEvent, screen, waitFor, act } from '@testing-library/react';
+import { render, fireEvent, screen, waitFor, act, within } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 
 // Bypass V2 auth gate — page is rendered as if user is logged in
@@ -240,7 +240,7 @@ describe('DeveloperAppsPage', () => {
     expect(error.getAttribute('role')).toBe('alert');
     expect(error.closest('[data-testid="dev-apps-content"]')).toBeTruthy();
     expect(error.querySelector('button')?.textContent).toBe('重試');
-    expect(screen.getByRole('button', { name: '返回帳號' })).toBeTruthy();
+    expect(within(screen.getByTestId('dev-apps-content')).getByRole('button', { name: '返回帳號' })).toBeTruthy();
   });
 
   it('500 後可用原 TitleBar action 重試，成功後顯示真實列表', async () => {

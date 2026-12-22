@@ -9,12 +9,12 @@ import ExpenseDetail from './ExpenseDetail';
 import { ExpenseMenu, LedgerList, LedgerTable, type MenuItem } from './ExpenseLedgerViews';
 import { MemberEditor, MemberList, memberDraftOf, memberDraftValid, type MemberDraft } from './ExpenseMembers';
 import { EXPENSE_STYLES } from './expenseStyles';
-import { CurrencySettingsView, HomeSummary, SettlementView, type RepayHandler, type SaveSettlementSettings } from './ExpenseSettlement';
+import { CurrencySettingsView, ExpenseHero, HomeSummary, SettlementView, type RepayHandler, type SaveSettlementSettings } from './ExpenseSettlement';
 import { ledgerSettlement } from '../../lib/expense/settlementView';
 import { isPaneOp, useExpenseUrlState } from './useExpenseUrlState';
 import { useExpenseShortcuts } from './useExpenseShortcuts';
-import { shortcutAttrs, shortcutTitle } from '../../lib/globalShortcuts';
 import { showToast } from '../../lib/toastBus';
+import { shortcutAttrs, shortcutTitle } from '../../lib/globalShortcuts';
 import { newClientId } from '../../lib/expense/clientId';
 import { draftFromExpense, expenseBody, newExpenseDraft, type DraftEvaluation, type ExpenseDraft } from '../../lib/expense/expenseDraft';
 import { changedFields, todayIso, UNTITLED_EXPENSE } from '../../lib/expense/ledgerView';
@@ -287,6 +287,7 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
       <style>{EXPENSE_STYLES}</style>
       {banner}
       {confirmPrompt}
+      <ExpenseHero ledger={ledger} currencies={currencies ?? []} settlement={settlement} />
       <div className="tp-xp-home" data-split={String(desktop && !inPane)}>
         {!desktop && summary}
         <div className="tp-xp-ledger">
@@ -309,12 +310,13 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
   const homeActions = (
     <>
       {canWrite && (
-        <button type="button" className="tp-titlebar-action" aria-label="新增支出" title={shortcutTitle('新增支出', 'new')} onClick={openNew}
-          {...shortcutAttrs('new')} data-testid="expense-add">
+        <button type="button" className="tp-titlebar-action" aria-label="新增支出" onClick={openNew} data-testid="expense-add"
+          {...shortcutAttrs('new')} title={shortcutTitle('新增支出', 'new')}>
           <Icon name="plus" />
+          <span className="tp-titlebar-action-label">新增支出</span>
         </button>
       )}
-      <button ref={moreRef} type="button" className="tp-titlebar-action" aria-label="更多" aria-haspopup="menu" aria-expanded={menu?.id === null}
+      <button ref={moreRef} type="button" className="tp-titlebar-action tp-titlebar-action--icon-only" aria-label="更多" aria-haspopup="menu" aria-expanded={menu?.id === null}
         onClick={() => { const r = moreRef.current!.getBoundingClientRect(); setMenu({ id: null, x: r.right - 200, y: r.bottom + 6 }); }} data-testid="expense-more">
         <Icon name="ellipsis" />
       </button>

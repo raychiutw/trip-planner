@@ -25,10 +25,15 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useMediaQuery } from '../hooks/useMediaQuery';
-import { MQ_WIDE } from '../lib/breakpoints';
+import { MQ_COMPACT, MQ_WIDE } from '../lib/breakpoints';
 import { readTripView } from '../lib/tripViewState';
 import { useNewTrip } from '../contexts/NewTripContext';
-import ImportTripButton from '../components/trips/ImportTripButton';
+import TripsMoreMenu from '../components/trips/TripsMoreMenu';
+import NextTripHero from '../components/trips/NextTripHero';
+import { BrandHeroArt } from '../components/shared/BrandHero';
+import { pickNextTrip } from '../lib/nextTrip';
+import { tripCountdown } from '../lib/tripCountdown';
+import { resolveTripTimeZone } from '../lib/tripTimeZone';
 import { useTripLifecycleConfirm } from '../hooks/useTripLifecycleConfirm';
 import AppShell from '../components/shell/AppShell';
 import TripTitleSwitcher from '../components/shell/TripTitleSwitcher';
@@ -78,7 +83,31 @@ const SCOPED_STYLES = `
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
   margin-top: 24px;
+  padding: 0;
+  list-style: none;
 }
+.tp-trips-grid-item { min-width: 0; }
+.tp-trips-grid-item > .tp-trip-card-wrap { height: 100%; }
+.tp-trips-next { margin-top: 16px; }
+.tp-trips-next .tp-card-menu-trigger { top: 12px; right: 12px; }
+.tp-trips-next .tp-brand-hero-title { padding-right: 32px; }
+.tp-trips-next-open {
+  margin: 0; padding: 0; border: 0; background: none;
+  font: inherit; color: inherit; letter-spacing: inherit; text-align: left;
+  cursor: pointer;
+}
+.tp-trips-next-open::after {
+  content: "";
+  position: absolute; inset: 0;
+  border-radius: inherit;
+}
+.tp-trips-next .tp-brand-hero:has(.tp-trips-next-open:hover) { filter: brightness(0.98); }
+.tp-trips-section-label {
+  margin: 22px 4px 6px;
+  font-size: var(--font-size-footnote);
+  color: var(--color-muted);
+}
+.tp-trips-section-label + .tp-trips-grid { margin-top: 0; }
 
 /* Block stacking — TitleBar (sticky) + TripPage 自然 stack。
  * 不能用 grid + height: 100% — 那會把 TitleBar 的 sticky containing block
@@ -105,7 +134,7 @@ const SCOPED_STYLES = `
 .tp-trip-card {
   background: var(--color-background);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-grouped);
   padding: 0;
   text-decoration: none;
   color: inherit;
@@ -116,7 +145,6 @@ const SCOPED_STYLES = `
   text-align: left;
   width: 100%;
   height: 100%;
-  min-height: 180px;
   overflow: hidden;
 }
 .tp-trip-card:hover {
@@ -149,9 +177,52 @@ const SCOPED_STYLES = `
   display: flex;
   flex-direction: column;
   flex: 1;
-  padding: 14px 16px 16px;
-  gap: 6px;
+  padding: 12px 16px 14px;
+  gap: 2px;
 }
+.tp-trip-card-band {
+  position: relative; isolation: isolate; overflow: hidden;
+  display: flex; align-items: center; gap: 6px;
+  min-height: 58px;
+  padding: 12px 48px 12px 16px;
+  background: linear-gradient(135deg, var(--color-accent-bg), var(--color-accent-subtle));
+  color: var(--color-accent-text);
+  flex-shrink: 0;
+}
+.tp-trip-card-band .svg-icon { width: 16px; height: 16px; flex-shrink: 0; }
+.tp-trip-card-band .tp-trip-card-eyebrow {
+  min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: var(--font-size-footnote);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+  color: inherit;
+  padding-right: 0;
+}
+.tp-trip-card-band-art {
+  position: absolute; right: -16px; top: -40px; z-index: -1;
+  width: 110px; height: 110px; opacity: 0.45;
+  fill: none; stroke: currentColor;
+}
+.tp-trip-card-band-art .is-filled { fill: currentColor; fill-opacity: 0.25; stroke: none; }
+.tp-trip-card-status {
+  margin-left: auto;
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-size: var(--font-size-caption2);
+  font-weight: 600;
+}
+.tp-trip-card[data-ended] .tp-trip-card-band {
+  background: var(--color-tertiary);
+  color: var(--color-muted);
+}
+.tp-trip-card[data-ended] .tp-trip-card-band .tp-trip-card-eyebrow { color: var(--color-foreground); }
+.tp-trip-card-chevron { display: inline-flex; flex-shrink: 0; margin-left: auto; color: var(--color-muted); }
+.tp-trip-card-chevron .svg-icon { width: 15px; height: 15px; }
 /* v2.54.8「依目的地三色切換」：行程卡依 destinationTone(countries) 整卡同色（mockup V3）。
    日本=accent 柔褐／台灣=sage／韓國=pink／其餘 hash 輪替。cover 用 tone 漸層、卡身 tone 淡底、
    hover/選取框與選取點都跟 tone。字一律 --color-foreground / --color-muted（不用 --t-deep
@@ -162,7 +233,7 @@ const SCOPED_STYLES = `
 .tp-trip-card[data-tone="accent"],
 .tp-trip-card[data-tone="sage"],
 .tp-trip-card[data-tone="pink"] { --t: var(--color-accent); --t-deep: var(--color-accent-deep); --t-subtle: var(--color-secondary); --t-bg: var(--color-tertiary); }
-.tp-trip-card[data-tone] { background: var(--t-subtle); border-color: var(--color-border); }
+.tp-trip-card[data-tone] { background: var(--color-background); border-color: var(--color-border); }
 .tp-trip-card[data-tone]:hover { border-color: var(--t); }
 .tp-trip-card[data-tone].is-active { border-color: var(--t); }
 .tp-trip-card[data-tone].is-active .tp-trip-card-eyebrow::before { background: var(--t); box-shadow: 0 0 0 3px var(--t-subtle); }
@@ -180,13 +251,12 @@ const SCOPED_STYLES = `
   padding-right: 26px;
 }
 .tp-trip-card-title {
-  font-size: var(--font-size-body);
-  font-weight: 700;
+  font-size: var(--font-size-headline);
+  font-weight: 600;
   letter-spacing: -0.01em;
   line-height: 1.35;
   color: var(--color-foreground);
   margin: 0;
-  padding-right: 26px;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   line-clamp: 2;
@@ -197,11 +267,10 @@ const SCOPED_STYLES = `
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: var(--font-size-caption);
+  font-size: var(--font-size-subheadline);
   color: var(--color-muted);
   font-variant-numeric: tabular-nums;
   margin-top: auto;
-  padding-top: 8px;
 }
 .tp-trip-card-meta:empty { display: none; }
 .tp-trip-card-meta-text {
@@ -396,36 +465,18 @@ body.dark .tp-trips-sort {
   color: var(--color-accent-foreground);
 }
 @media (max-width: 760px) {
-  .tp-trip-card {
-    min-height: 160px;
+  .tp-trips-inner { padding-top: 4px; }
+  .tp-trips-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
   }
   .tp-trip-card-cover {
     height: 64px;
   }
-  .tp-trip-card-body {
-    padding: 10px 12px 12px;
-    gap: 4px;
-  }
-  .tp-trip-card-eyebrow {
-    font-size: var(--font-size-eyebrow);
-  }
-  .tp-trip-card-title {
-    font-size: var(--font-size-footnote);
-    line-height: 1.3;
-  }
-  .tp-trip-card-meta {
-    font-size: var(--font-size-eyebrow);
-    gap: 6px;
-    padding-top: 6px;
-  }
-  .tp-trip-card-avatar {
-    width: 18px;
-    height: 18px;
-    font-size: var(--font-size-eyebrow);
-  }
   .tp-trip-card-new {
-    min-height: 160px;
-    padding: 16px 8px;
+    min-height: var(--list-row-min-h);
+    flex-direction: row;
+    padding: 12px 16px;
   }
   .tp-trip-card-new .tp-new-icon {
     width: 36px;
@@ -436,22 +487,29 @@ body.dark .tp-trips-sort {
 
 /* Empty state hero — when user has 0 trips */
 .tp-trips-empty-hero {
-  background: var(--color-background);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: 64px 32px;
+  background: var(--gradient-brand);
+  border-radius: var(--radius-hero);
+  padding: 40px 24px 32px;
   text-align: center;
   margin-top: 24px;
 }
 .tp-trips-empty-hero .tp-hero-icon {
-  width: 72px; height: 72px;
+  position: relative;
+  width: 120px; height: 120px;
   margin: 0 auto 20px;
   border-radius: 50%;
-  background: var(--color-accent-subtle);
+  background: transparent;
   /* #1156 刻意不改：aria-hidden 裝飾 svg，同 .tp-new-icon 的 3:1 例外。 */
   color: var(--color-accent);
   display: grid; place-items: center;
 }
+.tp-trips-empty-hero .tp-hero-icon-art {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  fill: none; stroke: currentColor; opacity: 0.6;
+}
+.tp-trips-empty-hero .tp-hero-icon-art .is-filled { fill: currentColor; fill-opacity: 0.25; stroke: none; }
+.tp-trips-empty-hero .tp-hero-icon-glyph { position: relative; }
 .tp-trips-empty-hero h2 {
   font-size: var(--font-size-title2);
   font-weight: 800;
@@ -467,8 +525,10 @@ body.dark .tp-trips-sort {
   line-height: 1.5;
 }
 .tp-trips-empty-hero .tp-hero-cta {
-  display: inline-flex; align-items: center; gap: 10px;
-  padding: 14px 28px;
+  display: inline-flex; align-items: center; gap: 8px;
+  min-height: var(--spacing-tap-min);
+  padding: 12px 28px;
+  border: 0;
   border-radius: var(--radius-full);
   background: var(--color-accent-fill);
   color: var(--color-accent-foreground);
@@ -478,6 +538,8 @@ body.dark .tp-trips-sort {
   cursor: pointer;
 }
 .tp-trips-empty-hero .tp-hero-cta:hover { filter: brightness(0.92); }
+.tp-trips-empty-hero .tp-hero-cta .svg-icon { width: 18px; height: 18px; }
+.tp-trips-empty-hero .tp-hero-cta:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
 
 .tp-trips-loading {
   background: var(--color-background);
@@ -533,12 +595,13 @@ export function destinationTone(countries: string | null | undefined): Destinati
 }
 
 /** 行程卡外框：持有自己的 ref 給右鍵 / Shift+F10 / Delete（#1695）。 */
-function TripCardWrap({ children, renderMenu }: {
+function TripCardWrap({ children, renderMenu, className }: {
   children: React.ReactNode;
   renderMenu: (ref: React.RefObject<HTMLDivElement | null>) => React.ReactNode;
+  className?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  return <div ref={ref} className="tp-trip-card-wrap">{children}{renderMenu(ref)}</div>;
+  return <div ref={ref} className={className ? `tp-trip-card-wrap ${className}` : 'tp-trip-card-wrap'}>{children}{renderMenu(ref)}</div>;
 }
 
 function eyebrow(countries: string | null | undefined, dayCount: number | undefined): string {
@@ -596,6 +659,7 @@ export default function TripsListPage() {
   const { user } = useCurrentUser();
   // #1713：≥720 就是「清單＋內容欄」版面（720–1023 無右欄），行程詳情走 TripPageHost 的中欄。
   const isWide = useMediaQuery(MQ_WIDE);
+  const compact = useMediaQuery(MQ_COMPACT);
   const [searchParams, setSearchParams] = useSearchParams();
   // v2.39.0: 分享連結 modal — 由 card ⋯ / 行程頁 ⋯ 的「分享連結」開啟。
   const [shareTripId, setShareTripId] = useState<string | null>(null);
@@ -665,6 +729,16 @@ export default function TripsListPage() {
     // 'updated' 預設保留 /my-trips 順序（API 已 most-recent-first）
     return list;
   }, [myTrips, filterTab, sortBy, searchTerm, isOwnedByUser]);
+
+  const [now] = useState(() => new Date());
+  const nextTrip = useMemo(
+    () => (filterTab === 'archived' ? null : pickNextTrip(visibleTrips, now)),
+    [visibleTrips, filterTab, now],
+  );
+  const otherTrips = useMemo(
+    () => (nextTrip ? visibleTrips.filter((t) => t !== nextTrip.trip) : visibleTrips),
+    [visibleTrips, nextTrip],
+  );
 
   const searchField = (
     <div className={`tp-trips-search ${searchPersistent ? 'is-persistent' : searchOpen ? 'is-open' : ''}`}>
@@ -820,6 +894,22 @@ export default function TripsListPage() {
     [visibleTrips, requestDelete],
   );
 
+  const renderTripMenu = (t: TripInfo) => (contextTargetRef: React.RefObject<HTMLDivElement | null>) => (
+    <TripCardMenu
+      tripId={t.tripId}
+      contextTargetRef={contextTargetRef}
+      onArchive={isTripOwner(t, user?.id) ? handleMenuArchive : undefined}
+      archived={t.archivedAt != null}
+      onCollab={handleMenuCollab}
+      onEdit={handleMenuEdit}
+      onHealthCheck={handleMenuHealthCheck}
+      onNotes={(id) => navigate(`/trip/${encodeURIComponent(id)}/notes`)}
+      onShare={(id) => setShareTripId(id)}
+      onDelete={isTripOwner(t, user?.id) ? handleMenuDelete : undefined}
+      onDeleteKey={isTripOwner(t, user?.id) ? () => handleMenuDelete(t.tripId) : undefined}
+    />
+  );
+
   const loading = tripsStatus === 'loading' && !sharedTrips;
 
   // Heading meta 已棄用 — mockup 規定 TitleBar 單行 chrome 不放 meta。
@@ -834,10 +924,10 @@ export default function TripsListPage() {
       <div className="tp-trips-shell" data-testid="trips-list-page">
         <TitleBar
           title="我的行程"
+          rootTab
           account={<AccountCircle />}
           actions={
             <>
-              <ImportTripButton />
               <button
                 type="button"
                 className="tp-titlebar-action"
@@ -850,6 +940,7 @@ export default function TripsListPage() {
                 <Icon name="plus" />
                 <span className="tp-titlebar-action-label">新增行程</span>
               </button>
+              <TripsMoreMenu />
             </>
           }
         />
@@ -911,9 +1002,10 @@ export default function TripsListPage() {
           )}
 
           {!loading && !error && myTrips.length === 0 && (
-            <div className="tp-trips-empty-hero" data-testid="trips-list-empty">
+            <section className="tp-trips-empty-hero" data-testid="trips-list-empty" aria-labelledby="trips-list-empty-title">
               <div className="tp-hero-icon" aria-hidden="true">
-                <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                <BrandHeroArt className="tp-hero-icon-art" />
+                <svg className="tp-hero-icon-glyph" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
                   <rect x="3" y="6" width="18" height="14" rx="2" />
                   <line x1="3" y1="10" x2="21" y2="10" />
                   <line x1="8" y1="3" x2="8" y2="7" />
@@ -921,7 +1013,7 @@ export default function TripsListPage() {
                 </svg>
               </div>
               {/* Section 4.7 (terracotta-ui-parity-polish): mockup line 7101-7102 文案 */}
-              <h2>還沒有行程</h2>
+              <h2 id="trips-list-empty-title">還沒有行程</h2>
               <p>建立第一個行程，開始規劃你的下一趟旅程。也可以從探索頁尋找靈感。</p>
               <button
                 type="button"
@@ -929,10 +1021,10 @@ export default function TripsListPage() {
                 className="tp-hero-cta"
                 data-testid="trips-list-new-trip-hero"
               >
-                <span style={{ fontSize: 18 }}>+</span>
-                <span>新增行程</span>
+                <Icon name="plus" />
+                <span>建立行程</span>
               </button>
-            </div>
+            </section>
           )}
 
           {!loading && !error && myTrips.length > 0 && visibleTrips.length === 0 && (
@@ -962,9 +1054,40 @@ export default function TripsListPage() {
             </div>
           )}
 
+          {nextTrip && (
+            <TripCardWrap className="tp-trips-next" renderMenu={renderTripMenu(nextTrip.trip)}>
+              <NextTripHero
+                title={
+                  <button
+                    type="button"
+                    className="tp-trips-next-open"
+                    onClick={(e) => handleCardClick(nextTrip.trip.tripId, e)}
+                    data-testid={`trips-list-card-${nextTrip.trip.tripId}`}
+                    aria-current={isWide && nextTrip.trip.tripId === effectiveSelectedId ? 'true' : undefined}
+                  >
+                    {nextTrip.trip.title || nextTrip.trip.name}
+                  </button>
+                }
+                countries={nextTrip.trip.countries}
+                startDate={nextTrip.trip.startDate}
+                endDate={nextTrip.trip.endDate}
+                dayCount={nextTrip.trip.dayCount}
+                memberCount={nextTrip.trip.memberCount}
+                countdown={nextTrip.countdown}
+              />
+            </TripCardWrap>
+          )}
+
+          {nextTrip && otherTrips.length > 0 && (
+            <div className="tp-trips-section-label" id="trips-list-others-label">其他行程</div>
+          )}
+
           {visibleTrips.length > 0 && (
-            <div className="tp-trips-grid">
-              {visibleTrips.map((t) => {
+            <ul
+              className="tp-trips-grid"
+              {...(nextTrip ? { 'aria-labelledby': 'trips-list-others-label' } : { 'aria-label': '行程' })}
+            >
+              {otherTrips.map((t) => {
                 const isActive = isWide && t.tripId === effectiveSelectedId;
                 const ownerEmail = (t.owner ?? '').trim();
                 const isOwnTrip = isOwnedByUser(t);
@@ -981,32 +1104,29 @@ export default function TripsListPage() {
                 const ownerLabel = ownerEmail
                   ? (isOwnTrip ? '由你建立' : (t.ownerDisplayName ?? ownerEmail.split('@')[0]))
                   : '';
+                const ended = tripCountdown(
+                  { startDate: t.startDate, endDate: t.endDate, timeZone: resolveTripTimeZone(t.tripId, t.countries) },
+                  now,
+                )?.kind === 'ended';
                 return (
-                  <TripCardWrap key={t.tripId} renderMenu={(contextTargetRef) => (
-                    <TripCardMenu
-                      tripId={t.tripId}
-                      contextTargetRef={contextTargetRef}
-                      onArchive={isTripOwner(t, user?.id) ? handleMenuArchive : undefined}
-                      archived={t.archivedAt != null}
-                      onCollab={handleMenuCollab}
-                      onEdit={handleMenuEdit}
-                      onHealthCheck={handleMenuHealthCheck}
-                      onNotes={(id) => navigate(`/trip/${encodeURIComponent(id)}/notes`)}
-                      onShare={(id) => setShareTripId(id)}
-                      onDelete={isTripOwner(t, user?.id) ? handleMenuDelete : undefined}
-                      onDeleteKey={isTripOwner(t, user?.id) ? () => handleMenuDelete(t.tripId) : undefined}
-                    />
-                  )}>
+                  <li key={t.tripId} className="tp-trips-grid-item" data-testid={`trips-list-band-${t.tripId}`}>
+                  <TripCardWrap renderMenu={renderTripMenu(t)}>
                     <button
                       type="button"
                       onClick={(e) => handleCardClick(t.tripId, e)}
                       className={`tp-trip-card ${isActive ? 'is-active' : ''}`}
                       data-tone={destinationTone(t.countries)}
+                      data-ended={ended ? '' : undefined}
                       data-testid={`trips-list-card-${t.tripId}`}
                       aria-current={isActive ? 'true' : undefined}
                     >
+                      <div className="tp-trip-card-band">
+                        <Icon name="location-pin" />
+                        <span className="tp-trip-card-eyebrow">{eyebrow(t.countries, t.dayCount)}</span>
+                        {ended && <span className="tp-trip-card-status">已結束</span>}
+                        <BrandHeroArt className="tp-trip-card-band-art" />
+                      </div>
                       <div className="tp-trip-card-body">
-                        <div className="tp-trip-card-eyebrow">{eyebrow(t.countries, t.dayCount)}</div>
                         <h2 className="tp-trip-card-title">{t.title || t.name}</h2>
                         <div className="tp-trip-card-meta">
                           {ownerLabel && <span className="tp-trip-card-avatar" aria-hidden="true">{ownerInitial}</span>}
@@ -1016,12 +1136,15 @@ export default function TripsListPage() {
                           >
                             {[ownerLabel, cardMeta(t)].filter(Boolean).join(' · ')}
                           </span>
+                          <span className="tp-trip-card-chevron"><Icon name="chevron-right" /></span>
                         </div>
                       </div>
                     </button>
                   </TripCardWrap>
+                  </li>
                 );
               })}
+              <li className="tp-trips-grid-item">
               <button
                 type="button"
                 onClick={openNewTrip}
@@ -1031,7 +1154,8 @@ export default function TripsListPage() {
                 <span className="tp-new-icon" aria-hidden="true">+</span>
                 <span>新增行程</span>
               </button>
-            </div>
+              </li>
+            </ul>
           )}
         </div>
       </div>
@@ -1060,12 +1184,13 @@ export default function TripsListPage() {
 
   // Mobile route: when ?selected, render TripPage as main (replaces cards).
   // When no ?selected, render the card grid.
+  const embeddedTripLabel = embeddedTrip?.title || embeddedTrip?.name || (tripsStatus === 'ready' ? effectiveSelectedId : '載入中…');
   const main = showEmbeddedTrip ? (
     <div className="tp-embedded-trip">
       <TitleBar
-        title={
+        title={compact ? (
           <TripTitleSwitcher
-            label={embeddedTrip?.title || embeddedTrip?.name || (tripsStatus === 'ready' ? effectiveSelectedId : '載入中…')}
+            label={embeddedTripLabel}
             trips={myTrips}
             activeTripId={effectiveSelectedId ?? null}
             onPick={(id) => {
@@ -1076,9 +1201,10 @@ export default function TripsListPage() {
             }}
             testIdPrefix="trips"
           />
-        }
+        ) : embeddedTripLabel}
         back={clearSelected}
-        backLabel="返回行程列表"
+        backLabel="行程列表"
+        largeTitle="external"
         // #1140 item 1（owner 2026-07-24「手機版右上要常駐帳號」）：行程明細 header（行程 tab 檢視
         // 某行程）先前只有 ＋/⋯、缺帳號圓圈。補上 —— 與聊天/地圖/行程列表 header 一致（HIG trailing
         // 順序：主要動作 · ⋯ · 帳號，TitleBar 把 account 排在 actions 之後即最右）。桌機由 CSS 隱藏。

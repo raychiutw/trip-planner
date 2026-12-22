@@ -124,7 +124,7 @@ describe('AddCustomStopPage public form', () => {
     const router = openPage();
     await screen.findByRole('application');
     fireEvent.change(screen.getByRole('combobox', { name: '地址或地標' }), { target: { value: '東京' } });
-    fireEvent.click(screen.getByRole('button', { name: '返回' }));
+    fireEvent.click(screen.getByRole('button', { name: '返回行程' }));
     expect(screen.getByText('捨棄未儲存的景點？')).toBeTruthy();
     expect(router.state.location.pathname).toBe('/trip/t1/add-custom-stop');
     fireEvent.click(screen.getByRole('button', { name: '繼續編輯' }));
@@ -220,7 +220,7 @@ describe('AddCustomStopPage public form', () => {
     const router = openPage();
     await screen.findByText(/無法載入地圖，位置尚未選定/);
     expect(screen.getByRole('button', { name: '完成' })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: '返回' }));
+    fireEvent.click(screen.getByRole('button', { name: '返回行程' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/trip/t1'));
     expect(screen.getByText('行程詳情')).toBeTruthy();
     expect(requests.filter((r) => r.init?.method === 'POST' && r.path.includes('/entries'))).toHaveLength(0);

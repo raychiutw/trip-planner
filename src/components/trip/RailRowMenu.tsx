@@ -24,7 +24,7 @@ export type RailMenuItem =
  * z-index 戰爭）+ light-dismiss（點外面 / Esc 關閉 + 焦點歸還 trigger，免自寫 handler）。top-layer
  * 預設不跟 anchor 走，故開啟時（toggle→open）依 trigger rect 定位。
  */
-export function RailRowMenu({ menuId, label, items, testid, contextTargetRef, onDeleteKey, hideTrigger }: {
+export function RailRowMenu({ menuId, label, items, testid, contextTargetRef, onDeleteKey, hideTrigger, triggerClassName = 'tp-rail-menu-trigger' }: {
   menuId: string;
   label: string;
   items: RailMenuItem[];
@@ -35,6 +35,7 @@ export function RailRowMenu({ menuId, label, items, testid, contextTargetRef, on
   onDeleteKey?: () => void;
   /** 沒有常駐 ⋯（收藏卡）：只靠右鍵 / Shift+F10 開選單。 */
   hideTrigger?: boolean;
+  triggerClassName?: string;
 }) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -74,7 +75,7 @@ export function RailRowMenu({ menuId, label, items, testid, contextTargetRef, on
         <button
           ref={triggerRef}
           type="button"
-          className="tp-rail-menu-trigger"
+          className={triggerClassName}
           popoverTarget={menuId}
           aria-haspopup="menu"
           aria-expanded={open}

@@ -846,7 +846,7 @@ export default function ExplorePage() {
       <TitleBar
         title="探索"
         back={goBack}
-        backLabel="返回收藏"
+        backLabel="收藏"
         backLabelVisible
       />
       <div className="explore-wrap" data-testid="explore-page">

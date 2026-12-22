@@ -110,7 +110,7 @@ export default function MyBotDetailPage() {
 
   const main = (
     <div className="tp-at-shell" data-testid="my-bot-detail">
-      <TitleBar title={bot?.name ?? 'Bot'} back={backToList} backLabel="返回我的 Bot" />
+      <TitleBar title={bot?.name ?? 'Bot'} back={backToList} backLabel="我的 Bot" />
       <div className="tp-at-inner">
         {error && <ErrorBanner message={error} testId="my-bot-error" />}
         {bots === null && !error && <div className="tp-at-loading">載入中…</div>}

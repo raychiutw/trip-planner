@@ -106,7 +106,7 @@ describe('TripsListPage', () => {
     await screen.findByTestId('trips-list-card-seoul');
     fireEvent.click(screen.getByTestId('trips-list-card-seoul'));
     expect(screen.getByTestId(TRIP_MAIN_PORTAL_ID)).toBeInTheDocument();
-    expect(screen.getByTestId('trips-trip-title')).toHaveTextContent('首爾美食行');
+    expect(screen.getByTestId('titlebar')).toHaveTextContent('首爾美食行');
 
     let finishOld!: (response: Response) => void;
     reply = () => new Promise<Response>((resolve) => { finishOld = resolve; });
@@ -114,7 +114,7 @@ describe('TripsListPage', () => {
     await waitFor(() => expect(finishOld).toBeTypeOf('function'));
     reply = async () => new Response(JSON.stringify([{ ...SAMPLE[0] }, { ...SAMPLE[1], name: '首爾新名稱', title: '首爾新名稱' }]), { status: 200 });
     act(() => window.dispatchEvent(new CustomEvent(EVENT.tripUpdated, { detail: { tripId: 'seoul' } })));
-    expect(await screen.findByTestId('trips-trip-title')).toHaveTextContent('首爾新名稱');
+    await waitFor(() => expect(screen.getByTestId('titlebar')).toHaveTextContent('首爾新名稱'));
     finishOld(new Response(JSON.stringify([SAMPLE[0]]), { status: 200 }));
     await waitFor(() => expect(screen.getByTestId('sidebar-trip-seoul')).toHaveTextContent('首爾新名稱'));
     expect(screen.getByTestId(TRIP_MAIN_PORTAL_ID)).toBeInTheDocument();
@@ -135,7 +135,7 @@ describe('TripsListPage', () => {
     render(<MemoryRouter initialEntries={['/trips?selected=private-link']}><ActiveTripProvider><NewTripProvider><TripsListPage /></NewTripProvider></ActiveTripProvider></MemoryRouter>);
     await screen.findByTestId('sidebar-trip-okinawa');
     expect(screen.getByTestId('embedded-trip-page')).toHaveAttribute('data-trip-id', 'private-link');
-    expect(screen.getByTestId('trips-trip-title')).toHaveTextContent('private-link');
+    expect(screen.getByTestId('titlebar')).toHaveTextContent('private-link');
   });
 
   it('刪除行程後已掛載的側欄同步移除該行程', async () => {
@@ -178,14 +178,14 @@ describe('TripsListPage', () => {
     render(<MemoryRouter initialEntries={['/trips']}><NewTripProvider><TripsListPage /></NewTripProvider></MemoryRouter>);
     await waitFor(() => expect(screen.queryByTestId('trips-list-card-okinawa')).toBeTruthy());
     // Section 4.7 (terracotta-ui-parity-polish): eyebrow 中文化「日本 · N 天」對齊 mockup
-    expect(screen.getByText('日本 · 5 天')).toBeTruthy();
+    expect(screen.getByTestId('trips-list-next-hero')).toHaveTextContent('沖繩之旅');
     // v2.31.31: 對齊 mockup「{owner} · 7/29 出發」spec — 拔掉 memberCount，mobile fit。
-    expect(screen.getByText('7/26 – 7/30')).toBeTruthy();
+    expect(screen.getByText('8/15 – 8/18')).toBeTruthy();
     expect(screen.getByText('韓國 · 4 天')).toBeTruthy();
   });
 
   it('#1838 國家為空的行程卡：標籤顯示「行程 · N 天」，配色用預設 accent', async () => {
-    const noCountry = { ...SAMPLE[0], tripId: 'nowhere', name: '未定國家', title: '未定國家', countries: null, dayCount: 3 };
+    const noCountry = { ...SAMPLE[0], tripId: 'nowhere', name: '未定國家', title: '未定國家', countries: null, dayCount: 3, startDate: null, endDate: null };
     vi.stubGlobal('fetch', mockApi([], [noCountry]));
     render(<MemoryRouter initialEntries={['/trips']}><NewTripProvider><TripsListPage /></NewTripProvider></MemoryRouter>);
     const card = await screen.findByTestId('trips-list-card-nowhere');
@@ -238,7 +238,7 @@ describe('TripsListPage', () => {
     render(<MemoryRouter initialEntries={['/trips']}><NewTripProvider><TripsListPage /></NewTripProvider></MemoryRouter>);
     await waitFor(() => expect(screen.queryByTestId(TRIP_MAIN_PORTAL_ID)).toBeTruthy());
     // switcher 標題應反映 active trip（seoul），而非第一筆 okinawa。
-    expect(screen.getByTestId('trips-trip-title').textContent).toMatch(/首爾美食行/);
+    expect(screen.getByTestId('titlebar').textContent).toMatch(/首爾美食行/);
   });
 
   // owner 2026-07-21 回報 #2「開關第三欄面板會刷新第二欄」修復：桌機不再由

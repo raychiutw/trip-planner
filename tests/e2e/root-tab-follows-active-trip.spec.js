@@ -34,8 +34,8 @@ for (const { name, viewport, tab } of VIEWPORTS) {
       await page.getByTestId(tab('trips')).click();
       await expect(page).toHaveURL(new RegExp(`/trips\\?selected=${TRIP_A}`));
 
-      await page.getByTestId('trips-trip-title').click();
-      await page.getByTestId(`trips-trip-pick-${TRIP_B}`).click();
+      await page.getByTestId('trip-hero-trip-title').click();
+      await page.getByTestId(`trip-hero-trip-pick-${TRIP_B}`).click();
       await expect(page).toHaveURL(new RegExp(`/trips\\?selected=${TRIP_B}`));
 
       await page.getByTestId(tab('map')).click();

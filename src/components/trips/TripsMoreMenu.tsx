@@ -1,5 +1,5 @@
 /**
- * ImportTripButton — titlebar action that imports a trip from an exported JSON.
+ * TripsMoreMenu — 行程一覽標題列「…」選單；匯入 imports a trip from an exported JSON.
  *
  * Reads the file, shallow-validates (schemaVersion + size), POSTs to
  * /api/trips/import (the backend does the real validation + insert), then
@@ -9,14 +9,15 @@
  */
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import Icon from '../shared/Icon';
+import { RailRowMenu } from '../trip/RailRowMenu';
+import { RAIL_MENU_STYLES } from '../trip/TimelineRail.styles';
 import { typedApi, unwrap } from '../../lib/api/typed';
 import { ApiError } from '../../lib/errors';
 import { showToast } from '../../lib/toastBus';
 
 const MAX_CHARS = 512 * 1024;
 
-export default function ImportTripButton() {
+export default function TripsMoreMenu() {
   const inputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
@@ -49,7 +50,7 @@ export default function ImportTripButton() {
       showToast('匯入成功', 'success', 2500);
       navigate(`/trips?selected=${encodeURIComponent(res.tripId)}`);
     } catch (err) {
-      console.error('[ImportTripButton]', err);
+      console.error('[TripsMoreMenu]', err);
       const detail = err instanceof ApiError ? err.detail : undefined;
       showToast(detail || '匯入失敗，請稍後再試', 'error', 3000);
     } finally {
@@ -59,6 +60,7 @@ export default function ImportTripButton() {
 
   return (
     <>
+      <style>{RAIL_MENU_STYLES}</style>
       <input
         ref={inputRef}
         type="file"
@@ -67,18 +69,13 @@ export default function ImportTripButton() {
         onChange={onFile}
         data-testid="trips-import-file"
       />
-      <button
-        type="button"
-        className="tp-titlebar-action"
-        onClick={() => inputRef.current?.click()}
-        disabled={busy}
-        aria-label={busy ? '匯入中…' : '匯入行程 JSON'}
-        title="匯入行程 JSON"
-        data-testid="trips-import-trigger"
-      >
-        <Icon name="upload" />
-        <span className="tp-titlebar-action-label">{busy ? '匯入中…' : '匯入'}</span>
-      </button>
+      <RailRowMenu
+        menuId="trips-more-menu"
+        label="行程清單"
+        triggerClassName="tp-titlebar-action tp-titlebar-action--icon-only"
+        testid="trips-more-trigger"
+        items={[{ kind: 'item', label: busy ? '匯入中…' : '匯入行程 JSON', icon: 'upload', testid: 'trips-import-trigger', onSelect: () => { if (!busy) inputRef.current?.click(); } }]}
+      />
     </>
   );
 }

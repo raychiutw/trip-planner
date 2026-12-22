@@ -486,7 +486,7 @@ export default function AddCustomStopPage() {
         sidebar={<DesktopSidebarConnected />}
         main={
           <div className="tp-custom-stop-shell" data-testid="add-custom-stop-page">
-            <TitleBar title="自訂景點" back={handleBack} backLabel="返回" />
+            <TitleBar title="自訂景點" back={handleBack} backLabel="行程" />
             <div style={{ padding: 24, textAlign: 'center', color: 'var(--color-muted)' }}>
               無效的行程或日期參數
             </div>
@@ -518,7 +518,7 @@ export default function AddCustomStopPage() {
         main={
           <div className="tp-custom-stop-shell" data-testid="add-custom-stop-page">
             <style>{SCOPED_STYLES}</style>
-            <TitleBar title="自訂景點" back={handleBackGuarded} backLabel="返回" actions={titleBarActions} />
+            <TitleBar title="自訂景點" back={handleBackGuarded} backLabel="行程" actions={titleBarActions} />
             <div className="tp-custom-stop-day-meta">{dayLabel}</div>
 
             {/* 2026-07-07 day picker chips — 可切換加入哪天（對齊 AddStopPage）。 */}

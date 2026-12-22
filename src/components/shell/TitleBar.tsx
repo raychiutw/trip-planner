@@ -13,8 +13,12 @@
  *
  * CSS：`css/tokens.css` L1226+ `.tp-titlebar`。
  */
-import type { ReactNode } from 'react';
+import { Children, Fragment, isValidElement, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import Icon from '../shared/Icon';
+import TitleBarPrimaryAction from './TitleBarPrimaryAction';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
+import { MQ_COMPACT } from '../../lib/breakpoints';
+import { useRegisteredLargeTitle } from '../../contexts/LargeTitleContext';
 
 export interface TitleBarProps {
   /** Optional DOM id for pages that align scroll offsets to the sticky chrome. */
@@ -38,26 +42,108 @@ export interface TitleBarProps {
   account?: ReactNode;
   /** 送出中：返回鈕停用，避免表單送出途中離開（#1559）。 */
   backDisabled?: boolean;
+  largeTitle?: 'external';
+  rootTab?: boolean;
+  switcher?: ReactNode;
 }
 
-export default function TitleBar({ id, className, title, back, actions, backLabel = '返回', backLabelVisible = false, account, backDisabled = false }: TitleBarProps) {
+function backAriaLabel(destination: string | undefined): string {
+  if (!destination) return '返回';
+  return /^[A-Za-z0-9]/.test(destination) ? `返回 ${destination}` : `返回${destination}`;
+}
+
+function flatten(node: ReactNode): ReactNode[] {
+  return Children.toArray(node).flatMap((child) =>
+    isValidElement(child) && child.type === Fragment
+      ? flatten((child as ReactElement<{ children?: ReactNode }>).props.children)
+      : [child],
+  );
+}
+
+function useScrollChrome(headerRef: React.RefObject<HTMLElement | null>, largeTitle: HTMLElement | null, external: boolean, enabled: boolean) {
+  const [state, setState] = useState({ scrolled: false, collapsed: false });
+  useEffect(() => {
+    const header = headerRef.current;
+    if (!enabled || !header) return;
+    const compute = () => {
+      let scrolled = window.scrollY > 0;
+      for (let el = header.parentElement; el && !scrolled; el = el.parentElement) {
+        if (el.scrollTop > 0) scrolled = true;
+      }
+      const collapsed = external
+        && (!largeTitle || largeTitle.getBoundingClientRect().bottom <= header.getBoundingClientRect().bottom);
+      setState((prev) => (prev.scrolled === scrolled && prev.collapsed === collapsed ? prev : { scrolled, collapsed }));
+    };
+    compute();
+    document.addEventListener('scroll', compute, { capture: true, passive: true });
+    window.addEventListener('resize', compute);
+    return () => {
+      document.removeEventListener('scroll', compute, { capture: true });
+      window.removeEventListener('resize', compute);
+    };
+  }, [headerRef, largeTitle, external, enabled]);
+  return state;
+}
+
+export default function TitleBar({ id, className, title, back, actions, backLabel, backLabelVisible = false, account, backDisabled = false, largeTitle, rootTab = false, switcher }: TitleBarProps) {
+  const compact = useMediaQuery(MQ_COMPACT);
+  const headerRef = useRef<HTMLElement | null>(null);
+  const external = largeTitle === 'external';
+  const { scrolled, collapsed } = useScrollChrome(headerRef, useRegisteredLargeTitle(), external, compact);
+
+  const items = flatten(actions);
+  const primary = items.filter((c) => isValidElement(c) && c.type === TitleBarPrimaryAction);
+  const others = items.filter((c) => !primary.includes(c));
+
   const headerClass = className ? `tp-titlebar ${className}` : 'tp-titlebar';
+  let heading: ReactNode;
+  if (switcher) {
+    heading = (
+      <>
+        <h1 className="sr-only">{title}</h1>
+        <div className="tp-titlebar-title" data-titlebar-title="true">{switcher}</div>
+      </>
+    );
+  } else if (external) {
+    heading = <div className="tp-titlebar-title tp-titlebar-title--inline" data-titlebar-title="true">{title}</div>;
+  } else {
+    heading = (
+      <h1 className="tp-titlebar-title" data-titlebar-title="true">
+        {rootTab && compact ? <span className="sr-only">{title}</span> : title}
+      </h1>
+    );
+  }
+
   return (
-    <header id={id} className={headerClass} data-titlebar="true" data-testid="titlebar">
+    <header
+      ref={headerRef}
+      id={id}
+      className={headerClass}
+      data-titlebar="true"
+      data-testid="titlebar"
+      data-scrolled={compact ? String(scrolled) : undefined}
+      data-large-mode={largeTitle}
+      data-collapsed={external ? String(collapsed) : undefined}
+    >
       {back && (
         <button
           type="button"
           className={backLabelVisible ? 'tp-titlebar-back tp-titlebar-back--labeled' : 'tp-titlebar-back'}
           onClick={back}
           disabled={backDisabled}
-          aria-label={backLabel}
+          aria-label={backAriaLabel(backLabel)}
         >
           <Icon name={backLabelVisible ? 'chevron-left' : 'arrow-left'} />
-          {backLabelVisible && <span className="tp-titlebar-back-label">{backLabel}</span>}
+          {backLabelVisible && <span className="tp-titlebar-back-label">{backLabel ?? '返回'}</span>}
         </button>
       )}
-      <h1 className="tp-titlebar-title">{title}</h1>
-      {actions && <div className="tp-titlebar-actions">{actions}</div>}
+      {heading}
+      {items.length > 0 && (
+        <div className="tp-titlebar-actions">
+          {others.length > 0 && <div className="tp-titlebar-group">{others}</div>}
+          {primary}
+        </div>
+      )}
       {account}
     </header>
   );

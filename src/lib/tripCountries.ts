@@ -39,6 +39,10 @@ export function parseTripCountries(value: string | null | undefined): string[] {
   return [...new Set(codes)];
 }
 
+export function tripCountryCodes(value: string | null | undefined): string[] {
+  return value ? parseTripCountries(value.replace(/[[\]"]/g, '')) : [];
+}
+
 export interface CountryChoices {
   added: readonly string[];
   removed: readonly string[];
@@ -50,6 +54,40 @@ export function resolveTripCountries(base: readonly string[], fromDestinations: 
   const suggested = fromDestinations.map((c) => c.toUpperCase());
   const all = [...new Set([...base, ...suggested, ...choices.added])];
   return all.filter((c) => !choices.removed.includes(c));
+}
+
+interface DestinationWithCountry {
+  country?: string | null;
+}
+
+function mayHaveDestinationIn(code: string, destinations: readonly DestinationWithCountry[]): boolean {
+  return destinations.some((d) => !d.country || d.country.toUpperCase() === code);
+}
+
+export function countriesFromDestinations(
+  countries: readonly string[],
+  recorded: string | null | undefined,
+  destinations: readonly DestinationWithCountry[],
+): string[] {
+  const codes = parseTripCountries(recorded);
+  return countries.filter((c) => codes.includes(c) && mayHaveDestinationIn(c, destinations));
+}
+
+export function withoutLeftoverCountries(
+  base: readonly string[],
+  fromDestinations: readonly string[],
+  destinations: readonly DestinationWithCountry[],
+): string[] {
+  return base.filter((c) => !fromDestinations.includes(c) || mayHaveDestinationIn(c, destinations));
+}
+
+export function destinationCountriesToSave(
+  countries: readonly string[],
+  base: readonly string[],
+  fromDestinations: readonly string[],
+  choices: CountryChoices,
+): string[] {
+  return countries.filter((c) => !choices.added.includes(c) && (fromDestinations.includes(c) || !base.includes(c)));
 }
 
 export function addCountry(choices: CountryChoices, code: string): CountryChoices {

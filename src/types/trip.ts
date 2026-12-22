@@ -272,6 +272,7 @@ export interface TripDestination {
   dayQuota?: number | null;
   /** JSON-parsed array of sub-area names (e.g. ['梅田', '難波']) */
   subAreas?: string[] | null;
+  country?: string | null;
   // v2.29.0: osm_id / osm_type DROPPED (migration 0062)
 }
 
@@ -290,6 +291,7 @@ export interface Trip {
   title?: string | null;
   description?: string | null;
   countries?: string | null;
+  destinationCountries?: string | null;
   published?: number | null;
   dataSource?: string | null;
   lang?: string | null;

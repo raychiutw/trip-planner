@@ -91,6 +91,16 @@ describe('PoiFavoritesPage — 8-state matrix', () => {
     expect(screen.getByTestId('favorites-empty-explore')).toBeTruthy();
   });
 
+  it('收藏 0 筆：hero 照樣顯示「0 個地點」、沒有地區分布，空狀態卡在 hero 下方（#1879）', async () => {
+    apiFetchMock.mockResolvedValue([]);
+    renderPage();
+    await waitFor(() => expect(screen.getByTestId('favorites-empty')).toBeTruthy());
+    const hero = screen.getByTestId('favorites-hero');
+    expect(screen.getByTestId('favorites-count').textContent).toBe('0 個地點');
+    expect(hero.querySelector('.tp-brand-hero-subtitle')).toBeNull();
+    expect(hero.compareDocumentPosition(screen.getByTestId('favorites-empty')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('state=filter-no-results: data + 篩選後無 match → favorites-no-match + 清除篩選 button', async () => {
     apiFetchMock.mockResolvedValue([makeRow(1, { poiType: 'restaurant', poiRegion: '沖繩' })]);
     renderPage();

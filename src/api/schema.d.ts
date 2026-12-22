@@ -12022,8 +12022,10 @@ export interface components {
             endDate: string;
             title?: string;
             description?: string;
-            /** @description 預設 `JP`。 */
+            /** @description ISO 3166-1 alpha-2 國家代碼，多個以逗號分隔；必須在 `GET /api/currencies` 的國家清單內（不分大小寫，存成大寫並去重複），否則 400。沒給或空字串存成 null。 */
             countries?: string;
+            /** @description `countries` 之中由目的地帶入（不是使用者手動加）的國家，格式與規則同 `countries`。沒給存成 null，代表來源不明。 */
+            destination_countries?: string | null;
             published?: number | boolean;
             /** @enum {string} */
             data_source?: "manual" | "tp-create" | "imported";
@@ -12037,6 +12039,8 @@ export interface components {
             lng?: number | null;
             day_quota?: number | null;
             sub_areas?: string[] | null;
+            /** @description 目的地所在國家的 ISO 3166-1 alpha-2 代碼（不分大小寫，存成大寫；不限於 `GET /api/currencies` 的國家清單）。沒給或格式不對存成 null。 */
+            country?: string | null;
         };
         Trips_ImportResult: {
             /** @enum {boolean} */
@@ -12081,6 +12085,8 @@ export interface components {
             title: string | null;
             description: string | null;
             countries: string | null;
+            /** @description `countries` 之中由目的地帶入的國家；null 代表來源不明。 */
+            destinationCountries: string | null;
             published: number;
             dataSource: string | null;
             lang: string | null;
@@ -12096,6 +12102,8 @@ export interface components {
             lng: number | null;
             dayQuota: number | null;
             subAreas?: unknown;
+            /** @description 目的地所在國家的 ISO 3166-1 alpha-2 代碼；沒有資料為 null。 */
+            country: string | null;
         };
         Trips_Ok: {
             /** @enum {boolean} */
@@ -12105,7 +12113,10 @@ export interface components {
             name?: string;
             title?: string;
             description?: string;
-            countries?: string;
+            /** @description 同建立行程的規則；空字串或 null 清空國家。 */
+            countries?: string | null;
+            /** @description 同建立行程的規則。只帶 `countries` 而沒帶這個欄位時，會清成 null（來源不明）。 */
+            destination_countries?: string | null;
             published?: number | boolean;
             /** @enum {string} */
             data_source?: "manual" | "tp-create" | "imported";

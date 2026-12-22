@@ -2,7 +2,8 @@ import { useId, useState, type ReactNode } from 'react';
 import { Avatar } from './ExpenseDetail';
 import { dateLabel, memberName } from '../../lib/expense/ledgerView';
 import { formatMoney } from '../../lib/expense/money';
-import { myPosition, totalSpend, transfersFor, type CurrencyTransfer } from '../../lib/expense/settlementView';
+import { myPosition, mySpending, totalSpend, transfersFor, type CurrencyTransfer } from '../../lib/expense/settlementView';
+import BrandHero from '../shared/BrandHero';
 import type { CatalogCurrency } from '../../lib/expense/currencyCatalog';
 import type { ExpenseLedger } from '../../lib/expense/types';
 import type { Settlement } from '../../lib/splitCore';
@@ -55,6 +56,49 @@ export function TransferList({ transfers, ledger, currencies, onRepay, empty }: 
   );
 }
 
+export function ExpenseHero({ ledger, currencies, settlement }: {
+  ledger: ExpenseLedger;
+  currencies: readonly CatalogCurrency[];
+  settlement: Settlement;
+}) {
+  const money = (n: number, code: string) => formatMoney(n, code, currencies);
+  const totals = totalSpend(ledger);
+  const totalText = totals.map((t) => money(t.amount, t.currency)).join(' + ');
+  const empty = ledger.expenses.length === 0 && ledger.repayments.length === 0;
+  const counts = [`${ledger.members.length} 人`, `${ledger.expenses.length} 筆`];
+  const hero = { testId: 'expense-hero', titleLevel: 2 as const, eyebrow: '結算', eyebrowIcon: 'nav-split' };
+  if (ledger.myMemberId === null) {
+    return <BrandHero {...hero} title={totals.length > 0 ? `總支出 ${totalText}` : '還沒有要結算的帳'} subtitle={counts.join(' · ')} />;
+  }
+  const position = myPosition(ledger, settlement);
+  const open = position.byCurrency.filter((p) => p.net !== 0);
+  const title = empty
+    ? '還沒有要結算的帳'
+    : open.length === 0
+      ? '已結清'
+      : `你${open.map((p) => `${p.net > 0 ? '應收' : '應付'} ${money(Math.abs(p.net), p.currency)}`).join('、')}`;
+  const multi = position.byCurrency.length > 1;
+  const combined = position.combined && multi
+    ? `合併成 ${position.combined.currency} 約 ${position.combined.net > 0 ? '應收' : position.combined.net < 0 ? '應付' : ''} ${money(Math.abs(position.combined.net), position.combined.currency)}`
+    : null;
+  const subtitle = [...counts, ...(totals.length > 0 ? [`總支出 ${totalText}`] : []), ...(multi ? ['各幣別分開計算'] : []), ...(combined ? [combined] : [])].join(' · ');
+  const spending = mySpending(ledger);
+  const fallback = spending[0]?.currency ?? ledger.settings.travelCurrencies[0] ?? ledger.settings.homeCurrency;
+  const sum = (pick: 'paid' | 'share') => {
+    const parts = spending.filter((s) => s[pick] !== 0).map((s) => money(s[pick], s.currency));
+    return parts.length > 0 ? parts.join(' + ') : money(0, fallback);
+  };
+  return (
+    <BrandHero
+      {...hero}
+      title={title}
+      subtitle={subtitle}
+      stats={[{ label: '我付了', value: sum('paid') }, { label: '我的份', value: sum('share') }]}
+      statsLabel="我的收支"
+    />
+  );
+}
+
 export function HomeSummary({ ledger, currencies, settlement, onRepay, onSettle }: {
   ledger: ExpenseLedger;
   currencies: readonly CatalogCurrency[];
@@ -62,54 +106,14 @@ export function HomeSummary({ ledger, currencies, settlement, onRepay, onSettle 
   onRepay?: RepayHandler;
   onSettle: () => void;
 }) {
-  const money = (n: number, code: string) => formatMoney(n, code, currencies);
   const settleLink = <button type="button" className="tp-xp-headbtn" onClick={onSettle} data-testid="expense-summary-settle">結算</button>;
-  if (ledger.myMemberId === null) {
-    const totals = totalSpend(ledger);
-    return (
-      <div className="tp-xp-aside" data-testid="expense-summary">
-        <Section title="這趟總花費">
-          <div className="tp-xp-group tp-xp-card">
-            {totals.length === 0 ? <span className="tp-xp-sub">還沒有支出</span> : totals.map((t) => (
-              <div key={t.currency} className="tp-xp-big tp-xp-amt">{money(t.amount, t.currency)}</div>
-            ))}
-          </div>
-        </Section>
-        <Section title="建議轉帳" action={settleLink}>
-          <TransferList transfers={transfersFor(settlement, null)} ledger={ledger} currencies={currencies} empty="目前沒有需要的轉帳。" />
-        </Section>
-      </div>
-    );
-  }
-  const position = myPosition(ledger, settlement);
-  const open = position.byCurrency.filter((p) => p.net !== 0);
+  const viewer = ledger.myMemberId === null;
   return (
     <div className="tp-xp-aside" data-testid="expense-summary">
-      <Section title="我的收支">
-        <div className="tp-xp-group tp-xp-card">
-          {open.length === 0 ? (
-            <div className="tp-xp-big">已結清</div>
-          ) : (
-            <>
-              <div className="tp-xp-sub">你目前</div>
-              {open.map((p) => (
-                <div key={p.currency} className="tp-xp-bal">
-                  <span>{p.net > 0 ? '應收' : '應付'}</span>
-                  <span className="tp-xp-big tp-xp-amt" data-sign={p.net > 0 ? 'pos' : 'neg'}>{money(Math.abs(p.net), p.currency)}</span>
-                </div>
-              ))}
-              <div className="tp-xp-sub">
-                {position.byCurrency.length > 1 ? '各幣別分開計算' : null}
-                {position.combined && position.byCurrency.length > 1
-                  ? ` · 合併成 ${position.combined.currency} 約 ${position.combined.net > 0 ? '應收' : position.combined.net < 0 ? '應付' : ''} ${money(Math.abs(position.combined.net), position.combined.currency)}`
-                  : null}
-              </div>
-            </>
-          )}
-        </div>
-      </Section>
-      <Section title="跟你有關的轉帳" action={settleLink}>
-        <TransferList transfers={transfersFor(settlement, ledger.myMemberId)} ledger={ledger} currencies={currencies} onRepay={onRepay} empty="沒有跟你有關的轉帳。" />
+      <Section title={viewer ? '建議轉帳' : '跟你有關的轉帳'} action={settleLink}>
+        {viewer
+          ? <TransferList transfers={transfersFor(settlement, null)} ledger={ledger} currencies={currencies} empty="目前沒有需要的轉帳。" />
+          : <TransferList transfers={transfersFor(settlement, ledger.myMemberId)} ledger={ledger} currencies={currencies} onRepay={onRepay} empty="沒有跟你有關的轉帳。" />}
       </Section>
     </div>
   );

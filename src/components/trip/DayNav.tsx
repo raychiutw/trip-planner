@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { DaySummary } from '../../types/trip';
-import { parseLocalDate } from '../../lib/mapDay';
+import { shortDateLabel } from '../../lib/tripDateText';
 import { useDayStripNav } from '../../hooks/useDayStripNav';
 import MapDayTab from './MapDayTab';
 
@@ -17,12 +17,10 @@ import MapDayTab from './MapDayTab';
  * 補 ArrowLeft/Right roving keyboard 給鍵盤 user 可水平在 day 之間切換。
  */
 
-const WEEKDAYS = '日一二三四五六';
-
 function buildAriaLabel(day: DaySummary): string {
   const parts: string[] = [`Day ${day.dayNum}`];
-  const d = parseLocalDate(day.date);
-  if (d) parts.push(`${d.getMonth() + 1}/${d.getDate()}（${WEEKDAYS[d.getDay()]}）`);
+  const date = shortDateLabel(day.date);
+  if (date) parts.push(date);
   if (day.label) parts.push(day.label);
   return parts.join(' — ');
 }

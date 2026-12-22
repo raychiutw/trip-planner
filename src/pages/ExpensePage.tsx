@@ -97,7 +97,7 @@ export default function ExpensePage() {
     );
   }
 
-  const titleSwitcher = tripId ? (
+  const switcher = tripId ? (
     <TripTitleSwitcher
       label={label}
       trips={trips ?? []}
@@ -105,10 +105,10 @@ export default function ExpensePage() {
       onPick={(id) => { if (id !== tripId) navigate(tripDestination('/expense', id)); }}
       testIdPrefix="expense"
     />
-  ) : '分帳';
+  ) : null;
 
   if (tripId && ledger.status === 'ready' && ledger.ledger) {
-    return <ReadyExpensePage tripId={tripId} state={ledger} handle={ledger.ledgerHandle} ledger={ledger.ledger} title={titleSwitcher} authed={user !== null} countries={parseTripCountries(trip?.countries)} />;
+    return <ReadyExpensePage tripId={tripId} state={ledger} handle={ledger.ledgerHandle} ledger={ledger.ledger} switcher={switcher} authed={user !== null} countries={parseTripCountries(trip?.countries)} />;
   }
 
   return (
@@ -116,7 +116,7 @@ export default function ExpensePage() {
       tripId={tripId}
       canWrite={undefined}
       authed={user !== null}
-      titleBar={<TitleBar title={titleSwitcher} account={<AccountCircle />} />}
+      titleBar={<TitleBar title="分帳" rootTab switcher={switcher} account={<AccountCircle />} />}
       main={<main className="tp-expense-body">{tripId && <ConflictsEntry inbox={getConflictInbox()} tripId={tripId} />}{body}</main>}
     />
   );
@@ -152,12 +152,12 @@ function ExpenseShell({ tripId, canWrite, authed, titleBar, main, pane, overlays
 
 const NO_CURRENCIES: CatalogCurrency[] = [];
 
-function ReadyExpensePage({ tripId, state, handle, ledger, title, authed, countries }: {
+function ReadyExpensePage({ tripId, state, handle, ledger, switcher, authed, countries }: {
   tripId: string;
   state: LocalLedgerState;
   handle: LocalLedger | null;
   ledger: ExpenseLedger;
-  title: ReactNode;
+  switcher: ReactNode;
   authed: boolean;
   countries: string[];
 }) {
@@ -193,7 +193,7 @@ function ReadyExpensePage({ tripId, state, handle, ledger, title, authed, countr
       authed={authed}
       titleBar={home.opTitle !== null
         ? <TitleBar title={home.opTitle} back={home.back ?? undefined} backLabel="分帳" backLabelVisible actions={home.actions} account={<AccountCircle />} />
-        : <TitleBar title={title} actions={home.actions} account={<AccountCircle />} />}
+        : <TitleBar title="分帳" rootTab switcher={switcher} actions={home.actions} account={<AccountCircle />} />}
       main={home.main}
       pane={home.pane}
       overlays={home.overlays}
