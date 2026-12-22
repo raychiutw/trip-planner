@@ -72,7 +72,7 @@ async function accentColors(page) {
   });
 }
 
-/** 畫面上看得到、底色是實心柔褐的按鈕與連結。 */
+/** 頁面上有渲染（含捲動才看得到）、底色是實心柔褐的按鈕與連結。 */
 async function solidAccentControls(page) {
   return page.evaluate(() => {
     const probe = document.createElement('span');
@@ -86,7 +86,6 @@ async function solidAccentControls(page) {
       const r = el.getBoundingClientRect();
       const cs = getComputedStyle(el);
       if (r.width === 0 || r.height === 0 || cs.visibility === 'hidden') return false;
-      if (r.bottom <= 0 || r.top >= innerHeight || r.right <= 0 || r.left >= innerWidth) return false;
       return solids.includes(cs.backgroundColor);
     }).map((el) => el.getAttribute('aria-label') || el.textContent.trim());
   });
