@@ -448,8 +448,11 @@ test.describe('設計審查守門（#1445）', () => {
               const trigger = c.trigger(page);
               if (c.name === 'trip-title-switcher') await expect(trigger).toBeInViewport();
               if (width <= 760 && c.name === 'titlebar-trip-switcher') {
-                await page.mouse.move(width / 2, 400);
-                await page.mouse.wheel(0, 900);
+                await page.evaluate(() => {
+                  const main = document.querySelector('.app-shell-main');
+                  const scroller = main && main.scrollHeight > main.clientHeight ? main : document.scrollingElement;
+                  scroller?.scrollBy(0, 900);
+                });
                 await expect(trigger).toBeVisible();
               }
               await trigger.scrollIntoViewIfNeeded();
