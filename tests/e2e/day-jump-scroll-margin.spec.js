@@ -11,13 +11,23 @@ test.beforeEach(async ({ page }) => {
 async function jumpAndMeasure(page, dayNum) {
   await page.getByTestId(`dn-day-${dayNum}`).click();
   const hero = page.locator(`#day${dayNum}`);
-  let last = NaN;
-  await expect.poll(async () => {
-    const top = await hero.evaluate((el) => el.getBoundingClientRect().top);
-    const settled = Math.abs(top - last) < 0.5;
-    last = top;
-    return settled;
-  }, { intervals: [150], timeout: 5000 }).toBe(true);
+  await hero.evaluate((el) => new Promise((resolve, reject) => {
+    const started = performance.now();
+    let last = el.getBoundingClientRect().top;
+    let stillSince = started;
+    let frames = 0;
+    const tick = () => {
+      const now = performance.now();
+      const top = el.getBoundingClientRect().top;
+      if (Math.abs(top - last) >= 0.5) { stillSince = now; frames = 0; }
+      last = top;
+      frames += 1;
+      if (now - stillSince >= 800 && frames >= 20) return resolve(undefined);
+      if (now - started > 15000) return reject(new Error('捲動 15 秒內沒有停下'));
+      return requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }));
   return page.evaluate((n) => {
     const heroEl = /** @type {HTMLElement} */ (document.getElementById(`day${n}`));
     const strip = /** @type {HTMLElement} */ (document.getElementById('navPills'));

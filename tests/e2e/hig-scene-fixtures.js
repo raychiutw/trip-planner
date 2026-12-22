@@ -191,7 +191,7 @@ const pickTripOnly = async (page) => {
 const openTripCardMenu = (page) => page.getByTestId(`trip-card-menu-trigger-${TRIP}`).click();
 const openTripActionsMenu = (page) => page.getByTestId('trips-embedded-menu-trigger').click();
 const openRailRowMenu = (page) => page.locator('[data-testid^="timeline-rail-menu-"]').first().click();
-const openSortSelect = (page) => page.getByTestId('trips-list-sort').locator('button').first().click();
+const openTripSelect = (page) => page.getByTestId('favorites-add-to-trip-trip').locator('button').first().click();
 // 日期面板的格子標籤帶著星期與月份，固定「今天」才能讓違規清單穩定（否則每天都變）。
 const freezeToday = (page) => page.clock.setFixedTime(new Date('2026-11-06T12:00:00Z'));
 const openDatePicker = (page) => page.locator('.tp-date-trigger').first().click();
@@ -425,7 +425,7 @@ const SCENES = [
   { name: 'popup-trip-card-menu', path: '/trips', act: openTripCardMenu, scope: `[data-testid="trip-card-menu-${TRIP}"]`, proof: `trip-card-menu-edit-${TRIP}` },
   { name: 'popup-trip-actions-menu', path: `/trip/${TRIP}`, act: openTripActionsMenu, scope: `[data-testid="trip-embedded-menu-${TRIP}"]`, proof: `trip-embedded-menu-edit-${TRIP}` },
   { name: 'popup-rail-row-menu', path: `/trip/${TRIP}`, act: openRailRowMenu, scope: '[role="menu"].tp-rail-menu:popover-open', proofText: '重新排序' },
-  { name: 'popup-trip-select', path: '/trips', act: openSortSelect, scope: '.tp-select-list', proofText: '名稱 A→Z' },
+  { name: 'popup-trip-select', path: DIRECT_ADD_PATH, act: openTripSelect, scope: '.tp-select-list', proofText: '沖繩' },
   { name: 'popup-trip-date-picker', path: '/trips/new', stub: freezeToday, act: openDatePicker, scope: '.tp-date-picker [role="dialog"]', proofText: /\d{4}/ },
   { name: 'popup-trip-time-picker', path: DIRECT_ADD_PATH, act: openTimePicker, scope: '.tp-time-popover', proofText: '23' },
 ];

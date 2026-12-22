@@ -11,22 +11,19 @@ import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { useAccountSheet } from '../../contexts/AccountSheetContext';
 
 export const ACCOUNT_CIRCLE_STYLES = `
-/* HIG 44pt tap target（原 30×30 過小，DESIGN.md :247/:248）：外層 44 透明 hit area，
- * 視覺圓圈 30 置中於內層 .tp-account-circle-avatar。 */
 .tp-account-circle {
   width: 44px; height: 44px; border-radius: var(--radius-full);
   display: none; place-items: center; flex-shrink: 0;
-  background: transparent;
   text-decoration: none; cursor: pointer;
+  color: var(--color-foreground);
 }
 .tp-account-circle-avatar {
-  width: 30px; height: 30px; border-radius: var(--radius-full);
+  width: 22px; height: 22px; border-radius: var(--radius-full);
   display: grid; place-items: center;
-  border: 1.5px solid currentColor; color: var(--color-foreground); /* 線條 person.crop.circle（依 App） */
+  border: 1.5px solid currentColor; /* 線條 person.crop.circle（依 App） */
 }
-.tp-account-circle .svg-icon { width: 18px; height: 18px; }
-.tp-account-circle:focus-visible { outline: none; }
-.tp-account-circle:focus-visible .tp-account-circle-avatar { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; box-shadow: 0 0 0 2px var(--color-background); }
+.tp-account-circle .svg-icon { width: 14px; height: 14px; }
+.tp-account-circle:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; box-shadow: 0 0 0 2px var(--color-background); }
 /* 桌機帳號在 sidebar 左下 chip → header 圓圈只手機顯示。 */
 @media (max-width: 719px) {
   .tp-account-circle { display: grid; }

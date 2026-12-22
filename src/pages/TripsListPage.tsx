@@ -28,7 +28,7 @@ import { useMediaQuery } from '../hooks/useMediaQuery';
 import { MQ_COMPACT, MQ_WIDE } from '../lib/breakpoints';
 import { readTripView } from '../lib/tripViewState';
 import { useNewTrip } from '../contexts/NewTripContext';
-import TripsMoreMenu from '../components/trips/TripsMoreMenu';
+import TripsMoreMenu, { type TripsSort } from '../components/trips/TripsMoreMenu';
 import NextTripHero from '../components/trips/NextTripHero';
 import { BrandHeroArt } from '../components/shared/BrandHero';
 import { pickNextTrip } from '../lib/nextTrip';
@@ -48,7 +48,6 @@ import TripActionsMenu from '../components/trip/TripActionsMenu';
 import Icon from '../components/shared/Icon';
 import ToastContainer from '../components/shared/Toast';
 import PageErrorState from '../components/shared/PageErrorState';
-import { TripSelect } from '../components/TripSelect';
 import TripPage, { type TripPageHandle } from './TripPage';
 import { useTripPageHandle } from '../contexts/TripPageHandleContext';
 import { useTripMainPortal } from '../contexts/TripMainPortalContext';
@@ -341,25 +340,6 @@ body.dark .tp-trips-tab:not(.is-active) { color: var(--color-foreground); }
    *   不會進 violations。行程滿 10 筆變兩位數才掃得到。守衛見
    *   tests/unit/trips-list-accent-text.test.ts。 */
   color: var(--color-accent-text-on-tonal);
-}
-.tp-trips-sort {
-  border: 1px solid var(--color-border);
-  background: var(--color-background);
-  border-radius: var(--radius-full);
-  padding: 6px 12px;
-  font: inherit; font-size: var(--font-size-footnote); font-weight: 600;
-  color: var(--color-foreground); cursor: pointer;
-  min-height: var(--spacing-tap-min);
-  /* v2.31.81 #3：pill 風格 select — 拔 native chrome + 自訂 chevron right-padding */
-  appearance: none; -webkit-appearance: none; -moz-appearance: none;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B85F2A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");
-  background-repeat: no-repeat;
-  background-position: right 10px center;
-  background-size: 14px 14px;
-  padding-right: 28px;
-}
-body.dark .tp-trips-sort {
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23FFFBF5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");
 }
 .tp-trips-search {
   display: inline-flex; align-items: center; gap: 6px;
@@ -680,7 +660,7 @@ export default function TripsListPage() {
   // 操作 myTrips 已知子集合，避免重新打 /api。
   // mockup-parity-qa-fixes: 加「已歸檔」第 4 顆 filter tab
   const [filterTab, setFilterTab] = useState<'all' | 'mine' | 'collab' | 'archived'>('all');
-  const [sortBy, setSortBy] = useState<'updated' | 'start' | 'name'>('updated');
+  const [sortBy, setSortBy] = useState<TripsSort>('default');
   // #1712：≥720px 搜尋欄常駐在工具列最左（原型 #1705 變體 A）；窄螢幕維持點開才展開。
   const searchPersistent = useMediaQuery(MQ_WIDE);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -725,8 +705,9 @@ export default function TripsListPage() {
         const bv = b.startDate ?? '9999';
         return av < bv ? -1 : av > bv ? 1 : 0;
       });
+    } else if (sortBy === 'updated') {
+      list.sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''));
     }
-    // 'updated' 預設保留 /my-trips 順序（API 已 most-recent-first）
     return list;
   }, [myTrips, filterTab, sortBy, searchTerm, isOwnedByUser]);
 
@@ -940,7 +921,7 @@ export default function TripsListPage() {
                 <Icon name="plus" />
                 <span className="tp-titlebar-action-label">新增行程</span>
               </button>
-              <TripsMoreMenu />
+              <TripsMoreMenu sort={sortBy} onSortChange={setSortBy} />
             </>
           }
         />
@@ -983,19 +964,6 @@ export default function TripsListPage() {
                     <span className="tp-trips-tab-count">{tab.count}</span>
                   </button>
                 ))}
-              </div>
-              <div data-testid="trips-list-sort">
-                <TripSelect<'updated' | 'start' | 'name'>
-                  value={sortBy}
-                  onChange={setSortBy}
-                  variant="pill"
-                  ariaLabel="排序方式"
-                  options={[
-                    { value: 'updated', label: '最新編輯' },
-                    { value: 'start', label: '出發日近' },
-                    { value: 'name', label: '名稱 A→Z' },
-                  ]}
-                />
               </div>
               {!searchPersistent && searchField}
             </div>

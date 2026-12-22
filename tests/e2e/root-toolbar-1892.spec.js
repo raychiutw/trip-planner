@@ -228,11 +228,13 @@ for (const scheme of ['light', 'dark']) {
   for (const [mapName, map] of [['淺色地圖', '#ffffff'], ['深色地圖', '#000000']]) {
     test(`地圖行程下拉與景點卡文字對比 ≥4.5:1：${scheme} · ${mapName}`, async ({ page }) => {
       await open(page, 'trip-map', MOBILE, scheme);
-      const check = async (/** @type {string} */ state, /** @type {number} */ atLeast) => {
-        const targets = await page.evaluate(() => {
-          const sel = '.tp-titlebar-trip-title-text, .tp-map-day-tab-eyebrow, .tp-map-entry-card-num, .tp-map-entry-card-day, .tp-map-entry-card-time, .tp-map-entry-card-title';
+      const check = async (/** @type {string} */ state, /** @type {number} */ atLeast, scope = '') => {
+        const targets = await page.evaluate((within) => {
+          const all = '.tp-titlebar-trip-title-text, .tp-map-day-tab-eyebrow, .tp-map-entry-card-num, .tp-map-entry-card-day, .tp-map-entry-card-time, .tp-map-entry-card-title';
+          const sel = within ? `${within} :is(${all})` : all;
           const probe = document.createElement('canvas').getContext('2d');
           if (!probe) throw new Error('canvas');
+          document.querySelectorAll('style[data-hide-text]').forEach((el) => el.remove());
           const found = [...document.querySelectorAll(sel)].map((el) => {
             const r = el.getBoundingClientRect();
             const clip = (el.closest('.tp-map-day-tabs-scroll, .tp-map-entry-cards') ?? document.body).getBoundingClientRect();
@@ -245,9 +247,10 @@ for (const scheme of ['light', 'dark']) {
           }).filter((t) => t.inView);
           const style = document.createElement('style');
           style.textContent = `${sel} { color: transparent !important; }`;
+          style.dataset.hideText = '';
           document.head.appendChild(style);
           return found;
-        });
+        }, scope);
         expect(targets.length, `${state}量到的文字數`).toBeGreaterThanOrEqual(atLeast);
         for (const t of targets) {
           const worst = Math.min(...(await pixels(page, t.box)).map((bg) => ratio(t.fg, bg)));
@@ -259,6 +262,13 @@ for (const scheme of ['light', 'dark']) {
         await page.addStyleTag({ content: `.map-page-body { background: ${map} !important; } .map-page-body > * { visibility: hidden; } *, *::before { transition: none !important; }` });
       };
       await paintMap();
+      for (let day = 1; day <= 10; day += 1) {
+        await page.locator('.tp-map-entry-card').first().evaluate((el, n) => {
+          /** @type {HTMLElement} */ (el.querySelector('.tp-map-entry-card-num')).style.color = `var(--day-text-${n})`;
+          /** @type {HTMLElement} */ (el.querySelector('.tp-map-entry-card-day')).style.setProperty('--entry-day-color', `var(--day-text-${n})`);
+        }, day);
+        await check(`手機全部 Day ${day} 色`, 4, '.tp-map-entry-card:first-child');
+      }
       await page.locator('.tp-map-entry-card').first().click();
       await expect(page.locator('.tp-map-entry-card.is-active')).toHaveCount(1);
       await check('單日', 6);

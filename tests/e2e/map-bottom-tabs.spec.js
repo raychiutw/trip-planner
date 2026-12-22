@@ -22,28 +22,35 @@ test.describe('MapPage bottom day tabs', () => {
 
     const measure = () => page.evaluate(() => {
       const map = document.querySelector('.tp-map-container').getBoundingClientRect();
-      const cards = document.querySelector('.map-page-cards').getBoundingClientRect();
+      const cardRects = [...document.querySelectorAll('.map-page-cards > *')].map((el) => el.getBoundingClientRect());
+      const cards = { top: Math.min(...cardRects.map((r) => r.top)), bottom: Math.max(...cardRects.map((r) => r.bottom)) };
       const navElement = document.querySelector('.tp-global-bottom-nav');
       const nav = navElement?.getClientRects().length ? navElement.getBoundingClientRect() : null;
       const fabs = document.querySelector('.tp-map-fabs')?.getBoundingClientRect();
       // Approximate the native Google footer's bottom 25px; its exact markup is API-owned.
       const attributionTop = map.bottom - 25;
-      return { mapBottom: map.bottom, cardsTop: cards.top, navTop: nav?.top, fabsBottom: fabs?.bottom, attributionTop };
+      return { mapBottom: map.bottom, cardsTop: cards.top, cardsBottom: cards.bottom, navTop: nav?.top, fabsBottom: fabs?.bottom, attributionTop };
     });
+
+    // 手機：景點卡疊在地圖上、抬高露出標示（#1895）；桌機：地圖停在景點卡上方。
+    const expectAttributionClear = (p, width) => {
+      if (width <= 760) expect(p.cardsBottom).toBeLessThanOrEqual(p.attributionTop);
+      else expect(p.mapBottom).toBeLessThanOrEqual(p.cardsTop - 8);
+    };
 
     for (const viewport of [{ width: 375, height: 812 }, { width: 1280, height: 800 }]) {
       await page.setViewportSize(viewport);
       const positions = await measure();
-      expect(positions.mapBottom).toBeLessThanOrEqual(positions.cardsTop - 8);
+      expectAttributionClear(positions, viewport.width);
       if (positions.navTop !== undefined) expect(positions.mapBottom).toBeLessThan(positions.navTop);
       if (positions.fabsBottom !== undefined) expect(positions.fabsBottom).toBeLessThan(positions.attributionTop);
     }
 
-    // A taller Google POI accessory must shrink the viewport instead of covering its footer.
+    // A taller Google POI accessory must not cover the footer either.
     await page.setViewportSize({ width: 320, height: 568 });
-    await page.locator('.map-page-cards').evaluate((cards) => { cards.style.height = '180px'; });
+    await page.locator('.tp-map-entry-card').first().evaluate((card) => { card.style.height = '180px'; });
     const withTallCard = await measure();
-    expect(withTallCard.mapBottom).toBeLessThanOrEqual(withTallCard.cardsTop - 8);
+    expectAttributionClear(withTallCard, 320);
   });
 
   test('switching a bottom day tab updates URL and resets cards to day-local index', async ({ page }) => {
