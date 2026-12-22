@@ -1840,6 +1840,7 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
   border-color: var(--color-accent-foreground);
 }
 .tp-map-entry-card-day {
+  color: var(--entry-day-color);
   font-size: var(--font-size-caption2);
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -2030,6 +2031,7 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
   }
   .tp-titlebar[data-scrolled="true"]::before { opacity: 1; }
   .tp-titlebar-back,
+  .tp-account-circle,
   .tp-titlebar:not([data-large-mode]) .tp-titlebar-trip-title,
   .tp-titlebar-group {
     border-radius: var(--radius-full);

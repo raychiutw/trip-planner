@@ -1,5 +1,5 @@
 /**
- * TripsMoreMenu — 行程一覽標題列「…」選單；匯入 imports a trip from an exported JSON.
+ * TripsMoreMenu — 行程一覽標題列「…」選單（匯入、排序）；匯入 imports a trip from an exported JSON.
  *
  * Reads the file, shallow-validates (schemaVersion + size), POSTs to
  * /api/trips/import (the backend does the real validation + insert), then
@@ -17,7 +17,16 @@ import { showToast } from '../../lib/toastBus';
 
 const MAX_CHARS = 512 * 1024;
 
-export default function TripsMoreMenu() {
+export type TripsSort = 'default' | 'name' | 'updated' | 'start';
+
+const SORTS: { value: TripsSort; label: string }[] = [
+  { value: 'default', label: '預設順序' },
+  { value: 'name', label: '名稱 A→Z' },
+  { value: 'updated', label: '最新編輯' },
+  { value: 'start', label: '出發日' },
+];
+
+export default function TripsMoreMenu({ sort, onSortChange }: { sort: TripsSort; onSortChange: (sort: TripsSort) => void }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
@@ -60,7 +69,8 @@ export default function TripsMoreMenu() {
 
   return (
     <>
-      <style>{RAIL_MENU_STYLES}</style>
+      <style>{`${RAIL_MENU_STYLES}
+#trips-more-menu .tp-rail-menu-item { min-height: var(--spacing-tap-min); }`}</style>
       <input
         ref={inputRef}
         type="file"
@@ -74,7 +84,11 @@ export default function TripsMoreMenu() {
         label="行程清單"
         triggerClassName="tp-titlebar-action tp-titlebar-action--icon-only"
         testid="trips-more-trigger"
-        items={[{ kind: 'item', label: busy ? '匯入中…' : '匯入行程 JSON', icon: 'upload', testid: 'trips-import-trigger', onSelect: () => { if (!busy) inputRef.current?.click(); } }]}
+        items={[
+          { kind: 'item', label: busy ? '匯入中…' : '匯入行程 JSON', icon: 'upload', testid: 'trips-import-trigger', onSelect: () => { if (!busy) inputRef.current?.click(); } },
+          { kind: 'sep' },
+          ...SORTS.map(({ value, label }) => ({ kind: 'radio' as const, label, checked: sort === value, testid: `trips-sort-${value}`, onSelect: () => onSortChange(value) })),
+        ]}
       />
     </>
   );

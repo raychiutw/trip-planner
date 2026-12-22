@@ -22,7 +22,7 @@ function jsonOfChars(chars: number, ch: string): string {
 
 function pick(text: string) {
   const file = new File([text], 'trip.json', { type: 'application/json' });
-  render(<MemoryRouter><TripsMoreMenu /></MemoryRouter>);
+  render(<MemoryRouter><TripsMoreMenu sort="default" onSortChange={() => {}} /></MemoryRouter>);
   fireEvent.change(screen.getByTestId('trips-import-file'), { target: { files: [file] } });
 }
 

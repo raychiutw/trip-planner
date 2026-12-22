@@ -328,6 +328,8 @@ export const RAIL_MENU_STYLES = `
 .tp-rail-menu-item.is-danger .svg-icon { color: var(--color-destructive); }
 .tp-rail-menu-item.is-danger:hover,
 .tp-rail-menu-item.is-danger:focus-visible { background: var(--color-priority-high-bg, var(--color-hover)); }
+.tp-rail-menu-check { display: inline-flex; margin-left: auto; }
+.tp-rail-menu-item .tp-rail-menu-check .svg-icon { color: var(--color-accent-text); }
 .tp-rail-menu-sep { height: 1px; margin: 5px 6px; background: var(--color-border); }
 
 /* 拖拉排序 grip：rev2 只在排序模式（⋯「重新排序」進入）顯示 — resting 列不放 grip（Apple 慣例：

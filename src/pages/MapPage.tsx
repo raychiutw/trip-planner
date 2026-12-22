@@ -6,11 +6,11 @@
  *  /trip/:tripId/map?day=all          → overview (all days, per-day dayColor polyline)
  *  /trip/:tripId/stop/:entryId/map    → focus that entry (auto-detects day)
  *
- *  TitleBar → map viewport (floating day strip) → entry card rail → mobile navigation.
- *  The map viewport ends above the card rail to expose Google's native attribution.
+ *  桌機：TitleBar → map viewport (floating day strip) → entry card rail.
+ *  手機（#1895）：地圖鋪到標題列與景點卡後方，卡片往上抬，露出地圖最底的 Google 標示。
  */
 
-import { Suspense, useEffect, useMemo, useRef, useState, useCallback } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { lazyWithRetry } from '../lib/lazyWithRetry';
 import { Link, useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { tripDestination } from '../components/shell/navItems';
@@ -39,7 +39,6 @@ const TpMap = lazyWithRetry(() => import('../components/trip/TpMap'));
 
 const SCOPED_STYLES = `
 .map-page-wrap {
-  /* Map viewport ends above the card rail so Google's native attribution stays visible. */
   height: 100%;
   position: relative;
   display: flex;
@@ -151,7 +150,7 @@ const SCOPED_STYLES = `
 .map-page-wrap > .tp-map-day-tabs {
   position: absolute;
   /* 落在 titlebar 下方（否則被 titlebar 蓋）+ 12px 間距。 */
-  top: calc(var(--titlebar-h, 64px) + 12px);
+  top: calc(var(--titlebar-h, 64px) + env(safe-area-inset-top, 0px) + 12px);
   left: 50%; transform: translateX(-50%);
   margin: 0; /* 覆蓋 timeline 用的 auto margin */
   z-index: 5;
@@ -186,7 +185,36 @@ const SCOPED_STYLES = `
 }
 
 @media (max-width: 760px) {
-  .map-page-cards .tp-map-entry-card { flex: 0 0 200px; }
+  .map-page-wrap { --map-attribution-h: 30px; }
+  .map-page-wrap > .tp-titlebar { position: absolute; pointer-events: none; }
+  .map-page-wrap > .tp-titlebar :is(a, button, .tp-titlebar-trip-title-wrap) { pointer-events: auto; }
+  .map-page-wrap > .tp-titlebar .tp-titlebar-title:not(:has(.tp-titlebar-trip-title)) {
+    flex: 0 1 auto;
+    margin-right: auto;
+    padding: 9px 16px;
+    border-radius: var(--radius-full);
+    background: var(--tabbar-tint);
+    backdrop-filter: var(--tabbar-filter);
+    border: var(--tabbar-rim);
+    box-shadow: var(--tabbar-shadow);
+  }
+  .map-page-cards {
+    position: absolute;
+    left: 0; right: 0;
+    bottom: calc(var(--nav-overlay-h, 0px) + env(safe-area-inset-bottom, 0px) + var(--map-attribution-h) - 12px);
+    margin-top: 0;
+    padding: 8px 12px 12px;
+    pointer-events: none;
+  }
+  .map-page-cards > * { pointer-events: auto; }
+  .map-page-cards .tp-map-entry-card { flex: 0 0 200px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2); }
+  .map-page-cards .tp-map-entry-card-day { color: color-mix(in srgb, var(--entry-day-color) 72%, var(--color-foreground)); }
+  .map-page-card-empty { border-radius: var(--radius-lg); background: var(--tabbar-tint); }
+  .map-page-body > .tp-map-fabs { bottom: calc(var(--map-attribution-h) + var(--map-cards-h, 76px) + 12px); }
+  .map-page-body .tp-page-error {
+    top: calc(var(--titlebar-h) + env(safe-area-inset-top, 0px) + 70px);
+    max-height: calc(100% - var(--titlebar-h) - env(safe-area-inset-top, 0px) - 82px - var(--map-attribution-h) - var(--map-cards-h, 76px));
+  }
 }
 
 /* Google POI 卡插槽 — 同一插槽（.map-page-cards 的定位）但非橫向捲動 strip，
@@ -410,6 +438,34 @@ export default function MapPage() {
     // 卡片捲動 → active entry / day tab 同步（scroll-spy）在 POI 卡開關一輪後失效。
   }, [cardEntryPins, activeTab, selectedGooglePoi]);
 
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const bodyRef = useRef<HTMLElement | null>(null);
+  const cardsTop = useCallback(() => {
+    const cards = [...(wrapRef.current?.querySelectorAll('.map-page-cards > *') ?? [])];
+    return cards.length ? Math.min(...cards.map((c) => c.getBoundingClientRect().top)) : null;
+  }, []);
+  const getMapInsets = useCallback(() => {
+    const body = bodyRef.current?.getBoundingClientRect();
+    const top = cardsTop();
+    if (!body || top === null || top >= body.bottom) return null;
+    const chrome = [...(wrapRef.current?.querySelectorAll(':scope > .tp-titlebar, :scope > .tp-map-day-tabs') ?? [])]
+      .map((el) => el.getBoundingClientRect().bottom);
+    return { top: Math.max(0, ...chrome) - body.top, bottom: body.bottom - top };
+  }, [cardsTop]);
+
+  useLayoutEffect(() => {
+    const slot = wrapRef.current?.querySelector('.map-page-cards');
+    if (!slot || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      const rects = [...slot.children].map((c) => c.getBoundingClientRect());
+      if (!rects.length) return;
+      const height = Math.max(...rects.map((r) => r.bottom)) - Math.min(...rects.map((r) => r.top));
+      wrapRef.current?.style.setProperty('--map-cards-h', `${Math.ceil(height)}px`);
+    });
+    observer.observe(slot);
+    return () => observer.disconnect();
+  }, [selectedGooglePoi]);
+
   /* --- Card click → scroll into view + set active + sync day nav (v2.31.81 #1) --- */
   const handleCardClick = useCallback((entryId: number) => {
     setActiveEntryId((prev) => (prev === entryId ? prev : entryId));
@@ -452,7 +508,7 @@ export default function MapPage() {
   // 此頁是 trip 內下鑽,需要 back。〕
 
   const main = (
-    <div className="map-page-wrap">
+    <div className="map-page-wrap" ref={wrapRef}>
       <style>{SCOPED_STYLES}</style>
 
       <TitleBar
@@ -471,7 +527,7 @@ export default function MapPage() {
         account={<AccountCircle />}
       />
 
-      <main className="map-page-body">
+      <main className="map-page-body" ref={bodyRef}>
         {loading ? (
           <div className="map-page-loading" role="status" aria-busy="true" aria-live="polite">
             <div className="map-page-loading-stack">
@@ -519,6 +575,7 @@ export default function MapPage() {
               onMarkerClick={handleCardClick}
               onPoiClick={setSelectedGooglePoi}
               onMapClick={clearSelectedGooglePoi}
+              getInsets={getMapInsets}
               /* The shorter viewport keeps Google's footer above the cards. Put official
                * zoom controls opposite the right-side MapFabs so both remain usable. */
               zoomControlPosition="LEFT_CENTER"

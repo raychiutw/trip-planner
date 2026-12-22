@@ -24,7 +24,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { setOptions, importLibrary } from '@googlemaps/js-api-loader';
-import { classifyMapClick, type GooglePoiClick } from '../lib/mapHelpers';
+import { classifyMapClick, clearOfOverlay, type GooglePoiClick, type MapInsets } from '../lib/mapHelpers';
 import { registerMapLoad } from '../lib/maps/mapLoad';
 
 declare global {
@@ -64,6 +64,7 @@ export interface UseGoogleMapOptions {
   /** Fired on a plain map background click (no placeId) — lets the caller
    *  clear a selected POI card. Mirrors Flutter's onMapClicked. */
   onMapClick?: () => void;
+  getInsets?: () => MapInsets | null;
 }
 
 export interface UseGoogleMap {
@@ -110,6 +111,7 @@ export function useGoogleMap(opts: UseGoogleMapOptions = {}): UseGoogleMap {
     clickableIcons = false,
     onPoiClick,
     onMapClick,
+    getInsets,
   } = opts;
 
   // click listener 掛在下方 [] init-once effect 內，閉包會鎖定首次 render 的 callback。
@@ -120,6 +122,8 @@ export function useGoogleMap(opts: UseGoogleMapOptions = {}): UseGoogleMap {
   const onMapClickRef = useRef(onMapClick);
   onPoiClickRef.current = onPoiClick;
   onMapClickRef.current = onMapClick;
+  const getInsetsRef = useRef(getInsets);
+  getInsetsRef.current = getInsets;
 
   useEffect(() => {
     const el = containerRef.current;
@@ -238,11 +242,12 @@ export function useGoogleMap(opts: UseGoogleMapOptions = {}): UseGoogleMap {
   const flyTo = useCallback(
     (latLng: { lat: number; lng: number }, zoomLevel?: number) => {
       if (!map) return;
+      const center = clearOfOverlay(latLng, zoomLevel ?? map.getZoom() ?? 13, getInsetsRef.current?.());
       if (prefersReducedMotion()) {
-        map.setCenter(latLng);
+        map.setCenter(center);
         if (zoomLevel !== undefined) map.setZoom(zoomLevel);
       } else {
-        map.panTo(latLng);
+        map.panTo(center);
         if (zoomLevel !== undefined) map.setZoom(zoomLevel);
       }
     },
@@ -252,16 +257,19 @@ export function useGoogleMap(opts: UseGoogleMapOptions = {}): UseGoogleMap {
   const fitBounds = useCallback(
     (latlngs: Array<{ lat: number; lng: number }>, paddingPx = 40) => {
       if (!map || latlngs.length === 0) return;
+      const insets = getInsetsRef.current?.();
       if (latlngs.length === 1) {
         const only = latlngs[0]!;
-        map.setCenter(only);
-        const z = map.getZoom() ?? 11;
-        map.setZoom(Math.max(z, 14));
+        const z = Math.max(map.getZoom() ?? 11, 14);
+        map.setCenter(clearOfOverlay(only, z, insets));
+        map.setZoom(z);
         return;
       }
       const bounds = new google.maps.LatLngBounds();
       for (const ll of latlngs) bounds.extend(ll);
-      map.fitBounds(bounds, paddingPx);
+      map.fitBounds(bounds, insets
+        ? { top: insets.top + paddingPx, bottom: insets.bottom + paddingPx, left: 64, right: 64 }
+        : paddingPx);
     },
     [map],
   );

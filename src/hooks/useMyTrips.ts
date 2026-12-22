@@ -36,6 +36,7 @@ export interface MyTrip {
   ownerDisplayName?: string | null;
   memberCount?: number;
   archivedAt?: string | null;
+  updatedAt?: string;
 }
 
 export type MyTripsState = { trips: MyTrip[] | undefined; status: 'loading' | 'ready' | 'error' };

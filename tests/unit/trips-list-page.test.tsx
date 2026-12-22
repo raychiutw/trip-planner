@@ -322,7 +322,7 @@ describe('TripsListPage — Section 4.7 toolbar (filter/sort/search/owner)', () 
     { tripId: 'taipei', name: '台北', title: '台北', countries: 'TW', published: 1, dayCount: 3, memberCount: 1, owner: 'u@x.com' },
   ];
 
-  it('toolbar 顯示三個 filter tab + sort dropdown + search toggle', async () => {
+  it('toolbar 顯示三個 filter tab + search toggle，排序不在頁面上', async () => {
     mockMatchMedia(false); // ≥720 搜尋欄常駐（#1712），toggle 只在窄螢幕存在
     vi.stubGlobal('fetch', mockApi([{ tripId: 'okinawa' }, { tripId: 'seoul' }, { tripId: 'taipei' }], sample));
     render(<MemoryRouter initialEntries={['/trips']}><NewTripProvider><TripsListPage /></NewTripProvider></MemoryRouter>);
@@ -330,8 +330,37 @@ describe('TripsListPage — Section 4.7 toolbar (filter/sort/search/owner)', () 
     expect(screen.getByTestId('trips-list-tab-all')).toBeTruthy();
     expect(screen.getByTestId('trips-list-tab-mine')).toBeTruthy();
     expect(screen.getByTestId('trips-list-tab-collab')).toBeTruthy();
-    expect(screen.getByTestId('trips-list-sort')).toBeTruthy();
+    expect(screen.queryByTestId('trips-list-sort')).toBeNull();
     expect(screen.getByTestId('trips-list-search-toggle')).toBeTruthy();
+  });
+
+  it('「…」選單四種排序：單選標示目前排序，切分類後仍保留', async () => {
+    const trips = [
+      { tripId: 'b', name: 'B 行程', title: 'B 行程', owner: 'u@x.com', startDate: '2026-05-01', updatedAt: '2026-01-02T00:00:00Z' },
+      { tripId: 'c', name: 'C 行程', title: 'C 行程', owner: 'u@x.com', startDate: null, updatedAt: '2026-01-03T00:00:00Z' },
+      { tripId: 'a', name: 'A 行程', title: 'A 行程', owner: 'u@x.com', startDate: '2026-06-01', updatedAt: '2026-01-01T00:00:00Z' },
+    ];
+    vi.stubGlobal('fetch', mockApi([], trips));
+    render(<MemoryRouter initialEntries={['/trips']}><NewTripProvider><TripsListPage /></NewTripProvider></MemoryRouter>);
+    await screen.findByTestId('trips-list-card-a');
+    const order = () => [...document.querySelectorAll('[data-testid^="trips-list-card-"]')]
+      .map((e) => e.getAttribute('data-testid')!.replace('trips-list-card-', '')).filter((id) => id.length === 1);
+    const radios = () => screen.getAllByRole('menuitemradio', { hidden: true }).filter((r) => r.closest('#trips-more-menu'));
+    const checked = () => radios().filter((r) => r.getAttribute('aria-checked') === 'true').map((r) => r.textContent);
+
+    expect(radios().map((r) => r.textContent)).toEqual(['預設順序', '名稱 A→Z', '最新編輯', '出發日']);
+    expect(checked()).toEqual(['預設順序']);
+    expect(order()).toEqual(['b', 'c', 'a']);
+    fireEvent.click(radios()[1]!);
+    expect(order()).toEqual(['a', 'b', 'c']);
+    expect(checked()).toEqual(['名稱 A→Z']);
+    fireEvent.click(radios()[2]!);
+    expect(order()).toEqual(['c', 'b', 'a']);
+    fireEvent.click(radios()[3]!);
+    expect(order()).toEqual(['b', 'a', 'c']);
+    fireEvent.click(screen.getByTestId('trips-list-tab-mine'));
+    expect(checked()).toEqual(['出發日']);
+    expect(order()).toEqual(['b', 'a', 'c']);
   });
 
   it('filter tab「我的」只顯示 owner === current user 的 trip', async () => {
