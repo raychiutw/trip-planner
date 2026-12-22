@@ -162,6 +162,14 @@ test('主要動作單獨一組，不和圖示鈕共用玻璃：trips-new', async
   expect(primary.solid, '主要動作是實心底').toBe(true);
   const sharing = s.controls.filter((c) => c.surface === primary.surface);
   expect(sharing.length, '主要動作那組只有它自己').toBe(1);
+  const onGlass = await page.getByTestId('titlebar').getByRole('button', { name: '建立' }).evaluate((el) => {
+    const bar = el.closest('[data-testid="titlebar"]');
+    for (let n = el.parentElement; n && n !== bar; n = n.parentElement) {
+      if (getComputedStyle(n).backdropFilter !== 'none') return true;
+    }
+    return false;
+  });
+  expect(onGlass, '主要動作不放在圖示鈕那塊玻璃裡').toBe(false);
 });
 
 for (const scene of ['trip-detail', 'trips-new', 'explore', 'expense-detail', 'bot-token-detail', 'account-appearance', 'account-sessions', 'developer-apps', 'trip-map', 'bot-connect-mode']) {
