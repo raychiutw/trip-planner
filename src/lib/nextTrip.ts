@@ -1,4 +1,5 @@
-import { resolveTripTimeZone, tripCountdown, type TripCountdown } from './tripCountdown';
+import { tripCountdown, type TripCountdown } from './tripCountdown';
+import { resolveTripTimeZone } from './tripTimeZone';
 
 export interface CountdownTrip {
   tripId: string;

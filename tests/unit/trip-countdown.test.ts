@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { tripCountdown, countdownText, resolveTripTimeZone } from '../../src/lib/tripCountdown';
+import { tripCountdown, countdownText } from '../../src/lib/tripCountdown';
+import { resolveTripTimeZone } from '../../src/lib/tripTimeZone';
 
 const OKINAWA = { startDate: '2026-07-01', endDate: '2026-07-05', timeZone: 'Asia/Tokyo' };
 

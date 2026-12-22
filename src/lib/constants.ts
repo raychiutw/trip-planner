@@ -1,3 +1,5 @@
+import { resolveTripTimeZone } from './tripTimeZone';
+
 /** Expand indicator character used in collapsible sections. */
 export const ARROW_EXPAND = '＋';
 
@@ -25,22 +27,9 @@ export function safeColor(c: string | null | undefined): string {
 export const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])';
 
-/** Known destination timezone mapping (by tripId prefix). */
-export const TRIP_TIMEZONE: Record<string, string> = {
-  okinawa: 'Asia/Tokyo',
-  kyoto: 'Asia/Tokyo',
-  busan: 'Asia/Seoul',
-  banqiao: 'Asia/Taipei',
-};
-
-export function tripTimeZone(tripId: string | null | undefined): string | undefined {
-  if (!tripId) return undefined;
-  return TRIP_TIMEZONE[tripId.split('-')[0] ?? ''];
-}
-
 /** Get today's date (YYYY-MM-DD) in the trip's destination timezone. */
 export function getLocalToday(tripId: string | null): string {
-  const tz = tripTimeZone(tripId);
+  const tz = resolveTripTimeZone(tripId);
   if (tz) {
     return new Intl.DateTimeFormat('sv-SE', { timeZone: tz }).format(new Date());
   }

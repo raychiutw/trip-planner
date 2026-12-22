@@ -19,7 +19,7 @@ import { useTrip } from '../hooks/useTrip';
 import { useDarkMode } from '../hooks/useDarkMode';
 import { usePrintMode } from '../hooks/usePrintMode';
 import { getLocalToday } from '../lib/constants';
-import { resolveTripTimeZone } from '../lib/tripCountdown';
+import { resolveTripTimeZone } from '../lib/tripTimeZone';
 import { downloadTripJson } from '../lib/tripExport';
 import { renderTripPrintPdf } from '../components/print/renderTripPrintPdf';
 import { showToast } from '../lib/toastBus';
