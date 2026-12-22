@@ -19,6 +19,16 @@ export interface BrandHeroProps {
   testId?: string;
 }
 
+export function BrandHeroArt() {
+  return (
+    <svg className="tp-brand-hero-art" viewBox="0 0 160 160" aria-hidden="true" focusable="false">
+      <circle cx="80" cy="80" r="70" />
+      <circle cx="80" cy="80" r="46" />
+      <circle cx="80" cy="80" r="22" className="is-filled" />
+    </svg>
+  );
+}
+
 export default function BrandHero({
   title,
   titleLevel = 1,
@@ -34,11 +44,7 @@ export default function BrandHero({
   const solidIndex = stats?.findIndex((s) => s.solid) ?? -1;
   return (
     <section className="tp-brand-hero" data-testid={testId}>
-      <svg className="tp-brand-hero-art" viewBox="0 0 160 160" aria-hidden="true" focusable="false">
-        <circle cx="80" cy="80" r="70" />
-        <circle cx="80" cy="80" r="46" />
-        <circle cx="80" cy="80" r="22" className="is-filled" />
-      </svg>
+      <BrandHeroArt />
       {eyebrow && (
         <div className="tp-brand-hero-eyebrow">
           {eyebrowIcon && <Icon name={eyebrowIcon} />}

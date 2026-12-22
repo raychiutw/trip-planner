@@ -9,14 +9,11 @@ export const EXPENSE_STYLES = `
 .tp-xp-group { background: var(--color-background); border: 1px solid var(--color-border); border-radius: var(--radius-grouped); overflow: hidden; }
 .tp-xp-currency { padding: 12px 16px; }
 .tp-xp-inner > .tp-xp-currency { margin-bottom: 16px; }
+.tp-xp-inner > .tp-xp-currency .tp-trip-currency-confirm { background: var(--color-accent-subtle); color: var(--color-accent-text-on-tonal); }
 .tp-xp-currency-row { display: flex; flex-direction: column; gap: 8px; }
 .tp-xp-currency-row > label { font-size: var(--font-size-footnote); font-weight: 700; color: var(--color-foreground); }
 .tp-xp-home[data-split="true"] { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; align-items: start; }
 .tp-xp-list { list-style: none; margin: 0; padding: 0; }
-.tp-xp-card { padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
-.tp-xp-bal { display: flex; align-items: baseline; gap: 8px; }
-.tp-xp-big { font-size: var(--font-size-title2, 22px); font-weight: 700; }
-.tp-xp-big[data-sign="pos"] { color: var(--color-success-text, var(--color-foreground)); }
 .tp-xp-amt[data-sign="pos"] { color: var(--color-success-text, var(--color-foreground)); }
 .tp-xp-settle-card { display: flex; flex-direction: column; }
 .tp-xp-settle-card .tp-xp-group { border: 0; border-top: 1px solid var(--color-border); border-radius: 0; }
@@ -36,6 +33,7 @@ export const EXPENSE_STYLES = `
 .tp-xp-pending { color: var(--color-muted); font-size: var(--font-size-caption); }
 .tp-xp-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; background: var(--color-background); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: 36px 24px; }
 .tp-xp-empty h2 { margin: 0; font-size: var(--font-size-title3); font-weight: 700; }
+.tp-xp-empty .tp-expense-cta { background: var(--color-accent-subtle); color: var(--color-accent-text-on-tonal); }
 .tp-xp-empty p { margin: 0; color: var(--color-muted); font-size: var(--font-size-callout); line-height: 1.55; }
 
 .tp-xp-table-wrap { overflow-x: auto; padding: 4px; }

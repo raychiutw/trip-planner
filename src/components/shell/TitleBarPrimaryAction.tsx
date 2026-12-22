@@ -1,4 +1,5 @@
 import Icon from '../shared/Icon';
+import { shortcutAttrs, shortcutTitle } from '../../lib/globalShortcuts';
 
 /**
  * TitleBarPrimaryAction — primary confirm button for TitleBar action slot.
@@ -27,6 +28,8 @@ export interface TitleBarPrimaryActionProps {
   disabled?: boolean;
   onClick: () => void;
   testId?: string;
+  compactIcon?: boolean;
+  shortcut?: string;
 }
 
 export default function TitleBarPrimaryAction({
@@ -37,18 +40,21 @@ export default function TitleBarPrimaryAction({
   disabled = false,
   onClick,
   testId,
+  compactIcon = false,
+  shortcut,
 }: TitleBarPrimaryActionProps) {
   const displayLabel = busy ? (busyLabel ?? `${label}⋯`) : label;
   return (
     <button
       type="button"
-      className={`tp-titlebar-action tp-titlebar-action--labeled is-primary${label === '完成' ? ' tp-titlebar-action--done' : ''}`}
+      className={`tp-titlebar-action tp-titlebar-action--labeled is-primary${label === '完成' || compactIcon ? ' tp-titlebar-action--done' : ''}`}
       onClick={onClick}
       disabled={disabled || busy}
       aria-busy={busy || undefined}
       aria-label={displayLabel}
       title={displayLabel}
       data-testid={testId}
+      {...(shortcut ? { ...shortcutAttrs(shortcut), title: shortcutTitle(displayLabel, shortcut) } : {})}
     >
       {busy ? <span className="tp-titlebar-action-spinner" aria-hidden="true" /> : <Icon name={icon} />}
       <span className="tp-titlebar-action-label">{displayLabel}</span>

@@ -18,15 +18,14 @@ import TitleBar from '../components/shell/TitleBar';
 import AccountCircle from '../components/shell/AccountCircle';
 import Icon from '../components/shared/Icon';
 import ErrorBanner from '../components/shared/ErrorBanner';
+import BrandHero from '../components/shared/BrandHero';
 import { ACCESS_TOKENS_STYLES } from '../components/access-tokens/accessTokensStyles';
 import { MY_BOTS_STYLES } from '../components/my-bots/myBotsStyles';
 
 const SCOPED_STYLES = `
-.tp-bot-intro { padding: 20px; }
-.tp-bot-intro h2 { margin: 0 0 6px; font-size: var(--font-size-title3); font-weight: 700; }
-.tp-bot-intro p { margin: 0; font-size: var(--font-size-footnote); color: var(--color-muted); line-height: 1.6; max-width: 64ch; }
-.tp-bot-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
-.tp-bot-actions .tp-btn { text-decoration: none; }
+.tp-at-inner > .tp-brand-hero { margin: 0 0 16px; }
+.tp-at-inner > .tp-brand-hero .tp-brand-hero-subtitle { line-height: 1.6; max-width: 64ch; }
+.tp-brand-hero-action .tp-btn { text-decoration: none; }
 `;
 
 function BotRow({ bot }: { bot: MyBot }) {
@@ -61,7 +60,6 @@ function MyBots() {
           <h2 id="my-bots-h">我的 Bot</h2>
           {bots && bots.length > 0 && <span className="tp-at-count">{bots.length} 個</span>}
         </div>
-        <Link className="tp-btn tp-btn-primary" to={routes.botConnect()} data-testid="my-bots-connect">接上新的 Bot</Link>
       </div>
       {error && <div className="tp-mybot-error"><ErrorBanner message={error} testId="my-bots-error" /></div>}
       {bots === null && !error && <div className="tp-at-loading" data-testid="my-bots-loading">載入中…</div>}
@@ -83,19 +81,20 @@ export default function BotPage() {
     <div className="tp-at-shell" data-testid="bot-page">
       <TitleBar title="Bot" largeTitle account={<AccountCircle />} />
       <div className="tp-at-inner">
-        {user ? (
-          <MyBots />
-        ) : (
-          <section className="tp-at-section tp-bot-intro" aria-labelledby="bot-intro-h" data-testid="bot-intro">
-            <h2 id="bot-intro-h">讓你的 Bot 管理行程</h2>
-            <p>Tripline 不內建 AI。用 Tripline 帳號登入或存取權杖把你的 Bot（例如 Claude、MuseBot）接上 Tripline，它就能以你的身分查看與編輯行程、做健檢、整理筆記，改動立即生效。</p>
-            {user === null && (
-              <div className="tp-bot-actions">
-                <Link className="tp-btn tp-btn-primary" to={`${routes.login()}?redirect_after=${encodeURIComponent(routes.bot())}`}>登入</Link>
-              </div>
-            )}
-          </section>
-        )}
+        <BrandHero
+          testId="bot-intro"
+          titleLevel={2}
+          eyebrow="Bot 連線"
+          eyebrowIcon="nav-bot"
+          title="讓你的 Bot 管理行程"
+          subtitle="Tripline 不內建 AI。用 Tripline 帳號登入或存取權杖把你的 Bot（例如 Claude、MuseBot）接上 Tripline，它就能以你的身分查看與編輯行程、做健檢、整理筆記，改動立即生效。"
+          action={user
+            ? <Link className="tp-btn tp-btn-primary" to={routes.botConnect()} data-testid="my-bots-connect">接上新的 Bot</Link>
+            : user === null
+              ? <Link className="tp-btn tp-btn-primary" to={`${routes.login()}?redirect_after=${encodeURIComponent(routes.bot())}`}>登入</Link>
+              : undefined}
+        />
+        {user && <MyBots />}
       </div>
     </div>
   );

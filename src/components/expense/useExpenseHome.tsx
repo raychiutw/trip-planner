@@ -2,6 +2,7 @@ import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import Icon from '../shared/Icon';
 import ConfirmModal from '../shared/ConfirmModal';
 import StackPanelHeader from '../shell/StackPanelHeader';
+import TitleBarPrimaryAction from '../shell/TitleBarPrimaryAction';
 import ExpenseSheet from './ExpenseSheet';
 import RepaymentSheet from './RepaymentSheet';
 import { newRepaymentDraft, repaymentBody, type RepaymentDraft, type RepaymentSuggestion } from '../../lib/expense/repaymentDraft';
@@ -9,11 +10,10 @@ import ExpenseDetail from './ExpenseDetail';
 import { ExpenseMenu, LedgerList, LedgerTable, type MenuItem } from './ExpenseLedgerViews';
 import { MemberEditor, MemberList, memberDraftOf, memberDraftValid, type MemberDraft } from './ExpenseMembers';
 import { EXPENSE_STYLES } from './expenseStyles';
-import { CurrencySettingsView, HomeSummary, SettlementView, type RepayHandler, type SaveSettlementSettings } from './ExpenseSettlement';
+import { CurrencySettingsView, ExpenseHero, HomeSummary, SettlementView, type RepayHandler, type SaveSettlementSettings } from './ExpenseSettlement';
 import { ledgerSettlement } from '../../lib/expense/settlementView';
 import { isPaneOp, useExpenseUrlState } from './useExpenseUrlState';
 import { useExpenseShortcuts } from './useExpenseShortcuts';
-import { shortcutAttrs, shortcutTitle } from '../../lib/globalShortcuts';
 import { showToast } from '../../lib/toastBus';
 import { newClientId } from '../../lib/expense/clientId';
 import { draftFromExpense, expenseBody, newExpenseDraft, type DraftEvaluation, type ExpenseDraft } from '../../lib/expense/expenseDraft';
@@ -287,6 +287,7 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
       <style>{EXPENSE_STYLES}</style>
       {banner}
       {confirmPrompt}
+      <ExpenseHero ledger={ledger} currencies={currencies ?? []} settlement={settlement} />
       <div className="tp-xp-home" data-split={String(desktop && !inPane)}>
         {!desktop && summary}
         <div className="tp-xp-ledger">
@@ -309,10 +310,7 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
   const homeActions = (
     <>
       {canWrite && (
-        <button type="button" className="tp-titlebar-action" aria-label="新增支出" title={shortcutTitle('新增支出', 'new')} onClick={openNew}
-          {...shortcutAttrs('new')} data-testid="expense-add">
-          <Icon name="plus" />
-        </button>
+        <TitleBarPrimaryAction icon="plus" label="新增支出" compactIcon shortcut="new" onClick={openNew} testId="expense-add" />
       )}
       <button ref={moreRef} type="button" className="tp-titlebar-action" aria-label="更多" aria-haspopup="menu" aria-expanded={menu?.id === null}
         onClick={() => { const r = moreRef.current!.getBoundingClientRect(); setMenu({ id: null, x: r.right - 200, y: r.bottom + 6 }); }} data-testid="expense-more">

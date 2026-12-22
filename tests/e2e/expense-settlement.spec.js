@@ -109,14 +109,18 @@ test.describe('手機', () => {
 test.describe('桌機', () => {
   test.use({ viewport: { width: 1280, height: 860 } });
 
-  test('我的收支在帳本右側；結算開在右欄', async ({ page }) => {
+  test('結算 hero 在中欄頂端；跟你有關的轉帳在帳本右側；結算開在右欄', async ({ page }) => {
     await setupApiMocks(page, { ledgers: { [TRIP]: seeded } });
     await page.goto(`/trip/${TRIP}/expense`);
+    const hero = page.getByTestId('expense-hero');
+    await expect(hero.getByRole('heading', { level: 2 })).toContainText('應收');
     const summary = page.getByTestId('expense-summary');
-    await expect(summary.getByRole('region', { name: '我的收支' })).toContainText('應收');
+    await expect(summary.getByRole('region', { name: '跟你有關的轉帳' })).toBeVisible();
     const table = await page.locator('.tp-xp-ledger').boundingBox();
     const side = await summary.boundingBox();
+    const top = await hero.boundingBox();
     expect(side.x).toBeGreaterThan(table.x + table.width - 1);
+    expect(top.y + top.height).toBeLessThanOrEqual(table.y + 1);
 
     await page.getByTestId('expense-summary-settle').click();
     await expect(page.locator('.tp-xp-pane').getByTestId('settle-view')).toBeVisible();
