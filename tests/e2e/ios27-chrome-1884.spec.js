@@ -52,7 +52,7 @@ async function inlineTitle(page) {
 }
 
 async function scrollContent(page, dy) {
-  await page.mouse.move(195, 250);
+  await page.mouse.move(195, 300);
   await page.mouse.wheel(0, dy);
   await page.waitForTimeout(500);
 }
@@ -224,4 +224,16 @@ test('tab bar 只有選中的分頁圖示用柔褐，其他維持中性：favori
   expect(on.length).toBe(1);
   expect(on[0].color).toBe(r.selected);
   for (const t of r.tabs.filter((x) => !x.current)) expect(r.accents, `未選分頁圖示 ${t.color}`).not.toContain(t.color);
+});
+
+test('行程頁：大標題就是 hero 的 h1，標題列不重複，捲過 hero 才出現行程名稱：trip-detail', async ({ page }) => {
+  await open(page, 'trip-detail', { width: 390, height: 600 });
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+  const h1InBar = await page.getByRole('heading', { level: 1 }).evaluate((el) => !!el.closest('[data-testid="titlebar"]'));
+  expect(h1InBar, 'h1 不在標題列').toBe(false);
+  expect((await inlineTitle(page)).shown, '頂端時標題列不顯示行程名稱').toBe(false);
+  await scrollContent(page, 900);
+  const after = await inlineTitle(page);
+  expect(after.shown, '捲過 hero 後標題列出現行程名稱').toBe(true);
+  expect(after.text).toContain('沖繩');
 });

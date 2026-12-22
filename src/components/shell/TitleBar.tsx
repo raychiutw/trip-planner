@@ -104,7 +104,7 @@ export default function TitleBar({ id, className, title, back, actions, backLabe
   const headerClass = className ? `tp-titlebar ${className}` : 'tp-titlebar';
   const inline = mode !== null
     ? (
-      <div className="tp-titlebar-title tp-titlebar-title--inline" data-titlebar-title="true" aria-hidden={compact || undefined}>
+      <div className="tp-titlebar-title tp-titlebar-title--inline" data-titlebar-title="true" aria-hidden={ownLarge || undefined}>
         {ownLarge ? largeText : title}
       </div>
     )

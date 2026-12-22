@@ -442,6 +442,11 @@ test.describe('設計審查守門（#1445）', () => {
               await page.goto(`/trips?selected=${TRIP_ID}`);
               await page.waitForLoadState('networkidle');
               const trigger = c.trigger(page);
+              if (width <= 760 && c.name === 'trip-title-switcher') {
+                await page.mouse.move(width / 2, 400);
+                await page.mouse.wheel(0, 900);
+                await expect(trigger).toBeVisible();
+              }
               await trigger.scrollIntoViewIfNeeded();
               // chromium 用 DOM click 開啟（焦點會留在觸發按鈕上）；webkit 改鍵盤啟動，見 open-by-activation.js
               await openByActivation(trigger, page, browserName);
