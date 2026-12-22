@@ -187,7 +187,7 @@ for (const width of [390, 320]) {
 test('地圖的行程下拉與分帳同一個玻璃膠囊；收藏沒有行程下拉', async ({ page }) => {
   const look = (/** @type {string} */ id) => page.getByTestId(id).evaluate((el) => {
     const cs = getComputedStyle(el);
-    return { bg: cs.backgroundColor, filter: cs.backdropFilter, radius: cs.borderRadius, border: cs.border, shadow: cs.boxShadow, height: cs.height };
+    return { filter: cs.backdropFilter, radius: cs.borderRadius, border: cs.border, shadow: cs.boxShadow, height: cs.height };
   });
   await open(page, 'expense-ledger');
   const expense = await look('expense-trip-title');
@@ -230,7 +230,7 @@ for (const scheme of ['light', 'dark']) {
       await open(page, 'trip-map', MOBILE, scheme);
       const check = async (/** @type {string} */ state, /** @type {number} */ atLeast) => {
         const targets = await page.evaluate(() => {
-          const sel = '.tp-titlebar-trip-title-text, .tp-map-entry-card-num, .tp-map-entry-card-day, .tp-map-entry-card-time, .tp-map-entry-card-title';
+          const sel = '.tp-titlebar-trip-title-text, .tp-map-day-tab-eyebrow, .tp-map-entry-card-num, .tp-map-entry-card-day, .tp-map-entry-card-time, .tp-map-entry-card-title';
           const probe = document.createElement('canvas').getContext('2d');
           if (!probe) throw new Error('canvas');
           const found = [...document.querySelectorAll(sel)].map((el) => {
@@ -260,18 +260,36 @@ for (const scheme of ['light', 'dark']) {
       await paintMap();
       await page.locator('.tp-map-entry-card').first().click();
       await expect(page.locator('.tp-map-entry-card.is-active')).toHaveCount(1);
-      await check('單日', 4);
+      await check('單日', 7);
       await page.setViewportSize(DESKTOP);
       await page.reload();
       await page.getByTestId('map-day-overview').click();
       await expect(page.locator('.tp-map-entry-card-day').first()).toBeVisible();
       await paintMap();
-      await check('全部', 16);
+      await check('全部', 22);
     });
   }
 }
 
 for (const scheme of ['light', 'dark']) {
+  test(`地圖的行程下拉、景點卡、Day 列同一種加深的玻璃底：${scheme}`, async ({ page }) => {
+    await open(page, 'trip-map', MOBILE, scheme);
+    await expect(page.locator('.tp-map-entry-card').first()).toBeVisible();
+    const s = await page.evaluate(() => {
+      const probe = document.createElement('canvas').getContext('2d');
+      if (!probe) throw new Error('canvas');
+      return ['.tp-titlebar-trip-title', '.tp-map-entry-card', '.tp-map-day-tabs'].map((sel) => {
+        probe.clearRect(0, 0, 1, 1);
+        probe.fillStyle = getComputedStyle(/** @type {Element} */ (document.querySelector(sel))).backgroundColor;
+        probe.fillRect(0, 0, 1, 1);
+        return [...probe.getImageData(0, 0, 1, 1).data];
+      });
+    });
+    expect(s[1]).toEqual(s[0]);
+    expect(s[2]).toEqual(s[0]);
+    expect(s[0][3] / 255, '不透明度').toBeGreaterThanOrEqual(0.89);
+  });
+
   test(`地圖景點卡與底下的頁面底色分得開：${scheme}`, async ({ page }) => {
     await open(page, 'trip-map', MOBILE, scheme);
     const card = await page.locator('.tp-map-entry-card').first().boundingBox();
