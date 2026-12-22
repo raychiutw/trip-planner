@@ -28,7 +28,7 @@ import { useMediaQuery } from '../hooks/useMediaQuery';
 import { MQ_COMPACT, MQ_WIDE } from '../lib/breakpoints';
 import { readTripView } from '../lib/tripViewState';
 import { useNewTrip } from '../contexts/NewTripContext';
-import ImportTripButton from '../components/trips/ImportTripButton';
+import TripsMoreMenu from '../components/trips/TripsMoreMenu';
 import NextTripHero from '../components/trips/NextTripHero';
 import { BrandHeroArt } from '../components/shared/BrandHero';
 import { pickNextTrip } from '../lib/nextTrip';
@@ -465,6 +465,7 @@ body.dark .tp-trips-sort {
   color: var(--color-accent-foreground);
 }
 @media (max-width: 760px) {
+  .tp-trips-inner { padding-top: 4px; }
   .tp-trips-grid {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
@@ -923,11 +924,10 @@ export default function TripsListPage() {
       <div className="tp-trips-shell" data-testid="trips-list-page">
         <TitleBar
           title="我的行程"
-          largeTitle
+          rootTab
           account={<AccountCircle />}
           actions={
             <>
-              <ImportTripButton />
               <button
                 type="button"
                 className="tp-titlebar-action"
@@ -940,6 +940,7 @@ export default function TripsListPage() {
                 <Icon name="plus" />
                 <span className="tp-titlebar-action-label">新增行程</span>
               </button>
+              <TripsMoreMenu />
             </>
           }
         />

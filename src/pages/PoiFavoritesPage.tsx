@@ -31,6 +31,7 @@ import PageErrorState from '../components/shared/PageErrorState';
 import EmptyState from '../components/shared/EmptyState';
 import BrandHero from '../components/shared/BrandHero';
 import { shortcutAttrs } from '../lib/globalShortcuts';
+import { MQ_COMPACT } from '../lib/breakpoints';
 import AppShell from '../components/shell/AppShell';
 import { useRegisterRefresh } from '../contexts/RefreshContext';
 import DesktopSidebarConnected from '../components/shell/DesktopSidebarConnected';
@@ -128,6 +129,10 @@ const SCOPED_STYLES = `
 .favorites-type-row {
   display: flex; flex-wrap: wrap; gap: 8px;
   align-items: center;
+}
+.favorites-filter-summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  font-size: var(--font-size-footnote); color: var(--color-muted);
 }
 /* #1445 F10：兩排 chip 樣式相同，加列標籤分辨層級（aria-hidden：群組已有 aria-label，不重複朗讀）。 */
 .favorites-row-label {
@@ -439,6 +444,7 @@ export default function PoiFavoritesPage() {
   const [searchFilter, setSearchFilter] = useState('');
   const [typeFilter, setTypeFilter] = useState<string>('all');
   const [regionFilter, setRegionFilter] = useState<string>('all');
+  const [filtersOpen, setFiltersOpen] = useState(() => !window.matchMedia(MQ_COMPACT).matches);
   const [page, setPage] = useState(1);
 
   const loadFavorites = useCallback(async () => {
@@ -497,6 +503,12 @@ export default function PoiFavoritesPage() {
       subtitle={regionOptions.slice(0, 3).map((r) => `${r} ${regionCounts.get(r) ?? 0}`).join(' · ') || undefined}
     />
   );
+
+  const hasFavorites = status === 'data' && favorites.length > 0;
+  const activeFilters = [
+    typeFilter === 'all' ? null : TYPE_FILTER_OPTIONS.find((o) => o.key === typeFilter)?.label,
+    regionFilter === 'all' ? null : regionFilter,
+  ].filter(Boolean).join('、');
 
   const filteredFavorites = useMemo(() => {
     const q = searchFilter.trim().toLowerCase();
@@ -610,22 +622,35 @@ export default function PoiFavoritesPage() {
       <style>{RAIL_MENU_STYLES}</style>
       <TitleBar
         title="收藏"
-        largeTitle
+        rootTab
         account={<AccountCircle />}
         actions={
-          <button
-            type="button"
-            className="tp-titlebar-action"
-            onClick={() => navigate('/explore')}
-            aria-label="探索"
-            title="探索"
-            data-testid="favorites-explore-titlebar"
-          >
-            {/* §6b：原用 search 放大鏡 icon 與頁內搜尋列放大鏡撞（像兩個搜尋）。改
-                sidebar-explore（探索語意），消除重複、與頁內 .favorites-search 區隔。 */}
-            <Icon name="sidebar-explore" />
-            <span className="tp-titlebar-action-label">探索</span>
-          </button>
+          <>
+            <button
+              type="button"
+              className="tp-titlebar-action"
+              onClick={() => navigate('/explore')}
+              aria-label="新增收藏"
+              title="新增收藏"
+              data-testid="favorites-explore-titlebar"
+            >
+              <Icon name="plus" />
+              <span className="tp-titlebar-action-label">新增收藏</span>
+            </button>
+            <button
+              type="button"
+              className={`tp-titlebar-action${activeFilters ? ' is-active' : ''}`}
+              onClick={() => setFiltersOpen((o) => !o)}
+              disabled={!hasFavorites}
+              aria-expanded={hasFavorites && filtersOpen}
+              aria-label={activeFilters ? `篩選，已套用${activeFilters}` : '篩選'}
+              title="篩選"
+              data-testid="favorites-filter-titlebar"
+            >
+              <Icon name="filter-lines" />
+              <span className="tp-titlebar-action-label">篩選</span>
+            </button>
+          </>
         }
       />
       <div className="favorites-wrap" data-testid="favorites-page">
@@ -689,7 +714,7 @@ export default function PoiFavoritesPage() {
 
             {/* v2.31.32: 只有 1 region group 時「全部 N / {region} N」count 完全等價，
                 UI 多餘。≥2 group 才顯 row（有實際 filter 意義）。 */}
-            {regionOptions.length >= 2 && (
+            {filtersOpen && regionOptions.length >= 2 && (
               <div
                 className="favorites-region-row"
                 role="group"
@@ -721,7 +746,7 @@ export default function PoiFavoritesPage() {
               </div>
             )}
 
-            <div
+            {filtersOpen && <div
               className="favorites-type-row"
               role="group"
               aria-label="景點類型篩選"
@@ -740,7 +765,16 @@ export default function PoiFavoritesPage() {
                   {opt.label}
                 </button>
               ))}
-            </div>
+            </div>}
+
+            {!filtersOpen && activeFilters && (
+              <div className="favorites-filter-summary" data-testid="favorites-filter-summary">
+                <span>篩選：{activeFilters}</span>
+                <button type="button" className="favorites-no-match-clear" onClick={() => { setTypeFilter('all'); setRegionFilter('all'); }}>
+                  清除篩選
+                </button>
+              </div>
+            )}
 
             {selectedFavorites.length > 0 && (
               <div

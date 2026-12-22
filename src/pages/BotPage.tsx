@@ -79,7 +79,7 @@ export default function BotPage() {
 
   const main = (
     <div className="tp-at-shell" data-testid="bot-page">
-      <TitleBar title="Bot" largeTitle account={<AccountCircle />} />
+      <TitleBar title="Bot" rootTab account={<AccountCircle />} />
       <div className="tp-at-inner">
         <BrandHero
           testId="bot-intro"

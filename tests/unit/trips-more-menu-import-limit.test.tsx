@@ -5,7 +5,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import ImportTripButton from '../../src/components/trips/ImportTripButton';
+import TripsMoreMenu from '../../src/components/trips/TripsMoreMenu';
 
 const apiFetch = vi.fn();
 const showToast = vi.fn();
@@ -22,11 +22,11 @@ function jsonOfChars(chars: number, ch: string): string {
 
 function pick(text: string) {
   const file = new File([text], 'trip.json', { type: 'application/json' });
-  render(<MemoryRouter><ImportTripButton /></MemoryRouter>);
+  render(<MemoryRouter><TripsMoreMenu /></MemoryRouter>);
   fireEvent.change(screen.getByTestId('trips-import-file'), { target: { files: [file] } });
 }
 
-describe('ImportTripButton 大小上限單位', () => {
+describe('TripsMoreMenu 大小上限單位', () => {
   beforeEach(() => { apiFetch.mockReset().mockResolvedValue({ tripId: 't1' }); showToast.mockReset(); });
 
   it('中文檔：位元組 > 512KB 但字元數 <= 512K，放行', async () => {

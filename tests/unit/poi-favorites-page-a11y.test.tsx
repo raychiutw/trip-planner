@@ -109,10 +109,10 @@ describe('PoiFavoritesPage — a11y', () => {
     expect(toolbar.getAttribute('aria-label')).toBe('批次操作');
   });
 
-  it('TitleBar action button aria-label="探索"', async () => {
+  it('TitleBar action button aria-label="新增收藏"', async () => {
     apiFetchMock.mockResolvedValue([]);
     renderPage();
     await waitFor(() => expect(screen.getByTestId('favorites-explore-titlebar')).toBeTruthy());
-    expect(screen.getByTestId('favorites-explore-titlebar').getAttribute('aria-label')).toBe('探索');
+    expect(screen.getByTestId('favorites-explore-titlebar').getAttribute('aria-label')).toBe('新增收藏');
   });
 });

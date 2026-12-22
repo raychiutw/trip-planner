@@ -45,7 +45,7 @@ const SCOPED_STYLES = `
   display: flex;
   flex-direction: column;
   padding-bottom: calc(var(--nav-overlay-h, 0px) + env(safe-area-inset-bottom, 0px));
-  background: var(--color-background);
+  background: var(--color-secondary);
   overflow: hidden;
 }
 .map-page-body {

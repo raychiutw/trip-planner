@@ -23,13 +23,6 @@ async function open(page, name, vp = MOBILE) {
   await page.waitForTimeout(300);
 }
 
-const MAIN_TABS = [
-  { scene: 'trips-list', title: '我的行程' },
-  { scene: 'favorites', title: '收藏' },
-  { scene: 'bot', title: 'Bot' },
-  { scene: 'expense-ledger', title: '分帳' },
-];
-
 async function inlineTitle(page) {
   return page.evaluate(() => {
     const bar = document.querySelector('[data-testid="titlebar"]');
@@ -40,7 +33,6 @@ async function inlineTitle(page) {
     return {
       text: el.textContent?.trim() ?? '',
       shown: cs.visibility !== 'hidden' && Number(cs.opacity) > 0.5 && r.width > 0,
-      centerX: r.left + r.width / 2,
     };
   });
 }
@@ -49,30 +41,6 @@ async function scrollContent(page, dy) {
   await page.mouse.move(195, 300);
   await page.mouse.wheel(0, dy);
   await page.waitForTimeout(500);
-}
-
-for (const { scene, title } of MAIN_TABS) {
-  test(`主分頁有大標題，捲動後標題列出現置中 inline 標題：${scene}`, async ({ page }) => {
-    await open(page, scene, { width: 390, height: 420 });
-    const h1 = page.getByRole('heading', { level: 1, name: title, exact: true });
-    await expect(h1).toBeVisible();
-    const big = await h1.evaluate((el) => ({
-      inBar: !!el.closest('[data-testid="titlebar"]'),
-      size: parseFloat(getComputedStyle(el).fontSize),
-    }));
-    expect(big.inBar, '大標題在內容裡、不在標題列裡').toBe(false);
-    expect(big.size, '大標題字級（34pt 等級）').toBeGreaterThanOrEqual(32);
-
-    const before = await inlineTitle(page);
-    expect(before, '標題列要有 inline 標題元素').not.toBeNull();
-    expect(before.shown, '在頂端時 inline 標題不顯示').toBe(false);
-
-    await scrollContent(page, 400);
-    const after = await inlineTitle(page);
-    expect(after.shown, '捲過大標題後 inline 標題出現').toBe(true);
-    expect(after.text).toBe(title);
-    expect(Math.abs(after.centerX - 195), 'inline 標題水平置中').toBeLessThanOrEqual(4);
-  });
 }
 
 async function scrollEdge(page) {
@@ -266,7 +234,7 @@ test('tab bar 只有選中的分頁圖示用柔褐，其他維持中性：favori
   for (const t of r.tabs.filter((x) => !x.current)) expect(r.accents, `未選分頁圖示 ${t.color}`).not.toContain(t.color);
 });
 
-test('行程頁：大標題就是 hero 的 h1，標題列不重複，捲過 hero 才出現行程名稱：trip-detail', async ({ page }) => {
+test('行程頁：頁面標題就是 hero 的 h1，標題列不重複，捲過 hero 才出現行程名稱：trip-detail', async ({ page }) => {
   await open(page, 'trip-detail', { width: 390, height: 600 });
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
   const h1InBar = await page.getByRole('heading', { level: 1 }).evaluate((el) => !!el.closest('[data-testid="titlebar"]'));

@@ -20,8 +20,6 @@ import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { MQ_COMPACT } from '../../lib/breakpoints';
 import { useRegisteredLargeTitle } from '../../contexts/LargeTitleContext';
 
-export type TitleBarLargeTitle = true | 'external' | { title: ReactNode; subtitle?: ReactNode };
-
 export interface TitleBarProps {
   /** Optional DOM id for pages that align scroll offsets to the sticky chrome. */
   id?: string;
@@ -44,7 +42,9 @@ export interface TitleBarProps {
   account?: ReactNode;
   /** 送出中：返回鈕停用，避免表單送出途中離開（#1559）。 */
   backDisabled?: boolean;
-  largeTitle?: TitleBarLargeTitle;
+  largeTitle?: 'external';
+  rootTab?: boolean;
+  switcher?: ReactNode;
 }
 
 function backAriaLabel(destination: string | undefined): string {
@@ -60,7 +60,7 @@ function flatten(node: ReactNode): ReactNode[] {
   );
 }
 
-function useScrollChrome(headerRef: React.RefObject<HTMLElement | null>, largeRef: React.RefObject<HTMLElement | null>, externalTitle: HTMLElement | null, mode: 'own' | 'external' | null, enabled: boolean) {
+function useScrollChrome(headerRef: React.RefObject<HTMLElement | null>, largeTitle: HTMLElement | null, external: boolean, enabled: boolean) {
   const [state, setState] = useState({ scrolled: false, collapsed: false });
   useEffect(() => {
     const header = headerRef.current;
@@ -70,11 +70,8 @@ function useScrollChrome(headerRef: React.RefObject<HTMLElement | null>, largeRe
       for (let el = header.parentElement; el && !scrolled; el = el.parentElement) {
         if (el.scrollTop > 0) scrolled = true;
       }
-      let collapsed = false;
-      if (mode) {
-        const large = mode === 'own' ? largeRef.current : externalTitle;
-        collapsed = !large || large.getBoundingClientRect().bottom <= header.getBoundingClientRect().bottom;
-      }
+      const collapsed = external
+        && (!largeTitle || largeTitle.getBoundingClientRect().bottom <= header.getBoundingClientRect().bottom);
       setState((prev) => (prev.scrolled === scrolled && prev.collapsed === collapsed ? prev : { scrolled, collapsed }));
     };
     compute();
@@ -84,36 +81,40 @@ function useScrollChrome(headerRef: React.RefObject<HTMLElement | null>, largeRe
       document.removeEventListener('scroll', compute, { capture: true });
       window.removeEventListener('resize', compute);
     };
-  }, [headerRef, largeRef, externalTitle, mode, enabled]);
+  }, [headerRef, largeTitle, external, enabled]);
   return state;
 }
 
-export default function TitleBar({ id, className, title, back, actions, backLabel, backLabelVisible = false, account, backDisabled = false, largeTitle }: TitleBarProps) {
+export default function TitleBar({ id, className, title, back, actions, backLabel, backLabelVisible = false, account, backDisabled = false, largeTitle, rootTab = false, switcher }: TitleBarProps) {
   const compact = useMediaQuery(MQ_COMPACT);
   const headerRef = useRef<HTMLElement | null>(null);
-  const largeRef = useRef<HTMLHeadingElement | null>(null);
   const external = largeTitle === 'external';
-  const ownLarge = compact && largeTitle !== undefined && !external;
-  const mode = external ? 'external' : ownLarge ? 'own' : null;
-  const externalTitle = useRegisteredLargeTitle();
-  const { scrolled, collapsed } = useScrollChrome(headerRef, largeRef, externalTitle, mode, compact);
+  const { scrolled, collapsed } = useScrollChrome(headerRef, useRegisteredLargeTitle(), external, compact);
 
-  const largeText = typeof largeTitle === 'object' ? largeTitle.title : title;
-  const largeSubtitle = typeof largeTitle === 'object' ? largeTitle.subtitle : undefined;
   const items = flatten(actions);
   const primary = items.filter((c) => isValidElement(c) && c.type === TitleBarPrimaryAction);
   const others = items.filter((c) => !primary.includes(c));
 
   const headerClass = className ? `tp-titlebar ${className}` : 'tp-titlebar';
-  const inline = mode !== null
-    ? (
-      <div className="tp-titlebar-title tp-titlebar-title--inline" data-titlebar-title="true" aria-hidden={ownLarge || undefined}>
-        {ownLarge ? largeText : title}
-      </div>
-    )
-    : <h1 className="tp-titlebar-title" data-titlebar-title="true">{title}</h1>;
+  let heading: ReactNode;
+  if (switcher) {
+    heading = (
+      <>
+        <h1 className="sr-only">{title}</h1>
+        <div className="tp-titlebar-title" data-titlebar-title="true">{switcher}</div>
+      </>
+    );
+  } else if (external) {
+    heading = <div className="tp-titlebar-title tp-titlebar-title--inline" data-titlebar-title="true">{title}</div>;
+  } else {
+    heading = (
+      <h1 className="tp-titlebar-title" data-titlebar-title="true">
+        {rootTab && compact ? <span className="sr-only">{title}</span> : title}
+      </h1>
+    );
+  }
 
-  const header = (
+  return (
     <header
       ref={headerRef}
       id={id}
@@ -121,8 +122,8 @@ export default function TitleBar({ id, className, title, back, actions, backLabe
       data-titlebar="true"
       data-testid="titlebar"
       data-scrolled={compact ? String(scrolled) : undefined}
-      data-large-mode={mode ?? undefined}
-      data-collapsed={mode ? String(collapsed) : undefined}
+      data-large-mode={largeTitle}
+      data-collapsed={external ? String(collapsed) : undefined}
     >
       {back && (
         <button
@@ -136,7 +137,7 @@ export default function TitleBar({ id, className, title, back, actions, backLabe
           {backLabelVisible && <span className="tp-titlebar-back-label">{backLabel ?? '返回'}</span>}
         </button>
       )}
-      {inline}
+      {heading}
       {items.length > 0 && (
         <div className="tp-titlebar-actions">
           {others.length > 0 && <div className="tp-titlebar-group">{others}</div>}
@@ -145,16 +146,5 @@ export default function TitleBar({ id, className, title, back, actions, backLabe
       )}
       {account}
     </header>
-  );
-
-  if (!ownLarge) return header;
-  return (
-    <>
-      {header}
-      <div className="tp-large-title-block">
-        <h1 ref={largeRef} className="tp-large-title">{largeText}</h1>
-        {largeSubtitle && <div className="tp-large-title-sub">{largeSubtitle}</div>}
-      </div>
-    </>
   );
 }

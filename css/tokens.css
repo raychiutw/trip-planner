@@ -2005,6 +2005,16 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
 .tp-titlebar-back-label { white-space: nowrap; }
 
 .tp-titlebar-group { display: contents; }
+.tp-titlebar-group:has(> button ~ button) {
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-full);
+  background: var(--tabbar-tint);
+  backdrop-filter: var(--tabbar-filter);
+  border: var(--tabbar-rim);
+  box-shadow: var(--tabbar-shadow);
+}
+.tp-titlebar-group:has(> button ~ button) > button { border-radius: var(--radius-full); }
 @media (max-width: 760px) {
   .tp-titlebar::before {
     content: '';
@@ -2020,6 +2030,7 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
   }
   .tp-titlebar[data-scrolled="true"]::before { opacity: 1; }
   .tp-titlebar-back,
+  .tp-titlebar:not([data-large-mode]) .tp-titlebar-trip-title,
   .tp-titlebar-group {
     border-radius: var(--radius-full);
     background: var(--tabbar-tint);
@@ -2032,6 +2043,8 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
   .tp-titlebar-group .tp-titlebar-icon-btn { border-radius: var(--radius-full); }
   .tp-titlebar-back--labeled { width: var(--spacing-tap-min); padding: 0; justify-content: center; }
   .tp-titlebar-back--labeled .tp-titlebar-back-label { display: none; }
+  .tp-titlebar:not([data-large-mode]) .tp-titlebar-title:has(.tp-titlebar-trip-title) { overflow: visible; }
+  .tp-titlebar:not([data-large-mode]) .tp-titlebar-trip-title { margin-left: 0; padding: 0 12px 0 16px; }
   .tp-titlebar[data-large-mode] .tp-titlebar-actions { margin-left: auto; }
   .tp-titlebar[data-large-mode] .tp-titlebar-title--inline {
     position: absolute;
@@ -2049,16 +2062,6 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
     transition: opacity 200ms, visibility 200ms;
   }
   .tp-titlebar[data-large-mode][data-collapsed="true"] .tp-titlebar-title--inline { opacity: 1; visibility: visible; }
-  .tp-large-title-block { padding: 4px 20px 0; }
-  .tp-large-title {
-    margin: 0;
-    font-size: 2rem;
-    line-height: 1.2;
-    font-weight: 700;
-    letter-spacing: -0.01em;
-    color: var(--color-foreground);
-  }
-  .tp-large-title-sub { margin-top: 2px; font-size: var(--font-size-subheadline); color: var(--color-muted); }
 }
 @media (max-width: 760px) and (prefers-reduced-motion: reduce) {
   .tp-titlebar::before,
@@ -2098,6 +2101,7 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
    * e2e axe 守衛對 /trips、/favorites、/account 全綠，只是因為沒有任何一支測試去 hover 它。 */
   color: var(--color-accent-text-on-tonal);
 }
+.tp-titlebar-action.is-active { color: var(--color-selected-fg); }
 .tp-titlebar-action:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; box-shadow: 0 0 0 2px var(--color-background); }
 .tp-titlebar-action .svg-icon { width: 18px; height: 18px; }
 /* Icon-only modifier — 強制 44×44 square (desktop + mobile)，給沒文字 label 的
@@ -2133,7 +2137,7 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
   color: var(--color-accent-foreground);
   filter: brightness(0.95);
 }
-.tp-titlebar-action.is-primary:disabled {
+.tp-titlebar-action:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }

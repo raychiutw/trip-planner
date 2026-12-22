@@ -115,21 +115,19 @@ for (const scene of ['expense-ledger', 'expense', 'favorites', 'bot', 'bot-empty
   }
 }
 
-test('分帳：新增支出是標題列右上的實心圓形「＋」，手機只有圖示', async ({ page }) => {
+test('分帳：新增支出是標題列膠囊裡的「＋」圖示，不是實心，手機只有圖示', async ({ page }) => {
   await open(page, 'expense-ledger');
   const add = page.getByTestId('titlebar').getByRole('button', { name: '新增支出' });
   await expect(add).toBeVisible();
-  const c = await accentColors(page);
   const m = await add.evaluate((el) => {
     const r = el.getBoundingClientRect();
     const label = el.querySelector('.tp-titlebar-action-label');
-    return { bg: getComputedStyle(el).backgroundColor, w: r.width, h: r.height, right: r.right, labelShown: !!label && getComputedStyle(label).display !== 'none' };
+    return { bg: getComputedStyle(el).backgroundColor, w: r.width, h: r.height, labelShown: !!label && getComputedStyle(label).display !== 'none' };
   });
-  expect(m.bg).toBe(c.fill);
+  expect(m.bg).toBe('rgba(0, 0, 0, 0)');
   expect(Math.abs(m.w - m.h), '圓形').toBeLessThanOrEqual(1);
   expect(m.labelShown).toBe(false);
-  expect(m.right, '在右上').toBeGreaterThan(MOBILE.width - 80);
-  expect(await solidAccentControls(page)).toEqual(['新增支出']);
+  expect(await solidAccentControls(page)).toEqual([]);
 });
 
 test('Bot：hero 裡的「接上新的 Bot」是唯一的實心主要動作', async ({ page }) => {
@@ -153,6 +151,7 @@ test('收藏：hero 在搜尋框下方，寫總數與各地分布', async ({ pag
 
 test('收藏：篩選選中是淡柔褐底、選中前景色', async ({ page }) => {
   await open(page, 'favorites');
+  await page.getByTestId('favorites-filter-titlebar').click();
   const c = await accentColors(page);
   const all = page.getByRole('group', { name: '景點類型篩選' }).getByRole('button', { name: '全部' });
   await expect(all).toHaveAttribute('aria-pressed', 'true');
@@ -167,6 +166,7 @@ for (const scheme of ['light', 'dark']) {
   test(`收藏：未選中篩選維持 #1888 之前的次要底、次要字（${scheme}）`, async ({ page }) => {
     await open(page, 'favorites', MOBILE, { scheme });
     if (scheme === 'dark') await expect(page.locator('body')).toHaveClass(/\bdark\b/);
+    await page.getByTestId('favorites-filter-titlebar').click();
     const other = page.getByRole('group', { name: '景點類型篩選' }).getByRole('button', { name: '景點' });
     await expect(other).toHaveAttribute('aria-pressed', 'false');
     const s = await other.evaluate((el) => {
