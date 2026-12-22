@@ -62,7 +62,7 @@ import { readCachedCurrencies } from '../lib/expense/currencyCatalog';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { suggestTravelCurrencies } from '../lib/splitCore';
 import { DEFAULT_HOME_CURRENCY, initialSettingsPatch, type CurrencyDraft } from '../lib/tripCurrencies';
-import { NO_COUNTRY_CHOICES, addCountry, commonCountries, isTripCountry, removeCountry, resolveTripCountries } from '../lib/tripCountries';
+import { NO_COUNTRY_CHOICES, addCountry, commonCountries, destinationCountriesToSave, isTripCountry, removeCountry, resolveTripCountries } from '../lib/tripCountries';
 import { usePoiSearch } from '../hooks/usePoiSearch';
 import { handleSearchOptionKeys } from '../lib/searchOptionKeys';
 import type { PoiSearchResult } from '../types/poi';
@@ -578,6 +578,7 @@ export default function NewTripPage() {
       lng: poi.lng,
       place_id: poi.place_id,
       day_quota: selectedPois.length >= 2 ? destDays[poi.place_id] ?? null : null,
+      country: poi.country ?? null,
     }));
     try {
       const res = await typedApiRaw.post('/api/trips', {
@@ -586,6 +587,7 @@ export default function NewTripPage() {
           startDate: dates.start,
           endDate: dates.end,
           countries: countries.length > 0 ? countries.join(',') : undefined,
+          destination_countries: destinationCountriesToSave(countries, [], [], countryChoices).join(',') || undefined,
           description: combinedDescription || undefined,
           // published 不再由前端指定 —— 後端預設 0（不公開）。
           // 2026-07-21 之前這裡寫死 1，於是每個新建行程都立刻進 GET /api/trips
