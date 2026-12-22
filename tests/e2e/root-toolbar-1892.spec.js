@@ -230,7 +230,6 @@ for (const scheme of ['light', 'dark']) {
       await open(page, 'trip-map', MOBILE, scheme);
       const check = async (/** @type {string} */ state, /** @type {number} */ atLeast) => {
         const targets = await page.evaluate(() => {
-          document.getElementById('hide-text')?.remove();
           const sel = '.tp-titlebar-trip-title-text, .tp-map-entry-card-num, .tp-map-entry-card-day, .tp-map-entry-card-time, .tp-map-entry-card-title';
           const probe = document.createElement('canvas').getContext('2d');
           if (!probe) throw new Error('canvas');
@@ -244,7 +243,6 @@ for (const scheme of ['light', 'dark']) {
             };
           }).filter((t) => t.inView);
           const style = document.createElement('style');
-          style.id = 'hide-text';
           style.textContent = `${sel} { color: transparent !important; }`;
           document.head.appendChild(style);
           return found;
@@ -255,14 +253,19 @@ for (const scheme of ['light', 'dark']) {
           expect(worst, `${state} ${t.cls}「${t.text}」`).toBeGreaterThanOrEqual(4.5);
         }
       };
-      await expect(page.locator('.tp-map-entry-card').first()).toBeVisible();
-      await page.addStyleTag({ content: `.map-page-body { background: ${map} !important; } .map-page-body > * { visibility: hidden; } *, *::before { transition: none !important; }` });
+      const paintMap = async () => {
+        await expect(page.locator('.tp-map-entry-card').first()).toBeVisible();
+        await page.addStyleTag({ content: `.map-page-body { background: ${map} !important; } .map-page-body > * { visibility: hidden; } *, *::before { transition: none !important; }` });
+      };
+      await paintMap();
       await page.locator('.tp-map-entry-card').first().click();
       await expect(page.locator('.tp-map-entry-card.is-active')).toHaveCount(1);
       await check('單日', 4);
+      await page.setViewportSize(DESKTOP);
+      await page.reload();
       await page.getByTestId('map-day-overview').click();
       await expect(page.locator('.tp-map-entry-card-day').first()).toBeVisible();
-      await page.setViewportSize(DESKTOP);
+      await paintMap();
       await check('全部', 16);
     });
   }
@@ -275,6 +278,6 @@ for (const scheme of ['light', 'dark']) {
     if (!card) throw new Error('沒有景點卡');
     const [inside] = await pixels(page, { x: card.x + card.width / 2, y: card.y + 6, width: 1, height: 1 });
     const body = await page.locator('.map-page-wrap').evaluate((el) => (getComputedStyle(el).backgroundColor.match(/\d+/g) ?? []).map(Number));
-    expect(inside).not.toEqual(body.slice(0, 3));
+    expect(Math.max(...inside.map((v, i) => Math.abs(v - body[i]))), `卡片 ${inside}、頁面底 ${body}`).toBeGreaterThanOrEqual(5);
   });
 }
