@@ -37,7 +37,7 @@ test('每一天都有每日色卡：實心 Day 序號方塊、日期、當天標
   await open(page, MOBILE);
   const card = page.locator('#day1');
   await expect(card).toHaveAttribute('data-testid', 'day-card');
-  await expect(card.getByRole('heading', { level: 2 })).toHaveAccessibleName(/^Day 1：\s?那霸市區$/);
+  await expect(card.getByRole('heading', { level: 2 })).toHaveAccessibleName('Day 1 那霸市區');
   await expect(card.getByText('7/1（三）')).toBeVisible();
   await expect(card.getByText(/\d+ 個停留點/)).toBeVisible();
   const m = await card.evaluate((el) => {
@@ -186,7 +186,7 @@ for (const [scheme, contrast] of /** @type {const} */ ([['light', 'no-preference
         }
         return [];
       };
-      const texts = [...root.querySelectorAll('*')].filter((el) => !el.closest('.sr-only') && [...el.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim()));
+      const texts = [...root.querySelectorAll('*')].filter((el) => [...el.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim()));
       return texts.map((el) => {
         const fg = parse(getComputedStyle(el).color);
         const bgs = backgroundsOf(el);

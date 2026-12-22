@@ -200,8 +200,8 @@ const DaySection = React.memo(function DaySection({
         </span>
         <div className="tp-day-card-body">
           {label && dateLabel && <p className="tp-day-card-date">{dateLabel}</p>}
-          <h2 className="tp-day-card-title">
-            {title ? <><span className="sr-only">Day {dayNum}：</span>{title}</> : `Day ${dayNum}`}
+          <h2 className="tp-day-card-title" aria-label={title ? `Day ${dayNum} ${title}` : undefined}>
+            {title || `Day ${dayNum}`}
           </h2>
           {meta && <p className="tp-day-card-meta">{meta}</p>}
         </div>

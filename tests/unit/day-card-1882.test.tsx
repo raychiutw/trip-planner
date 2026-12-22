@@ -40,14 +40,14 @@ describe('每日色卡（#1882）', () => {
     expect(badge?.textContent).toBe('Day1');
     expect(badge?.getAttribute('aria-hidden')).toBe('true');
     expect(within(card).getByText('7/1（三）')).toHaveClass('tp-day-card-date');
-    expect(within(card).getByRole('heading', { level: 2 })).toHaveAccessibleName('Day 1：那霸市區');
+    expect(within(card).getByRole('heading', { level: 2 })).toHaveAccessibleName('Day 1 那霸市區');
     expect(within(card).getByText('2 個停留點 · 7 km · 10 小時')).toHaveClass('tp-day-card-meta');
   });
 
   it('沒有當天標題時，日期當標題、不重複顯示', () => {
     render(<DaySection dayNum={2} day={day({ dayNum: 2 })} daySummary={summary({ dayNum: 2, label: null })} />);
     const card = screen.getByTestId('day-card');
-    expect(within(card).getByRole('heading', { level: 2 })).toHaveAccessibleName('Day 2：7/1（三）');
+    expect(within(card).getByRole('heading', { level: 2 })).toHaveAccessibleName('Day 2 7/1（三）');
     expect(card.querySelector('.tp-day-card-date')).toBeNull();
   });
 
