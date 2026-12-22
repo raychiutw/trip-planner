@@ -176,7 +176,7 @@ HIG Branding 2026-09 改版寫明：品牌色要少用在控制項上，改放�
 
 **通則**：內容層的柔褐面積要大於 chrome 的柔褐面積，chrome 只留 C1–C3 的點狀用色；淺色、深色、提高對比三種外觀都要過（文字 ≥4.5:1、非文字 UI ≥3:1）；選中與狀態要有顏色以外的第二訊號；Day palette 10 色例外不變（§Data Visualization 例外）。不新增顏色，新的語意 token 放 plain `:root`／`body`，不放 `@theme`。
 
-**品牌 hero（`BrandHero`，`src/components/shared/BrandHero.tsx`）**：eyebrow（圖示＋文字）、標題、副標、選用統計格、選用主要動作。底是 `--color-accent-bg` → `--color-accent-subtle` 160° 漸層、圓角 28px，右上角同心圓裝飾 `aria-hidden`。統計格底淺色 `--color-background`、深色 `--color-secondary`；**最多一格實心**（`--color-accent-fill`＋`--color-accent-foreground`，用於狀態，如行程倒數），多給的實心旗標只取第一格。行程頁的 hero 標題就是頁面 h1；可切換的行程超過一筆時，標題本身是 `TripTitleSwitcher`（testid 前綴 `trip-hero`，行程名稱後接 chevron），手機與桌機都不用捲過 hero 就能切換行程（#1879）。標題列的切換器保留，手機上 hero 捲走後才出現。
+**品牌 hero（`BrandHero`，`src/components/shared/BrandHero.tsx`）**：eyebrow（圖示＋文字）、標題、副標、選用統計格、選用主要動作。底是 `--color-accent-bg` → `--color-accent-subtle` 160° 漸層、圓角 28px，右上角同心圓裝飾 `aria-hidden`。統計格底淺色 `--color-background`、深色 `--color-secondary`；**最多一格實心**（`--color-accent-fill`＋`--color-accent-foreground`，用於狀態，如行程倒數），多給的實心旗標只取第一格。行程頁的 hero 標題就是頁面 h1；可切換的行程超過一筆時，標題本身是 `TripTitleSwitcher`（testid 前綴 `trip-hero`，行程名稱後接 chevron），手機與桌機都不用捲過 hero 就能切換行程（#1879）。標題列的切換器只在手機保留（hero 捲走後才出現）；桌機標題列的行程名稱是純文字，切換行程只有 hero 一個入口。
 
 
 ### 語意色的角色分離（HIG，2026-07-26 立）
@@ -494,7 +494,7 @@ POI 類型 → tone，由 `deriveTypeMeta` 決定，驅動卡片同色系淡底 
 - `.tp-titlebar-back` — 左側返回 button, 44×44 ghost icon
 - `.tp-titlebar-action` — 右側 action (icon + 文字 / mobile icon-only)，可加 `.is-primary` 變實心 accent CTA
 - `.tp-titlebar-icon-btn` — OverflowMenu kebab trigger, 44×44 icon-only ghost
-- **`TripTitleSwitcher`（標題即切換器，owner 2026-07-21）** — 地圖、行程、分帳標題列與行程頁 hero 標題共用（#1879：hero 標題內不截斷、可換行）；標題文字本身是 button、後掛 SVG chevron（`.tp-titlebar-trip-title` + `.tp-titlebar-trip-title-chevron`），取代舊的 `.tp-titlebar-trip-picker`（右側獨立 `⇄ ▾` icon pill，已移除）。點標題展開 `.tp-titlebar-trip-dropdown`（`role="menu"`）。**W6 HIG a11y**：每列 `role="menuitemradio"` + `aria-checked`，目前行程列加 checkmark SVG（`.tp-titlebar-trip-row-check`，accent 色）讓 VoiceOver 讀得出「已選取」；行程 >8 筆時 dropdown 頂顯 scoped 搜尋框（`.tp-titlebar-trip-search`，本地 filter title/name/countries/id，非頁面內容搜尋、不與 W7 page-level 搜尋守衛衝突）。單一行程 → 純文字不給可點假象。
+- **`TripTitleSwitcher`（標題即切換器，owner 2026-07-21）** — 地圖、行程（手機）、分帳標題列與行程頁 hero 標題共用（#1879：hero 標題內不截斷、可換行）；標題文字本身是 button、後掛 SVG chevron（`.tp-titlebar-trip-title` + `.tp-titlebar-trip-title-chevron`），取代舊的 `.tp-titlebar-trip-picker`（右側獨立 `⇄ ▾` icon pill，已移除）。點標題展開 `.tp-titlebar-trip-dropdown`（`role="menu"`）。**W6 HIG a11y**：每列 `role="menuitemradio"` + `aria-checked`，目前行程列加 checkmark SVG（`.tp-titlebar-trip-row-check`，accent 色）讓 VoiceOver 讀得出「已選取」；行程 >8 筆時 dropdown 頂顯 scoped 搜尋框（`.tp-titlebar-trip-search`，本地 filter title/name/countries/id，非頁面內容搜尋、不與 W7 page-level 搜尋守衛衝突）。單一行程 → 純文字不給可點假象。
 - 漢堡選單 (TripsListPage embedded EmbeddedActionMenu) 直接複用 `.tp-titlebar-action`，不再有獨立 `.tp-embedded-menu-trigger` class
 
 **Sub-content 規則 (TitleBar 下方)**

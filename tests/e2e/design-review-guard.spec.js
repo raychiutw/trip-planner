@@ -441,7 +441,7 @@ test.describe('設計審查守門（#1445）', () => {
         }
 
         if (theme === 'light' && (width === 390 || width === 1440)) {
-          for (const c of ESC_CASES) {
+          for (const c of ESC_CASES.filter((x) => width <= 760 || x.name !== 'titlebar-trip-switcher')) {
             test(`Esc 關閉並還焦：${c.name}`, async ({ page, browserName }) => {
               await page.goto(`/trips?selected=${TRIP_ID}`);
               await page.waitForLoadState('networkidle');

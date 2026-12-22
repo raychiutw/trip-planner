@@ -94,7 +94,7 @@ test('#1302：行程清單、側欄與明細共用同一次可存取清單讀取
     if (new URL(request.url()).pathname === '/api/my-trips') reads.push(request.url());
   });
   await page.goto(`/trips?selected=${TRIP_A}`);
-  await expect(page.getByTestId('trips-trip-title')).toBeVisible();
+  await expect(page.getByTestId('trip-hero-trip-title')).toBeVisible();
   await expect(page.getByTestId('sidebar-trips')).toContainText(MOCK_TRIPS_LIST[0].name);
   await expect.poll(() => reads.length).toBe(1);
 });
@@ -224,7 +224,7 @@ test('#1303：私人行程在地圖選單保留名稱，選取後行程頁延續
   await expect.poll(() => page.evaluate(() => localStorage.getItem('tp-trip-pref'))).toContain(TRIP_B);
   await page.goto('/trips');
   await expect(page).toHaveURL(new RegExp(`selected=${TRIP_B}`));
-  await expect(page.getByTestId('trips-trip-title')).toContainText(privateName);
+  await expect(page.locator('.tp-embedded-trip .tp-titlebar')).toContainText(privateName);
 });
 
 test('#1303：地圖清單較舊的刷新晚到，不覆蓋新的行程名稱與選擇', async ({ page }) => {

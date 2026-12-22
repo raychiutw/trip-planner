@@ -106,7 +106,7 @@ describe('TripsListPage', () => {
     await screen.findByTestId('trips-list-card-seoul');
     fireEvent.click(screen.getByTestId('trips-list-card-seoul'));
     expect(screen.getByTestId(TRIP_MAIN_PORTAL_ID)).toBeInTheDocument();
-    expect(screen.getByTestId('trips-trip-title')).toHaveTextContent('首爾美食行');
+    expect(screen.getByTestId('titlebar')).toHaveTextContent('首爾美食行');
 
     let finishOld!: (response: Response) => void;
     reply = () => new Promise<Response>((resolve) => { finishOld = resolve; });
@@ -114,7 +114,7 @@ describe('TripsListPage', () => {
     await waitFor(() => expect(finishOld).toBeTypeOf('function'));
     reply = async () => new Response(JSON.stringify([{ ...SAMPLE[0] }, { ...SAMPLE[1], name: '首爾新名稱', title: '首爾新名稱' }]), { status: 200 });
     act(() => window.dispatchEvent(new CustomEvent(EVENT.tripUpdated, { detail: { tripId: 'seoul' } })));
-    expect(await screen.findByTestId('trips-trip-title')).toHaveTextContent('首爾新名稱');
+    await waitFor(() => expect(screen.getByTestId('titlebar')).toHaveTextContent('首爾新名稱'));
     finishOld(new Response(JSON.stringify([SAMPLE[0]]), { status: 200 }));
     await waitFor(() => expect(screen.getByTestId('sidebar-trip-seoul')).toHaveTextContent('首爾新名稱'));
     expect(screen.getByTestId(TRIP_MAIN_PORTAL_ID)).toBeInTheDocument();
@@ -135,7 +135,7 @@ describe('TripsListPage', () => {
     render(<MemoryRouter initialEntries={['/trips?selected=private-link']}><ActiveTripProvider><NewTripProvider><TripsListPage /></NewTripProvider></ActiveTripProvider></MemoryRouter>);
     await screen.findByTestId('sidebar-trip-okinawa');
     expect(screen.getByTestId('embedded-trip-page')).toHaveAttribute('data-trip-id', 'private-link');
-    expect(screen.getByTestId('trips-trip-title')).toHaveTextContent('private-link');
+    expect(screen.getByTestId('titlebar')).toHaveTextContent('private-link');
   });
 
   it('刪除行程後已掛載的側欄同步移除該行程', async () => {
@@ -238,7 +238,7 @@ describe('TripsListPage', () => {
     render(<MemoryRouter initialEntries={['/trips']}><NewTripProvider><TripsListPage /></NewTripProvider></MemoryRouter>);
     await waitFor(() => expect(screen.queryByTestId(TRIP_MAIN_PORTAL_ID)).toBeTruthy());
     // switcher 標題應反映 active trip（seoul），而非第一筆 okinawa。
-    expect(screen.getByTestId('trips-trip-title').textContent).toMatch(/首爾美食行/);
+    expect(screen.getByTestId('titlebar').textContent).toMatch(/首爾美食行/);
   });
 
   // owner 2026-07-21 回報 #2「開關第三欄面板會刷新第二欄」修復：桌機不再由

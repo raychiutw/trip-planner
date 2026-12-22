@@ -60,3 +60,29 @@ test('hero 的長行程名稱換行完整顯示，切換箭頭留在 hero 內', 
   expect(m.lines).toBeGreaterThan(1);
   expect(m.chevronInside).toBe(true);
 });
+
+test('桌機切換行程只留 hero 一個入口：標題列的行程名稱是純文字', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await setupApiMocks(page);
+  await page.goto(`/trips?selected=${TRIP}`);
+  await expect(page.getByTestId('trip-hero-trip-title')).toBeVisible();
+  const bar = page.getByTestId('titlebar').first();
+  await expect(bar).toContainText(TITLE);
+  await expect(bar.getByRole('button', { name: TITLE })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: TITLE })).toHaveCount(1);
+});
+
+test('手機捲過 hero 後，標題列的切換行程仍可用', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await setupApiMocks(page);
+  await page.goto(`/trips?selected=${TRIP}`);
+  await expect(page.getByTestId('trip-hero-trip-title')).toBeVisible();
+  await page.mouse.move(195, 500);
+  await page.mouse.wheel(0, 600);
+  await expect(page.getByTestId('titlebar')).toHaveAttribute('data-collapsed', 'true');
+  const trigger = page.getByTestId('titlebar').getByTestId('trips-trip-title');
+  await expect(trigger).toBeVisible();
+  await trigger.click();
+  await page.getByRole('menu').getByRole('menuitemradio', { name: new RegExp(OTHER_TITLE) }).click();
+  await expect(page).toHaveURL(new RegExp(`selected=${OTHER}`));
+});

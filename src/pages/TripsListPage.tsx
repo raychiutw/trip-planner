@@ -25,7 +25,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useMediaQuery } from '../hooks/useMediaQuery';
-import { MQ_WIDE } from '../lib/breakpoints';
+import { MQ_COMPACT, MQ_WIDE } from '../lib/breakpoints';
 import { readTripView } from '../lib/tripViewState';
 import { useNewTrip } from '../contexts/NewTripContext';
 import ImportTripButton from '../components/trips/ImportTripButton';
@@ -658,6 +658,7 @@ export default function TripsListPage() {
   const { user } = useCurrentUser();
   // #1713：≥720 就是「清單＋內容欄」版面（720–1023 無右欄），行程詳情走 TripPageHost 的中欄。
   const isWide = useMediaQuery(MQ_WIDE);
+  const compact = useMediaQuery(MQ_COMPACT);
   const [searchParams, setSearchParams] = useSearchParams();
   // v2.39.0: 分享連結 modal — 由 card ⋯ / 行程頁 ⋯ 的「分享連結」開啟。
   const [shareTripId, setShareTripId] = useState<string | null>(null);
@@ -1182,12 +1183,13 @@ export default function TripsListPage() {
 
   // Mobile route: when ?selected, render TripPage as main (replaces cards).
   // When no ?selected, render the card grid.
+  const embeddedTripLabel = embeddedTrip?.title || embeddedTrip?.name || (tripsStatus === 'ready' ? effectiveSelectedId : '載入中…');
   const main = showEmbeddedTrip ? (
     <div className="tp-embedded-trip">
       <TitleBar
-        title={
+        title={compact ? (
           <TripTitleSwitcher
-            label={embeddedTrip?.title || embeddedTrip?.name || (tripsStatus === 'ready' ? effectiveSelectedId : '載入中…')}
+            label={embeddedTripLabel}
             trips={myTrips}
             activeTripId={effectiveSelectedId ?? null}
             onPick={(id) => {
@@ -1198,7 +1200,7 @@ export default function TripsListPage() {
             }}
             testIdPrefix="trips"
           />
-        }
+        ) : embeddedTripLabel}
         back={clearSelected}
         backLabel="行程列表"
         largeTitle="external"
