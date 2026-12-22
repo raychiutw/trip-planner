@@ -35,10 +35,7 @@ import DaySection from '../components/trip/DaySection';
 import TripHero from '../components/trip/TripHero';
 import TripTitleSwitcher from '../components/shell/TripTitleSwitcher';
 import { routes } from '../lib/routes';
-import { useLocalLedger } from '../hooks/useLocalLedger';
-import { useCurrencyCatalog } from '../lib/expense/currencyCatalog';
-import { totalSpend } from '../lib/expense/settlementView';
-import { formatMoney } from '../lib/expense/money';
+import { useTripSpent } from '../hooks/useTripSpent';
 import { extractPinsFromDay } from '../hooks/useMapData';
 /* F005: TripSheet 延遲載（內部 lazy load TripMapRail 以避免 Leaflet 進首頁 bundle）*/
 const TripSheet = lazyWithRetry(() => import('../components/trip/TripSheet'));
@@ -712,13 +709,7 @@ function TripPageInner(
   }, [loading, dayNums, switchDay, isPrintMode]);
 
   const myTrip = myTrips?.find((t) => t.tripId === activeTripId);
-  const ledgerState = useLocalLedger(currentUser?.id, activeTripId ?? undefined);
-  const currencies = useCurrencyCatalog();
-  const spent = useMemo(() => {
-    if (ledgerState.status !== 'ready' || !ledgerState.ledger || !currencies) return null;
-    const first = totalSpend(ledgerState.ledger)[0];
-    return first ? formatMoney(first.amount, first.currency, currencies) : formatMoney(0, ledgerState.ledger.settings.homeCurrency, currencies);
-  }, [ledgerState.status, ledgerState.ledger, currencies]);
+  const spent = useTripSpent(currentUser?.id, activeTripId ?? undefined);
   const stopCount = useMemo(
     () => dayNums.reduce((sum, n) => sum + (allDays[n]?.timeline.length ?? 0), 0),
     [dayNums, allDays],
