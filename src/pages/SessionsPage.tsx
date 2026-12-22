@@ -236,7 +236,7 @@ export default function SessionsPage() {
       if (retryRequested.current) {
         retryRequested.current = false;
         requestAnimationFrame(() => {
-          pageRef.current?.querySelector<HTMLButtonElement>('[data-testid="titlebar"] button[aria-label="返回"]')?.focus();
+          pageRef.current?.querySelector<HTMLButtonElement>('[data-testid="titlebar"] .tp-titlebar-back')?.focus();
         });
       }
     } catch {
