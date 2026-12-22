@@ -123,12 +123,16 @@ test('分帳：新增支出是標題列右上的實心圓形「＋」，手機�
   const m = await add.evaluate((el) => {
     const r = el.getBoundingClientRect();
     const label = el.querySelector('.tp-titlebar-action-label');
-    return { bg: getComputedStyle(el).backgroundColor, w: r.width, h: r.height, right: r.right, labelShown: !!label && getComputedStyle(label).display !== 'none' };
+    const account = /** @type {HTMLElement} */ (el.closest('.tp-titlebar')?.querySelector('[aria-label="帳號"]')).getBoundingClientRect();
+    return { bg: getComputedStyle(el).backgroundColor, w: r.width, h: r.height, gapToAccount: account.left - r.right, accountToEdge: document.body.getBoundingClientRect().right - account.right, labelShown: !!label && getComputedStyle(label).display !== 'none' };
   });
   expect(m.bg).toBe(c.fill);
   expect(Math.abs(m.w - m.h), '圓形').toBeLessThanOrEqual(1);
   expect(m.labelShown).toBe(false);
-  expect(m.right, '在右上').toBeGreaterThan(MOBILE.width - 80);
+  expect(m.accountToEdge, '帳號圓圈貼齊內容右緣').toBeGreaterThanOrEqual(0);
+  expect(m.accountToEdge, '帳號圓圈貼齊內容右緣').toBeLessThanOrEqual(16);
+  expect(m.gapToAccount, '「＋」緊鄰帳號圓圈左側').toBeGreaterThanOrEqual(0);
+  expect(m.gapToAccount, '「＋」緊鄰帳號圓圈左側').toBeLessThanOrEqual(12);
   expect(await solidAccentControls(page)).toEqual(['新增支出']);
 });
 

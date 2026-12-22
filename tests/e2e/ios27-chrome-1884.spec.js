@@ -37,10 +37,11 @@ async function inlineTitle(page) {
     if (!bar || !el) return null;
     const cs = getComputedStyle(el);
     const r = el.getBoundingClientRect();
+    const body = document.body.getBoundingClientRect();
     return {
       text: el.textContent?.trim() ?? '',
       shown: cs.visibility !== 'hidden' && Number(cs.opacity) > 0.5 && r.width > 0,
-      centerX: r.left + r.width / 2,
+      offCenter: Math.abs(r.left + r.width / 2 - (body.left + body.width / 2)),
     };
   });
 }
@@ -71,7 +72,7 @@ for (const { scene, title } of MAIN_TABS) {
     const after = await inlineTitle(page);
     expect(after.shown, '捲過大標題後 inline 標題出現').toBe(true);
     expect(after.text).toBe(title);
-    expect(Math.abs(after.centerX - 195), 'inline 標題水平置中').toBeLessThanOrEqual(4);
+    expect(after.offCenter, 'inline 標題水平置中').toBeLessThanOrEqual(4);
   });
 }
 
