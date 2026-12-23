@@ -35,7 +35,7 @@ export interface paths {
                                 /** @enum {string} */
                                 d1: "ok" | "fail";
                                 /** @enum {string} */
-                                googleMapsKey: "ok" | "missing";
+                                googleMapsKey: "ok" | "missing" | "rejected";
                                 /** @enum {string} */
                                 oauthSigningKey: "ok" | "missing" | "invalid";
                             };
@@ -59,7 +59,7 @@ export interface paths {
                                 /** @enum {string} */
                                 d1: "ok" | "fail";
                                 /** @enum {string} */
-                                googleMapsKey: "ok" | "missing";
+                                googleMapsKey: "ok" | "missing" | "rejected";
                                 /** @enum {string} */
                                 oauthSigningKey: "ok" | "missing" | "invalid";
                             };
