@@ -1,81 +1,195 @@
-/**
- * functions/s/[token].ts、functions/trip/[[path]].ts 抽出共用部分後的行為守門（#1627）：
- * 無效 token／不存在的行程不得 500，要回原 shell／404 HTML。
- */
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { onRequestGet as shareGet } from '../../functions/s/[token]';
 import { onRequestGet as tripGet } from '../../functions/trip/[[path]]';
-import { hashToken, isValidShareToken } from '../../functions/_shared/share';
+import { isValidShareToken } from '../../functions/_shared/og';
 
+const API = 'https://api.test';
+const TOKEN = 'A'.repeat(32);
 const SHELL = '<html><head><title>Tripline</title></head></html>';
 const assets = { fetch: vi.fn(async () => new Response(SHELL)) };
 
-function dbReturning(first: unknown) {
-  const stmt = { bind: vi.fn(() => stmt), first: vi.fn(async () => first), all: vi.fn(async () => ({ results: [] })) };
-  return { prepare: vi.fn(() => stmt) };
+class FakeRewriter {
+  private handlers: [string, { element(el: unknown): void }][] = [];
+  on(selector: string, handler: { element(el: unknown): void }) {
+    this.handlers.push([selector, handler]);
+    return this;
+  }
+  transform(res: Response) {
+    const out: Record<string, string> = {};
+    for (const [selector, handler] of this.handlers) {
+      handler.element({
+        setInnerContent: (v: string) => { out[selector] = v; },
+        setAttribute: (_n: string, v: string) => { out[selector] = v; },
+      });
+    }
+    return new Response(JSON.stringify(out), { status: res.status });
+  }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const ctx = (url: string, params: any, db: any): any => ({ request: new Request(url), params, env: { DB: db, ASSETS: assets } });
+const apiFetch = vi.fn<(input: string, init?: RequestInit) => Promise<Response>>();
+const apiReturns = (body: unknown, status = 200) =>
+  apiFetch.mockImplementation(async () => new Response(JSON.stringify(body), { status }));
+
+beforeEach(() => {
+  apiFetch.mockReset();
+  vi.stubGlobal('fetch', apiFetch);
+  vi.stubGlobal('HTMLRewriter', FakeRewriter);
+});
+afterEach(() => { vi.unstubAllGlobals(); });
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const ctx = (url: string, params: any, headers: Record<string, string> = {}, env: any = { API_BASE_URL: API, ASSETS: assets }): any =>
+  ({ request: new Request(url, { headers }), params, env });
+const share = (headers?: Record<string, string>, env?: any) =>
+  shareGet(ctx(`https://x.test/s/${TOKEN}`, { token: TOKEN }, headers, env));
+const trip = (id = 'okinawa', headers?: Record<string, string>) => tripGet(ctx(`https://x.test/trip/${id}`, {}, headers));
+
+const PREVIEW = {
+  name: '沖繩自駕',
+  countries: 'JP',
+  destinations: ['那霸', '恩納', '名護'],
+  startDate: '2026-07-26',
+  endDate: '2026-07-28',
+};
+const EMPTY = { name: '', countries: null, destinations: [], startDate: null, endDate: null };
+const BAD_SHAPES: [string, unknown][] = [
+  ['destinations 不是陣列', { ...PREVIEW, destinations: '那霸' }],
+  ['destinations 元素不是字串', { ...PREVIEW, destinations: [{ name: '那霸' }] }],
+  ['name 不是字串', { ...PREVIEW, name: 1 }],
+  ['countries 型別錯', { ...PREVIEW, countries: ['JP'] }],
+  ['日期型別錯', { ...PREVIEW, startDate: 20260726 }],
+  ['整包是 null', null],
+];
 
 describe('/s/:token', () => {
-  it('格式不合的 token 不查 DB，回原 shell（200）', async () => {
-    const db = dbReturning(null);
-    const res = await shareGet(ctx('https://x.test/s/bad', { token: 'bad' }, db));
-    expect(res.status).toBe(200);
-    expect(await res.text()).toBe(SHELL);
-    expect(db.prepare).not.toHaveBeenCalled();
+  it('成功：向 OG 分享端點取資料，注入行程名、日期範圍與目的地', async () => {
+    apiReturns(PREVIEW);
+    const res = await share();
+    expect(apiFetch.mock.calls[0]![0]).toBe(`${API}/api/og/share/${TOKEN}`);
+    expect(await res.json()).toMatchObject({
+      title: '沖繩自駕 · Tripline 行程分享',
+      'meta[property="og:title"]': '沖繩自駕 · Tripline 行程分享',
+      'meta[property="og:description"]': '2026-07-26 – 2026-07-28 · 那霸、恩納、名護',
+      'meta[property="og:url"]': `https://x.test/s/${TOKEN}`,
+    });
   });
 
-  it('格式合法但查無（或撤銷）的 token 回原 shell，不是 500', async () => {
-    const token = 'A'.repeat(32);
-    const db = dbReturning(null);
-    const res = await shareGet(ctx(`https://x.test/s/${token}`, { token }, db));
-    expect(res.status).toBe(200);
-    expect(await res.text()).toBe(SHELL);
-    expect(db.prepare).toHaveBeenCalled();
+  it('沒有目的地與日期時退回國家', async () => {
+    apiReturns({ ...EMPTY, name: '京都', countries: 'JP' });
+    expect(await (await share()).json()).toMatchObject({
+      title: '京都 · Tripline 行程分享',
+      'meta[property="og:description"]': 'JP',
+    });
   });
 
-  it('已撤銷的 share 回原 shell', async () => {
-    const token = 'B'.repeat(32);
-    const db = dbReturning({ trip_id: 't', revoked_at: '2026-01-01', expires_at: null });
-    const res = await shareGet(ctx(`https://x.test/s/${token}`, { token }, db));
-    expect(await res.text()).toBe(SHELL);
+  it('全部空值時用預設文字', async () => {
+    apiReturns(EMPTY);
+    expect(await (await share()).json()).toMatchObject({
+      title: '行程 · Tripline 行程分享',
+      'meta[property="og:description"]': '不用登入即可查看這份行程',
+    });
   });
 
-  it('DB 丟錯也 fall through 回 shell', async () => {
-    const token = 'C'.repeat(32);
-    const db = { prepare: () => { throw new Error('boom'); } };
-    const res = await shareGet(ctx(`https://x.test/s/${token}`, { token }, db));
+  it.each(BAD_SHAPES)('回應形狀錯誤（%s）退回原 shell', async (_label, body) => {
+    apiReturns(body);
+    expect(await (await share()).text()).toBe(SHELL);
+  });
+
+  it('格式不合的 token 不打 api，回原 shell', async () => {
+    const res = await shareGet(ctx('https://x.test/s/bad', { token: 'bad' }));
+    expect(await res.text()).toBe(SHELL);
+    expect(apiFetch).not.toHaveBeenCalled();
+  });
+
+  it('瀏覽器開頁（Sec-Fetch-Dest: document）不打 api', async () => {
+    apiReturns(PREVIEW);
+    const res = await share({ 'Sec-Fetch-Dest': 'document' });
+    expect(await res.text()).toBe(SHELL);
+    expect(apiFetch).not.toHaveBeenCalled();
+  });
+
+  it.each([404, 429, 500])('api 回 %i 退回原 shell（200）', async (status) => {
+    apiReturns({ error: 'X' }, status);
+    const res = await share();
     expect(res.status).toBe(200);
     expect(await res.text()).toBe(SHELL);
+    expect(apiFetch).toHaveBeenCalled();
   });
+
+  it('api 連線失敗、回非 JSON、或沒設 API_BASE_URL 都退回原 shell', async () => {
+    apiFetch.mockRejectedValue(new Error('boom'));
+    expect(await (await share()).text()).toBe(SHELL);
+    apiFetch.mockImplementation(async () => new Response('<html>', { status: 200 }));
+    expect(await (await share()).text()).toBe(SHELL);
+    apiFetch.mockClear();
+    expect(await (await share({}, { ASSETS: assets })).text()).toBe(SHELL);
+    expect(apiFetch).not.toHaveBeenCalled();
+  });
+
+  it('api 遲遲不回：逾時後退回原 shell', async () => {
+    apiFetch.mockImplementation((_url, init) => new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(init.signal!.reason));
+    }));
+    expect(await (await share()).text()).toBe(SHELL);
+  }, 4000);
 });
 
 describe('/trip/*', () => {
-  it('查無行程回 404 HTML', async () => {
-    const res = await tripGet(ctx('https://x.test/trip/nope', {}, dbReturning(null)));
-    expect(res.status).toBe(404);
-    expect(res.headers.get('Content-Type')).toContain('text/html');
+  it('成功：向 OG 行程端點取資料，注入 OG', async () => {
+    apiReturns(PREVIEW);
+    const res = await trip();
+    expect(apiFetch.mock.calls[0]![0]).toBe(`${API}/api/og/trips/okinawa`);
+    expect(await res.json()).toMatchObject({
+      title: '沖繩自駕 — Tripline',
+      'meta[property="og:description"]': 'JP 行程',
+      'meta[property="og:url"]': 'https://x.test/trip/okinawa',
+    });
   });
 
-  it('沒有 tripId 回 404 HTML（不查 DB）', async () => {
-    const db = dbReturning(null);
-    const res = await tripGet(ctx('https://x.test/trip/', {}, db));
+  it('name 空字串、countries 為 null 時用預設文字', async () => {
+    apiReturns(EMPTY);
+    expect(await (await trip()).json()).toMatchObject({
+      title: '行程 — Tripline',
+      'meta[property="og:description"]': '行程規劃',
+    });
+  });
+
+  it('瀏覽器開頁（Sec-Fetch-Dest: document）不打 api', async () => {
+    apiReturns(PREVIEW);
+    const res = await trip('okinawa', { 'Sec-Fetch-Dest': 'document' });
+    expect(await res.text()).toBe(SHELL);
+    expect(apiFetch).not.toHaveBeenCalled();
+  });
+
+  it.each([404, 500])('api 回 %i（未公開／不存在／故障）回原 shell', async (status) => {
+    apiReturns({ error: 'X' }, status);
+    const res = await trip();
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe(SHELL);
+  });
+
+  it.each(BAD_SHAPES)('回應形狀錯誤（%s）退回原 shell', async (_label, body) => {
+    apiReturns(body);
+    expect(await (await trip()).text()).toBe(SHELL);
+  });
+
+  it('api 連線失敗回原 shell', async () => {
+    apiFetch.mockRejectedValue(new Error('boom'));
+    expect(await (await trip()).text()).toBe(SHELL);
+  });
+
+  it('沒有 tripId 回 404 HTML（不打 api）', async () => {
+    const res = await tripGet(ctx('https://x.test/trip/', {}));
     expect(res.status).toBe(404);
-    expect(db.prepare).not.toHaveBeenCalled();
+    expect(apiFetch).not.toHaveBeenCalled();
   });
 });
 
-describe('_shared/share', () => {
+describe('_shared/og', () => {
   it('isValidShareToken 只收 20–64 個 URL-safe 字元', () => {
     expect(isValidShareToken('a'.repeat(19))).toBe(false);
     expect(isValidShareToken('a'.repeat(20))).toBe(true);
     expect(isValidShareToken('a'.repeat(65))).toBe(false);
     expect(isValidShareToken('a'.repeat(19) + '!')).toBe(false);
-  });
-
-  it('hashToken 是 SHA-256 hex（與 DB 內存的 token_hash 一致）', async () => {
-    expect(await hashToken('abc')).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
   });
 });

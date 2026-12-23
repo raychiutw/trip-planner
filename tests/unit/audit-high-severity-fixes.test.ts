@@ -52,10 +52,6 @@ describe('audit fix source locks — medium tier', () => {
   });
 
 
-  it('functions/trip OG title falls back title || name || 行程', () => {
-    expect(read('functions/trip/[[path]].ts')).toMatch(/trip\.title \|\| trip\.name \|\| '行程'/);
-  });
-
   it('ShareLinkModal expiry pre-fill uses local date getters (not UTC toISOString)', () => {
     const src = read('src/components/share/ShareLinkModal.tsx');
     expect(src).toMatch(/customDate: l\.expiresAt == null \? '' : \(\(\) => \{ const d = new Date\(l\.expiresAt\)/);

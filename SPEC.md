@@ -39,7 +39,6 @@
 
 ```bash
 # Development
-npm run dev:init              # 初始化本機 SQLite 含新 migrations
 npm run dev                   # vite (5173) + wrangler (8788)
 
 # Phase 1 — schema

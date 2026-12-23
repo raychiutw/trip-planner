@@ -1,4 +1,4 @@
 # 已無用途：本 repo 的 Pages Functions 只剩 functions/s、functions/trip（OG meta），
-# 只用 wrangler.toml 的 DB binding，不需要任何 secret／環境變數。
+# 只用 wrangler.toml 的 API_BASE_URL，不需要任何 secret。
 # 舊入口（Pages Functions API）與其 mock auth、Mapbox、郵件、Telegram、companion 設定已於 #1627 隨程式刪除；
 # 後端設定在 trip-planner-api repo。本機開發連新 api 見 CONTRIBUTING.md「本機開發連新 api」。

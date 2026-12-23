@@ -18,14 +18,8 @@ describe('B1 — /s/:token OG meta injection', () => {
     expect(OG).toMatch(/meta\[property="og:description"\]/);
     expect(OG).toMatch(/meta\[name="twitter:title"\]/);
   });
-  it('falls back to the plain shell on invalid/revoked/expired/error (never 404s the page)', () => {
-    expect(OG).toMatch(/resolveActiveShare/);
-    expect(OG).toMatch(/if \(!ogTitle\) return shell/);
-    expect(OG).toMatch(/catch \{[\s\S]*fall through/);
-  });
-  it('queries ONLY always-public fields (name/title/countries/dates/destinations) — no notes / owner PII', () => {
-    expect(OG).toMatch(/SELECT name, title, countries FROM trips/);
-    expect(OG).not.toMatch(/owner_user_id|email|trip_emergency|trip_reservations|trip_flights|trip_lodgings|trip_pretrip/);
+  it('OG 不取用分享資料裡的筆記區塊與擁有者名稱', () => {
+    expect(OG).not.toMatch(/sharedBy|owner_user_id|email|\.notes\b|emergencyContacts|reservations|flights|lodgings|pretrip/);
   });
   it('/s/* is in _routes.json include — else the Function never runs (CF serves static)', () => {
     const routes = JSON.parse(read('public/_routes.json')) as { include: string[] };
