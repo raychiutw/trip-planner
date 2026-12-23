@@ -58,12 +58,12 @@ describe('Google 登入已整個移除', () => {
 
 });
 
-describe('契約快照與 api 0.3.0 一致（113 路徑）', () => {
+describe('契約快照與 api 0.6.0 一致（115 路徑）', () => {
   const spec = JSON.parse(readFileSync(join(ROOT, 'contracts/openapi.json'), 'utf8')) as { paths: Record<string, unknown> };
   const paths = Object.keys(spec.paths);
 
-  it('路徑數 113', () => {
-    expect(paths).toHaveLength(113);
+  it('路徑數 115', () => {
+    expect(paths).toHaveLength(115);
   });
 
   it('不含已退場的內建 AI 路徑（trip-planner-api#128）', () => {
