@@ -63,7 +63,7 @@ describe('已刪除的舊入口腳本', () => {
   it('現行檔案（package.json、workflows、文件、腳本）不再引用', () => {
     const r = spawnSync(
       'git',
-      ['grep', '-nE', 'seed-demo-account|poi-favorites-rename-post-deploy', '--', 'package.json', '.github', 'scripts', 'CLAUDE.md', 'CONTRIBUTING.md', 'README.md'],
+      ['grep', '-nE', 'seed-demo-account|poi-favorites-rename-post-deploy', '--', 'package.json', '.github', 'scripts', 'AGENTS.md', 'CONTRIBUTING.md', 'README.md'],
       { cwd: root, encoding: 'utf-8' },
     );
     expect(r.stdout).toBe('');

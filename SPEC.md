@@ -3,7 +3,7 @@
 **Status**: ✅ SUPERSEDED — POI unification 已完成於 v2.27-v2.29 系列 migration
 **Originally targeted**: v2.2.0.0 (2026-04-23)
 **Actual landing**: v2.27.0 / v2.28.0 / v2.29.x (migrations 0057-0062, 2026-04 ~ 2026-05)
-**Current state**: see [ARCHITECTURE.md](ARCHITECTURE.md) + CLAUDE.md naming history v2.27-v2.29
+**Current state**: see [ARCHITECTURE.md](ARCHITECTURE.md)
 **Last updated**: 2026-04-23 (本檔僅保留作歷史紀錄)
 
 > **不要 follow 本檔做 implementation** — 描述的 `trip_entries.location` JSON field、

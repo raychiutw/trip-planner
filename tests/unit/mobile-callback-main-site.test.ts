@@ -113,7 +113,7 @@ describe('新 callback 路徑不與 SPA／Functions 衝突', () => {
 });
 
 // 非歷史範圍：程式、設定、範本與現行文件。CHANGELOG、docs/adr、migrations、有日期的研究／QA 文件是歷史紀錄，不掃、不改寫。
-const LIVE_SCOPE = ['src', 'functions', 'public', 'scripts', 'wrangler.toml', 'tests', 'CLAUDE.md', 'AGENTS.md', 'README.md', 'CONTRIBUTING.md', 'ARCHITECTURE.md', '.dev.vars.example', '.env.local.example', 'lighthouserc.json'];
+const LIVE_SCOPE = ['src', 'functions', 'public', 'scripts', 'wrangler.toml', 'tests', 'AGENTS.md', 'README.md', 'CONTRIBUTING.md', 'ARCHITECTURE.md', '.dev.vars.example', '.env.local.example', 'lighthouserc.json'];
 const SELF = 'tests/unit/mobile-callback-main-site.test.ts';
 // git grep 沒命中會以 1 結束，視為空結果；其他錯誤照拋。
 const grepFiles = (pattern: string, scope: string[]) => {
@@ -133,6 +133,6 @@ describe('grep 守門：舊入口與舊 mobile-callback 主機不得出現（#16
     expect(grepFiles('trip-planner-dby\\.pages\\.dev/api', LIVE_SCOPE.filter((p) => p !== 'tests'))).toEqual([]);
   });
   it('已隨舊入口刪除的 mock auth／middleware 說明不得留在現行文件與範本', () => {
-    expect(grepFiles('DEV_MOCK_EMAIL|ALLOW_DEV_MOCK|_middleware\\.ts|functions/api', ['CLAUDE.md', 'AGENTS.md', 'README.md', 'CONTRIBUTING.md', '.dev.vars.example', '.env.local.example', 'wrangler.toml'])).toEqual([]);
+    expect(grepFiles('DEV_MOCK_EMAIL|ALLOW_DEV_MOCK|_middleware\\.ts|functions/api', ['AGENTS.md', 'README.md', 'CONTRIBUTING.md', '.dev.vars.example', '.env.local.example', 'wrangler.toml'])).toEqual([]);
   });
 });

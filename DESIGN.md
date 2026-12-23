@@ -855,7 +855,7 @@ Mockup sign-off：`docs/design-sessions/2026-05-30-share-page.html`（Variant B�
 
 ## Desktop CRUD Interaction (macOS HIG)
 
-> **本段是唯一規範（SoT），不是現況描述。** 一次性現況盤點已由 PR #1184 完成並發布；那類快照會隨實作過時，所以不保留為第二份規範。**待對齊項不代表規範可以打折**：讀到「code 這樣寫」時請以本段為準（`CLAUDE.md`：code 不符 SoT ＝ bug）。
+> **本段是唯一規範（SoT），不是現況描述。** 一次性現況盤點已由 PR #1184 完成並發布；那類快照會隨實作過時，所以不保留為第二份規範。**待對齊項不代表規範可以打折**：讀到「code 這樣寫」時請以本段為準（code 不符 SoT ＝ bug）。
 >
 > 規範來源：Apple macOS HIG（owner 2026-07-25 要求把已研究的 iOS CRUD 互動整理成 macOS 對應版）。Owner 後續決策由 PR #1188 收斂；可測行為由現行程式與測試守住。
 >

@@ -8,8 +8,7 @@
 | 架構（tech stack、topology、資料模型、auth、部署） | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | 上手 / 跑起來 / 跑測試 / commit 規則 | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | 設計系統（V2 Terracotta、tokens、版型） | [DESIGN.md](DESIGN.md) |
-| 開發工作流與發布規則 | [AGENTS.md](AGENTS.md) |
-| 專案事實、命名歷史與環境變數 | [CLAUDE.md](CLAUDE.md) |
+| 開發工作流與版號規則 | [AGENTS.md](AGENTS.md) |
 | 待辦 / 已完成項目 | [TODOS.md](TODOS.md) |
 | 進行中需求與規格 | [GitHub Issues](https://github.com/raychiutw/trip-planner/issues) |
 | 版本紀錄 | [CHANGELOG.md](CHANGELOG.md) |

@@ -5,17 +5,15 @@ import { describe, expect, it } from 'vitest';
 
 const RETIRED = /\/tp-(check|claude-design|code-verify|create|edit|patch|quality-rules|rebuild|search-strategies|shared|ux-verify)\b/;
 // 不含 .claude/memory-sync/：那些檔案由 `npm run memory:export` 從本機 memory 產生，會被舊內容蓋回，守門沒有意義。
-const DOCS = ['CLAUDE.md', 'AGENTS.md', 'GEMINI.md'];
+const DOCS = ['AGENTS.md', 'GEMINI.md'];
 
 describe('活文件不引用已刪 tp skill', () => {
   it.each(DOCS)('%s', (f) => {
     const text = readFileSync(resolve(__dirname, '../..', f), 'utf8');
     expect(text.split('\n').filter((l) => RETIRED.test(l))).toEqual([]);
   });
-  it('CLAUDE.md／AGENTS.md 不再說有 tp-* data skills', () => {
-    for (const f of ['CLAUDE.md', 'AGENTS.md']) {
-      expect(readFileSync(resolve(__dirname, '../..', f), 'utf8')).not.toMatch(/`tp-\*`\s*(data )?skills/);
-    }
+  it('AGENTS.md 不再說有 tp-* data skills', () => {
+    expect(readFileSync(resolve(__dirname, '../../AGENTS.md'), 'utf8')).not.toMatch(/`tp-\*`\s*(data )?skills/);
   });
 
   it('tests/skill-triggers 不再留任何 tp-* 觸發率 fixture（對應 skill 都已退場）', () => {
