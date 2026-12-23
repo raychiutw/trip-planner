@@ -183,7 +183,8 @@ hard cutover、**沒有 alias**。grep 不到舊名是正常的，對照這張�
 
 | 別用 | 改用 | 何時退場 |
 |---|---|---|
-| `trip_pois` | `trip_entry_pois` + `trip_days.hotel_poi_id` + `poi_relations` | v2.29.0 |
+| `trip_pois` | `trip_entry_pois` + `poi_relations` | v2.29.0 |
+| `trip_days.hotel_poi_id`／「每日住宿」 | 飯店是一般停留點（`trip_entries`） | v2.66.0 |
 | `saved_pois` | `poi_favorites`（route `/favorites`、API `/api/poi-favorites`） | v2.22.0 |
 | `trip_ideas` | 併入 `poi_favorites`（升為跨行程願望清單） | v2.21.0 |
 | `trip_entries.title` | entry 顯示名稱 = 正選 POI 的 `name` | v2.55.22 |
