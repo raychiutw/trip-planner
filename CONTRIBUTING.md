@@ -23,10 +23,7 @@ git clone https://github.com/raychiutw/trip-planner.git
 cd trip-planner
 npm install
 
-# 2. 建本機 D1（會從 production dump 還原一份 SQLite 到本機）
-npm run dev:init
-
-# 3. 啟動 dev server（vite 5173 + wrangler pages dev 8788）
+# 2. 啟動 dev server（vite 5173 + wrangler pages dev 8788）
 npm run dev
 ```
 
@@ -34,7 +31,7 @@ npm run dev
 
 ### `.dev.vars`
 
-不需要。舊入口（Pages Functions API）與 mock auth 已隨 #1627 刪除；`functions/s`、`functions/trip` 只讀 `wrangler.toml` 的 `DB` binding。API 的本機設定在 trip-planner-api repo。
+不需要。舊入口（Pages Functions API）與 mock auth 已隨 #1627 刪除，Pages 專案也沒有 D1 binding（本機不需要建資料庫）；`functions/s`、`functions/trip` 只用 `API_BASE_URL` 向 api 的公開端點取 OG 資料，沒設（本機預設）就回預設 OG。API 的本機設定在 trip-planner-api repo。
 
 ### 本機開發連新 api（CORS）
 
@@ -171,7 +168,7 @@ functions/s、functions/trip  Pages Functions（僅 OG meta，TS）
 migrations/               D1 schema（0001 ~ 00NN，idempotent）
 css/tokens.css            唯一 CSS 檔（Tailwind 4 @theme）
 tests/                    unit / e2e
-scripts/                  init-local-db, dump-d1, daily-check, poi-enrich-batch ...
+scripts/                  建置與部署用腳本
 ```
 
 ## 常見任務速查
@@ -179,7 +176,6 @@ scripts/                  init-local-db, dump-d1, daily-check, poi-enrich-batch 
 | 任務 | 指令 |
 |------|------|
 | 啟動本機開發 | `npm run dev` |
-| 重建本機 D1 | `npm run dev:reset`（會清空再重建）|
 | 型別檢查 | `npm run typecheck` |
 | 跑所有測試 | `npm run test:all` |
 | 看某個 hook 有什麼測試 | `ls tests/unit/ \| grep -i <hook-name>` |
@@ -191,7 +187,7 @@ scripts/                  init-local-db, dump-d1, daily-check, poi-enrich-batch 
 1. **本機 API 錯誤** — API 在 trip-planner-api repo，先確認 `VITE_API_BASE_URL` 指向的 api 可用，見上方「本機開發連新 api」。
 2. **測試 flaky** — 跑 `npm test -- --run <file>` 單檔重跑；仍 flaky 的話回報 issue，不要 retry 掩蓋問題。
 3. **CF Pages build 失敗** — 多半是 `vite build` 出錯或 migration 沒 idempotent。看 GitHub Actions log。
-4. **Playwright 找不到 element** — 本機 POI 資料可能缺失。v2.29.0 後 POI 走 `pois` master + `trip_entry_pois` junction (trip_pois 已 DROP)。用 production URL 跑 e2e，或重建本機 D1。
+4. **Playwright 找不到 element** — 本機 POI 資料可能缺失。v2.29.0 後 POI 走 `pois` master + `trip_entry_pois` junction (trip_pois 已 DROP)。用 production URL 跑 e2e。
 
 ## 其他文件
 

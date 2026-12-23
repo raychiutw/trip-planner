@@ -57,4 +57,15 @@ describe('舊入口已刪除（#1627）', () => {
   it('web 不再有套用 D1 migration 的 deploy workflow', () => {
     expect(existsSync(join(root, '.github/workflows/deploy.yml'))).toBe(false);
   });
+
+  it('Pages 專案沒有 D1 綁定；OG 用的 API_BASE_URL 與各環境網頁連的 api 一致', () => {
+    const toml = read('wrangler.toml');
+    expect(toml).not.toMatch(/d1_databases|database_id/);
+    for (const [section, envFile] of [['env.production.vars', '.env.production'], ['env.preview.vars', '.env.staging']] as const) {
+      const body = toml.split(`[${section}]`)[1]?.split(/^\[/m)[0] ?? '';
+      const api = /^VITE_API_BASE_URL=(\S+)$/m.exec(read(envFile))?.[1];
+      expect(api).toBeTruthy();
+      expect(body).toContain(`API_BASE_URL = "${api}"`);
+    }
+  });
 });

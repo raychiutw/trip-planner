@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed
+- **連結預覽改由 API 提供（#1627）**：分享頁與行程頁的預覽資料改向 API 的公開端點取得，網頁專案不再直接連資料庫。未公開行程的 `/trip/` 連結只顯示通用預覽。
+
 ## [2.66.1] - 2026-12-23
 
 ### Fixed

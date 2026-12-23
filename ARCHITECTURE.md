@@ -56,10 +56,9 @@ Tripline 的系統組成、資料流、信任邊界與部署拓撲。想改東�
 │  │ index.html + JS/CSS   │      │ /s/*、/trip/* OG meta（無 /api）│ │
 │  └──────────────────────┘      └─────────────┬────────────────┘ │
 └────────────────────────────────────────────────┼─────────────────┘
-                                                 ▼
+                                                 ▼ 公開端點（匿名）
                                   ┌──────────────────────────────┐
-                                  │ D1 (trip-planner-db)         │
-                                  │ SQLite on the edge           │
+                                  │ trip-planner-api（另一個 repo）│
                                   └──────────────────────────────┘
 ```
 
@@ -130,14 +129,14 @@ src/
 
 API 在 [trip-planner-api](https://github.com/raychiutw/trip-planner-api)，本 repo 沒有後端程式碼。web 只打新 api（`.env.production` 的 `VITE_API_BASE_URL`）。
 
-本 repo 的 Pages Functions 只剩兩支，都不是 API，只查 D1（`wrangler.toml` 的 `DB` binding）注入 OG meta：
+本 repo 的 Pages Functions 只剩兩支，都不是 API，只向 api 的公開端點（`GET /api/share/:token`、`GET /api/trips/:id`，網址是 `wrangler.toml` 的 `API_BASE_URL`）取資料注入 OG meta；Pages 專案沒有 D1 binding：
 
 | 路徑 | 用途 |
 |------|------|
-| `functions/s/[token].ts` | `/s/:token` 分享頁；token 無效／撤銷／過期或任何錯誤都回原 SPA shell，不得 500 |
-| `functions/trip/[[path]].ts` | `/trip/:id` 行程連結預覽；查無行程回 404 HTML |
+| `functions/s/[token].ts` | `/s/:token` 分享頁；token 無效／撤銷／過期、api 失敗或逾時都回原 SPA shell，不得 500；瀏覽器開頁不打 api（避免重複計算瀏覽次數）|
+| `functions/trip/[[path]].ts` | `/trip/:id` 行程連結預覽（僅已公開行程）；查無行程回 404 HTML，未公開、api 失敗或逾時回原 SPA shell |
 
-兩者共用的最小部分（`Env`、`resolveActiveShare`）在 `functions/_shared/share.ts`。`public/_routes.json` 只讓 `/trip/*`、`/s/*` 進 Functions，其餘全由 CDN 直接回靜態資產。行為由 `tests/unit/og-pages-functions.test.ts` 與 `tests/unit/old-entry-removed.test.ts` 鎖住。
+兩者共用的最小部分（`Env`、`fetchPublic`、`isValidShareToken`）在 `functions/_shared/og.ts`。`public/_routes.json` 只讓 `/trip/*`、`/s/*` 進 Functions，其餘全由 CDN 直接回靜態資產。行為由 `tests/unit/og-pages-functions.test.ts` 與 `tests/unit/old-entry-removed.test.ts` 鎖住。
 
 ---
 
@@ -256,11 +255,11 @@ web 的 CI 不再套用 D1 migration（`deploy.yml` 已於 #1627 刪除）；sch
 
 ### 環境
 
-| 環境 | URL | DB binding |
+| 環境 | URL | 連的 api（`API_BASE_URL`／`VITE_API_BASE_URL`）|
 |------|-----|-----------|
-| Production | https://trip-planner-dby.pages.dev | `trip-planner-db` |
-| Staging (preview branches) | `<branch>.trip-planner-dby.pages.dev` | `trip-planner-db-staging` |
-| Local | http://localhost:5173 (vite) + http://localhost:8788 (wrangler) | 本機 SQLite |
+| Production | https://trip-planner-dby.pages.dev | `trip-planner-api-production`（D1 `trip-planner-db`）|
+| Staging (preview branches) | `<branch>.trip-planner-dby.pages.dev` | `trip-planner-api`（D1 `trip-planner-db-staging`）|
+| Local | http://localhost:5173 (vite) + http://localhost:8788 (wrangler) | 見 CONTRIBUTING.md |
 
 ---
 

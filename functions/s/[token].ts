@@ -1,45 +1,42 @@
 /**
  * Pages Function: /s/:token — 公開分享頁的動態 OG meta 注入（v2.42.0 B1）。
  *
- * 鏡射 functions/trip/[[path]].ts：取 SPA index.html，用 HTMLRewriter 把該分享連結的
- * 行程名 / 日期 / 目的地注入 og/twitter meta，讓貼到 LINE/Messenger/Slack 時有像樣的
- * 連結預覽（crawler 不跑 JS，純靠 server 注入的 <head> meta）。瀏覽器照常載入 SPA →
- * TripSharePage。
+ * 取 SPA index.html，用 HTMLRewriter 把該分享連結的行程名 / 日期 / 目的地注入 og/twitter meta，
+ * 讓貼到 LINE/Messenger/Slack 時有像樣的連結預覽（crawler 不跑 JS，純靠 server 注入的
+ * <head> meta）。瀏覽器照常載入 SPA → TripSharePage。
  *
- * 安全：只查「永遠公開」的行程名/日期/目的地（不碰 owner PII、不碰筆記區塊）。token
- * 無效/已關閉/已過期 → 直接回原始 shell（通用 OG），由 React 顯示「連結已失效」；任何
- * 錯誤都 fall through 回 shell，絕不讓 /s/:token 整頁壞掉。
+ * 資料來自 api 的公開端點 GET /api/share/:token。該端點每打一次就算一次瀏覽、且有限流，所以
+ * 瀏覽器開頁（Sec-Fetch-Dest: document）不打：SPA 自己會打同一支端點，也會自己改 document.title。
+ *
+ * 安全：只取行程名/日期/目的地。token 無效/已關閉/已過期、api 失敗或逾時 → 直接回原始 shell
+ * （通用 OG），由 React 顯示對應狀態；絕不讓 /s/:token 整頁壞掉。
  */
-import { resolveActiveShare, type Env } from '../_shared/share';
+import { fetchPublic, isValidShareToken, type Env } from '../_shared/og';
+
+/** GET /api/share/:token 回應裡 OG 用得到的欄位。 */
+interface SharePayload {
+  meta: { name: string | null; title: string | null; countries: string | null; destinations: { name: string }[] };
+  days: { date: string | null }[];
+}
 
 export const onRequestGet: PagesFunction<Env> = async (context) => {
   const { token } = context.params as { token: string };
   const shell = await context.env.ASSETS.fetch(new Request('https://placeholder/index.html'));
 
-  let ogTitle = '';
-  let ogDesc = '';
-  try {
-    const share = await resolveActiveShare(context.env.DB, token);
-    if (share) {
-      const db = context.env.DB;
-      const [trip, dests, dates] = await Promise.all([
-        db.prepare('SELECT name, title, countries FROM trips WHERE id = ?').bind(share.trip_id).first<{ name: string | null; title: string | null; countries: string | null }>(),
-        db.prepare('SELECT name FROM trip_destinations WHERE trip_id = ? ORDER BY dest_order ASC LIMIT 3').bind(share.trip_id).all<{ name: string }>(),
-        db.prepare("SELECT MIN(date) AS s, MAX(date) AS e FROM trip_days WHERE trip_id = ? AND date IS NOT NULL AND date != ''").bind(share.trip_id).first<{ s: string | null; e: string | null }>(),
-      ]);
-      if (trip) {
-        const name = (trip.title || trip.name || '行程').trim();
-        const destStr = (dests.results ?? []).map((d) => d.name).filter(Boolean).join('、') || (trip.countries ?? '');
-        const dateStr = dates?.s ? (dates.s === dates.e ? dates.s : `${dates.s} – ${dates.e}`) : '';
-        ogTitle = `${name} · Tripline 行程分享`;
-        ogDesc = [dateStr, destStr].filter(Boolean).join(' · ') || '不用登入即可查看這份行程';
-      }
-    }
-  } catch {
-    // fall through — serve the plain shell so /s/:token never breaks
-  }
+  if (context.request.headers.get('Sec-Fetch-Dest') === 'document' || !isValidShareToken(token)) return shell;
 
-  if (!ogTitle) return shell; // invalid / revoked / expired / error → default OG
+  const data = (await fetchPublic<SharePayload>(context.env, `/api/share/${token}`))?.data;
+  if (!data?.meta) return shell;
+
+  const { meta, days } = data;
+  const name = (meta.title || meta.name || '行程').trim();
+  const destStr = (meta.destinations ?? []).slice(0, 3).map((d) => d.name).filter(Boolean).join('、') || (meta.countries ?? '');
+  const dates = (days ?? []).map((d) => d.date).filter((d): d is string => !!d).sort();
+  const first = dates[0];
+  const last = dates[dates.length - 1];
+  const dateStr = first ? (first === last ? first : `${first} – ${last}`) : '';
+  const ogTitle = `${name} · Tripline 行程分享`;
+  const ogDesc = [dateStr, destStr].filter(Boolean).join(' · ') || '不用登入即可查看這份行程';
 
   const url = new URL(context.request.url);
   const shareUrl = `${url.origin}/s/${token}`;

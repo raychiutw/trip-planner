@@ -1,16 +1,16 @@
 /**
  * Pages Function: /trip/* — 動態 meta 注入
  *
- * 從 URL 路徑取得 tripId，查 D1 取得行程 meta，
+ * 從 URL 路徑取得 tripId，向 api 的公開端點 GET /api/trips/:id（匿名）取得行程 meta，
  * 用 HTMLRewriter 注入 og meta，回傳修改後的 index.html。
+ * 匿名只讀得到已公開的行程：未公開（403）、api 失敗或逾時一律回原 shell，只有查無行程回 404。
  */
 
-import type { Env } from '../_shared/share';
+import { fetchPublic, type Env } from '../_shared/og';
 
 interface TripMeta {
-  id: string;
-  name: string;
-  title: string;
+  name: string | null;
+  title: string | null;
   countries: string | null;
 }
 
@@ -33,17 +33,20 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     });
   }
 
-  const trip = await context.env.DB
-    .prepare('SELECT id, name, title, countries FROM trips WHERE id = ?')
-    .bind(tripId)
-    .first<TripMeta>();
+  const result = await fetchPublic<TripMeta>(context.env, `/api/trips/${tripId}`);
 
-  if (!trip) {
+  if (result?.status === 404) {
     return new Response(NOT_FOUND_HTML, {
       status: 404,
       headers: { 'Content-Type': 'text/html; charset=UTF-8' },
     });
   }
+
+  const assetResponse = await context.env.ASSETS.fetch(
+    new Request('https://placeholder/index.html'),
+  );
+  const trip = result?.data;
+  if (!trip) return assetResponse;
 
   // title || name fallback (destination-named trips have title='' and rely on name) — mirrors /s/[token].ts
   const displayName = (trip.title || trip.name || '行程').trim();
@@ -55,10 +58,6 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       el.setAttribute('content', content);
     },
   });
-
-  const assetResponse = await context.env.ASSETS.fetch(
-    new Request('https://placeholder/index.html'),
-  );
 
   return new HTMLRewriter()
     .on('title', {

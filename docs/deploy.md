@@ -9,7 +9,7 @@
 | workflow | `deploy-staging.yml` | `deploy-production.yml` |
 | 觸發 | push master（`paths-ignore`：`**/*.md`、`docs/**`）；沒有手動入口，同 commit 重新部署用 Re-run | 只有 `workflow_dispatch`，限 master（非 master 觸發時第一個 job 明確失敗） |
 | build | `npm run build:staging`（Vite mode `staging`，連 stage api） | `npm run build` |
-| 部署 | `wrangler pages deploy --branch=staging`（別名 `https://staging.trip-planner-dby.pages.dev`，Pages preview、staging D1） | `--branch=master`（production） |
+| 部署 | `wrangler pages deploy --branch=staging`（別名 `https://staging.trip-planner-dby.pages.dev`，Pages preview） | `--branch=master`（production） |
 | 版本號 | `scripts/beta-version.sh`：max(最近正式 tag 的 x.y.(z+N), package.json)，以 `VITE_APP_VERSION` 注入 | `package.json` 版本 |
 | Release | 不建 | 建 `v<版本>`，說明取自 `CHANGELOG.md` |
 

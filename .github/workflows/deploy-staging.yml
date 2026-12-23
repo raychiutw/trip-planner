@@ -1,7 +1,7 @@
 name: Deploy Stage（Pages preview 別名 staging）
 
 # 合併進 master 就自動部署 stage 網頁(#1825;照 purrdr.ios 的 testflight-beta.yml,ADR-0026):
-#   - Pages 的 preview 環境、固定別名 staging(https://staging.<專案>.pages.dev),連 stage api 與 staging D1。
+#   - Pages 的 preview 環境、固定別名 staging(https://staging.<專案>.pages.dev),連 stage api。
 #   - 不建 GitHub Release、不碰 production。正式上線只走手動的 deploy-production.yml。
 #   - 沒有手動觸發入口(同一個 commit 要重新部署就 Re-run);只改文件(**/*.md、docs/**)的合併不部署。
 #   - 不等 CI(CI 約 45 分鐘,stage 就是要快);該 commit 的 CI 狀態寫在 job 摘要。
