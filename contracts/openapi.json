@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Tripline API",
-    "version": "0.4.0"
+    "version": "0.6.0"
   },
   "components": {
     "securitySchemes": {
@@ -4833,6 +4833,41 @@
           "displayName",
           "avatarUrl",
           "createdAt"
+        ]
+      },
+      "Og_Preview": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "行程顯示名稱（title，沒有時用 name）"
+          },
+          "countries": {
+            "type": "string",
+            "nullable": true
+          },
+          "destinations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 3
+          },
+          "startDate": {
+            "type": "string",
+            "nullable": true
+          },
+          "endDate": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "countries",
+          "destinations",
+          "startDate",
+          "endDate"
         ]
       },
       "Pois_AutocompleteResponse": {
@@ -16420,6 +16455,80 @@
           },
           "401": {
             "description": "沒有有效 bearer、service token 沒有使用者身份，或使用者已不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/og/share/{token}": {
+      "get": {
+        "summary": "分享連結的 OG 預覽",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "token",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "連結預覽欄位；不計瀏覽次數、不限流，可快取 300 秒",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Og_Preview"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "DATA_NOT_FOUND：token 不存在／已撤銷／已過期（回應一致）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/og/trips/{id}": {
+      "get": {
+        "summary": "公開行程的 OG 預覽",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "連結預覽欄位；不計瀏覽次數、不限流，可快取 300 秒",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Og_Preview"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "DATA_NOT_FOUND：行程不存在或未公開（回應一致）",
             "content": {
               "application/json": {
                 "schema": {
