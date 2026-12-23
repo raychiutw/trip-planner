@@ -318,6 +318,7 @@ API 的整合測試（miniflare + 真 D1）隨舊入口刪除，現在在 trip-p
 | [0018](docs/adr/0018-drop-ai-request-residue-mail-via-apps-script.md) | 清掉 AI 聊天殘留（DROP `trip_requests`）、tp skill 只留每日健檢、寄信改由 api 直接呼叫 Apps Script，agent 不再接受外部連線 |
 | [0019](docs/adr/0019-root-tab-toolbar-group-no-large-title.md) | 主分頁右上按鈕統一成一顆玻璃膠囊、手機不顯示大標題、行程下拉置頂 |
 | [0020](docs/adr/0020-mobile-map-under-chrome.md) | 手機地圖鋪到標題列與景點卡後方，卡片抬高露出 Google 標示 |
+| [0021](docs/adr/0021-form-chrome-follows-apple-built-in-apps.md) | 表單標題列、搜尋與選單對齊 Apple 內建 App |
 
 新決策**新增 ADR**，不要改回寫在這裡；被推翻的舊決策標 superseded、不要刪。
 
