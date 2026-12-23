@@ -45,7 +45,9 @@ describe('sw-precache-guard', () => {
 describe('lazyWithRetry 重新載入次數', () => {
   const reload = vi.fn();
   beforeEach(() => {
-    vi.resetModules(); vi.useFakeTimers(); reload.mockReset(); sessionStorage.clear();
+    vi.resetModules(); vi.useFakeTimers(); reload.mockReset();
+    const store = new Map<string, string>();
+    vi.stubGlobal('sessionStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) });
     vi.stubGlobal('window', { location: { reload } });
   });
   afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
