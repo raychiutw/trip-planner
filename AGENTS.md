@@ -67,9 +67,25 @@ Matt Pocock skills do not cover the task or the user explicitly requests it.
   chain above, this `AGENTS.md` workflow controls.
 - **Mockup-first hard gate**：所有 new page / new component（≥1 layout 變化）→ `/prototype` 的 UI branch 產生可比較 prototype → user sign-off → 才寫 React。Bug fix / token drift / 純 prop tweak / 內部 refactor (無 UX 變化) 例外。
 - Feature branch + GitHub PR. Never push master directly.
-- 版號規則與發版要改的檔案：`docs/versioning.md`。
 - Agent tool only for worktree isolation.
 - Browser verification: use the repo Playwright e2e; never `mcp__claude-in-chrome__*`.
+
+## 版號規則
+
+格式是 `主版.次版.修訂`（`x.y.z`）。Tripline 四個 repo（Web、API、App、Agent）各自獨立編號，不必相同。
+
+| 遞增 | 什麼時候 |
+|---|---|
+| 主版 `x` | 舊版不能再用，或產品大改版。由擁有者決定 |
+| 次版 `y` | 新功能，或使用者明顯感覺得到的改變；修訂歸零 |
+| 修訂 `z` | 修正問題、小幅調整 |
+
+- 一版有多項改動時，取最高的一級。
+- 版號只增不減，發過的不重用。
+- 只改文件或 CI、使用者不受影響時，不遞增版號。
+- 功能 PR 不改版號；發版 PR 集中改版號與 CHANGELOG。只有一個 PR 的版本可以直接在那個 PR 改。
+- `CHANGELOG.md` 寫使用者看得懂的變更並附票號。
+- 發版要改的檔案與流程：`docs/versioning.md`。改規則時兩邊一起改。
 
 ## Naming history
 

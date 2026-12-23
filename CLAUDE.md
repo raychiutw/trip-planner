@@ -46,6 +46,7 @@ On-ramps（匯入主線）：
 - **Code change → 走 matt 主線**（`/implement`，或先 `/grill-with-docs` 磨清楚）。`/tp-team` 不再支援，請勿呼叫。行程資料由擁有者的 Bot 透過公開 MCP 處理（ADR-0018），不走 code pipeline。
 - Feature branch + PR via `/pr`. Never push master directly.
 - 本機 agent（api-server、排程、每日健檢 `/tp-daily-check`、`scripts/`）在 `trip-planner-agent` repo，本 repo 不再有；tp skill 只留 `tp-daily-check`（ADR-0018）。
+- 版號規則見 `AGENTS.md`「版號規則」，發版要改的檔案見 `docs/versioning.md`。
 - Agent tool only for worktree isolation（Workflow tool 內部的 `agent()` 不受此限）。
 - 瀏覽器驗證：用 Playwright（repo 既有 e2e），不用 `mcp__claude-in-chrome__*`。
 - **Mockup-first hard gate**：所有 new page / new component（≥1 layout 變化）→ `/prototype` 的 UI branch 產生可比較 prototype → user sign-off → 才寫 React。Bug fix / token drift / 純 prop tweak / 內部 refactor（無 UX 變化）例外。
