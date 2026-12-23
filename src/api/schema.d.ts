@@ -35,7 +35,7 @@ export interface paths {
                                 /** @enum {string} */
                                 d1: "ok" | "fail";
                                 /** @enum {string} */
-                                googleMapsKey: "ok" | "missing";
+                                googleMapsKey: "ok" | "missing" | "rejected";
                                 /** @enum {string} */
                                 oauthSigningKey: "ok" | "missing" | "invalid";
                             };
@@ -59,7 +59,7 @@ export interface paths {
                                 /** @enum {string} */
                                 d1: "ok" | "fail";
                                 /** @enum {string} */
-                                googleMapsKey: "ok" | "missing";
+                                googleMapsKey: "ok" | "missing" | "rejected";
                                 /** @enum {string} */
                                 oauthSigningKey: "ok" | "missing" | "invalid";
                             };
@@ -6963,6 +6963,100 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/og/share/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 分享連結的 OG 預覽 */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    token: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 連結預覽欄位；不計瀏覽次數、不限流，可快取 300 秒 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Og_Preview"];
+                    };
+                };
+                /** @description DATA_NOT_FOUND：token 不存在／已撤銷／已過期（回應一致） */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/og/trips/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 公開行程的 OG 預覽 */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 連結預覽欄位；不計瀏覽次數、不限流，可快取 300 秒 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Og_Preview"];
+                    };
+                };
+                /** @description DATA_NOT_FOUND：行程不存在或未公開（回應一致） */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/places/autocomplete": {
         parameters: {
             query?: never;
@@ -11939,6 +12033,14 @@ export interface components {
             displayName: string | null;
             avatarUrl: string | null;
             createdAt: string;
+        };
+        Og_Preview: {
+            /** @description 行程顯示名稱（title，沒有時用 name） */
+            name: string;
+            countries: string | null;
+            destinations: string[];
+            startDate: string | null;
+            endDate: string | null;
         };
         Pois_AutocompleteResponse: {
             predictions: {
