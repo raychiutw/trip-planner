@@ -6,7 +6,7 @@
  * - trips.ts      → GET /api/trips       → array of trip rows
  * - trips/[id].ts → GET /api/trips/:id   → single trip row (footer parsed to object)
  * - days.ts       → GET /api/trips/:id/days → array of { id, dayNum, date, dayOfWeek, label }
- * - days/[num].ts → GET /api/trips/:id/days/:num → full day with hotel, timeline, stopPois, shopping
+ * - days/[num].ts → GET /api/trips/:id/days/:num → full day with timeline, stopPois, shopping
  * - docs/[type].ts → GET /api/trips/:id/docs/:type → { docType, content (JSON string), updatedAt }
  */
 
@@ -147,32 +147,6 @@ const MOCK_DAY1_OKINAWA = {
   date: '2026-07-01',
   dayOfWeek: '三',
   label: '那霸市區',
-  hotel: {
-    id: 1,
-    dayId: 1,
-    name: 'Hilton 沖繩那霸首里城',
-    checkout: '11:00',
-    address: '沖繩縣那霸市首里山川町 1-132-1',
-    maps: 'Hilton 沖繩那霸首里城',
-    description: '禁菸雙人房, 含早餐, 免費 Wi-Fi',
-    note: null,
-    breakfast: '{"included":true,"note":"7:00-9:30 一樓餐廳"}',
-    parking: '{"price":"1000 日圓/晚","maps":"Hilton 那霸停車場","note":"先到先停"}',
-    shopping: [
-      {
-        id: 1,
-        parentType: 'hotel',
-        parentId: 1,
-        name: '那霸國際通購物',
-        category: '購物',
-        maps: '國際通商店街',
-        googleRating: 4.2,
-        hours: '10:00-22:00',
-        mustBuy: '紅芋塔, 金楚糕, 黑糖',
-        note: '附近步行 10 分鐘',
-      },
-    ],
-  },
   timeline: [
     {
       id: 101,
@@ -382,19 +356,6 @@ function buildMinimalDay(dayNum, date, dayOfWeek, label) {
     date: date,
     dayOfWeek: dayOfWeek,
     label: label,
-    hotel: {
-      id: dayNum * 10,
-      dayId: dayNum,
-      name: 'Day ' + dayNum + ' Hotel',
-      checkout: '11:00',
-      address: '沖繩',
-      maps: null,
-      description: null,
-      note: null,
-      breakfast: '{"included":true}',
-      parking: null,
-      shopping: [],
-    },
     timeline: [
       {
         id: dayNum * 100 + 1,
@@ -449,19 +410,6 @@ const MOCK_DAY1_BUSAN = {
   date: '2026-08-10',
   dayOfWeek: '一',
   label: '海雲臺',
-  hotel: {
-    id: 50,
-    dayId: 1,
-    name: 'Park Hyatt Busan',
-    checkout: '12:00',
-    address: '釜山廣域市海雲臺區',
-    maps: 'Park Hyatt Busan',
-    description: '海景雙人房',
-    note: null,
-    breakfast: '{"included":true,"note":"自助餐 6:30-10:00"}',
-    parking: null,
-    shopping: [],
-  },
   timeline: [
     {
       id: 501,

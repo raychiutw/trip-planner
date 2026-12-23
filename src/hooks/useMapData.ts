@@ -1,12 +1,12 @@
 /**
  * useMapData — 從 Day 資料提取地圖需要的資訊
  *
- * 過濾有效 lat/lng 的 entries 與 hotel，回傳 MapPin 陣列。
+ * 過濾有效 lat/lng 的 entries，回傳 MapPin 陣列。
  * 純計算，無副作用，依賴 Day 物件。
  */
 
 import { useMemo } from 'react';
-import type { Day, Entry, Hotel } from '../types/trip';
+import type { Day, Entry } from '../types/trip';
 import { getStopDisplayTitle } from '../lib/stopDisplay';
 
 /* ===== Types =====
@@ -52,32 +52,6 @@ export function extractPinsFromDay(day: Day): { pins: MapPin[]; missingCount: nu
   const pins: MapPin[] = [];
   let missingCount = 0;
   let entryIndex = 0;
-
-  /* --- 取 location 座標（hotel.location 仍走 JSON 結構；entry 走 poi JOIN）--- */
-  const resolveLocation = (loc: unknown): { lat: number; lng: number } | null => {
-    if (!loc) return null;
-    let parsed = loc;
-    if (typeof loc === 'string') {
-      try { parsed = JSON.parse(loc); } catch { return null; }
-    }
-    const target = Array.isArray(parsed) ? parsed[0] : parsed;
-    return isValidCoords(target as { lat?: unknown; lng?: unknown }) ? (target as { lat: number; lng: number }) : null;
-  };
-
-  /* --- Hotel pin（顯示在最前，index=0）--- */
-  const hotel: Hotel | null = day.hotel;
-  const hotelCoords = hotel ? resolveLocation(hotel.location) : null;
-  if (hotel && hotelCoords) {
-    pins.push({
-      id: hotel.id,
-      type: 'hotel',
-      index: 0,
-      title: hotel.name,
-      lat: hotelCoords.lat,
-      lng: hotelCoords.lng,
-      sortOrder: -1,
-    });
-  }
 
   /* --- Entry pins --- */
   const timeline: Entry[] = day.timeline ?? [];

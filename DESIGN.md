@@ -318,19 +318,15 @@ POI 類型 → tone，由 `deriveTypeMeta` 決定，驅動卡片同色系淡底 
 
 **地圖 chrome 子例外（2026-07-24 收斂）：** 地圖相關頁面（`MapPage`、`TripMapRail`、`OceanMap`）的 **entry card**（bottom POI 卡的 num / eyebrow）可套 `dayColor(N)` 與 polyline 同色呼應。**Day 指示 tab（MapDayTab / day strip）不再套 dayColor** —— 統一柔褐（idle muted、active accent-bg 底 + selected-fg），地圖與 Trip 明細頁一致（owner「地圖模式 day tab 回到統一色系」）。其他 chrome（返回鈕、主導航、title、overflow menu）一律柔褐。
 
-### 地圖 Polyline 規格（含飯店）
-
-**hotel 是當日 polyline 的起點，必須入線。** 飯店在 timeline 中是出發地（早上從這裡走到第一個 entry）。視覺上飯店圖標若不連上第一條線段，使用者會誤以為「沒有起點」或「飯店是孤立 POI」。
+### 地圖 Polyline 規格
 
 規則：
 
-- **每 day 一段獨立 polyline**：以該日 `pinsByDay.get(N)` 的全部 pins（hotel + entries）按 `sortOrder` 串接。`extractPinsFromDay` 已把 hotel 排在 `sortOrder` 最小（index=0），自然成為線首。
+- **每 day 一段獨立 polyline**：以該日 `pinsByDay.get(N)` 的全部 pins 按 `sortOrder` 串接。飯店是一般停留點，照它在當天的順序入線。
 - **跨 day 不連線**：避免「飯店 A → 餐廳 → 飯店 B」這種視覺上不合理的長線。
 - **單 trip 內 polyline 同色**：在 `OceanMap` 是單 trip 的 dayColor(N) 漸層；root `/map` 只導向所選行程地圖，不繪製跨行程路線。
-- **hotel marker 樣式不變**：仍用 ink 類 stop 顏色（per Stop Type Color Convention），只有 polyline 把它包進來。
-- **hotel 缺座標時**：略過該日線首的 hotel 段，從第一個 entry 開始接，不報錯。
 
-實作位置：`OceanMap`（per-trip overview）。`MapPin.type === 'entry'` 不再做 polyline 的入線過濾條件 — 改用 day-grouped 全 pins。
+實作位置：`OceanMap`（per-trip overview）。
 
 ## Spacing
 
@@ -720,6 +716,7 @@ owner 2026-07-18「6 條全接」+ 2026-07-21「桌機三欄 shell panel 化」�
   - **編輯頁（V3）**：EditEntryPage 交通段區塊一個 toggle switch（on = 柔褐 accent，active 慣例）+ 說明；on 時 dim 掉 3-mode segmented control。
 - 資料：`trip_segments.no_travel`（additive nullable，migration 0084）。`1` = 免交通、`NULL` = 正常段。recompute 見 `no_travel=1` 跳過不覆寫（同 manual-lock）；read path（days/_merge、segments GET）吐 `sameplace` marker。列印/分享面（tripPrintData）顯「同一地點」。AI 健檢餵「同一地點（免交通，刻意無移動）」給 Claude，非「移動時間未記錄」。import 邊界強制 `no_travel=1 ⟹ min/dist/source NULL`。
 - **端點失效**：換掉某停靠點的 master POI（真正 swap，非 no-op drift-repair）→ 相鄰段 `no_travel` 一併清 `NULL` → recompute 重算（「同一地點」前提隨端點改變而失效）。取捨：若只是重選「同機場另一航廈」這種仍同地點的 POI，會被重算成短程開車，需再標一次免交通。
+- **交通說明**：一般段與免交通段都接在膠囊後面，用 `--color-muted` 內文；放不下就換到下一行並完整折行，不截斷。沒有說明時不佔位。
 - Mockup：`docs/design-sessions/2026-07-10-same-place-no-travel.html`（sign-off 2026-07-10，V1+V3 雙入口）；marker 膠囊化 `docs/design-sessions/2026-07-10-sameplace-pill-consistency.html`（sign-off 2026-07-10，選 V1 中性描邊膠囊）。
 
 ### Trip Health Check Page (`tp-ai-health-*`)
@@ -813,7 +810,7 @@ Mockup sign-off：`docs/design-sessions/2026-05-30-trip-print-document.html`（V
 
 - **原則**：從 data render，零互動、零收合、全展開、文字優先 + 少量圖示。A4 寬、**多頁**（`break-inside: avoid` 包每日區塊 + 每個 notes 區塊，不是「一頁式」）。
 - **顏色**：列印文件本體**純黑白文字**（ink `#1d1813` / muted `#5c5248` / hairline `#cfc7ba`），accent **只**用在 on-screen 工具列（列印/關閉 CTA），不進文件 body。★ rating 用暖金 `#9a7b32`（list meta 既有慣例）。
-- **版面**：Header（行程名 `title || name` + 日期區間 + 目的地）；每日一個 compact table（時間 / 行程+★+備選+note / 交通右對齊）；hotel 列淺底；行程筆記 5 區塊 2-col grid（航班/住宿/預訂/行前須知/緊急聯絡，icon 用 plane/hotel/check-circle/document/phone）。
+- **版面**：Header（行程名 `title || name` + 日期區間 + 目的地）；每日一個 compact table（時間 / 行程+★+備選+note / 交通右對齊，有交通說明時另起一行）；行程筆記 5 區塊 2-col grid（航班/住宿/預訂/行前須知/緊急聯絡，icon 用 plane/hotel/check-circle/document/phone）。
 - **Empty states**：0 天 → header + 「尚無行程」placeholder；空的 notes 區塊整段省略（不印空標題）；無 segment → 不印交通列。
 - **入口**：TripsListPage EmbeddedActionMenu「列印」→ navigate `/trip/:id/print`（`usePrintMode` 舊路徑 PR1 共存，soak 後再拔）。
 - **@media print**：隱藏工具列、`@page { size:A4; margin:14mm }`、文件去 shadow/padding。

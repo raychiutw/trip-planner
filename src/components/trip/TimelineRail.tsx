@@ -238,6 +238,7 @@ const TimelineRail = memo(function TimelineRail({ events, nowIndex = -1, dayId, 
                     distanceM: segment.distanceM,
                     computedAt: segment.computedAt,
                     noTravel: segment.noTravel,
+                    description: segment.description,
                   } : undefined}
                   sameplace={travelObj?.sameplace || undefined}
                   missing={pairMissing || undefined}

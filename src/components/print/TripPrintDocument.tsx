@@ -29,6 +29,7 @@ function Rating({ value }: { value?: number | null }) {
 function EntryRow({ entry }: { entry: PrintEntry }) {
   const alts = (entry.stopPois ?? []).filter((p) => p.sortOrder !== 1 && p.name);
   const travel = formatTravelLine(entry.travel);
+  const travelDesc = entry.travel?.desc?.trim();
   // Responsive grid (not a <table>): ≥640px renders as 3 columns (time | activity
   // | travel); <640px stacks via @media in tripPrintStyles. Actual print/PDF (A4
   // width) keeps the 3-column layout.
@@ -43,6 +44,9 @@ function EntryRow({ entry }: { entry: PrintEntry }) {
       )}
       {entry.note && <div className="tp-print-note">{entry.note}</div>}
       <div className="tp-print-mv">{travel || '—'}</div>
+      {travelDesc && (
+        <div className="tp-print-mv-desc" data-testid="print-travel-desc">交通說明：{travelDesc}</div>
+      )}
     </div>
   );
 }
@@ -153,15 +157,6 @@ export default function TripPrintDocument({
               {day.timeline.map((entry, idx) => (
                 <EntryRow key={idx} entry={entry} />
               ))}
-              {day.hotel && (
-                <div className="tp-print-hotel">
-                  <span className="tp-print-hk">住宿</span>
-                  <span>
-                    {day.hotel.name} <Rating value={day.hotel.rating} />
-                    {day.hotel.note ? ` · ${day.hotel.note}` : ''}
-                  </span>
-                </div>
-              )}
             </div>
           </section>
         ))

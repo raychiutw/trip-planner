@@ -24,7 +24,6 @@ export function makeDay(input: MakeDayInput = {}): Day {
     label: `Day ${dayNum}`,
     title: null,
     updatedAt: '2026-05-24T00:00:00.000Z',
-    hotel: null,
     timeline,
     ...input,
   };

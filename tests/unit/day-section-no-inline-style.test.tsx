@@ -18,7 +18,6 @@ const mockDay: Day = {
   id: 1,
   label: '那霸市區',
   date: '2026-07-27',
-  hotel: null,
   timeline: [],
 };
 
