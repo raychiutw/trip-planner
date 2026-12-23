@@ -2,12 +2,8 @@ name = "trip-planner"
 compatibility_date = "2024-12-01"
 # nodejs_compat：V2 OAuth spike（oidc-provider 依賴 koa / node:crypto 等 Node shim）
 # 若 spike 結論是 fallback 到 openauthjs + KV，應移除此 flag
-# global_fetch_strictly_public：functions/s、functions/trip 用 fetch() 打 workers.dev 上的 api，一律走公開網路。
 compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
 pages_build_output_dir = "dist"
-
-# Pages 專案沒有 D1 綁定（#1627）：OG meta 的資料向 trip-planner-api 的公開端點取得（API_BASE_URL，
-# 須與 .env.production／.env.staging 的 VITE_API_BASE_URL 相同，由 tests/unit/old-entry-removed.test.ts 鎖住）。
 
 # 以下兩個 var 目前 Pages Functions 都沒讀（舊入口已於 #1627 刪除）；保留值不動，是否移除另評估。
 # PUBLIC_ORIGIN 是網站本身的網域，不是 API 入口。

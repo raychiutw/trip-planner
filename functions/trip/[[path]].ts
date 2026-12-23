@@ -1,18 +1,4 @@
-/**
- * Pages Function: /trip/* — 動態 meta 注入
- *
- * 從 URL 路徑取得 tripId，向 api 的公開端點 GET /api/trips/:id（匿名）取得行程 meta，
- * 用 HTMLRewriter 注入 og meta，回傳修改後的 index.html。
- * 匿名只讀得到已公開的行程：未公開（403）、api 失敗或逾時一律回原 shell，只有查無行程回 404。
- */
-
-import { fetchPublic, type Env } from '../_shared/og';
-
-interface TripMeta {
-  name: string | null;
-  title: string | null;
-  countries: string | null;
-}
+import { fetchOgPreview, isBrowserNavigation, type Env } from '../_shared/og';
 
 const NOT_FOUND_HTML = `<!DOCTYPE html>
 <html lang="zh-TW">
@@ -33,23 +19,15 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     });
   }
 
-  const result = await fetchPublic<TripMeta>(context.env, `/api/trips/${tripId}`);
-
-  if (result?.status === 404) {
-    return new Response(NOT_FOUND_HTML, {
-      status: 404,
-      headers: { 'Content-Type': 'text/html; charset=UTF-8' },
-    });
-  }
-
   const assetResponse = await context.env.ASSETS.fetch(
     new Request('https://placeholder/index.html'),
   );
-  const trip = result?.data;
+  if (isBrowserNavigation(context.request)) return assetResponse;
+
+  const trip = await fetchOgPreview(context.env, `/api/og/trips/${tripId}`);
   if (!trip) return assetResponse;
 
-  // title || name fallback (destination-named trips have title='' and rely on name) — mirrors /s/[token].ts
-  const displayName = (trip.title || trip.name || '行程').trim();
+  const displayName = trip.name.trim() || '行程';
   const ogTitle = `${displayName} — Tripline`;
   const ogDescription = trip.countries ? `${trip.countries} 行程` : '行程規劃';
   const tripUrl = `${url.origin}/trip/${tripId}`;

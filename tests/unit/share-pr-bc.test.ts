@@ -18,7 +18,6 @@ describe('B1 — /s/:token OG meta injection', () => {
     expect(OG).toMatch(/meta\[property="og:description"\]/);
     expect(OG).toMatch(/meta\[name="twitter:title"\]/);
   });
-  // 退回原 shell 與資料來源的行為守門在 og-pages-functions.test.ts。
   it('OG 不取用分享資料裡的筆記區塊與擁有者名稱', () => {
     expect(OG).not.toMatch(/sharedBy|owner_user_id|email|\.notes\b|emergencyContacts|reservations|flights|lodgings|pretrip/);
   });
