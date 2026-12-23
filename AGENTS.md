@@ -67,6 +67,7 @@ Matt Pocock skills do not cover the task or the user explicitly requests it.
   chain above, this `AGENTS.md` workflow controls.
 - **Mockup-first hard gate**：所有 new page / new component（≥1 layout 變化）→ `/prototype` 的 UI branch 產生可比較 prototype → user sign-off → 才寫 React。Bug fix / token drift / 純 prop tweak / 內部 refactor (無 UX 變化) 例外。
 - Feature branch + GitHub PR. Never push master directly.
+- 版號規則與發版要改的檔案：`docs/versioning.md`。
 - Agent tool only for worktree isolation.
 - Browser verification: use the repo Playwright e2e; never `mcp__claude-in-chrome__*`.
 

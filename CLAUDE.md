@@ -19,7 +19,7 @@ grill-with-docs → [多 session? → to-spec → to-tickets →] implement → 
 - **單 session 就做得完** → 直接 `/implement`
 - **收尾**：`/implement` 內部驅動 `/tdd` 逐 seam 紅綠，commit 前跑 `/code-review`（Standards + Spec 雙軸）；整份 spec 一次做完可用 `/implement-spec`（並行 subagent + 整合分支）
 - **PR 與回顧**：開 PR 時 `/pr` 規範 PR 內文形狀（我可自主呼叫）；build 結束後 `/retro` 回頭檢視環境該怎麼改（只能 owner 打）
-- **出貨**：PR 內自行 bump VERSION + 更新 CHANGELOG → `/pr` 開 PR → CI 綠、owner 明確同意後 merge commit → Cloudflare Pages 自動部署，部署後用 `gh`／`curl` 驗 health
+- **出貨**：依 `docs/versioning.md` 改版號與 CHANGELOG → `/pr` 開 PR → CI 綠、owner 明確同意後 merge commit → Cloudflare Pages 自動部署，部署後用 `gh`／`curl` 驗 health
 
 Context 衛生：步驟 1–3 保持在**同一個不中斷的 context window**，`/to-tickets` 前不要 compact/clear。接近 smart zone（~120k tokens）就 `/handoff` 換新 session，別在退化的狀態硬撐。
 
