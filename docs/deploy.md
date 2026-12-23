@@ -37,7 +37,7 @@
 
 - Pages 專案（`trip-planner`）的**正式站自動部署要關閉**，否則合併仍會直接上線。PR 的預覽部署要保留，Lighthouse 檢查會用到。
 - GitHub environment `staging`、`production`：部署分支限定 `master`。
-- Actions 變數：`CF_PAGES_PROJECT`、`VITE_SENTRY_DSN`（正式站的 Sentry 回報網址；沒設時正式部署會在掃描時失敗）。
+- Actions 變數：`CF_PAGES_PROJECT`、`VITE_SENTRY_DSN`（正式站的 Sentry 回報網址；沒設時正式部署會在掃描時失敗）、`VITE_GOOGLE_MAPS_BROWSER_KEY`（網頁地圖金鑰；沒設時 stage 與正式部署都會在掃描時失敗）。
 - Secrets：`CLOUDFLARE_API_TOKEN`（Pages Edit）、`CLOUDFLARE_ACCOUNT_ID`。
 
 ## 回退

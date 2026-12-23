@@ -56,7 +56,7 @@ jobs:
 
       - name: Build and scan staging dist
         run: |
-          npm run build:staging
+          VITE_GOOGLE_MAPS_BROWSER_KEY="AIza$(printf '%035d' 0)" npm run build:staging
           sh scripts/scan-dist.sh staging dist
 
   ci:

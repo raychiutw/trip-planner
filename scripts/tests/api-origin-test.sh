@@ -41,8 +41,10 @@ mkdist() { # 目錄 mode api
   printf '{"version":"1.0.0","environment":"%s","commit":"abc"}\n' "$2" > "$1/version.json"
   echo '<html></html>' > "$1/index.html"; echo "fetch('$3/x')" > "$1/assets/a.js"
   if [ "$2" = production ]; then echo "'https://x@$SENTRY/1'" > "$1/assets/sentry.js"; fi
+  echo "'$MAPS_KEY'" > "$1/assets/maps.js"
 }
 SENTRY="$(grep -oE '[a-z0-9]+\.ingest\.[a-z0-9.]*sentry\.io' public/_headers | head -1)"
+MAPS_KEY="AIza$(printf '%035d' 0)"
 scan() { sh scripts/scan-dist.sh "$1" "$2"; }
 mkdist "$work/dp" production "$PROD"; expect_ok "production dist 通過" scan production "$work/dp"
 mkdist "$work/ds" staging "$STAGE"; expect_ok "staging dist 通過" scan staging "$work/ds"
@@ -79,5 +81,9 @@ mkdist "$work/s6" staging "$STAGE"; echo "'https://x@$SENTRY/1'" > "$work/s6/ass
 expect_fail "mutation:stage 的 JS 含正式 Sentry 主機" scan staging "$work/s6"
 mkdist "$work/s7" staging "$STAGE"; sed "s#__API_ORIGIN__#$STAGE#g" public/_headers > "$work/s7/_headers"
 expect_fail "mutation:stage 的 _headers 還有 report-to" scan staging "$work/s7"
+mkdist "$work/p10" production "$PROD"; rm "$work/p10/assets/maps.js"
+expect_fail "mutation:production 沒有 Google Maps 金鑰" scan production "$work/p10"
+mkdist "$work/s8" staging "$STAGE"; rm "$work/s8/assets/maps.js"
+expect_fail "mutation:stage 沒有 Google Maps 金鑰" scan staging "$work/s8"
 expect_fail "未知的環境名稱" scan other "$work/dp"
 exit "$fail"
