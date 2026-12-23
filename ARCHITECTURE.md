@@ -149,7 +149,7 @@ D1 schema 的歷史基準在 `migrations/`（至 0101，含 `migrations/rollback
 
 ```
 trips (1)
-  ├── trip_days (N)       每一天 (含 hotel_poi_id FK 自 v2.29.0)
+  ├── trip_days (N)       每一天
   │     └── trip_entries (N)   每天的 timeline 條目 (entry_pois_version OCC counter)
   │           └── trip_entry_pois (N)  multi-POI junction (master sort_order=1 + alternates)
   └── trip_destinations (N)   多目的地子表（migration 0045 起，no osm_id; v2.23.0 切 Google Places）
@@ -163,7 +163,6 @@ pois               POI master (v2.23.0 Google Places enrichment — place_id 4 l
 trip_entry_pois    entry × poi junction (v2.27.0 migration 0057+0058)
                    sort_order=1 = 正選；sort_order>1 = 備選 alternates
                    metadata col: reservation / reservation_url / description / note
-trip_days.hotel_poi_id  hotel 改 FK 而非舊 trip_pois context='hotel'
 poi_relations      多對多 (例「景點附近餐廳」)
 ```
 
