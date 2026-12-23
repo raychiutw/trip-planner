@@ -81,6 +81,7 @@ jobs:
         if: steps.reuse.outputs.reused != 'true'
         env:
           VITE_APP_VERSION: ${{ steps.version.outputs.version }}
+          VITE_GOOGLE_MAPS_BROWSER_KEY: ${{ vars.VITE_GOOGLE_MAPS_BROWSER_KEY }}
         run: npm run build:staging
 
       # 掃描必須在上傳 artifact 與部署之前。

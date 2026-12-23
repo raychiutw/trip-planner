@@ -40,6 +40,7 @@ fi
 if [ -f "$dist/version.json" ] && ! grep -qE "\"environment\": *\"$mode\"" "$dist/version.json"; then
   err "version.json 的環境不是 $mode"
 fi
+grep -rqE --include='*.js' -- 'AIza[0-9A-Za-z_-]{35}' "$dist" || err "JS bundle 沒有 Google Maps 金鑰(缺少 VITE_GOOGLE_MAPS_BROWSER_KEY?)"
 sentry="$(grep -oE '[a-z0-9]+\.ingest\.[a-z0-9.]*sentry\.io' "$root/public/_headers" | sort -u | head -1)"
 [ -n "$sentry" ] || err "public/_headers 讀不到正式 Sentry 主機"
 if [ "$mode" = production ]; then
