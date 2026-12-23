@@ -5,6 +5,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [2.66.1] - 2026-12-23
+
+### Fixed
+- **更新後卡在「載入中」**：網站更新的瞬間開啟頁面，可能存到錯誤的檔案而一直重新載入。現在會自動清掉錯誤的檔案，也不再無限重新載入。
+
 ## [2.66.0] - 2026-12-23
 
 ### Added
