@@ -350,7 +350,6 @@ API 的整合測試（miniflare + 真 D1）隨舊入口刪除，現在在 trip-p
 - [README.md](README.md) — 使用者介紹、功能特色
 - [GLOSSARY.md](GLOSSARY.md) — 領域詞彙（ubiquitous language）、已退場的名字對照
 - [docs/adr/](docs/adr/) — 架構決策記錄（為什麼是這樣）
-- [AGENTS.md](AGENTS.md) — Matt Pocock 官方技能流程與 Tripline 發布規則
-- [CLAUDE.md](CLAUDE.md) — 專案事實、命名歷史與非衝突的 agent 規則
+- [AGENTS.md](AGENTS.md) — Matt Pocock skill 工作流與版號規則
 - [DESIGN.md](DESIGN.md) — 設計系統、視覺 tokens
 - [CHANGELOG.md](CHANGELOG.md) — 版本紀錄

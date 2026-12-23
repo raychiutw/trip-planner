@@ -198,8 +198,7 @@ scripts/                  init-local-db, dump-d1, daily-check, poi-enrich-batch 
 - [README.md](README.md) — 使用者介紹
 - [ARCHITECTURE.md](ARCHITECTURE.md) — 系統架構
 - [DESIGN.md](DESIGN.md) — 設計系統
-- [AGENTS.md](AGENTS.md) — 開發工作流與發布規則
-- [CLAUDE.md](CLAUDE.md) — 專案事實、命名歷史與 agent 規則
+- [AGENTS.md](AGENTS.md) — Matt Pocock skill 工作流與版號規則
 - [CHANGELOG.md](CHANGELOG.md) — 版本紀錄
 - [TODOS.md](TODOS.md) — 已知待辦
 
