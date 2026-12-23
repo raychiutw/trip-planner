@@ -30,7 +30,6 @@ const full: TripPrintData = {
           { sortOrder: 2, name: '牧志公設市場' },
         ] },
       ],
-      hotel: { name: '那霸東急 REI', rating: 4.2, note: '含早餐' },
     },
   ],
   notes: {
@@ -64,9 +63,26 @@ describe('TripPrintDocument', () => {
     expect(screen.getByText(/開車 · 12 分 · 2\.1km/)).toBeTruthy();
   });
 
-  it('renders the per-day hotel', () => {
-    render(<TripPrintDocument data={full} />);
-    expect(screen.getByText(/那霸東急 REI/)).toBeTruthy();
+  function withTravel(travel: TripPrintData['days'][number]['timeline'][number]['travel']): TripPrintData {
+    return { ...full, days: [{ ...full.days[0]!, timeline: [{ time: '09:00', title: '那霸機場', travel }] }] };
+  }
+
+  it('交通說明當文字印出，不當 HTML', () => {
+    const desc = '10:05 特急 <b>1號車</b>';
+    const { container } = render(<TripPrintDocument data={withTravel({ type: 'transit', min: 30, desc })} />);
+    expect(screen.getByTestId('print-travel-desc').textContent).toBe(`交通說明：${desc}`);
+    expect(container.querySelector('b')).toBeNull();
+  });
+
+  it('不需計算路程的車程段也印交通說明', () => {
+    render(<TripPrintDocument data={withTravel({ sameplace: true, desc: '走連通道' })} />);
+    expect(screen.getByText('不需計算路程')).toBeTruthy();
+    expect(screen.getByTestId('print-travel-desc').textContent).toContain('走連通道');
+  });
+
+  it.each([null, undefined, '', '  '])('交通說明為 %j 時不佔位', (desc) => {
+    render(<TripPrintDocument data={withTravel({ type: 'transit', min: 30, desc })} />);
+    expect(screen.queryByTestId('print-travel-desc')).toBeNull();
   });
 
   it('renders non-empty note sections and OMITS empty ones (no empty heading)', () => {

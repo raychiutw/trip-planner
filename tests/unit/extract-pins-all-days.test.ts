@@ -11,7 +11,6 @@ function makeDay(id: number, overrides: Partial<Day> = {}): Day {
     id,
     label: `Day ${id}`,
     date: `2026-07-${String(id).padStart(2, '0')}`,
-    hotel: null,
     timeline: [],
     ...overrides,
   } as Day;

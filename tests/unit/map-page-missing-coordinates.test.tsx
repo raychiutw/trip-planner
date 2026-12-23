@@ -7,7 +7,7 @@ vi.mock('../../src/contexts/TripContext', async (load) => ({
   useTripContext: () => ({
     trip: { id: 'trip-one', title: '行程' },
     allDays: { 1: {
-      id: 1, dayNum: 1, hotel: null,
+      id: 1, dayNum: 1,
       timeline: [{ id: 7, sortOrder: 1, stopPois: [{ poiId: 9, sortOrder: 1, name: '無座標景點', type: 'attraction', lat: null, lng: null }] }],
     } },
     loading: false, error: null,

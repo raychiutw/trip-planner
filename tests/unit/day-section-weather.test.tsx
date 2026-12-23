@@ -17,7 +17,6 @@ const day: Day = {
   id: 1,
   dayNum: 1,
   date: '2026-08-03',
-  hotel: null,
   timeline: [
     {
       id: 11,

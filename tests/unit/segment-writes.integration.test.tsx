@@ -86,6 +86,28 @@ it('時間軸既有 segment 改方式後重讀並顯示新方式', async () => {
   expect(writes.mock.calls.filter(([path]) => path.endsWith('/segments/9'))).toHaveLength(1);
 });
 
+it('改交通方式不送交通說明，既有說明仍顯示', async () => {
+  segments = [{ ...segments[0], description: '10:05 特急' }];
+  const bodies: Array<Record<string, unknown>> = [];
+  writes.mockImplementation(async (path, init) => {
+    if (path.endsWith('/segments/9')) {
+      const body = JSON.parse(String(init?.body));
+      bodies.push(body);
+      segments = [{ ...segments[0], mode: body.mode, min: 6, computedAt: 2 }];
+      return new Response(JSON.stringify({ ...segments[0], version: 2 }), { status: 200 });
+    }
+    return new Response('{}', { status: 200 });
+  });
+  renderRail();
+  expect((await screen.findByTestId('travel-desc')).textContent).toBe('10:05 特急');
+  fireEvent.click(screen.getByTestId('travel-pill'));
+  fireEvent.click(screen.getByTestId('travel-method-walking'));
+  await waitFor(() => expect(screen.getByTestId('travel-pill').getAttribute('aria-label')).toContain('步行'));
+  expect(bodies).toHaveLength(1);
+  expect(bodies[0]).not.toHaveProperty('description');
+  expect(screen.getByTestId('travel-desc').textContent).toBe('10:05 特急');
+});
+
 it('交通儲存成功後刷新失敗，保留已知畫面且不重送修改', async () => {
   const read = reads.getMockImplementation()!;
   let segmentReads = 0;

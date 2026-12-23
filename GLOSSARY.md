@@ -12,9 +12,9 @@
 |---|---|
 | **trip（行程）** | 一趟旅行。擁有者是建立它的使用者。 |
 | **destination（目的地）** | 一趟行程可有多個目的地。 |
-| **day（天）** | 行程的某一天。當天住宿是這一天的屬性，不是 entry。 |
+| **day（天）** | 行程的某一天。飯店是一般停留點（entry），訂房資料在行程筆記。 |
 | **entry（條目）** | 某一天時間軸上的一格。**entry 沒有自己的名稱** —— 顯示名稱來自它的正選 POI。 |
-| **segment（車程 / 交通段）** | 兩個相鄰 entry 之間的移動。由系統算出，或使用者手填。 |
+| **segment（車程 / 交通段）** | 兩個相鄰 entry 之間的移動。由系統算出，或使用者手填。可帶一則**交通說明**（例如「10:05 特急」），隨行程公開，不放私人訂位資訊。 |
 
 **entry intake**：
 後端「在某一天建立 entry 並掛上正選／備選 POI」的唯一入口。單筆新增、批次建立與整日替換共用同一套欄位規則。
@@ -195,6 +195,7 @@ hard cutover、**沒有 alias**。grep 不到舊名是正常的，對照這張�
 | `trip_docs` / `trip_doc_entries` | 行程筆記走 `trip_pretrip_notes` / `trip_emergency_contacts` / `trip_flights` / `trip_lodgings` / `trip_reservations`（migration 0073）。兩張表已 DROP（0094），內容由 0093 搬進 pretrip notes | v2.57.78 |
 | request（請求 / AI 聊天）、`trip_requests` 寫入 | Bot 透過公開 MCP 直接讀寫；`trip_requests` 與子表不再寫入 | 2026-12-11（ADR-0015） |
 | `trip_requests`、`companion_request_actions`、`trip_note_ai_jobs`、`trip_note_ai_exclusions`；`trip_health_reports.request_id`、`audit_log.request_id`、稽核的「依請求篩選」 | 無（表與欄位 DROP，健檢報告標示由哪個 Bot 產生；稽核不再有請求維度） | 2026-12-21（ADR-0018，#1866） |
+| 每日住宿（一天一筆的 hotel）、飯店附屬停車場 | 飯店是一般停留點，訂房資料在行程筆記的住宿 | 2026-12-23（#1899） |
 | AI 操作授權、`tripline-tp-request` | 第三方工具的存取範圍（ADR-0014） | 2026-12-11（ADR-0015） |
 | AI 資料同意、同意版本、資料同意狀態、受管制入口、擁有者同意 | 不再由 Tripline 取得 AI 同意；資料交給哪個 AI 由使用者選的 Bot 決定 | 2026-12-11（ADR-0015） |
 | 旅伴請求範圍 | 成員角色 ∩ 存取範圍 | 2026-12-11（ADR-0015） |

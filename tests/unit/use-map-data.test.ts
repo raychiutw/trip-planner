@@ -5,15 +5,13 @@
  *   1. 空 day → 回傳空陣列
  *   2. 有效 entry lat/lng → 回傳 MapPin
  *   3. 無效 lat/lng (0/null/undefined) → missingCount++
- *   4. hotel 有座標 → 加入 hotel pin (index=0)
- *   5. hotel 無座標 → 不加入 pin
- *   6. 混合有/無座標 → hasData=true + missingCount 正確
- *   7. pin 包含正確的 travelMin, googleRating
+ *   4. 混合有/無座標 → hasData=true + missingCount 正確
+ *   5. pin 包含正確的 travelMin, googleRating
  */
 
 import { renderHook } from '@testing-library/react';
 import { useMapData } from '../../src/hooks/useMapData';
-import type { Day, Entry, Hotel } from '../../src/types/trip';
+import type { Day, Entry } from '../../src/types/trip';
 
 /* ===== Helpers ===== */
 
@@ -27,20 +25,10 @@ function makeEntry(overrides: Partial<Entry> = {}): Entry {
   };
 }
 
-function makeHotel(overrides: Partial<Hotel> = {}): Hotel {
-  return {
-    id: 100,
-    name: 'Test Hotel',
-    shopping: [],
-    ...overrides,
-  };
-}
-
 function makeDay(overrides: Partial<Day> = {}): Day {
   return {
     id: 1,
     dayNum: 1,
-    hotel: null,
     timeline: [],
     ...overrides,
   };
@@ -62,7 +50,7 @@ describe('useMapData — 空資料', () => {
     expect(result.current.hasData).toBe(false);
   });
 
-  it('3. day 有 timeline=[] 且 hotel=null → 空', () => {
+  it('3. day 有 timeline=[] → 空', () => {
     const { result } = renderHook(() => useMapData(makeDay()));
     expect(result.current.pins).toEqual([]);
     expect(result.current.hasData).toBe(false);
@@ -187,52 +175,19 @@ describe('useMapData — entry pins', () => {
   });
 });
 
-describe('useMapData — hotel pins', () => {
-  it('9. hotel 有有效 lat/lng → 回傳 hotel pin (index=0, sortOrder=-1)', () => {
-    const day = makeDay({
-      hotel: makeHotel({
-        id: 100,
-        name: '那霸飯店',
-        location: { lat: 26.21, lng: 127.68 },
+describe('useMapData — 每日住宿退場（#1899）', () => {
+  it('舊快取的 day 仍帶 hotel 時，地圖只有停留點的 pin', () => {
+    const day = {
+      ...makeDay({
+        timeline: [
+          makeEntry({ id: 1, sortOrder: 1, stopPois: [{ poiId: 1, sortOrder: 1, type: 'attraction', name: 'a', lat: 26.2, lng: 127.7 }] }),
+        ],
       }),
-      timeline: [],
-    });
+      hotel: { id: 100, name: '那霸飯店', location: { lat: 26.21, lng: 127.68 } },
+    } as Day;
 
     const { result } = renderHook(() => useMapData(day));
-    expect(result.current.pins).toHaveLength(1);
-    const pin = result.current.pins[0];
-    expect(pin.type).toBe('hotel');
-    expect(pin.title).toBe('那霸飯店');
-    expect(pin.index).toBe(0);
-    expect(pin.sortOrder).toBe(-1);
-  });
-
-  it('10. hotel 無座標 → 不加入 pin', () => {
-    const day = makeDay({
-      hotel: makeHotel({ location: null }),
-    });
-
-    const { result } = renderHook(() => useMapData(day));
-    expect(result.current.pins).toHaveLength(0);
-  });
-
-  it('11. hotel + entries 混合 → hotel pin 在前，entry pins 在後', () => {
-    const day = makeDay({
-      hotel: makeHotel({
-        id: 100,
-        name: 'Hotel',
-        location: { lat: 26.21, lng: 127.68 },
-      }),
-      timeline: [
-        makeEntry({ id: 1, sortOrder: 1, stopPois: [{ poiId: 1, sortOrder: 1, type: 'attraction', name: 'a', lat: 26.2, lng: 127.7 }] }),
-        makeEntry({ id: 2, sortOrder: 2, stopPois: [{ poiId: 2, sortOrder: 1, type: 'attraction', name: 'b', lat: 26.3, lng: 127.8 }] }),
-      ],
-    });
-
-    const { result } = renderHook(() => useMapData(day));
-    expect(result.current.pins).toHaveLength(3);
-    expect(result.current.pins[0].type).toBe('hotel');
-    expect(result.current.pins[1].type).toBe('entry');
-    expect(result.current.pins[2].type).toBe('entry');
+    expect(result.current.pins.map((p) => p.id)).toEqual([1]);
+    expect(result.current.missingCount).toBe(0);
   });
 });

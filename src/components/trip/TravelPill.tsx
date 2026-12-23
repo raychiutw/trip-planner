@@ -1,8 +1,8 @@
 /**
  * TravelPill — Section 4.6 (terracotta-ui-parity-polish) + v2.24.0 tap-switch.
  *
- * 顯示兩 entry 之間的移動方式 + 時間 + 描述。對應 mockup section 13。
- * Layout: 圓形 icon (依 type) · N min · 描述 (optional)
+ * 顯示兩 entry 之間的移動方式 + 時間 + 交通說明。對應 mockup section 13。
+ * Layout: 圓形 icon (依 type) · N min，交通說明 (optional) 接在膠囊後面
  *
  * Travel data 來自 entry.travel = { type, desc, min }，semantic 上是「從上一個
  * entry 到本 entry」的 leg。所以本 component 渲染在 RailRow N 與 N+1 中間，
@@ -31,7 +31,7 @@ const SCOPED_STYLES = `
   /* v2.30.12: time col 移除後 dot 中心 110→56px desktop / mobile 媒體查詢 → 44px */
   margin: 6px 0 6px 56px;
   flex-wrap: wrap;
-  /* #1571：手機寬時整顆膠囊不超出右緣（扣掉左邊的 margin）；描述文字用省略號收尾而不是撐出去 */
+  /* #1571：手機寬時整顆膠囊不超出右緣（扣掉左邊的 margin） */
   max-width: calc(100% - 56px);
 }
 .tp-travel-pill {
@@ -80,8 +80,9 @@ const SCOPED_STYLES = `
 .tp-travel-pill-sep { color: var(--color-muted); opacity: 0.5; }
 .tp-travel-pill-desc {
   color: var(--color-muted);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  max-width: 240px;
+  font-size: var(--font-size-footnote);
+  min-width: 0; max-width: 100%;
+  overflow-wrap: anywhere;
 }
 .tp-travel-pill-affordance {
   color: var(--color-muted); opacity: 0.6;
@@ -108,7 +109,6 @@ const SCOPED_STYLES = `
    框↔編輯頁三面一致。字級 caption（比交通膠囊 footnote 略小）維持 recede。 */
 .tp-travel-sameplace {
   display: inline-flex; align-items: center; gap: 6px;
-  margin: 6px 0 6px 56px;
   padding: 5px 14px;
   border-radius: var(--radius-full);
   background: transparent; border: 1.5px solid var(--color-line-strong);
@@ -121,7 +121,6 @@ const SCOPED_STYLES = `
 .tp-travel-sameplace.is-interactive:hover { background: var(--color-hover); color: var(--color-foreground); }
 .tp-travel-sameplace.is-interactive:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; box-shadow: 0 0 0 2px var(--color-background); }
 @media (max-width: 760px) {
-  .tp-travel-sameplace { margin-left: 44px; }
   /* v2.30.12: mobile dot 中心 56→44px (page padding 16 + grip 20 + gap 8 + dot/2 12 — 對齊 .tp-rail-detail mobile margin-left). */
   .tp-travel-pill-wrap { margin: 6px 0 6px 44px; max-width: calc(100% - 44px); }
   .tp-travel-pill {
@@ -129,7 +128,7 @@ const SCOPED_STYLES = `
     gap: 8px;
     font-size: var(--font-size-caption);
   }
-  .tp-travel-pill-desc { max-width: 150px; }
+  .tp-travel-pill-desc { font-size: var(--font-size-caption); }
 }
 `;
 
@@ -181,6 +180,7 @@ export interface TravelPillSegment {
   computedAt: number | null;
   /** v2.55.46: 1 = 同一地點/免交通 → 收合成「同一地點」marker 取代 pill。 */
   noTravel: number | null;
+  description?: string | null;
 }
 
 export interface TravelPillProps {
@@ -297,6 +297,11 @@ export default function TravelPill({
     />
   ) : null;
 
+  const travelDesc = (segment ? segment.description : desc)?.trim();
+  const descEl = travelDesc ? (
+    <span className="tp-travel-pill-desc" data-testid="travel-desc">{travelDesc}</span>
+  ) : null;
+
   // 同一地點/免交通 → 收合成 muted marker（取代 pill、跳過 stale/空值邏輯）。
   // 互動（segment+tripId）→ button 開 dialog 改回交通方式；否則靜態渲染。
   if (segment?.noTravel === 1 || sameplace === true) {
@@ -310,19 +315,22 @@ export default function TravelPill({
     return (
       <>
         <style>{SCOPED_STYLES}</style>
-        {spInteractive ? (
-          <button
-            type="button"
-            className="tp-travel-sameplace is-interactive"
-            onClick={() => setDialogOpen(true)}
-            aria-label="不需計算路程（點擊變更）"
-            data-testid="travel-sameplace"
-          >
-            {spInner}
-          </button>
-        ) : (
-          <span className="tp-travel-sameplace" data-testid="travel-sameplace">{spInner}</span>
-        )}
+        <span className="tp-travel-pill-wrap">
+          {spInteractive ? (
+            <button
+              type="button"
+              className="tp-travel-sameplace is-interactive"
+              onClick={() => setDialogOpen(true)}
+              aria-label="不需計算路程（點擊變更）"
+              data-testid="travel-sameplace"
+            >
+              {spInner}
+            </button>
+          ) : (
+            <span className="tp-travel-sameplace" data-testid="travel-sameplace">{spInner}</span>
+          )}
+          {descEl}
+        </span>
         {dialogEl}
       </>
     );
@@ -346,9 +354,8 @@ export default function TravelPill({
 
   const hasMin = typeof effectiveMin === 'number' && effectiveMin > 0;
   const hasDist = typeof effectiveDist === 'number' && effectiveDist > 0;
-  const hasDesc = typeof desc === 'string' && desc.trim().length > 0;
   // Stale render path：即使沒有 min/dist 也要露出 ⚠ chip 讓 user 觸發 recompute。
-  if (!hasMin && !hasDist && !hasDesc && !isStale) return null;
+  if (!hasMin && !hasDist && !travelDesc && !isStale) return null;
 
   // v2.55.45: segment 有 submode → 方式細分決定 icon（單軌/地鐵/火車/高鐵→train、公車→bus）；
   // legacy（無 segment）走 entry.travel.type alias map。
@@ -368,7 +375,6 @@ export default function TravelPill({
     methodLabel && { key: 'method', cls: 'tp-travel-pill-method', text: methodLabel },
     hasMin && { key: 'min', cls: 'tp-travel-pill-min', text: `${effectiveMin} min` },
     hasDist && { key: 'dist', cls: 'tp-travel-pill-min', text: formatDistance(effectiveDist!) },
-    hasDesc && { key: 'desc', cls: 'tp-travel-pill-desc', text: desc },
   ].filter(Boolean) as { key: string; cls: string; text: string }[];
   const visibleText = parts.map((p) => p.text).join(' · ');
 
@@ -435,6 +441,7 @@ export default function TravelPill({
           </div>
         )}
         {staleChip}
+        {descEl}
       </span>
       {dialogEl}
     </>

@@ -23,7 +23,6 @@ function mapDayResponse(raw: Record<string, unknown>): Day {
     dayOfWeek: (raw.dayOfWeek as string | null | undefined) ?? null,
     label: (raw.label as string | null | undefined) ?? null,
     updatedAt: raw.updatedAt as string | undefined,
-    hotel: (raw.hotel as Day['hotel']) ?? null,
     timeline: (raw.timeline as Day['timeline']) ?? [],
   };
 }

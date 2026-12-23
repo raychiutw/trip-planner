@@ -235,10 +235,8 @@ const SCOPED_STYLES = `
 /**
  * inferKind — 從 pin.title 推 entry kind（heuristic）。
  * MapPin 沒 kind metadata，這個是過渡方案；待 entries schema 加 kind 欄位後可移除。
- * Hotel pin 直接走 type === 'hotel'。
  */
-function inferKind(pin: { type: string; title: string }): EntryKind {
-  if (pin.type === 'hotel') return 'hotel';
+function inferKind(pin: { title: string }): EntryKind {
   const t = pin.title;
   if (/食堂|餐廳|餐|食|麵|拉麵|烏龍|壽司|sushi|ramen|cafe|coffee|restaurant|noodle|燒|定食|烤|料理|燒肉|烤肉/i.test(t)) return 'food';
   if (/購物|商店|outlet|百貨|超市|mart|store|商場|藥妝|免稅|drug|drugstore|店|shop/i.test(t)) return 'shopping';
@@ -335,7 +333,7 @@ export default function MapPage() {
     return singleDayPins;
   }, [isOverview, overviewData, singleDayPins]);
 
-  // Entry pins for card list — mockup 規格：含 hotel（D1·1 Super Hotel 也在 cards）。
+  // Entry pins for card list。
   // overview 模式聚合所有日；single day 模式只該日。
   const cardEntryPins = useMemo(() => {
     if (isOverview && overviewData) return overviewData.pins;

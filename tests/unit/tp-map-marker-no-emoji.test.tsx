@@ -23,8 +23,6 @@ const SAMPLE: MapPin = {
   sortOrder: 1,
 };
 
-const HOTEL: MapPin = { ...SAMPLE, id: 2, index: 1, title: 'Hotel ABC', type: 'hotel' };
-
 /**
  * 任何包含 emoji / surrogate pair / 非 BMP 字元 的字串都該 fail 此 detector.
  * Plain ASCII + CJK + 標點都 OK。
@@ -43,12 +41,6 @@ describe('TpMap markerStyle — no emoji label (post v2.31.75 AdvancedMarkerElem
   it('idle entry pin: label 是純數字「3」', () => {
     const style = markerStyle(SAMPLE, false, false);
     expect(style.label).toBe('3');
-    expect(containsEmoji(style.label)).toBe(false);
-  });
-
-  it('hotel pin: label 也是純數字（不再 🛏）', () => {
-    const style = markerStyle(HOTEL, false, false);
-    expect(style.label).toBe('1');
     expect(containsEmoji(style.label)).toBe(false);
   });
 

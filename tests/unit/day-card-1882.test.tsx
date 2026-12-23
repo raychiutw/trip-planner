@@ -19,7 +19,7 @@ const timeline = [
 ] as unknown as Day['timeline'];
 
 function day(overrides: Partial<Day> = {}): Day {
-  return { id: 1, dayNum: 1, hotel: null, timeline, ...overrides };
+  return { id: 1, dayNum: 1, timeline, ...overrides };
 }
 function summary(overrides: Partial<DaySummary> = {}): DaySummary {
   return { id: 1, dayNum: 1, date: '2026-07-01', dayOfWeek: '三', label: '那霸市區', ...overrides };

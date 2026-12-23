@@ -13,7 +13,6 @@ function mapDayResponse(raw: Record<string, unknown>) {
     dayOfWeek: (raw.dayOfWeek as string | null | undefined) ?? null,
     label: (raw.label as string | null | undefined) ?? null,
     updatedAt: raw.updatedAt as string | undefined,
-    hotel: (raw.hotel as unknown) ?? null,
     timeline: (raw.timeline as unknown[]) ?? [],
   };
 }
@@ -27,7 +26,6 @@ describe('mapDayResponse', () => {
       dayOfWeek: '三',
       label: '那霸市區',
       updatedAt: '2026-04-07T00:00:00Z',
-      hotel: null,
       timeline: [],
     };
     const day = mapDayResponse(raw);
@@ -42,7 +40,6 @@ describe('mapDayResponse', () => {
     expect(day.date).toBeNull();
     expect(day.dayOfWeek).toBeNull();
     expect(day.label).toBeNull();
-    expect(day.hotel).toBeNull();
     expect(day.timeline).toEqual([]);
   });
 });
