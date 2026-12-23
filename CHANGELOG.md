@@ -5,6 +5,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed
+- **Chrome 90 等舊瀏覽器量版面位移時不再丟 `this.o.at is not a function`（Sentry 7851675247）**：Sentry 帶進來的 web-vitals 6 直接呼叫 `Array.prototype.at`（Chrome 92+ 才有）。新增 `src/lib/polyfills.ts`，在 `main.tsx` 第一個載入，並切成獨立 chunk 確保比 Sentry 等第三方 chunk 先執行。
+
 ## [2.66.1] - 2026-12-23
 
 ### Fixed
