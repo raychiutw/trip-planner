@@ -116,6 +116,7 @@ return {
       output: {
         manualChunks(id) {
           const moduleId = id.replace(/\\/g, '/');
+          if (moduleId.endsWith('/src/lib/polyfills.ts')) return 'polyfills';
           if (moduleId.includes('node_modules/react-dom') || moduleId.includes('node_modules/react/') || moduleId.includes('node_modules/react-router')) return 'vendor';
           if (moduleId.includes('node_modules/@sentry')) return 'sentry';
           // v2.33.60 round 14: heavy deps 各自 chunk，避免 lazy-route load 拖整 sibling
