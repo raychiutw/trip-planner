@@ -4,6 +4,8 @@ on:
     branches: [master]
   push:
     branches: [master]
+  # deploy-production.yml 在「PR 的 CI 沒過」時以 workflow_call 重跑整套 CI（#1825）。
+  workflow_call:
 
 # v2.33.66 round 16 HIGH-1: minimal default permissions; supply-chain compromise
 # under npm ci / npm test 拿不到 RW GITHUB_TOKEN。CI 純讀 repo + 跑 test，無寫需求。
@@ -12,10 +14,51 @@ permissions:
 
 # 同一個 ref 只保留最新一次：PR 連推會取消舊的；master 不取消（每個合併都要有完整結果）。
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # 部署流程的結構守門與腳本測試（#1825）：很快、不需要 npm ci。
+  release-guards:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: 部署 workflow 結構守門與 api 網址設定
+        run: |
+          sh scripts/check-staging-workflow.sh
+          sh scripts/check-production-workflow.sh
+          sh scripts/check-api-origin.sh
+
+      - name: 腳本測試（含 mutation）
+        run: |
+          sh scripts/tests/beta-version-test.sh
+          sh scripts/tests/changelog-section-test.sh
+          sh scripts/tests/preflight-test.sh
+          sh scripts/tests/api-origin-test.sh
+          sh scripts/tests/staging-workflow-test.sh
+          sh scripts/tests/production-workflow-test.sh
+          sh scripts/tests/workflow-guard-commands-json-test.sh
+
+  staging-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build and scan staging dist
+        run: |
+          npm run build:staging
+          sh scripts/scan-dist.sh staging dist
+
   ci:
     runs-on: ubuntu-latest
     # 之前沒設，runner 失聯時燒了 55 分鐘才被判定。正常值：PR 約 30～40 分（含 mobile-safari）、master 全矩陣約 47 分。

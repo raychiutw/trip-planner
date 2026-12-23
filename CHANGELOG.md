@@ -5,6 +5,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [2.65.1] - 2026-12-23
+
+### Changed
+- **部署分流（#1825）**：合併 master 只自動更新 stage 網頁，正式站改由維護者手動觸發。stage 的帳號頁最下方會標示「Stage」。
+
 ## [2.65.0] - 2026-12-22
 
 ### Changed

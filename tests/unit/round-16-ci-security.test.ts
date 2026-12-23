@@ -19,7 +19,8 @@ const exists = (p: string) => existsSync(path.resolve(__dirname, '../..', p));
 const WORKFLOWS = [
   '.github/workflows/ci.yml',
   '.github/workflows/lighthouse.yml',
-  '.github/workflows/release-tag.yml',
+  '.github/workflows/deploy-staging.yml',
+  '.github/workflows/deploy-production.yml',
 ];
 
 describe('v2.33.66 HIGH-1 — permissions: contents: read on all workflows', () => {

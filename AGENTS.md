@@ -97,6 +97,14 @@ npm run dev        # vite 5173 + wrangler 8788
 本機不需要 `.dev.vars`：舊入口與 mock auth 已刪除（#1627），Pages Functions 只用 `DB` binding。
 Prod `TRIPLINE_API_URL`: funnel listens `:443`, not `:8443`.
 
+## Deploy（stage／production 分流，#1825）
+
+**合併 master 只部署 stage，正式上線只能手動觸發 `deploy-production.yml`。** 流程、守門、發版步驟與回退都在 [`docs/deploy.md`](docs/deploy.md)。要點：
+
+- `public/_headers` 的 CSP `connect-src` 只寫佔位符 `__API_ORIGIN__`，build 時依 mode 取代；`src/lib/accessTokens.ts` 的 `publicMcpUrl()` 由 `VITE_API_BASE_URL` 推導，**不要在原始碼寫死任何環境的 api 網址**（`scripts/scan-dist.sh` 零例外）。
+- 部署 workflow 的結構以 YAML 語法樹守門（`scripts/workflow-guards.rb` 與 purrdr.ios 同一份實作、`scripts/workflow-spec-*.rb`），測試與 mutation 在 `scripts/tests/`，CI 的 `release-guards` 跑。改 workflow 結構要同步改守門與測試。
+- 發版：遞增 `package.json` 版本並寫 `CHANGELOG.md` 段落 → 合併 → stage 驗證 → 手動觸發 production。
+
 ## Design SoT
 
 For this Web/PWA, apply WCAG 2.2 to web accessibility acceptance, Apple HIG as the iOS/macOS interaction reference, and the owner-approved decisions in `DESIGN.md` to product styling (the old mockup files were removed). Native pt values are not CSS px requirements. See [`DESIGN.md` — Web 設計驗收與來源](DESIGN.md#web-設計驗收與來源) for source-specific thresholds, brand exceptions, and unresolved cases. Do not copy AI-generated example imagery as a visual specification. Resolve conflicts with the owner before changing a settled design; the prototype gate above applies to new layout regardless of old project exemptions.

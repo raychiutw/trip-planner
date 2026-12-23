@@ -10,7 +10,7 @@ import {
   ACCESS_TOKEN_DEFAULT_DAYS,
   ACCESS_TOKEN_LIMIT,
   DEFAULT_ACCESS_SCOPES,
-  PUBLIC_MCP_URL,
+  publicMcpUrl,
   formatExpiryDate,
 } from '../lib/accessTokens';
 import { ACCESS_SCOPES, type AccessScope, type TripRange } from '../lib/accessScopes';
@@ -176,9 +176,9 @@ function Hero({ title, sub, headingRef }: { title: string; sub: string; headingR
 function UrlCopy({ copier }: { copier: Copier }) {
   return (
     <>
-      <div className="tp-bc-cap"><Unbroken text={PUBLIC_MCP_URL} testId="connect-bot-url" /></div>
+      <div className="tp-bc-cap"><Unbroken text={publicMcpUrl()} testId="connect-bot-url" /></div>
       <div className="tp-bc-buttons">
-        <CopyButton copier={copier} target="url" text={PUBLIC_MCP_URL} label="複製網址" />
+        <CopyButton copier={copier} target="url" text={publicMcpUrl()} label="複製網址" />
       </div>
     </>
   );

@@ -20,10 +20,14 @@ export const ACCESS_TOKEN_SOON_DAYS = 7;
 export const ACCESS_TOKEN_LIMIT = 10;
 
 /**
- * 公開 MCP 的網址（MuseBot 設定範例用）。固定指向 production api：
- * 使用者貼進第三方工具的一定是正式環境，不跟著本機或 e2e 的 VITE_API_BASE_URL 走。
+ * 公開 MCP 的網址（MuseBot 設定範例用）：由該環境的 `VITE_API_BASE_URL` 推導（`<api>/mcp`），
+ * production 顯示 production 的、stage 顯示 stage 的（#1825），不寫死任何環境的網址。
+ * 以函式在呼叫時讀環境，測試才能用 stubEnv 切換。
  */
-export const PUBLIC_MCP_URL = 'https://trip-planner-api-production.lean-lean.workers.dev/mcp';
+export function publicMcpUrl(): string {
+  const base = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '').replace(/\/+$/, '');
+  return `${base}/mcp`;
+}
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
 

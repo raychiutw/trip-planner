@@ -18,5 +18,6 @@
 
 發版時一起改 `VERSION`、`package.json`、`package-lock.json`、`CHANGELOG.md`；不一致時 `tests/unit/version-sync.test.ts` 會失敗。
 
-- 合併進 `master` 就部署正式站與 staging，並由 `release-tag.yml` 建立 `v<x.y.z>` tag 與 GitHub Release。版號沒變就不建立。
+- 合併進 `master` 只部署 stage，版號由 `scripts/beta-version.sh` 算出。
+- 正式站手動觸發 `deploy-production.yml`，成功後自動建立 `v<x.y.z>` tag 與 GitHub Release，不手動建。步驟見 [`deploy.md`](deploy.md)。
 - 使用者在帳號頁最下方看得到版號與 commit。
