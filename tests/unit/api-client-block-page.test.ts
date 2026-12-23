@@ -92,7 +92,7 @@ describe('apiFetch — edge block page (200 text/html)', () => {
     await p;
 
     expect(caught).toBeInstanceOf(ApiError);
-    expect((caught as ApiError).code).toBe('NET_TIMEOUT'); // AbortError → NET_TIMEOUT
+    expect((caught as ApiError).code).toBe('NET_ABORTED'); // AbortError → NET_ABORTED
     expect(fetchSpy).toHaveBeenCalledTimes(1); // wait 後偵測 abort，沒第二次 fetch
   });
 

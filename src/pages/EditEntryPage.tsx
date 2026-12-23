@@ -37,6 +37,8 @@ import { EditableCategoryChip } from '../components/trip/EditableCategoryChip';
 import { CATEGORY_ICON } from '../components/trip/CategoryPicker';
 import { useAutosave } from '../hooks/useAutosave';
 import { useTripSegments, type TripSegment } from '../hooks/useTripSegments';
+import { getReadCache } from '../lib/offline';
+import { dayKey, entryKey } from '../lib/offline/tripOfflineOps';
 import { useTripMeta, useTripDays } from '../hooks/useTripRead';
 import { POI_TYPE_LABELS, type PoiType } from '../lib/poiCategory';
 import { poiTypeToTone } from '../lib/timelineUtils';
@@ -1088,7 +1090,7 @@ function EditEntryPageContent() {
     let cancelled = false;
     (async () => {
       try {
-        const data = unwrap(await typedApi.get('/api/trips/{id}/entries/{eid}', { path: { id: tripId, eid: String(entryId) } })) as unknown as EntryApi;
+        const data = await getReadCache().read(entryKey(tripId, entryId), async () => unwrap(await typedApi.get('/api/trips/{id}/entries/{eid}', { path: { id: tripId, eid: String(entryId) } })) as unknown as EntryApi);
         if (cancelled) return;
         setEntry(data);
         if (data.master?.poiId != null) {
@@ -1148,9 +1150,9 @@ function EditEntryPageContent() {
         if (!day) return;
         // 2026-07-06 車程重算：存 dayNum 給 handleDeleteStop 做 day-scoped recompute
         entryDayNumRef.current = day.dayNum;
-        const dayData = unwrap(await typedApi.get('/api/trips/{id}/days/{num}', {
+        const dayData = await getReadCache().read(dayKey(tripId, day.dayNum), async () => unwrap(await typedApi.get('/api/trips/{id}/days/{num}', {
           path: { id: tripId, num: String(day.dayNum) },
-        })) as unknown as DayApi;
+        })) as unknown as DayApi);
         if (cancelled) return;
         const timeline = Array.isArray(dayData.timeline) ? dayData.timeline : [];
         const idx = timeline.findIndex((e) => e.id === entryId);
@@ -1314,7 +1316,7 @@ function EditEntryPageContent() {
       if (Object.keys(body).length > 0) {
         requests.push(
           // #1261：entry 欄位走 entry 變更 module（時間變動後 module 內重算車程 + emit）。
-          updateEntry(tripId, entryId, entryDayNumRef.current, body)
+          updateEntry(tripId, entryId, entryDayNumRef.current, body, { queueWhenOffline: true })
             .then((r) => (r.ok ? { scope: 'entry', ok: true, status: 200, text: undefined } : { scope: 'entry', ok: false, status: r.status, text: r.message })),
         );
       }
@@ -1532,6 +1534,16 @@ function EditEntryPageContent() {
     }
   }, [tripId, entryId]);
 
+  // 備選排序／移除收到 409 STALE_ENTRY：先重抓 entryPoisVersion，否則版本卡在舊值，
+  // 之後每次操作都必然 409，只能整頁重載。不自動 retry —— 排序的 newOrder 與移除對象
+  // 都依舊清單決定，清單可能已被其他分頁改過，要讓使用者看過最新清單再操作。
+  const refreshAfterStaleAlternates = useCallback(async (): Promise<Error> => {
+    const refreshed = await refreshEntryPois();
+    return new Error(refreshed
+      ? '備選清單已在別處更新，已重新載入，請再試一次'
+      : '備選清單已在別處更新，請重新整理頁面後再試');
+  }, [refreshEntryPois]);
+
   const handleSetAsMaster = useCallback(async (alt: AlternatePoi) => {
     if (!tripId || altPending) return;
     setAltPending(alt.poiId);
@@ -1609,6 +1621,7 @@ function EditEntryPageContent() {
       // 顯示成功 toast（Codex 2nd-pass review CRITICAL）。
       // round 4 fix F3: OCC token travels via query string (DELETE has no body).
       const r = await removeAlternate(tripId, entryId, entryDayNumRef.current, alt.poiId, entryPoisVersion);
+      if (!r.ok && r.code === 'STALE_ENTRY') throw await refreshAfterStaleAlternates();
       if (!r.ok) throw new Error(`移除備選失敗 (${r.status})${r.message ? `: ${r.message.slice(0, 120)}` : ''}`);
       setAltRemoveConfirm(null);
       await refreshEntryPois();
@@ -1619,7 +1632,7 @@ function EditEntryPageContent() {
     } finally {
       setAltPending(null);
     }
-  }, [tripId, entryId, entryPoisVersion, refreshEntryPois]);
+  }, [tripId, entryId, entryPoisVersion, refreshEntryPois, refreshAfterStaleAlternates]);
 
   const handleReorderAlternate = useCallback(async (poiId: number, direction: 'up' | 'down') => {
     if (!tripId || altPending || alternates.length < 2) return;
@@ -1637,6 +1650,7 @@ function EditEntryPageContent() {
     setAltError(null);
     try {
       const r = await reorderAlternates(tripId, entryId, entryDayNumRef.current, newOrder, entryPoisVersion);
+      if (!r.ok && r.code === 'STALE_ENTRY') throw await refreshAfterStaleAlternates();
       if (!r.ok) throw new Error(r.message || '排序失敗');
       await refreshEntryPois();
     } catch (err) {
@@ -1644,7 +1658,7 @@ function EditEntryPageContent() {
     } finally {
       setAltPending(null);
     }
-  }, [tripId, entryId, alternates, altPending, entryPoisVersion, refreshEntryPois]);
+  }, [tripId, entryId, alternates, altPending, entryPoisVersion, refreshEntryPois, refreshAfterStaleAlternates]);
 
   const handleDeleteStop = useCallback(async () => {
     if (!tripId) return;

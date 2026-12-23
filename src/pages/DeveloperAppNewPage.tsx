@@ -311,7 +311,7 @@ export default function DeveloperAppNewPage() {
           <TitleBar
             title="建立新應用"
             back={handleCancel}
-            backLabel="返回應用列表"
+            backLabel="應用列表"
           />
           <div className="tp-dev-new-inner">
             <div className="tp-dev-new-card">

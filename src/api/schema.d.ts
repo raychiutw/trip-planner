@@ -3463,6 +3463,169 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/currencies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 分帳：幣別清單 */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 支援的幣別（代碼、中文名稱、最小單位、對應國家）；Cache-Control public 1 小時 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CurrencyList"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/{id}/expense-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 分帳設定：讀取 */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 這趟行程的分帳設定；沒設定過回預設值（version 0） */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExpenseSettings"];
+                    };
+                };
+                /** @description 未帶或無效的 bearer（AUTH_REQUIRED／AUTH_INVALID） */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 不是這趟行程的成員（PERM_DENIED）；修改時 viewer 也是 403。已發布行程的非成員同樣讀不到 */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 行程不存在（DATA_NOT_FOUND） */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** 分帳設定：修改 */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ExpenseSettingsPatch"];
+                };
+            };
+            responses: {
+                /** @description 修改後的分帳設定（version 加 1） */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExpenseSettings"];
+                    };
+                };
+                /** @description 驗證失敗（DATA_VALIDATION：JSON 無效、幣別不在清單內或重複、匯率格式不符…） */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 未帶或無效的 bearer（AUTH_REQUIRED／AUTH_INVALID） */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 不是這趟行程的成員（PERM_DENIED）；修改時 viewer 也是 403。已發布行程的非成員同樣讀不到 */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 版本衝突（STALE_ENTRY）：expectedVersion 與目前的 version 不符；或要移除的本國、旅行幣別已有支出或還款使用（EXPENSE_CURRENCY_IN_USE，error.currencies 列出這些幣別） */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExpenseCurrencyInUseError"] | components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
     "/api/trips/{id}/notes": {
         parameters: {
             query?: never;
@@ -9598,6 +9761,773 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trips/{id}/ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 帳本：整本讀取 */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 分帳設定、分帳成員（含自動帶入、尚未存的成員）、支出，以及呼叫者對應的成員與能不能寫 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExpenseLedger"];
+                    };
+                };
+                /** @description 未帶或無效的 bearer（AUTH_REQUIRED／AUTH_INVALID） */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 不是這趟行程的成員（PERM_DENIED）；寫入時 viewer 或沒有 trips:write（刪除為 trips:delete）的憑證也是 403。已發布行程的非成員同樣讀不到 */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 行程不存在，或這個 id 不屬於這趟行程、已被刪除（DATA_NOT_FOUND） */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/{id}/expense-members/{memberId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 分帳成員：新增（用戶端 UUID） */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    memberId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ExpenseMemberCreate"];
+                };
+            };
+            responses: {
+                /** @description 同 id 已存在於這趟行程（含自動帶入、還沒存的成員）：回目前那筆，不比對內容 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExpenseMember"];
+                    };
+                };
+                /** @description 新增的分帳成員（version 1） */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExpenseMember"];
+                    };
+                };
+                /** @description 驗證失敗（DATA_VALIDATION）：JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion；違反分帳規則時另帶 reason */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExpenseInvalidError"] | components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 未帶或無效的 bearer（AUTH_REQUIRED／AUTH_INVALID） */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 不是這趟行程的成員（PERM_DENIED）；寫入時 viewer 或沒有 trips:write（刪除為 trips:delete）的憑證也是 403。已發布行程的非成員同樣讀不到 */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 行程不存在，或這個 id 不屬於這趟行程、已被刪除（DATA_NOT_FOUND） */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 版本衝突（STALE_ENTRY，error.current 為目前那筆）；成員已被支出或還款引用不能刪除（EXPENSE_MEMBER_IN_USE）；帳號已被其他分帳成員對應（EXPENSE_MEMBER_USER_TAKEN） */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExpenseMemberStaleError"] | components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** 分帳成員：刪除 */
+        delete: {
+            parameters: {
+                query: {
+                    /** @description 必填。目前的 version；不符 → 409 STALE_ENTRY */
+                    expectedVersion: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                    memberId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 已刪除；自動帶入的成員刪除後不會再被帶入 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExpenseDeleted"];
+                    };
+                };
+                /** @description 驗證失敗（DATA_VALIDATION）：JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion；違反分帳規則時另帶 reason */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 未帶或無效的 bearer（AUTH_REQUIRED／AUTH_INVALID） */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 不是這趟行程的成員（PERM_DENIED）；寫入時 viewer 或沒有 trips:write（刪除為 trips:delete）的憑證也是 403。已發布行程的非成員同樣讀不到 */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 行程不存在，或這個 id 不屬於這趟行程、已被刪除（DATA_NOT_FOUND） */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 版本衝突（STALE_ENTRY，error.current 為目前那筆）；成員已被支出或還款引用不能刪除（EXPENSE_MEMBER_IN_USE）；帳號已被其他分帳成員對應（EXPENSE_MEMBER_USER_TAKEN） */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExpenseMemberStaleError"] | components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /** 分帳成員：修改 */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    memberId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ExpenseMemberPatch"];
+                };
+            };
+            responses: {
+                /** @description 修改後的分帳成員；自動帶入的成員這時才存進資料庫 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExpenseMember"];
+                    };
+                };
+                /** @description 驗證失敗（DATA_VALIDATION）：JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion；違反分帳規則時另帶 reason */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExpenseInvalidError"] | components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 未帶或無效的 bearer（AUTH_REQUIRED／AUTH_INVALID） */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 不是這趟行程的成員（PERM_DENIED）；寫入時 viewer 或沒有 trips:write（刪除為 trips:delete）的憑證也是 403。已發布行程的非成員同樣讀不到 */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 行程不存在，或這個 id 不屬於這趟行程、已被刪除（DATA_NOT_FOUND） */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 版本衝突（STALE_ENTRY，error.current 為目前那筆）；成員已被支出或還款引用不能刪除（EXPENSE_MEMBER_IN_USE）；帳號已被其他分帳成員對應（EXPENSE_MEMBER_USER_TAKEN） */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExpenseMemberStaleError"] | components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/trips/{id}/expenses/{expenseId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 支出：新增（用戶端 UUID） */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    expenseId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ExpenseCreate"];
+                };
+            };
+            responses: {
+                /** @description 同 id 已存在於這趟行程：回目前那筆，不比對內容 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Expense"];
+                    };
+                };
+                /** @description 新增的支出（version 1）；被引用的自動帶入成員這時才存進資料庫 */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Expense"];
+                    };
+                };
+                /** @description 驗證失敗（DATA_VALIDATION）：JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion；違反分帳規則時另帶 reason */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExpenseInvalidError"] | components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 未帶或無效的 bearer（AUTH_REQUIRED／AUTH_INVALID） */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 不是這趟行程的成員（PERM_DENIED）；寫入時 viewer 或沒有 trips:write（刪除為 trips:delete）的憑證也是 403。已發布行程的非成員同樣讀不到 */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 行程不存在，或這個 id 不屬於這趟行程、已被刪除（DATA_NOT_FOUND） */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** 支出：刪除 */
+        delete: {
+            parameters: {
+                query: {
+                    /** @description 必填。目前的 version；不符 → 409 STALE_ENTRY */
+                    expectedVersion: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                    expenseId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 已刪除 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExpenseDeleted"];
+                    };
+                };
+                /** @description 驗證失敗（DATA_VALIDATION）：JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion；違反分帳規則時另帶 reason */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 未帶或無效的 bearer（AUTH_REQUIRED／AUTH_INVALID） */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 不是這趟行程的成員（PERM_DENIED）；寫入時 viewer 或沒有 trips:write（刪除為 trips:delete）的憑證也是 403。已發布行程的非成員同樣讀不到 */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 行程不存在，或這個 id 不屬於這趟行程、已被刪除（DATA_NOT_FOUND） */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 版本衝突（STALE_ENTRY），error.current 為目前那筆 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExpenseStaleError"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /** 支出：修改 */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    expenseId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ExpensePatch"];
+                };
+            };
+            responses: {
+                /** @description 修改後的支出 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Expense"];
+                    };
+                };
+                /** @description 驗證失敗（DATA_VALIDATION）：JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion；違反分帳規則時另帶 reason */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExpenseInvalidError"] | components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 未帶或無效的 bearer（AUTH_REQUIRED／AUTH_INVALID） */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 不是這趟行程的成員（PERM_DENIED）；寫入時 viewer 或沒有 trips:write（刪除為 trips:delete）的憑證也是 403。已發布行程的非成員同樣讀不到 */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 行程不存在，或這個 id 不屬於這趟行程、已被刪除（DATA_NOT_FOUND） */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 版本衝突（STALE_ENTRY），error.current 為目前那筆 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExpenseStaleError"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/trips/{id}/repayments/{repaymentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 還款：新增（用戶端 UUID） */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    repaymentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RepaymentCreate"];
+                };
+            };
+            responses: {
+                /** @description 同 id 已存在於這趟行程：回目前那筆，不比對內容 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Repayment"];
+                    };
+                };
+                /** @description 新增的還款（version 1）；被引用的自動帶入成員這時才存進資料庫 */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Repayment"];
+                    };
+                };
+                /** @description 驗證失敗（DATA_VALIDATION）：JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion；違反分帳規則時另帶 reason */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExpenseInvalidError"] | components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 未帶或無效的 bearer（AUTH_REQUIRED／AUTH_INVALID） */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 不是這趟行程的成員（PERM_DENIED）；寫入時 viewer 或沒有 trips:write（刪除為 trips:delete）的憑證也是 403。已發布行程的非成員同樣讀不到 */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 行程不存在，或這個 id 不屬於這趟行程、已被刪除（DATA_NOT_FOUND） */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** 還款：刪除 */
+        delete: {
+            parameters: {
+                query: {
+                    /** @description 必填。目前的 version；不符 → 409 STALE_ENTRY */
+                    expectedVersion: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                    repaymentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 已刪除 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExpenseDeleted"];
+                    };
+                };
+                /** @description 驗證失敗（DATA_VALIDATION）：JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion；違反分帳規則時另帶 reason */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 未帶或無效的 bearer（AUTH_REQUIRED／AUTH_INVALID） */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 不是這趟行程的成員（PERM_DENIED）；寫入時 viewer 或沒有 trips:write（刪除為 trips:delete）的憑證也是 403。已發布行程的非成員同樣讀不到 */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 行程不存在，或這個 id 不屬於這趟行程、已被刪除（DATA_NOT_FOUND） */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 版本衝突（STALE_ENTRY），error.current 為目前那筆 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RepaymentStaleError"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /** 還款：修改 */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    repaymentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RepaymentPatch"];
+                };
+            };
+            responses: {
+                /** @description 修改後的還款 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Repayment"];
+                    };
+                };
+                /** @description 驗證失敗（DATA_VALIDATION）：JSON 或欄位格式不符、id 不是 UUID、缺 expectedVersion；違反分帳規則時另帶 reason */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExpenseInvalidError"] | components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 未帶或無效的 bearer（AUTH_REQUIRED／AUTH_INVALID） */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 不是這趟行程的成員（PERM_DENIED）；寫入時 viewer 或沒有 trips:write（刪除為 trips:delete）的憑證也是 403。已發布行程的非成員同樣讀不到 */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 行程不存在，或這個 id 不屬於這趟行程、已被刪除（DATA_NOT_FOUND） */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 版本衝突（STALE_ENTRY），error.current 為目前那筆 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RepaymentStaleError"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -11092,8 +12022,10 @@ export interface components {
             endDate: string;
             title?: string;
             description?: string;
-            /** @description 預設 `JP`。 */
+            /** @description ISO 3166-1 alpha-2 國家代碼，多個以逗號分隔；必須在 `GET /api/currencies` 的國家清單內（不分大小寫，存成大寫並去重複），否則 400。沒給或空字串存成 null。 */
             countries?: string;
+            /** @description `countries` 之中由目的地帶入（不是使用者手動加）的國家，格式與規則同 `countries`。沒給存成 null，代表來源不明。 */
+            destination_countries?: string | null;
             published?: number | boolean;
             /** @enum {string} */
             data_source?: "manual" | "tp-create" | "imported";
@@ -11107,6 +12039,8 @@ export interface components {
             lng?: number | null;
             day_quota?: number | null;
             sub_areas?: string[] | null;
+            /** @description 目的地所在國家的 ISO 3166-1 alpha-2 代碼（不分大小寫，存成大寫；不限於 `GET /api/currencies` 的國家清單）。沒給或格式不對存成 null。 */
+            country?: string | null;
         };
         Trips_ImportResult: {
             /** @enum {boolean} */
@@ -11151,6 +12085,8 @@ export interface components {
             title: string | null;
             description: string | null;
             countries: string | null;
+            /** @description `countries` 之中由目的地帶入的國家；null 代表來源不明。 */
+            destinationCountries: string | null;
             published: number;
             dataSource: string | null;
             lang: string | null;
@@ -11166,6 +12102,8 @@ export interface components {
             lng: number | null;
             dayQuota: number | null;
             subAreas?: unknown;
+            /** @description 目的地所在國家的 ISO 3166-1 alpha-2 代碼；沒有資料為 null。 */
+            country: string | null;
         };
         Trips_Ok: {
             /** @enum {boolean} */
@@ -11175,7 +12113,10 @@ export interface components {
             name?: string;
             title?: string;
             description?: string;
-            countries?: string;
+            /** @description 同建立行程的規則；空字串或 null 清空國家。 */
+            countries?: string | null;
+            /** @description 同建立行程的規則。只帶 `countries` 而沒帶這個欄位時，會清成 null（來源不明）。 */
+            destination_countries?: string | null;
             published?: number | boolean;
             /** @enum {string} */
             data_source?: "manual" | "tp-create" | "imported";
@@ -11370,6 +12311,511 @@ export interface components {
             scope?: string;
             /** @description 把 code 綁定到這把 DPoP 金鑰（RFC 7638 thumbprint） */
             dpop_jkt?: string;
+        };
+        CurrencyList: {
+            items: components["schemas"]["Currency"][];
+        };
+        Currency: {
+            /**
+             * @description ISO 4217 代碼
+             * @example JPY
+             */
+            code: string;
+            /** @example 日圓 */
+            name: string;
+            /** @description 最小單位：0＝整數，2＝小數兩位（依實際付現習慣，不完全照 ISO 4217） */
+            decimals: 0 | 2;
+            /** @description 對應的 ISO 3166-1 alpha-2 國家／地區代碼，依此建議旅行幣別 */
+            countries: string[];
+        };
+        ExpenseLedger: {
+            tripId: string;
+            settings: components["schemas"]["ExpenseSettings"];
+            /** @description 依 sortOrder 排序；已刪除的不列出 */
+            members: components["schemas"]["ExpenseMember"][];
+            /** @description 依日期（沒有日期的排最後）、建立時間排序 */
+            expenses: components["schemas"]["Expense"][];
+            /** @description 依日期、建立時間排序 */
+            repayments: components["schemas"]["Repayment"][];
+            /** @description 呼叫者對應的分帳成員 id；沒有對應時為 null */
+            myMemberId: string | null;
+            /** @description 呼叫者能不能新增、修改、刪除分帳資料 */
+            canWrite: boolean;
+        };
+        ExpenseSettings: {
+            tripId: string;
+            /**
+             * @description 本國幣別；沒設定過為 TWD
+             * @example TWD
+             */
+            homeCurrency: string;
+            /**
+             * @description 旅行幣別，有序；第一個是預設幣別；可以為空
+             * @example [
+             *       "JPY"
+             *     ]
+             */
+            travelCurrencies: string[];
+            /** @description 合併結算用的結算幣別；null＝只做分開結算 */
+            settlementCurrency: string | null;
+            /**
+             * @description 其他幣別 → 結算幣別的匯率（十進位字串）：1 單位該幣別＝多少結算幣別
+             * @example {
+             *       "TWD": "0.2"
+             *     }
+             */
+            rates: {
+                [key: string]: string;
+            };
+            /** @description 樂觀鎖版本；沒設定過為 0，每次修改加 1 */
+            version: number;
+            updatedAt: string | null;
+            /** @description 經由 Bot（委派憑證）寫入時的 Bot 名稱與憑證 id；人工寫入為 null */
+            createdByBot: {
+                name: string;
+                credentialId: string;
+            } | null;
+            /** @description 經由 Bot（委派憑證）寫入時的 Bot 名稱與憑證 id；人工寫入為 null */
+            updatedByBot: {
+                name: string;
+                credentialId: string;
+            } | null;
+        };
+        ExpenseCurrencyInUseError: {
+            error: {
+                /** @enum {string} */
+                code: "EXPENSE_CURRENCY_IN_USE";
+                /** @description 已有支出或還款使用、因此不能移除的幣別 */
+                currencies: string[];
+                message: string;
+                detail?: string;
+            };
+        };
+        /** @description 只改送出的欄位，至少要有一個；檢查以修改後的整份設定為準 */
+        ExpenseSettingsPatch: {
+            /** @description 必填。目前的 version（沒設定過為 0）；不符 → 409 STALE_ENTRY */
+            expectedVersion: number;
+            /**
+             * @description 幣別代碼，必須在 GET /api/currencies 的清單內
+             * @enum {string}
+             */
+            homeCurrency?: "TWD" | "JPY" | "KRW" | "HKD" | "MOP" | "CNY" | "THB" | "VND" | "SGD" | "MYR" | "PHP" | "IDR" | "KHR" | "USD" | "CAD" | "AUD" | "NZD" | "EUR" | "GBP" | "CHF" | "CZK" | "HUF" | "DKK" | "SEK" | "NOK" | "ISK" | "TRY" | "AED" | "INR" | "MNT";
+            /** @description 不可重複、不可包含本國幣別 */
+            travelCurrencies?: ("TWD" | "JPY" | "KRW" | "HKD" | "MOP" | "CNY" | "THB" | "VND" | "SGD" | "MYR" | "PHP" | "IDR" | "KHR" | "USD" | "CAD" | "AUD" | "NZD" | "EUR" | "GBP" | "CHF" | "CZK" | "HUF" | "DKK" | "SEK" | "NOK" | "ISK" | "TRY" | "AED" | "INR" | "MNT")[];
+            /**
+             * @description 必須是本國幣別或旅行幣別之一；null＝不合併結算（此時 rates 必須為空）
+             * @enum {string|null}
+             */
+            settlementCurrency?: "TWD" | "JPY" | "KRW" | "HKD" | "MOP" | "CNY" | "THB" | "VND" | "SGD" | "MYR" | "PHP" | "IDR" | "KHR" | "USD" | "CAD" | "AUD" | "NZD" | "EUR" | "GBP" | "CHF" | "CZK" | "HUF" | "DKK" | "SEK" | "NOK" | "ISK" | "TRY" | "AED" | "INR" | "MNT" | null;
+            /** @description 整份取代。鍵必須是本國幣別或旅行幣別、且不是結算幣別 */
+            rates?: {
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                TWD?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                JPY?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                KRW?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                HKD?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                MOP?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                CNY?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                THB?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                VND?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                SGD?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                MYR?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                PHP?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                IDR?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                KHR?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                USD?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                CAD?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                AUD?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                NZD?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                EUR?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                GBP?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                CHF?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                CZK?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                HUF?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                DKK?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                SEK?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                NOK?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                ISK?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                TRY?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                AED?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                INR?: string;
+                /**
+                 * @description 正的十進位字串，最多 8 位小數
+                 * @example 0.2134
+                 */
+                MNT?: string;
+            };
+        };
+        ExpenseMember: {
+            id: string;
+            name: string;
+            /** @description 對應的帳號 id；只在該帳號目前仍是行程成員時回傳，否則為 null */
+            userId: string | null;
+            /** @description 新支出預設包含 */
+            defaultIncluded: boolean;
+            /** @description 預設份數（正整數） */
+            defaultShares: number;
+            sortOrder: number;
+            /** @description 樂觀鎖版本。自動帶入、還沒存進資料庫的成員為 0；存進資料庫時為 1，之後每次修改加 1 */
+            version: number;
+            /** @description 經由 Bot（委派憑證）寫入時的 Bot 名稱與憑證 id；人工寫入為 null */
+            createdByBot: {
+                name: string;
+                credentialId: string;
+            } | null;
+            /** @description 經由 Bot（委派憑證）寫入時的 Bot 名稱與憑證 id；人工寫入為 null */
+            updatedByBot: {
+                name: string;
+                credentialId: string;
+            } | null;
+        };
+        Expense: {
+            id: string;
+            currency: string;
+            /** @description 金額，以該幣別的最小單位整數表示 */
+            amount: number;
+            payerId: string;
+            /**
+             * @description equal 均分、exact 指定金額、percent 百分比（萬分比）、shares 份數
+             * @enum {string}
+             */
+            splitMethod: "equal" | "exact" | "percent" | "shares";
+            splits: {
+                memberId: string;
+                /** @description 均分不帶；指定金額為最小單位整數；百分比為萬分比整數（加總 10000）；份數為正整數 */
+                value?: number;
+            }[];
+            title: string | null;
+            date: string | null;
+            category: string | null;
+            note: string | null;
+            /** @description 建立者的帳號 id；帳號刪除後為 null */
+            createdBy: string | null;
+            updatedBy: string | null;
+            /** @description 經由 Bot（委派憑證）寫入時的 Bot 名稱與憑證 id；人工寫入為 null */
+            createdByBot: {
+                name: string;
+                credentialId: string;
+            } | null;
+            /** @description 經由 Bot（委派憑證）寫入時的 Bot 名稱與憑證 id；人工寫入為 null */
+            updatedByBot: {
+                name: string;
+                credentialId: string;
+            } | null;
+            /** @description 樂觀鎖版本；建立時為 1，每次修改加 1 */
+            version: number;
+            createdAt: string;
+            updatedAt: string;
+        };
+        Repayment: {
+            id: string;
+            currency: string;
+            /** @description 金額，以該幣別的最小單位整數表示 */
+            amount: number;
+            /** @description 付款（還錢）的分帳成員 */
+            fromId: string;
+            /** @description 收款的分帳成員 */
+            toId: string;
+            date: string | null;
+            note: string | null;
+            /** @description 建立者的帳號 id；帳號刪除後為 null */
+            createdBy: string | null;
+            updatedBy: string | null;
+            /** @description 經由 Bot（委派憑證）寫入時的 Bot 名稱與憑證 id；人工寫入為 null */
+            createdByBot: {
+                name: string;
+                credentialId: string;
+            } | null;
+            /** @description 經由 Bot（委派憑證）寫入時的 Bot 名稱與憑證 id；人工寫入為 null */
+            updatedByBot: {
+                name: string;
+                credentialId: string;
+            } | null;
+            /** @description 樂觀鎖版本；建立時為 1，每次修改加 1 */
+            version: number;
+            createdAt: string;
+            updatedAt: string;
+        };
+        /** @description 違反分帳規則；reason 說明原因（分帳核心的驗證錯誤碼，或 USER_NOT_TRIP_MEMBER） */
+        ExpenseInvalidError: {
+            error: {
+                /** @enum {string} */
+                code: "DATA_VALIDATION";
+                /** @enum {string} */
+                reason: "CURRENCY_NOT_ALLOWED" | "AMOUNT_INVALID" | "PAYER_UNKNOWN" | "SPLIT_METHOD_INVALID" | "SPLIT_EMPTY" | "SPLIT_MEMBER_UNKNOWN" | "SPLIT_MEMBER_DUPLICATE" | "SPLIT_VALUE_INVALID" | "SPLIT_SUM_MISMATCH" | "MEMBER_UNKNOWN" | "SAME_MEMBER" | "USER_NOT_TRIP_MEMBER";
+                message: string;
+                detail?: string;
+            };
+        };
+        ExpenseMemberStaleError: {
+            error: {
+                /** @enum {string} */
+                code: "STALE_ENTRY";
+                current: components["schemas"]["ExpenseMember"];
+                message: string;
+                detail?: string;
+            };
+        };
+        ExpenseMemberCreate: {
+            /** @description 前後空白會去掉，去掉後 1～50 字 */
+            name: string;
+            /** @description 對應的帳號 id，必須是這趟行程目前的成員，且沒有被其他分帳成員對應 */
+            userId?: string | null;
+            /** @description 預設 true */
+            defaultIncluded?: boolean;
+            /** @description 預設 1 */
+            defaultShares?: number;
+            /** @description 預設排在目前所有成員之後 */
+            sortOrder?: number;
+        };
+        /** @description 只改送出的欄位，至少要有一個。userId 送 null 是取消對應 */
+        ExpenseMemberPatch: {
+            /** @description 前後空白會去掉，去掉後 1～50 字 */
+            name?: string;
+            /** @description 對應的帳號 id，必須是這趟行程目前的成員，且沒有被其他分帳成員對應 */
+            userId?: string | null;
+            /** @description 預設 true */
+            defaultIncluded?: boolean;
+            /** @description 預設 1 */
+            defaultShares?: number;
+            /** @description 預設排在目前所有成員之後 */
+            sortOrder?: number;
+            /** @description 必填。目前的 version（自動帶入、還沒存的成員為 0）；不符 → 409 STALE_ENTRY */
+            expectedVersion: number;
+        };
+        ExpenseDeleted: {
+            id: string;
+            /** @enum {boolean} */
+            deleted: true;
+        };
+        ExpenseCreate: {
+            /**
+             * @description 必須是分帳設定的本國幣別或旅行幣別
+             * @enum {string}
+             */
+            currency: "TWD" | "JPY" | "KRW" | "HKD" | "MOP" | "CNY" | "THB" | "VND" | "SGD" | "MYR" | "PHP" | "IDR" | "KHR" | "USD" | "CAD" | "AUD" | "NZD" | "EUR" | "GBP" | "CHF" | "CZK" | "HUF" | "DKK" | "SEK" | "NOK" | "ISK" | "TRY" | "AED" | "INR" | "MNT";
+            /** @description 最小單位整數 */
+            amount: number;
+            payerId: string;
+            /**
+             * @description equal 均分、exact 指定金額、percent 百分比（萬分比）、shares 份數
+             * @enum {string}
+             */
+            splitMethod: "equal" | "exact" | "percent" | "shares";
+            splits: {
+                memberId: string;
+                /** @description 均分不帶；指定金額為最小單位整數；百分比為萬分比整數（加總 10000）；份數為正整數 */
+                value?: number;
+            }[];
+            title?: string | null;
+            /** @example 2027-03-01 */
+            date?: string | null;
+            /**
+             * @description 分類：food 餐飲、transport 交通、lodging 住宿、ticket 門票、shopping 購物、other 其他
+             * @enum {string|null}
+             */
+            category?: "food" | "transport" | "lodging" | "ticket" | "shopping" | "other" | null;
+            note?: string | null;
+        };
+        ExpenseStaleError: {
+            error: {
+                /** @enum {string} */
+                code: "STALE_ENTRY";
+                current: components["schemas"]["Expense"];
+                message: string;
+                detail?: string;
+            };
+        };
+        /** @description 只改送出的欄位，至少要有一個；驗證以修改後的整筆為準 */
+        ExpensePatch: {
+            /**
+             * @description 必須是分帳設定的本國幣別或旅行幣別
+             * @enum {string}
+             */
+            currency?: "TWD" | "JPY" | "KRW" | "HKD" | "MOP" | "CNY" | "THB" | "VND" | "SGD" | "MYR" | "PHP" | "IDR" | "KHR" | "USD" | "CAD" | "AUD" | "NZD" | "EUR" | "GBP" | "CHF" | "CZK" | "HUF" | "DKK" | "SEK" | "NOK" | "ISK" | "TRY" | "AED" | "INR" | "MNT";
+            /** @description 最小單位整數 */
+            amount?: number;
+            payerId?: string;
+            /**
+             * @description equal 均分、exact 指定金額、percent 百分比（萬分比）、shares 份數
+             * @enum {string}
+             */
+            splitMethod?: "equal" | "exact" | "percent" | "shares";
+            splits?: {
+                memberId: string;
+                /** @description 均分不帶；指定金額為最小單位整數；百分比為萬分比整數（加總 10000）；份數為正整數 */
+                value?: number;
+            }[];
+            title?: string | null;
+            /** @example 2027-03-01 */
+            date?: string | null;
+            /**
+             * @description 分類：food 餐飲、transport 交通、lodging 住宿、ticket 門票、shopping 購物、other 其他
+             * @enum {string|null}
+             */
+            category?: "food" | "transport" | "lodging" | "ticket" | "shopping" | "other" | null;
+            note?: string | null;
+            /** @description 必填。目前的 version；不符 → 409 STALE_ENTRY */
+            expectedVersion: number;
+        };
+        RepaymentCreate: {
+            /**
+             * @description 必須是分帳設定的本國幣別或旅行幣別
+             * @enum {string}
+             */
+            currency: "TWD" | "JPY" | "KRW" | "HKD" | "MOP" | "CNY" | "THB" | "VND" | "SGD" | "MYR" | "PHP" | "IDR" | "KHR" | "USD" | "CAD" | "AUD" | "NZD" | "EUR" | "GBP" | "CHF" | "CZK" | "HUF" | "DKK" | "SEK" | "NOK" | "ISK" | "TRY" | "AED" | "INR" | "MNT";
+            /** @description 最小單位整數 */
+            amount: number;
+            /** @description 付款（還錢）的分帳成員 */
+            fromId: string;
+            /** @description 收款的分帳成員；不能和 fromId 相同 */
+            toId: string;
+            /** @example 2027-03-01 */
+            date: string;
+            note?: string | null;
+        };
+        RepaymentStaleError: {
+            error: {
+                /** @enum {string} */
+                code: "STALE_ENTRY";
+                current: components["schemas"]["Repayment"];
+                message: string;
+                detail?: string;
+            };
+        };
+        /** @description 只改送出的欄位，至少要有一個；驗證以修改後的整筆為準 */
+        RepaymentPatch: {
+            /**
+             * @description 必須是分帳設定的本國幣別或旅行幣別
+             * @enum {string}
+             */
+            currency?: "TWD" | "JPY" | "KRW" | "HKD" | "MOP" | "CNY" | "THB" | "VND" | "SGD" | "MYR" | "PHP" | "IDR" | "KHR" | "USD" | "CAD" | "AUD" | "NZD" | "EUR" | "GBP" | "CHF" | "CZK" | "HUF" | "DKK" | "SEK" | "NOK" | "ISK" | "TRY" | "AED" | "INR" | "MNT";
+            /** @description 最小單位整數 */
+            amount?: number;
+            /** @description 付款（還錢）的分帳成員 */
+            fromId?: string;
+            /** @description 收款的分帳成員；不能和 fromId 相同 */
+            toId?: string;
+            /** @example 2027-03-01 */
+            date?: string;
+            note?: string | null;
+            /** @description 必填。目前的 version；不符 → 409 STALE_ENTRY */
+            expectedVersion: number;
         };
     };
     responses: never;

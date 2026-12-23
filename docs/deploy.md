@@ -9,7 +9,7 @@
 | workflow | `deploy-staging.yml` | `deploy-production.yml` |
 | 觸發 | push master（`paths-ignore`：`**/*.md`、`docs/**`）；沒有手動入口，同 commit 重新部署用 Re-run | 只有 `workflow_dispatch`，限 master（非 master 觸發時第一個 job 明確失敗） |
 | build | `npm run build:staging`（Vite mode `staging`，連 stage api） | `npm run build` |
-| 部署 | `wrangler pages deploy --branch=staging`（別名 `https://staging.<專案>.pages.dev`，Pages preview、staging D1） | `--branch=master`（production） |
+| 部署 | `wrangler pages deploy --branch=staging`（別名 `https://staging.trip-planner-dby.pages.dev`，Pages preview、staging D1） | `--branch=master`（production） |
 | 版本號 | `scripts/beta-version.sh`：max(最近正式 tag 的 x.y.(z+N), package.json)，以 `VITE_APP_VERSION` 注入 | `package.json` 版本 |
 | Release | 不建 | 建 `v<版本>`，說明取自 `CHANGELOG.md` |
 
@@ -29,21 +29,18 @@
 
 ## 發版
 
-1. 開 PR：遞增 `package.json` 版本、`CHANGELOG.md` 寫 `## [x.y.z] - 日期` 段落。
+1. 開 PR：依 [`versioning.md`](versioning.md) 遞增版本、`CHANGELOG.md` 寫 `## [x.y.z] - 日期` 段落。
 2. 合併 → stage 自動部署；在 stage 驗證。
 3. 維護者手動觸發 `deploy-production.yml`（Actions → Run workflow，branch 選 master）。
 
-## 第一次切換（Pages Git 整合 → Actions 部署）
+## Cloudflare 與 GitHub 設定
 
-**順序很重要**：Pages 的 Git 整合與新 workflow 同時啟用會重複部署；都停用則上不了線。程式不假設後台已改。
+- Pages 專案（`trip-planner`）的**正式站自動部署要關閉**，否則合併仍會直接上線。PR 的預覽部署要保留，Lighthouse 檢查會用到。
+- GitHub environment `staging`、`production`：部署分支限定 `master`。
+- Actions 變數：`CF_PAGES_PROJECT`、`VITE_SENTRY_DSN`（正式站的 Sentry 回報網址；沒設時正式部署會在掃描時失敗）。
+- Secrets：`CLOUDFLARE_API_TOKEN`（Pages Edit）、`CLOUDFLARE_ACCOUNT_ID`。
 
-前置（使用者手動）：基準 tag `v2.62.2` 已推送；GitHub environment `staging`、`production`（部署分支限定 `master`、無審核人）；Actions 變數 `CF_PAGES_PROJECT`；secrets `CLOUDFLARE_API_TOKEN`（Pages Edit 權限）、`CF_ACCOUNT_ID`；Pages Preview 環境的 Functions 變數與 secrets；trip-planner-api 已設好 stage 的 `ALLOWED_ORIGINS`／`WEB_ORIGIN`（含 stage 別名網址）並部署，web OAuth 允許 stage origin。
+## 回退
 
-1. **合併導入本機制的 PR。** 此時 Pages 的 Git 整合還開著，這次合併仍會照舊自動上 production（最後一次舊式上線）；同時 `deploy-staging.yml` 會第一次跑。
-2. **確認 stage**：workflow 成功、`https://staging.<專案>.pages.dev/version.json` 的版本與環境正確、stage 網頁能登入並連到 stage api。
-3. **關閉 Pages 的 Git 整合自動建置**（Pages 後台 → 設定 → 建置 → 暫停自動部署／中斷 Git 連結）。先關（早於步驟 2 通過）會造成上線中斷；不關則合併仍直接上線、分流失效。
-4. **第一次手動正式發版**：開遞增版本的發版 PR、合併並確認 stage 後，手動觸發 `deploy-production.yml`；確認 production 網頁與 `/version.json`。
-
-回退（任何一步出問題）：
-- 重新開啟 Pages 的 Git 整合自動建置（或重新連結 Git），並在 Actions 停用（Disable）`deploy-staging.yml` 與 `deploy-production.yml`，即回到「合併 master 直接上 production」。
-- production 已部署錯誤版本：在 Pages 後台的 Deployments 把先前的 production 部署 Rollback；再修正後重發。
+- 正式站版本有問題：在 Pages 的 Deployments 把先前的正式部署 Rollback，修正後再發新版。
+- 要回到「合併就上線」：在 Pages 重新開啟正式站自動部署，並停用兩支部署 workflow。

@@ -39,14 +39,14 @@ describe('Day 條高度：scroll-spy 與跳轉對齊', () => {
 describe('--day-strip-h 符合 Day 條實際高度', () => {
   const css = strip(read('css/tokens.css'));
 
-  it('--day-strip-h 是 45px（tab 34 + 上下 padding 5+5 + 底邊框 1）', () => {
-    expect(css).toMatch(/--day-strip-h:\s*45px;/);
+  it('--day-strip-h 是 46px（tab 34 + 上下 padding 5+5 + 上下邊框 1+1）', () => {
+    expect(css).toMatch(/--day-strip-h:\s*46px;/);
     expect(css).not.toMatch(/--day-strip-h:\s*37px/);
   });
 
   it('--sticky-chrome-h 算進 Day 條與 titlebar 的間距，與 sticky top 同一個 token', () => {
-    expect(css).toMatch(/--sticky-chrome-h:\s*calc\(var\(--titlebar-h\) \+ var\(--day-strip-gap\) \+ var\(--day-strip-h\)\)/);
+    expect(css).toMatch(/--sticky-chrome-h:\s*calc\(var\(--titlebar-h\) \+ env\(safe-area-inset-top, 0px\) \+ var\(--day-strip-gap\) \+ var\(--day-strip-h\)\)/);
     const sticky = css.match(/\.tp-map-day-tabs--sticky\s*\{[^}]*\}/)?.[0] ?? '';
-    expect(sticky).toMatch(/top:\s*calc\(var\(--titlebar-h\) \+ var\(--day-strip-gap\)\)/);
+    expect(sticky).toMatch(/top:\s*calc\(var\(--titlebar-h\) \+ env\(safe-area-inset-top, 0px\) \+ var\(--day-strip-gap\)\)/);
   });
 });

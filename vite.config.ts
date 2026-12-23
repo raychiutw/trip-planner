@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 import { resolve } from 'path';
 import { sentryVitePlugin } from '@sentry/vite-plugin';
 import { VitePWA } from 'vite-plugin-pwa';
-import { swRuntimeCaching } from './scripts/sw-api-cache.mjs';
+import { swNavigationFallback, swRuntimeCaching } from './scripts/sw-api-cache.mjs';
 import { mockApiPlugin } from './scripts/vite-mock-api';
 import { devApiProxy } from './scripts/dev-proxy.mjs';
 import { renderHeaders } from './scripts/render-headers.mjs';
@@ -58,7 +58,7 @@ const buildOutputs = (apiBase: string | undefined, environment: string): Plugin 
     configResolved(config) { outDir = resolve(config.root, config.build.outDir); },
     closeBundle() {
       const headersPath = resolve(outDir, '_headers');
-      writeFileSync(headersPath, renderHeaders(readFileSync(headersPath, 'utf8'), apiBase ?? ''));
+      writeFileSync(headersPath, renderHeaders(readFileSync(headersPath, 'utf8'), apiBase ?? '', environment));
       writeFileSync(
         resolve(outDir, 'version.json'),
         JSON.stringify({ version: appVersion, environment, commit: commitSha }) + '\n',
@@ -96,7 +96,7 @@ return {
         // SW 只做 precache 靜態資源 + runtime cache API，不干預頁面導航
         navigateFallback: null,
         // 公開行程離線快取規則：見 scripts/sw-api-cache.mjs（網址取自 VITE_API_BASE_URL）
-        runtimeCaching: swRuntimeCaching(apiBase),
+        runtimeCaching: [swNavigationFallback(), ...swRuntimeCaching(apiBase)],
       },
       manifest: false, // manifest.json already exists in public/
     }),

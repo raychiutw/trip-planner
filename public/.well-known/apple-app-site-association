@@ -1,13 +1,17 @@
 {
   "webcredentials": {
-    "apps": ["8Z6WVFJ574.com.raychiu.tripline"]
+    "apps": ["8Z6WVFJ574.com.raychiu.tripline", "8Z6WVFJ574.com.raychiu.tripline.beta"]
   },
   "applinks": {
     "apps": [],
     "details": [
       {
+        "appID": "8Z6WVFJ574.com.raychiu.tripline.beta",
+        "paths": ["/mobile/beta/oauth/callback"]
+      },
+      {
         "appID": "8Z6WVFJ574.com.raychiu.tripline",
-        "paths": ["/mobile/oauth/callback", "/mobile/uat/oauth/callback", "/s/*"]
+        "paths": ["/mobile/oauth/callback", "/s/*"]
       }
     ]
   }

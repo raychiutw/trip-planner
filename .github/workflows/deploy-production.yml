@@ -13,7 +13,7 @@ name: Deploy Production（手動，限 master）
 #   environment production(部署分支限定 master、無審核人)
 #   變數 CF_PAGES_PROJECT        Cloudflare Pages 專案名稱
 #   secret CLOUDFLARE_API_TOKEN  需有 Pages Edit 權限
-#   secret CF_ACCOUNT_ID         Cloudflare 帳號 ID
+#   secret CLOUDFLARE_ACCOUNT_ID Cloudflare 帳號 ID
 on:
   workflow_dispatch:
 
@@ -137,6 +137,8 @@ jobs:
 
       - name: Build（production 模式,連 production api）
         if: steps.reuse.outputs.reused != 'true'
+        env:
+          VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
         run: npm run build
 
       # 掃描必須在上傳 artifact 與部署之前;沿用的 dist 也要掃。
@@ -182,12 +184,12 @@ jobs:
       - name: 部署(wrangler pages deploy,帶重試)
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
           : "${CF_PAGES_PROJECT:?缺少 Actions 變數 CF_PAGES_PROJECT}"
           : "${CLOUDFLARE_API_TOKEN:?缺少 secret CLOUDFLARE_API_TOKEN}"
-          : "${CLOUDFLARE_ACCOUNT_ID:?缺少 secret CF_ACCOUNT_ID}"
+          : "${CLOUDFLARE_ACCOUNT_ID:?缺少 secret CLOUDFLARE_ACCOUNT_ID}"
           deploy_with_retry() {
             attempt=1
             while :; do
@@ -209,7 +211,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      CF_PAGES_PROJECT: ${{ vars.CF_PAGES_PROJECT }}
       EXPECTED_VERSION: ${{ needs.preflight.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -218,7 +219,7 @@ jobs:
       - name: 檢查網頁與 production api
         run: |
           set -euo pipefail
-          url="https://${CF_PAGES_PROJECT}.pages.dev"
+          url="https://trip-planner-dby.pages.dev"
           api="$(sed -n 's/^VITE_API_BASE_URL=//p' .env.production | tail -1)"
           for i in $(seq 1 20); do
             # 輪詢等 CDN 傳播:單次連不上只是還沒就緒,20 次都不行由迴圈結尾失敗。

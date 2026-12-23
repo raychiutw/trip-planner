@@ -9,7 +9,7 @@
  * leaflet etc) unrelated to TripsListPage's concern.
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { act, render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { act, render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { NewTripProvider } from '../../src/contexts/NewTripContext';
 import { ActiveTripProvider } from '../../src/contexts/ActiveTripContext';
@@ -106,7 +106,7 @@ describe('TripsListPage', () => {
     await screen.findByTestId('trips-list-card-seoul');
     fireEvent.click(screen.getByTestId('trips-list-card-seoul'));
     expect(screen.getByTestId(TRIP_MAIN_PORTAL_ID)).toBeInTheDocument();
-    expect(screen.getByTestId('trips-trip-title')).toHaveTextContent('首爾美食行');
+    expect(screen.getByTestId('titlebar')).toHaveTextContent('首爾美食行');
 
     let finishOld!: (response: Response) => void;
     reply = () => new Promise<Response>((resolve) => { finishOld = resolve; });
@@ -114,7 +114,7 @@ describe('TripsListPage', () => {
     await waitFor(() => expect(finishOld).toBeTypeOf('function'));
     reply = async () => new Response(JSON.stringify([{ ...SAMPLE[0] }, { ...SAMPLE[1], name: '首爾新名稱', title: '首爾新名稱' }]), { status: 200 });
     act(() => window.dispatchEvent(new CustomEvent(EVENT.tripUpdated, { detail: { tripId: 'seoul' } })));
-    expect(await screen.findByTestId('trips-trip-title')).toHaveTextContent('首爾新名稱');
+    await waitFor(() => expect(screen.getByTestId('titlebar')).toHaveTextContent('首爾新名稱'));
     finishOld(new Response(JSON.stringify([SAMPLE[0]]), { status: 200 }));
     await waitFor(() => expect(screen.getByTestId('sidebar-trip-seoul')).toHaveTextContent('首爾新名稱'));
     expect(screen.getByTestId(TRIP_MAIN_PORTAL_ID)).toBeInTheDocument();
@@ -135,7 +135,7 @@ describe('TripsListPage', () => {
     render(<MemoryRouter initialEntries={['/trips?selected=private-link']}><ActiveTripProvider><NewTripProvider><TripsListPage /></NewTripProvider></ActiveTripProvider></MemoryRouter>);
     await screen.findByTestId('sidebar-trip-okinawa');
     expect(screen.getByTestId('embedded-trip-page')).toHaveAttribute('data-trip-id', 'private-link');
-    expect(screen.getByTestId('trips-trip-title')).toHaveTextContent('private-link');
+    expect(screen.getByTestId('titlebar')).toHaveTextContent('private-link');
   });
 
   it('刪除行程後已掛載的側欄同步移除該行程', async () => {
@@ -178,10 +178,19 @@ describe('TripsListPage', () => {
     render(<MemoryRouter initialEntries={['/trips']}><NewTripProvider><TripsListPage /></NewTripProvider></MemoryRouter>);
     await waitFor(() => expect(screen.queryByTestId('trips-list-card-okinawa')).toBeTruthy());
     // Section 4.7 (terracotta-ui-parity-polish): eyebrow 中文化「日本 · N 天」對齊 mockup
-    expect(screen.getByText('日本 · 5 天')).toBeTruthy();
+    expect(screen.getByTestId('trips-list-next-hero')).toHaveTextContent('沖繩之旅');
     // v2.31.31: 對齊 mockup「{owner} · 7/29 出發」spec — 拔掉 memberCount，mobile fit。
-    expect(screen.getByText('7/26 – 7/30')).toBeTruthy();
+    expect(screen.getByText('8/15 – 8/18')).toBeTruthy();
     expect(screen.getByText('韓國 · 4 天')).toBeTruthy();
+  });
+
+  it('#1838 國家為空的行程卡：標籤顯示「行程 · N 天」，配色用預設 accent', async () => {
+    const noCountry = { ...SAMPLE[0], tripId: 'nowhere', name: '未定國家', title: '未定國家', countries: null, dayCount: 3, startDate: null, endDate: null };
+    vi.stubGlobal('fetch', mockApi([], [noCountry]));
+    render(<MemoryRouter initialEntries={['/trips']}><NewTripProvider><TripsListPage /></NewTripProvider></MemoryRouter>);
+    const card = await screen.findByTestId('trips-list-card-nowhere');
+    expect(card).toHaveAttribute('data-tone', 'accent');
+    expect(within(card).getByText('行程 · 3 天')).toBeInTheDocument();
   });
 
   // 2026-05-03 modal-to-fullpage migration: NewTripModal → /trips/new page。
@@ -229,7 +238,7 @@ describe('TripsListPage', () => {
     render(<MemoryRouter initialEntries={['/trips']}><NewTripProvider><TripsListPage /></NewTripProvider></MemoryRouter>);
     await waitFor(() => expect(screen.queryByTestId(TRIP_MAIN_PORTAL_ID)).toBeTruthy());
     // switcher 標題應反映 active trip（seoul），而非第一筆 okinawa。
-    expect(screen.getByTestId('trips-trip-title').textContent).toMatch(/首爾美食行/);
+    expect(screen.getByTestId('titlebar').textContent).toMatch(/首爾美食行/);
   });
 
   // owner 2026-07-21 回報 #2「開關第三欄面板會刷新第二欄」修復：桌機不再由
@@ -313,7 +322,7 @@ describe('TripsListPage — Section 4.7 toolbar (filter/sort/search/owner)', () 
     { tripId: 'taipei', name: '台北', title: '台北', countries: 'TW', published: 1, dayCount: 3, memberCount: 1, owner: 'u@x.com' },
   ];
 
-  it('toolbar 顯示三個 filter tab + sort dropdown + search toggle', async () => {
+  it('toolbar 顯示三個 filter tab + search toggle，排序不在頁面上', async () => {
     mockMatchMedia(false); // ≥720 搜尋欄常駐（#1712），toggle 只在窄螢幕存在
     vi.stubGlobal('fetch', mockApi([{ tripId: 'okinawa' }, { tripId: 'seoul' }, { tripId: 'taipei' }], sample));
     render(<MemoryRouter initialEntries={['/trips']}><NewTripProvider><TripsListPage /></NewTripProvider></MemoryRouter>);
@@ -321,8 +330,37 @@ describe('TripsListPage — Section 4.7 toolbar (filter/sort/search/owner)', () 
     expect(screen.getByTestId('trips-list-tab-all')).toBeTruthy();
     expect(screen.getByTestId('trips-list-tab-mine')).toBeTruthy();
     expect(screen.getByTestId('trips-list-tab-collab')).toBeTruthy();
-    expect(screen.getByTestId('trips-list-sort')).toBeTruthy();
+    expect(screen.queryByTestId('trips-list-sort')).toBeNull();
     expect(screen.getByTestId('trips-list-search-toggle')).toBeTruthy();
+  });
+
+  it('「…」選單四種排序：單選標示目前排序，切分類後仍保留', async () => {
+    const trips = [
+      { tripId: 'b', name: 'B 行程', title: 'B 行程', owner: 'u@x.com', startDate: '2026-05-01', updatedAt: '2026-01-02T00:00:00Z' },
+      { tripId: 'c', name: 'C 行程', title: 'C 行程', owner: 'u@x.com', startDate: null, updatedAt: '2026-01-03T00:00:00Z' },
+      { tripId: 'a', name: 'A 行程', title: 'A 行程', owner: 'u@x.com', startDate: '2026-06-01', updatedAt: '2026-01-01T00:00:00Z' },
+    ];
+    vi.stubGlobal('fetch', mockApi([], trips));
+    render(<MemoryRouter initialEntries={['/trips']}><NewTripProvider><TripsListPage /></NewTripProvider></MemoryRouter>);
+    await screen.findByTestId('trips-list-card-a');
+    const order = () => [...document.querySelectorAll('[data-testid^="trips-list-card-"]')]
+      .map((e) => e.getAttribute('data-testid')!.replace('trips-list-card-', '')).filter((id) => id.length === 1);
+    const radios = () => screen.getAllByRole('menuitemradio', { hidden: true }).filter((r) => r.closest('#trips-more-menu'));
+    const checked = () => radios().filter((r) => r.getAttribute('aria-checked') === 'true').map((r) => r.textContent);
+
+    expect(radios().map((r) => r.textContent)).toEqual(['預設順序', '名稱 A→Z', '最新編輯', '出發日']);
+    expect(checked()).toEqual(['預設順序']);
+    expect(order()).toEqual(['b', 'c', 'a']);
+    fireEvent.click(radios()[1]!);
+    expect(order()).toEqual(['a', 'b', 'c']);
+    expect(checked()).toEqual(['名稱 A→Z']);
+    fireEvent.click(radios()[2]!);
+    expect(order()).toEqual(['c', 'b', 'a']);
+    fireEvent.click(radios()[3]!);
+    expect(order()).toEqual(['b', 'a', 'c']);
+    fireEvent.click(screen.getByTestId('trips-list-tab-mine'));
+    expect(checked()).toEqual(['出發日']);
+    expect(order()).toEqual(['b', 'a', 'c']);
   });
 
   it('filter tab「我的」只顯示 owner === current user 的 trip', async () => {

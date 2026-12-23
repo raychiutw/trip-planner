@@ -11,6 +11,8 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { typedApi, unwrap } from '../lib/api/typed';
+import { getReadCache } from '../lib/offline';
+import { daysKey, tripMetaKey } from '../lib/offline/tripOfflineOps';
 
 export type TripReadStatus = 'idle' | 'loading' | 'ready' | 'error';
 export type TripRead<T> = { data: T | null; status: TripReadStatus };
@@ -55,7 +57,7 @@ export function useTripMeta<T = TripMeta>(tripId: string | undefined, enabled = 
   return useTripResource<T>(
     tripId && enabled ? `/trips/${encodeURIComponent(tripId)}` : null,
     false,
-    () => typedApi.get('/api/trips/{id}', { path: { id: tripId! } }).then(unwrap),
+    () => getReadCache().read(tripMetaKey(tripId!), () => typedApi.get('/api/trips/{id}', { path: { id: tripId! } }).then(unwrap)),
   );
 }
 
@@ -68,7 +70,8 @@ export function useTripDays<T = { id: number; dayNum: number }>(
     ? `/trips/${encodeURIComponent(tripId)}/days${opts.all ? '?all=1' : ''}`
     : null;
   return useTripResource<T[]>(path, true, () =>
-    typedApi.get('/api/trips/{id}/days', { path: { id: tripId! }, ...(opts.all ? { query: { all: '1' } } : {}) }).then(unwrap));
+    getReadCache().read(daysKey(tripId!, !!opts.all), () =>
+      typedApi.get('/api/trips/{id}/days', { path: { id: tripId! }, ...(opts.all ? { query: { all: '1' } } : {}) }).then(unwrap)));
 }
 
 /** 穩定的空陣列：每次 render 新建 [] 會讓依賴它的 useMemo 每次失效。凍結，避免某個 caller 就地 sort／push 後汙染所有頁面。 */

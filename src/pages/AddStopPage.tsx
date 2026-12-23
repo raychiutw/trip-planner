@@ -92,7 +92,7 @@ type AddStopCategory = PoiSearchCategory;
 // v2.33.34: poiTone + poiMeta moved to src/lib/poiSearchHelpers.ts
 
 function deriveDayLabel(day: DayApiRow | null, dayNum: number): string {
-  const dayPad = String(dayNum).padStart(2, '0');
+  const dayPad = String(dayNum);
   if (!day) return `Day ${dayPad}`;
   const date = day.date ?? '';
   if (!date) return `Day ${dayPad}`;
@@ -828,7 +828,7 @@ export default function AddStopPage() {
       if (payloads.length === 0) return;
 
       // #1261：每筆走 entry 變更 module（emit + day-scope 重算在 module，helper single-flight 合併）。
-      const results = await Promise.all(payloads.map((body) => createEntry(tripId, dayNum, body)));
+      const results = await Promise.all(payloads.map((body) => createEntry(tripId, dayNum, body, { queueWhenOffline: true })));
       results.forEach((result, index) => {
         const key = payloadKeys[index];
         if (result.ok && key !== undefined) selection.remove(key);
@@ -899,7 +899,7 @@ export default function AddStopPage() {
             {/* v2.31.33: mobile counter 191px 容不下完整 dayLabel（Day 01 · 7/29（三））→
                 簡化「將加入 Day 01 · 7/29（三）」為「→ Day 01」短 day index。Page header 已顯完整日期。 */}
             {hasDay
-              ? <>已選 <strong>{totalSelected}</strong> 個 → Day {String(dayNum).padStart(2, '0')}</>
+              ? <>已選 <strong>{totalSelected}</strong> 個 → Day {dayNum}</>
               : <>請先選擇加入哪天</>
             }
           </span>
@@ -930,7 +930,7 @@ export default function AddStopPage() {
                       onClick={() => handlePickDay(d.dayNum)}
                       data-testid={`add-stop-daypicker-chip-${d.dayNum}`}
                     >
-                      <span className="tp-add-stop-daypicker-chip-num">Day {String(d.dayNum).padStart(2, '0')}</span>
+                      <span className="tp-add-stop-daypicker-chip-num">Day {d.dayNum}</span>
                       {mmdd && <span className="tp-add-stop-daypicker-chip-date">{mmdd}{d.dayOfWeek ? `（${d.dayOfWeek}）` : ''}</span>}
                     </button>
                   );
@@ -1258,7 +1258,7 @@ export default function AddStopPage() {
                               id="add-stop-custom-time"
                               value={customTime}
                               onChange={setCustomTime}
-                              ariaLabel={`Day ${String(dayNum).padStart(2, '0')} 開始時間`}
+                              ariaLabel={`Day ${dayNum} 開始時間`}
                             />
                           </div>
                           <div className="tp-custom-poi-form-field">

@@ -8,7 +8,7 @@ export const API_ORIGIN_PLACEHOLDER = '__API_ORIGIN__';
  * @param {string} text `_headers` 原文
  * @param {string} apiBaseUrl 該 mode 的 VITE_API_BASE_URL（只取 origin；必須是 https，本機 e2e 的 http://localhost 例外）
  */
-export function renderHeaders(text, apiBaseUrl) {
+export function renderHeaders(text, apiBaseUrl, environment) {
   let origin;
   try {
     const url = new URL(apiBaseUrl);
@@ -18,5 +18,7 @@ export function renderHeaders(text, apiBaseUrl) {
   } catch {
     throw new Error(`VITE_API_BASE_URL 必須是 https 網址（本機 e2e 的 localhost 例外），才能寫進 CSP connect-src：${JSON.stringify(apiBaseUrl)}`);
   }
-  return text.split(API_ORIGIN_PLACEHOLDER).join(origin);
+  const out = text.split(API_ORIGIN_PLACEHOLDER).join(origin);
+  if (environment !== 'staging') return out;
+  return out.replace(/^[ \t]*Report-To:.*\n/gim, '').replace(/; *report-to [^;\s]*/g, '');
 }

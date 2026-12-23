@@ -13,7 +13,7 @@ name: Deploy Stage（Pages preview 別名 staging）
 #   environment staging(部署分支限定 master、無審核人)
 #   變數 CF_PAGES_PROJECT        Cloudflare Pages 專案名稱
 #   secret CLOUDFLARE_API_TOKEN  需有 Pages Edit 權限
-#   secret CF_ACCOUNT_ID         Cloudflare 帳號 ID
+#   secret CLOUDFLARE_ACCOUNT_ID Cloudflare 帳號 ID
 on:
   push:
     branches: [master]
@@ -148,12 +148,12 @@ jobs:
       - name: 部署(wrangler pages deploy,帶重試)
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
           : "${CF_PAGES_PROJECT:?缺少 Actions 變數 CF_PAGES_PROJECT}"
           : "${CLOUDFLARE_API_TOKEN:?缺少 secret CLOUDFLARE_API_TOKEN}"
-          : "${CLOUDFLARE_ACCOUNT_ID:?缺少 secret CF_ACCOUNT_ID}"
+          : "${CLOUDFLARE_ACCOUNT_ID:?缺少 secret CLOUDFLARE_ACCOUNT_ID}"
           deploy_with_retry() {
             attempt=1
             while :; do
@@ -174,7 +174,7 @@ jobs:
           EXPECTED_VERSION: ${{ needs.build.outputs.version }}
         run: |
           set -euo pipefail
-          url="https://staging.${CF_PAGES_PROJECT}.pages.dev"
+          url="https://staging.trip-planner-dby.pages.dev"
           for i in $(seq 1 20); do
             # 輪詢等 CDN 傳播:單次連不上只是還沒就緒,20 次都不行由迴圈結尾失敗。
             if ! code="$(curl -s -o /dev/null -w '%{http_code}' "$url/")"; then code=000; fi
@@ -190,3 +190,7 @@ jobs:
           done
           echo "stage 部署後檢查逾時:$url 的 /version.json 不是 v$EXPECTED_VERSION" >&2
           exit 1
+
+      - name: 煙霧檢查(Beta 登入鏈)
+        run: |
+          scripts/staging-smoke.sh

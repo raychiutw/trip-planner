@@ -45,6 +45,9 @@ const NO_TAB_OVERLAP_PAGES = [
   { name: 'favorites', path: '/favorites' },
   { name: 'account', path: '/account' },
   { name: 'bot', path: '/bot' },
+  { name: 'expense', path: `/trip/${TRIP_ID}/expense` },
+  { name: 'expense-members', path: `/trip/${TRIP_ID}/expense?op=members` },
+  { name: 'expense-settle', path: `/trip/${TRIP_ID}/expense?op=settle` },
   { name: 'bot-token-detail', path: '/bot/token/at-2' },
   { name: 'bot-oauth-detail', path: '/bot/oauth/https%3A%2F%2Fclaude.ai%2Foauth%2Fmcp-client-metadata' },
   { name: 'bot-connect', path: '/bot/connect' },
@@ -81,7 +84,12 @@ const CONTRAST_PAGES = [
 const ESC_CASES = [
   {
     name: 'trip-title-switcher',
-    trigger: (/** @type {import('@playwright/test').Page} */ page) => page.locator('[data-testid$="-trip-title"]').first(),
+    trigger: (/** @type {import('@playwright/test').Page} */ page) => page.getByTestId('trip-hero-trip-title'),
+    overlay: (page) => page.getByRole('menu'),
+  },
+  {
+    name: 'titlebar-trip-switcher',
+    trigger: (page) => page.getByTestId('trips-trip-title'),
     overlay: (page) => page.getByRole('menu'),
   },
   {
@@ -114,14 +122,15 @@ const ESC_CASES = [
 const SCALING_SELECTORS = [
   '.tp-titlebar-title',
   '.tp-titlebar-trip-title-text',
-  '.tp-hero-title',
-  '.tp-hero-sub',
+  '.tp-day-card-title',
+  '.tp-day-card-meta',
   '.tp-map-entry-card-title',
   '.tp-map-entry-card-time',
 ];
 const SCALING_PAGES = [
   { name: 'trip-detail', path: `/trips?selected=${TRIP_ID}` },
   { name: 'map', path: `/trip/${TRIP_ID}/map?day=all` },
+  { name: 'expense', path: `/trip/${TRIP_ID}/expense` },
   { name: 'bot', path: '/bot' },
   { name: 'account', path: '/account' },
 ];
@@ -134,7 +143,7 @@ const SCALING_PAGES = [
  */
 const TOUCH_TARGETS = [
   { name: 'map-day-tab', path: `/trip/${TRIP_ID}/map?day=all`, selector: '.tp-map-day-tab' },
-  { name: 'favorites-chip', path: '/favorites', selector: '.favorites-chip' },
+  { name: 'favorites-chip', path: '/favorites', selector: '.favorites-chip', open: 'favorites-filter-titlebar' },
   { name: 'account-name-edit', path: '/account', selector: '.tp-account-hero-name-edit' },
 ];
 
@@ -167,13 +176,12 @@ const H1_PAGES = [
 /** @type {PageCase[]} */
 const PAGES = [
   {
-    // F13：手機行程下拉出界。標題列的行程切換器，是手機切換行程的唯一入口。
+    // F13：手機行程下拉出界。行程 hero 標題旁的切換鈕，是手機不用捲動就能切換行程的入口（#1879）。
     name: 'trip-title-switcher',
     path: `/trips?selected=${TRIP_ID}`,
     open: async (page) => {
-      // 195px（200% 縮放）下標題列擠到只剩 12px 寬的 chevron，Playwright 的 actionability 點不下去
-      // （titlebar 擁擠屬 F3，待 owner 決定）；這裡只驗浮層幾何，所以直接觸發 DOM click。
-      await page.locator('[data-testid$="-trip-title"]').first().evaluate((el) => /** @type {HTMLElement} */ (el).click());
+      await expect(page.getByTestId('trip-hero-trip-title')).toBeInViewport();
+      await page.getByTestId('trip-hero-trip-title').evaluate((el) => /** @type {HTMLElement} */ (el).click());
       await page.getByRole('menu').first().waitFor();
     },
   },
@@ -433,11 +441,20 @@ test.describe('設計審查守門（#1445）', () => {
         }
 
         if (theme === 'light' && (width === 390 || width === 1440)) {
-          for (const c of ESC_CASES) {
+          for (const c of ESC_CASES.filter((x) => width <= 760 || x.name !== 'titlebar-trip-switcher')) {
             test(`Esc 關閉並還焦：${c.name}`, async ({ page, browserName }) => {
               await page.goto(`/trips?selected=${TRIP_ID}`);
               await page.waitForLoadState('networkidle');
               const trigger = c.trigger(page);
+              if (c.name === 'trip-title-switcher') await expect(trigger).toBeInViewport();
+              if (width <= 760 && c.name === 'titlebar-trip-switcher') {
+                await page.evaluate(() => {
+                  const main = document.querySelector('.app-shell-main');
+                  const scroller = main && main.scrollHeight > main.clientHeight ? main : document.scrollingElement;
+                  scroller?.scrollBy(0, 900);
+                });
+                await expect(trigger).toBeVisible();
+              }
               await trigger.scrollIntoViewIfNeeded();
               // chromium 用 DOM click 開啟（焦點會留在觸發按鈕上）；webkit 改鍵盤啟動，見 open-by-activation.js
               await openByActivation(trigger, page, browserName);
@@ -570,6 +587,7 @@ test.describe('設計審查守門（#1445）', () => {
           test('收藏頁兩排篩選各有可見的列標籤', async ({ page }) => {
             await page.goto('/favorites');
             await page.waitForLoadState('networkidle');
+            if (width === 390) await page.getByTestId('favorites-filter-titlebar').click();
             for (const [testid, label] of [['favorites-region-row', '地區'], ['favorites-type-row', '類型']]) {
               const row = page.getByTestId(testid);
               await expect(row, `${testid} 應存在`).toBeVisible();
@@ -613,6 +631,10 @@ test.describe('設計審查守門（#1445）', () => {
             test(`點擊區域 ≥44px：${c.name}`, async ({ page }) => {
               await page.goto(c.path);
               await page.waitForLoadState('networkidle');
+              if (c.open) {
+                await page.getByTestId(c.open).click();
+                await expect(page.locator(c.selector).first()).toBeVisible();
+              }
               const bad = await smallHitAreas(page, c.selector);
               expect(bad, `${c.name} @ ${width}px：\n${bad.join('\n')}`).toEqual([]);
             });

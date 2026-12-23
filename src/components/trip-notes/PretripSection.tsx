@@ -13,7 +13,7 @@ import { CSS } from '@dnd-kit/utilities';
 import Icon from '../shared/Icon';
 import AlertPanel from '../shared/AlertPanel';
 import ConfirmModal from '../shared/ConfirmModal';
-import { typedApi, unwrap } from '../../lib/api/typed';
+import { createNote, updateNoteField, deleteNote, reorderNotes, setNoteMaintenance } from '../../lib/noteMutations';
 import { showToast } from '../shared/Toast';
 import NoteBotSource, { NOTE_BOT_SOURCE_STYLES, type NoteBotSourceFields } from './NoteBotSource';
 
@@ -257,7 +257,7 @@ export default function PretripSection({
     if (busy) return;
     setBusy(true); setError(null);
     try {
-      const created = await unwrap(await typedApi.post('/api/trips/{id}/notes/pretrip', { path: { id: tripId }, body: {} })) as TripPretripNote;
+      const created = await createNote<TripPretripNote>(tripId, 'pretrip');
       onChange([...items, created]);
       setEditingId(created.id);
     } catch (err) {
@@ -277,12 +277,7 @@ export default function PretripSection({
     setBusy(true);
     setError(null);
     try {
-      const updated = await unwrap(
-        await typedApi.patch('/api/trips/{id}/notes/{section}/{rowId}/maintenance', {
-          path: { id: tripId, section: 'pretrip', rowId: String(noteId) },
-          body: { managedBy: 'human', expectedVersion: note.version },
-        }),
-      ) as TripPretripNote;
+      const updated = await setNoteMaintenance<TripPretripNote>(tripId, 'pretrip', note, 'human');
       onChange(items.map((item) => (item.id === noteId ? updated : item)));
       setEditingId(noteId);
       showToast('已改為人工維護，Bot 不會覆蓋此項目', 'info', 4000);
@@ -300,13 +295,7 @@ export default function PretripSection({
     if (note[field] === value) return;
     setError(null);
     try {
-      const snakeField = (field as string).replace(/[A-Z]/g, (m) => '_' + m.toLowerCase());
-      const updated = await unwrap(
-        await typedApi.patch('/api/trips/{id}/notes/pretrip/{rowId}', {
-          path: { id: tripId, rowId: String(noteId) },
-          body: { [snakeField]: value, expectedVersion: note.version },
-        }),
-      ) as TripPretripNote;
+      const updated = await updateNoteField<TripPretripNote>(tripId, 'pretrip', note, field as string, value);
       onChange(items.map((n) => (n.id === noteId ? updated : n)));
       if (note.managedBy === 'ai' && updated.managedBy === 'human') {
         showToast('已改為人工維護，Bot 不會覆蓋此項目', 'info', 4000);
@@ -319,7 +308,7 @@ export default function PretripSection({
   const handleDelete = useCallback(async (noteId: number) => {
     setError(null);
     try {
-      await unwrap(await typedApi.delete('/api/trips/{id}/notes/pretrip/{rowId}', { path: { id: tripId, rowId: String(noteId) } }));
+      await deleteNote(tripId, 'pretrip', noteId);
       onChange(items.filter((n) => n.id !== noteId));
       setPendingDeleteId(null);
       if (editingId === noteId) setEditingId(null);
@@ -334,12 +323,7 @@ export default function PretripSection({
     if (!note || note.origin !== 'ai' || note.managedBy !== 'human') return;
     setError(null);
     try {
-      const updated = await unwrap(
-        await typedApi.patch('/api/trips/{id}/notes/{section}/{rowId}/maintenance', {
-          path: { id: tripId, section: 'pretrip', rowId: String(noteId) },
-          body: { managedBy: 'ai', expectedVersion: note.version },
-        }),
-      ) as TripPretripNote;
+      const updated = await setNoteMaintenance<TripPretripNote>(tripId, 'pretrip', note, 'ai');
       onChange(items.map((item) => (item.id === noteId ? updated : item)));
       showToast('已交還 Bot 維護，Bot 之後可以更新此項目', 'success', 4000);
     } catch (err) {
@@ -356,10 +340,7 @@ export default function PretripSection({
     const reordered = arrayMove(items, oldIndex, newIndex);
     onChange(reordered);
     try {
-      await typedApi.patch('/api/trips/{id}/notes/pretrip/reorder', {
-        path: { id: tripId },
-        body: { items: reordered.map((n, i) => ({ id: n.id, sortOrder: i })) },
-      });
+      await reorderNotes(tripId, 'pretrip', reordered.map((n) => n.id));
     } catch (err) {
       setError(err instanceof Error ? err.message : '排序失敗');
       onChange(items);

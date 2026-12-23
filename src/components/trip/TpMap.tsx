@@ -35,7 +35,7 @@ import {
   type SegmentPair,
 } from '../../lib/mapHelpers';
 import type { MapPin, Coord } from '../../lib/mapTypes';
-import type { GooglePoiClick } from '../../lib/mapHelpers';
+import type { GooglePoiClick, MapInsets } from '../../lib/mapHelpers';
 import MapSkeleton from './MapSkeleton';
 import PageErrorState from '../shared/PageErrorState';
 import { MapLoadBlockedError } from '../../lib/maps/mapLoad';
@@ -90,6 +90,8 @@ export interface TpMapProps {
   zoomControlPosition?:
     | 'TOP_LEFT' | 'TOP_RIGHT' | 'BOTTOM_LEFT' | 'BOTTOM_RIGHT'
     | 'LEFT_CENTER' | 'RIGHT_CENTER';
+  /** 蓋在地圖上下緣的浮層高度；自動縮放與聚焦會避開。 */
+  getInsets?: () => MapInsets | null;
   /** Optional caller-owned action beside retry when the map cannot load. */
   errorAction?: React.ReactNode;
 }
@@ -184,6 +186,7 @@ const TpMap = memo(function TpMap({
   fitOnce = false,
   onMapReady,
   zoomControlPosition,
+  getInsets,
   errorAction,
 }: TpMapProps) {
   const showRoutes = routes ?? (mode === 'overview');
@@ -196,6 +199,7 @@ const TpMap = memo(function TpMap({
     clickableIcons: !!onPoiClick,
     onPoiClick,
     onMapClick,
+    getInsets,
   });
 
   // Expose google.maps.Map handle to parent (one-shot when ready, null on cleanup).

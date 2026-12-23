@@ -40,5 +40,13 @@ fi
 if [ -f "$dist/version.json" ] && ! grep -qE "\"environment\": *\"$mode\"" "$dist/version.json"; then
   err "version.json 的環境不是 $mode"
 fi
+sentry="$(grep -oE '[a-z0-9]+\.ingest\.[a-z0-9.]*sentry\.io' "$root/public/_headers" | sort -u | head -1)"
+[ -n "$sentry" ] || err "public/_headers 讀不到正式 Sentry 主機"
+if [ "$mode" = production ]; then
+  grep -rqF --include='*.js' -- "$sentry" "$dist" || err "JS bundle 沒有 Sentry 回報網址(缺少 VITE_SENTRY_DSN?)"
+else
+  if grep -rqF -- "$sentry" "$dist"; then err "產物含正式 Sentry 主機 $sentry"; fi
+  if [ -f "$dist/_headers" ] && grep -vE '^[[:space:]]*#' "$dist/_headers" | grep -qiE 'report-to|report-uri'; then err "_headers 還會回報到正式 Sentry"; fi
+fi
 [ "$fail" -eq 0 ] && echo "OK:dist 是 $mode 產物"
 exit "$fail"

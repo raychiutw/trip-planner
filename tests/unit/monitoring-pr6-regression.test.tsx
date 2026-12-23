@@ -37,13 +37,13 @@ describe('G11: ServerStatusBanner', () => {
     const banner = container.querySelector('[data-testid="server-status-banner"]');
     expect(banner).toBeTruthy();
     expect(banner?.getAttribute('role')).toBe('alert');
-    expect(banner?.textContent).toContain('連線中斷');
-    expect(banner?.textContent).toContain('自動上傳');
+    expect(banner?.textContent).toContain('目前離線');
     vi.useRealTimers();
   });
 
   it('mount 在 main.tsx root（ErrorBoundary > BrowserRouter 下 DarkModeInit 旁）', () => {
-    expect(MAIN).toMatch(/import \{ ServerStatusBanner \} from '\.\.\/components\/ServerStatusBanner'/);
-    expect(MAIN).toMatch(/<DarkModeInit \/>\s+<ServerStatusBanner \/>/);
+    expect(MAIN).toMatch(/import \{ OfflineQueueStatus \} from '\.\.\/components\/OfflineQueueStatus'/);
+    expect(MAIN).toMatch(/<DarkModeInit \/>\s+<OfflineQueueStatusHost \/>/);
+    expect(readFileSync(join(__dirname, '../../src/components/OfflineQueueStatus.tsx'), 'utf8')).toMatch(/<ServerStatusBanner pendingCount=\{pending\} \/>/);
   });
 });

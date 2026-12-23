@@ -26,7 +26,7 @@ test.beforeEach(async ({ page }) => {
 test.describe('Layout quality gates', () => {
   test('desktop trip detail exposes current TitleBar menu actions', async ({ page }) => {
     await page.goto(`/trips?selected=${TRIP_ID}`);
-    await expect(page.getByRole('heading', { name: /2026 沖繩自駕五日遊/ })).toBeVisible();
+    await expect(page.getByTestId('trip-hero').getByRole('heading', { name: /2026 沖繩自駕五日遊/ })).toBeVisible();
 
     await page.getByTestId('trips-embedded-menu-trigger').click();
     const menu = page.getByTestId(`trip-embedded-menu-${TRIP_ID}`);
@@ -42,7 +42,7 @@ test.describe('Layout quality gates', () => {
   test('desktop trip detail exposes timeline reorder affordances', async ({ page }) => {
     await page.goto(`/trips?selected=${TRIP_ID}`);
     await expect(page).toHaveURL(new RegExp(`/trips\\?selected=${TRIP_ID}`));
-    await expect(page.getByRole('heading', { name: /2026 沖繩自駕五日遊/ })).toBeVisible();
+    await expect(page.getByTestId('trip-hero').getByRole('heading', { name: /2026 沖繩自駕五日遊/ })).toBeVisible();
 
     // rev2 F5：reorder affordance = ⋯ context menu「重新排序」→ 排序模式顯 grip（resting 列不放常駐
     // grip，Apple 慣例）。展開 caret 恆在。

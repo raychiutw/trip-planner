@@ -36,4 +36,5 @@ w.require_download_then_deploy("deploy", "dist-staging-${{ github.run_id }}")
 w.require_retrying_deploy("deploy", "staging")
 w.require_run("deploy", /= "staging" \]/, "事後檢查必須確認 /version.json 的環境值是 staging")
 w.require_run("deploy", /version\.json/, "事後檢查必須讀 /version.json")
+w.require_run("deploy", /scripts\/staging-smoke\.sh/, "部署後必須檢查 Beta 登入鏈")
 w.done

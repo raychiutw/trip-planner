@@ -61,6 +61,17 @@ secret（`SESSION_SECRET`、`OAUTH_SIGNING_PRIVATE_KEY`）一律用本機自己�
 `wrangler dev` 起在 8787，web 的 `.env.local` 設 `VITE_API_BASE_URL=http://localhost:8787`（不設 `DEV_API_PROXY_TARGET`）。
 新 api 的 `validate-redirect-uris` 允許 `http://localhost` 的 redirect URI，但 `tripline-web` client 要在本機 D1 登記 `http://localhost:5173/...`。
 
+### staging 網頁版（Beta App 的登入頁）
+
+Tripline Beta App 連 staging api；登入時 api 把使用者導到 `${WEB_ORIGIN}/oauth/authorize`，這頁要由**連 staging api 的網頁版**提供：`https://staging.trip-planner-dby.pages.dev`（Cloudflare Pages 的 branch alias，不影響正式部署）。staging api 的 `WEB_ORIGIN`、`ALLOWED_ORIGINS` 設在 trip-planner-api 的 `wrangler.toml` 頂層 `[vars]`。
+
+**自動部署**：合併進 master 後由 `.github/workflows/deploy-staging.yml` 建置、掃描、部署，最後跑煙霧檢查；PR 的 CI 會建置並掃描 staging 產物，但不部署。正式站的發版流程見 [`docs/deploy.md`](docs/deploy.md)。
+
+- `scripts/scan-dist.sh`：產物不得含另一個環境的 api 網址；staging 不得回報到正式 Sentry。
+- `scripts/staging-smoke.sh`：Beta client 的 authorize 要 302 到 staging 網頁的 `/oauth/authorize`、該頁 200、CORS 預檢要 204 且放行 staging 網頁。
+
+**壞了看哪裡**：煙霧檢查失敗時，authorize 導向錯看 api 的 `WEB_ORIGIN`，預檢失敗看 api 的 `ALLOWED_ORIGINS`。
+
 ## 每次改 code 前
 
 **先讀 [AGENTS.md](AGENTS.md)。** 本專案以 Matt Pocock 官方技能鏈為預設：依工作規模走 `/grill-with-docs → /to-spec → /to-tickets → /implement → /code-review`，再套用 Tripline 的 feature branch、驗證與 PR 規則；小型且已定案的單一 session 變更可直接進 `/implement`。

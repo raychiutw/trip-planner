@@ -29,7 +29,9 @@ import { RailRowMenu, type RailMenuItem } from '../components/trip/RailRowMenu';
 import { RAIL_MENU_STYLES } from '../components/trip/TimelineRail.styles';
 import PageErrorState from '../components/shared/PageErrorState';
 import EmptyState from '../components/shared/EmptyState';
+import BrandHero from '../components/shared/BrandHero';
 import { shortcutAttrs } from '../lib/globalShortcuts';
+import { MQ_COMPACT } from '../lib/breakpoints';
 import AppShell from '../components/shell/AppShell';
 import { useRegisterRefresh } from '../contexts/RefreshContext';
 import DesktopSidebarConnected from '../components/shell/DesktopSidebarConnected';
@@ -100,18 +102,7 @@ const SCOPED_STYLES = `
 /* #1445：手機底部讓出浮動 tab bar 的高度；原固定 32px 比 tab bar 佔位少，捲到底最後一張卡的「加入行程」被蓋住。 */
 @media (max-width: 1023px) { .favorites-wrap { padding: 16px 16px max(32px, calc(var(--nav-overlay-h, 0px) + 16px)); gap: 12px; } }
 
-.favorites-eyebrow {
-  font-size: var(--font-size-eyebrow);
-  font-weight: 700;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: var(--color-muted);
-}
-.favorites-count-meta {
-  color: var(--color-muted); margin: 0;
-  font-size: var(--font-size-footnote);
-  font-variant-numeric: tabular-nums;
-}
+.favorites-wrap > .tp-brand-hero { margin: 0; }
 
 .favorites-search {
   display: flex; align-items: center; gap: 8px;
@@ -139,6 +130,10 @@ const SCOPED_STYLES = `
   display: flex; flex-wrap: wrap; gap: 8px;
   align-items: center;
 }
+.favorites-filter-summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  font-size: var(--font-size-footnote); color: var(--color-muted);
+}
 /* #1445 F10：兩排 chip 樣式相同，加列標籤分辨層級（aria-hidden：群組已有 aria-label，不重複朗讀）。 */
 .favorites-row-label {
   flex: 0 0 auto;
@@ -162,10 +157,11 @@ const SCOPED_STYLES = `
 .favorites-chip::before { content: ''; position: absolute; inset: -4px 0; } /* #1445 F4：視覺 36px，點擊區 44px */
 .favorites-chip:hover { background: var(--color-tertiary); color: var(--color-foreground); }
 .favorites-chip[aria-pressed="true"] {
-  background: var(--color-accent-subtle);
-  color: var(--color-accent-deep);
+  background: var(--color-accent-bg);
+  color: var(--color-selected-fg);
   border-color: var(--color-accent-bg);
 }
+.favorites-chip[aria-pressed="true"] .favorites-chip-count { color: inherit; }
 .favorites-chip-count {
   font-variant-numeric: tabular-nums;
   font-weight: 600; color: var(--color-muted); /* #1423：不用 opacity 稀釋 */
@@ -448,6 +444,7 @@ export default function PoiFavoritesPage() {
   const [searchFilter, setSearchFilter] = useState('');
   const [typeFilter, setTypeFilter] = useState<string>('all');
   const [regionFilter, setRegionFilter] = useState<string>('all');
+  const [filtersOpen, setFiltersOpen] = useState(() => !window.matchMedia(MQ_COMPACT).matches);
   const [page, setPage] = useState(1);
 
   const loadFavorites = useCallback(async () => {
@@ -495,6 +492,23 @@ export default function PoiFavoritesPage() {
     keys.sort((a, b) => (regionCounts.get(b) ?? 0) - (regionCounts.get(a) ?? 0));
     return keys;
   }, [regionCounts]);
+
+  const favoritesHero = (
+    <BrandHero
+      testId="favorites-hero"
+      titleLevel={2}
+      eyebrow={<span data-testid="favorites-eyebrow">我的收藏</span>}
+      eyebrowIcon="heart"
+      title={<span data-testid="favorites-count">{favorites.length} 個地點</span>}
+      subtitle={regionOptions.slice(0, 3).map((r) => `${r} ${regionCounts.get(r) ?? 0}`).join(' · ') || undefined}
+    />
+  );
+
+  const hasFavorites = status === 'data' && favorites.length > 0;
+  const activeFilters = [
+    typeFilter === 'all' ? null : TYPE_FILTER_OPTIONS.find((o) => o.key === typeFilter)?.label,
+    regionFilter === 'all' ? null : regionFilter,
+  ].filter(Boolean).join('、');
 
   const filteredFavorites = useMemo(() => {
     const q = searchFilter.trim().toLowerCase();
@@ -608,21 +622,35 @@ export default function PoiFavoritesPage() {
       <style>{RAIL_MENU_STYLES}</style>
       <TitleBar
         title="收藏"
+        rootTab
         account={<AccountCircle />}
         actions={
-          <button
-            type="button"
-            className="tp-titlebar-action"
-            onClick={() => navigate('/explore')}
-            aria-label="探索"
-            title="探索"
-            data-testid="favorites-explore-titlebar"
-          >
-            {/* §6b：原用 search 放大鏡 icon 與頁內搜尋列放大鏡撞（像兩個搜尋）。改
-                sidebar-explore（探索語意），消除重複、與頁內 .favorites-search 區隔。 */}
-            <Icon name="sidebar-explore" />
-            <span className="tp-titlebar-action-label">探索</span>
-          </button>
+          <>
+            <button
+              type="button"
+              className="tp-titlebar-action"
+              onClick={() => navigate('/explore')}
+              aria-label="新增收藏"
+              title="新增收藏"
+              data-testid="favorites-explore-titlebar"
+            >
+              <Icon name="plus" />
+              <span className="tp-titlebar-action-label">新增收藏</span>
+            </button>
+            <button
+              type="button"
+              className={`tp-titlebar-action${activeFilters ? ' is-active' : ''}`}
+              onClick={() => setFiltersOpen((o) => !o)}
+              disabled={!hasFavorites}
+              aria-expanded={hasFavorites && filtersOpen}
+              aria-label={activeFilters ? `篩選，已套用${activeFilters}` : '篩選'}
+              title="篩選"
+              data-testid="favorites-filter-titlebar"
+            >
+              <Icon name="filter-lines" />
+              <span className="tp-titlebar-action-label">篩選</span>
+            </button>
+          </>
         }
       />
       <div className="favorites-wrap" data-testid="favorites-page">
@@ -652,6 +680,8 @@ export default function PoiFavoritesPage() {
           />
         )}
 
+        {status === 'data' && favorites.length === 0 && favoritesHero}
+
         {status === 'data' && favorites.length === 0 && (
           <EmptyState
             eyebrow="我的收藏"
@@ -667,11 +697,6 @@ export default function PoiFavoritesPage() {
 
         {status === 'data' && favorites.length > 0 && (
           <>
-            <div>
-              <div className="favorites-eyebrow" data-testid="favorites-eyebrow">我的收藏</div>
-              <p className="favorites-count-meta" data-testid="favorites-count">{favorites.length} 個收藏景點</p>
-            </div>
-
             <div className="favorites-search">
               <span className="search-icon"><Icon name="search" /></span>
               <input
@@ -685,9 +710,11 @@ export default function PoiFavoritesPage() {
               />
             </div>
 
+            {favoritesHero}
+
             {/* v2.31.32: 只有 1 region group 時「全部 N / {region} N」count 完全等價，
                 UI 多餘。≥2 group 才顯 row（有實際 filter 意義）。 */}
-            {regionOptions.length >= 2 && (
+            {filtersOpen && regionOptions.length >= 2 && (
               <div
                 className="favorites-region-row"
                 role="group"
@@ -719,7 +746,7 @@ export default function PoiFavoritesPage() {
               </div>
             )}
 
-            <div
+            {filtersOpen && <div
               className="favorites-type-row"
               role="group"
               aria-label="景點類型篩選"
@@ -738,7 +765,16 @@ export default function PoiFavoritesPage() {
                   {opt.label}
                 </button>
               ))}
-            </div>
+            </div>}
+
+            {!filtersOpen && activeFilters && (
+              <div className="favorites-filter-summary" data-testid="favorites-filter-summary">
+                <span>篩選：{activeFilters}</span>
+                <button type="button" className="favorites-no-match-clear" onClick={() => { setTypeFilter('all'); setRegionFilter('all'); }}>
+                  清除篩選
+                </button>
+              </div>
+            )}
 
             {selectedFavorites.length > 0 && (
               <div

@@ -65,6 +65,7 @@ body:not(.dark) { color-scheme: light; }
     --color-foreground: #2A1F18;
     --color-muted: #6F5A47;
     --color-accent-foreground: #FFFFFF;
+    --color-switch-thumb: #FFFFFF;
     --color-border: #EADFCF;
     --color-line-strong: #C8B89F;
     /* 互動控制項邊界（owner 2026-07-20 拍板）：輸入框 / outline 按鈕的背景與頁面同為奶油色，
@@ -217,13 +218,13 @@ body:not(.dark) { color-scheme: light; }
     /* Sticky chrome dynamic heights — single source of truth for TitleBar +
      * DayNav strip + #dayN anchor scroll-margin. Dynamic via @media so anchor
      * offset stays in sync if heights change.
-     * Desktop: 64 (titlebar) + 8 (gap) + 45 (day strip) = 117
-     * Compact: 56 + 8 + 45 = 109
+     * Desktop: 64 (titlebar) + 8 (gap) + 46 (day strip) = 118
+     * Compact: 56 + 8 + 46 = 110
      * scroll-margin-top adds ~9px breathing room. */
     --titlebar-h: 64px;
-    --day-strip-h: 45px;
+    --day-strip-h: 46px;
     --day-strip-gap: 8px;
-    --sticky-chrome-h: calc(var(--titlebar-h) + var(--day-strip-gap) + var(--day-strip-h));
+    --sticky-chrome-h: calc(var(--titlebar-h) + env(safe-area-inset-top, 0px) + var(--day-strip-gap) + var(--day-strip-h));
     --anchor-scroll-margin: calc(var(--sticky-chrome-h) + 9px);
 
     /* Z-index */
@@ -323,6 +324,7 @@ body:not(.dark) { color-scheme: light; }
 /* ===== Composite tokens on body (let .dark overrides take effect) ===== */
 body {
     --color-glass-nav: color-mix(in srgb, var(--color-background) 92%, transparent);
+    --gradient-brand: linear-gradient(160deg, var(--color-accent-bg), var(--color-accent-subtle));
 
     /* 底部 tab 膠囊材質（2026-07-21）。
      *
@@ -374,6 +376,10 @@ body.dark {
 
 /* ===== Non-utility tokens ===== */
 :root {
+    --radius-grouped: 26px;
+    --radius-hero: 28px;
+    --radius-hero-stat: 14px;
+    --list-row-min-h: 60px;
     --scrollbar-thumb: #C8B89F;
     --scrollbar-thumb-hover: #A89978;
     /* TripPage 列印模式的「離開」鈕用 Tailwind 任意值（class 裡直接寫變數名）引用，不是 var() ——
@@ -702,49 +708,85 @@ body.dark {
      * (.tp-page 只有 TripPage 用)。Hero 自帶 padding，content 不會貼太緊。 */
     .tp-page { padding: 0 40px 48px; max-width: 1440px; margin: 0 auto; }
 
-    /* Hero card inside each day — Airbnb editorial white card。
-     * scroll-margin-top 用 --anchor-scroll-margin token (隨 chrome 高度變)。 */
-    /* v2.55.91 rev2：day-header 大褐卡 → 細 day label（rev2 中欄 .section header 語意）。
-       去 accent 實心底 + 去大 hero title；eyebrow(DAY xx) 走 accent、date 17px、meta muted。 */
-    .tp-hero {
-        background: transparent;
+    .tp-brand-hero {
+        position: relative; overflow: hidden; isolation: isolate;
+        margin: 8px 0 0; padding: 20px;
+        border-radius: var(--radius-hero);
+        background: var(--gradient-brand);
         color: var(--color-foreground);
-        border: 0;
-        padding: 6px 2px; margin: 6px 0 8px;
+    }
+    .tp-brand-hero-art {
+        position: absolute; right: -30px; top: -30px; z-index: -1;
+        width: 160px; height: 160px; opacity: 0.5;
+        fill: none; stroke: var(--color-accent);
+    }
+    .tp-brand-hero-art .is-filled { fill: var(--color-accent); fill-opacity: 0.25; stroke: none; }
+    .tp-brand-hero-eyebrow {
+        display: flex; align-items: center; gap: 6px;
+        font-size: var(--font-size-footnote); font-weight: 600;
+        color: var(--color-accent-text);
+    }
+    .tp-brand-hero-title {
+        margin: 6px 0 2px;
+        font-size: var(--font-size-title); font-weight: 700; line-height: 1.2;
+        letter-spacing: -0.01em; overflow-wrap: anywhere;
+        color: var(--color-foreground);
+    }
+    .tp-brand-hero-subtitle { margin: 0; font-size: var(--font-size-subheadline); color: var(--color-muted); }
+    .tp-brand-hero-stats { display: flex; gap: 8px; margin: 16px 0 0; padding: 0; list-style: none; }
+    .tp-brand-hero-stat {
+        flex: 1 1 0; min-width: 0;
+        display: flex; flex-direction: column;
+        padding: 10px 12px; border-radius: var(--radius-hero-stat);
+        background: var(--color-background); color: var(--color-foreground);
+    }
+    body.dark .tp-brand-hero-stat:not([data-solid]) { background: var(--color-secondary); }
+    .tp-brand-hero-stat-label { font-size: var(--font-size-caption2); color: var(--color-muted); }
+    .tp-brand-hero-stat-value {
+        font-size: var(--font-size-title3); font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .tp-brand-hero-stat[data-solid] { background: var(--color-accent-fill); color: var(--color-accent-foreground); }
+    .tp-brand-hero-stat[data-solid] .tp-brand-hero-stat-label { color: inherit; }
+    .tp-brand-hero-action { margin-top: 16px; }
+    body.print-mode .tp-brand-hero { display: none; }
+
+    .tp-day-card {
+        display: flex; align-items: center; gap: 14px;
+        margin: 16px 0 0; padding: 14px 16px;
+        border-radius: 24px;
+        background: var(--gradient-brand);
+        color: var(--color-foreground);
         scroll-margin-top: var(--anchor-scroll-margin);
     }
-    .tp-hero-chips {
-        display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap;
-        margin-bottom: 2px;
-        font-size: var(--font-size-eyebrow); font-weight: 800;
-        letter-spacing: 0.12em; text-transform: uppercase;
-        color: var(--color-accent-text);
+    .tp-day-card-badge {
+        flex: none;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        min-width: 54px; min-height: 54px; padding: 4px;
+        border-radius: 16px;
+        background: var(--color-accent-fill); color: var(--color-accent-foreground);
         font-variant-numeric: tabular-nums;
     }
-    .tp-hero-chip {
-        padding: 0; border: none;
-        font-size: inherit; font-weight: inherit; letter-spacing: 0.04em; text-transform: none; /* Day 01 依 App 不轉大寫（#1692） */
-        color: var(--color-accent-text-on-tonal); /* #1423：疊在 tonal 底時 accent-text 只有 4.28 */
+    .tp-day-card-badge-label { font-size: var(--font-size-caption2); font-weight: 600; }
+    .tp-day-card-badge-num { font-size: var(--font-size-title2); font-weight: 700; line-height: 1; }
+    .tp-day-card-body { flex: 1; min-width: 0; }
+    .tp-day-card-date {
+        margin: 0;
+        font-size: var(--font-size-footnote); font-weight: 600;
+        color: var(--color-accent-text-on-tonal);
+        font-variant-numeric: tabular-nums;
     }
-    .tp-hero-chip::after {
-        content: "·"; margin: 0 2px 0 6px; opacity: 0.4;
-    }
-    .tp-hero-chip:last-child::after { content: none; }
-    .tp-hero-title {
-        /* rev2 細 day label：date 17px，非大 hero title */
-        font-size: 1.0625rem; font-weight: 700; margin: 0; /* 17px @16px root；#1445 改 rem 才會隨使用者字級放大 */
-        letter-spacing: -0.01em; line-height: 1.3;
+    .tp-day-card-title {
+        margin: 0;
+        font-size: var(--font-size-title3); font-weight: 700; line-height: 1.3;
+        letter-spacing: -0.01em; overflow-wrap: anywhere;
         color: var(--color-foreground);
     }
-    .tp-hero-sub {
-        font-size: 0.75rem; /* 12px @16px root；手機 root 17px 的等值修正見檔尾 #1445 區塊 */
-        color: var(--color-muted);
+    .tp-day-card-meta {
+        margin: 1px 0 0;
+        font-size: var(--font-size-footnote); color: var(--color-muted);
         font-variant-numeric: tabular-nums;
-        margin: 3px 0 0;
-    }
-    @media (min-width: 961px) {
-        .tp-hero { padding: 8px 2px; }
-        .tp-hero-title { font-size: 1.125rem; } /* 18px @16px root */
     }
 
     /* Flight card (mockup FlightInfo) */
@@ -757,15 +799,6 @@ body.dark {
 
     /* Mobile compact rail (設計稿 design_mobile.jsx) */
     .tp-rail { padding: 16px 14px 0; }
-    .tp-rail-header {
-        display: flex; justify-content: space-between; align-items: baseline;
-        margin-bottom: 10px; padding: 0 2px;
-    }
-    .tp-rail-eyebrow {
-        font-size: var(--font-size-caption2); letter-spacing: 0.2em; color: var(--color-muted);
-        text-transform: uppercase; font-weight: 600;
-    }
-    .tp-rail-meta { font-size: var(--font-size-caption2); color: var(--color-muted); }
 
     .tp-rail-body { position: relative; padding: 0; }
     /* v2.55.90 rev2 route spine：連續「中性」軌線串接 hollow 編號 node。
@@ -778,7 +811,7 @@ body.dark {
         content: ""; position: absolute;
         left: 19px; top: 26px; bottom: 26px; width: 2px;
         /* owner 2026-07-19：route spine 改**實線**（原 repeating-linear-gradient 虛線）。 */
-        background: var(--color-line-strong, var(--color-border));
+        background: var(--color-accent-bg);
         z-index: 0; pointer-events: none;
     }
     .tp-rail-body.is-empty-day::before { display: none; }
@@ -844,10 +877,10 @@ body.dark {
         width: 24px; height: 24px;
         display: grid; place-items: center;
         background: var(--color-background);
-        border: 1.5px solid var(--color-line-strong, var(--color-border));
+        border: 1.5px solid var(--color-accent);
         border-radius: 50%;
         font-size: var(--font-size-caption2); font-weight: 700;
-        color: var(--color-muted);
+        color: var(--color-accent-text);
         font-variant-numeric: tabular-nums;
         line-height: 1;
         z-index: 1;
@@ -900,8 +933,8 @@ body.dark {
     }
     .tp-rail-sub-type {
         font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+        color: var(--color-accent-text);
     }
-    .tp-rail-item[data-tone] .tp-rail-sub-type { color: var(--tone-deep, var(--color-muted)); }
     .tp-rail-sub-sep { opacity: 0.5; }
     .tp-rail-sub-star { color: var(--color-warning, #C88500); }
     /* ★ + 評分數字綁 nowrap 單位，避免副標 flex-wrap 時「4.1」孤行落到下一列
@@ -951,8 +984,8 @@ body.dark {
     .tp-side-card-title { font-size: var(--font-size-caption2); font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--color-muted); }
 
     /* Day section wrapper.
-     * scroll-margin-top 統一在 .tp-hero 主規則用 --anchor-scroll-margin，126px desktop /
-     * 118px compact (TitleBar 64/56 + gap 8 + DayNav strip 45 + 9px breathing)。
+     * scroll-margin-top 統一在 .tp-day-card 主規則用 --anchor-scroll-margin，127px desktop /
+     * 119px compact (TitleBar 64/56 + gap 8 + DayNav strip 46 + 9px breathing)。
      * 不在這邊覆寫 — 之前用 200px 過頭近 100px 留白，現用實測精確值。 */
     .tp-day + .tp-day { margin-top: 24px; }
 
@@ -965,14 +998,11 @@ body.dark {
     .app-shell-sheet { overscroll-behavior: contain; }
     .app-shell-sheet .tp-shell { min-height: 0; }
     .app-shell-sheet .tp-page { padding: 0 24px 24px; }
-    .app-shell-sheet .tp-day > .tp-hero { scroll-margin-top: 96px; }
+    .app-shell-sheet .tp-day > .tp-day-card { scroll-margin-top: 96px; }
 
     /* Breakpoints */
     @media (max-width: 1200px) {
         .tp-page { padding: 0 28px 40px; }
-    }
-    @media (max-width: 960px) {
-        .tp-hero-title { font-size: 1.5rem; } /* 24px @16px root；mockup .tp-detail-hero-title compact:1877 (was 28px) */
     }
     /* Mobile type scale override (760px and below).
      * Breakpoint intentionally set below iPad mini portrait (744px so mini gets mobile
@@ -981,8 +1011,6 @@ body.dark {
      */
     @media (max-width: 760px) {
         .tp-page { padding: 0 16px calc(80px + env(safe-area-inset-bottom)); }
-        .tp-hero { padding: 18px; border-radius: var(--radius-md); }
-        .tp-hero-title { font-size: 1.4118rem; } /* F003: DESIGN.md mobile hero title = 24px（手機 root 17px → 24/17 rem；#1445 改 rem 讓大字型生效） */
         /* rev2 Section 02：手機沿用 base grid（node | body，排序模式插 grip 欄），只縮 gap/padding。
          * （先前殘留 v2.30.12 的 5-col + 36px icon 欄讓 body 崩成 36px；改用 auto-placement 統一模板。） */
         .tp-rail-item {
@@ -1054,9 +1082,7 @@ body.dark {
     .tp-overflow-divider { height: 1px; background: var(--color-border); margin: 4px 0; }
 
     /* Print mode */
-    body.print-mode .tp-hero { background: var(--color-background) !important; color: var(--color-foreground) !important; border: 1px solid var(--color-border); }
-    body.print-mode .tp-hero-title { color: var(--color-foreground); }
-    body.print-mode .tp-hero-chip { border-color: var(--color-border); color: var(--color-muted); }
+    body.print-mode .tp-day-card { background: var(--color-background) !important; color: var(--color-foreground) !important; border: 1px solid var(--color-border); }
 }
 
 /* .map-highlight + @keyframes map-highlight-pulse 已 orphan 整批刪除 (git blame for date). */
@@ -1674,7 +1700,7 @@ body.dark .tp-toast { background: var(--color-secondary); }
 .tp-map-day-tab-eyebrow {
   font-size: var(--font-size-eyebrow);
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0; /* 日標籤 Day N 不加寬字距（#1877） */
   /* #1168：原本這裡是 `opacity: 0.7`（active 時才 opacity: 1）。那不是挑錯 token，是
    * **用 opacity 當視覺層級**把對比壓到門檻以下 —— 它稀釋掉繼承來的 --color-muted，
    * 合成後只有 3.25:1（10px/700 屬一般文字、門檻 4.5）。
@@ -1705,15 +1731,22 @@ body.dark .tp-toast { background: var(--color-secondary); }
 }
 
 /* Sticky chrome variant — trip detail page 把同一條 strip 黏在 TitleBar 下方。
- * top 用 --titlebar-h token，跟 .tp-titlebar height + .tp-hero scroll-margin
+ * top 用 --titlebar-h token，跟 .tp-titlebar height + .tp-day-card scroll-margin
  * 同源，不會 drift。 */
 .tp-map-day-tabs--sticky {
   position: sticky;
   /* rev2 D-review #5：捲動 sticky 時與（玻璃）titlebar 保留 8px 間距,不緊貼/不穿透。 */
-  top: calc(var(--titlebar-h) + var(--day-strip-gap));
+  top: calc(var(--titlebar-h) + env(safe-area-inset-top, 0px) + var(--day-strip-gap));
   z-index: calc(var(--z-sticky-nav, 200) - 1);
-  border-top: none;
-  border-bottom: 1px solid var(--color-border);
+  width: auto;
+  max-width: none;
+  margin: 14px 0 0;
+  border: var(--tabbar-rim);
+  box-shadow: var(--tabbar-shadow);
+}
+.tp-map-day-tabs--sticky .tp-map-day-tab { flex: 1 0 auto; justify-content: center; }
+@media (min-width: 1024px) {
+  .tp-map-day-tabs--sticky .tp-map-day-tab { flex: 1 0 88px; }
 }
 /* §8.1（2026-07-19～2026-07-21）：桌機操作堆疊中欄（TripStackLayout `.tp-stack-mid`）原本
  * 刻意「無 titlebar」，故曾把此處 day-tabs sticky top 收到 8px 避免與中欄頂端的 day-header
@@ -1807,6 +1840,7 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
   border-color: var(--color-accent-foreground);
 }
 .tp-map-entry-card-day {
+  color: var(--entry-day-color, var(--color-foreground));
   font-size: var(--font-size-caption2);
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -1909,13 +1943,6 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    border-bottom: 1px solid var(--color-border);
-    /* 2026-07-21（owner：「header 與 day tab 要用 function tab 相同 liquid glass 效果」）：
-       改用與底部 tab 同一組 --tabbar-* token。先前是 `--color-background 80%` +
-       blur(14px) —— 奶油底疊奶油頁、模糊只有底部 tab 的一半，同一個畫面出現兩種玻璃。
-       中性 tint(0.42) + blur(28px) + saturate(190%)，三處材質才是一套。 */
-    background: var(--tabbar-tint);
-    backdrop-filter: var(--tabbar-filter);
   }
   .tp-titlebar-title {
     font-size: 1.0588rem; /* mockup compact 18px (was 22px)；手機 root 17px → 18/17 rem（#1445 改 rem） */
@@ -1978,6 +2005,71 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
 .tp-titlebar-back--labeled .svg-icon { width: 20px; height: 20px; }
 .tp-titlebar-back-label { white-space: nowrap; }
 
+.tp-titlebar-group { display: contents; }
+.tp-titlebar-group:has(> button ~ button) {
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-full);
+  background: var(--tabbar-tint);
+  backdrop-filter: var(--tabbar-filter);
+  border: var(--tabbar-rim);
+  box-shadow: var(--tabbar-shadow);
+}
+.tp-titlebar-group:has(> button ~ button) > button { border-radius: var(--radius-full); }
+@media (max-width: 760px) {
+  .tp-titlebar::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 -20px;
+    z-index: -1;
+    pointer-events: none;
+    background: color-mix(in srgb, var(--color-background) 72%, transparent);
+    backdrop-filter: var(--tabbar-filter);
+    mask-image: linear-gradient(#000 55%, transparent);
+    opacity: 0;
+    transition: opacity 200ms;
+  }
+  .tp-titlebar[data-scrolled="true"]::before { opacity: 1; }
+  .tp-titlebar-back,
+  .tp-account-circle,
+  .tp-titlebar:not([data-large-mode]) .tp-titlebar-trip-title,
+  .tp-titlebar-group {
+    border-radius: var(--radius-full);
+    background: var(--tabbar-tint);
+    backdrop-filter: var(--tabbar-filter);
+    border: var(--tabbar-rim);
+    box-shadow: var(--tabbar-shadow);
+  }
+  .tp-titlebar-group { display: flex; align-items: center; }
+  .tp-titlebar-group .tp-titlebar-action,
+  .tp-titlebar-group .tp-titlebar-icon-btn { border-radius: var(--radius-full); }
+  .tp-titlebar-back--labeled { width: var(--spacing-tap-min); padding: 0; justify-content: center; }
+  .tp-titlebar-back--labeled .tp-titlebar-back-label { display: none; }
+  .tp-titlebar:not([data-large-mode]) .tp-titlebar-title:has(.tp-titlebar-trip-title) { overflow: visible; }
+  .tp-titlebar:not([data-large-mode]) .tp-titlebar-trip-title { margin-left: 0; padding: 0 12px 0 16px; }
+  .tp-titlebar[data-large-mode] .tp-titlebar-actions { margin-left: auto; }
+  .tp-titlebar[data-large-mode] .tp-titlebar-title--inline {
+    position: absolute;
+    left: 96px;
+    right: 96px;
+    bottom: 0;
+    height: var(--titlebar-h);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--font-size-headline);
+    font-weight: 600;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 200ms, visibility 200ms;
+  }
+  .tp-titlebar[data-large-mode][data-collapsed="true"] .tp-titlebar-title--inline { opacity: 1; visibility: visible; }
+}
+@media (max-width: 760px) and (prefers-reduced-motion: reduce) {
+  .tp-titlebar::before,
+  .tp-titlebar[data-large-mode] .tp-titlebar-title--inline { transition: none; }
+}
+
 /* TitleBar action button RWD：桌機 (>=761) pill 樣式 icon + 文字 inline；
  * 手機 (<=760) 縮回 icon-only 圓形 (label hidden via @media)。
  * 用法：<button class="tp-titlebar-action"><Icon /><span class="tp-titlebar-action-label">label</span></button> */
@@ -2011,6 +2103,7 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
    * e2e axe 守衛對 /trips、/favorites、/account 全綠，只是因為沒有任何一支測試去 hover 它。 */
   color: var(--color-accent-text-on-tonal);
 }
+.tp-titlebar-action.is-active { color: var(--color-selected-fg); }
 .tp-titlebar-action:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; box-shadow: 0 0 0 2px var(--color-background); }
 .tp-titlebar-action .svg-icon { width: 18px; height: 18px; }
 /* Icon-only modifier — 強制 44×44 square (desktop + mobile)，給沒文字 label 的
@@ -2046,7 +2139,7 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
   color: var(--color-accent-foreground);
   filter: brightness(0.95);
 }
-.tp-titlebar-action.is-primary:disabled {
+.tp-titlebar-action:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
@@ -2058,6 +2151,19 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
     padding: 0 14px;
   }
   .tp-titlebar-action--labeled .tp-titlebar-action-label { display: inline; }
+}
+/* #1877：手機（≤760px）「完成」改主色打勾圖示鈕（推翻 #1559 的顯示文字）；桌機維持文字。
+ * 放在 --labeled 之後，同 specificity 以順序覆蓋。aria-label／title 仍是「完成」。 */
+@media (max-width: 760px) {
+  /* #1877：iOS 主要動作是圓形（擁有者 2026-12-21） */
+  .tp-titlebar-action--done {
+    width: var(--spacing-tap-min);
+    height: var(--spacing-tap-min);
+    min-height: var(--spacing-tap-min);
+    padding: 0;
+    border-radius: var(--radius-full);
+  }
+  .tp-titlebar-action--done .tp-titlebar-action-label { display: none; }
 }
 .tp-titlebar-action-spinner {
   width: 16px;
@@ -2159,6 +2265,8 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
 .tp-titlebar-trip-title[aria-expanded="true"] .tp-titlebar-trip-title-chevron {
   transform: rotate(180deg);
 }
+.tp-brand-hero-title .tp-titlebar-trip-title { text-align: start; }
+.tp-brand-hero-title .tp-titlebar-trip-title-text { white-space: normal; overflow-wrap: anywhere; }
 .tp-titlebar-trip-picker {
   /* Ghost icon button — 同 .tp-titlebar-action family，無框透明底，hover 出 --color-hover */
   display: inline-flex; align-items: center; gap: 6px;
@@ -2277,6 +2385,9 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
    * 整面玻璃在 Chrome 失效（見上方 .tp-bottom-nav 附近的同類說明）。前綴交給建置工具補。 */
   backdrop-filter: var(--glass-reduce-filter, var(--glass-filter, blur(20px)));
 }
+.map-page-wrap {
+  --tabbar-tint: var(--glass-reduce-bg, color-mix(in srgb, var(--color-background) 90%, transparent));
+}
 
 /* ── tab 膠囊材質的可及性降級 ───────────────────────────────────────
  * 放在檔案最後：Tailwind 4 會把所有 @layer 攤平，覆寫靠的是「特異性 + 來源順序」，
@@ -2335,6 +2446,11 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
   body.dark .tp-bottom-nav, body.dark .tp-page-bottom-bar { background: var(--color-secondary); }
 }
 
+@media (prefers-contrast: more) {
+  .tp-brand-hero-eyebrow, .tp-brand-hero-subtitle, .tp-brand-hero-stat-label { color: var(--color-foreground); }
+  .tp-brand-hero-stat[data-solid] .tp-brand-hero-stat-label { color: inherit; }
+}
+
 /* 降級 token（毛玻璃面 module 的另一半）：降低透明度、提高對比任一成立就全部玻璃面一起降級。
  * 只定義在這一處 —— 一般模式這些 token 未定義，`.tp-glass` 取自己的 fallback。
  * 放在 :root／body.dark（不是 @theme）：動態名的 token 放 @theme 會被 tree-shake。 */
@@ -2346,6 +2462,7 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
     --glass-reduce-scrim: #2C2C2E; --glass-reduce-scrim-hover: #1C1C1E;
   }
   body.dark { --glass-reduce-bg: var(--color-secondary); }
+  .tp-titlebar::before { background: var(--glass-reduce-bg); -webkit-mask-image: none; mask-image: none; }
 }
 
 /* 第三欄 sheet（.app-shell-sheet，背景 = --color-tertiary，owner 刻意的「再高一階」表面）。
@@ -2364,6 +2481,7 @@ body.dark .app-shell-sheet { --color-muted: #ABABB0; --color-destructive: #FF806
 @supports not (backdrop-filter: blur(1px)) {
   body { --tabbar-tint: var(--color-background); }
   body.dark { --tabbar-tint: var(--color-secondary); }
+  .tp-titlebar::before { background: var(--tabbar-tint); -webkit-mask-image: none; mask-image: none; }
 }
 
 /* ===== #1445 F16：標題類文字改 rem 後，手機（root 17px）的等值修正 =====
@@ -2371,7 +2489,6 @@ body.dark .app-shell-sheet { --color-muted: #ABABB0; --color-destructive: #FF806
  * 改 rem 後桌機（root 16px）數值等同原 px；手機 root 是 106.25%（17px），所以在這裡用 px/17 的 rem
  * 讓 100% 下兩種裝置的實際尺寸都與改動前一致。 */
 @media (max-width: 760px) {
-  .tp-hero-sub { font-size: 0.7059rem; }            /* 12px */
   .tp-map-entry-card-time { font-size: 0.7059rem; } /* 12px */
   .tp-map-entry-card-title { font-size: 0.8235rem; } /* 14px */
 }

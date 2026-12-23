@@ -444,7 +444,7 @@ export default function AddCustomStopPage() {
         lng: pickedCoord.lng,
         source: 'custom' as const,
       };
-      const r = await createEntry(tripId, dayNum, body);
+      const r = await createEntry(tripId, dayNum, body, { queueWhenOffline: true });
       if (!r.ok) throw new Error(`儲存失敗 (${r.status})`);
       showToast('已加入自訂景點', 'success');
       allowLeaveRef.current = true;
@@ -486,7 +486,7 @@ export default function AddCustomStopPage() {
         sidebar={<DesktopSidebarConnected />}
         main={
           <div className="tp-custom-stop-shell" data-testid="add-custom-stop-page">
-            <TitleBar title="自訂景點" back={handleBack} backLabel="返回" />
+            <TitleBar title="自訂景點" back={handleBack} backLabel="行程" />
             <div style={{ padding: 24, textAlign: 'center', color: 'var(--color-muted)' }}>
               無效的行程或日期參數
             </div>
@@ -518,7 +518,7 @@ export default function AddCustomStopPage() {
         main={
           <div className="tp-custom-stop-shell" data-testid="add-custom-stop-page">
             <style>{SCOPED_STYLES}</style>
-            <TitleBar title="自訂景點" back={handleBackGuarded} backLabel="返回" actions={titleBarActions} />
+            <TitleBar title="自訂景點" back={handleBackGuarded} backLabel="行程" actions={titleBarActions} />
             <div className="tp-custom-stop-day-meta">{dayLabel}</div>
 
             {/* 2026-07-07 day picker chips — 可切換加入哪天（對齊 AddStopPage）。 */}
@@ -542,7 +542,7 @@ export default function AddCustomStopPage() {
                       onClick={() => handlePickDay(d.dayNum)}
                       data-testid={`add-custom-stop-daypicker-chip-${d.dayNum}`}
                     >
-                      <span className="tp-add-stop-daypicker-chip-num">Day {String(d.dayNum).padStart(2, '0')}</span>
+                      <span className="tp-add-stop-daypicker-chip-num">Day {d.dayNum}</span>
                       {mmdd && <span className="tp-add-stop-daypicker-chip-date">{mmdd}{d.dayOfWeek ? `（${d.dayOfWeek}）` : ''}</span>}
                     </button>
                   );

@@ -3,6 +3,7 @@
  * 供 @testing-library/react 元件測試使用。
  */
 import '@testing-library/jest-dom';
+import 'fake-indexeddb/auto';
 import { configure } from '@testing-library/react';
 
 // waitFor / findBy* 預設逾時 1000ms，CI 吃緊時 effect／Headless UI 註冊拖過 1 秒就間歇失敗。

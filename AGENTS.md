@@ -61,13 +61,13 @@ Matt Pocock skills do not cover the task or the user explicitly requests it.
 
 ## Hard Rules (sync with CLAUDE.md)
 
-- **Code change → follow the Matt Pocock workflow above first. Do not invoke `/tp-team`.** 行程資料用 `tp-*` data skills 直接打 API。
+- **Code change → follow the Matt Pocock workflow above first. Do not invoke `/tp-team`.** 行程資料由擁有者的 Bot 透過公開 MCP 處理（ADR-0018）。
 - Read `CLAUDE.md` for project facts, naming history, and non-conflicting hard
   rules. If its legacy agent pipeline conflicts with the official Matt Pocock
   chain above, this `AGENTS.md` workflow controls.
 - **Mockup-first hard gate**：所有 new page / new component（≥1 layout 變化）→ `/prototype` 的 UI branch 產生可比較 prototype → user sign-off → 才寫 React。Bug fix / token drift / 純 prop tweak / 內部 refactor (無 UX 變化) 例外。
 - Feature branch + GitHub PR. Never push master directly.
-- `tp-*` skills hit API, not local files.
+- 版號規則與發版要改的檔案：`docs/versioning.md`。
 - Agent tool only for worktree isolation.
 - Browser verification: use the repo Playwright e2e; never `mcp__claude-in-chrome__*`.
 
@@ -85,7 +85,7 @@ Matt Pocock skills do not cover the task or the user explicitly requests it.
 
 `src/` SPA · `functions/s`、`functions/trip` Pages Functions（僅 OG meta，不是 API；API 在 trip-planner-api，舊入口已於 #1627 刪除）· `migrations/` D1 · `tests/` · `css/tokens.css` Tailwind 4.
 
-Desktop ≥1024px: 2-col timeline + sticky map. Mobile: 4-tab nav + account header sheet.
+Desktop ≥1024px: 2-col timeline + sticky map. Mobile: 5-tab nav + account header sheet.
 
 ## Dev
 
@@ -99,7 +99,7 @@ Prod `TRIPLINE_API_URL`: funnel listens `:443`, not `:8443`.
 
 ## Deploy（stage／production 分流，#1825）
 
-**合併 master 只部署 stage，正式上線只能手動觸發 `deploy-production.yml`。** 流程、守門、發版步驟與 **Pages Git 整合的切換順序與回退**都在 [`docs/deploy.md`](docs/deploy.md)。要點：
+**合併 master 只部署 stage，正式上線只能手動觸發 `deploy-production.yml`。** 流程、守門、發版步驟與回退都在 [`docs/deploy.md`](docs/deploy.md)。要點：
 
 - `public/_headers` 的 CSP `connect-src` 只寫佔位符 `__API_ORIGIN__`，build 時依 mode 取代；`src/lib/accessTokens.ts` 的 `publicMcpUrl()` 由 `VITE_API_BASE_URL` 推導，**不要在原始碼寫死任何環境的 api 網址**（`scripts/scan-dist.sh` 零例外）。
 - 部署 workflow 的結構以 YAML 語法樹守門（`scripts/workflow-guards.rb` 與 purrdr.ios 同一份實作、`scripts/workflow-spec-*.rb`），測試與 mutation 在 `scripts/tests/`，CI 的 `release-guards` 跑。改 workflow 結構要同步改守門與測試。

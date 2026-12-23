@@ -276,3 +276,13 @@ export function buildSegments(params: {
   }
   return pairs;
 }
+
+export interface MapInsets { top: number; bottom: number }
+
+export function clearOfOverlay(target: Coord, zoom: number, insets: MapInsets | null | undefined): Coord {
+  if (!insets || insets.top === insets.bottom) return target;
+  const mercatorY = Math.asinh(Math.tan((target.lat * Math.PI) / 180));
+  const pxToMercator = (2 * Math.PI) / (256 * 2 ** zoom);
+  const y = mercatorY + ((insets.top - insets.bottom) / 2) * pxToMercator;
+  return { lat: (Math.atan(Math.sinh(y)) * 180) / Math.PI, lng: target.lng };
+}

@@ -40,6 +40,15 @@ describe('renderHeaders', () => {
   });
 });
 
+describe('Sentry 隔離', () => {
+  it('staging 不回報 CSP 違規，production 照常回報', () => {
+    const out = (env: string) => renderHeaders(SOURCE, 'https://a.example', env).replace(/^\s*#.*$/gm, '');
+    expect(out('staging')).not.toMatch(/report-to/i);
+    expect(out('production')).toMatch(/Report-To:/);
+    expect(out('production')).toMatch(/; report-to csp-endpoint/);
+  });
+});
+
 describe.each(['production', 'staging'])('%s 的 _headers 與 .env 一致', (mode) => {
   const env = readEnv(mode);
   const other = readEnv(mode === 'production' ? 'staging' : 'production');

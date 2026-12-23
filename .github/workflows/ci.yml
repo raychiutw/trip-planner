@@ -41,6 +41,24 @@ jobs:
           sh scripts/tests/production-workflow-test.sh
           sh scripts/tests/workflow-guard-commands-json-test.sh
 
+  staging-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build and scan staging dist
+        run: |
+          npm run build:staging
+          sh scripts/scan-dist.sh staging dist
+
   ci:
     runs-on: ubuntu-latest
     # 之前沒設，runner 失聯時燒了 55 分鐘才被判定。正常值：PR 約 30～40 分（含 mobile-safari）、master 全矩陣約 47 分。
@@ -60,6 +78,9 @@ jobs:
       # 契約改動沒重新產生型別就在這裡失敗，產生出的型別變動再由下面的 tsc 在編譯期擋住壞掉的呼叫端。
       - name: API contract (generated types in sync)
         run: npm run check:api-contract
+
+      - name: Split core copy (sha256 matches api)
+        run: npm run check:split-core
 
       - name: TypeScript check (frontend)
         run: npx tsc --noEmit
@@ -104,3 +125,6 @@ jobs:
       # 新 api 模式（旗標開啟）的 e2e：另建一份旗標開啟的 dist 並啟動本機假 api；不連外網、不用真實帳號。
       - name: Playwright new-api mode e2e (chromium)
         run: npx playwright test -c playwright.newapi.config.js
+
+      - name: Playwright offline navigation e2e (chromium, service worker allowed)
+        run: npx playwright test -c playwright.offline.config.js

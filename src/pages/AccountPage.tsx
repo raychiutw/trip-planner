@@ -22,6 +22,7 @@ import GlobalBottomNav from '../components/shell/GlobalBottomNav';
 import TitleBar from '../components/shell/TitleBar';
 import { useSheetMode } from '../contexts/SheetModeContext';
 import Icon from '../components/shared/Icon';
+import { BrandHeroArt } from '../components/shared/BrandHero';
 import ConfirmModal from '../components/shared/ConfirmModal';
 import { writeAuthHint } from '../lib/authHint';
 import { stageLabel } from '../lib/stage-label';
@@ -81,10 +82,7 @@ const SCOPED_STYLES = `
 
 /* Profile hero (mockup line 7437-7448) */
 .tp-account-hero {
-  background: var(--color-background);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
-  padding: 24px;
+  margin: 0;
   display: flex; flex-direction: column; align-items: center; gap: 16px;
   text-align: center;
 }
@@ -157,11 +155,8 @@ const SCOPED_STYLES = `
 }
 .tp-account-hero-stats {
   display: grid; grid-template-columns: repeat(3, 1fr);
-  gap: 12px; width: 100%;
-  padding-top: 16px;
-  border-top: 1px solid var(--color-border);
+  gap: 8px; width: 100%;
 }
-.tp-account-hero-stat { text-align: center; }
 .tp-account-hero-stat-value {
   font-size: var(--font-size-title3); font-weight: 800;
   color: var(--color-foreground);
@@ -186,7 +181,7 @@ const SCOPED_STYLES = `
 .tp-account-rows {
   background: var(--color-background);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-grouped);
   overflow: hidden;
 }
 .tp-account-row {
@@ -200,14 +195,14 @@ const SCOPED_STYLES = `
   color: var(--color-foreground);
   text-decoration: none;
   border-bottom: 1px solid var(--color-border);
-  min-height: var(--spacing-tap-min);
+  min-height: var(--list-row-min-h);
   transition: background 120ms;
 }
 .tp-account-row:last-child { border-bottom: none; }
 .tp-account-row:hover { background: var(--color-hover); }
 .tp-account-row-static:hover { background: transparent; }
 .tp-account-row-icon {
-  width: 36px; height: 36px; border-radius: var(--radius-md);
+  width: 36px; height: 36px; border-radius: var(--radius-full);
   background: var(--color-accent-subtle);
   color: var(--color-accent);
   display: grid; place-items: center;
@@ -293,7 +288,7 @@ const SCOPED_STYLES = `
   .tp-account-shell:not(.is-sheet) .tp-account-hero { flex-direction: row; text-align: left; flex-wrap: wrap; padding: 20px 24px; }
   .tp-account-shell:not(.is-sheet) .tp-account-hero-text { flex: 1; min-width: 180px; }
   .tp-account-shell:not(.is-sheet) .tp-account-hero-name-row { justify-content: flex-start; }
-  .tp-account-shell:not(.is-sheet) .tp-account-hero-stats { width: 300px; padding-top: 0; border-top: none; }
+  .tp-account-shell:not(.is-sheet) .tp-account-hero-stats { width: 340px; }
 }
 `;
 
@@ -528,7 +523,8 @@ export default function AccountPage() {
     <div className={`tp-account-shell${inSheet ? ' is-sheet' : ''}`} data-testid="account-page">
       <TitleBar title="帳號" />
       <div className="tp-account-inner">
-        <section className="tp-account-hero" data-testid="account-hero" aria-busy={!loaded || undefined}>
+        <section className="tp-brand-hero tp-account-hero" data-testid="account-hero" aria-busy={!loaded || undefined}>
+          <BrandHeroArt />
           <div className="tp-account-hero-avatar" aria-hidden="true">{loaded ? initial : ''}</div>
           <div className="tp-account-hero-text">
             {!loaded && <span className="sr-only" role="status">載入帳號資料</span>}
@@ -590,7 +586,7 @@ export default function AccountPage() {
               ['totalDays', '天旅程'],
               ['collaboratorCount', '位旅伴'],
             ] as const).map(([key, label]) => (
-              <div className="tp-account-hero-stat" key={key}>
+              <div className="tp-brand-hero-stat tp-account-hero-stat" key={key}>
                 <span className="tp-account-hero-stat-value">
                   {statsLoading
                     ? <span className="tp-account-skeleton" aria-hidden="true" />

@@ -54,14 +54,14 @@ describe('mockup-parity-qa-fixes AddStopPage region + filter + DAY format', () =
     expect(counterBlock?.[0]).not.toMatch(/從上方挑選或填寫一個項目/);
   });
 
-  it('deriveDayLabel 產生「Day 03 · 7/31（五）」（依 App，不轉大寫）', () => {
+  it('deriveDayLabel 產生「Day 3 · 7/31（五）」（依 App，不轉大寫）', () => {
     // 2026-05-03 modal-to-fullpage migration: TripPage 原本 inline 算 dayLabel
     // 傳給 modal，現在改在 AddStopPage 裡 fetch days 後 deriveDayLabel 算。
     // v2.21.0 P2 fix: weekday 改讀 camelCase `day.dayOfWeek` (was day_of_week,
     // 對齊 _utils.json deepCamel — 真 API 回 camelCase)。
     expect(SRC).toMatch(/function deriveDayLabel/);
     expect(SRC).toMatch(/Day \$\{dayPad\}/);
-    expect(SRC).toMatch(/padStart\(2,\s*'0'\)/);
+    expect(SRC).not.toMatch(/dayPad = String\(dayNum\)\.padStart/); // #1877：不補零
     expect(SRC).toMatch(/day\.dayOfWeek/);
     expect(SRC).toContain('Day ${dayPad} · ${month}/${dom}');
     expect(SRC).toContain('（${weekdayChar}）');

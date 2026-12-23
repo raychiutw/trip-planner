@@ -19,7 +19,7 @@ grill-with-docs → [多 session? → to-spec → to-tickets →] implement → 
 - **單 session 就做得完** → 直接 `/implement`
 - **收尾**：`/implement` 內部驅動 `/tdd` 逐 seam 紅綠，commit 前跑 `/code-review`（Standards + Spec 雙軸）；整份 spec 一次做完可用 `/implement-spec`（並行 subagent + 整合分支）
 - **PR 與回顧**：開 PR 時 `/pr` 規範 PR 內文形狀（我可自主呼叫）；build 結束後 `/retro` 回頭檢視環境該怎麼改（只能 owner 打）
-- **出貨**：PR 內自行 bump VERSION + 更新 CHANGELOG → `/pr` 開 PR → CI 綠、owner 明確同意後 merge commit → Cloudflare Pages 自動部署，部署後用 `gh`／`curl` 驗 health
+- **出貨**：依 `docs/versioning.md` 改版號與 CHANGELOG → `/pr` 開 PR → CI 綠、owner 明確同意後 merge commit → stage 自動部署，正式站手動觸發 `deploy-production.yml`，部署後用 `gh`／`curl` 驗 health
 
 Context 衛生：步驟 1–3 保持在**同一個不中斷的 context window**，`/to-tickets` 前不要 compact/clear。接近 smart zone（~120k tokens）就 `/handoff` 換新 session，別在退化的狀態硬撐。
 
@@ -43,9 +43,9 @@ On-ramps（匯入主線）：
 
 ## Hard Rules
 
-- **Code change → 走 matt 主線**（`/implement`，或先 `/grill-with-docs` 磨清楚）。`/tp-team` 不再支援，請勿呼叫。行程資料用 `tp-*` data skills 直接打 API，不走 code pipeline。
+- **Code change → 走 matt 主線**（`/implement`，或先 `/grill-with-docs` 磨清楚）。`/tp-team` 不再支援，請勿呼叫。行程資料由擁有者的 Bot 透過公開 MCP 處理（ADR-0018），不走 code pipeline。
 - Feature branch + PR via `/pr`. Never push master directly.
-- `tp-*` skills hit API, not local files。skill 與本機 agent（api-server、排程、`scripts/`）已搬到 `trip-planner-agent` repo，本 repo 不再有。
+- 本機 agent（api-server、排程、每日健檢 `/tp-daily-check`、`scripts/`）在 `trip-planner-agent` repo，本 repo 不再有；tp skill 只留 `tp-daily-check`（ADR-0018）。
 - Agent tool only for worktree isolation（Workflow tool 內部的 `agent()` 不受此限）。
 - 瀏覽器驗證：用 Playwright（repo 既有 e2e），不用 `mcp__claude-in-chrome__*`。
 - **Mockup-first hard gate**：所有 new page / new component（≥1 layout 變化）→ `/prototype` 的 UI branch 產生可比較 prototype → user sign-off → 才寫 React。Bug fix / token drift / 純 prop tweak / 內部 refactor（無 UX 變化）例外。
@@ -54,7 +54,7 @@ On-ramps（匯入主線）：
 
 `src/` SPA · `functions/s`、`functions/trip` Pages Functions（僅 OG meta，不是 API；API 在 trip-planner-api，舊入口已於 #1627 刪除）· `migrations/` D1 · `tests/` · `css/tokens.css` Tailwind 4.
 
-Desktop ≥1024px: 2-col timeline + sticky map. Mobile: 4-tab nav（行程/地圖/收藏/Bot，預設行程；桌機側欄 Bot 在最下面）+ 帳號 header 圓圈 → Account sheet（HIG）。
+Desktop ≥1024px: 2-col timeline + sticky map. Mobile: 5-tab nav（行程/地圖/分帳/收藏/Bot，預設行程；桌機側欄 Bot 在最下面）+ 帳號 header 圓圈 → Account sheet（HIG）。
 
 ## Dev
 
@@ -95,7 +95,6 @@ Match → invoke `Skill` first。**matt 優先；同一件事 matt 有就用 mat
 | 情境 | 用 |
 |---|---|
 | 已變更程式碼的簡化 | `/simplify` |
-| 專案自訂 commit 前檢查 | `/tp-code-verify` |
 
 Detail: `ARCHITECTURE.md`, `GEMINI.md`, `DESIGN.md`, `docs/agents/`.
 Prod: https://trip-planner-dby.pages.dev/

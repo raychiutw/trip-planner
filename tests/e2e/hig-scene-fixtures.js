@@ -4,7 +4,7 @@
  * hig-a11y-collect.spec.js（axe、重排、鍵盤焦點的收集）共用，避免兩邊的場景清單各自過期。
  */
 const { expect } = require('@playwright/test');
-const { MOCK_TRIPS_LIST, MOCK_TRIP_META_OKINAWA, MOCK_DAY1_OKINAWA, stubAccessTokens } = require('./api-mocks');
+const { MOCK_TRIPS_LIST, MOCK_TRIP_META_OKINAWA, MOCK_DAY1_OKINAWA, stubAccessTokens, mockEmptyLedger, MOCK_LEDGER_MEMBERS } = require('./api-mocks');
 
 const TRIP = MOCK_TRIPS_LIST[0].tripId;
 
@@ -68,6 +68,50 @@ const leaveConnect = async (page) => {
   await page.getByRole('button', { name: '返回' }).click();
 };
 const CLAUDE_BOT_PATH = `/bot/oauth/${encodeURIComponent('https://claude.ai/oauth/mcp-client-metadata')}`;
+
+const EXPENSE_ID = '9b1c2d3e-0000-4000-8000-000000000001';
+const expenseRow = (id, over) => ({
+  id, currency: 'TWD', payerId: MOCK_LEDGER_MEMBERS[0].id, splitMethod: 'equal', category: 'food', note: null,
+  splits: MOCK_LEDGER_MEMBERS.map((m) => ({ memberId: m.id })),
+  createdBy: 'user-ray', updatedBy: 'user-ray', createdByBot: null, updatedByBot: null, version: 1,
+  createdAt: '2026-07-02T12:00:00Z', updatedAt: '2026-07-02T12:00:00Z', ...over,
+});
+const stubLedgerWithExpenses = (page) => page.route(/\/api\/trips\/[^/]+\/ledger$/, (r) => {
+  const tripId = decodeURIComponent(new URL(r.request().url()).pathname.split('/')[3]);
+  const ledger = mockEmptyLedger(tripId);
+  ledger.settings = { ...ledger.settings, version: 1 };
+  ledger.members = [...ledger.members.map((m) => ({ ...m, version: 1 })), { id: '6a2f1c3e-0000-5000-8000-000000000004', name: '阿明的媽媽', userId: null, defaultIncluded: false, defaultShares: 1, sortOrder: 3, version: 1 }];
+  ledger.expenses = [
+    expenseRow(EXPENSE_ID, { amount: 4800, title: '海鮮丼', date: '2026-07-02' }),
+    expenseRow('9b1c2d3e-0000-4000-8000-000000000002', { amount: 9600, title: '租車', date: '2026-07-03', category: 'transport', payerId: MOCK_LEDGER_MEMBERS[1].id, splitMethod: 'shares', splits: MOCK_LEDGER_MEMBERS.map((m, i) => ({ memberId: m.id, value: i === 0 ? 2 : 1 })) }),
+  ];
+  return r.fulfill(json(ledger));
+});
+const stubLedgerForSettlement = (page) => page.route(/\/api\/trips\/[^/]+\/ledger$/, (r) => {
+  const tripId = decodeURIComponent(new URL(r.request().url()).pathname.split('/')[3]);
+  const ledger = mockEmptyLedger(tripId);
+  ledger.settings = { ...ledger.settings, travelCurrencies: ['JPY'], version: 1 };
+  ledger.members = ledger.members.map((m) => ({ ...m, version: 1 }));
+  ledger.expenses = [
+    expenseRow(EXPENSE_ID, { currency: 'JPY', amount: 4800, title: '海鮮丼', date: '2026-07-02', payerId: MOCK_LEDGER_MEMBERS[1].id }),
+    expenseRow('9b1c2d3e-0000-4000-8000-000000000002', { amount: 1800, title: '機場接送', date: '2026-07-01', category: 'transport' }),
+  ];
+  const repaid = (id, fromId) => ({
+    id, currency: 'TWD', amount: 600, fromId, toId: MOCK_LEDGER_MEMBERS[0].id,
+    date: '2026-07-03', note: null, createdBy: 'user-ray', updatedBy: 'user-ray', createdByBot: null, updatedByBot: null, version: 1,
+    createdAt: '2026-07-03T12:00:00Z', updatedAt: '2026-07-03T12:00:00Z',
+  });
+  ledger.repayments = [repaid('9b1c2d3e-0000-4000-8000-0000000000f1', MOCK_LEDGER_MEMBERS[1].id), repaid('9b1c2d3e-0000-4000-8000-0000000000f2', MOCK_LEDGER_MEMBERS[2].id)];
+  return r.fulfill(json(ledger));
+});
+const stubCurrencySettings = async (page) => {
+  await stubLedgerForSettlement(page);
+  await page.route(/\/api\/trips\/[^/]+\/expense-settings$/, (r) => {
+    const tripId = decodeURIComponent(new URL(r.request().url()).pathname.split('/')[3]);
+    return r.fulfill(json({ ...mockEmptyLedger(tripId).settings, travelCurrencies: ['JPY'], version: 1 }));
+  });
+};
+const EXPENSE_PATH = `/trip/${TRIP}/expense`;
 
 const stubTripsEmpty = (page) =>
   page.route(/\/api\/my-trips$/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
@@ -147,7 +191,7 @@ const pickTripOnly = async (page) => {
 const openTripCardMenu = (page) => page.getByTestId(`trip-card-menu-trigger-${TRIP}`).click();
 const openTripActionsMenu = (page) => page.getByTestId('trips-embedded-menu-trigger').click();
 const openRailRowMenu = (page) => page.locator('[data-testid^="timeline-rail-menu-"]').first().click();
-const openSortSelect = (page) => page.getByTestId('trips-list-sort').locator('button').first().click();
+const openTripSelect = (page) => page.getByTestId('favorites-add-to-trip-trip').locator('button').first().click();
 // 日期面板的格子標籤帶著星期與月份，固定「今天」才能讓違規清單穩定（否則每天都變）。
 const freezeToday = (page) => page.clock.setFixedTime(new Date('2026-11-06T12:00:00Z'));
 const openDatePicker = (page) => page.locator('.tp-date-trigger').first().click();
@@ -284,6 +328,15 @@ const SCENES = [
   { name: 'bot-token-expiring', path: '/bot/token/at-2', stub: stubAccessTokens, proof: 'my-bot-expiring' },
   { name: 'bot-oauth-detail', path: CLAUDE_BOT_PATH, proof: 'my-bot-revoke', proofText: '帳號登入' },
   { name: 'map', path: '/map' },
+  { name: 'expense', path: `/trip/${TRIP}/expense`, proof: 'expense-empty' },
+  { name: 'expense-no-trips', path: '/expense', stub: stubTripsEmpty, proof: 'expense-no-trips' },
+  { name: 'expense-ledger', path: EXPENSE_PATH, stub: stubLedgerWithExpenses, proofText: '海鮮丼' },
+  { name: 'expense-detail', path: `${EXPENSE_PATH}?op=detail&sel=${EXPENSE_ID}`, stub: stubLedgerWithExpenses, proof: 'expense-detail', proofText: '海鮮丼' },
+  { name: 'expense-settle', path: `${EXPENSE_PATH}?op=settle`, stub: stubLedgerForSettlement, proof: 'settle-card-JPY', proofText: '已結清' },
+  { name: 'expense-settle-combined', path: `${EXPENSE_PATH}?op=settle`, stub: stubLedgerForSettlement, act: (page) => page.getByTestId('settle-mode-combined').click(), proof: 'settle-rates', proofText: '還缺' },
+  { name: 'expense-currencies', path: `${EXPENSE_PATH}?op=currencies`, stub: stubCurrencySettings, proof: 'trip-currency-field', proofText: '日圓 JPY' },
+  { name: 'expense-members', path: `${EXPENSE_PATH}?op=members`, stub: stubLedgerWithExpenses, proof: 'expense-members', proofText: '阿明的媽媽' },
+  { name: 'expense-member-edit', path: `${EXPENSE_PATH}?op=members&sel=6a2f1c3e-0000-5000-8000-000000000004`, stub: stubLedgerWithExpenses, proof: 'expense-member-editor' },
   { name: 'account', path: '/account' },
   { name: 'account-appearance', path: '/account/appearance' },
   { name: 'account-notifications', path: '/account/notifications' },
@@ -349,6 +402,9 @@ const SCENES = [
   // ── 彈出層（Sheet／Modal／Dialog／Banner／Toast）──
   { name: 'popup-account-sheet', path: '/trips', act: openAccountSheet, scope: '[role="dialog"][aria-label="帳號"]', proof: 'account-page' },
   { name: 'popup-share-link-modal', path: `/trip/${TRIP}/print`, stub: stubShares, act: (page) => page.getByTestId('trip-print-share').click(), scope: '[data-testid="share-modal"]', proof: 'share-link-row' },
+  { name: 'popup-expense-sheet', path: EXPENSE_PATH, stub: stubLedgerWithExpenses, act: (page) => page.getByTestId('expense-add').click(), scope: '[data-testid="expense-sheet"]', proof: 'expense-split-rows', proofText: '新增支出' },
+  { name: 'popup-repayment-sheet', path: EXPENSE_PATH, stub: stubLedgerForSettlement, act: (page) => page.getByTestId('expense-transfer-repay').first().click(), scope: '[data-testid="repayment-sheet"]', proof: 'repayment-amount', proofText: '新增還款' },
+  { name: 'popup-expense-menu', path: EXPENSE_PATH, stub: stubLedgerWithExpenses, act: (page) => page.getByTestId('expense-more').click(), scope: '[data-testid="expense-menu"]', proofText: '分帳成員' },
   { name: 'popup-bot-revoke-confirm', path: '/bot/token/at-1', stub: stubAccessTokens, act: (page) => page.getByTestId('my-bot-revoke').click(), scope: '[data-testid="confirm-modal"]', proof: 'confirm-modal-confirm', proofText: '貼在 Bot 設定裡的這組存取權杖會失效' },
   { name: 'popup-bot-connect-leave', ...BOT_CONNECT, act: leaveConnect, scope: '[data-testid="confirm-modal"]', proofText: '放棄這次設定？' },
   { name: 'popup-bot-connect-revoke-old', ...BOT_RECREATE, act: connectThrough('revoke-old', { mode: null }), scope: '[data-testid="confirm-modal"]', proofText: '會立即失去存取權，已經貼在 Bot 裡的設定會失效，無法復原' },
@@ -358,7 +414,7 @@ const SCENES = [
   { name: 'popup-travel-pill-dialog', path: `/trip/${TRIP}`, act: (page) => page.getByTestId('travel-pill').first().click(), scope: '[data-testid="travel-pill-dialog"]', proof: 'travel-dialog-close' },
   { name: 'popup-trip-sheet', path: `/trips?selected=${TRIP}&sheet=map`, viewports: ['desktop'], scope: '[data-testid="trip-sheet"]', proof: 'trip-sheet-tab-map' },
   { name: 'popup-error-banner', path: '/account/sessions', stub: stubSessionRevokeFails, act: (page) => page.getByTestId('sessions-revoke-iphone').click(), scope: '[data-testid="sessions-error"]', proofText: '登出此裝置失敗', noTargets: true, intended: '500 /api/account/sessions' },
-  { name: 'popup-server-status-banner', path: '/favorites', act: goOffline, scope: '[data-testid="server-status-banner"]', proofText: '連線中斷', noTargets: true },
+  { name: 'popup-server-status-banner', path: '/favorites', act: goOffline, scope: '[data-testid="server-status-banner"]', proofText: '目前離線', noTargets: true },
   { name: 'popup-toast-error', path: '/explore', stub: stubSearchFails, act: searchFails, scope: '.tp-toast', proofText: '搜尋失敗', noTargets: true, intended: '500 /api/poi-search' },
   { name: 'popup-toast-online', path: `/trips?selected=${TRIP}`, act: goOfflineThenOnline, scope: '.tp-toast', proofText: '已恢復連線', noTargets: true },
   // ── #1566：加入行程表單（direct／favorite 兩種模式的獨立畫面）與錨定選單、下拉面板 ──
@@ -369,7 +425,7 @@ const SCENES = [
   { name: 'popup-trip-card-menu', path: '/trips', act: openTripCardMenu, scope: `[data-testid="trip-card-menu-${TRIP}"]`, proof: `trip-card-menu-edit-${TRIP}` },
   { name: 'popup-trip-actions-menu', path: `/trip/${TRIP}`, act: openTripActionsMenu, scope: `[data-testid="trip-embedded-menu-${TRIP}"]`, proof: `trip-embedded-menu-edit-${TRIP}` },
   { name: 'popup-rail-row-menu', path: `/trip/${TRIP}`, act: openRailRowMenu, scope: '[role="menu"].tp-rail-menu:popover-open', proofText: '重新排序' },
-  { name: 'popup-trip-select', path: '/trips', act: openSortSelect, scope: '.tp-select-list', proofText: '名稱 A→Z' },
+  { name: 'popup-trip-select', path: DIRECT_ADD_PATH, act: openTripSelect, scope: '.tp-select-list', proofText: '沖繩' },
   { name: 'popup-trip-date-picker', path: '/trips/new', stub: freezeToday, act: openDatePicker, scope: '.tp-date-picker [role="dialog"]', proofText: /\d{4}/ },
   { name: 'popup-trip-time-picker', path: DIRECT_ADD_PATH, act: openTimePicker, scope: '.tp-time-popover', proofText: '23' },
 ];

@@ -2,7 +2,7 @@
  * DaySection — memoised per-day renderer (Terracotta design).
  *
  * Renders:
- *  - Terracotta hero card (DAY NN eyebrow + 日期 headline + stats)
+ *  - 每日色卡（Day 序號方塊 + 日期 + 當天標題 + stats）
  *  - Timeline stop cards
  */
 
@@ -11,6 +11,7 @@ import clsx from 'clsx';
 import DaySkeleton from './DaySkeleton';
 import Timeline from './Timeline';
 import { toTimelineEntry } from '../../lib/mapDay';
+import { shortDateLabel } from '../../lib/tripDateText';
 import { useTripId } from '../../contexts/TripIdContext';
 import { useTripSegments, type TripSegment } from '../../hooks/useTripSegments';
 import type { Day, DaySummary } from '../../types/trip';
@@ -30,14 +31,6 @@ const MAP_CHIP_STYLES = `
 }
 .day-map-chip:hover { opacity: 0.75; }
 .day-map-chip .svg-icon { width: 12px; height: 12px; }
-.tp-hero-chips {
-  display: flex; align-items: center; justify-content: space-between;
-  flex-wrap: wrap; gap: 6px;
-}
-.tp-hero-chips-left {
-  display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap;
-}
-
 `;
 
 export interface DaySectionProps {
@@ -175,12 +168,12 @@ const DaySection = React.memo(function DaySection({
   const { segmentMap } = useTripSegments(tripIdForSegments);
   const totalKm = useMemo(() => getTotalKm(timeline, segmentMap), [timeline, segmentMap]);
   const totalHours = useMemo(() => getTotalHours(bounds.start, bounds.end), [bounds.start, bounds.end]);
-  const heroSub = useMemo(() => {
+  const meta = useMemo(() => {
     const parts: string[] = [];
     if (timeline.length > 0) parts.push(`${timeline.length} 個停留點`);
     if (totalKm != null) parts.push(`${totalKm} km`);
-    if (totalHours != null) parts.push(`預估 ${totalHours} 小時`);
-    return parts.length > 1 ? parts.join(' · ') : '';
+    if (totalHours != null) parts.push(`${totalHours} 小時`);
+    return parts.join(' · ');
   }, [timeline.length, totalKm, totalHours]);
 
   const timelineEntries = useMemo(
@@ -189,26 +182,25 @@ const DaySection = React.memo(function DaySection({
     [day?.timeline],
   );
 
-  const eyebrow = `Day ${String(dayNum).padStart(2, '0')}`;
-  const dateLabel = daySummary?.date
-    ? `${daySummary.date}${daySummary.dayOfWeek ? `（${daySummary.dayOfWeek}）` : ''}`
-    : '';
-  // v2.55.49: 每日 custom title（trip_days.title）移除 — 編輯 UI 從未實作、使用者不需要。
-  // header 改以日期為主標：DAY N eyebrow + 日期 headline。區域 label 不再顯示於 header。
-  const dayHeadline = dateLabel || `Day ${dayNum}`;
+  const dateLabel = shortDateLabel(daySummary?.date ?? day?.date) ?? '';
+  const label = daySummary?.label ?? day?.label ?? '';
+  const title = label || dateLabel;
 
   return (
     <section className="tp-day day-section" data-day={dayNum}>
       <style>{MAP_CHIP_STYLES}</style>
-      {/* Terracotta Hero card */}
-      <div className="tp-hero" id={`day${dayNum}`}>
-        <div className="tp-hero-chips">
-          <div className="tp-hero-chips-left">
-            <span className="tp-hero-chip">{eyebrow}</span>
-          </div>
+      <div className="tp-day-card" id={`day${dayNum}`} data-testid="day-card">
+        <span className="tp-day-card-badge" aria-hidden="true">
+          <span className="tp-day-card-badge-label">Day</span>
+          <span className="tp-day-card-badge-num">{dayNum}</span>
+        </span>
+        <div className="tp-day-card-body">
+          {label && dateLabel && <p className="tp-day-card-date">{dateLabel}</p>}
+          <h2 className="tp-day-card-title" aria-label={title ? `Day ${dayNum} ${title}` : undefined}>
+            {title || `Day ${dayNum}`}
+          </h2>
+          {meta && <p className="tp-day-card-meta">{meta}</p>}
         </div>
-        <h2 className="tp-hero-title">{dayHeadline}</h2>
-        {heroSub && <div className="tp-hero-sub">{heroSub}</div>}
       </div>
 
       <div

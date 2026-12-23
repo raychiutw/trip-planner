@@ -236,7 +236,7 @@ export default function SessionsPage() {
       if (retryRequested.current) {
         retryRequested.current = false;
         requestAnimationFrame(() => {
-          pageRef.current?.querySelector<HTMLButtonElement>('[data-testid="titlebar"] button[aria-label="返回"]')?.focus();
+          pageRef.current?.querySelector<HTMLButtonElement>('[data-testid="titlebar"] .tp-titlebar-back')?.focus();
         });
       }
     } catch {
@@ -330,6 +330,7 @@ export default function SessionsPage() {
       <TitleBar
         title="登入裝置"
         back={() => navigate('/account')}
+        backLabel="帳號"
         actions={otherSessions.length > 0 && (
           <button
             type="button"

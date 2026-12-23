@@ -15,7 +15,7 @@ import Icon from '../shared/Icon';
 import AlertPanel from '../shared/AlertPanel';
 import ConfirmModal from '../shared/ConfirmModal';
 import NoteDateTimeField from './NoteDateTimeField';
-import { typedApi, unwrap } from '../../lib/api/typed';
+import { createNote, updateNoteField, deleteNote, reorderNotes } from '../../lib/noteMutations';
 import NoteBotSource, { NOTE_BOT_SOURCE_STYLES, type NoteBotSourceFields } from './NoteBotSource';
 
 export interface TripLodging extends NoteBotSourceFields {
@@ -283,7 +283,7 @@ export default function LodgingsSection({ tripId, items, onChange }: LodgingsSec
     if (busy) return;
     setBusy(true); setError(null);
     try {
-      const created = await unwrap(await typedApi.post('/api/trips/{id}/notes/lodgings', { path: { id: tripId }, body: {} })) as TripLodging;
+      const created = await createNote<TripLodging>(tripId, 'lodgings');
       onChange([...items, created]);
       setEditingId(created.id);
     } catch (err) {
@@ -300,13 +300,7 @@ export default function LodgingsSection({ tripId, items, onChange }: LodgingsSec
     if (lodging[field] === value) return; // dirty check
     setError(null);
     try {
-      const snakeField = (field as string).replace(/[A-Z]/g, (m) => '_' + m.toLowerCase());
-      const updated = await unwrap(
-        await typedApi.patch('/api/trips/{id}/notes/lodgings/{rowId}', {
-          path: { id: tripId, rowId: String(lodgingId) },
-          body: { [snakeField]: value, expectedVersion: lodging.version },
-        }),
-      ) as TripLodging;
+      const updated = await updateNoteField<TripLodging>(tripId, 'lodgings', lodging, field as string, value);
       onChange(items.map((l) => (l.id === lodgingId ? updated : l)));
     } catch (err) {
       setError(err instanceof Error ? err.message : '住宿儲存失敗');
@@ -316,7 +310,7 @@ export default function LodgingsSection({ tripId, items, onChange }: LodgingsSec
   const handleDelete = useCallback(async (lodgingId: number) => {
     setError(null);
     try {
-      await typedApi.delete('/api/trips/{id}/notes/lodgings/{rowId}', { path: { id: tripId, rowId: String(lodgingId) } });
+      await deleteNote(tripId, 'lodgings', lodgingId);
       onChange(items.filter((l) => l.id !== lodgingId));
       setPendingDeleteId(null);
       if (editingId === lodgingId) setEditingId(null);
@@ -334,10 +328,7 @@ export default function LodgingsSection({ tripId, items, onChange }: LodgingsSec
     const reordered = arrayMove(items, oldIndex, newIndex);
     onChange(reordered);
     try {
-      await typedApi.patch('/api/trips/{id}/notes/lodgings/reorder', {
-        path: { id: tripId },
-        body: { items: reordered.map((l, i) => ({ id: l.id, sortOrder: i })) },
-      });
+      await reorderNotes(tripId, 'lodgings', reordered.map((l) => l.id));
     } catch (err) {
       setError(err instanceof Error ? err.message : '排序儲存失敗');
       onChange(items);

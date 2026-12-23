@@ -67,7 +67,7 @@ for (const width of [768, 1000]) {
     await page.goto(`/trips?selected=${encodeURIComponent(tripId)}`);
     const portal = page.getByTestId('trip-main-portal');
     await expect(portal).toBeVisible();
-    await expect(page.getByTestId('trips-trip-title')).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId('trip-hero-trip-title')).toBeVisible({ timeout: 15000 });
     const p = await box(portal);
     expect(p.x).toBeGreaterThanOrEqual(239);
     expect(p.x + p.width).toBeLessThanOrEqual(width + 1);
@@ -109,8 +109,8 @@ test('768 開行程後跨 1024 放大，內容欄仍在（TripPageHost 不因斷
   await page.setViewportSize({ width: 768, height: 800 });
   await page.goto(`/trips?selected=${encodeURIComponent(tripId)}`);
   const portal = page.getByTestId('trip-main-portal');
-  await expect(page.getByTestId('trips-trip-title')).toBeVisible({ timeout: 15000 });
+  await expect(page.getByTestId('trip-hero-trip-title')).toBeVisible({ timeout: 15000 });
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect(page.getByTestId('trip-main-portal')).toBeVisible();
-  await expect(page.getByTestId('trips-trip-title')).toBeVisible();
+  await expect(page.getByTestId('trip-hero-trip-title')).toBeVisible();
 });
