@@ -103,8 +103,7 @@ export default function TripMapRail({ pins, tripId, pinsByDay, dark = false }: T
   );
 
   /* Scroll spy: pan map to the center of whichever day section is most in view.
-     Computes centers up-front so the observer callback stays cheap. Averages over ALL pins
-     (entries + hotel) to preserve pre-refactor behavior — hotel-only days still pan to hotel. */
+     Computes centers up-front so the observer callback stays cheap. */
   const dayCenters = useMemo(() => {
     const m = new Map<number, { lat: number; lng: number }>();
     if (!pinsByDay) return m;

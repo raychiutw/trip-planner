@@ -3,6 +3,7 @@ import type { PoiSearchResult } from '../types/poi';
 // v2.33.39 round 4: 改走 apiFetchRaw，與 sibling hook (useTrip / useChatPagination)
 // 一致。bare fetch 會繞過 reportFetchResult → useOnlineStatus offline-toast 失效。
 import { jsonData, typedApiRaw } from '../lib/api/typed';
+import { mapsUnavailableMessage } from '../lib/mapsUnavailable';
 
 interface UsePoiSearchOptions {
   /** Disable the hook entirely (e.g. when not on search tab). Default: true (enabled). */
@@ -26,12 +27,17 @@ interface UsePoiSearchOptions {
   normalise?: (raw: unknown) => PoiSearchResult[];
 }
 
+export interface PoiSearchError {
+  kind: 'http-error' | 'network-error';
+  message: string | null;
+}
+
 interface UsePoiSearchResult {
   /** Current query/region result. Never contains a previous search's rows or error. */
   state: {
     status: 'idle' | 'loading' | 'success' | 'error';
     results: PoiSearchResult[];
-    error: 'http-error' | 'network-error' | null;
+    error: PoiSearchError | null;
   };
   retry: () => void;
 }
@@ -82,7 +88,7 @@ export function usePoiSearch({
     key: object;
     status: 'loading' | 'success' | 'error';
     results: PoiSearchResult[];
-    error: 'http-error' | 'network-error' | null;
+    error: PoiSearchError | null;
   } | null>(null);
   const [generation, setGeneration] = useState(0);
   const retry = useCallback(() => setGeneration((value) => value + 1), []);
@@ -112,7 +118,7 @@ export function usePoiSearch({
         });
         if (!resp.ok) {
           if (currentKeyRef.current === key && !ctrl.signal.aborted) {
-            setResult({ key, status: 'error', results: [], error: 'http-error' });
+            setResult({ key, status: 'error', results: [], error: { kind: 'http-error', message: mapsUnavailableMessage(resp.error) } });
           }
           return;
         }
@@ -127,7 +133,7 @@ export function usePoiSearch({
       } catch (err) {
         if ((err as { name?: string })?.name === 'AbortError') return;
         if (currentKeyRef.current === key && !ctrl.signal.aborted) {
-          setResult({ key, status: 'error', results: [], error: 'network-error' });
+          setResult({ key, status: 'error', results: [], error: { kind: 'network-error', message: null } });
         }
       }
     }, debounceMs);

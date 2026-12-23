@@ -19,10 +19,11 @@ import { useTrip } from '../hooks/useTrip';
 import { useDarkMode } from '../hooks/useDarkMode';
 import { usePrintMode } from '../hooks/usePrintMode';
 import { getLocalToday } from '../lib/constants';
+import { resolveTripTimeZone } from '../lib/tripTimeZone';
 import { downloadTripJson } from '../lib/tripExport';
 import { renderTripPrintPdf } from '../components/print/renderTripPrintPdf';
 import { showToast } from '../lib/toastBus';
-import { computeActiveDayIndex, getStableViewportH, computeInitialHash } from '../lib/scrollSpy';
+import { computeActiveDayIndex, getStableViewportH, computeInitialHash, getDayStripOffset } from '../lib/scrollSpy';
 import { useScrollRestoreOnBack } from '../hooks/useScrollRestoreOnBack';
 import { TripIdContext } from '../contexts/TripIdContext';
 import { TripDaysContext } from '../contexts/TripDaysContext';
@@ -31,6 +32,10 @@ import { useTripSegments } from '../hooks/useTripSegments';
 import type { DayOption } from '../lib/entryAction';
 import DayNav from '../components/trip/DayNav';
 import DaySection from '../components/trip/DaySection';
+import TripHero from '../components/trip/TripHero';
+import TripTitleSwitcher from '../components/shell/TripTitleSwitcher';
+import { routes } from '../lib/routes';
+import { useTripSpent } from '../hooks/useTripSpent';
 import { extractPinsFromDay } from '../hooks/useMapData';
 /* F005: TripSheet 延遲載（內部 lazy load TripMapRail 以避免 Leaflet 進首頁 bundle）*/
 const TripSheet = lazyWithRetry(() => import('../components/trip/TripSheet'));
@@ -170,10 +175,12 @@ function findScrollContainer(el: HTMLElement): HTMLElement | Window {
   return window;
 }
 
+const JUMP_IDLE_MS = 200;
+
 function scrollToDay(dayNum: number): void {
   const header = document.getElementById('day' + dayNum);
   if (!header) return;
-  // scroll-margin-top on the header (set in the align effect below) handles
+  // scroll-margin-top on the header (--anchor-scroll-margin in tokens.css) handles
   // the day-strip sticky offset, so we just use scrollIntoView here.
   header.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -236,7 +243,7 @@ function TripPageInner(
   const { user: currentUser } = useCurrentUser();
   const explicitTripId = (effectiveUrlTripId && /^[\w-]+$/.test(effectiveUrlTripId))
     ? effectiveUrlTripId : getQueryTrip();
-  const { activeTripId, status: tripsStatus, trips: myTrips } = useTripSelection(currentUser?.id, { explicitTripId });
+  const { activeTripId, status: tripsStatus, trips: myTrips, setActiveTrip } = useTripSelection(currentUser?.id, { explicitTripId });
   // #1695：viewer / 匿名不提供刪除景點（與後端 hasWritePermission 的 role != 'viewer' 一致）。
   const canEditEntries = canEditTrip(myTrips?.find((t) => t.tripId === activeTripId), currentUser?.id);
   const resolveState = useMemo<ResolveState>(() => activeTripId
@@ -257,6 +264,7 @@ function TripPageInner(
   const userPickedDay = useRef(false);
   // ⑨ 連續捲動：scroll-spy 最後同步過的 day，避免每個 scroll frame 都 switchDay。
   const scrollDayRef = useRef(0);
+  const jumpingRef = useRef(false);
   useEffect(() => { initialScrollDone.current = false; }, [activeTripId]);
 
   /* --- Scroll restore when returning from StopDetailPage --- */
@@ -500,7 +508,7 @@ function TripPageInner(
       const r = await moveEntriesBatch(activeTripId, updates, { fromDayNum: sourceOpt?.dayNum ?? null, toDayNum: targetOpt.dayNum });
       if (operationGeneration.current !== generation) return;
       if (!r.ok) throw new Error(`batch ${r.status}`);
-      showToast(`已移到 Day ${String(targetOpt.dayNum).padStart(2, '0')}`, 'success');
+      showToast(`已移到 Day ${targetOpt.dayNum}`, 'success');
     } catch {
       if (operationGeneration.current !== generation) return;
       showToast('跨天移動失敗，請稍後再試', 'error');
@@ -538,6 +546,8 @@ function TripPageInner(
     (dayNum: number) => {
       manualScrollTs.current = Date.now();
       userPickedDay.current = true;
+      jumpingRef.current = true;
+      scrollDayRef.current = dayNum;
       switchDay(dayNum);
       scrollToDay(dayNum);
       history.replaceState(null, '', '#day' + dayNum);
@@ -612,6 +622,8 @@ function TripPageInner(
       if (dayNums.includes(hashDay)) {
         requestAnimationFrame(() => {
           if (userPickedDay.current) return;
+          jumpingRef.current = true;
+          scrollDayRef.current = hashDay;
           switchDay(hashDay);
           scrollToDay(hashDay);
         });
@@ -637,6 +649,8 @@ function TripPageInner(
     if (todayDayNum !== undefined) {
       rafId = requestAnimationFrame(() => {
         if (userPickedDay.current) return;
+        jumpingRef.current = true;
+        scrollDayRef.current = todayDayNum;
         switchDay(todayDayNum);
         scrollToDay(todayDayNum);
         timeoutId = setTimeout(() => {
@@ -656,21 +670,6 @@ function TripPageInner(
     // 變動由 initialScrollDone latch 擋住重跑。
   }, [loading, dayNums, autoScrollDates, switchDay, localToday, navigate, resolveState, activeTripId]);
 
-  /* --- scrollMarginTop dynamic alignment (#7) --- */
-  useEffect(() => {
-    function align() {
-      const nav = document.getElementById('stickyNav');
-      if (!nav) return;
-      const margin = (nav.offsetHeight + (parseFloat(getComputedStyle(nav).top) || 0) + 4) + 'px';
-      document.querySelectorAll('.day-header').forEach((h) => {
-        (h as HTMLElement).style.scrollMarginTop = margin;
-      });
-    }
-    align();
-    window.addEventListener('resize', align, { passive: true });
-    return () => window.removeEventListener('resize', align);
-  }, [loading]);
-
   /* --- ⑨ 連續捲動 scroll-spy：捲動時依 day header 位置更新 active day + hash（owner 2026-07-20
    * 回退 rev2 單日檢視 57814b67）。AppShell 的 `.app-shell-main { overflow-y:auto }` 是 scroll
    * container（window 不捲），listener 掛在 day header 的實際捲動祖先。
@@ -683,10 +682,14 @@ function TripPageInner(
     const firstHeader = document.getElementById('day' + dayNums[0]);
     if (!firstHeader) return;
     const scroller = findScrollContainer(firstHeader);
+    let lastScrollTs = 0;
 
     function onScroll() {
-      const nav = document.getElementById('stickyNav');
-      const navH = nav ? nav.offsetHeight + (parseFloat(getComputedStyle(nav).top) || 0) : 0;
+      const now = Date.now();
+      const resumed = now - lastScrollTs > JUMP_IDLE_MS;
+      lastScrollTs = now;
+      if (resumed && now - manualScrollTs.current > 600) jumpingRef.current = false;
+      const navH = getDayStripOffset();
       const headerTops = dayNums.map((n) => {
         const h = document.getElementById('day' + n);
         return h ? h.getBoundingClientRect().top : null;
@@ -696,7 +699,7 @@ function TripPageInner(
         const activeDayNum = dayNums[current] ?? -1;
         // 手動選天 / deep-link 後 600ms 內不搶（讓程式化捲動安定、不蓋正確選天）。
         const settled = Date.now() - manualScrollTs.current > 600;
-        if (settled && activeDayNum >= 0 && activeDayNum !== scrollDayRef.current) {
+        if (settled && !jumpingRef.current && activeDayNum >= 0 && activeDayNum !== scrollDayRef.current) {
           scrollDayRef.current = activeDayNum;
           switchDay(activeDayNum);
           const newHash = '#day' + activeDayNum;
@@ -715,9 +718,28 @@ function TripPageInner(
       }
     }
 
+    function releaseJump() {
+      jumpingRef.current = false;
+      manualScrollTs.current = 0;
+    }
+
     scroller.addEventListener('scroll', throttledScroll, { passive: true });
-    return () => scroller.removeEventListener('scroll', throttledScroll);
+    scroller.addEventListener('wheel', releaseJump, { passive: true });
+    scroller.addEventListener('touchmove', releaseJump, { passive: true });
+    return () => {
+      scroller.removeEventListener('scroll', throttledScroll);
+      scroller.removeEventListener('wheel', releaseJump);
+      scroller.removeEventListener('touchmove', releaseJump);
+    };
   }, [loading, dayNums, switchDay, isPrintMode]);
+
+  const myTrip = myTrips?.find((t) => t.tripId === activeTripId);
+  const spent = useTripSpent(currentUser?.id, activeTripId ?? undefined);
+  const stopCount = useMemo(
+    () => dayNums.reduce((sum, n) => sum + (allDays[n]?.timeline.length ?? 0), 0),
+    [dayNums, allDays],
+  );
+  const [heroNow] = useState(() => new Date());
 
   /* --- themeArt memo to avoid defeating DaySection memo with inline object --- */
   const themeArt = useMemo(() => ({ dark: isDark }), [isDark]);
@@ -798,16 +820,31 @@ function TripPageInner(
       <ToastContainer />
 
       <main className="tp-page">
-        {/* Section 4.10：persistent offline banner — 取代 useOfflineToast 的
-          * 短暫 toast，給 user 一個常駐的「目前在離線模式」 hint */}
-        {!isOnline && !loading && trip && (
-          <div className="px-padding-h">
-            <AlertPanel
-              variant="warning"
-              title="目前是離線模式"
-              message="顯示的是裝置上的快取資料。新增 / 編輯仍會在連線恢復後同步。"
-            />
-          </div>
+        {!loading && trip && (
+          <TripHero
+            title={(
+              <TripTitleSwitcher
+                label={trip.title || trip.name}
+                trips={myTrips ?? []}
+                activeTripId={activeTripId}
+                onPick={(id) => {
+                  if (id === activeTripId) return;
+                  setActiveTrip(id);
+                  navigate(routes.tripsSelected(id));
+                }}
+                testIdPrefix="trip-hero"
+              />
+            )}
+            destinations={(trip.destinations ?? []).map((d) => d.name)}
+            countries={trip.countries ?? myTrip?.countries}
+            startDate={myTrip?.startDate ?? autoScrollDates[0]}
+            endDate={myTrip?.endDate ?? autoScrollDates[autoScrollDates.length - 1]}
+            memberCount={myTrip?.memberCount}
+            stopCount={stopCount}
+            spent={spent}
+            timeZone={resolveTripTimeZone(activeTripId, trip.countries ?? myTrip?.countries)}
+            now={heroNow}
+          />
         )}
         {!loading && trip && (
           <DayNav

@@ -1,0 +1,197 @@
+name: Deploy Stage（Pages preview 別名 staging）
+
+# 合併進 master 就自動部署 stage 網頁(#1825;照 purrdr.ios 的 testflight-beta.yml,ADR-0026):
+#   - Pages 的 preview 環境、固定別名 staging(https://staging.<專案>.pages.dev),連 stage api 與 staging D1。
+#   - 不建 GitHub Release、不碰 production。正式上線只走手動的 deploy-production.yml。
+#   - 沒有手動觸發入口(同一個 commit 要重新部署就 Re-run);只改文件(**/*.md、docs/**)的合併不部署。
+#   - 不等 CI(CI 約 45 分鐘,stage 就是要快);該 commit 的 CI 狀態寫在 job 摘要。
+# 版本號:scripts/beta-version.sh = max(最近正式 tag 的 x.y.(z+N), package.json 版本),建置時算出,
+#   以 VITE_APP_VERSION 注入、顯示在 stage 網頁(帳號頁版本頁尾「Stage · v…」)與 /version.json,不改 package.json。
+# build 好的 dist 存成 artifact;Re-run 沿用它不重建。上傳向 Cloudflare 逾時會自動重試。
+#
+# 需要的設定(GitHub):
+#   environment staging(部署分支限定 master、無審核人)
+#   變數 CF_PAGES_PROJECT        Cloudflare Pages 專案名稱
+#   secret CLOUDFLARE_API_TOKEN  需有 Pages Edit 權限
+#   secret CLOUDFLARE_ACCOUNT_ID Cloudflare 帳號 ID
+on:
+  push:
+    branches: [master]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build（stage 模式）
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      # stage 版本號要數「最近正式版 tag 之後的 commit 數」(scripts/beta-version.sh):要完整歷史與 tag。
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: 算出 stage 版本號
+        id: version
+        run: |
+          set -euo pipefail
+          stage_version="$(scripts/beta-version.sh HEAD)"
+          echo "stage 版本號:$stage_version"
+          echo "version=$stage_version" >> "$GITHUB_OUTPUT"
+
+      # 重跑時沿用同一次 run 先前存下的 dist,不重建;取不回(或不完整)就當作沒有,照常重新 build。
+      - name: 取回先前的 dist(重跑時)
+        id: reuse
+        if: github.run_attempt != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rm -rf dist
+          if gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "dist-staging-$GITHUB_RUN_ID" -D dist && [ -f dist/version.json ]; then
+            echo "reused=true" >> "$GITHUB_OUTPUT"
+            echo "沿用先前的 dist,略過 build"
+          else
+            rm -rf dist
+            echo "::warning::沒有可沿用的 dist,重新 build"
+          fi
+
+      - name: Install dependencies
+        if: steps.reuse.outputs.reused != 'true'
+        run: npm ci
+
+      - name: Build（stage 模式,連 stage api）
+        if: steps.reuse.outputs.reused != 'true'
+        env:
+          VITE_APP_VERSION: ${{ steps.version.outputs.version }}
+          VITE_GOOGLE_MAPS_BROWSER_KEY: ${{ vars.VITE_GOOGLE_MAPS_BROWSER_KEY }}
+        run: npm run build:staging
+
+      # 掃描必須在上傳 artifact 與部署之前。
+      - name: 掃描產物是 stage 產物
+        run: scripts/scan-dist.sh staging dist
+
+      - name: 保存 dist 供重跑
+        if: steps.reuse.outputs.reused != 'true'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: dist-staging-${{ github.run_id }}
+          path: dist
+          retention-days: 2
+          if-no-files-found: error
+
+  deploy:
+    name: 部署到 stage(Pages preview 別名 staging)
+    needs: build
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: staging
+    permissions:
+      contents: read
+      actions: read
+    env:
+      CF_PAGES_PROJECT: ${{ vars.CF_PAGES_PROJECT }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      # wrangler 用 package-lock 鎖定的版本。
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist-staging-${{ github.run_id }}
+          path: dist
+
+      - name: 該 commit 的 CI 狀態(只寫摘要,不擋部署)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          # 只是資訊摘要:查詢失敗就寫「查不到」,不擋部署(用 if 判斷,不吞錯誤)。
+          state="查不到 CI 狀態"
+          if head="$(gh api "repos/$REPO/commits/$SHA" --jq '.parents[1].sha // ""')"; then
+            state="沒有對應的 PR(不是 merge commit)"
+            if [ -n "$head" ]; then
+              state="查不到 CI 狀態"
+              if ok="$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$head&event=pull_request&status=success" --jq '.total_count')"; then
+                if [ "$ok" -gt 0 ]; then state="PR 的 CI 已通過"; else state="PR 的 CI 尚未通過或還在跑"; fi
+              fi
+            fi
+          fi
+          echo "stage 部署 ${SHA}:${state}" >> "$GITHUB_STEP_SUMMARY"
+
+      # wrangler 向 Cloudflare 上傳逾時會失敗:重試 3 次(間隔 60、120 秒)。
+      # Cloudflare 機密只放在用到它的這一步(job 層沒有,npm ci 的 lifecycle script 拿不到)。
+      - name: 部署(wrangler pages deploy,帶重試)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          : "${CF_PAGES_PROJECT:?缺少 Actions 變數 CF_PAGES_PROJECT}"
+          : "${CLOUDFLARE_API_TOKEN:?缺少 secret CLOUDFLARE_API_TOKEN}"
+          : "${CLOUDFLARE_ACCOUNT_ID:?缺少 secret CLOUDFLARE_ACCOUNT_ID}"
+          deploy_with_retry() {
+            attempt=1
+            while :; do
+              if npx wrangler pages deploy dist --project-name "$CF_PAGES_PROJECT" --branch=staging --commit-hash "$GITHUB_SHA" --commit-dirty=true; then
+                return 0
+              fi
+              if [ "$attempt" -ge 3 ]; then return 1; fi
+              echo "::warning::部署失敗(第 $attempt 次),$((60 * attempt)) 秒後重試"
+              sleep $((60 * attempt))
+              attempt=$((attempt + 1))
+            done
+          }
+          deploy_with_retry
+
+      # 事後檢查:別名網址回 200,且 /version.json 是這一版(CDN 傳播要時間,最多等 5 分鐘)。
+      - name: 事後檢查
+        env:
+          EXPECTED_VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          url="https://staging.trip-planner-dby.pages.dev"
+          for i in $(seq 1 20); do
+            # 輪詢等 CDN 傳播:單次連不上只是還沒就緒,20 次都不行由迴圈結尾失敗。
+            if ! code="$(curl -s -o /dev/null -w '%{http_code}' "$url/")"; then code=000; fi
+            if ! info="$(curl -fsS "$url/version.json" 2>/dev/null)"; then info=''; fi
+            if [ "$code" = "200" ] \
+              && [ "$(printf '%s' "$info" | jq -r '.version // empty' 2>/dev/null)" = "$EXPECTED_VERSION" ] \
+              && [ "$(printf '%s' "$info" | jq -r '.environment // empty' 2>/dev/null)" = "staging" ]; then
+              echo "stage 已上線:$url(v$EXPECTED_VERSION)" | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "還沒就緒(HTTP $code,version.json:${info:-無}),15 秒後再看($i/20)"
+            sleep 15
+          done
+          echo "stage 部署後檢查逾時:$url 的 /version.json 不是 v$EXPECTED_VERSION" >&2
+          exit 1
+
+      - name: 煙霧檢查(Beta 登入鏈)
+        run: |
+          scripts/staging-smoke.sh

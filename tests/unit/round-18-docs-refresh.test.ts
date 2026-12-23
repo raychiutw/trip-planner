@@ -52,11 +52,6 @@ describe('AGENTS.md workflow', () => {
     expect(AGENTS).toMatch(/Do not invoke `\/tp-team`/);
   });
 
-  it('加 Naming history summary', () => {
-    expect(AGENTS).toMatch(/Naming history/);
-    expect(AGENTS).toMatch(/v2\.23\.0\+.*Google Maps Platform/);
-  });
-
   it('points to the installed Matt Pocock skills directory', () => {
     expect(AGENTS).not.toMatch(/\.Codex\/skills/);
     expect(AGENTS).toMatch(/~\/\.agents\/skills/);

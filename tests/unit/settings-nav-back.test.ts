@@ -13,41 +13,10 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-const CONNECTED_APPS_SRC = readFileSync(
-  resolve(__dirname, '../../src/pages/ConnectedAppsPage.tsx'),
-  'utf8',
-);
 const DEVELOPER_APPS_SRC = readFileSync(
   resolve(__dirname, '../../src/pages/DeveloperAppsPage.tsx'),
   'utf8',
 );
-
-describe('v2.31.39 ConnectedAppsPage nav regression fix', () => {
-  it('import GlobalBottomNav', () => {
-    expect(CONNECTED_APPS_SRC).toMatch(
-      /import GlobalBottomNav from ['"]\.\.\/components\/shell\/GlobalBottomNav['"];/,
-    );
-  });
-
-  it('import useNavigate from react-router-dom', () => {
-    expect(CONNECTED_APPS_SRC).toMatch(
-      /import\s*\{[^}]*\buseNavigate\b[^}]*\}\s*from ['"]react-router-dom['"];/,
-    );
-  });
-
-  it('AppShell 帶 bottomNav={<GlobalBottomNav authed=...>}', () => {
-    expect(CONNECTED_APPS_SRC).toMatch(
-      /bottomNav=\{<GlobalBottomNav\s+authed=\{[^}]+\}\s*\/>\}/,
-    );
-  });
-
-  it('TitleBar 帶 back callback navigate /account', () => {
-    expect(CONNECTED_APPS_SRC).toMatch(
-      /<TitleBar\s+[^>]*title="已連結的應用程式"[^>]*back=\{[^}]+\}/s,
-    );
-    expect(CONNECTED_APPS_SRC).toMatch(/navigate\(['"]\/account['"]\)/);
-  });
-});
 
 describe('v2.31.39 DeveloperAppsPage back button fix', () => {
   it('TitleBar 帶 back callback navigate /account', () => {

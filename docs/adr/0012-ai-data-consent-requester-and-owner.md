@@ -1,6 +1,6 @@
 # ADR-0012：AI 資料同意由送出者與行程 owner 雙方持有，server 端把關
 
-- **Status**：Accepted（模型；2026-11-03 `/grill-with-docs`）。文案中仍待 owner 提供的欄位見「未決」。
+- **Status**：Superseded by [ADR-0015](0015-retire-builtin-ai-bots-write-directly.md)（2026-12-11：內建 AI 退場，AI 資料同意與 AI 操作授權整套移除）。原狀態：Accepted（模型；2026-11-03 `/grill-with-docs`）。
 - **來源**：#1348（版本化 AI 資料同意）、Flutter #382／#390。
 
 ## Context

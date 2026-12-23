@@ -8,9 +8,14 @@
  * 視覺 SoT：docs/design-sessions/2026-07-20-landing-page-FINAL-variantB.html
  * （owner 於三版比較後選定變體 B — SVG 插畫導向）
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
+import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import LandingPage from '../../src/pages/LandingPage';
+
+vi.mock('../../src/hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ user: null }) }));
 
 const ROOT = resolve(__dirname, '../../');
 const landing = readFileSync(resolve(ROOT, 'src/pages/LandingPage.tsx'), 'utf-8');
@@ -81,5 +86,14 @@ describe('LandingPage — 不得殘留已否決的文案', () => {
   it('沒有「用 Google 帳號登入即可」（owner 2026-07-20 要求刪除）', () => {
     expect(page).not.toMatch(/用 Google 帳號登入即可/);
     expect(page).not.toMatch(/Google 帳號或 Email 皆可/);
+  });
+});
+
+describe('LandingPage — 主視覺講 Bot，不講聊天', () => {
+  it('大標是「你的行程，你的 Bot」，說明以連線方式介紹 Bot，特定工具只當舉例', () => {
+    render(<MemoryRouter><LandingPage /></MemoryRouter>);
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('你的行程，你的 Bot');
+    expect(screen.getByText('用登入授權或存取權杖接上你的 Bot（例如 Claude、MuseBot），它就能以你的身分查看、編輯與健檢行程。')).toBeInTheDocument();
+    expect(page).not.toMatch(/MuseBot、Claude 這類 Bot/);
   });
 });

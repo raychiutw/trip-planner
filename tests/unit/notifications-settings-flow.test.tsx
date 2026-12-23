@@ -42,10 +42,12 @@ describe('notification settings availability', () => {
     expect(within(page).getByText(/以下是規劃中的通知類型，目前無法設定或接收通知/)).toBeTruthy();
     const planned = within(page).getByRole('list', { name: '規劃中的通知類型' });
     expect(within(planned).getAllByRole('listitem')).toHaveLength(3);
+    expect(within(planned).getByText('旅伴改了行程')).toBeTruthy();
+    expect(page.textContent).not.toMatch(/AI/);
     expect(within(page).queryByRole('switch')).toBeNull();
     expect(within(page).queryByRole('checkbox')).toBeNull();
 
-    fireEvent.click(within(page).getByRole('button', { name: '返回' }));
+    fireEvent.click(within(page).getByRole('button', { name: '返回帳號' }));
     expect(screen.getByTestId('account-page')).toBeTruthy();
   });
 });

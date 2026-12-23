@@ -115,7 +115,7 @@ describe('AccountPage', () => {
     renderPage();
     const keys = {
       application: ['appearance', 'notifications'],
-      collab: ['connected-apps', 'developer'],
+      collab: ['developer'],
       account: ['change-password', 'sessions', 'privacy', 'logout', 'delete-account'],
     };
     await waitFor(() => expect(screen.getByTestId('account-row-change-password')).toBeTruthy());
@@ -124,6 +124,24 @@ describe('AccountPage', () => {
       for (const k of rows) expect(within(container).getByTestId(`account-row-${k}`)).toBeTruthy();
       expect(container.querySelectorAll('[data-testid^="account-row-"]')).toHaveLength(rows.length);
     }
+  });
+
+  it('帳號頁沒有「AI 與資料」設定，也不讀 AI 資料同意', async () => {
+    apiFetchMock.mockReset();
+    apiFetchMock.mockImplementation(async (p) => (p === '/account' ? { hasPassword: true, tripsOwned: 1, collaboratorsAffected: 0 } : { tripCount: 0, totalDays: 0, collaboratorCount: 0 }));
+    const consent = {
+      status: 'none', currentVersion: 'v1', acceptedVersion: null, acceptedAt: null, enforced: true,
+      text: { version: 'v1', title: 't', intro: 'i', sections: [], withdrawal: [] },
+    };
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify(consent), { status: 200 }));
+    global.fetch = fetchMock as unknown as typeof fetch;
+    renderPage();
+    await waitFor(() => expect(screen.getByTestId('account-row-change-password')).toBeTruthy());
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.queryByRole('region', { name: 'AI 與資料' })).toBeNull();
+    expect(screen.queryByText(/AI 助理/)).toBeNull();
+    const paths = [...fetchMock.mock.calls, ...apiFetchMock.mock.calls].map((c) => String((c as unknown[])[0]));
+    expect(paths.some((p) => p.includes('ai-data-consent'))).toBe(false);
   });
 
   it('render 3 group settings rows: 應用程式 / 共編 & 整合 / 帳號', () => {
@@ -148,7 +166,6 @@ describe('AccountPage', () => {
     renderPage();
     expect(screen.getByTestId('account-row-appearance')).toBeTruthy();
     expect(screen.getByTestId('account-row-notifications')).toBeTruthy();
-    expect(screen.getByTestId('account-row-connected-apps')).toBeTruthy();
     expect(screen.getByTestId('account-row-developer')).toBeTruthy();
     expect(screen.getByTestId('account-row-sessions')).toBeTruthy();
     expect(screen.getByTestId('account-row-logout')).toBeTruthy();
@@ -158,7 +175,6 @@ describe('AccountPage', () => {
     renderPage();
     expect(screen.getByTestId('account-row-appearance').getAttribute('href')).toBe('/account/appearance');
     expect(screen.getByTestId('account-row-notifications').getAttribute('href')).toBe('/account/notifications');
-    expect(screen.getByTestId('account-row-connected-apps').getAttribute('href')).toBe('/settings/connected-apps');
     // 1c15055 fix: row to=/developer/apps (was /settings/developer-apps which 404'd —
     // canonical route per src/lib/routes.ts:36 developerApps())
     expect(screen.getByTestId('account-row-developer').getAttribute('href')).toBe('/developer/apps');

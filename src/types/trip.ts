@@ -10,16 +10,6 @@
 // Nested value types
 // ---------------------------------------------------------------------------
 
-/** Location object stored in entries.location, parsed by API handler */
-export interface Location {
-  name?: string;
-  lat?: number;
-  lng?: number;
-  googleQuery?: string;
-  appleQuery?: string;
-  geocodeStatus?: string;
-}
-
 /** Travel leg assembled from entries.travel_* columns (API auto-camelCases). */
 export interface Travel {
   type: string;
@@ -31,15 +21,6 @@ export interface Travel {
   source?: string | null;
 }
 
-/** Parking object stored in hotels.parking (JSON parsed by mapRow) */
-export interface Parking {
-  info?: string;
-  name?: string;
-  price?: string;
-  note?: string;
-  maps?: string;
-}
-
 // Migration 0045 (2026-05-02): trips.footer column dropped + Footer component
 // removed. The legacy `Footer` type lived here.
 
@@ -48,13 +29,13 @@ export interface Parking {
 // ---------------------------------------------------------------------------
 
 /**
- * Shopping item — belongs to either a hotel or an entry.
+ * Shopping item — belongs to an entry.
  * DB columns: id, parent_type, parent_id, sort_order, name, category,
  *             hours, must_buy, note, rating, maps, source
  */
 export interface Shopping {
   id: number;
-  parentType: 'hotel' | 'entry';
+  parentType: 'entry';
   parentId: number;
   sortOrder: number;
   name: string;
@@ -154,26 +135,6 @@ export interface Entry {
   shopping: Shopping[];
 }
 
-/**
- * Hotel — at most one per day.
- * v2.29.0: stored as pois (type=hotel) + trip_days.hotel_poi_id (FK).
- * This interface represents the merged view for frontend rendering.
- */
-export interface Hotel {
-  id: number;
-  dayId?: number;
-  name: string;
-  checkout?: string | null;
-  source?: string | null;
-  description?: string | null;
-  /** Parsed breakfast info — included flag + optional note */
-  breakfast?: { included?: boolean; note?: string | null } | null;
-  note?: string | null;
-  parking?: Parking | null;
-  location?: Location | null;
-  shopping: Shopping[];
-}
-
 // ---------------------------------------------------------------------------
 // POI types (normalized schema)
 // ---------------------------------------------------------------------------
@@ -213,7 +174,6 @@ export interface Day {
   dayOfWeek?: string | null;
   label?: string | null;
   updatedAt?: string;
-  hotel: Hotel | null;
   timeline: Entry[];
 }
 
@@ -272,6 +232,7 @@ export interface TripDestination {
   dayQuota?: number | null;
   /** JSON-parsed array of sub-area names (e.g. ['梅田', '難波']) */
   subAreas?: string[] | null;
+  country?: string | null;
   // v2.29.0: osm_id / osm_type DROPPED (migration 0062)
 }
 
@@ -290,6 +251,7 @@ export interface Trip {
   title?: string | null;
   description?: string | null;
   countries?: string | null;
+  destinationCountries?: string | null;
   published?: number | null;
   dataSource?: string | null;
   lang?: string | null;

@@ -342,16 +342,15 @@ test.describe('QA Flow 9 — 刪除行程', () => {
 });
 
 test.describe('QA Flow 10 — 帳號頁', () => {
-  test('AccountPage render hero + 6 個 row testid + 點 row 跳對應 path', async ({ page }) => {
+  test('AccountPage render hero + 5 個 row testid + 點 row 跳對應 path', async ({ page }) => {
     await page.goto('/account');
     await expect(page.getByTestId('account-page')).toBeVisible();
     await expect(page.getByTestId('account-hero')).toBeVisible();
 
-    // 6 rows: appearance / notifications / connected-apps / developer / sessions / logout
+    // 5 rows: appearance / notifications / developer / sessions / logout
     const expectedRows = [
       'appearance',
       'notifications',
-      'connected-apps',
       'developer',
       'sessions',
       'logout',

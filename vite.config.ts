@@ -4,9 +4,11 @@ import tailwindcss from '@tailwindcss/vite';
 import { resolve } from 'path';
 import { sentryVitePlugin } from '@sentry/vite-plugin';
 import { VitePWA } from 'vite-plugin-pwa';
-import { swRuntimeCaching } from './scripts/sw-api-cache.mjs';
+import { swNavigationFallback, swRuntimeCaching } from './scripts/sw-api-cache.mjs';
 import { mockApiPlugin } from './scripts/vite-mock-api';
 import { devApiProxy } from './scripts/dev-proxy.mjs';
+import { renderHeaders } from './scripts/render-headers.mjs';
+import { readFileSync, writeFileSync } from 'node:fs';
 // 版本 / commit 單一來源 —— vitest.config.js 也 import 同一份，見該檔註解。
 import { appVersion, commitSha, versionDefine } from './scripts/app-version.mjs';
 
@@ -41,9 +43,34 @@ const authPassthrough = (): Plugin => ({
   },
 });
 
+/**
+ * build 後處理（#1825）：
+ *  1. dist/_headers 的 CSP connect-src 依該 mode 的 VITE_API_BASE_URL 取代佔位符（production 與 stage 各連各的 api）。
+ *  2. dist/version.json：版本、環境、commit，供部署後檢查確認「上線的就是這一版」。
+ * 只在 build 執行（dev server 不經過 closeBundle）；沒有 VITE_API_BASE_URL 時（e2e 的穿透建置）CSP 照 production 設定不可用，
+ * 所以必須有值，缺了就讓 build 失敗而不是產出帶佔位符的 _headers。
+ */
+const buildOutputs = (apiBase: string | undefined, environment: string): Plugin => {
+  let outDir = 'dist';
+  return {
+    name: 'tripline-build-outputs',
+    apply: 'build',
+    configResolved(config) { outDir = resolve(config.root, config.build.outDir); },
+    closeBundle() {
+      const headersPath = resolve(outDir, '_headers');
+      writeFileSync(headersPath, renderHeaders(readFileSync(headersPath, 'utf8'), apiBase ?? '', environment));
+      writeFileSync(
+        resolve(outDir, 'version.json'),
+        JSON.stringify({ version: appVersion, environment, commit: commitSha }) + '\n',
+      );
+    },
+  };
+};
+
 export default defineConfig(({ mode }) => {
 // loadEnv 會合併 process.env 與 .env.<mode>；CI／本機皆適用
-const apiBase = loadEnv(mode, process.cwd(), 'VITE_').VITE_API_BASE_URL;
+const viteEnv = loadEnv(mode, process.cwd(), 'VITE_');
+const apiBase = viteEnv.VITE_API_BASE_URL;
 return {
   // 注入給前端顯示（帳號頁版本頁尾）。與 sentryRelease 同源，見上方註解。
   define: versionDefine,
@@ -53,11 +80,13 @@ return {
     ...(process.env.MOCK_API || process.env.E2E_AUTH_PASSTHROUGH === '1' ? [authPassthrough()] : []),
     tailwindcss(),
     react(),
+    buildOutputs(apiBase, viteEnv.VITE_APP_ENVIRONMENT || mode),
     VitePWA({
       registerType: 'autoUpdate',
       workbox: {
         skipWaiting: true,
         clientsClaim: true,
+        importScripts: ['sw-precache-guard.js'],
         // Bypass browserslist file detection (there is a stray CLI script named
         // "browserslist" in the project root that confuses workbox-build).
         babelPresetEnvTargets: ['chrome >= 87', 'safari >= 14', 'firefox >= 78', 'edge >= 88'],
@@ -68,7 +97,7 @@ return {
         // SW 只做 precache 靜態資源 + runtime cache API，不干預頁面導航
         navigateFallback: null,
         // 公開行程離線快取規則：見 scripts/sw-api-cache.mjs（網址取自 VITE_API_BASE_URL）
-        runtimeCaching: swRuntimeCaching(apiBase),
+        runtimeCaching: [swNavigationFallback(), ...swRuntimeCaching(apiBase)],
       },
       manifest: false, // manifest.json already exists in public/
     }),

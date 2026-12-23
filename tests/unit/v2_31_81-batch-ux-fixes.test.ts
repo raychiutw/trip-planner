@@ -45,7 +45,7 @@ describe('v2.31.81 #2: MapPage TitleBar matches ChatPage format', () => {
   });
 });
 
-describe('v2.33.17 (was v2.31.81 #3): 5 native selects 全部遷移到 TripSelect', () => {
+describe('v2.33.17 (was v2.31.81 #3): native selects 全部遷移到 TripSelect', () => {
   // v2.31.81 #3 用 appearance:none + custom chevron 把 native select 美化成 pill；
   // v2.33.17 native popup 仍 OS chrome 不一致 → 整批換成 headlessui Listbox-based
   // TripSelect，這些頁面不再 import native <select>。
@@ -53,7 +53,6 @@ describe('v2.33.17 (was v2.31.81 #3): 5 native selects 全部遷移到 TripSelec
     'src/pages/AddPoiFavoriteToTripPage.tsx',
     'src/pages/EditTripPage.tsx',
     'src/pages/EntryActionPage.tsx',
-    'src/pages/TripsListPage.tsx',
     'src/pages/AddEntryPage.tsx',
   ];
   for (const file of callsites) {

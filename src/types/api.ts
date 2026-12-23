@@ -1,7 +1,7 @@
 /**
  * API-related TypeScript interfaces.
  *
- * Covers: requests, permissions, audit_log tables and the AuthData shape
+ * Covers: permissions, audit_log tables and the AuthData shape
  * used by the middleware. Field names follow the frontend camelCase convention
  * produced by mapRow() (js/map-row.js) where applicable.
  */
@@ -14,6 +14,8 @@ export const ErrorCode = {
   // 網路（前端產生）
   NET_TIMEOUT: 'NET_TIMEOUT',
   NET_OFFLINE: 'NET_OFFLINE',
+  NET_ABORTED: 'NET_ABORTED',
+  NET_OFFLINE_WRITE: 'NET_OFFLINE_WRITE',
   // 認證
   AUTH_REQUIRED: 'AUTH_REQUIRED',
   AUTH_EXPIRED: 'AUTH_EXPIRED',
@@ -38,6 +40,7 @@ export const ErrorCode = {
   SYS_UPSTREAM_UNAVAILABLE: 'SYS_UPSTREAM_UNAVAILABLE',
   // Google Maps Platform (v2.23.0 google-maps-migration)
   MAPS_LOCKED: 'MAPS_LOCKED',
+  MAPS_QUOTA_EXHAUSTED: 'MAPS_QUOTA_EXHAUSTED',
   MAPS_UPSTREAM_FAILED: 'MAPS_UPSTREAM_FAILED',
   // v2.33.58 round 12 I5: distinct from UPSTREAM_FAILED — config error not transient
   MAPS_CONFIG: 'MAPS_CONFIG',
@@ -79,16 +82,11 @@ export const ErrorCode = {
   CHANGE_PASSWORD_RATE_LIMITED: 'CHANGE_PASSWORD_RATE_LIMITED',
   ACCOUNT_DELETE_REAUTH_REQUIRED: 'ACCOUNT_DELETE_REAUTH_REQUIRED',
   SIGNUP_CONSENT_REQUIRED: 'SIGNUP_CONSENT_REQUIRED',
-  NOTES_AI_INVALID_OUTPUT: 'NOTES_AI_INVALID_OUTPUT',
-  NOTES_AI_NO_VALID_ITEMS: 'NOTES_AI_NO_VALID_ITEMS',
-  NOTES_AI_JOB_STALE: 'NOTES_AI_JOB_STALE',
   NOTES_AI_NOT_REASSIGNABLE: 'NOTES_AI_NOT_REASSIGNABLE',
-  NOTES_AI_APPLY_FAILED: 'NOTES_AI_APPLY_FAILED',
-  // AI 資料同意（ADR-0012）
-  AI_CONSENT_REQUIRED: 'AI_CONSENT_REQUIRED',
-  AI_CONSENT_OWNER_REQUIRED: 'AI_CONSENT_OWNER_REQUIRED',
-  AI_CONSENT_VERSION_MISMATCH: 'AI_CONSENT_VERSION_MISMATCH',
-  AI_CONSENT_NOT_READY: 'AI_CONSENT_NOT_READY',
+  // 存取權杖（ADR-0014）
+  ACCESS_TOKEN_LIMIT_REACHED: 'ACCESS_TOKEN_LIMIT_REACHED',
+  // 第三方授權：授權請求不存在、已過期、已使用或已失效（api 410，trip-planner-api#121）
+  OAUTH_REQUEST_GONE: 'OAUTH_REQUEST_GONE',
 } as const;
 
 export type ErrorCodeType = typeof ErrorCode[keyof typeof ErrorCode];
@@ -99,6 +97,8 @@ export const CHANGE_PASSWORD_MIN_LENGTH = 8;
 export const ERROR_MESSAGES: Record<ErrorCodeType, string> = {
   NET_TIMEOUT: '連線逾時，請檢查網路',
   NET_OFFLINE: '目前離線，顯示快取資料',
+  NET_ABORTED: '請求已取消',
+  NET_OFFLINE_WRITE: '需要連線才能儲存這項變更，請連上網路後再試',
   AUTH_REQUIRED: '請先登入',
   AUTH_EXPIRED: '登入已過期，請重新登入',
   AUTH_INVALID: '認證失敗，請重新登入',
@@ -114,7 +114,8 @@ export const ERROR_MESSAGES: Record<ErrorCodeType, string> = {
   SYS_DB_ERROR: '資料庫忙碌中，請稍後再試',
   SYS_RATE_LIMIT: '操作太頻繁，請稍等',
   SYS_UPSTREAM_UNAVAILABLE: '伺服器暫時無法回應，請稍後重試',
-  MAPS_LOCKED: '本月 Google API 已達配額，月初恢復',
+  MAPS_LOCKED: '地圖查詢暫停中，請稍後再試',
+  MAPS_QUOTA_EXHAUSTED: '查詢額度已用完，請稍後再試',
   MAPS_UPSTREAM_FAILED: 'Google Maps 服務暫時無法回應，請稍後再試',
   MAPS_CONFIG: 'Google Maps API 設定錯誤，請聯絡管理員',
   STALE_ENTRY: '資料已被其他操作更新，請重新整理',
@@ -150,15 +151,9 @@ export const ERROR_MESSAGES: Record<ErrorCodeType, string> = {
   CHANGE_PASSWORD_RATE_LIMITED: '嘗試次數過多，請稍後再試',
   ACCOUNT_DELETE_REAUTH_REQUIRED: '請重新驗證身分後再刪除帳號',
   SIGNUP_CONSENT_REQUIRED: '請先閱讀並同意個資條款',
-  NOTES_AI_INVALID_OUTPUT: 'AI 回傳格式不正確，未變更原有內容',
-  NOTES_AI_NO_VALID_ITEMS: 'AI 沒有回傳可用項目，未變更原有內容',
-  NOTES_AI_JOB_STALE: '這次生成已逾時，請重新生成',
-  NOTES_AI_NOT_REASSIGNABLE: '只有原本由 AI 產生的項目可交還 AI 維護',
-  NOTES_AI_APPLY_FAILED: '套用 AI 內容失敗，未變更原有內容',
-  AI_CONSENT_REQUIRED: '請先同意 AI 資料處理',
-  AI_CONSENT_OWNER_REQUIRED: '行程擁有者尚未同意 AI 資料處理',
-  AI_CONSENT_VERSION_MISMATCH: 'AI 資料處理說明已更新，請重新確認',
-  AI_CONSENT_NOT_READY: 'AI 資料處理說明尚未完成，暫時無法同意',
+  NOTES_AI_NOT_REASSIGNABLE: '只有原本由 Bot 寫入的項目可交還 Bot 維護',
+  ACCESS_TOKEN_LIMIT_REACHED: '存取權杖已達上限，請先撤銷不用的再建立',
+  OAUTH_REQUEST_GONE: '授權請求不存在、已過期或已使用',
 };
 
 // ---------------------------------------------------------------------------
@@ -187,69 +182,16 @@ export interface AuthData {
   /** access 與 refresh token 共用的穩定 OAuth grant；敏感操作可綁定它。 */
   grantId?: string;
   /**
-   * Trip-scoped token restriction (v2.55.56, tp-request downscope). When set, the
+   * Trip-scoped token restriction (v2.55.56). When set, the
    * token may ONLY read/write this one trip — hasWritePermission / requireTripReadAccess
-   * deny any other tripId. Issued by /api/oauth/downscope so the automated tp-request
-   * agent, even if prompt-injected, physically cannot touch trips other than the one
-   * its current request belongs to. Undefined for normal (unrestricted) tokens.
+   * deny any other tripId. Undefined for normal (unrestricted) tokens.
    */
   restrictTrip?: string;
   /**
-   * 這個 Bearer token 是否來自**第一方** client（自家 tp-request AI pipeline）。
-   * 由 middleware 依 `clientId === env.TP_REQUEST_CLIENT_ID` 判定 —— 判斷放在
-   * middleware 是因為只有那裡拿得到 env。
-   *
-   * 用途：OAuth scope gate（_auth.ts `hasTripScope`）豁免第一方 client。
-   * 它的授權來自 Consent + restrict_trip 機制而**非 scopes** ——
-   * `ai-authorization.ts` 的 Consent 只存 openid/profile，見該檔 authz-drift 警語。
-   * 不豁免的話，downscope（尚未取得 restrictTrip 的那一步）會被擋，整條 AI pipeline 斷掉。
+   * 這個 Bearer token 是否來自**第一方** client。
+   * 由 middleware 依 client_id 判定 —— 判斷放在 middleware 是因為只有那裡拿得到 env。
    */
   isFirstPartyClient?: boolean;
-}
-
-// ---------------------------------------------------------------------------
-// Request
-// ---------------------------------------------------------------------------
-
-/**
- * Valid request status values — 對齊 migration 0049 的 D1 CHECK constraint。
- *
- * 曾長期漂移：帶著 v2.21.3 就退場的 `received`、缺了 `failed`（而 `failed` 是
- * 後端唯一的失敗終態）。GLOSSARY.md 的「已退場的名字」是權威。
- */
-export type RequestStatus = 'open' | 'processing' | 'completed' | 'failed';
-
-/**
- * 為什麼終結（ADR-0007）。`status` 說結束了沒，這個說原因 —— 兩個欄位，讀取端都要看。
- * DB column `terminal_reason`（migration 0092），非終結狀態時為 null。
- */
-export type RequestTerminalReason = 'cancelled' | 'timed_out' | 'error' | 'needs_consent';
-
-/**
- * A trip-edit / trip-plan request submitted by a traveller.
- *
- * DB table: requests
- * Columns: id, trip_id, mode, message, submitted_by, reply, status, created_at
- *
- * mapRow renames:
- *   trip_id      -> tripId
- *   submitted_by -> submittedBy
- *   created_at   -> createdAt
- */
-export interface Request {
-  id: number;
-  /** DB column `trip_id` */
-  tripId: string;
-  message: string;
-  /** DB column `submitted_by` — email of the submitter */
-  submittedBy?: string | null;
-  reply?: string | null;
-  /** Four-state status: open → processing → completed；failed 為任何狀態皆可到的失敗終態 */
-  status: RequestStatus;
-  /** DB column `terminal_reason` — 終結原因，非終結時為 null（ADR-0007） */
-  terminalReason?: RequestTerminalReason | null;
-  /** DB column `created_at` */
-  createdAt: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -326,8 +268,7 @@ export interface PoiFavorite {
   poiRating?: number | null;
   /**
    * GET /api/poi-favorites 回傳每筆收藏目前出現在哪些 trip / day / entry。
-   * v2.29.0 (migration 0062): 透過 trip_days.hotel_poi_id ∪ trip_entry_pois.poi_id 反查
-   * (UNION + json_group_array)，trip_pois 整表已 drop。
+   * 透過 trip_entry_pois.poi_id 反查。
    * 空陣列 = 此收藏尚未排進任何行程；可在 favorite card 顯示「目前在 N 個 trip」徽章。
    */
   usages?: PoiFavoriteUsage[];
@@ -349,4 +290,4 @@ export interface PoiFavoriteUsage {
 // 「備案」概念合一進「收藏」(poi_favorites) — 跨 trip universal pool。
 // 既有 trip_ideas 資料 active rows 已 migrate 進 poi_favorites (trip owner's pool)。
 // 「目前在哪些 trip」資訊改透過 PoiFavorite.usages 反查
-// (v2.29.0: trip_days.hotel_poi_id ∪ trip_entry_pois.poi_id)。
+// (trip_entry_pois.poi_id)。

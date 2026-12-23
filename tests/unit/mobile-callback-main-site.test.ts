@@ -9,29 +9,51 @@ import { resolve } from 'node:path';
 
 const root = resolve(__dirname, '../..');
 const read = (p: string) => readFileSync(resolve(root, p), 'utf-8');
-const NEW_PATHS = ['/mobile/oauth/callback', '/mobile/uat/oauth/callback'];
+const NEW_PATHS = ['/mobile/oauth/callback'];
 
 describe('apple-app-site-association', () => {
   const aasa = JSON.parse(read('public/.well-known/apple-app-site-association'));
-  const detail = aasa.applinks.details[0];
+  const PROD = '8Z6WVFJ574.com.raychiu.tripline';
+  const BETA = '8Z6WVFJ574.com.raychiu.tripline.beta';
+  const byApp = (id: string) => aasa.applinks.details.find((d: { appID: string }) => d.appID === id);
 
-  it('applinks 精確列出新 callback 與分享連結，沒有 wildcard 之外的萬用路徑', () => {
-    expect(aasa.applinks.details).toHaveLength(1);
-    expect(detail.appID).toBe('8Z6WVFJ574.com.raychiu.tripline');
-    expect(detail.paths).toEqual([...NEW_PATHS, '/s/*']);
+  it('正式 App：精確列出 callback 與分享連結，沒有 wildcard 之外的萬用路徑；改名前的 uat 路徑已移除', () => {
+    expect(byApp(PROD).paths).toEqual([...NEW_PATHS, '/s/*']);
   });
-  it('webcredentials 保留（iOS 17.4+ 用 https callback 的 ASWebAuthenticationSession 需要）', () => {
-    expect(aasa.webcredentials.apps).toEqual([detail.appID]);
+  it('Tripline Beta（trip-planner.flutter#687）：只認 Beta callback，排在正式 App 之前，不搶分享連結與正式 callback', () => {
+    // iOS 依 details 順序取第一個符合的 App；Beta 的路徑只有它自己登記，順序是多一層保險
+    expect(aasa.applinks.details.map((d: { appID: string }) => d.appID)).toEqual([BETA, PROD]);
+    expect(byApp(BETA).paths).toEqual(['/mobile/beta/oauth/callback']);
+  });
+  it('webcredentials 兩顆 App 都有（iOS 17.4+ 用 https callback 的 ASWebAuthenticationSession 需要）', () => {
+    expect(aasa.webcredentials.apps).toEqual([PROD, BETA]);
   });
 });
 
 describe('assetlinks.json', () => {
   const links = JSON.parse(read('public/.well-known/assetlinks.json'));
-  it('單一 android_app 目標，package 與 SHA-256 指紋格式正確（Play App Signing，非 upload key）', () => {
-    expect(links).toHaveLength(1);
-    expect(links[0].relation).toEqual(['delegate_permission/common.handle_all_urls']);
-    expect(links[0].target).toMatchObject({ namespace: 'android_app', package_name: 'com.raychiu.tripline' });
-    expect(links[0].target.sha256_cert_fingerprints).toEqual([expect.stringMatching(/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/)]);
+  const SHA256 = /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/;
+  const byPackage = (p: string) => links.find((l: { target: { package_name: string } }) => l.target.package_name === p);
+
+  it('正式 App 與 Tripline Beta 各一個 android_app 目標，都只授權 handle_all_urls', () => {
+    expect(links.map((l: { target: { package_name: string } }) => l.target.package_name)).toEqual(['com.raychiu.tripline', 'com.raychiu.tripline.beta']);
+    for (const l of links) {
+      expect(l.relation).toEqual(['delegate_permission/common.handle_all_urls']);
+      expect(l.target.namespace).toBe('android_app');
+    }
+  });
+  it('正式 App：單一 Play App Signing 指紋（非 upload key）', () => {
+    expect(byPackage('com.raychiu.tripline').target.sha256_cert_fingerprints).toEqual([expect.stringMatching(SHA256)]);
+  });
+  it('Tripline Beta：Play 主控台「應用程式簽署」頁的三張憑證（先前、使用中的傳統與後量子），任一張符合即通過驗證', () => {
+    // Play 自帶的 Digital Asset Links 片段只列「先前」那張；使用中的兩張一起列，簽署金鑰怎麼輪替都不會斷
+    const fps: string[] = byPackage('com.raychiu.tripline.beta').target.sha256_cert_fingerprints;
+    expect(fps).toEqual([
+      '6D:4E:7F:94:B6:95:25:6C:73:A5:2E:91:CA:31:84:82:7E:23:17:5B:16:B3:F8:F3:19:47:FA:48:DF:65:EB:5D',
+      'F9:95:A9:3D:73:32:85:1F:AB:FA:5E:95:F8:67:FE:35:9D:0B:A5:CB:8B:B7:9C:93:B6:D3:86:10:BA:1F:2C:96',
+      '10:3A:46:8F:4C:5F:86:0B:7B:64:81:62:CC:E0:4F:31:40:5E:79:3D:8E:B6:3D:7A:D5:EC:BA:68:5E:F4:51:01',
+    ]);
+    expect(fps).not.toContain(byPackage('com.raychiu.tripline').target.sha256_cert_fingerprints[0]);
   });
 });
 
@@ -91,7 +113,7 @@ describe('新 callback 路徑不與 SPA／Functions 衝突', () => {
 });
 
 // 非歷史範圍：程式、設定、範本與現行文件。CHANGELOG、docs/adr、migrations、有日期的研究／QA 文件是歷史紀錄，不掃、不改寫。
-const LIVE_SCOPE = ['src', 'functions', 'public', 'scripts', 'wrangler.toml', 'tests', 'CLAUDE.md', 'AGENTS.md', 'README.md', 'CONTRIBUTING.md', 'ARCHITECTURE.md', '.dev.vars.example', '.env.local.example', 'lighthouserc.json'];
+const LIVE_SCOPE = ['src', 'functions', 'public', 'scripts', 'wrangler.toml', 'tests', 'AGENTS.md', 'README.md', 'CONTRIBUTING.md', 'ARCHITECTURE.md', '.dev.vars.example', '.env.local.example', 'lighthouserc.json'];
 const SELF = 'tests/unit/mobile-callback-main-site.test.ts';
 // git grep 沒命中會以 1 結束，視為空結果；其他錯誤照拋。
 const grepFiles = (pattern: string, scope: string[]) => {
@@ -111,6 +133,6 @@ describe('grep 守門：舊入口與舊 mobile-callback 主機不得出現（#16
     expect(grepFiles('trip-planner-dby\\.pages\\.dev/api', LIVE_SCOPE.filter((p) => p !== 'tests'))).toEqual([]);
   });
   it('已隨舊入口刪除的 mock auth／middleware 說明不得留在現行文件與範本', () => {
-    expect(grepFiles('DEV_MOCK_EMAIL|ALLOW_DEV_MOCK|_middleware\\.ts|functions/api', ['CLAUDE.md', 'AGENTS.md', 'README.md', 'CONTRIBUTING.md', '.dev.vars.example', '.env.local.example', 'wrangler.toml'])).toEqual([]);
+    expect(grepFiles('DEV_MOCK_EMAIL|ALLOW_DEV_MOCK|_middleware\\.ts|functions/api', ['AGENTS.md', 'README.md', 'CONTRIBUTING.md', '.dev.vars.example', '.env.local.example', 'wrangler.toml'])).toEqual([]);
   });
 });

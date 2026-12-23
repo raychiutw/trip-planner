@@ -14,7 +14,7 @@ test.describe('Service worker routing guards', () => {
     const finalUrl = page.url();
     expect(
       finalUrl.includes('manage') ||
-      finalUrl.includes('chat') ||
+      finalUrl.includes('bot') ||
       finalUrl.includes('cloudflareaccess') ||
       finalUrl.includes('cdn-cgi'),
     ).toBe(true);

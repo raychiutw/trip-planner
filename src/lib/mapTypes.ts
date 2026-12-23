@@ -8,12 +8,12 @@
  * Both hooks re-export these types for backward compat (17+ caller 不動)。
  */
 
-export type MapPinType = 'entry' | 'hotel';
+export type MapPinType = 'entry';
 
 export interface MapPin {
   id: number;
   type: MapPinType;
-  /** 顯示順序 (1-based)，hotel 用 0 */
+  /** 顯示順序 (1-based) */
   index: number;
   title: string;
   lat: number;

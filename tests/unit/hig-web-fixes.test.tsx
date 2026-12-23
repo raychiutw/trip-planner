@@ -92,7 +92,7 @@ describe('移動方式膠囊（WCAG 2.5.3）', () => {
     );
     const pill = screen.getByTestId('travel-pill');
     const name = pill.getAttribute('aria-label')!;
-    expect(name.startsWith('13 min · 6.6 km · 從飯店開車 15 分鐘'), name).toBe(true);
+    expect(name.startsWith('13 min · 6.6 km'), name).toBe(true);
     expect(name).toContain('交通方式');
     expect(name).toContain('點擊變更');
   });

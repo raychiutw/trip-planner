@@ -33,12 +33,10 @@ describe('.env.production', () => {
   });
 });
 
-describe('_headers 的 CSP connect-src（瀏覽器真的會擋，單元測試測不到，所以在這裡鎖）', () => {
-  const connectSrc = /Content-Security-Policy:.*?connect-src([^;]*);/.exec(HEADERS)?.[1] ?? '';
-  it('包含 VITE_API_BASE_URL 的精確 origin（否則 /oauth/authorize 的登入請求會被 CSP 擋掉）', () => {
-    expect(connectSrc.split(/\s+/)).toContain(new URL(env.VITE_API_BASE_URL!).origin);
-  });
-  it('不用 *.workers.dev 這類過寬的萬用字元', () => {
-    expect(connectSrc).not.toMatch(/\*\.workers\.dev/);
+// _headers 的 CSP connect-src 已改為佔位符、逐 mode 驗證：見 tests/unit/render-headers.test.ts（#1825）。
+describe('public/_headers 不寫死 api 網址', () => {
+  it('只有佔位符，沒有 production api 的字面網址（否則 stage 會被 CSP 擋掉所有 api 請求）', () => {
+    expect(HEADERS).not.toContain(env.VITE_API_BASE_URL!);
+    expect(HEADERS).toContain('__API_ORIGIN__');
   });
 });

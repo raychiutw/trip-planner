@@ -1,6 +1,6 @@
 # ADR-0007：AI 聊天請求的終結 —— 取消＝停止等待，終結原因獨立成欄
 
-- **Status**：Accepted
+- **Status**：Superseded by [ADR-0015](0015-retire-builtin-ai-bots-write-directly.md)（2026-12-11：請求流程退場，Bot 直接寫入，不再有終結與收屍）。原狀態：Accepted
 - **來源**：2026-07-28 `/grill-with-docs`（「AI 聊天卡在處理中」）
 
 ## Context

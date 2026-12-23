@@ -7,7 +7,7 @@
  *
  * 視覺對應: docs/design-sessions/terracotta-preview-v2.html Section 23 + sections 13-20
  */
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { render } from '@testing-library/react';
 import TitleBar from '../../src/components/shell/TitleBar';
 
@@ -62,11 +62,18 @@ describe('TitleBar — back button', () => {
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 
-  it('傳 backLabel 覆蓋 aria-label', () => {
+  it('backLabel 傳目的地名稱，aria-label 自動補「返回」', () => {
     const { getByLabelText } = render(
-      <TitleBar title="X" back={() => {}} backLabel="返回行程列表" />,
+      <TitleBar title="X" back={() => {}} backLabel="行程列表" />,
     );
     expect(getByLabelText('返回行程列表')).not.toBeNull();
+  });
+
+  it('目的地名稱是英文開頭時，「返回」後面空一格', () => {
+    const { getByLabelText } = render(
+      <TitleBar title="X" back={() => {}} backLabel="Bot" />,
+    );
+    expect(getByLabelText('返回 Bot')).not.toBeNull();
   });
 
   it('無 back prop：不渲染返回 button', () => {
@@ -97,5 +104,31 @@ describe('TitleBar — actions slot', () => {
   it('無 actions prop：不渲染 actions 容器', () => {
     const { container } = render(<TitleBar title="帳號" />);
     expect(container.querySelector('.tp-titlebar-actions')).toBeNull();
+  });
+});
+
+describe('TitleBar — 主分頁（#1892）', () => {
+  function mockCompact(compact: boolean) {
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+      matches: compact && query === '(max-width: 760px)', media: query, onchange: null,
+      addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
+    }) as MediaQueryList);
+  }
+  afterEach(() => vi.restoreAllMocks());
+
+  it('手機的主分頁標題只留給讀屏，桌機照常顯示', () => {
+    mockCompact(true);
+    const phone = render(<TitleBar title="收藏" rootTab />);
+    expect(phone.getByRole('heading', { level: 1, name: '收藏' }).querySelector('.sr-only')?.textContent).toBe('收藏');
+    phone.unmount();
+    mockCompact(false);
+    const desktop = render(<TitleBar title="收藏" rootTab />);
+    expect(desktop.getByRole('heading', { level: 1, name: '收藏' }).querySelector('.sr-only')).toBeNull();
+  });
+
+  it('有行程下拉時：h1 是頁面名稱，下拉不在 h1 裡', () => {
+    const { getByRole } = render(<TitleBar title="分帳" rootTab switcher={<button type="button">沖繩</button>} />);
+    expect(getByRole('heading', { level: 1 }).textContent).toBe('分帳');
+    expect(getByRole('button', { name: '沖繩' }).closest('h1')).toBeNull();
   });
 });

@@ -68,7 +68,6 @@ describe('沒有任何頁面靠公開清單取行程名稱', () => {
   // 教訓：第一輪我看到這些頁「有打 /my-trips」就當作沒問題，沒去看它們拿那支
   // **做什麼**。有呼叫 ≠ 用它的資料。
   const PAGES = [
-    'src/pages/ChatPage.tsx',
     'src/pages/GlobalMapPage.tsx',
     'src/pages/MapPage.tsx',
     'src/pages/TripsListPage.tsx',

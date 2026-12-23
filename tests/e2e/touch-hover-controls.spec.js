@@ -38,8 +38,6 @@ test('timeline 列 ⋯ 在觸控下完全不透明且可點', async ({ page }) =
 });
 
 test('行程筆記 grip 在觸控下常駐', async ({ page }) => {
-  await page.route(new RegExp(`/api/trips/${TRIP_ID}/notes/ai-state$`), (r) =>
-    r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ jobs: [] }) }));
   await page.route(new RegExp(`/api/trips/${TRIP_ID}/notes$`), (r) =>
     r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
       flights: [{ id: 1, sortOrder: 0, airline: '中華航空', flightNo: 'CI 120', cabinClass: '', departAirport: 'TPE', arriveAirport: 'OKA', departAt: '2026-07-26T09:35', arriveAt: '2026-07-26T12:00', note: '', version: 0 }],

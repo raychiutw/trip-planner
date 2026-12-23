@@ -27,6 +27,12 @@ export function computeActiveDayIndex(
   return current;
 }
 
+export function getDayStripOffset(): number {
+  const nav = document.getElementById('navPills');
+  if (!nav) return 0;
+  return nav.offsetHeight + (parseFloat(getComputedStyle(nav).top) || 0);
+}
+
 /**
  * 回傳 scroll-spy 用的穩定可視區高度。
  *

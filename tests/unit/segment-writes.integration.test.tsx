@@ -86,6 +86,28 @@ it('時間軸既有 segment 改方式後重讀並顯示新方式', async () => {
   expect(writes.mock.calls.filter(([path]) => path.endsWith('/segments/9'))).toHaveLength(1);
 });
 
+it('改交通方式不送交通說明，既有說明仍顯示', async () => {
+  segments = [{ ...segments[0], description: '10:05 特急' }];
+  const bodies: Array<Record<string, unknown>> = [];
+  writes.mockImplementation(async (path, init) => {
+    if (path.endsWith('/segments/9')) {
+      const body = JSON.parse(String(init?.body));
+      bodies.push(body);
+      segments = [{ ...segments[0], mode: body.mode, min: 6, computedAt: 2 }];
+      return new Response(JSON.stringify({ ...segments[0], version: 2 }), { status: 200 });
+    }
+    return new Response('{}', { status: 200 });
+  });
+  renderRail();
+  expect((await screen.findByTestId('travel-desc')).textContent).toBe('10:05 特急');
+  fireEvent.click(screen.getByTestId('travel-pill'));
+  fireEvent.click(screen.getByTestId('travel-method-walking'));
+  await waitFor(() => expect(screen.getByTestId('travel-pill').getAttribute('aria-label')).toContain('步行'));
+  expect(bodies).toHaveLength(1);
+  expect(bodies[0]).not.toHaveProperty('description');
+  expect(screen.getByTestId('travel-desc').textContent).toBe('10:05 特急');
+});
+
 it('交通儲存成功後刷新失敗，保留已知畫面且不重送修改', async () => {
   const read = reads.getMockImplementation()!;
   let segmentReads = 0;
@@ -313,4 +335,22 @@ it('新行程讀取緩慢時不把舊行程未儲存表單送到新行程', asyn
   expect(writes.mock.calls.some(([path]) => path.includes('/trips/t2/'))).toBe(false);
   releaseWrite(new Response('{}', { status: 200 }));
   releaseRead({ id: 52, dayId: 8, startTime: '13:00', endTime: '14:00', description: '乙說明' });
+});
+
+const QUOTA_503 = () => new Response(JSON.stringify({ error: { code: 'MAPS_QUOTA_EXHAUSTED', message: '本月查詢額度已用完', reason: 'monthly_limit', resumeAt: '2027-01-01T08:00:00.000Z', resumeDate: '2027-01-01' } }), { status: 503, headers: { 'Content-Type': 'application/json' } });
+
+it('時間軸改交通方式遇到額度用完（503）時顯示共用額度文案', async () => {
+  writes.mockImplementation(async (path) => path.endsWith('/segments/9') ? QUOTA_503() : new Response('{}', { status: 200 }));
+  renderRail();
+  fireEvent.click(await screen.findByTestId('travel-pill'));
+  fireEvent.click(screen.getByTestId('travel-method-walking'));
+  await waitFor(() => expect(getToasts().some((t) => t.type === 'error' && t.message.includes('本月查詢額度已用完，1 月 1 日恢復'))).toBe(true), { timeout: 2500 });
+});
+
+it('編輯頁改移動方式遇到額度用完（503）時顯示共用額度文案', async () => {
+  writes.mockImplementation(async (path) => path.endsWith('/segments/9') ? QUOTA_503() : new Response('{}', { status: 200 }));
+  renderEdit();
+  await waitFor(() => expect(screen.getByTestId('edit-entry-mode-walking')).toBeTruthy());
+  fireEvent.click(screen.getByTestId('edit-entry-mode-walking'));
+  await waitFor(() => expect(getToasts().some((t) => t.type === 'error' && t.message.includes('本月查詢額度已用完，1 月 1 日恢復'))).toBe(true), { timeout: 3000 });
 });

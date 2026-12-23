@@ -5,7 +5,7 @@
  * Verify:
  *   - /trip/:id/notes renders 5 sections with TitleBar + trip name
  *   - Each section has correct meta count
- *   - AI button present on expanded pretrip + emergency only
+ *   - 沒有 AI 生成按鈕、不查 AI 狀態；「請你的 Bot 處理」與 Bot 來源標示
  *   - Click section head → expand/collapse
  *   - Empty trip → empty hero with 5 dot progress
  */
@@ -35,7 +35,7 @@ const NOTES_FIXTURE = {
   ],
   pretripNotes: [
     { id: 1, sortOrder: 0, section: '貨幣', title: '貨幣 — 1 TWD ≈ 4.8 JPY', content: '- ATM 手續費低於市區', aiGenerated: 0, aiSource: null, origin: 'human', managedBy: 'human', semanticKey: null, version: 0 },
-    { id: 2, sortOrder: 1, section: '電子設備', title: '插頭 — A 型 110V', content: '與台灣相同免轉接頭', aiGenerated: 1, aiSource: 'general-tips', origin: 'ai', managedBy: 'ai', semanticKey: 'tips:power', version: 0 },
+    { id: 2, sortOrder: 1, section: '電子設備', title: '插頭 — A 型 110V', content: '與台灣相同免轉接頭', aiGenerated: 1, aiSource: 'general-tips', origin: 'ai', managedBy: 'ai', semanticKey: 'tips:power', version: 0, botName: 'MuseBot', botWrittenAt: '2026-12-10 04:00:00' },
   ],
   emergencyContacts: [
     { id: 1, sortOrder: 0, name: '日本警察', relationship: '報案', phone: '110', email: '', kind: 'police', aiGenerated: 0, origin: 'human', managedBy: 'human', semanticKey: null, version: 0 },
@@ -45,19 +45,6 @@ const NOTES_FIXTURE = {
 
 test.beforeEach(async ({ page }) => {
   await setupApiMocks(page);
-  await page.route(new RegExp(`/api/trips/${TRIP_ID}/notes/ai-state$`), (route) => {
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        jobs: [
-          { docType: 'tips', status: 'idle', jobId: null, requestId: null, generation: 0, exclusionCount: 1 },
-          { docType: 'lodging-tips', status: 'idle', jobId: null, requestId: null, generation: 0, exclusionCount: 1 },
-          { docType: 'emergency', status: 'idle', jobId: null, requestId: null, generation: 0, exclusionCount: 2 },
-        ],
-      }),
-    });
-  });
   await page.route(new RegExp(`/api/trips/${TRIP_ID}/notes$`), (route) => {
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(NOTES_FIXTURE) });
   });
@@ -89,20 +76,46 @@ test.describe('TripNotesPage E2E happy path', () => {
     await expect(page.getByTestId('trip-notes-section-emergency')).toContainText('2 個聯絡人');
   });
 
-  test('AI button 只在展開的 pretrip + emergency', async ({ page }) => {
+  test('沒有 AI 生成按鈕也不查 AI 狀態；請你的 Bot 處理與 Bot 來源標示', async ({ page }) => {
+    const aiCalls = [];
+    page.on('request', (req) => { if (/\/notes\/(ai-state|[^/]+\/generate)$/.test(req.url())) aiCalls.push(req.url()); });
     await page.goto(`/trip/${TRIP_ID}/notes`);
     await expect(page.getByTestId('trip-notes-page')).toBeVisible({ timeout: 10000 });
     await ensureSectionOpen(page, 'pretrip');
     await ensureSectionOpen(page, 'emergency');
-    await expect(page.getByTestId('trip-notes-ai-btn-pretrip')).toBeVisible();
-    await expect(page.getByTestId('trip-notes-ai-btn-emergency')).toBeVisible();
-    await expect(page.getByTestId('trip-notes-exclusions-pretrip')).toContainText('已排除 2 項');
-    await expect(page.getByTestId('trip-notes-exclusions-emergency')).toContainText('已排除 2 項');
-    await expect(page.getByTestId('pretrip-row-2')).toContainText('AI 產生');
-    await expect(page.getByTestId('emergency-row-2')).toContainText('AI 產生');
-    await expect(page.getByTestId('trip-notes-ai-btn-flights')).not.toBeVisible();
-    await expect(page.getByTestId('trip-notes-ai-btn-lodgings')).not.toBeVisible();
-    await expect(page.getByTestId('trip-notes-ai-btn-reservations')).not.toBeVisible();
+    await expect(page.getByTestId('trip-notes-ai-btn-pretrip')).toHaveCount(0);
+    await expect(page.getByTestId('trip-notes-ai-btn-emergency')).toHaveCount(0);
+    await expect(page.getByTestId('pretrip-row-2').getByTestId('note-bot-source')).toHaveText('由 MuseBot 產生於 2026/12/10');
+    await expect(page.getByTestId('pretrip-row-1').getByTestId('note-bot-source')).toHaveCount(0);
+
+    await page.getByRole('button', { name: '請你的 Bot 處理' }).click();
+    await expect(page.getByTestId('ask-bot-command')).toContainText('的行程筆記');
+    await expect(page.getByRole('link', { name: '還沒接 Bot？' })).toHaveAttribute('href', '/bot');
+    expect(aiCalls).toEqual([]);
+  });
+
+  test('Bot 維護的項目標「Bot 維護」，沒有已排除項目入口；刪除只提示已刪除、不查排除清單', async ({ page }) => {
+    const exclusionCalls = [];
+    page.on('request', (req) => { if (/\/exclusions/.test(req.url())) exclusionCalls.push(req.url()); });
+    await page.route(new RegExp(`/api/trips/${TRIP_ID}/notes/pretrip/2$`), (route) => {
+      if (route.request().method() !== 'DELETE') return route.fallback();
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) });
+    });
+    await page.goto(`/trip/${TRIP_ID}/notes`);
+    await expect(page.getByTestId('trip-notes-page')).toBeVisible({ timeout: 10000 });
+    await ensureSectionOpen(page, 'pretrip');
+    await ensureSectionOpen(page, 'emergency');
+    await expect(page.getByTestId('pretrip-row-2').getByText('Bot 維護', { exact: true })).toBeVisible();
+    await expect(page.getByTestId('emergency-row-2').getByText('Bot 維護', { exact: true })).toBeVisible();
+    await expect(page.getByTestId('pretrip-row-1').getByText('Bot 維護', { exact: true })).toHaveCount(0);
+    await expect(page.getByText(/AI 產生|已排除/)).toHaveCount(0);
+
+    await page.getByTestId('pretrip-delete-2').click();
+    await expect(page.getByTestId('confirm-modal')).toContainText('將被刪除，此操作無法復原。');
+    await page.getByTestId('confirm-modal-confirm').click();
+    await expect(page.getByTestId('pretrip-row-2')).toHaveCount(0);
+    await expect(page.locator('.tp-toast-region')).toContainText('已刪除');
+    expect(exclusionCalls).toEqual([]);
   });
 
   test('empty trip → empty hero with 5 dot progress', async ({ page }) => {

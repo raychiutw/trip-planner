@@ -26,7 +26,7 @@ export interface UseDayStripNavOptions<K> {
 }
 
 export function useDayStripNav<K>({ keys, activeKey, onPick, testId }: UseDayStripNavOptions<K>) {
-  const navRef = useRef<HTMLElement>(null);
+  const navRef = useRef<HTMLDivElement>(null);
   // First-mount guard：初次 render 用 instant scroll，subsequent 才 smooth。
   const firstMountRef = useRef(true);
   // 最新的 keys/onPick/testId 放 ref，讓置中 effect 只依賴 activeKey（不因

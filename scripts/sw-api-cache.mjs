@@ -34,9 +34,19 @@ const rule = (urlPattern, cacheName) => ({
 export function swRuntimeCaching(apiBase) {
   const origin = apiBase ? new URL(apiBase).origin.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') : '';
   return [
-    // 只快取公開行程端點（/api/trips/*），排除 /api/permissions、/api/requests 等需認證端點
+    // 只快取公開行程端點（/api/trips/*），排除 /api/permissions、/api/account 等需認證端點
     ...(origin ? [rule(new RegExp(`^${origin}/api/trips/.*`), 'api-cache')] : []),
     // Dev proxy
     rule(/^http:\/\/localhost:\d+\/api\/trips\/.*/, 'api-cache-dev'),
   ];
+}
+
+const isAppNavigation = ({ request, url }) => request.mode === 'navigate' && !/^\/(manage|admin)(\/|$)/.test(url.pathname);
+
+export function swNavigationFallback() {
+  return {
+    urlPattern: isAppNavigation,
+    handler: 'NetworkOnly',
+    options: { precacheFallback: { fallbackURL: '/index.html' } },
+  };
 }

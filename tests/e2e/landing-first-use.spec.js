@@ -15,7 +15,7 @@ test('first visitor sees one heading, meaningful art, and a working start route'
   await expect(main).toHaveCount(1);
   await expect(main.getByRole('heading', { level: 1 })).toHaveCount(1);
   await expect(page.getByRole('img', { name: /行程路線示意圖/ })).toBeVisible();
-  await expect(main.getByRole('heading', { level: 1 })).toHaveText(/開始規劃.*下一趟旅程/);
+  await expect(main.getByRole('heading', { level: 1 })).toHaveText('你的行程，你的 Bot');
   const primaryStart = main.getByRole('link', { name: '登入後開始規劃' }).first();
   await expect(primaryStart).toBeVisible();
   await expect(main.getByText('已有行程？登入後可用 JSON 匯入，再接著編排。')).toBeVisible();

@@ -122,19 +122,6 @@ describe('TripMapRail — TpMap wrapper contract', () => {
     expect(mockNavigate).toHaveBeenCalledWith('/trip/test-trip/stop/101');
   });
 
-  it('onMarkerClick does NOT navigate for hotel pins', async () => {
-    const hotelPin = { id: 999, type: 'hotel' as const, index: 0, title: 'H', lat: 26.3, lng: 127.8, sortOrder: -1 };
-    render(
-      <MemoryRouter>
-        <TripMapRail pins={[hotelPin]} tripId="test-trip" />
-      </MemoryRouter>,
-    );
-    await waitFor(() => expect(tpMapCalls.length).toBeGreaterThan(0));
-    const onClick = tpMapCalls[tpMapCalls.length - 1]!.onMarkerClick!;
-    onClick(999);
-    expect(mockNavigate).not.toHaveBeenCalled();
-  });
-
   it('IntersectionObserver firing on [data-day] → panToCoord is set on TpMap', async () => {
     const section = document.createElement('section');
     section.setAttribute('data-day', '1');

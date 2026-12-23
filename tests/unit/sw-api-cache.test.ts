@@ -29,7 +29,7 @@ describe('urlPattern', () => {
     expect(hit(prod, 'https://evil.example/api/trips/t1')).toBe(false);
     expect(hit(prod, `${API}.evil.example/api/trips/t1`)).toBe(false);
     expect(hit(prod, `${API}/api/permissions`)).toBe(false);
-    expect(hit(prod, `${API}/api/requests/1`)).toBe(false);
+    expect(hit(prod, `${API}/api/account`)).toBe(false);
   });
   it('保留 dev proxy 規則；沒設 api base 時只剩 dev 規則', () => {
     expect(hit(rules[1]!, 'http://localhost:5173/api/trips/t1')).toBe(true);

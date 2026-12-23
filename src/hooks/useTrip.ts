@@ -4,6 +4,9 @@ import { mapRow } from '../lib/mapRow';
 import { ApiError } from '../lib/errors';
 import { showErrorToast } from '../components/shared/Toast';
 import type { Trip, Day, DaySummary } from '../types/trip';
+import { getReadCache, onOfflineSynced } from '../lib/offline';
+import { dayKey, daysKey, tripMetaKey } from '../lib/offline/tripOfflineOps';
+import { isNetworkFailure } from '../lib/offline/readCache';
 
 
 /* ===== API response normaliser ===== */
@@ -20,7 +23,6 @@ function mapDayResponse(raw: Record<string, unknown>): Day {
     dayOfWeek: (raw.dayOfWeek as string | null | undefined) ?? null,
     label: (raw.label as string | null | undefined) ?? null,
     updatedAt: raw.updatedAt as string | undefined,
-    hotel: (raw.hotel as Day['hotel']) ?? null,
     timeline: (raw.timeline as Day['timeline']) ?? [],
   };
 }
@@ -74,7 +76,20 @@ export function useTrip(tripId: string | null): UseTripReturn {
       const isCurrent = () => scopeRef.current === scope && scope.reads.get(dayNum) === read;
 
       try {
-        const raw = unwrap(await typedApi.get('/api/trips/{id}/days/{num}', { path: { id: tripId, num: String(dayNum) } })) as unknown as Record<string, unknown>;
+        const cache = getReadCache();
+        const raw = await cache
+          .read(dayKey(tripId, dayNum), async () => {
+            const fresh = unwrap(await typedApi.get('/api/trips/{id}/days/{num}', { path: { id: tripId, num: String(dayNum) } })) as unknown as Record<string, unknown>;
+            await cache.update(daysKey(tripId, true), (all) => (Array.isArray(all) ? all.map((d: Record<string, unknown>) => (d.dayNum === dayNum ? fresh : d)) : all));
+            return fresh;
+          })
+          .catch(async (err: unknown) => {
+            if (!isNetworkFailure(err)) throw err;
+            const all = await cache.peek<Record<string, unknown>[]>(daysKey(tripId, true));
+            const fromAll = Array.isArray(all) ? all.find((d) => d.dayNum === dayNum) : undefined;
+            if (!fromAll) throw err;
+            return fromAll;
+          });
         if (!isCurrent()) return null;
         const day = mapDayResponse(raw);
         // v2.33.39 round 4: 之前直接 allDaysRef.current[dayNum] = day mutate ref
@@ -135,10 +150,11 @@ export function useTrip(tripId: string | null): UseTripReturn {
     async function load() {
       try {
         // Fetch meta + all days (batch endpoint) in parallel — 2 calls total, not N+1
+        const cache = getReadCache();
         const [rawMeta, rawDays] = await Promise.all([
-          typedApi.get('/api/trips/{id}', { path: { id }, signal: controller.signal }),
-          typedApi.get('/api/trips/{id}/days', { path: { id }, query: { all: '1' }, signal: controller.signal }),
-        ]).then(([m, d]) => [unwrap(m), unwrap(d)] as unknown as [Record<string, unknown>, Record<string, unknown>[]]);
+          cache.read(tripMetaKey(id), async () => unwrap(await typedApi.get('/api/trips/{id}', { path: { id }, signal: controller.signal })) as unknown as Record<string, unknown>),
+          cache.read(daysKey(id, true), async () => unwrap(await typedApi.get('/api/trips/{id}/days', { path: { id }, query: { all: '1' }, signal: controller.signal })) as unknown as Record<string, unknown>[]),
+        ]);
 
         if (cancelled) return;
 
@@ -202,6 +218,15 @@ export function useTrip(tripId: string | null): UseTripReturn {
       }
     });
   }, [currentDayNum, fetchDay]);
+
+  useEffect(() => {
+    if (!tripId) return;
+    return onOfflineSynced((op) => {
+      if (op.args?.tripId !== tripId || !op.type.startsWith('entry.')) return;
+      const dayNum = Number(op.args.dayNum);
+      if (Number.isInteger(dayNum)) refetchDay(dayNum);
+    });
+  }, [tripId, refetchDay]);
 
   /* --- Refetch the current day (legacy alias for refetchDay(currentDayNum)) --- */
   const refetchCurrentDay = useCallback(() => {

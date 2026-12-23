@@ -10,8 +10,11 @@
  * 各自算的話，使用者回報「我用 2.56.13」時 Sentry 上可能對不到那個 release。
  */
 
-/** package.json 的 version（由 /ship 統一 bump，是唯一權威）。 */
-export const appVersion = process.env.npm_package_version || '0.0.0';
+/**
+ * package.json 的 version（由 /ship 統一 bump，是唯一權威）。
+ * stage build 由 workflow 以 VITE_APP_VERSION 覆寫成算出的 stage 版本號（scripts/beta-version.sh，#1825），不改 package.json。
+ */
+export const appVersion = process.env.VITE_APP_VERSION || process.env.npm_package_version || '0.0.0';
 
 /** 短 commit SHA。CI 給 GITHUB_SHA、Cloudflare Pages 給 CF_PAGES_COMMIT_SHA。 */
 export const commitSha = (

@@ -27,6 +27,7 @@ import { nextAuthHintSeq, writeAuthHint } from '../lib/authHint';
 import { getNewApiAuth } from '../lib/auth';
 import { fetchCurrentUserViaNewApi } from '../lib/auth/transport';
 import { getCachedCurrentUser, setCachedCurrentUser } from '../lib/currentUserCache';
+import { rememberedAccountId } from '../lib/offline';
 
 export interface CurrentUser {
   id: string;
@@ -46,6 +47,12 @@ export interface UseCurrentUserResult {
 
 // 已知過時的 id_token：reload()（例如改完顯示名稱）之後，這顆 token 裡的資料落後於 userinfo，不能再當來源。
 let staleIdToken: string | null = null;
+
+async function offlineFallbackUser(): Promise<CurrentUser | null> {
+  if (typeof navigator === 'undefined' || navigator.onLine) return null;
+  const id = await rememberedAccountId().catch(() => null);
+  return id ? { id, email: '', emailVerified: false, displayName: null, avatarUrl: null, createdAt: '' } : null;
+}
 
 function fetchCurrentUser(forceFresh = false): Promise<CurrentUser | null> {
   // 共享的在途／成功結果（見 lib/currentUserCache）：先後 mount 的元件不各打一次。
@@ -68,7 +75,9 @@ function fetchCurrentUser(forceFresh = false): Promise<CurrentUser | null> {
       writeAuthHint(true, hintSeq);
       return data;
     })
-    .catch(() => {
+    .catch(async () => {
+      const offlineUser = await offlineFallbackUser();
+      if (offlineUser) return offlineUser;
       writeAuthHint(false, hintSeq);
       return null;
     });

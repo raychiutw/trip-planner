@@ -23,8 +23,22 @@ describe('.github/workflows/lighthouse.yml', () => {
     expect(content).toContain('treosh/lighthouse-ci-action');
   });
 
-  it('on.push.branches 含 master', () => {
-    expect(content).toMatch(/push[\s\S]*?branches[\s\S]*?master/);
+  it('對開向 master 的 PR 執行，不在 push master（正式部署）時執行', () => {
+    expect(content).toMatch(/pull_request:[\s\S]*?branches:\s*\[master\]/);
+    expect(content).not.toMatch(/^\s*push:/m);
+  });
+
+  it('從 Cloudflare Pages check run 取得 staging 預覽網址，不打正式站', () => {
+    expect(content).toContain('check_name=Cloudflare%20Pages');
+    expect(content).toContain('trip-planner-dby\\.pages\\.dev');
+    expect(content).not.toContain('https://trip-planner-dby.pages.dev');
+  });
+
+  it('測 5 個公開頁面（root / trip / stop detail / explore / login）', () => {
+    for (const p of ['/trip/okinawa-trip-2026-Ray', '/trip/okinawa-trip-2026-Ray/stop/419', '/explore', '/login']) {
+      expect(content).toContain(p);
+    }
+    expect(content).toMatch(/urls:\s*\$\{\{\s*steps\.\w+\.outputs\.urls\s*\}\}/);
   });
 
   it('設定 configPath 指向 lighthouserc.json', () => {

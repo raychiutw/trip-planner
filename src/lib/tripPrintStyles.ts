@@ -53,8 +53,7 @@ export const PRINT_CSS = `
 .tp-print-alt{grid-column:2;color:#5c5248;font-size:12px;}
 .tp-print-note{grid-column:2;color:#5c5248;font-size:12px;}
 .tp-print-mv{grid-column:3;grid-row:1;color:#5c5248;font-size:12px;white-space:nowrap;text-align:right;}
-.tp-print-hotel{display:flex;gap:8px;align-items:baseline;padding:7px 6px;margin-top:2px;font-size:12px;background:#faf6ee;color:#1d1813;}
-.tp-print-hk{font-weight:700;letter-spacing:.05em;white-space:nowrap;}
+.tp-print-mv-desc{grid-column:2;color:#5c5248;font-size:12px;overflow-wrap:anywhere;}
 .tp-print-notes{margin-top:22px;border-top:2px solid #1d1813;padding-top:12px;}
 .tp-print-notes-h{font-size:14px;font-weight:700;letter-spacing:.08em;margin:0 0 8px;}
 /* single-column chapter flow — each section reads as a distinct 章節 */
@@ -85,6 +84,7 @@ export const PRINT_CSS = `
   .tp-print-alt,.tp-print-note{grid-column:1 / -1;}
   .tp-print-mv{grid-column:1 / -1;grid-row:auto;text-align:left;white-space:normal;}
   .tp-print-mv::before{content:"↓ ";}
+  .tp-print-mv-desc{grid-column:1 / -1;}
 }
 
 @media print {

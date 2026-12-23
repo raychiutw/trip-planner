@@ -31,6 +31,7 @@ export const routes = {
   accountAppearance: () => '/account/appearance',
   accountNotifications: () => '/account/notifications',
   settingsConnectedApps: () => '/settings/connected-apps',
+  accountAccessTokens: () => '/account/access-tokens',
   settingsSessions: () => '/settings/sessions',
 
   // Developer
@@ -38,7 +39,8 @@ export const routes = {
   developerAppNew: () => '/developer/apps/new',
 
   // Other top-level
-  chat: () => '/chat',
+  bot: () => '/bot',
+  botConnect: (from?: string) => (from ? `/bot/connect?from=${encodeURIComponent(from)}` : '/bot/connect'),
   map: () => '/map',
   explore: () => '/explore',
 } as const;

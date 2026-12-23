@@ -24,7 +24,7 @@ describe('v2.31.33 AddStopPage counter shorten', () => {
   it('counter 用「→ Day {dayNum}」格式（不再 dayLabel + 將加入）', () => {
     // 短格式「已選 N 個 → Day 01」
     expect(SRC).toMatch(/已選\s*<strong>\{totalSelected\}<\/strong>\s*個\s*→\s*Day/);
-    expect(SRC).toMatch(/String\(dayNum\)\.padStart\(2,\s*'0'\)/);
+    expect(SRC).not.toMatch(/String\(dayNum\)\.padStart\(2,\s*'0'\)/); // #1877：不補零
   });
 
   it('counter 不再含「將加入 {dayLabel}」表述', () => {

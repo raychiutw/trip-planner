@@ -8,7 +8,7 @@ import { DndContext } from '@dnd-kit/core';
 import DaySection from '../../src/components/trip/DaySection';
 import type { Day, DaySummary } from '../../src/types/trip';
 
-const day: Day = { id: 1, dayNum: 1, timeline: [], hotel: null };
+const day: Day = { id: 1, dayNum: 1, timeline: [] };
 const summary: DaySummary = { id: 1, dayNum: 1 };
 const ui = (isActive: boolean) => (
   <DndContext><DaySection dayNum={1} day={day} daySummary={summary} isActive={isActive} /></DndContext>

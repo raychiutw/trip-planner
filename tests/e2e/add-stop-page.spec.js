@@ -47,7 +47,7 @@ test.describe('AddStopPage — Section 3 (modal-to-fullpage migration)', () => {
     await page.goto('/trip/okinawa-trip-2026-Ray/add-stop?day=1');
     await expect(page.getByTestId('add-stop-page')).toBeVisible();
     await page.getByTestId('add-stop-region-pill').click();
-    await page.getByRole('button', { name: '沖繩' }).click();
+    await page.getByTestId('add-stop-region-opt-沖繩').click();
     await page.getByTestId('add-stop-search-input').fill('沖繩');
     await expect(page.getByText('搜尋結果 · 沖繩')).toBeVisible();
     await expect(page.getByTestId('add-stop-search-card-ChIJPZ5hUjH65DQR_p_dD3CmCOo')).toBeVisible();

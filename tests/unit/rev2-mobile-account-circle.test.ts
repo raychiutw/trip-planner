@@ -2,7 +2,7 @@
  * rev2 手機統一 header 帳號圓圈 — 4 根 tab 頁都要有（regression: /qa 2026-07-18 發現
  * MapPage 漏，見 qa-report-rev2-shell-2026-07-18.md）。
  *
- * mockup「帳號 chip 屬於四個根 tab 頁的 titlebar」：聊天/行程/地圖/收藏。source-lock
+ * mockup「帳號 chip 屬於四個根 tab 頁的 titlebar」：行程/地圖/收藏/Bot。source-lock
  * 防未來有人從某根頁移除 <AccountCircle/>（帳號在手機唯一入口 → 移掉 = 手機無法到帳號）。
  */
 import { describe, it, expect } from 'vitest';
@@ -13,12 +13,12 @@ function src(rel: string): string {
   return readFileSync(join(__dirname, '../../src', rel), 'utf8');
 }
 
-describe('rev2 手機帳號圓圈 — 4 根頁 header', () => {
+describe('手機帳號圓圈 — 4 根頁 header', () => {
   const ROOT_PAGES: Array<[string, string]> = [
-    ['聊天', 'pages/ChatPage.tsx'],
     ['行程', 'pages/TripsListPage.tsx'],
     ['地圖', 'pages/MapPage.tsx'],
     ['收藏', 'pages/PoiFavoritesPage.tsx'],
+    ['Bot', 'pages/BotPage.tsx'],
   ];
 
   it.each(ROOT_PAGES)('%s 頁 import 並 render <AccountCircle/>', (_label, rel) => {

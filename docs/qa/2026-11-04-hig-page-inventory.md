@@ -1,6 +1,6 @@
 # web 頁面完整清單與 mock 場景對照（HIG 取證用）
 
-**目前數字**（#1568 彙整，以 `SCENES` 與路由表為準）：79 個場景、312 張截圖（2026-11-08 扣除隨 Google 登入移除的 `/auth/callback`／`auth-callback`，#1643）；路由表 53 條：已取證 46、已排除 6、缺口 1；彈出層 22 個：已取證 19、缺口 3。逐項對照與覆蓋率見 review 報告文末「覆蓋率」。
+**目前數字**（#1568 彙整，以 `SCENES` 與路由表為準）：107 個場景、424 張截圖（2026-11-08 扣除隨 Google 登入移除的 `/auth/callback`／`auth-callback`，#1643；2026-12-11 聊天退場，`chat` 換成 `bot`、移除兩個 AI 同意彈出層場景，#1791；2026-12-12 AI 閘門退場，刪除 `AiConsentSheet`、`AiDataConsentSheet` 兩個元件，#1793；2026-12-12 已排除項目退場，刪除 `NoteAiExclusionsDialog` 與 `popup-note-ai-exclusions-dialog` 場景；2026-12-12 接上新的 Bot，新增 `/bot/connect` 與 12 個場景，移除存取權杖建立表單與明文對話框的 3 個場景，#1799；2026-12-12 存取權杖與已連結的應用程式移到 Bot 分頁的「我的 Bot」，舊頁改為轉址，刪除 `account-connected-apps`、`account-access-tokens`、`account-access-tokens-guide` 場景，新增 `bot-*` 詳情與狀態場景及 `popup-bot-revoke-confirm`，#1798；2026-12-14 接上新的 Bot 只講操作，刪除 `bot-guide-open`、`bot-connect-audience` 場景，#1817；2026-12-20 分帳 tab 外殼，新增 `/expense`、`/trip/:tripId/expense` 與 `expense`、`expense-no-trips` 場景，#1847；2026-12-20 分帳的衝突待處理新增 `/trip/:tripId/expense/conflicts`（缺口），#1846；2026-12-20 帳本、明細、分帳成員與記支出 sheet、⋯ 選單，新增 `expense-ledger`、`expense-detail`、`expense-members`、`expense-member-edit`、`popup-expense-sheet`、`popup-expense-menu` 場景，#1850；2026-12-20 結算與還款，新增 `expense-settle`、`expense-settle-combined`、`popup-repayment-sheet` 場景，#1851；2026-12-20 分帳「⋯」加入幣別與匯率，新增 `expense-currencies` 場景，#1827 審查修正）；路由表 61 條：已取證 47、已排除 12、缺口 2；彈出層 22 個：已取證 19、缺口 3。逐項對照與覆蓋率見 review 報告文末「覆蓋率」。
 
 來源：flutter#531、trip-planner#1564。日期：2026-11-04，依 `src/entries/main.tsx` 的路由表產生。
 
@@ -21,18 +21,27 @@
 | `/account/notifications` | NotificationsSettingsPage | 已取證 | 3 | account-notifications |
 | `/account/sessions` | SessionsPage | 已取證 | 5 | account-sessions |
 | `/account/password` | ChangePasswordPage | 已取證 | 0 | change-password、change-password-current-invalid、change-password-too-short、change-password-same、change-password-rate-limited、change-password-success（要旗標，走埠 3001 的建置） |
-| `/account/connected-apps` | ConnectedAppsPage | 已取證 | 3 | account-connected-apps |
+| `/account/connected-apps` | Navigate | 已排除（純轉址到 `/bot`，不是畫面，#1798） | 3 | — |
+| `/account/access-tokens/new` | Navigate | 已排除（純轉址到 `/bot/connect`，不是畫面，#1799） | 1 | — |
+| `/account/access-tokens/*` | Navigate | 已排除（純轉址到 `/bot`，不是畫面，#1798） | 1 | — |
 | `/settings/appearance` | AppearanceSettingsPage | 已取證（路由別名，同元件） | 0 | account-appearance（同一元件，未另開場景） |
 | `/settings/notifications` | NotificationsSettingsPage | 已取證（路由別名，同元件） | 0 | account-notifications（同一元件，未另開場景） |
 | `/settings/sessions` | SessionsPage | 已取證（路由別名，同元件） | 4 | account-sessions（同一元件，未另開場景） |
-| `/settings/connected-apps` | ConnectedAppsPage | 已取證（路由別名，同元件） | 1 | account-connected-apps（同一元件，未另開場景） |
+| `/settings/connected-apps` | Navigate | 已排除（純轉址到 `/bot`，不是畫面，#1798） | 1 | — |
 | `/` | LandingPage | 已取證 | 0 | landing |
 | `/admin` | Navigate | 已排除（純轉址，不是畫面） | 0 | — |
 | `/admin/` | Navigate | 已排除（純轉址，不是畫面） | 0 | — |
 | `/manage` | Navigate | 已排除（純轉址，不是畫面） | 0 | — |
 | `/manage/` | Navigate | 已排除（純轉址，不是畫面） | 0 | — |
-| `/chat` | ChatPage | 已取證 | 6 | chat |
+| `/chat` | Navigate | 已排除（純轉址到 `/bot`，不是畫面） | 0 | — |
+| `/chat/` | Navigate | 已排除（純轉址到 `/bot`，不是畫面） | 0 | — |
+| `/bot` | BotPage | 已取證 | 6 | bot（我的 Bot 清單）、bot-empty（空清單）、bot-logged-out（未登入） |
+| `/bot/:kind/:id` | MyBotDetailPage | 已取證（#1798） | 1 | bot-token-detail、bot-token-expiring（即將到期）、bot-oauth-detail、popup-bot-revoke-confirm（撤銷確認） |
+| `/bot/connect` | ConnectBotPage | 已取證（#1799 接上新的 Bot，逐步流程） | 6 | bot-connect-mode、bot-connect-oauth、bot-connect-scopes、bot-connect-scopes-write、bot-connect-trips、bot-connect-details、bot-connect-done、bot-connect-recreate、bot-connect-recreate-done、popup-bot-connect-leave（放棄這次設定？）、popup-bot-connect-revoke-old（撤銷舊權杖確認） |
 | `/map` | GlobalMapPage | 已取證（場景限制：地圖被擋，畫面是「地圖暫停服務」，不是真實地圖） | 9 | map |
+| `/expense` | ExpensePage | 已取證（#1847 分帳 tab 外殼；有行程時轉到目前行程的分帳） | 1 | expense-no-trips（沒有任何行程時的建立引導） |
+| `/trip/:tripId/expense` | ExpensePage | 已取證（#1847 分帳 tab 外殼；不掛在 TripLayout 下；#1850 帳本、明細、分帳成員，桌機明細與成員開在右欄；#1851 我的收支、結算；#1827 審查修正：幣別與匯率、舊行程確認旅行幣別） | 8 | expense（空帳本，分帳設定未確認時帳本上方提示確認旅行幣別）、expense-ledger（有支出：手機清單、桌機表格，含我的收支）、expense-detail（`?op=detail`）、expense-settle（`?op=settle` 分開）、expense-settle-combined（合併、缺匯率）、expense-currencies（`?op=currencies` 幣別與匯率）、expense-members（`?op=members`）、expense-member-edit（只有名字的成員） |
+| `/trip/:tripId/expense/conflicts` | ExpenseConflictsPage | 缺口 | 0 | 無場景：衝突待處理只在離線寫入被伺服器拒絕或撞到版本衝突後才有內容，要先在 IndexedDB 放好衝突記錄；行為由 tests/e2e/expense-conflicts.spec.js 驗（#1846） |
 | `/explore` | ExplorePage | 已取證 | 4 | explore |
 | `/favorites` | PoiFavoritesPage | 已取證 | 8 | favorites（空狀態）、favorites-list（有一筆收藏） |
 | `/favorites/:id/add-to-trip` | AddPoiFavoriteToTripPage | 已取證 | 0 | favorite-add-to-trip（選好行程、載入天數後的表單；`popup-conflict-modal` 另以此頁為背景） |
@@ -48,7 +57,7 @@
 | `/developer/apps` | DeveloperAppsPage | 已取證 | 5 | developer-apps |
 | `/developer/apps/new` | DeveloperAppNewPage | 已取證 | 3 | developer-apps-new |
 | `/oauth/consent` | ConsentPage | 已取證 | 1 | oauth-consent、oauth-consent-unknown-scope、oauth-consent-error |
-| `/oauth/authorize` | OauthAuthorizePage | 已取證 | 0 | oauth-authorize、oauth-authorize-scopes、oauth-authorize-login、oauth-authorize-login-error、oauth-authorize-error（走埠 3001 的建置，憑證種進 IndexedDB） |
+| `/oauth/authorize` | OauthAuthorizePage | 已取證 | 0 | oauth-authorize、oauth-authorize-scopes、oauth-authorize-mcp、oauth-authorize-mcp-localhost、oauth-authorize-mcp-step2（MCP OAuth 兩步驟同意頁，#1775）、oauth-authorize-login、oauth-authorize-login-error、oauth-authorize-error（走埠 3001 的建置，憑證種進 IndexedDB） |
 | `/invite` | InvitePage | 已取證 | 1 | invite、invite-invalid |
 | `/trips` | TripsListPage | 已取證 | 21 | trips-list、trips-list-empty、trips-list-error |
 | `/trips/new` | NewTripPage | 已取證 | 2 | trips-new |
@@ -75,31 +84,31 @@
 | 元件 | 說明 | 狀態 | mock 場景 |
 |---|---|---|---|
 | AccountSheet | 帳號頁以 sheet 開在背景頁之上 | 已取證 | `popup-account-sheet` |
-| AiConsentSheet | AI 使用同意（聊天送出時 owner 尚未授權 AI） | 已取證 | `popup-ai-consent-sheet` |
-| AiDataConsentSheet | AI 資料同意（聊天送出時尚未同意資料處理） | 已取證 | `popup-ai-data-consent-sheet`（只有 consent 模式；owner-missing 模式未造） |
 | TripPickerPopover | 探索頁選行程 | 缺口 | 無：元件沒有任何掛載點（`src/` 內只有它自己的檔案與測試引用；`ExplorePage` 只剩註解、`TripsListPage` 剩一組無人使用的 `tripPickerOpen` state），使用者走不到，造不出真實狀態 |
 | ShareLinkModal | 分享連結 | 已取證 | `popup-share-link-modal` |
-| ConfirmModal | 確認對話框 | 已取證 | `popup-confirm-modal`（只有「登出其他所有裝置」一個呼叫端） |
+| ConfirmModal | 確認對話框 | 已取證 | `popup-confirm-modal`（「登出其他所有裝置」）、`popup-bot-revoke-confirm`（我的 Bot 撤銷） |
 | ConflictModal | 衝突對話框 | 已取證 | `popup-conflict-modal` |
 | InputModal | 輸入對話框 | 已取證 | `popup-input-modal`（探索頁「自訂地區」） |
-| NoteAiExclusionsDialog | 筆記 AI 排除 | 已取證 | `popup-note-ai-exclusions-dialog` |
 | CollabSheet | 共編設定 | 缺口 | 無：唯一掛載點是 `TripPage` 內的 `<InfoSheet open={activeSheet === 'collab'}>`，而 `activeSheet` 只會被 `TripPageHandle.openSheet()` 設定，全 `src/` 沒有任何呼叫端；`?sheet=collab` 會直接轉址到 `/trip/:id/collab` 頁。使用者走不到 |
 | InfoSheet | 資訊 | 缺口 | 無：同上，唯一掛載點與 CollabSheet 相同，沒有入口；造不出真實狀態 |
 | TravelPillDialog | 交通方式 | 已取證 | `popup-travel-pill-dialog` |
-| TripSheet / TripSheetTabs | 行程 sheet | 已取證（僅桌機寬） | `popup-trip-sheet`（聊天分頁；手機寬該欄 display:none，所以只取桌機寬。地圖分頁受 Google Maps 被擋的限制，見 review 發現 4） |
+| TripSheet / TripSheetTabs | 行程 sheet | 已取證（僅桌機寬） | `popup-trip-sheet`（地圖分頁，聊天分頁已退場；手機寬該欄 display:none，所以只取桌機寬。地圖分頁受 Google Maps 被擋的限制，見 review 發現 4） |
 | TripCardMenu | 行程卡「⋯」錨定選單（`TripsListPage`） | 已取證 | `popup-trip-card-menu`（owner-only 的「封存」項在場景中不出現：選單用 `user.id` 比對 `ownerUserId`，mock 登入帳號對不上；見下「已知缺口」） |
 | TripActionsMenu | 行程頁標題列「⋯」錨定選單（`TripStackLayout`、`TripsListPage` 桌機嵌入） | 已取證 | `popup-trip-actions-menu`（同樣沒有「封存」項） |
 | RailRowMenu | 時間軸停留點列的「⋯」錨定選單（popover API） | 已取證 | `popup-rail-row-menu` |
-| TripSelect | 下拉面板（Headless UI Listbox） | 已取證 | `popup-trip-select`（行程清單排序） |
+| TripSelect | 下拉面板（Headless UI Listbox） | 已取證 | `popup-trip-select`（加入行程頁的行程下拉） |
 | TripDatePicker | 日期面板 | 已取證 | `popup-trip-date-picker`（新增行程的出發日；spec 固定「今天」為 2026-11-06） |
 | TripTimePicker | 時間面板（時／分兩欄） | 已取證 | `popup-trip-time-picker`（加入行程表單的開始時間） |
 | ErrorBanner | 錯誤橫幅 | 已取證 | `popup-error-banner`（另有 `login-error`、`trips-list-error` 也渲染同一元件） |
 | ServerStatusBanner | 伺服器狀態橫幅 | 已取證 | `popup-server-status-banner` |
+| ExpenseSheet | 記支出／編輯支出的單頁 sheet（手機全螢幕、桌機置中） | 已取證 | `popup-expense-sheet`（新增支出） |
+| RepaymentSheet | 新增還款的單頁 sheet（手機全螢幕、桌機置中） | 已取證 | `popup-repayment-sheet`（從建議轉帳帶入） |
+| ExpenseMenu | 分帳頁標題列「⋯」與帳本列的情境選單 | 已取證 | `popup-expense-menu`（標題列「⋯」；帳本列的右鍵／長按選單是同一元件，由 tests/e2e/expense-members-expenses.spec.js 驗） |
 | Toast | 提示訊息 | 已取證 | `popup-toast-error`、`popup-toast-online`（error 與 online 兩種；離線 Toast 在全域橫幅在場時不再出現，#1587 14；success、info 未造） |
 
 ## 已知缺口
 - `/account/password`、`/oauth/consent`、`/oauth/authorize`、`/auth/callback` 已由 #1565 補場景（見路由表）。
 - #1566 補：錨定選單與下拉面板六個元件已造場景（見彈出層表）；`popup-trip-select` 與時間、日期面板各只取一個呼叫端，其他呼叫端（筆記區塊的日期時間、編輯行程的語言下拉等）同一元件，未逐一取證。`TripCardMenu`／`TripActionsMenu` 的「封存」「還原」項（owner-only）沒有場景：mock 登入帳號與行程 `ownerUserId` 對不上，屬缺口。地圖類場景（`map`、`trip-map` 與 `popup-trip-sheet` 的地圖分頁）受 Google Maps 被擋限制，畫面是「地圖暫停服務」，不是真實地圖。
-- 彈出層清單由元件檔名比對得出，沒有對應的比對測試；錨定選單（`TripCardMenu`、`TripActionsMenu`、`RailRowMenu`）與下拉面板（`TripDatePicker`、`TripTimePicker`、`TripSelect`）後來已補進上表，目前共 22 列。
+- 彈出層清單由元件檔名比對得出，沒有對應的比對測試；錨定選單（`TripCardMenu`、`TripActionsMenu`、`RailRowMenu`）與下拉面板（`TripDatePicker`、`TripTimePicker`、`TripSelect`）後來已補進上表，目前共 20 列（#1793 刪除兩個 AI 同意元件後）。
 - 路由未取證 1 條（見上表「缺口」列）：`stop/:entryId/map`（Google Maps 被擋，只拍得到錯誤態）。已處理：#1566 補 `/add-to-trip`（`/favorites/:id/add-to-trip` 另有獨立場景）；#1567 補 `/s/:token`、`stop/:entryId/{copy,move,change-poi,edit}`、`add-custom-stop`。
 - 彈出層缺口 3 個：`TripPickerPopover`、`CollabSheet`、`InfoSheet`，都是沒有入口的元件（死碼，已另開 PR #1584 移除；本 PR 不動產品）。

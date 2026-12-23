@@ -15,9 +15,10 @@ import AlertPanel from '../shared/AlertPanel';
 import ConfirmModal from '../shared/ConfirmModal';
 import NoteDateTimeField from './NoteDateTimeField';
 import { TripSelect } from '../TripSelect';
-import { typedApi, unwrap } from '../../lib/api/typed';
+import { createNote, updateNoteField, deleteNote, reorderNotes } from '../../lib/noteMutations';
+import NoteBotSource, { NOTE_BOT_SOURCE_STYLES, type NoteBotSourceFields } from './NoteBotSource';
 
-export interface TripReservation {
+export interface TripReservation extends NoteBotSourceFields {
   id: number;
   sortOrder: number;
   kind: 'restaurant' | 'experience' | 'ticket' | 'transport' | 'other';
@@ -269,6 +270,7 @@ function SortableReservationRow({ reservation, isEditing, onEdit, onSaveField, o
           {reservation.phone && <span>{reservation.phone}</span>}
         </div>
         {reservation.note && <div className="tp-notes-reservation-note">{reservation.note}</div>}
+        <NoteBotSource botName={reservation.botName} botWrittenAt={reservation.botWrittenAt} />
       </div>
       {/* v2.34.44 PR44: 拔 edit pencil（row body 點擊已進編輯）+ trash ghost */}
       <div className="tp-notes-reservation-actions">
@@ -297,7 +299,7 @@ export default function ReservationsSection({ tripId, items, onChange }: Reserva
     if (busy) return;
     setBusy(true); setError(null);
     try {
-      const created = await unwrap(await typedApi.post('/api/trips/{id}/notes/reservations', { path: { id: tripId }, body: {} })) as TripReservation;
+      const created = await createNote<TripReservation>(tripId, 'reservations');
       onChange([...items, created]);
       setEditingId(created.id);
     } catch (err) {
@@ -314,13 +316,7 @@ export default function ReservationsSection({ tripId, items, onChange }: Reserva
     if (reservation[field] === value) return;
     setError(null);
     try {
-      const snakeField = (field as string).replace(/[A-Z]/g, (m) => '_' + m.toLowerCase());
-      const updated = await unwrap(
-        await typedApi.patch('/api/trips/{id}/notes/reservations/{rowId}', {
-          path: { id: tripId, rowId: String(reservationId) },
-          body: { [snakeField]: value, expectedVersion: reservation.version },
-        }),
-      ) as TripReservation;
+      const updated = await updateNoteField<TripReservation>(tripId, 'reservations', reservation, field as string, value);
       onChange(items.map((r) => (r.id === reservationId ? updated : r)));
     } catch (err) {
       setError(err instanceof Error ? err.message : '預訂儲存失敗');
@@ -330,7 +326,7 @@ export default function ReservationsSection({ tripId, items, onChange }: Reserva
   const handleDelete = useCallback(async (reservationId: number) => {
     setError(null);
     try {
-      await typedApi.delete('/api/trips/{id}/notes/reservations/{rowId}', { path: { id: tripId, rowId: String(reservationId) } });
+      await deleteNote(tripId, 'reservations', reservationId);
       onChange(items.filter((r) => r.id !== reservationId));
       setPendingDeleteId(null);
       if (editingId === reservationId) setEditingId(null);
@@ -348,10 +344,7 @@ export default function ReservationsSection({ tripId, items, onChange }: Reserva
     const reordered = arrayMove(items, oldIndex, newIndex);
     onChange(reordered);
     try {
-      await typedApi.patch('/api/trips/{id}/notes/reservations/reorder', {
-        path: { id: tripId },
-        body: { items: reordered.map((r, i) => ({ id: r.id, sortOrder: i })) },
-      });
+      await reorderNotes(tripId, 'reservations', reordered.map((r) => r.id));
     } catch (err) {
       setError(err instanceof Error ? err.message : '排序儲存失敗');
       onChange(items);
@@ -362,7 +355,7 @@ export default function ReservationsSection({ tripId, items, onChange }: Reserva
 
   return (
     <div className="tp-notes-reservations-section" data-testid="reservations-section">
-      <style>{SCOPED_STYLES}</style>
+      <style>{SCOPED_STYLES + NOTE_BOT_SOURCE_STYLES}</style>
       {error && (
         <div style={{ padding: '0 16px' }}>
           <AlertPanel

@@ -46,6 +46,13 @@ import { TripDatePicker } from '../components/TripDatePicker';
 import { TripSelect } from '../components/TripSelect';
 import { TP_DRAG_ACCESSIBILITY } from '../lib/drag-announcements';
 import { TRIP_FORM_STYLES } from '../components/trip/_tripFormStyles';
+import TripCountryField from '../components/trip/TripCountryField';
+import TripCurrencySection, { useTripCurrencySettings } from '../components/trip/TripCurrencySection';
+import { useCurrencies } from '../hooks/useCurrencies';
+import { readCachedCurrencies } from '../lib/expense/currencyCatalog';
+import { canEditTrip, useMyTrips } from '../hooks/useMyTrips';
+import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { NO_COUNTRY_CHOICES, addCountry, commonCountries, countriesFromDestinations, destinationCountriesToSave, isTripCountry, parseTripCountries, removeCountry, resolveTripCountries, withoutLeftoverCountries } from '../lib/tripCountries';
 import { usePoiSearch } from '../hooks/usePoiSearch';
 import { handleSearchOptionKeys } from '../lib/searchOptionKeys';
 import type { PoiSearchResult } from '../types/poi';
@@ -58,6 +65,8 @@ interface DestinationRow {
   lng?: number | null;
   day_quota?: number | null;
   isNew?: boolean;
+  loaded?: boolean;
+  country?: string | null;
 }
 
 /** v2.33.0: GET /api/trips/:id/days?all=1 回傳的 day 含 timeline，用於算 entryCount。 */
@@ -101,6 +110,7 @@ interface TripDestApi {
   lng?: number | null;
   dayQuota?: number | null;
   subAreas?: unknown;
+  country?: string | null;
 }
 
 interface TripApi {
@@ -109,6 +119,7 @@ interface TripApi {
   title?: string | null;
   description?: string | null;
   countries?: string | null;
+  destinationCountries?: string | null;
   published?: number | null;
   // v2.31.15: backend response 經 deepCamel → camelCase。
   // v2.31.36 (migration 0068): DROP defaultTravelMode + selfDrive* — dead columns。
@@ -708,6 +719,11 @@ export default function EditTripPage() {
   const [description, setDescription] = useState('');
   const [lang, setLang] = useState<Lang>('zh-TW');
   const [published, setPublished] = useState(0);
+  const [baseCountries, setBaseCountries] = useState<string[]>([]);
+  const [baseFromDestinations, setBaseFromDestinations] = useState<string[]>([]);
+  const [savedCountries, setSavedCountries] = useState('');
+  const [savedFromDestinations, setSavedFromDestinations] = useState('');
+  const [countryChoices, setCountryChoices] = useState(NO_COUNTRY_CHOICES);
   // v2.31.36 (migration 0068): travelMode + selfDrive* state removed — dead columns dropped。
 
   // POI search inline state
@@ -729,6 +745,7 @@ export default function EditTripPage() {
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [failedSnapshot, setFailedSnapshot] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
 
   // v2.33.0: days management — immediate-mutation pattern (cascade delete 不可
@@ -790,6 +807,8 @@ export default function EditTripPage() {
             lat: d.lat ?? null,
             lng: d.lng ?? null,
             day_quota: d.dayQuota ?? null,
+            loaded: true,
+            country: d.country ?? null,
           }));
         setOriginalDests(initialDests);
         setDestinations(initialDests);
@@ -798,6 +817,13 @@ export default function EditTripPage() {
         setDescription(data.description ?? '');
         setLang((data.lang as Lang) ?? 'zh-TW');
         setPublished(data.published ?? 0);
+        const loadedCountries = parseTripCountries(data.countries);
+        setBaseCountries(loadedCountries);
+        setSavedCountries(loadedCountries.join(','));
+        const loadedFromDestinations = countriesFromDestinations(loadedCountries, data.destinationCountries, initialDests);
+        setBaseFromDestinations(loadedFromDestinations);
+        setSavedFromDestinations(loadedFromDestinations.join(','));
+        setCountryChoices(NO_COUNTRY_CHOICES);
         // v2.31.36 (migration 0068): defaultTravelMode + selfDrive* load removed — dead columns。
       } catch (err) {
         if (cancelled) return;
@@ -944,6 +970,7 @@ export default function EditTripPage() {
         lng: poi.lng,
         day_quota: null,
         isNew: !originalDests.some((d) => d.place_id === poi.place_id),
+        country: poi.country?.toUpperCase(),
       },
     ]);
     setShowSearch(false);
@@ -972,6 +999,18 @@ export default function EditTripPage() {
   }
 
 
+  const currencies = useCurrencies();
+  const countryOptions = useMemo(() => commonCountries(currencies ?? readCachedCurrencies()), [currencies]);
+  const destinationCountries = destinations.filter((d) => !d.loaded).map((d) => d.country).filter((code) => isTripCountry(code, countryOptions)).map((code) => code.toUpperCase());
+  const countries = resolveTripCountries(withoutLeftoverCountries(baseCountries, baseFromDestinations, destinations), destinationCountries, countryChoices);
+  const countriesValue = countries.join(',');
+  const fromDestinations = destinationCountriesToSave(countries, baseCountries, baseFromDestinations, countryChoices);
+  const fromDestinationsValue = fromDestinations.join(',');
+  const expenseSettings = useTripCurrencySettings(tripId, !!auth.user, countries, currencies);
+  const { trips: myTrips } = useMyTrips(auth.user?.id);
+  const canEditCurrencies = canEditTrip(myTrips?.find((t) => t.tripId === tripId), auth.user?.id);
+  const online = useOnlineStatus();
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (submitting || !original || !tripId) return;
@@ -984,6 +1023,10 @@ export default function EditTripPage() {
     if (description !== (original.description ?? '')) body.description = description || null;
     if (lang !== ((original.lang as Lang) ?? 'zh-TW')) body.lang = lang;
     if (published !== (original.published ?? 0)) body.published = published;
+    if (countriesValue !== savedCountries || fromDestinationsValue !== savedFromDestinations) {
+      body.countries = countriesValue;
+      body.destination_countries = fromDestinationsValue;
+    }
     // v2.31.36 (migration 0068): default_travel_mode + 5 self_drive_* write removed — dead columns。
 
     const destsChanged = !destNamesEqual(destinations, originalDests)
@@ -999,6 +1042,7 @@ export default function EditTripPage() {
         place_id: d.place_id,
 
         day_quota: d.day_quota ?? null,
+        country: d.country ?? null,
       }));
     }
 
@@ -1021,9 +1065,12 @@ export default function EditTripPage() {
         title, description, lang, published,
       } as typeof original);
       setOriginalDests(destinations.map((d) => ({ ...d })));
+      setSavedCountries(countriesValue);
+      setSavedFromDestinations(fromDestinationsValue);
       setSubmitting(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : '儲存變更失敗');
+      setFailedSnapshot(JSON.stringify([title, description, lang, published, destinations, countriesValue, fromDestinationsValue]));
       setSubmitting(false);
     }
   }
@@ -1037,22 +1084,24 @@ export default function EditTripPage() {
     if (description !== (original.description ?? '')) return true;
     if (lang !== ((original.lang as Lang) ?? 'zh-TW')) return true;
     if (published !== (original.published ?? 0)) return true;
+    if (countriesValue !== savedCountries || fromDestinationsValue !== savedFromDestinations) return true;
     if (!destNamesEqual(destinations, originalDests)) return true;
     if (destinations.some((d, i) => {
       const o = originalDests[i];
       return !o || o.place_id !== d.place_id || (o.day_quota ?? null) !== (d.day_quota ?? null);
     })) return true;
     return false;
-  }, [original, originalDests, title, description, lang, published, destinations]);
+  }, [original, originalDests, title, description, lang, published, destinations, countriesValue, savedCountries, fromDestinationsValue, savedFromDestinations]);
 
   // v2.33.108: debounce auto-save effect — 800ms 後 fire handleSubmit。
+  const formSnapshot = JSON.stringify([title, description, lang, published, destinations, countriesValue, fromDestinationsValue]);
   useEffect(() => {
-    if (!isDirty || submitting) return;
+    if (!isDirty || submitting || formSnapshot === failedSnapshot) return;
     const timer = setTimeout(() => {
       formRef.current?.requestSubmit();
     }, 800);
     return () => clearTimeout(timer);
-  }, [isDirty, submitting, title, description, lang, published, destinations]);
+  }, [isDirty, submitting, formSnapshot, failedSnapshot]);
 
   if (!auth.user) return null;
 
@@ -1230,7 +1279,7 @@ export default function EditTripPage() {
                             <div id="edit-trip-dest-dropdown" className="tp-edit-dest-dropdown" role={poiSearch.status === 'success' && poiSearch.results.length > 0 ? 'listbox' : undefined} data-testid="edit-trip-dest-dropdown">
                               {poiSearch.status === 'loading' && <div className="tp-edit-dest-status" role="status">搜尋中⋯</div>}
                               {poiSearch.status === 'error' && <div className="tp-edit-dest-status" role="alert">
-                                {poiSearch.error === 'http-error' ? '搜尋失敗，請稍後再試' : '網路連線失敗'}
+                                {poiSearch.error?.message ?? (poiSearch.error?.kind === 'http-error' ? '搜尋失敗，請稍後再試' : '網路連線失敗')}
                                 <button type="button" className="tp-dest-retry" onClick={retryPoiSearch}>重試搜尋</button>
                               </div>}
                               {poiSearch.status === 'success' && poiSearch.results.length === 0 && (
@@ -1256,6 +1305,25 @@ export default function EditTripPage() {
                       )}
                     </div>
                   </div>
+
+                  <TripCountryField
+                    options={countryOptions}
+                    rowClassName="tp-edit-row"
+                    selected={countries}
+                    suggested={[...fromDestinations, ...destinationCountries]}
+                    hasDestinations={destinations.length > 0}
+                    onAdd={(code) => setCountryChoices((c) => addCountry(c, code))}
+                    onRemove={(code) => setCountryChoices((c) => removeCountry(c, code))}
+                  />
+
+                  <TripCurrencySection
+                    state={expenseSettings}
+                    currencies={currencies}
+                    canEdit={canEditCurrencies}
+                    online={online}
+                    rowClassName="tp-edit-row"
+                    footnote="匯率與合併結算在分帳「⋯」選單的「幣別與匯率」設定。"
+                  />
 
                   {/* v2.33.0: 行程天數（取代 v2.32.5 之前的 read-only date section）。
                       增/減天即時呼叫 backend；移除有 entries 的天 → ConfirmModal。 */}

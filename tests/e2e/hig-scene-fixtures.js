@@ -4,7 +4,7 @@
  * hig-a11y-collect.spec.js（axe、重排、鍵盤焦點的收集）共用，避免兩邊的場景清單各自過期。
  */
 const { expect } = require('@playwright/test');
-const { MOCK_TRIPS_LIST, MOCK_TRIP_META_OKINAWA, MOCK_DAY1_OKINAWA } = require('./api-mocks');
+const { MOCK_TRIPS_LIST, MOCK_TRIP_META_OKINAWA, MOCK_DAY1_OKINAWA, stubAccessTokens, mockEmptyLedger, MOCK_LEDGER_MEMBERS } = require('./api-mocks');
 
 const TRIP = MOCK_TRIPS_LIST[0].tripId;
 
@@ -34,6 +34,85 @@ const SHARE_NOTES = { flights: [], lodgings: [], reservations: [], pretripNotes:
 const stubShareRead = (page) =>
   page.route(/\/api\/share\/demo-share$/, (r) =>
     r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ meta: { ...MOCK_TRIP_META_OKINAWA, sharedBy: 'Ray' }, days: [MOCK_DAY1_OKINAWA], notes: SHARE_NOTES }) }));
+// #1769 存取權杖的 mock 在 api-mocks（setupApiMocks 預設就掛上，設計守門與 axe 掃描也用得到）。
+const stubMyBotsEmpty = async (page) => {
+  await page.route(/\/api\/account\/access-tokens$/, (r) => r.fulfill(json({ accessTokens: [] })));
+  await page.route(/\/api\/account\/connected-apps$/, (r) => r.fulfill(json({ apps: [] })));
+};
+const BOT_CONNECT = { path: '/bot/connect', stub: stubAccessTokens };
+const BOT_RECREATE = { path: '/bot/connect?from=at-2', stub: stubAccessTokens };
+const connectNext = (page) => page.getByTestId('connect-bot-next').click();
+const connectThrough = (until, { mode = 'token' } = {}) => async (page) => {
+  if (until === 'mode') return page.getByTestId(`connect-bot-mode-${mode}`).check();
+  if (mode) {
+    await page.getByTestId(`connect-bot-mode-${mode}`).check();
+    await connectNext(page);
+  }
+  if (until === 'oauth' || until === 'scopes') return;
+  if (until === 'scopes-write') return page.getByTestId('access-token-scope-trips:write').check();
+  await connectNext(page);
+  if (until === 'trips') {
+    await page.getByTestId('access-token-trips-selected').check();
+    return page.getByTestId(`access-token-trip-${TRIP}`).check();
+  }
+  await connectNext(page);
+  if (until === 'details') return page.getByTestId('access-token-name').fill('家族群組 MuseBot');
+  if (mode) await page.getByTestId('access-token-name').fill('家族群組 MuseBot');
+  await page.getByTestId('connect-bot-create').click();
+  await page.getByTestId('connect-bot-done').waitFor();
+  if (until === 'revoke-old') await page.getByTestId('connect-bot-revoke-old-button').click();
+};
+const leaveConnect = async (page) => {
+  await connectThrough('scopes-write')(page);
+  await page.getByRole('button', { name: '返回' }).click();
+  await page.getByRole('button', { name: '返回' }).click();
+};
+const CLAUDE_BOT_PATH = `/bot/oauth/${encodeURIComponent('https://claude.ai/oauth/mcp-client-metadata')}`;
+
+const EXPENSE_ID = '9b1c2d3e-0000-4000-8000-000000000001';
+const expenseRow = (id, over) => ({
+  id, currency: 'TWD', payerId: MOCK_LEDGER_MEMBERS[0].id, splitMethod: 'equal', category: 'food', note: null,
+  splits: MOCK_LEDGER_MEMBERS.map((m) => ({ memberId: m.id })),
+  createdBy: 'user-ray', updatedBy: 'user-ray', createdByBot: null, updatedByBot: null, version: 1,
+  createdAt: '2026-07-02T12:00:00Z', updatedAt: '2026-07-02T12:00:00Z', ...over,
+});
+const stubLedgerWithExpenses = (page) => page.route(/\/api\/trips\/[^/]+\/ledger$/, (r) => {
+  const tripId = decodeURIComponent(new URL(r.request().url()).pathname.split('/')[3]);
+  const ledger = mockEmptyLedger(tripId);
+  ledger.settings = { ...ledger.settings, version: 1 };
+  ledger.members = [...ledger.members.map((m) => ({ ...m, version: 1 })), { id: '6a2f1c3e-0000-5000-8000-000000000004', name: '阿明的媽媽', userId: null, defaultIncluded: false, defaultShares: 1, sortOrder: 3, version: 1 }];
+  ledger.expenses = [
+    expenseRow(EXPENSE_ID, { amount: 4800, title: '海鮮丼', date: '2026-07-02' }),
+    expenseRow('9b1c2d3e-0000-4000-8000-000000000002', { amount: 9600, title: '租車', date: '2026-07-03', category: 'transport', payerId: MOCK_LEDGER_MEMBERS[1].id, splitMethod: 'shares', splits: MOCK_LEDGER_MEMBERS.map((m, i) => ({ memberId: m.id, value: i === 0 ? 2 : 1 })) }),
+  ];
+  return r.fulfill(json(ledger));
+});
+const stubLedgerForSettlement = (page) => page.route(/\/api\/trips\/[^/]+\/ledger$/, (r) => {
+  const tripId = decodeURIComponent(new URL(r.request().url()).pathname.split('/')[3]);
+  const ledger = mockEmptyLedger(tripId);
+  ledger.settings = { ...ledger.settings, travelCurrencies: ['JPY'], version: 1 };
+  ledger.members = ledger.members.map((m) => ({ ...m, version: 1 }));
+  ledger.expenses = [
+    expenseRow(EXPENSE_ID, { currency: 'JPY', amount: 4800, title: '海鮮丼', date: '2026-07-02', payerId: MOCK_LEDGER_MEMBERS[1].id }),
+    expenseRow('9b1c2d3e-0000-4000-8000-000000000002', { amount: 1800, title: '機場接送', date: '2026-07-01', category: 'transport' }),
+  ];
+  const repaid = (id, fromId) => ({
+    id, currency: 'TWD', amount: 600, fromId, toId: MOCK_LEDGER_MEMBERS[0].id,
+    date: '2026-07-03', note: null, createdBy: 'user-ray', updatedBy: 'user-ray', createdByBot: null, updatedByBot: null, version: 1,
+    createdAt: '2026-07-03T12:00:00Z', updatedAt: '2026-07-03T12:00:00Z',
+  });
+  ledger.repayments = [repaid('9b1c2d3e-0000-4000-8000-0000000000f1', MOCK_LEDGER_MEMBERS[1].id), repaid('9b1c2d3e-0000-4000-8000-0000000000f2', MOCK_LEDGER_MEMBERS[2].id)];
+  return r.fulfill(json(ledger));
+});
+const stubCurrencySettings = async (page) => {
+  await stubLedgerForSettlement(page);
+  await page.route(/\/api\/trips\/[^/]+\/expense-settings$/, (r) => {
+    const tripId = decodeURIComponent(new URL(r.request().url()).pathname.split('/')[3]);
+    return r.fulfill(json({ ...mockEmptyLedger(tripId).settings, travelCurrencies: ['JPY'], version: 1 }));
+  });
+};
+const EXPENSE_PATH = `/trip/${TRIP}/expense`;
+
 const stubTripsEmpty = (page) =>
   page.route(/\/api\/my-trips$/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
 const stubTripsError = (page) =>
@@ -42,34 +121,6 @@ const stubTripsError = (page) =>
 // ── 彈出層場景（#1565～#1568）：每個都從使用者實際走得到的操作打開彈出層 ──
 const openAccountSheet = (page) =>
   page.locator('[data-testid=titlebar-account], [data-testid=sidebar-account-card]').filter({ visible: true }).first().click();
-// 聊天送出：授權狀態與資料同意狀態由各場景的 stub 決定，攔下送出的是 ChatPage 自己的判斷。
-const sendChat = async (page) => {
-  await page.getByTestId('chat-input').fill('幫我規劃 Day 1 的早午餐');
-  await page.getByTestId('chat-send').click();
-};
-const stubAiAuthorization = (authorized) => (page) =>
-  page.route(/\/api\/account\/ai-authorization$/, (r) => r.fulfill(json({ authorized })));
-// 形狀照 useAiDataConsent 的 isConsent 型別守衛；文案是 server 回的，這裡放同形狀的示意文字。
-const AI_DATA_CONSENT = {
-  status: 'none', currentVersion: '2026-11-01', acceptedVersion: null, acceptedAt: null, enforced: true,
-  text: {
-    version: '2026-11-01', title: 'AI 助理如何使用你的資料', intro: '使用 AI 聊天、行程健檢與 AI 筆記前，請先了解你的行程資料會如何被處理。',
-    sections: [
-      { heading: '會送出哪些資料', items: ['行程標題、日期與停留點', '你在聊天輸入的訊息'] },
-      { heading: '不會送出哪些資料', items: ['你的密碼與登入憑證', '其他行程的內容'] },
-    ],
-    withdrawal: ['撤回後 AI 功能立即停用', '已產生的內容不會被刪除'],
-  },
-};
-const stubAiDataConsent = (page) =>
-  page.route(/\/api\/account\/ai-data-consent$/, (r) => r.fulfill(json(AI_DATA_CONSENT)));
-const stubAiConsentFlow = async (page) => {
-  await stubAiAuthorization(false)(page);
-};
-const stubAiDataConsentFlow = async (page) => {
-  await stubAiAuthorization(true)(page);
-  await stubAiDataConsent(page);
-};
 const SHARE_ROW = { id: 1, label: '給爸媽', visibleSections: '["flights","lodgings"]', expiresAt: null, viewCount: 3, anonymous: 0, createdBy: 'ray@example.com', createdAt: '2026-10-20T08:00:00Z', revokedAt: null };
 const stubShares = (page) =>
   page.route(new RegExp(`/api/trips/${TRIP}/shares$`), (r) =>
@@ -99,16 +150,6 @@ const submitFavoriteToTrip = async (page) => {
 const openRegionInput = async (page) => {
   await page.getByTestId('explore-region-pill').click();
   await page.getByTestId('explore-region-option-custom').click();
-};
-// deletedAt 是 D1 的 datetime('now') 格式（空格分隔、無時區），formatDeletedAt 只認這個格式。
-const EXCLUSION = { id: 7, docType: 'emergency', semanticKey: 'police-110', label: '日本警察（110）', deletedAt: '2026-10-28 03:00:00' };
-const stubExclusions = (page) =>
-  page.route(new RegExp(`/api/trips/${TRIP}/notes/emergency/exclusions$`), (r) => r.fulfill(json({ items: [EXCLUSION] })));
-const openEmergencyExclusions = async (page) => {
-  // 桌機寬各區塊預設全展開、手機寬只展開第一區；已展開就不要再點（會收合）。
-  const head = page.getByTestId('trip-notes-section-head-emergency');
-  if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
-  await page.getByTestId('trip-notes-exclusions-emergency').click();
 };
 const stubSessionRevokeFails = (page) =>
   page.route(/\/api\/account\/sessions\/iphone$/, (r) =>
@@ -150,7 +191,7 @@ const pickTripOnly = async (page) => {
 const openTripCardMenu = (page) => page.getByTestId(`trip-card-menu-trigger-${TRIP}`).click();
 const openTripActionsMenu = (page) => page.getByTestId('trips-embedded-menu-trigger').click();
 const openRailRowMenu = (page) => page.locator('[data-testid^="timeline-rail-menu-"]').first().click();
-const openSortSelect = (page) => page.getByTestId('trips-list-sort').locator('button').first().click();
+const openTripSelect = (page) => page.getByTestId('favorites-add-to-trip-trip').locator('button').first().click();
 // 日期面板的格子標籤帶著星期與月份，固定「今天」才能讓違規清單穩定（否則每天都變）。
 const freezeToday = (page) => page.clock.setFixedTime(new Date('2026-11-06T12:00:00Z'));
 const openDatePicker = (page) => page.locator('.tp-date-trigger').first().click();
@@ -220,6 +261,25 @@ const stubAuthorizeRequest = (signedIn) => async (page) => {
   await (signedIn ? stubNewApiSession(page) : stubNewApiToken(page));
   await page.route(/\/api\/oauth\/authorize\/requests\/hig-demo-request$/, (r) => r.fulfill(json(AUTHORIZE_REQUEST)));
 };
+// MCP OAuth client（第三方工具，#1775）：兩步驟同意頁。回應形狀同契約 OauthMisc_AuthRequestInfo。
+const MCP_AUTHORIZE_REQUEST = (localhost) => ({
+  client: { client_id: 'https://claude.ai/oauth/mcp-oauth-client-metadata', app_name: 'Claude', kind: 'mcp_oauth' },
+  scopes: ['trips:read', 'trips:write', 'favorites:read'],
+  redirect_host: localhost ? 'localhost:6274' : 'claude.ai',
+  localhost_redirect: localhost,
+  mcp: { resource: 'https://api.example.test/mcp', requested_scopes: ['trips:write', 'favorites:read'], trip_range: { kind: 'all' } },
+  needs_consent: true, expires_at: '2099-01-01T00:00:00.000Z', from_app: false, biometric_hint: null,
+});
+const stubMcpAuthorizeRequest = (localhost = false) => async (page) => {
+  await stubNewApiSession(page);
+  await page.route(/\/api\/oauth\/authorize\/requests\/hig-demo-request$/, (r) => r.fulfill(json(MCP_AUTHORIZE_REQUEST(localhost))));
+  await page.route(/\/api\/my-trips$/, (r) => r.fulfill(json(MOCK_TRIPS_LIST)));
+};
+const mcpStep2Selected = async (page) => {
+  await page.getByTestId('authz-next').click();
+  await page.getByRole('radio', { name: /指定行程/ }).check();
+  await page.getByTestId('authz-trip-list').locator('input[type=checkbox]').first().waitFor();
+};
 const stubAuthorizeLoginFails = async (page) => {
   await stubAuthorizeRequest(false)(page);
   await page.route(/\/api\/oauth\/login$/, (r) => r.fulfill(json(errBody('LOGIN_INVALID'), 401)));
@@ -261,13 +321,35 @@ const SCENES = [
   { name: 'trips-new', path: '/trips/new' },
   { name: 'explore', path: '/explore' },
   { name: 'favorites', path: '/favorites' },
-  { name: 'chat', path: '/chat' },
+  { name: 'bot', path: '/bot', stub: stubAccessTokens, proof: 'my-bot-token-at-2' },
+  { name: 'bot-empty', path: '/bot', stub: stubMyBotsEmpty, proof: 'my-bots-empty' },
+  { name: 'bot-logged-out', path: '/bot', loggedIn: false, proof: 'bot-intro' },
+  { name: 'bot-token-detail', path: '/bot/token/at-1', stub: stubAccessTokens, proof: 'my-bot-recreate' },
+  { name: 'bot-token-expiring', path: '/bot/token/at-2', stub: stubAccessTokens, proof: 'my-bot-expiring' },
+  { name: 'bot-oauth-detail', path: CLAUDE_BOT_PATH, proof: 'my-bot-revoke', proofText: '帳號登入' },
   { name: 'map', path: '/map' },
+  { name: 'expense', path: `/trip/${TRIP}/expense`, proof: 'expense-empty' },
+  { name: 'expense-no-trips', path: '/expense', stub: stubTripsEmpty, proof: 'expense-no-trips' },
+  { name: 'expense-ledger', path: EXPENSE_PATH, stub: stubLedgerWithExpenses, proofText: '海鮮丼' },
+  { name: 'expense-detail', path: `${EXPENSE_PATH}?op=detail&sel=${EXPENSE_ID}`, stub: stubLedgerWithExpenses, proof: 'expense-detail', proofText: '海鮮丼' },
+  { name: 'expense-settle', path: `${EXPENSE_PATH}?op=settle`, stub: stubLedgerForSettlement, proof: 'settle-card-JPY', proofText: '已結清' },
+  { name: 'expense-settle-combined', path: `${EXPENSE_PATH}?op=settle`, stub: stubLedgerForSettlement, act: (page) => page.getByTestId('settle-mode-combined').click(), proof: 'settle-rates', proofText: '還缺' },
+  { name: 'expense-currencies', path: `${EXPENSE_PATH}?op=currencies`, stub: stubCurrencySettings, proof: 'trip-currency-field', proofText: '日圓 JPY' },
+  { name: 'expense-members', path: `${EXPENSE_PATH}?op=members`, stub: stubLedgerWithExpenses, proof: 'expense-members', proofText: '阿明的媽媽' },
+  { name: 'expense-member-edit', path: `${EXPENSE_PATH}?op=members&sel=6a2f1c3e-0000-5000-8000-000000000004`, stub: stubLedgerWithExpenses, proof: 'expense-member-editor' },
   { name: 'account', path: '/account' },
   { name: 'account-appearance', path: '/account/appearance' },
   { name: 'account-notifications', path: '/account/notifications' },
   { name: 'account-sessions', path: '/account/sessions' },
-  { name: 'account-connected-apps', path: '/account/connected-apps' },
+  { name: 'bot-connect-mode', ...BOT_CONNECT, act: connectThrough('mode'), proof: 'connect-bot-mode-token', proofText: '選擇連線方式' },
+  { name: 'bot-connect-oauth', ...BOT_CONNECT, act: connectThrough('oauth', { mode: 'oauth' }), proof: 'connect-bot-url', proofText: '把這個網址交給 Bot' },
+  { name: 'bot-connect-scopes', ...BOT_CONNECT, act: connectThrough('scopes'), proof: 'connect-bot-progress', proofText: '第 1 步，共 4 步' },
+  { name: 'bot-connect-scopes-write', ...BOT_CONNECT, act: connectThrough('scopes-write'), proof: 'access-token-scope-trips:write' },
+  { name: 'bot-connect-trips', ...BOT_CONNECT, act: connectThrough('trips'), proof: `access-token-trip-${TRIP}` },
+  { name: 'bot-connect-details', ...BOT_CONNECT, act: connectThrough('details'), proof: 'access-token-expiry-info' },
+  { name: 'bot-connect-done', ...BOT_CONNECT, act: connectThrough('done'), proof: 'access-token-plaintext' },
+  { name: 'bot-connect-recreate', ...BOT_RECREATE, proof: 'access-token-recreate-note' },
+  { name: 'bot-connect-recreate-done', ...BOT_RECREATE, act: connectThrough('done', { mode: null }), proof: 'connect-bot-revoke-old' },
   { name: 'developer-apps', path: '/developer/apps' },
   { name: 'developer-apps-new', path: '/developer/apps/new' },
   // ── 認證與帳號類補強（#1565）：變更密碼的各狀態、OAuth 授權與同意 ──
@@ -281,6 +363,9 @@ const SCENES = [
   { name: 'change-password-success', ...CHANGE_PASSWORD, stub: stubChangePassword(json({ ok: true })), act: async (page) => { await submitPasswordChange(page); await page.getByTestId('account-page').waitFor(); await page.waitForTimeout(500); }, proof: 'account-page', proofText: '密碼已更新，其他裝置已登出' },
   { name: 'oauth-authorize', ...AUTHORIZE, stub: stubAuthorizeRequest(true), proof: 'authz-continue' },
   { name: 'oauth-authorize-scopes', ...AUTHORIZE, stub: stubAuthorizeRequest(true), act: (page) => page.locator('.tp-authz-disc summary').click(), proof: 'authz-scopes' },
+  { name: 'oauth-authorize-mcp', ...AUTHORIZE, stub: stubMcpAuthorizeRequest(), proof: 'authz-mcp-step1' },
+  { name: 'oauth-authorize-mcp-localhost', ...AUTHORIZE, stub: stubMcpAuthorizeRequest(true), proof: 'authz-localhost-warning' },
+  { name: 'oauth-authorize-mcp-step2', ...AUTHORIZE, stub: stubMcpAuthorizeRequest(), act: mcpStep2Selected, proof: 'authz-mcp-summary' },
   { name: 'oauth-authorize-login', ...AUTHORIZE, stub: stubAuthorizeRequest(false), proof: 'authz-login-form' },
   { name: 'oauth-authorize-login-error', ...AUTHORIZE, stub: stubAuthorizeLoginFails, act: submitAuthorizeLogin, proof: 'authz-login-error', intended: '401 /api/oauth/login' },
   { name: 'oauth-authorize-error', path: '/oauth/authorize?request_id=%21%21', newApi: true, proof: 'authz-error' },
@@ -316,17 +401,20 @@ const SCENES = [
   { name: 'trip-add-custom-stop', path: `/trip/${TRIP}/add-custom-stop?day=1`, viewports: ['mobile'], proof: 'add-custom-stop-page' },
   // ── 彈出層（Sheet／Modal／Dialog／Banner／Toast）──
   { name: 'popup-account-sheet', path: '/trips', act: openAccountSheet, scope: '[role="dialog"][aria-label="帳號"]', proof: 'account-page' },
-  { name: 'popup-ai-consent-sheet', path: '/chat', stub: stubAiConsentFlow, act: sendChat, scope: '[data-testid="ai-consent-sheet"]', proof: 'ai-consent-quoted' },
-  { name: 'popup-ai-data-consent-sheet', path: '/chat', stub: stubAiDataConsentFlow, act: sendChat, scope: '[data-testid="ai-data-consent-sheet"]', proof: 'ai-data-consent-accept' },
   { name: 'popup-share-link-modal', path: `/trip/${TRIP}/print`, stub: stubShares, act: (page) => page.getByTestId('trip-print-share').click(), scope: '[data-testid="share-modal"]', proof: 'share-link-row' },
+  { name: 'popup-expense-sheet', path: EXPENSE_PATH, stub: stubLedgerWithExpenses, act: (page) => page.getByTestId('expense-add').click(), scope: '[data-testid="expense-sheet"]', proof: 'expense-split-rows', proofText: '新增支出' },
+  { name: 'popup-repayment-sheet', path: EXPENSE_PATH, stub: stubLedgerForSettlement, act: (page) => page.getByTestId('expense-transfer-repay').first().click(), scope: '[data-testid="repayment-sheet"]', proof: 'repayment-amount', proofText: '新增還款' },
+  { name: 'popup-expense-menu', path: EXPENSE_PATH, stub: stubLedgerWithExpenses, act: (page) => page.getByTestId('expense-more').click(), scope: '[data-testid="expense-menu"]', proofText: '分帳成員' },
+  { name: 'popup-bot-revoke-confirm', path: '/bot/token/at-1', stub: stubAccessTokens, act: (page) => page.getByTestId('my-bot-revoke').click(), scope: '[data-testid="confirm-modal"]', proof: 'confirm-modal-confirm', proofText: '貼在 Bot 設定裡的這組存取權杖會失效' },
+  { name: 'popup-bot-connect-leave', ...BOT_CONNECT, act: leaveConnect, scope: '[data-testid="confirm-modal"]', proofText: '放棄這次設定？' },
+  { name: 'popup-bot-connect-revoke-old', ...BOT_RECREATE, act: connectThrough('revoke-old', { mode: null }), scope: '[data-testid="confirm-modal"]', proofText: '會立即失去存取權，已經貼在 Bot 裡的設定會失效，無法復原' },
   { name: 'popup-confirm-modal', path: '/account/sessions', act: (page) => page.getByTestId('sessions-revoke-all').click(), scope: '[data-testid="confirm-modal"]', proof: 'confirm-modal-confirm' },
   { name: 'popup-conflict-modal', path: '/favorites/8001/add-to-trip', stub: stubFavoriteConflict, act: submitFavoriteToTrip, scope: '[data-testid="conflict-modal"]', proof: 'conflict-modal-summary', intended: '409 /api/poi-favorites' },
   { name: 'popup-input-modal', path: '/explore', act: openRegionInput, scope: '[data-testid="input-modal"]', proof: 'input-modal-field' },
-  { name: 'popup-note-ai-exclusions-dialog', path: `/trip/${TRIP}/notes`, stub: stubExclusions, act: openEmergencyExclusions, scope: '[role="dialog"][aria-labelledby="tp-note-ai-exclusions-title"]', proofText: '日本警察（110）' },
   { name: 'popup-travel-pill-dialog', path: `/trip/${TRIP}`, act: (page) => page.getByTestId('travel-pill').first().click(), scope: '[data-testid="travel-pill-dialog"]', proof: 'travel-dialog-close' },
-  { name: 'popup-trip-sheet', path: `/trips?selected=${TRIP}&sheet=chat`, viewports: ['desktop'], scope: '[data-testid="trip-sheet"]', proof: 'trip-sheet-tab-chat' },
+  { name: 'popup-trip-sheet', path: `/trips?selected=${TRIP}&sheet=map`, viewports: ['desktop'], scope: '[data-testid="trip-sheet"]', proof: 'trip-sheet-tab-map' },
   { name: 'popup-error-banner', path: '/account/sessions', stub: stubSessionRevokeFails, act: (page) => page.getByTestId('sessions-revoke-iphone').click(), scope: '[data-testid="sessions-error"]', proofText: '登出此裝置失敗', noTargets: true, intended: '500 /api/account/sessions' },
-  { name: 'popup-server-status-banner', path: '/favorites', act: goOffline, scope: '[data-testid="server-status-banner"]', proofText: '連線中斷', noTargets: true },
+  { name: 'popup-server-status-banner', path: '/favorites', act: goOffline, scope: '[data-testid="server-status-banner"]', proofText: '目前離線', noTargets: true },
   { name: 'popup-toast-error', path: '/explore', stub: stubSearchFails, act: searchFails, scope: '.tp-toast', proofText: '搜尋失敗', noTargets: true, intended: '500 /api/poi-search' },
   { name: 'popup-toast-online', path: `/trips?selected=${TRIP}`, act: goOfflineThenOnline, scope: '.tp-toast', proofText: '已恢復連線', noTargets: true },
   // ── #1566：加入行程表單（direct／favorite 兩種模式的獨立畫面）與錨定選單、下拉面板 ──
@@ -337,7 +425,7 @@ const SCENES = [
   { name: 'popup-trip-card-menu', path: '/trips', act: openTripCardMenu, scope: `[data-testid="trip-card-menu-${TRIP}"]`, proof: `trip-card-menu-edit-${TRIP}` },
   { name: 'popup-trip-actions-menu', path: `/trip/${TRIP}`, act: openTripActionsMenu, scope: `[data-testid="trip-embedded-menu-${TRIP}"]`, proof: `trip-embedded-menu-edit-${TRIP}` },
   { name: 'popup-rail-row-menu', path: `/trip/${TRIP}`, act: openRailRowMenu, scope: '[role="menu"].tp-rail-menu:popover-open', proofText: '重新排序' },
-  { name: 'popup-trip-select', path: '/trips', act: openSortSelect, scope: '.tp-select-list', proofText: '名稱 A→Z' },
+  { name: 'popup-trip-select', path: DIRECT_ADD_PATH, act: openTripSelect, scope: '.tp-select-list', proofText: '沖繩' },
   { name: 'popup-trip-date-picker', path: '/trips/new', stub: freezeToday, act: openDatePicker, scope: '.tp-date-picker [role="dialog"]', proofText: /\d{4}/ },
   { name: 'popup-trip-time-picker', path: DIRECT_ADD_PATH, act: openTimePicker, scope: '.tp-time-popover', proofText: '23' },
 ];
@@ -376,9 +464,6 @@ async function openScene(page, scene) {
 /** 預設 api-mocks 沒涵蓋、但場景頁面會打的端點。沒有它們頁面會落到錯誤態，取證的就不是想看的那一頁。
  * 形狀照 design-review-guard.spec.js 與各 spec 的既有 fixture。 */
 async function setupSceneExtras(page) {
-  const idle = (docType) => ({ docType, status: 'idle', jobId: null, requestId: null, generation: 0, exclusionCount: 0 });
-  await page.route(new RegExp(`/api/trips/${TRIP}/notes/ai-state$`), (r) =>
-    r.fulfill(json({ jobs: [idle('tips'), idle('lodging-tips'), idle('emergency')] })));
   await page.route(new RegExp(`/api/trips/${TRIP}/notes$`), (r) =>
     r.fulfill(json({
       flights: [{ id: 1, sortOrder: 0, airline: '中華航空', flightNo: 'CI 120', cabinClass: '', departAirport: 'TPE', arriveAirport: 'OKA', departAt: '2026-07-26T09:35', arriveAt: '2026-07-26T12:00', note: '', version: 0 }],
@@ -388,10 +473,6 @@ async function setupSceneExtras(page) {
   await page.route(new RegExp(`/api/trips/${TRIP}/segments$`), (r) =>
     r.fulfill(json([{ id: 1, tripId: TRIP, fromEntryId: 101, toEntryId: 102, mode: 'driving', submode: null, min: 13, distanceM: 6600, source: 'google', computedAt: 1, updatedAt: 1, noTravel: null }])));
   await page.route(new RegExp(`/api/trips/${TRIP}/health-check$`), (r) => r.fulfill(json({ report: null })));
-  // #1600：聊天（整頁、行程頁內嵌面板）與健檢頁送出前會查「這個行程的擁有者」是否已授權 AI。
-  // 放在所有場景共用的基礎設定而不是逐場景補：漏一個場景 CI 就紅一次（chat、trip-health、popup-trip-sheet 都漏過）。
-  await page.route(/\/api\/trips\/[^/]+\/ai-authorization$/, (r) => r.fulfill(json({ ownerAuthorized: true, isOwner: true })));
-  await page.route('**/api/requests**', (r) => r.fulfill(json({ items: [], hasMore: false })));
   await page.route('**/api/dev/apps', (r) => {
     if (r.request().method() !== 'GET') return r.fallback();
     return r.fulfill(json({ apps: [{ client_id: 'tp_app', app_name: 'Travel App', client_type: 'public', redirect_uris: [], allowed_scopes: ['openid'], status: 'active', created_at: '2026-09-26T00:00:00Z' }] }));

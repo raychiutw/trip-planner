@@ -8,6 +8,7 @@
  *   2. 讀授權請求（client 名稱、scope）與目前帳號 → 「以 {名稱} 的身分繼續？」＋一顆「繼續」，權限收在可展開區。
  *   3. 「繼續」→ POST approve → 導向 api 回傳的 redirect_to（server 端存的、驗過的 callback；這裡只再擋掉非 https／loopback）。
  *   「使用其他帳號」→ 登出本機憑證回到登入表單。沒有「拒絕」按鈕（設計稿決定：不是本人要求就直接關閉頁面）。
+ *   MCP OAuth client（第三方工具，#1775）改用兩步驟同意頁 McpConsent：勾存取範圍、選行程範圍、看摘要後同意；有「拒絕」。
  *
  * 流程（狀態機、登入、批准）在 hooks/useAuthorizeFlow，這裡只負責呈現；網址參數白名單見 lib/auth/authorizeContract。
  * 只需要 VITE_API_BASE_URL（見 getAuthorizeAuth）。
@@ -16,21 +17,16 @@ import { useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import ErrorBanner from '../components/shared/ErrorBanner';
 import PasswordToggle, { usePasswordVisibility } from '../components/auth/PasswordToggle';
+import McpConsent from '../components/auth/McpConsent';
 import { useAuthorizeFlow } from '../hooks/useAuthorizeFlow';
 import { BIOMETRIC_BUTTON, parseBiometricHint } from '../lib/auth/authorizeContract';
-
-const SCOPE_NAMES: Record<string, { name: string; description: string }> = {
-  openid: { name: '身分識別', description: '識別您的身分（唯一 ID）' },
-  profile: { name: '基本資料', description: '名稱與頭像' },
-  email: { name: '電子郵件', description: '您的電子郵件地址' },
-  offline_access: { name: '離線存取', description: '保持登入，不必每次重新輸入' },
-  'trips:read': { name: '查看行程', description: '讀取您的行程資料' },
-  'trips:write': { name: '修改行程', description: '建立／修改您的行程' },
-};
+import { scopeDescription, scopeLabel } from '../lib/accessScopes';
 
 const SCOPED_STYLES = `
 .tp-authz-shell { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; padding: 32px 20px; background: var(--color-background); color: var(--color-foreground); }
 .tp-authz-wrap { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 20px; }
+.tp-authz-wrap-wide { max-width: 480px; }
+.tp-authz-shell:has(.tp-authz-wrap-wide) { background: var(--color-secondary); }
 .tp-authz-brand { font-size: var(--font-size-eyebrow); font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase; color: var(--color-muted); text-align: center; }
 .tp-authz-title { font-size: var(--font-size-title2); font-weight: 700; letter-spacing: -0.01em; text-align: center; margin: 0; }
 .tp-authz-card { border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-background); padding: 22px 20px; display: flex; flex-direction: column; gap: 16px; }
@@ -77,7 +73,8 @@ export default function OauthAuthorizePage() {
   const requestId = sp.get('request_id') ?? '';
   const hint = parseBiometricHint(sp.get('biometric_hint'));
   const bio = hint ? BIOMETRIC_BUTTON[hint] : null;
-  const { view, busy, login, approve: onContinue, switchAccount: onSwitchAccount } = useAuthorizeFlow({ requestId });
+  const { view, busy, login, approve, deny, loadTrips, switchAccount: onSwitchAccount } = useAuthorizeFlow({ requestId });
+  const onContinue = () => approve();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const pw = usePasswordVisibility();
@@ -108,11 +105,26 @@ export default function OauthAuthorizePage() {
 
   const credentialInvalid = view.kind === 'login' && view.credential === true;
   const describedBy = credentialInvalid ? 'authz-login-error' : bioMissing ? 'authz-bio-required' : undefined;
+  const mcpView = view.kind === 'confirm' && view.request.mcp ? { ...view, mcp: view.request.mcp } : null;
   return (
     <main className="tp-authz-shell" data-testid="oauth-authorize-page">
       <style>{SCOPED_STYLES}</style>
-      <div className="tp-authz-wrap">
-        <div className="tp-authz-brand">Tripline</div>
+      <div className={mcpView ? 'tp-authz-wrap tp-authz-wrap-wide' : 'tp-authz-wrap'}>
+        {!mcpView && <div className="tp-authz-brand">Tripline</div>}
+
+        {mcpView && (
+          <McpConsent
+            appName={mcpView.request.appName}
+            email={mcpView.email}
+            mcp={mcpView.mcp}
+            busy={busy}
+            approveError={mcpView.approveError}
+            onApprove={(grant) => void approve(grant)}
+            onDeny={() => void deny()}
+            onSwitchAccount={onSwitchAccount}
+            loadTrips={loadTrips}
+          />
+        )}
 
         {view.kind === 'init' && <p className="tp-authz-note">載入中…</p>}
 
@@ -147,7 +159,7 @@ export default function OauthAuthorizePage() {
           </>
         )}
 
-        {view.kind === 'confirm' && (
+        {view.kind === 'confirm' && !mcpView && (
           <>
             <h1 className="tp-authz-title" data-testid="authz-title">
               以 {view.email.split('@')[0] || '此帳號'} 的身分繼續？
@@ -165,11 +177,11 @@ export default function OauthAuthorizePage() {
                 <div className="tp-authz-scopes" role="group" aria-label="要求以下權限" data-testid="authz-scopes">
                   {view.request.scopes.map((raw) => {
                     const s = raw.slice(0, 64);
-                    const d = SCOPE_NAMES[s];
+                    const desc = scopeDescription(s);
                     return (
                       <div className="tp-authz-scope" key={s}>
                         <CheckIcon />
-                        <span><strong>{d?.name ?? s}</strong>{d ? <> — {d.description}</> : null}</span>
+                        <span><strong>{scopeLabel(s)}</strong>{desc ? <> — {desc}</> : null}</span>
                       </div>
                     );
                   })}
@@ -181,7 +193,7 @@ export default function OauthAuthorizePage() {
           </>
         )}
 
-        <p className="tp-authz-note">不是您本人要求的？直接關閉此頁即可。</p>
+        {!mcpView && <p className="tp-authz-note">不是您本人要求的？直接關閉此頁即可。</p>}
       </div>
     </main>
   );

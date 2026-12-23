@@ -29,7 +29,6 @@ const CASES = [
   { name: 'CustomPoiForm input（ChangePoi 自訂）', url: `/trip/${TRIP}/stop/101/change-poi?tab=custom`, field: '.tp-custom-poi-form-field input' },
   { name: 'EditEntry 說明 textarea', url: `/trip/${TRIP}/stop/101/edit`, field: '.tp-edit-entry-desc-input' },
   { name: 'Collab 邀請輸入', url: `/trip/${TRIP}/collab`, field: '.tp-collab-add-input' },
-  { name: 'Chat 輸入框', url: `/chat?tripId=${TRIP}`, field: '.tp-chat-input' },
   { name: 'Explore 搜尋框', url: '/explore', field: '.explore-search input', ring: '.explore-search' },
   { name: 'Favorites 搜尋框', url: '/favorites', field: '.favorites-search input', ring: '.favorites-search',
     // 空收藏不會顯示搜尋框：先對 mock 建一筆收藏再重載

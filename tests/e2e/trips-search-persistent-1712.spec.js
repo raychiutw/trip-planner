@@ -17,7 +17,6 @@ test('桌機：搜尋欄常駐在工具列最左、無展開鈕、顯示快捷�
   const x = (id) => page.getByTestId(id).evaluate((el) => el.getBoundingClientRect().left);
   const searchX = await x('trips-list-search-input');
   expect(searchX).toBeLessThan(await x('trips-list-tab-all'));
-  expect(searchX).toBeLessThan(await x('trips-list-sort'));
   await input.fill('沖繩');
   await expect(page.getByTestId('trips-list-search-count')).toBeVisible();
   await expect(page.getByTestId('trips-list-search-hint')).toHaveCount(0);

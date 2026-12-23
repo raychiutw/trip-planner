@@ -1,0 +1,108 @@
+import { Link } from 'react-router-dom';
+import { useCurrentUser } from '../hooks/useCurrentUser';
+import { useMyBots } from '../hooks/useMyBots';
+import { routes } from '../lib/routes';
+import {
+  MY_BOT_KIND_LABEL,
+  expiringInDays,
+  myBotListMeta,
+  myBotPath,
+  permissionSummary,
+  tripRangeSummary,
+  type MyBot,
+} from '../lib/myBots';
+import AppShell from '../components/shell/AppShell';
+import DesktopSidebarConnected from '../components/shell/DesktopSidebarConnected';
+import GlobalBottomNav from '../components/shell/GlobalBottomNav';
+import TitleBar from '../components/shell/TitleBar';
+import AccountCircle from '../components/shell/AccountCircle';
+import Icon from '../components/shared/Icon';
+import ErrorBanner from '../components/shared/ErrorBanner';
+import BrandHero from '../components/shared/BrandHero';
+import { ACCESS_TOKENS_STYLES } from '../components/access-tokens/accessTokensStyles';
+import { MY_BOTS_STYLES } from '../components/my-bots/myBotsStyles';
+
+const SCOPED_STYLES = `
+.tp-at-inner > .tp-brand-hero { margin: 0 0 16px; }
+.tp-at-inner > .tp-brand-hero .tp-brand-hero-subtitle { line-height: 1.6; max-width: 64ch; }
+.tp-brand-hero-action .tp-btn { text-decoration: none; }
+`;
+
+function BotRow({ bot }: { bot: MyBot }) {
+  const permissions = permissionSummary(bot.scopes);
+  return (
+    <Link className="tp-at-row tp-mybot-row" to={myBotPath(bot)} data-testid={`my-bot-${bot.kind}-${bot.id}`}>
+      <div className="tp-at-main">
+        <div className="tp-at-name">
+          {bot.name}
+          <span className="tp-at-pill">{MY_BOT_KIND_LABEL[bot.kind]}</span>
+          {expiringInDays(bot) !== null && <span className="tp-at-badge-soon">即將到期</span>}
+        </div>
+        <div className="tp-at-meta tp-mybot-summary">
+          <span>{permissions.length > 0 ? permissions.join('、') : '不能存取行程'}</span>
+          <span>{tripRangeSummary(bot.tripRange)}</span>
+        </div>
+        <div className="tp-at-meta">
+          {myBotListMeta(bot).map((m) => <span key={m}>{m}</span>)}
+        </div>
+      </div>
+      <span className="tp-mybot-chevron"><Icon name="chevron-right" /></span>
+    </Link>
+  );
+}
+
+function MyBots() {
+  const { bots, error } = useMyBots(true);
+  return (
+    <section className="tp-at-section" aria-labelledby="my-bots-h" data-testid="my-bots">
+      <div className="tp-at-section-h">
+        <div className="tp-mybot-title">
+          <h2 id="my-bots-h">我的 Bot</h2>
+          {bots && bots.length > 0 && <span className="tp-at-count">{bots.length} 個</span>}
+        </div>
+      </div>
+      {error && <div className="tp-mybot-error"><ErrorBanner message={error} testId="my-bots-error" /></div>}
+      {bots === null && !error && <div className="tp-at-loading" data-testid="my-bots-loading">載入中…</div>}
+      {bots !== null && bots.length === 0 && (
+        <div className="tp-at-empty" data-testid="my-bots-empty">
+          <h3>還沒有接上任何 Bot</h3>
+          <p>按「接上新的 Bot」，選用 Tripline 帳號登入或用存取權杖，照步驟設定好，它就會出現在這裡。</p>
+        </div>
+      )}
+      {bots?.map((b) => <BotRow key={`${b.kind}:${b.id}`} bot={b} />)}
+    </section>
+  );
+}
+
+export default function BotPage() {
+  const { user } = useCurrentUser();
+
+  const main = (
+    <div className="tp-at-shell" data-testid="bot-page">
+      <TitleBar title="Bot" rootTab account={<AccountCircle />} />
+      <div className="tp-at-inner">
+        <BrandHero
+          testId="bot-intro"
+          titleLevel={2}
+          eyebrow="Bot 連線"
+          eyebrowIcon="nav-bot"
+          title="讓你的 Bot 管理行程"
+          subtitle="Tripline 不內建 AI。用 Tripline 帳號登入或存取權杖把你的 Bot（例如 Claude、MuseBot）接上 Tripline，它就能以你的身分查看與編輯行程、做健檢、整理筆記，改動立即生效。"
+          action={user
+            ? <Link className="tp-btn tp-btn-primary" to={routes.botConnect()} data-testid="my-bots-connect">接上新的 Bot</Link>
+            : user === null
+              ? <Link className="tp-btn tp-btn-primary" to={`${routes.login()}?redirect_after=${encodeURIComponent(routes.bot())}`}>登入</Link>
+              : undefined}
+        />
+        {user && <MyBots />}
+      </div>
+    </div>
+  );
+
+  return (
+    <>
+      <style>{ACCESS_TOKENS_STYLES + MY_BOTS_STYLES + SCOPED_STYLES}</style>
+      <AppShell sidebar={<DesktopSidebarConnected />} main={main} bottomNav={<GlobalBottomNav authed={user != null} />} />
+    </>
+  );
+}

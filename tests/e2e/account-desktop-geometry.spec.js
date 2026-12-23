@@ -100,7 +100,7 @@ test.describe('帳號頁桌機版面 A／側邊欄 B 幾何', () => {
         test.skip(!SHOTS, '設 SHOTS_DIR 才截圖');
         await page.emulateMedia({ colorScheme: scheme });
         await page.setViewportSize({ width, height: width >= 1024 ? 900 : 844 });
-        for (const [name, path] of [['account', '/account'], ['chat', '/chat'], ['trip', `/trip/${TRIP_ID}`]]) {
+        for (const [name, path] of [['account', '/account'], ['bot', '/bot'], ['trip', `/trip/${TRIP_ID}`]]) {
           await page.goto(path);
           await page.waitForLoadState('networkidle');
           await page.waitForTimeout(300);

@@ -19,8 +19,6 @@ const FILES = [
   'src/components/TripTimePicker.styles.ts',
   'src/components/shell/AccountCircle.tsx',
   'src/components/shell/AccountSheet.tsx',
-  'src/components/AiAuthorizeCard.tsx',
-  'src/components/AiConsentSheet.tsx',
 ];
 
 describe('W11 表單/picker/帳號 字級 px→rem', () => {

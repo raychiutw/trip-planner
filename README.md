@@ -12,15 +12,14 @@
   <tr>
     <td align="center"><img src="docs/readme/mobile-trip.png" width="200" alt="手機版每日時間軸"><br>每日時間軸</td>
     <td align="center"><img src="docs/readme/mobile-map.png" width="200" alt="手機版地圖路線"><br>每日路線地圖</td>
-    <td align="center"><img src="docs/readme/mobile-chat.png" width="200" alt="手機版 AI 聊天"><br>說一句話就改行程</td>
   </tr>
 </table>
 
 ## 出發前你會反覆做的三件事
 
-### 💬 說一句話就改好
+### 🤖 接上你的 Bot
 
-講「把第三天的美國村移到第二天」或「把第二天的午餐改成沖繩麵」，AI 會幫你移動停留點、重算車程，再告訴你改了什麼，不用自己一格一格拖。
+讓 MuseBot、Claude 這類 Bot 以你的身分查看與編輯行程。講「把第三天的美國村移到第二天」或「把第二天的午餐改成沖繩麵」，它會幫你移動停留點、重算車程，不用自己一格一格拖。
 
 ### 🗺️ 每天的路線一眼看完
 
@@ -30,7 +29,7 @@
 
 ### ✅ 出發前先健檢
 
-時間排太緊、來回繞路、營業時間對不上，AI 健檢會從五個面向掃一遍，出發前就知道哪裡要調整。
+時間排太緊、來回繞路、營業時間對不上，請你的 Bot 從五個面向掃一遍，把健檢報告寫回行程，出發前就知道哪裡要調整。
 
 ## 功能特色
 
@@ -52,7 +51,7 @@
 <table>
   <tr>
     <td align="center"><img src="docs/readme/mobile-notes.png" width="200" alt="行程筆記"><br>行程筆記</td>
-    <td align="center"><img src="docs/readme/mobile-health.png" width="200" alt="AI 健檢"><br>AI 健檢</td>
+    <td align="center"><img src="docs/readme/mobile-health.png" width="200" alt="行程健檢"><br>行程健檢</td>
   </tr>
 </table>
 
@@ -76,7 +75,6 @@
   <tr>
     <td align="center"><img src="docs/readme/mobile-trip-dark.png" width="200" alt="深色模式：每日時間軸"></td>
     <td align="center"><img src="docs/readme/mobile-map-dark.png" width="200" alt="深色模式：地圖"></td>
-    <td align="center"><img src="docs/readme/mobile-chat-dark.png" width="200" alt="深色模式：AI 聊天"></td>
   </tr>
 </table>
 

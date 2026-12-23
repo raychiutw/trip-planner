@@ -33,6 +33,7 @@ export interface TripSegment {
   updatedAt: number | null;
   /** v2.55.46: 1 = 同一地點/免交通（收合此段）；null = 正常交通段。 */
   noTravel: number | null;
+  description?: string | null;
 }
 
 type SegmentPoint = { id?: number | null; masterLat?: number | null; masterLng?: number | null };

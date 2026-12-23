@@ -89,7 +89,7 @@ const SCOPED_STYLES = `
 `;
 
 const PLANNED_TYPES = [
-  { key: 'trip-update', icon: 'home', title: '行程更新通知', helper: '旅伴改了行程、AI 排程完成' },
+  { key: 'trip-update', icon: 'home', title: '行程更新通知', helper: '旅伴改了行程' },
   { key: 'invitation', icon: 'group', title: '旅伴邀請', helper: '收到新的共編邀請' },
   { key: 'system', icon: 'info', title: '系統通知', helper: 'Tripline 維護、版本更新' },
 ];
@@ -101,7 +101,7 @@ export default function NotificationsSettingsPage() {
   const sidebar = <DesktopSidebarConnected />;
   const main = (
     <div className="tp-notif-shell" data-testid="notifications-page">
-      <TitleBar title="通知設定" back={() => navigate('/account')} />
+      <TitleBar title="通知設定" back={() => navigate('/account')} backLabel="帳號" />
       <div className="tp-notif-inner">
         <section className="tp-notif-stub">
           <div className="tp-notif-stub-icon" aria-hidden="true"><Icon name="lightbulb" /></div>

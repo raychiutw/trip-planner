@@ -223,13 +223,20 @@ export function useSheetBehavior(
       if (first && document.activeElement === first) {
         e.preventDefault();
         last?.focus();
+        return;
       }
     } else {
       if (last && document.activeElement === last) {
         e.preventDefault();
         first?.focus();
+        return;
       }
     }
+    if (!panel.contains(e.target as Node)) return;
+    const wrapTarget = e.shiftKey ? last : first;
+    window.setTimeout(() => {
+      if (panel.isConnected && !panel.contains(document.activeElement)) wrapTarget?.focus();
+    }, 0);
   }, []);
 
   /* 6. Backdrop scroll prevention (native listeners, passive: false) */

@@ -41,7 +41,7 @@ module.exports = {
     // 文字直排換成「搜／尋」兩行（47x60），兩邊都 ≥ 44 所以不算觸控違規；macOS 字型較窄，按鈕是 62x38。
     // 清單以 CI 為準；那顆按鈕換行本身是排版問題，另案修正，不屬取證範圍。
     "explore": ["搜尋景點、餐廳、住宿… 228x28"],
-    "chat": [],
+    "bot": [],
     "map": ["Day 1 68x34", "Day 2 68x34", "Day 3 68x34", "Day 4 68x34", "Day 5 68x34", "全部 54x34"],
     "account": [],
     "developer-apps-new": ["dev-app-new-name 292x42", "dev-app-new-scope-email 13x13", "dev-app-new-scope-offlin 13x13", "dev-app-new-scope-openid 13x13", "dev-app-new-scope-profil 13x13", "dev-app-new-type-confide 13x13", "dev-app-new-type-public 13x13"],
@@ -67,7 +67,7 @@ module.exports = {
     // #1587 20：分享對話框的觸控目標已補到 44（✕、區塊 pill、期限分段、輸入框、建立、編輯／重新產生／關閉連結／刪除）。
     // 只剩原生勾選框本身 17x17（label 整列已是 44 高，量測的是 input 元素）；清單以 CI 實測為準。
     "popup-share-link-modal": ["share-anon 17x17"],
-    // 桌機寬量測（TripSheet 手機寬是 display:none）；聊天的建議 chip 與送出鈕，和 chat 場景同一組元件。
+    // 桌機寬量測（TripSheet 手機寬是 display:none）。
     "popup-trip-sheet": [],
     // ── #1566：加入行程表單與錨定選單／下拉面板（Linux 容器量測）──
     "add-to-trip": [],
@@ -83,6 +83,6 @@ module.exports = {
     "popup-trip-date-picker": ["Friday, December 4th, 20 40x40", "Friday, November 13th, 2 40x40", "Friday, November 20th, 2 40x40", "Friday, November 27th, 2 40x40", "Monday, November 16th, 2 40x40", "Monday, November 23rd, 2 40x40", "Monday, November 2nd, 20 40x40", "Monday, November 30th, 2 40x40", "Monday, November 9th, 20 40x40", "Saturday, December 5th,  40x40", "Saturday, November 14th, 40x40", "Saturday, November 21st, 40x40", "Saturday, November 28th, 40x40", "Saturday, November 7th,  40x40", "Sunday, November 15th, 2 40x40", "Sunday, November 1st, 20 40x40", "Sunday, November 22nd, 2 40x40", "Sunday, November 29th, 2 40x40", "Sunday, November 8th, 20 40x40", "Thursday, December 3rd,  40x40", "Thursday, November 12th, 40x40", "Thursday, November 19th, 40x40", "Thursday, November 26th, 40x40", "Thursday, November 5th,  40x40", "Today, Friday, November  40x40", "Tuesday, December 1st, 2 40x40", "Tuesday, November 10th,  40x40", "Tuesday, November 17th,  40x40", "Tuesday, November 24th,  40x40", "Tuesday, November 3rd, 2 40x40", "Wednesday, December 2nd, 40x40", "Wednesday, November 11th 40x40", "Wednesday, November 18th 40x40", "Wednesday, November 25th 40x40", "Wednesday, November 4th, 40x40", "上個月 36x36", "下個月 36x36"],
     "popup-trip-time-picker": [],
     // 手機寬：類型 chip 36 高、「加入行程 →」34 高、勾選框 13、搜尋輸入框內層 28（發現 51）。
-    "favorites-list": ["住宿 60x36", "全部 60x36", "加入行程 → 99x34", "搜尋收藏 288x28", "景點 60x36", "購物 60x36", "選取 首里城 收藏 13x13", "餐廳 60x36"],
+    "favorites-list": ["加入行程 → 99x34", "搜尋收藏 288x28", "選取 首里城 收藏 13x13"],
   },
 };

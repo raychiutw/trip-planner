@@ -7,6 +7,9 @@ const requests: Array<{ path: string; init?: RequestInit }> = [];
 const listeners = new Map<string, () => void>();
 let center = { lat: 35, lng: 139 };
 let resolveFails = false;
+let resolveQuota = false;
+let autocompleteQuota = false;
+const QUOTA = { error: { code: 'MAPS_QUOTA_EXHAUSTED', message: '本月查詢額度已用完', reason: 'monthly_limit', resumeAt: '2027-01-01T08:00:00.000Z', resumeDate: '2027-01-01' } };
 let mapLoadError: Error | null = null;
 const flyTo = vi.fn();
 const map = {
@@ -28,8 +31,11 @@ vi.mock('../../src/hooks/useRequireAuth', () => ({
 vi.mock('../../src/components/shell/AppShell', () => ({
   default: ({ main }: { main: ReactNode }) => <>{main}</>,
 }));
-vi.mock('../../src/lib/apiClient', () => ({
+vi.mock('../../src/lib/apiClient', async () => {
+  const { ApiError } = await import('../../src/lib/errors');
+  return {
   apiFetch: vi.fn(async (path: string) => {
+    if (path === '/places/autocomplete' && autocompleteQuota) throw new ApiError('MAPS_QUOTA_EXHAUSTED', 503, undefined, QUOTA);
     if (path.endsWith('/days?all=1')) return [{ id: 1, dayNum: 1, date: '2026-10-01', timeline: [] }];
     if (path === '/trips/t1') return { destinations: [] };
     if (path === '/places/autocomplete') return { predictions: [{ placeId: 'p1', primaryText: '東京塔', secondaryText: '日本' }] };
@@ -37,12 +43,14 @@ vi.mock('../../src/lib/apiClient', () => ({
   }),
   apiFetchRaw: vi.fn(async (path: string, init?: RequestInit) => {
     requests.push({ path, init });
+    if (path.startsWith('/places/resolve') && resolveQuota) return new Response(JSON.stringify(QUOTA), { status: 503 });
     if (path.startsWith('/places/resolve') && resolveFails) {
       return { ok: false, status: 503 } as Response;
     }
     return { ok: true, status: 200, json: async () => ({ id: 1 }), text: async () => '' } as Response;
   }),
-}));
+  };
+});
 vi.mock('../../src/lib/travelRecompute', () => ({ requestTravelRecompute: vi.fn(async () => true) }));
 
 import AddCustomStopPage from '../../src/pages/AddCustomStopPage';
@@ -61,6 +69,8 @@ beforeEach(() => {
   listeners.clear();
   center = { lat: 35, lng: 139 };
   resolveFails = false;
+  resolveQuota = false;
+  autocompleteQuota = false;
   mapLoadError = null;
   window.scrollTo = vi.fn();
 });
@@ -114,7 +124,7 @@ describe('AddCustomStopPage public form', () => {
     const router = openPage();
     await screen.findByRole('application');
     fireEvent.change(screen.getByRole('combobox', { name: '地址或地標' }), { target: { value: '東京' } });
-    fireEvent.click(screen.getByRole('button', { name: '返回' }));
+    fireEvent.click(screen.getByRole('button', { name: '返回行程' }));
     expect(screen.getByText('捨棄未儲存的景點？')).toBeTruthy();
     expect(router.state.location.pathname).toBe('/trip/t1/add-custom-stop');
     fireEvent.click(screen.getByRole('button', { name: '繼續編輯' }));
@@ -138,6 +148,27 @@ describe('AddCustomStopPage public form', () => {
     await screen.findByText(/無法取得此地址的位置/);
     expect(screen.getByRole('button', { name: '完成' })).toBeDisabled();
     expect(requests.filter((r) => r.init?.method === 'POST' && r.path.includes('/entries'))).toHaveLength(0);
+  });
+
+  it('shows the maps quota message when the picked candidate cannot be resolved because of quota', async () => {
+    resolveQuota = true;
+    openPage();
+    const address = screen.getByRole('combobox', { name: '地址或地標' });
+    fireEvent.change(address, { target: { value: '東京塔-quota' } });
+    const option = await screen.findByRole('option', { name: /東京塔/ });
+    await arrowDownUntilSelected(address, option);
+    fireEvent.keyDown(address, { key: 'Enter' });
+    expect(await screen.findByRole('alert')).toHaveTextContent('本月查詢額度已用完，1 月 1 日恢復');
+    expect(screen.queryByText(/無法取得此地址的位置/)).toBeNull();
+  });
+
+  it('shows the maps quota message when address suggestions are unavailable', async () => {
+    autocompleteQuota = true;
+    openPage();
+    const address = screen.getByRole('combobox', { name: '地址或地標' });
+    fireEvent.change(address, { target: { value: '東京塔-suggest' } });
+    expect(await screen.findByRole('alert')).toHaveTextContent('本月查詢額度已用完，1 月 1 日恢復');
+    expect(address).toHaveAttribute('aria-invalid', 'true');
   });
 
   function expectLinked(input: HTMLElement, text: RegExp) {
@@ -189,7 +220,7 @@ describe('AddCustomStopPage public form', () => {
     const router = openPage();
     await screen.findByText(/無法載入地圖，位置尚未選定/);
     expect(screen.getByRole('button', { name: '完成' })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: '返回' }));
+    fireEvent.click(screen.getByRole('button', { name: '返回行程' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/trip/t1'));
     expect(screen.getByText('行程詳情')).toBeTruthy();
     expect(requests.filter((r) => r.init?.method === 'POST' && r.path.includes('/entries'))).toHaveLength(0);

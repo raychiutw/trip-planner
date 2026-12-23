@@ -6,11 +6,6 @@ initSentry();
 // 上線後自動送出離線暫存的錯誤回報
 flushPendingReports();
 
-// v2.33.67 round 17: 清掉 lazyWithRetry 上次 reload 留下的 flag。之前 successful
-// reload 後此 key 永遠殘留，下次任何 chunk load fail 直接 reject 無 retry，等於
-// 重試機制只能用一次/tab session。Mount 時清掉 = 每次 fresh load 都重置 retry budget。
-sessionStorage.removeItem('lazyWithRetry_reloaded');
-
 if ('serviceWorker' in navigator) {
   const hadController = Boolean(navigator.serviceWorker.controller);
   const reloadKey = 'tp-sw-controller-reload';
@@ -35,24 +30,27 @@ import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider, Routes, Route, Navigate, useParams, useLocation } from 'react-router-dom';
 import { ErrorBoundary } from '../components/shared/ErrorBoundary';
 import { NewTripProvider } from '../contexts/NewTripContext';
+import { LargeTitleProvider } from '../contexts/LargeTitleContext';
 import { ActiveTripProvider } from '../contexts/ActiveTripContext';
 import TripPageHost from '../components/trip/TripPageHost';
 import AccountSheet from '../components/shell/AccountSheet';
 import { AccountSheetProvider, useAccountSheet } from '../contexts/AccountSheetContext';
 import { RefreshProvider } from '../contexts/RefreshContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
-import { PRIMARY_NAV_ITEMS, isItemActive } from '../components/shell/navItems';
+import { activeNavItem } from '../components/shell/navItems';
 import { rememberBranchLocation } from '../lib/branchMemory';
 import { Suspense, StrictMode, useEffect, useRef, type ReactNode } from 'react';
 import { useDarkMode } from '../hooks/useDarkMode';
 import { useKeyboardInset } from '../hooks/useKeyboardInset';
 import { useGlobalShortcuts } from '../lib/globalShortcuts';
-import { ServerStatusBanner } from '../components/ServerStatusBanner';
+import { OfflineQueueStatus } from '../components/OfflineQueueStatus';
+import { useCurrentUser } from '../hooks/useCurrentUser';
+import { getOfflineQueue } from '../lib/offline';
 
 /**
  * v2.31.25 fix #126: dark mode init root-level component。
  * useDarkMode 之前只在 ThemeToggle / TripPage / GlobalMapPage 三處 mount，
- * user 切「深」模式後切到 /trips /chat /favorites /explore 等 page，
+ * user 切「深」模式後切到 /trips /bot /favorites /explore 等 page，
  * body.dark class 不會被 set → page bg 還是 light（localStorage 已存「dark」但 class 沒同步）。
  * 把 hook mount 在 app root 確保每次 page mount 都 init body.dark。
  */
@@ -67,9 +65,7 @@ import { lazyWithRetry } from '../lib/lazyWithRetry';
 // AdminPage removed 2026-04-26 (PR-O) — admin 共編管理拆進每個 trip 的
 // OverflowMenu →「共編設定」(現為 CollabPage 獨立頁)，一般 user 也可管自己 owner
 // 行程。/admin 維持 backward-compat redirect 到 /trips。
-// ManagePage removed 2026-04-26 — superseded by /chat. tp-request skill on
-// Mac Mini auto-classifies improve-trip vs question intent; the legacy
-// chat-style editor at /manage is redundant. /manage now redirects to /chat.
+// ManagePage removed 2026-04-26 — /manage now redirects to /bot.
 // TripPage is no longer a route component — it's embedded inside TripsListPage
 // when /trips?selected=X. Direct /trip/:tripId index URLs redirect to /trips via
 // TripIndexRedirect. /trip/:tripId/map remains a full-bleed MapPage route.
@@ -81,8 +77,12 @@ const TripLayout = lazyWithRetry(() => import('../pages/TripLayout'));
 // 包住 6 條操作路由；桌機 3 欄詳情+右欄 panel、手機整頁）。
 const TripStackLayout = lazyWithRetry(() => import('../pages/TripStackLayout'));
 const MapPage = lazyWithRetry(() => import('../pages/MapPage'));
-const ChatPage = lazyWithRetry(() => import('../pages/ChatPage'));
+const BotPage = lazyWithRetry(() => import('../pages/BotPage'));
+const MyBotDetailPage = lazyWithRetry(() => import('../pages/MyBotDetailPage'));
+const ConnectBotPage = lazyWithRetry(() => import('../pages/ConnectBotPage'));
 const GlobalMapPage = lazyWithRetry(() => import('../pages/GlobalMapPage'));
+const ExpensePage = lazyWithRetry(() => import('../pages/ExpensePage'));
+const ExpenseConflictsPage = lazyWithRetry(() => import('../pages/ExpenseConflictsPage'));
 const ExplorePage = lazyWithRetry(() => import('../pages/ExplorePage'));
 // poi-favorites-rename: 「收藏」primary nav (/favorites)
 const PoiFavoritesPage = lazyWithRetry(() => import('../pages/PoiFavoritesPage'));
@@ -92,7 +92,6 @@ const EmailVerifyPendingPage = lazyWithRetry(() => import('../pages/EmailVerifyP
 const ForgotPasswordPage = lazyWithRetry(() => import('../pages/ForgotPasswordPage'));
 const ResetPasswordPage = lazyWithRetry(() => import('../pages/ResetPasswordPage'));
 const VerifyEmailPage = lazyWithRetry(() => import('../pages/VerifyEmailPage'));
-const ConnectedAppsPage = lazyWithRetry(() => import('../pages/ConnectedAppsPage'));
 const DeveloperAppsPage = lazyWithRetry(() => import('../pages/DeveloperAppsPage'));
 const DeveloperAppNewPage = lazyWithRetry(() => import('../pages/DeveloperAppNewPage'));
 const SessionsPage = lazyWithRetry(() => import('../pages/SessionsPage'));
@@ -216,11 +215,13 @@ function AccountModalRoutes({ children }: { children: (loc: ReturnType<typeof us
               <Route path="/account/notifications" element={<NotificationsSettingsPage />} />
               <Route path="/account/sessions" element={<SessionsPage />} />
               <Route path="/account/password" element={<ChangePasswordPage />} />
-              <Route path="/account/connected-apps" element={<ConnectedAppsPage />} />
+              <Route path="/account/connected-apps" element={<Navigate to="/bot" replace />} />
+              <Route path="/account/access-tokens/new" element={<Navigate to="/bot/connect" replace />} />
+              <Route path="/account/access-tokens/*" element={<Navigate to="/bot" replace />} />
               <Route path="/settings/appearance" element={<AppearanceSettingsPage />} />
               <Route path="/settings/notifications" element={<NotificationsSettingsPage />} />
               <Route path="/settings/sessions" element={<SessionsPage />} />
-              <Route path="/settings/connected-apps" element={<ConnectedAppsPage />} />
+              <Route path="/settings/connected-apps" element={<Navigate to="/bot" replace />} />
             </Routes>
           </Suspense>
         </AccountSheet>
@@ -236,7 +237,7 @@ function AccountModalRoutes({ children }: { children: (loc: ReturnType<typeof us
 function BranchLocationTracker() {
   const location = useLocation();
   useEffect(() => {
-    const active = PRIMARY_NAV_ITEMS.find((item) => isItemActive(location.pathname, item));
+    const active = activeNavItem(location.pathname);
     if (active) {
       rememberBranchLocation(active.key, location.pathname + location.search + location.hash);
     }
@@ -247,12 +248,17 @@ function BranchLocationTracker() {
 /**
  * KeyboardInsetTracker — 全站掛一次 useKeyboardInset（app root、return null）。
  * #1140 item 10：讓「軟鍵盤彈出 → 收 root tab（`data-kb-open`）＋ 設 `--kb-inset`」對所有頁面
- * 生效，不只聊天頁。聊天 composer 讀全站的 `--kb-inset` 上移，故 ChatPage 不再各自掛。
+ * 生效。
  */
 function KeyboardInsetTracker() {
   useKeyboardInset();
   useGlobalShortcuts(); // 全域快捷鍵（#1697）同樣全站掛一次
   return null;
+}
+
+function OfflineQueueStatusHost() {
+  const { user } = useCurrentUser();
+  return <OfflineQueueStatus queue={getOfflineQueue()} userId={user === undefined ? undefined : user?.id ?? null} />;
 }
 
 /** DocumentTitleTracker — 全站掛一次 useDocumentTitle（#1696）。需在 ActiveTripProvider 內。 */
@@ -273,13 +279,14 @@ if (el) {
   const router = createBrowserRouter([{ path: '*', element: (
           <AccountSheetProvider>
           <DarkModeInit />
-          <ServerStatusBanner />
+          <OfflineQueueStatusHost />
           <BranchLocationTracker />
           <KeyboardInsetTracker />
           <ActiveTripProvider>
           <DocumentTitleTracker />
           <NewTripProvider>
           <RefreshProvider>
+          <LargeTitleProvider>
           {/* owner 2026-07-21 回報 #2「開關第三欄面板會刷新第二欄」修復：TripPageHost
               必須是整個 route table 的祖先（不是子路由），路由在 /trips?selected=X ↔
               /trip/:id/{edit|...} 之間切換時它才不會被牽連著 unmount —— 見
@@ -293,10 +300,15 @@ if (el) {
               <Route path="/" element={<LandingPage />} />
               <Route path="/admin" element={<Navigate to="/trips" replace />} />
               <Route path="/admin/" element={<Navigate to="/trips" replace />} />
-              <Route path="/manage" element={<Navigate to="/chat" replace />} />
-              <Route path="/manage/" element={<Navigate to="/chat" replace />} />
-              <Route path="/chat" element={<ChatPage />} />
+              <Route path="/manage" element={<Navigate to="/bot" replace />} />
+              <Route path="/manage/" element={<Navigate to="/bot" replace />} />
+              <Route path="/chat" element={<Navigate to="/bot" replace />} />
+              <Route path="/chat/" element={<Navigate to="/bot" replace />} />
+              <Route path="/bot" element={<BotPage />} />
+              <Route path="/bot/:kind/:id" element={<MyBotDetailPage />} />
+              <Route path="/bot/connect" element={<ConnectBotPage />} />
               <Route path="/map" element={<GlobalMapPage />} />
+              <Route path="/expense" element={<ExpensePage />} />
               <Route path="/explore" element={<ExplorePage />} />
               {/* poi-favorites-rename: PoiFavoritesPage primary nav route */}
               <Route path="/favorites" element={<PoiFavoritesPage />} />
@@ -315,7 +327,7 @@ if (el) {
               <Route path="/auth/verify-email" element={<VerifyEmailPage />} />
               {/* v2.39.0: 無登入公開分享頁 — token 不可猜，TripSharePage 不呼叫 useRequireAuth */}
               <Route path="/s/:token" element={<TripSharePage />} />
-              <Route path="/settings/connected-apps" element={<ConnectedAppsPage />} />
+              <Route path="/settings/connected-apps" element={<Navigate to="/bot" replace />} />
               <Route path="/developer/apps" element={<DeveloperAppsPage />} />
               {/* 2026-05-03 modal-to-fullpage migration: create-app modal → /developer/apps/new */}
               <Route path="/developer/apps/new" element={<DeveloperAppNewPage />} />
@@ -328,7 +340,9 @@ if (el) {
                   歷史在 /settings/*。User 直接打 URL 或舊書籤可能用任一 prefix → 兩個都 valid。 */}
               <Route path="/account/sessions" element={<SessionsPage />} />
               <Route path="/account/password" element={<ChangePasswordPage />} />
-              <Route path="/account/connected-apps" element={<ConnectedAppsPage />} />
+              <Route path="/account/connected-apps" element={<Navigate to="/bot" replace />} />
+              <Route path="/account/access-tokens/new" element={<Navigate to="/bot/connect" replace />} />
+              <Route path="/account/access-tokens/*" element={<Navigate to="/bot" replace />} />
               <Route path="/settings/appearance" element={<AppearanceSettingsPage />} />
               <Route path="/settings/notifications" element={<NotificationsSettingsPage />} />
               <Route path="/oauth/consent" element={<ConsentPage />} />
@@ -341,6 +355,8 @@ if (el) {
               {/* 只做轉址的兩條放在 TripLayout 外：放裡面會先抓一次行程，轉到 /trips 後 TripPage 又抓一次。 */}
               <Route path="/trip/:tripId" element={<TripIndexRedirect />} />
               <Route path="/trip/:tripId/stop/:entryId" element={<StopDetailRedirect />} />
+              <Route path="/trip/:tripId/expense" element={<ExpensePage />} />
+              <Route path="/trip/:tripId/expense/conflicts" element={<ExpenseConflictsPage />} />
               <Route path="/trip/:tripId" element={<TripLayout />}>
                 <Route path="map" element={<MapPage />} />
                 <Route path="stop/:entryId/map" element={<MapPage />} />
@@ -388,6 +404,7 @@ if (el) {
             )}</AccountModalRoutes>
           </Suspense>
           </TripPageHost>
+          </LargeTitleProvider>
           </RefreshProvider>
           </NewTripProvider>
           </ActiveTripProvider>

@@ -37,9 +37,9 @@ report.html
 # D1 daily backup JSON dumps (scripts/dump-d1.js output)
 backups/
 
-# tp-workspace / tp-team-workspace / tp-claude-design-workspace 已移除 2026-07-29：
+# 舊的 eval 工作目錄（*-workspace）已移除 2026-07-29：
 # 它們是 eval 產出目錄放在 .claude/skills/ 下（無 SKILL.md，不是 skill）。
-# 觸發率 fixture 已搬到 tests/skill-triggers/。
+# tp skill 退場後（ADR-0018）tests/skill-triggers/ 的觸發率 fixture 也已清空。
 
 # Stray npm CLI bin scripts leaked to project root
 baseline-browser-mapping
@@ -110,4 +110,5 @@ scripts/funnel-guard/.disabled
 # 對照組的消毒副本（本機產物）
 dist-newapi/
 dist-e2e/
+dist-offline-e2e/
 dist-newapi-e2e/

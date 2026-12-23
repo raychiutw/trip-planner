@@ -9,9 +9,9 @@ import {
   SAFE_COLOR_RE,
   safeColor,
   FOCUSABLE_SELECTOR,
-  TRIP_TIMEZONE,
   getLocalToday,
 } from '../../src/lib/constants';
+import { resolveTripTimeZone } from '../../src/lib/tripTimeZone';
 
 describe('ARROW glyphs', () => {
   it('expand / collapse 為全形 ＋／－', () => {
@@ -72,12 +72,12 @@ describe('FOCUSABLE_SELECTOR', () => {
   });
 });
 
-describe('TRIP_TIMEZONE', () => {
+describe('行程 id 前綴時區', () => {
   it('包含 okinawa / kyoto / busan / banqiao', () => {
-    expect(TRIP_TIMEZONE.okinawa).toBe('Asia/Tokyo');
-    expect(TRIP_TIMEZONE.kyoto).toBe('Asia/Tokyo');
-    expect(TRIP_TIMEZONE.busan).toBe('Asia/Seoul');
-    expect(TRIP_TIMEZONE.banqiao).toBe('Asia/Taipei');
+    expect(resolveTripTimeZone('okinawa')).toBe('Asia/Tokyo');
+    expect(resolveTripTimeZone('kyoto')).toBe('Asia/Tokyo');
+    expect(resolveTripTimeZone('busan')).toBe('Asia/Seoul');
+    expect(resolveTripTimeZone('banqiao')).toBe('Asia/Taipei');
   });
 });
 

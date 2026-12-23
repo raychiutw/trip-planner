@@ -218,9 +218,10 @@ describe('TripStackLayout — 中欄 TitleBar actions（owner 回報 #1：第三
     expect(getByTestId('loc').textContent).toBe('/trip/t1/edit');
   });
 
-  it('⋯ 選單「AI 健檢」→ navigate 到 /trip/:id/health', () => {
+  it('⋯ 選單「行程健檢」→ navigate 到 /trip/:id/health', () => {
     const { getByTestId } = renderAt('/trip/t1/add-stop', true, tripCtx());
     fireEvent.click(getByTestId('trips-embedded-menu-trigger'));
+    expect(getByTestId('trip-embedded-menu-health-t1').textContent).toContain('行程健檢');
     fireEvent.click(getByTestId('trip-embedded-menu-health-t1'));
     expect(getByTestId('loc').textContent).toBe('/trip/t1/health');
   });

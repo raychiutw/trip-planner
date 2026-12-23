@@ -15,9 +15,12 @@ import { typedApiRaw } from './api/typed';
 import type { CrossDayMoveUpdate } from './crossDayMove';
 import { requestTravelRecompute } from './travelRecompute';
 import { EVENT } from './events';
+import { resolveTempId, sendOrQueue } from './offline/sendOrQueue';
+import { newTempId, offlineEntryFields, optimisticEntry } from './offline/tripOfflineOps';
+import type { NewQueuedOp } from './offline/queueStore';
 
 export type MutationResult<T = unknown> =
-  | { ok: true; data: T; /** 車程重算是否成功；caller 可據此顯示 info toast。 */ recompute: Promise<boolean>; /** 只重試失敗的車程 scope，不重送 entry 寫入。 */ retryRecompute: () => Promise<boolean> }
+  | { ok: true; data: T; queued?: true; /** 車程重算是否成功；caller 可據此顯示 info toast。 */ recompute: Promise<boolean>; /** 只重試失敗的車程 scope，不重送 entry 寫入。 */ retryRecompute: () => Promise<boolean> }
   | { ok: false; status: number; message: string; /** 後端 error.code（STALE_ENTRY / DUPLICATE_POI…），caller 據此分流。 */ code?: string; /** 解析後的 error body（例：409 conflictWith）。 */ payload?: unknown };
 
 type DayNum = number | string | null | undefined;
@@ -92,10 +95,39 @@ async function call<T>(
 
 const id = (v: number | string) => String(v);
 
+export interface OfflineOption {
+  queueWhenOffline?: boolean;
+}
+
+type CallAfter<T> = Parameters<typeof call<T>>[1];
+
+async function callOrQueue<T>(op: NewQueuedOp, send: () => Promise<RawResult>, after: CallAfter<T>, optimistic: T): Promise<MutationResult<T>> {
+  let sent: Awaited<ReturnType<typeof sendOrQueue<RawResult>>>;
+  try {
+    sent = await sendOrQueue(op, send);
+  } catch (err) {
+    return call<T>(() => Promise.reject(err), after);
+  }
+  if (!sent.queued) {
+    const raw = sent.result;
+    return call<T>(() => Promise.resolve(raw), after);
+  }
+  const entryId = after.entryId ?? after.entryIdFrom?.(optimistic);
+  for (const dayNum of after.dayNums.length ? after.dayNums : [undefined]) emit({ tripId: after.tripId, entryId, dayNum });
+  return { ok: true, data: optimistic, queued: true, recompute: NO_RECOMPUTE, retryRecompute: () => NO_RECOMPUTE };
+}
+
+const tripPath = (tripId: string) => `/api/trips/${encodeURIComponent(tripId)}`;
+
 /** POST /trips/:id/days/:n/entries —— 新增 entry（搜尋結果、自訂地點）。 */
-export function createEntry(tripId: string, dayNum: DayNum, body: CreateEntryBody): Promise<MutationResult<{ id?: number }>> {
-  return call<{ id?: number }>(() => typedApiRaw.post('/api/trips/{id}/days/{num}/entries', { path: { id: tripId, num: String(dayNum) }, body }),
-    { tripId, dayNums: [dayNum], recompute: true, entryIdFrom: (d) => d?.id });
+export function createEntry(tripId: string, dayNum: DayNum, body: CreateEntryBody, opts: OfflineOption = {}): Promise<MutationResult<{ id?: number }>> {
+  const send = () => typedApiRaw.post('/api/trips/{id}/days/{num}/entries', { path: { id: tripId, num: String(dayNum) }, body });
+  const after: CallAfter<{ id?: number }> = { tripId, dayNums: [dayNum], recompute: true, entryIdFrom: (d) => d?.id };
+  if (!opts.queueWhenOffline) return call(send, after);
+  const tempId = newTempId();
+  const entry = optimisticEntry(tempId, body as Record<string, unknown>);
+  return callOrQueue({ type: 'entry.add', method: 'POST', path: `${tripPath(tripId)}/days/${dayNum}/entries`, body, tempId, args: { tripId, dayNum, entry } },
+    send, after, { id: tempId });
 }
 
 /** PATCH /trips/:id/entries/:eid/master —— 備選升正選。 */
@@ -113,9 +145,14 @@ export function deleteEntry(tripId: string, entryId: number | string, dayNum: Da
 }
 
 /** PATCH /trips/:id/entries/:eid —— 時間／描述等 entry 欄位（同日）。 */
-export function updateEntry<T = Record<string, unknown>>(tripId: string, entryId: number | string, dayNum: DayNum, body: Record<string, unknown>): Promise<MutationResult<T>> {
-  return call<T>(() => typedApiRaw.patch('/api/trips/{id}/entries/{eid}', { path: { id: tripId, eid: id(entryId) }, body }),
-    { tripId, entryId, dayNums: [dayNum], recompute: true });
+export function updateEntry<T = Record<string, unknown>>(tripId: string, entryId: number | string, dayNum: DayNum, body: Record<string, unknown>, opts: OfflineOption = {}): Promise<MutationResult<T>> {
+  const fields = opts.queueWhenOffline ? offlineEntryFields(body) : null;
+  const eid = fields && typeof entryId === 'number' ? resolveTempId(entryId) : entryId;
+  const send = () => typedApiRaw.patch('/api/trips/{id}/entries/{eid}', { path: { id: tripId, eid: id(eid) }, body });
+  const after: CallAfter<T> = { tripId, entryId: eid, dayNums: [dayNum], recompute: true };
+  if (!fields) return call<T>(send, after);
+  return callOrQueue<T>({ type: 'entry.update', method: 'PATCH', path: `${tripPath(tripId)}/entries/${eid}`, body, args: { tripId, dayNum, entryId: eid, fields } },
+    send, after, {} as T);
 }
 
 /** PATCH /trips/:id/entries/:eid { day_id } —— 跨天搬移：來源日與目標日都要重算。 */

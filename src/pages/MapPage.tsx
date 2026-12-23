@@ -6,11 +6,11 @@
  *  /trip/:tripId/map?day=all          → overview (all days, per-day dayColor polyline)
  *  /trip/:tripId/stop/:entryId/map    → focus that entry (auto-detects day)
  *
- *  TitleBar → map viewport (floating day strip) → entry card rail → mobile navigation.
- *  The map viewport ends above the card rail to expose Google's native attribution.
+ *  桌機：TitleBar → map viewport (floating day strip) → entry card rail.
+ *  手機（#1895）：地圖鋪到標題列與景點卡後方，卡片往上抬，露出地圖最底的 Google 標示。
  */
 
-import { Suspense, useEffect, useMemo, useRef, useState, useCallback } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { lazyWithRetry } from '../lib/lazyWithRetry';
 import { Link, useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { tripDestination } from '../components/shell/navItems';
@@ -39,13 +39,12 @@ const TpMap = lazyWithRetry(() => import('../components/trip/TpMap'));
 
 const SCOPED_STYLES = `
 .map-page-wrap {
-  /* Map viewport ends above the card rail so Google's native attribution stays visible. */
   height: 100%;
   position: relative;
   display: flex;
   flex-direction: column;
   padding-bottom: calc(var(--nav-overlay-h, 0px) + env(safe-area-inset-bottom, 0px));
-  background: var(--color-background);
+  background: var(--color-secondary);
   overflow: hidden;
 }
 .map-page-body {
@@ -151,20 +150,11 @@ const SCOPED_STYLES = `
 .map-page-wrap > .tp-map-day-tabs {
   position: absolute;
   /* 落在 titlebar 下方（否則被 titlebar 蓋）+ 12px 間距。 */
-  top: calc(var(--titlebar-h, 64px) + 12px);
+  top: calc(var(--titlebar-h, 64px) + env(safe-area-inset-top, 0px) + 12px);
   left: 50%; transform: translateX(-50%);
   margin: 0; /* 覆蓋 timeline 用的 auto margin */
   z-index: 5;
   max-width: calc(100% - 24px);
-}
-/* #1445 F21：深色下底圖仍是淺色（owner 決定地圖不隨主題），低 tint 玻璃讓標籤字（muted）疊在亮圖磚上
- * 讀不清，整條還偏青綠。最壞情況是白底圖：標籤 4.5:1 需底色 ≳0.88 不透明，這裡取 90%。
- * 「降低透明度」時整條轉不透明（--tabbar-tint 在 body 上的降級值被這條更近的宣告蓋住，所以要自己再給一次）。 */
-body.dark .map-page-wrap > .tp-map-day-tabs {
-  --tabbar-tint: color-mix(in srgb, var(--color-background) 90%, transparent);
-}
-@media (prefers-reduced-transparency: reduce) {
-  body.dark .map-page-wrap > .tp-map-day-tabs { --tabbar-tint: var(--color-secondary); }
 }
 .map-page-cards {
   position: relative;
@@ -182,8 +172,8 @@ body.dark .map-page-wrap > .tp-map-day-tabs {
 /* POI 卡改玻璃（浮在地圖上、非白底）：夠不透明 + blur + 邊界 + 陰影，對齊 day tab 玻璃質感。 */
 .map-page-cards .tp-map-entry-card {
   /* recipe：tokens.css 的 .tp-glass（class 掛在 MapEntryCard）。#1445 F6：卡片列一次 N 張（production 38 張），
-   * 每張各一層 backdrop-filter 與「玻璃宜少用」相悖，也是繪製成本；底色維持 88% tint，不再各自模糊（none）。 */
-  --glass-alpha: 88%; --glass-filter: none;
+   * 每張各一層 backdrop-filter 與「玻璃宜少用」相悖，也是繪製成本；底色維持 90% tint，不再各自模糊（none）。 */
+  --glass-alpha: 90%; --glass-filter: none;
   border: 1px solid color-mix(in srgb, var(--color-foreground) 10%, transparent);
   box-shadow: 0 8px 24px rgba(42, 31, 24, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.5);
 }
@@ -195,7 +185,36 @@ body.dark .map-page-wrap > .tp-map-day-tabs {
 }
 
 @media (max-width: 760px) {
-  .map-page-cards .tp-map-entry-card { flex: 0 0 200px; }
+  .map-page-wrap { --map-attribution-h: 30px; }
+  .map-page-wrap > .tp-titlebar { position: absolute; pointer-events: none; }
+  .map-page-wrap > .tp-titlebar :is(a, button, .tp-titlebar-trip-title-wrap) { pointer-events: auto; }
+  .map-page-wrap > .tp-titlebar .tp-titlebar-title:not(:has(.tp-titlebar-trip-title)) {
+    flex: 0 1 auto;
+    margin-right: auto;
+    padding: 9px 16px;
+    border-radius: var(--radius-full);
+    background: var(--tabbar-tint);
+    backdrop-filter: var(--tabbar-filter);
+    border: var(--tabbar-rim);
+    box-shadow: var(--tabbar-shadow);
+  }
+  .map-page-cards {
+    position: absolute;
+    left: 0; right: 0;
+    bottom: calc(var(--nav-overlay-h, 0px) + env(safe-area-inset-bottom, 0px) + var(--map-attribution-h) - 12px);
+    margin-top: 0;
+    padding: 8px 12px 12px;
+    pointer-events: none;
+  }
+  .map-page-cards > * { pointer-events: auto; }
+  .map-page-cards .tp-map-entry-card { flex: 0 0 200px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2); }
+  .map-page-cards .tp-map-entry-card-day { color: color-mix(in srgb, var(--entry-day-color, var(--color-foreground)) 72%, var(--color-foreground)); }
+  .map-page-card-empty { border-radius: var(--radius-lg); background: var(--tabbar-tint); }
+  .map-page-body > .tp-map-fabs { bottom: calc(var(--map-attribution-h) + var(--map-cards-h, 76px) + 12px); }
+  .map-page-body .tp-page-error {
+    top: calc(var(--titlebar-h) + env(safe-area-inset-top, 0px) + 70px);
+    max-height: calc(100% - var(--titlebar-h) - env(safe-area-inset-top, 0px) - 82px - var(--map-attribution-h) - var(--map-cards-h, 76px));
+  }
 }
 
 /* Google POI 卡插槽 — 同一插槽（.map-page-cards 的定位）但非橫向捲動 strip，
@@ -216,10 +235,8 @@ body.dark .map-page-wrap > .tp-map-day-tabs {
 /**
  * inferKind — 從 pin.title 推 entry kind（heuristic）。
  * MapPin 沒 kind metadata，這個是過渡方案；待 entries schema 加 kind 欄位後可移除。
- * Hotel pin 直接走 type === 'hotel'。
  */
-function inferKind(pin: { type: string; title: string }): EntryKind {
-  if (pin.type === 'hotel') return 'hotel';
+function inferKind(pin: { title: string }): EntryKind {
   const t = pin.title;
   if (/食堂|餐廳|餐|食|麵|拉麵|烏龍|壽司|sushi|ramen|cafe|coffee|restaurant|noodle|燒|定食|烤|料理|燒肉|烤肉/i.test(t)) return 'food';
   if (/購物|商店|outlet|百貨|超市|mart|store|商場|藥妝|免稅|drug|drugstore|店|shop/i.test(t)) return 'shopping';
@@ -316,7 +333,7 @@ export default function MapPage() {
     return singleDayPins;
   }, [isOverview, overviewData, singleDayPins]);
 
-  // Entry pins for card list — mockup 規格：含 hotel（D1·1 Super Hotel 也在 cards）。
+  // Entry pins for card list。
   // overview 模式聚合所有日；single day 模式只該日。
   const cardEntryPins = useMemo(() => {
     if (isOverview && overviewData) return overviewData.pins;
@@ -419,6 +436,34 @@ export default function MapPage() {
     // 卡片捲動 → active entry / day tab 同步（scroll-spy）在 POI 卡開關一輪後失效。
   }, [cardEntryPins, activeTab, selectedGooglePoi]);
 
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const bodyRef = useRef<HTMLElement | null>(null);
+  const cardsTop = useCallback(() => {
+    const cards = [...(wrapRef.current?.querySelectorAll('.map-page-cards > *') ?? [])];
+    return cards.length ? Math.min(...cards.map((c) => c.getBoundingClientRect().top)) : null;
+  }, []);
+  const getMapInsets = useCallback(() => {
+    const body = bodyRef.current?.getBoundingClientRect();
+    const top = cardsTop();
+    if (!body || top === null || top >= body.bottom) return null;
+    const chrome = [...(wrapRef.current?.querySelectorAll(':scope > .tp-titlebar, :scope > .tp-map-day-tabs') ?? [])]
+      .map((el) => el.getBoundingClientRect().bottom);
+    return { top: Math.max(0, ...chrome) - body.top, bottom: body.bottom - top };
+  }, [cardsTop]);
+
+  useLayoutEffect(() => {
+    const slot = wrapRef.current?.querySelector('.map-page-cards');
+    if (!slot || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      const rects = [...slot.children].map((c) => c.getBoundingClientRect());
+      if (!rects.length) return;
+      const height = Math.max(...rects.map((r) => r.bottom)) - Math.min(...rects.map((r) => r.top));
+      wrapRef.current?.style.setProperty('--map-cards-h', `${Math.ceil(height)}px`);
+    });
+    observer.observe(slot);
+    return () => observer.disconnect();
+  }, [selectedGooglePoi]);
+
   /* --- Card click → scroll into view + set active + sync day nav (v2.31.81 #1) --- */
   const handleCardClick = useCallback((entryId: number) => {
     setActiveEntryId((prev) => (prev === entryId ? prev : entryId));
@@ -461,7 +506,7 @@ export default function MapPage() {
   // 此頁是 trip 內下鑽,需要 back。〕
 
   const main = (
-    <div className="map-page-wrap">
+    <div className="map-page-wrap" ref={wrapRef}>
       <style>{SCOPED_STYLES}</style>
 
       <TitleBar
@@ -476,10 +521,11 @@ export default function MapPage() {
           />
         }
         back={tripId ? () => navigate(`/trip/${encodeURIComponent(tripId)}`) : undefined}
+        backLabel="行程"
         account={<AccountCircle />}
       />
 
-      <main className="map-page-body">
+      <main className="map-page-body" ref={bodyRef}>
         {loading ? (
           <div className="map-page-loading" role="status" aria-busy="true" aria-live="polite">
             <div className="map-page-loading-stack">
@@ -527,6 +573,7 @@ export default function MapPage() {
               onMarkerClick={handleCardClick}
               onPoiClick={setSelectedGooglePoi}
               onMapClick={clearSelectedGooglePoi}
+              getInsets={getMapInsets}
               /* The shorter viewport keeps Google's footer above the cards. Put official
                * zoom controls opposite the right-side MapFabs so both remain usable. */
               zoomControlPosition="LEFT_CENTER"
@@ -540,28 +587,29 @@ export default function MapPage() {
 
       {dayTabs.length > 1 && (
         <nav
-          ref={dayTabsRef}
           className="tp-map-day-tabs"
           aria-label="行程日期"
           onKeyDown={onDayTabsKeyDown}
         >
-          {/* 「全部」tab prepend 於 Day 1 之前 */}
-          <MapDayTab
-            key="overview"
-            dayLabel="全部"
-            isActive={isOverview}
-            onClick={() => handleTabClick('overview')}
-            testId="map-day-overview"
-          />
-          {dayTabs.map((t) => (
+          <div ref={dayTabsRef} className="tp-map-day-tabs-scroll">
+            {/* 「全部」tab prepend 於 Day 1 之前 */}
             <MapDayTab
-              key={t.dayNum}
-              dayLabel={`Day ${t.dayNum}`}
-              isActive={!isOverview && t.dayNum === activeTab}
-              onClick={() => handleTabClick(t.dayNum)}
-              testId={`map-day-${t.dayNum}`}
+              key="overview"
+              dayLabel="全部"
+              isActive={isOverview}
+              onClick={() => handleTabClick('overview')}
+              testId="map-day-overview"
             />
-          ))}
+            {dayTabs.map((t) => (
+              <MapDayTab
+                key={t.dayNum}
+                dayLabel={`Day ${t.dayNum}`}
+                isActive={!isOverview && t.dayNum === activeTab}
+                onClick={() => handleTabClick(t.dayNum)}
+                testId={`map-day-${t.dayNum}`}
+              />
+            ))}
+          </div>
         </nav>
       )}
 

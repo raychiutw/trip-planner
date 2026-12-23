@@ -26,11 +26,11 @@ describe('createApiWithAuth', () => {
     let tokenCalls = 0;
     const { api, seen } = await setup((url) => {
       if (url.pathname === '/api/oauth/token') { tokenCalls++; return json({ access_token: 'at1', refresh_token: 'rt1', token_type: 'DPoP' }); }
-      return json({ ticket: 'tk', expires_in: 30 });
+      return json({ ok: true, tripId: 't12', daysCreated: 3 });
     });
-    const r = await api.post('/api/requests/{id}/sse-ticket', { path: { id: '12' } });
-    expect(r).toEqual({ ok: true, status: 200, data: { ticket: 'tk', expires_in: 30 } });
-    const call = seen.find((s) => s.url === '/api/requests/12/sse-ticket')!;
+    const r = await api.post('/api/share/{token}/clone', { path: { token: '12' } });
+    expect(r).toEqual({ ok: true, status: 200, data: { ok: true, tripId: 't12', daysCreated: 3 } });
+    const call = seen.find((s) => s.url === '/api/share/12/clone')!;
     expect(call.auth).toBe('DPoP at1');
     expect(call.dpop).toBeTruthy();
     expect(call.method).toBe('POST');

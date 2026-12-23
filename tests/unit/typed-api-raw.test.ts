@@ -24,9 +24,9 @@ describe('typedApiRaw：非 2xx 不丟例外，呼叫端自己看 status', () =>
   });
 
   it('2xx 回 { ok:true, status, data }', async () => {
-    fetchMock.mockResolvedValue(json({ authorized: true }));
-    const r = await typedApiRaw.get('/api/account/ai-authorization');
-    expect(r).toMatchObject({ ok: true, status: 200, data: { authorized: true } });
+    fetchMock.mockResolvedValue(json({ tripCount: 3 }));
+    const r = await typedApiRaw.get('/api/account/stats');
+    expect(r).toMatchObject({ ok: true, status: 200, data: { tripCount: 3 } });
   });
 
   it('204 沒有 body：data 是 undefined，不是 JSON 解析錯誤', async () => {
@@ -37,7 +37,7 @@ describe('typedApiRaw：非 2xx 不丟例外，呼叫端自己看 status', () =>
 
   it('非 JSON 的錯誤內容（閘道 HTML）原樣放在 error，不丟例外', async () => {
     fetchMock.mockResolvedValue(new Response('<html>bad gateway</html>', { status: 502, headers: { 'Content-Type': 'text/html' } }));
-    const r = await typedApiRaw.get('/api/account/ai-authorization');
+    const r = await typedApiRaw.get('/api/account/stats');
     expect(r.ok).toBe(false);
     expect(r.status).toBe(502);
   });
@@ -46,14 +46,14 @@ describe('typedApiRaw：非 2xx 不丟例外，呼叫端自己看 status', () =>
 describe('typedApiRaw：沒有重試（與 apiFetchRaw 一致）', () => {
   it('GET 遇 429 也只打一次，回 ok:false', async () => {
     fetchMock.mockResolvedValue(json({ error: { code: 'SYS_RATE_LIMIT' } }, 429, { 'Retry-After': '2' }));
-    const r = await typedApiRaw.get('/api/account/ai-authorization');
+    const r = await typedApiRaw.get('/api/account/stats');
     expect(r.status).toBe(429);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('2xx 但 text/html 的邊緣擋頁也不重試、不丟例外', async () => {
     fetchMock.mockResolvedValue(new Response('<html>block</html>', { status: 200, headers: { 'Content-Type': 'text/html' } }));
-    await typedApiRaw.get('/api/account/ai-authorization');
+    await typedApiRaw.get('/api/account/stats');
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
@@ -72,7 +72,7 @@ describe('typedApiRaw：傳輸', () => {
   it('signal 原樣帶到 fetch；網路錯誤轉成 ApiError 往上丟（與 apiFetchRaw 一致）', async () => {
     const ctrl = new AbortController();
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
-    const err = await typedApiRaw.get('/api/account/ai-authorization', { signal: ctrl.signal }).catch((e: unknown) => e);
+    const err = await typedApiRaw.get('/api/account/stats', { signal: ctrl.signal }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ApiError);
     expect(fetchMock.mock.calls[0]![1].signal).toBe(ctrl.signal);
   });

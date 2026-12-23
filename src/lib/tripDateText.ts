@@ -1,0 +1,20 @@
+import { parseLocalDate } from './mapDay';
+
+const WEEKDAYS = '日一二三四五六';
+
+export function shortDateLabel(iso: string | null | undefined): string | null {
+  const d = parseLocalDate(iso);
+  return d ? `${d.getMonth() + 1}/${d.getDate()}（${WEEKDAYS[d.getDay()]}）` : null;
+}
+
+export function tripRangeSubtitle({ startDate, endDate, memberCount }: {
+  startDate: string | null | undefined;
+  endDate: string | null | undefined;
+  memberCount: number | undefined;
+}): string | undefined {
+  const start = shortDateLabel(startDate);
+  const end = shortDateLabel(endDate);
+  const range = start && end && start !== end ? `${start}– ${end}` : start;
+  const members = memberCount ? `${memberCount} 位旅伴` : null;
+  return (range && members ? `${range}· ${members}` : range ?? members) || undefined;
+}

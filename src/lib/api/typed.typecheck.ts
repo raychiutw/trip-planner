@@ -8,9 +8,9 @@ import { typedApi, typedApiRaw, unwrap } from './typed';
 export async function typedApiUsage(): Promise<void> {
   // ---- 對的用法：必須通過 ----
   await typedApi.post('/api/poi-favorites', { body: { poiId: 1 } });
-  const consent = unwrap(await typedApi.get('/api/account/ai-authorization'));
-  const authorized: boolean = consent.authorized;
-  void authorized;
+  const account = unwrap(await typedApi.get('/api/account'));
+  const hasPassword: boolean = account.hasPassword;
+  void hasPassword;
   await typedApi.get('/api/trips/{id}/days', { path: { id: 't' }, query: { all: '1' } });
 
   // ---- 錯的用法：全部必須是型別錯誤 ----
@@ -26,15 +26,15 @@ export async function typedApiUsage(): Promise<void> {
   await typedApi.get('/api/trips/{id}/days');
   // @ts-expect-error path 參數名稱錯（契約是 id）
   await typedApi.get('/api/trips/{id}/days', { path: { tripId: 't' } });
-  // @ts-expect-error 回應型別來自契約：authorized 是 boolean，不是 string
-  const wrong: string = unwrap(await typedApi.get('/api/account/ai-authorization')).authorized;
+  // @ts-expect-error 回應型別來自契約：hasPassword 是 boolean，不是 string
+  const wrong: string = unwrap(await typedApi.get('/api/account')).hasPassword;
   void wrong;
 
   // ---- typedApiRaw：型別與 typedApi 同一套，同樣的錯用都必須編譯失敗 ----
-  const raw = await typedApiRaw.get('/api/account/ai-authorization');
+  const raw = await typedApiRaw.get('/api/account');
   if (raw.ok) {
-    const rawAuthorized: boolean = raw.data.authorized;
-    void rawAuthorized;
+    const rawHasPassword: boolean = raw.data.hasPassword;
+    void rawHasPassword;
   }
   await typedApiRaw.post('/api/poi-favorites', { body: { poiId: 1 } });
   await typedApiRaw.post('/api/trips/import', { rawBody: '{"schemaVersion":1}' });
@@ -48,14 +48,14 @@ export async function typedApiUsage(): Promise<void> {
   await typedApiRaw.post('/api/poi-favorites', { body: { poiId: 'x' } });
   // @ts-expect-error 缺 path 參數 id
   await typedApiRaw.get('/api/trips/{id}/days');
-  // @ts-expect-error 回應型別來自契約：authorized 是 boolean，不是 string
-  if (raw.ok) { const wrongRaw: string = raw.data.authorized; void wrongRaw; }
+  // @ts-expect-error 回應型別來自契約：hasPassword 是 boolean，不是 string
+  if (raw.ok) { const wrongRaw: string = raw.data.hasPassword; void wrongRaw; }
   // @ts-expect-error status 是契約狀態碼的聯集：200 之外的 data 不能直接取（未縮窄 ok）
   void raw.data;
 
   // ---- rawBody：必須是契約有 JSON requestBody 的端點，且不能與 body 並用 ----
   // @ts-expect-error 該端點契約沒有 requestBody
-  await typedApiRaw.get('/api/account/ai-authorization', { rawBody: '{}' });
+  await typedApiRaw.get('/api/account', { rawBody: '{}' });
   // @ts-expect-error body 與 rawBody 不能並用
   await typedApiRaw.post('/api/poi-favorites', { body: { poiId: 1 }, rawBody: '{"poiId":1}' });
   // @ts-expect-error rawBody 必須是字串

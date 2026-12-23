@@ -7,7 +7,6 @@
  *
  * 掃描範圍：mockable 的 key 頁（行程一覽 / 收藏 / 帳號 + 帳號 sheet），#1155 再加上
  * 信箱驗證等候頁、登入工作階段頁，以及地圖頁 trip switcher 下拉（僅掃下拉子樹）。
- * 聊天（後端串流）在 e2e 環境不穩，仍未納入。
  *
  * ⚠ 地圖頁「整頁」仍未納入，而且不是因為 Google Maps 不穩（擋掉 maps.googleapis.com
  *   即與 CI 同條件、頁面正常 render）—— 是因為 /trip/:id/map 整頁目前有 9 個既有
@@ -48,6 +47,15 @@ const PAGES = [
   // （eyebrow 的 opacity 稀釋 + entry card 的 day palette 當文字），兩者都已在 #1168 修好。
   // 不能用 /map —— GlobalMapPage 在帳號有 trips 時會無條件轉址到 /trip/:id/map。
   { name: 'map', path: '/trip/okinawa-trip-2026-Ray/map?day=all' },
+  { name: 'expense', path: '/trip/okinawa-trip-2026-Ray/expense' },
+  { name: 'expense-sheet', path: '/trip/okinawa-trip-2026-Ray/expense?op=expense' },
+  { name: 'expense-members', path: '/trip/okinawa-trip-2026-Ray/expense?op=members' },
+  { name: 'expense-settle', path: '/trip/okinawa-trip-2026-Ray/expense?op=settle' },
+  { name: 'repayment-sheet', path: '/trip/okinawa-trip-2026-Ray/expense?repay=1' },
+  { name: 'bot', path: '/bot' },
+  { name: 'bot-token-detail', path: '/bot/token/at-2' },
+  { name: 'bot-oauth-detail', path: '/bot/oauth/https%3A%2F%2Fclaude.ai%2Foauth%2Fmcp-client-metadata' },
+  { name: 'bot-connect', path: '/bot/connect' },
 ];
 
 test.beforeEach(async ({ page }) => {
@@ -377,13 +385,15 @@ test('a11y: 帳號 sheet 的焦點真的關在裡面（aria-modal 不是空頭�
   ).count();
   expect(insideCount, 'sheet 裡應該有可聚焦元素，否則下面的迴圈驗不到東西').toBeGreaterThan(1);
 
-  for (let i = 0; i < insideCount + 3; i++) {
-    await page.keyboard.press('Tab');
-    const stillInside = await page.evaluate(() => {
-      const dialog = document.querySelector('[role="dialog"][aria-modal="true"]');
-      return dialog ? dialog.contains(document.activeElement) : false;
-    });
-    expect(stillInside, `第 ${i + 1} 次 Tab 後焦點跑出 sheet 外了`).toBe(true);
+  const focusInsideDialog = () => page.evaluate(() => {
+    const dialog = document.querySelector('[role="dialog"][aria-modal="true"]');
+    return dialog ? dialog.contains(document.activeElement) : false;
+  });
+  for (const key of ['Tab', 'Shift+Tab']) {
+    for (let i = 0; i < insideCount + 3; i++) {
+      await page.keyboard.press(key);
+      await expect.poll(focusInsideDialog, { message: `第 ${i + 1} 次 ${key} 後焦點跑出 sheet 外了`, timeout: 1000 }).toBe(true);
+    }
   }
 });
 
@@ -411,8 +421,9 @@ test('a11y: 帳號 sheet 的焦點真的關在裡面（aria-modal 不是空頭�
 const ALL_TRIP = 'okinawa-trip-2026-Ray';
 const ALL_ENTRY = 101;
 const ALL_PAGES_AUTHED = [
-  '/trips', '/trips/new', '/chat', '/explore', '/favorites', '/favorites/1/add-to-trip', '/add-to-trip',
-  '/account', '/account/appearance', '/account/notifications', '/account/sessions', '/account/connected-apps',
+  '/trips', '/trips/new', '/bot', '/explore', `/trip/${ALL_TRIP}/expense`, '/favorites', '/favorites/1/add-to-trip', '/add-to-trip',
+  '/account', '/account/appearance', '/account/notifications', '/account/sessions',
+  '/bot/connect', '/bot/token/at-1', '/bot/token/at-2', '/bot/oauth/https%3A%2F%2Fclaude.ai%2Foauth%2Fmcp-client-metadata',
   '/developer/apps', '/developer/apps/new', '/privacy', '/invite',
   `/trip/${ALL_TRIP}/map?day=all`, `/trip/${ALL_TRIP}/print`, `/trip/${ALL_TRIP}/edit`,
   `/trip/${ALL_TRIP}/stop/${ALL_ENTRY}/edit`, `/trip/${ALL_TRIP}/stop/${ALL_ENTRY}/copy`,
@@ -455,13 +466,13 @@ async function runAxeContrastAndTarget(page) {
 }
 
 test.describe('a11y 全頁面（淺/深 × 手機/桌機）', () => {
-  // 四組彼此獨立；每組走 37 頁約 2–3 分鐘，單 worker 會串起來，CI 兩個 worker 可分攤。
+  // 四組彼此獨立；每組走 40 頁約 2–3 分鐘，單 worker 會串起來，CI 兩個 worker 可分攤。
   test.describe.configure({ mode: 'parallel' });
 for (const scheme of ['light', 'dark']) {
   for (const [w, h] of [[390, 844], [1440, 900]]) {
     test(`a11y 全頁面：color-contrast 與 target-size 零違規 — ${scheme} ${w}px`, async ({ page }, testInfo) => {
       test.skip(testInfo.project.name !== 'chromium', '只在 chromium 專案跑（固定 viewport 自行量；master 矩陣不製造噪音）');
-      test.setTimeout(480000); // 37 頁 × (networkidle ≤4s + 0.8s + 擷圖 + 2 次 axe)；慢 runner 也要有餘裕
+      test.setTimeout(480000); // 40 頁 × (networkidle ≤4s + 0.8s + 擷圖 + 2 次 axe)；慢 runner 也要有餘裕
       await setupApiMocks(page);
       await page.route(/maps\.googleapis\.com/, (r) => r.abort());
       await page.route('**/api/route**', (r) => r.fulfill({

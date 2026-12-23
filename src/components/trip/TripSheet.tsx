@@ -1,7 +1,7 @@
 /**
  * TripSheet — URL-driven right sheet for /trip/:id route.
  *
- * Reads `?sheet=itinerary|ideas|map|chat` and renders the matching tab content.
+ * Reads `?sheet=map` and renders the matching tab content.
  * Default tab is `map` (matches B-P2 transitional behavior where sheet slot
  * held TripMapRail directly).
  */
@@ -21,8 +21,6 @@ import Icon from '../shared/Icon';
 import type { MapPin } from '../../hooks/useMapData';
 
 const TripMapRail = lazyWithRetry(() => import('./TripMapRail'));
-// v2.31.86：chat tab 從 placeholder「即將推出」改 embed ChatPage（embedded + lockTripId props）。
-const ChatPage = lazyWithRetry(() => import('../../pages/ChatPage'));
 // Ideas tab retired — V2 cutover (migration 0046) 把備案合一進「我的收藏」。
 
 const DEFAULT_TAB: SheetTab = 'map';
@@ -153,7 +151,7 @@ export default function TripSheet({ tripId, allPins, pinsByDay, dark }: TripShee
         <TripSheetTabs currentTab={currentTab} onChange={handleTabChange} />
       </div>
       <div className="trip-sheet-body">
-        {/* ARIA tabs pattern: 2 個 tabpanel 都 in DOM 用 hidden 切換，
+        {/* ARIA tabs pattern: tabpanel 都 in DOM 用 hidden 切換，
             這樣每個 tab 的 aria-controls 永遠 resolve 到實際 element。
             map tab 內仍 conditional mount 維持 lazy + key={tripId} 重 init 行為。
             v2.31.85：itinerary tab 拿掉（main column 已 render 行程，sheet 重複無價值）。 */}
@@ -172,21 +170,6 @@ export default function TripSheet({ tripId, allPins, pinsByDay, dark }: TripShee
                 pinsByDay={pinsByDay}
                 dark={dark}
               />
-            </Suspense>
-          )}
-        </div>
-        <div
-          role="tabpanel"
-          id={sheetPanelId('chat')}
-          aria-labelledby={sheetTabId('chat')}
-          hidden={currentTab !== 'chat'}
-          data-testid="tab-chat"
-        >
-          {/* v2.31.86：chat tab embed ChatPage（embedded mode skip AppShell + TitleBar，
-              lockTripId 鎖 active trip 到當前 TripPage trip context）。 */}
-          {currentTab === 'chat' && (
-            <Suspense fallback={null}>
-              <ChatPage embedded lockTripId={tripId} />
             </Suspense>
           )}
         </div>

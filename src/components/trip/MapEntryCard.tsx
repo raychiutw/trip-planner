@@ -89,7 +89,7 @@ export default function MapEntryCard({
           {dayLocalIndex}
         </span>
         {dayLabel && (
-          <span className="tp-map-entry-card-day" style={{ color: dayTextColor }}>
+          <span className="tp-map-entry-card-day" style={{ '--entry-day-color': dayTextColor } as React.CSSProperties}>
             {dayLabel}
           </span>
         )}

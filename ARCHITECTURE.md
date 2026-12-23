@@ -31,11 +31,11 @@ Tripline 的系統組成、資料流、信任邊界與部署拓撲。想改東�
 │                       使用者瀏覽器                                │
 │  ┌──────────────────────────────────────────────────────────┐  │
 │  │  React SPA (src/entries/main.tsx, BrowserRouter)         │  │
-│  │  4-tab IA: 聊天 / 行程 / 地圖 / 收藏 + 帳號 sheet       │  │
+│  │  5-tab IA: 行程 / 地圖 / 分帳 / 收藏 / Bot + 帳號 sheet │  │
 │  │  Desktop sidebar nav + 3-pane shell (≥1024px)            │  │
-│  │  /trips list, /trip/:id (TripLayout), /chat, /map,       │  │
+│  │  /trips list, /trip/:id (TripLayout), /bot, /map,        │  │
 │  │  /favorites, /explore, /account, /auth/* OAuth flow ...  │  │
-│  │  (/admin /manage redirect 已拆 2026-04-26 → /trips /chat)│  │
+│  │  (/admin /manage redirect 已拆 2026-04-26 → /trips /bot) │  │
 │  └──────────────────────────────────────────────────────────┘  │
 └──────────────────────────────┬───────────────────────────────────┘
                                │ HTTPS（Cloudflare edge）
@@ -69,16 +69,16 @@ Tripline 的系統組成、資料流、信任邊界與部署拓撲。想改東�
 
 ### 入口與路由
 
-`src/entries/main.tsx` 單一 SPA 入口，4-tab IA + 帳號 sheet + 多 sub-route。完整 route table
+`src/entries/main.tsx` 單一 SPA 入口，5-tab IA + 帳號 sheet + 多 sub-route。完整 route table
 見 main.tsx，主要 group:
 
 | Path group | 用途 |
 |-----------|------|
 | `/trips`, `/trip/:tripId/*` | 行程 list + TripLayout (含 collab / health / edit / add-* / stop edit) |
-| `/chat`, `/map`, `/explore`, `/favorites` | global 4-tab pages (有 ActiveTripContext) |
+| `/map`, `/expense`, `/explore`, `/favorites`, `/bot` | global 5-tab pages (有 ActiveTripContext；`/expense` 轉到目前行程的 `/trip/:id/expense`，不掛在 TripLayout 下)；`/chat`、`/manage` 轉到 `/bot`；`/bot/:kind/:id` 是「我的 Bot」詳情頁，`/bot/connect` 是接上新的 Bot |
 | `/login`, `/signup`, `/login/forgot`, `/auth/*` | V2 OAuth 流程 (含 verify email landing v2.33.59) |
-| `/account/*`, `/settings/*` | account hub + sessions / connected-apps / developer (alias) |
-| `/admin`, `/manage` | 已 2026-04-26 拆，redirect to `/trips` / `/chat` |
+| `/account/*`, `/settings/*` | account hub + sessions / developer (alias)；`/account/access-tokens/new` 轉到 `/bot/connect`，其餘 `/account/access-tokens/*`、`/account/connected-apps`、`/settings/connected-apps` 轉到 `/bot` |
+| `/admin`, `/manage` | 已 2026-04-26 拆，redirect to `/trips` / `/bot` |
 
 BrowserRouter 走 pretty URL (無 hash)。`/manage/` 與 `/admin/` 的 `dist/` 仍有
 `index.html` 複本以支援 direct access (build step in `package.json`)。
@@ -93,7 +93,7 @@ src/
 │   ├── trip/                TimelineRail（拆 RailRow / EntryTimeChip / RailRowMenu / StopPoiChoiceCard）/
 │   │                        DayNav / DaySection / TripMapRail / DayMap ...
 │   └── shared/              Icon / Toast / ErrorBoundary / PageNav ...
-├── hooks/                   useTrip / useTripRead（useTripMeta／useTripDays／useTripDestinations）/ useConversation / useDarkMode / usePrintMode / usePermissions ...
+├── hooks/                   useTrip / useTripRead（useTripMeta／useTripDays／useTripDestinations）/ useDarkMode / usePrintMode / usePermissions ...
 ├── lib/
 │   ├── apiClient.ts         統一 fetch wrapper（處理 AppError）
 │   ├── entryMutations.ts    entry 變更：動詞 module（createEntry/setMaster/deleteEntry/...）回 Result，
@@ -112,13 +112,13 @@ src/
 
 無 Redux / Zustand。狀態拆三層：
 
-1. **Server state** — `useTrip`（SWR-style fetch + cache），`useRequests`（SSE）
+1. **Server state** — `useTrip`（SWR-style fetch + cache）
 2. **Cross-component UI state** — React context（`DarkModeProvider`、`PermissionsProvider`）
 3. **Local state** — `useState` / `useRef`，不外流
 
 `useTripSegments` 是 segment 讀取與自動補算的共同入口。TripPage provider 共用一次讀取給時間軸與日區塊；獨立編輯頁自行讀取。entry/segment 更新會使舊讀取失效，完成新讀取後才判定相鄰 entry 的缺口，並交由 `travelRecompute` 按 day scope 去重與回報待更新狀態。
 `segmentMutations.saveSegment` 負責兩個手動編輯入口的 POST／PATCH 與成功事件；版本重試及表單錯誤提示留在各入口。刷新結果由 `useTripSegments` 處理，不改寫已成功的儲存結果。
-`useMyTrips` 依使用者共用 `/my-trips` 清單讀取、同時請求、刷新與最新結果；`useTripSelection` 將清單與 `ActiveTripContext` 偏好接合。聊天、行程清單、行程明細、root 地圖、行程地圖與側欄沿用同一清單與偏好；明確 URL／行程 sheet 目標仍優先，存取權由實際行程讀取判定。失敗讀取不確認空清單。root `/map` 只導向選定行程地圖或顯示空狀態，days、pins 與 Google 地圖操作留在 `/trip/:id/map`。桌機 `/trips` 的上次檢視行程及日期還原留在清單頁，手機仍先呈現清單。
+`useMyTrips` 依使用者共用 `/my-trips` 清單讀取、同時請求、刷新與最新結果；`useTripSelection` 將清單與 `ActiveTripContext` 偏好接合。行程清單、行程明細、root 地圖、行程地圖與側欄沿用同一清單與偏好；明確 URL／行程 sheet 目標仍優先，存取權由實際行程讀取判定。失敗讀取不確認空清單。root `/map` 只導向選定行程地圖或顯示空狀態，days、pins 與 Google 地圖操作留在 `/trip/:id/map`。桌機 `/trips` 的上次檢視行程及日期還原留在清單頁，手機仍先呈現清單。
 
 ### CSS 架構
 
@@ -149,7 +149,7 @@ D1 schema 的歷史基準在 `migrations/`（至 0101，含 `migrations/rollback
 
 ```
 trips (1)
-  ├── trip_days (N)       每一天 (含 hotel_poi_id FK 自 v2.29.0)
+  ├── trip_days (N)       每一天
   │     └── trip_entries (N)   每天的 timeline 條目 (entry_pois_version OCC counter)
   │           └── trip_entry_pois (N)  multi-POI junction (master sort_order=1 + alternates)
   └── trip_destinations (N)   多目的地子表（migration 0045 起，no osm_id; v2.23.0 切 Google Places）
@@ -163,7 +163,6 @@ pois               POI master (v2.23.0 Google Places enrichment — place_id 4 l
 trip_entry_pois    entry × poi junction (v2.27.0 migration 0057+0058)
                    sort_order=1 = 正選；sort_order>1 = 備選 alternates
                    metadata col: reservation / reservation_url / description / note
-trip_days.hotel_poi_id  hotel 改 FK 而非舊 trip_pois context='hotel'
 poi_relations      多對多 (例「景點附近餐廳」)
 ```
 
@@ -191,45 +190,39 @@ Google Places／Routes proxy、kill switch、enrich 端點都在 trip-planner-ap
 | 表 | 用途 |
 |----|------|
 | `trip_permissions` | 誰可以看哪個 trip（email 清單） |
-| `trip_requests` | 旅伴請求（改行程 / 問建議）。`status` 說結束了沒、`terminal_reason` 說為什麼結束（migration 0092），讀取端兩個都要看 —— 見 [ADR-0007](docs/adr/0007-request-termination-cancel-and-reap.md) |
+| `trip_requests` | 舊內建 AI 的旅伴請求（改行程 / 問建議）。**不再寫入**：內建 AI 退場（[ADR-0015](docs/adr/0015-retire-builtin-ai-bots-write-directly.md)），`/api/requests*` 與 SSE 端點已移除（trip-planner-api#128）；表與子表連同歷史資料 DROP（先匯出一份存擁有者本機，[ADR-0018](docs/adr/0018-drop-ai-request-residue-mail-via-apps-script.md)） |
 | `audit_log` | 所有寫操作的追蹤 |
 | `api_logs` | 錯誤日誌（`source` 欄位做分類） |
 
-### Trip Notes (v2.34.0+, v2.57.75 AI ownership, v2.57.76 worker contract) — trip-level metadata 5 sections + AI generation
+### Trip Notes (v2.34.0+) — trip-level metadata 5 sections + Bot 寫入
 
 行程筆記（航班 / 住宿 / 預訂 / 行前須知 / 緊急聯絡）trip-level metadata 集中入 Tripline，user 不再切換 TripIt / Notion / Wanderlog。對齊 design doc `~/.gstack/projects/raychiutw-trip-planner/ray-master-design-20260528-144009.md`。
 
 ```
-trip_flights              航班 (純手動，9 col + version OCC)
-trip_lodgings             住宿 (純手動，可選 day_id ON DELETE SET NULL)
+trip_flights              航班 (9 col + version OCC)
+trip_lodgings             住宿 (可選 day_id ON DELETE SET NULL)
 trip_reservations         預訂 (5-kind CHECK enum)
-trip_pretrip_notes        行前須知 (AI 可生；origin / managed_by / semantic_key 區分來源、維護者與主題)
-trip_emergency_contacts   緊急聯絡 (AI 可生；7-kind CHECK enum + 同一組 AI ownership 欄位)
-trip_note_ai_exclusions   已刪 AI 主題的排除 tombstone；恢復只移除 tombstone
-trip_note_ai_jobs         每 trip + doc_type 的 generation / status / timeout / result summary
+trip_pretrip_notes        行前須知
+trip_emergency_contacts   緊急聯絡 (7-kind CHECK enum)
+trip_note_ai_exclusions   舊排除紀錄（已退場，不再寫入或讀取；表保留）
+trip_note_ai_jobs         舊內建 AI 筆記生成的 job（不再寫入）
 ```
 
-**AI generation 3 prompts**：
-- `lodging-tips`（住宿在地建議）→ INSERT trip_pretrip_notes with ai_source='lodging-tips'
-- `tips`（一般行前須知）→ INSERT trip_pretrip_notes with ai_source='general-tips'
-- `emergency`（緊急聯絡）→ INSERT trip_emergency_contacts with kind narrowed
+五張筆記表都有 `origin`／`managed_by`／`semantic_key`（來源、維護者、主題）與 `bot_name`／`bot_written_at`（來源 Bot 名稱與寫入時間）。
 
-Trigger flow（CR-7 + CR-8 pattern）：
-1. POST `/api/trips/:id/notes/:type/generate` → INSERT `trip_requests` + 建立該 `doc_type` 的新 generation；同類型已有 active job 時沿用，三種類型彼此可平行。
-2. Fire-and-forget trigger api-server（8s AbortController for CF Edge → Tailscale Funnel cold path），job 依序為 `pending` → `processing`；10 分鐘未完成時先轉 `timed_out`，再將關聯 request 標記 `failed`，避免 late completion 與 stale queue。
-3. Mac mini api-server tp-request skill 對三種行程筆記 message 走最高優先 JSON-only contract → PATCH `/requests/:id` with strict JSON reply，不直接寫入筆記。
-4. PATCH hook `applyNotesGenerationCompletion` 以 authoritative request/job linkage、generation 與 active status 驗證 callback；舊 callback 或錯誤／空輸出不改既有資料。
-5. D1 batch 只替換同類型且 `managed_by='ai'` 的舊項目；人工維護項目、同主題人工項目與 exclusion tombstone 都保留／略過，完成後記錄新增、替換、保留人工、排除與略過數量。
+五類筆記都由使用者的 Bot 透過公開 MCP 直接新增、修改、刪除（[ADR-0015](docs/adr/0015-retire-builtin-ai-bots-write-directly.md)，trip-planner-api#126），沒有草稿或審核；內建 AI 筆記生成已退場（trip-planner-api#128）。
 
-AI ownership：
-- AI 來源項目第一次編輯前先轉成 `managed_by='human'`，後續重新生成不可覆蓋；使用者可明確「交還 AI 維護」。
-- 刪除 AI 來源項目時，同一 transaction 寫入 `trip_note_ai_exclusions`，後續生成不再重複；「恢復」只解除排除，須等下一次重新生成才可能再次出現。
-- 人工建立／維護的項目也有 canonical `semantic_key`，生成時同主題直接略過，不建立重複項目。
+Bot 寫入與維護權：
+- Bot 新增的項目 `origin='ai'`、`managed_by='ai'`，並記下來源 Bot 名稱（存取權杖或已連結應用的名稱，取自委派憑證）與寫入時間；Bot 修改時一併更新這兩欄。頁面在項目下標示「由 〈Bot〉 產生於 〈日期〉」。
+- Bot 只能修改、刪除 Bot 維護中的項目（`origin='ai'` 且 `managed_by='ai'`，不限是哪個 Bot 寫入）；人工維護的項目回 409 `NOTES_HUMAN_MANAGED`，由使用者自己改。
+- 使用者編輯 Bot 來源項目的內容時，該項目轉成 `managed_by='human'`，之後 Bot 不能再改或刪。
+- 「交還 Bot 維護」（行前須知、緊急聯絡）把人工維護的 Bot 來源項目改回 `managed_by='ai'`，Bot 之後可再更新；原本就是人工建立的項目不能交還（409 `NOTES_AI_NOT_REASSIGNABLE`）。
+- Bot 依 `semantic_key` 去重：同一筆已存在時不重複新增，回傳既有那筆。
 
-**Frontend** `src/pages/TripNotesPage.tsx`（route `/trip/:tripId/notes`）：5 section accordion，mobile 預設展 航班，desktop ≥768px 全展開。`<FlightsSection>` / `<LodgingsSection>` / `<ReservationsSection>` / `<PretripSection>` / `<EmergencySection>` 每 section 獨立 component 處理 CRUD + autosave OCC + drag-reorder。三個 AI job 獨立顯示進度、逾時／失敗重試與完成摘要；行前須知、緊急聯絡各有「已排除 N 項」對話框，可逐項恢復。
+**Frontend** `src/pages/TripNotesPage.tsx`（route `/trip/:tripId/notes`）：5 section accordion，mobile 預設展 航班，desktop ≥768px 全展開。`<FlightsSection>` / `<LodgingsSection>` / `<ReservationsSection>` / `<PretripSection>` / `<EmergencySection>` 每 section 獨立 component 處理 CRUD + autosave OCC + drag-reorder。「請你的 Bot 處理」面板（`AskBotPanel`）提供可複製的指令，引導使用者請 Bot 代寫五類筆記；檢視成員（viewer）不能寫入，看不到這個面板。刪除筆記不留排除紀錄，Bot 之後可以再新增同主題的項目。
 
 **Tests**：
-- migration 0091 schema/legacy ownership、API callback/race/排除/恢復、前端 job 狀態與 ownership UI、Trip Notes E2E 都有針對性回歸測試；避免維護容易過期的固定總數。
+- migration 0091 schema/legacy ownership、前端 ownership UI、Trip Notes E2E 都有針對性回歸測試；避免維護容易過期的固定總數。
 
 ---
 
@@ -312,13 +305,20 @@ API 的整合測試（miniflare + 真 D1）隨舊入口刪除，現在在 trip-p
 | [0004](docs/adr/0004-no-state-management-library.md) | 不引入 state management library |
 | [0005](docs/adr/0005-google-maps-platform-only.md) | 全套切換 Google Maps Platform，不留 fallback（v2.23.0，2026-05-23 鎖死） |
 | [0006](docs/adr/0006-occ-scoped-to-multi-poi-entry.md) | OCC 只用在 entry 的 multi-POI（v2.27.0） |
-| [0007](docs/adr/0007-request-termination-cancel-and-reap.md) | 請求終結：取消＝停止等待，終結原因獨立成欄、兩層收屍 |
+| [0007](docs/adr/0007-request-termination-cancel-and-reap.md) | 請求終結：取消＝停止等待，終結原因獨立成欄、兩層收屍（**已被取代**，ADR-0015） |
 | [0008](docs/adr/0008-published-trips-are-fully-public.md) | 已發布行程對匿名讀者全公開：隱私邊界畫在『筆記區塊』，不在行程本體 |
 | [0009](docs/adr/0009-account-deletion-requires-fresh-google-reauth.md) | 刪除帳號需伺服器驗證的近期 Google 重新驗證，無法驗證就 fail-closed（**已被取代**，2026-11-08 #1643：Google 登入移除，刪除只走密碼確認，無密碼 fail-closed） |
 | [0010](docs/adr/0010-mobile-oauth-public-client-callback-contract.md) | Mobile OAuth 是 public client，callback 與 client 依環境精確綁定、用 HTTPS app link |
 | [0011](docs/adr/0011-split-web-api-agent-and-bearer-token.md) | 拆成 web、api、agent 三個專案，認證改 bearer token（Accepted 2026-11-02；web 尚未切換、無 WAF，含殘留風險） |
-| [0012](docs/adr/0012-ai-data-consent-requester-and-owner.md) | AI 資料同意：送出者與行程 owner 雙方持有，server 端把關（Accepted；文案欄位待補） |
+| [0012](docs/adr/0012-ai-data-consent-requester-and-owner.md) | AI 資料同意：送出者與行程 owner 雙方持有，server 端把關（**已被取代**，ADR-0015） |
 | [0013](docs/adr/0013-selection-style-tonal-bg-solid-icon.md) | 選取樣式：淡柔褐 accent-bg 底 + `--color-selected-fg` + 實心圖示，取代實心 accent-fill 膠囊（Accepted 2026-11-14，#1707） |
+| [0014](docs/adr/0014-third-party-access-token-and-mcp-oauth.md) | 第三方存取：存取權杖與 MCP OAuth 並行、只限公開 MCP、存取範圍與成員角色取交集（Accepted 2026-12-11） |
+| [0015](docs/adr/0015-retire-builtin-ai-bots-write-directly.md) | 內建 AI 退場：聊天、AI 健檢、AI 筆記改由第三方工具（Bot）透過公開 MCP 直接讀寫，取代 0007、0012（Accepted 2026-12-11） |
+| [0016](docs/adr/0016-expense-per-currency-settlement-client-computed.md) | 分帳：每筆只存原幣別、按幣別分開結算、結算時才輸入匯率合併；幣別設定是獨立的分帳設定；結算在用戶端算，TypeScript（api 持有、逐字複製到 web）與 Dart 兩份實作共用測試資料（Accepted 2026-12-20） |
+| [0017](docs/adr/0017-five-root-tabs-with-expense.md) | 主 tab 改為五個（行程／地圖／分帳／收藏／Bot），分帳依目前行程顯示，取代固定四個（Accepted 2026-12-20，#1847） |
+| [0018](docs/adr/0018-drop-ai-request-residue-mail-via-apps-script.md) | 清掉 AI 聊天殘留（DROP `trip_requests`）、tp skill 只留每日健檢、寄信改由 api 直接呼叫 Apps Script，agent 不再接受外部連線 |
+| [0019](docs/adr/0019-root-tab-toolbar-group-no-large-title.md) | 主分頁右上按鈕統一成一顆玻璃膠囊、手機不顯示大標題、行程下拉置頂 |
+| [0020](docs/adr/0020-mobile-map-under-chrome.md) | 手機地圖鋪到標題列與景點卡後方，卡片抬高露出 Google 標示 |
 
 新決策**新增 ADR**，不要改回寫在這裡；被推翻的舊決策標 superseded、不要刪。
 
@@ -349,7 +349,6 @@ API 的整合測試（miniflare + 真 D1）隨舊入口刪除，現在在 trip-p
 - [README.md](README.md) — 使用者介紹、功能特色
 - [GLOSSARY.md](GLOSSARY.md) — 領域詞彙（ubiquitous language）、已退場的名字對照
 - [docs/adr/](docs/adr/) — 架構決策記錄（為什麼是這樣）
-- [AGENTS.md](AGENTS.md) — Matt Pocock 官方技能流程與 Tripline 發布規則
-- [CLAUDE.md](CLAUDE.md) — 專案事實、命名歷史與非衝突的 agent 規則
+- [AGENTS.md](AGENTS.md) — Matt Pocock skill 工作流與版號規則
 - [DESIGN.md](DESIGN.md) — 設計系統、視覺 tokens
 - [CHANGELOG.md](CHANGELOG.md) — 版本紀錄

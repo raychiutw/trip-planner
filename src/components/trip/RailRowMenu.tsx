@@ -14,7 +14,8 @@ export type RailMenuItem =
       danger?: boolean;
       onSelect: () => void;
       testid?: string;
-    };
+    }
+  | { kind: 'radio'; label: string; checked: boolean; onSelect: () => void; testid?: string };
 
 /**
  * ⋯ context menu — rev2 mockup Section 02：把停留卡的動作從「展開明細一排 icon 鈕」
@@ -24,7 +25,7 @@ export type RailMenuItem =
  * z-index 戰爭）+ light-dismiss（點外面 / Esc 關閉 + 焦點歸還 trigger，免自寫 handler）。top-layer
  * 預設不跟 anchor 走，故開啟時（toggle→open）依 trigger rect 定位。
  */
-export function RailRowMenu({ menuId, label, items, testid, contextTargetRef, onDeleteKey, hideTrigger }: {
+export function RailRowMenu({ menuId, label, items, testid, contextTargetRef, onDeleteKey, hideTrigger, triggerClassName = 'tp-rail-menu-trigger' }: {
   menuId: string;
   label: string;
   items: RailMenuItem[];
@@ -35,6 +36,7 @@ export function RailRowMenu({ menuId, label, items, testid, contextTargetRef, on
   onDeleteKey?: () => void;
   /** 沒有常駐 ⋯（收藏卡）：只靠右鍵 / Shift+F10 開選單。 */
   hideTrigger?: boolean;
+  triggerClassName?: string;
 }) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -74,7 +76,7 @@ export function RailRowMenu({ menuId, label, items, testid, contextTargetRef, on
         <button
           ref={triggerRef}
           type="button"
-          className="tp-rail-menu-trigger"
+          className={triggerClassName}
           popoverTarget={menuId}
           aria-haspopup="menu"
           aria-expanded={open}
@@ -98,10 +100,10 @@ export function RailRowMenu({ menuId, label, items, testid, contextTargetRef, on
           if (!isOpen) { pointRef.current = null; return; }
           positionMenu();
           // 開啟時焦點移進 menu 首項（鍵盤導航）；native popover 已管 Esc / 點外面關閉 + 焦點歸還 trigger。
-          menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
+          menuRef.current?.querySelector<HTMLButtonElement>('[role^="menuitem"]')?.focus();
         }}
         onKeyDown={(e) => {
-          const items = menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]');
+          const items = menuRef.current?.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]');
           if (!items || items.length === 0) return;
           const arr = Array.from(items);
           const cur = arr.indexOf(document.activeElement as HTMLButtonElement);
@@ -119,8 +121,9 @@ export function RailRowMenu({ menuId, label, items, testid, contextTargetRef, on
             <button
               key={it.label}
               type="button"
-              role="menuitem"
-              className={clsx('tp-rail-menu-item', it.danger && 'is-danger')}
+              role={it.kind === 'radio' ? 'menuitemradio' : 'menuitem'}
+              aria-checked={it.kind === 'radio' ? it.checked : undefined}
+              className={clsx('tp-rail-menu-item', it.kind === 'item' && it.danger && 'is-danger')}
               onClick={() => {
                 // 關 popover 再執行動作。try/catch 容忍 jsdom（無原生 Popover API）與「已關閉」狀態。
                 try { menuRef.current?.hidePopover(); } catch { /* popover 未開 / 環境不支援 */ }
@@ -128,8 +131,9 @@ export function RailRowMenu({ menuId, label, items, testid, contextTargetRef, on
               }}
               data-testid={it.testid}
             >
-              <Icon name={it.icon} />
+              {it.kind === 'item' && <Icon name={it.icon} />}
               <span>{it.label}</span>
+              {it.kind === 'radio' && it.checked && <span className="tp-rail-menu-check"><Icon name="check" /></span>}
             </button>
           ),
         )}

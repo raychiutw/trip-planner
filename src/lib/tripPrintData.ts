@@ -43,19 +43,12 @@ export interface PrintEntry {
   travel?: PrintTravel | null;
   stopPois?: PrintEntryPoi[];
 }
-export interface PrintHotel {
-  name: string;
-  rating?: number | null;
-  note?: string | null;
-  checkout?: string | null;
-}
 export interface PrintDay {
   dayNum: number;
   date?: string | null;
   dayOfWeek?: string | null;
   label?: string | null;
   timeline: PrintEntry[];
-  hotel?: PrintHotel | null;
 }
 
 export interface PrintFlight { airline?: string; flightNo?: string; cabinClass?: string; departAirport?: string; arriveAirport?: string; departAt?: string; arriveAt?: string; note?: string; }
@@ -172,7 +165,7 @@ function mapEntry(e: Raw): PrintEntry {
     rating: t.googleRating,
     description: t.description ?? undefined,
     note: masterNote ?? undefined,
-    travel: tv ? { type: tv.type, submode: tv.submode, sameplace: tv.sameplace, min: tv.min, distanceM: tv.distanceM } : null,
+    travel: tv ? { type: tv.type, submode: tv.submode, sameplace: tv.sameplace, min: tv.min, distanceM: tv.distanceM, desc: tv.desc } : null,
     stopPois: (t.stopPois ?? []).map((p) => ({
       sortOrder: p.sortOrder ?? 1,
       name: p.name ?? '',
@@ -187,14 +180,12 @@ function mapEntry(e: Raw): PrintEntry {
 }
 
 function mapPrintDay(d: Raw): PrintDay {
-  const h = d.hotel && typeof d.hotel === 'object' ? (d.hotel as Raw) : null;
   return {
     dayNum: num(d.dayNum) ?? 0,
     date: str(d.date),
     dayOfWeek: str(d.dayOfWeek),
     label: str(d.label),
     timeline: arr(d.timeline).map(mapEntry),
-    hotel: h && h.name ? { name: String(h.name), rating: num(h.googleRating) ?? num(h.rating), note: str(h.note), checkout: str(h.checkout) } : null,
   };
 }
 
@@ -231,7 +222,7 @@ export function mapRawToPrintData(meta: Raw, daysRaw: unknown, notesRaw: Raw | n
 
 /**
  * Load everything the print document needs in parallel:
- * trip meta + days (with timeline/travel/hotel) + 5-section trip notes.
+ * trip meta + days (with timeline/travel) + 5-section trip notes.
  * All sections are required. An empty notes response is valid; a failed notes
  * request cannot be mistaken for an empty section in a complete export.
  */

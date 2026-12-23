@@ -29,7 +29,7 @@ describe('/explore titleBar right action 拔除', () => {
   });
 
   it('TitleBar 仍保留 back + backLabel', () => {
-    expect(EXPLORE).toMatch(/<TitleBar[\s\S]*?back=\{goBack\}[\s\S]*?backLabel="返回收藏"[\s\S]*?\/>/);
+    expect(EXPLORE).toMatch(/<TitleBar[\s\S]*?back=\{goBack\}[\s\S]*?backLabel="收藏"[\s\S]*?\/>/);
   });
 
   it('useNavigateBack 仍 wire 到 /favorites (back ← 工作)', () => {

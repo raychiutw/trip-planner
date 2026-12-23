@@ -2,7 +2,7 @@
  * tp-map-build-segments.test.ts — runtime coverage for buildSegments pure helper.
  *
  * Per DESIGN.md「地圖 Polyline 規格」:
- * - hotel (sortOrder=-1) IS the day's first node — must form the leading segment
+ * - pins of a day connect in sortOrder
  * - cross-day segments must NOT be drawn in pinsByDay mode
  * - flat mode still connects consecutive pairs
  */
@@ -14,11 +14,6 @@ import type { MapPin } from '../../src/hooks/useMapData';
 function makeEntry(id: number, lat: number, lng: number): MapPin {
   return {
     id, type: 'entry', index: id, title: `e${id}`, lat, lng, sortOrder: id,
-  };
-}
-function makeHotel(id: number, lat: number, lng: number): MapPin {
-  return {
-    id, type: 'hotel', index: 0, title: `h${id}`, lat, lng, sortOrder: -1,
   };
 }
 
@@ -38,29 +33,14 @@ describe('buildSegments — pinsByDay mode', () => {
     expect(segs.find((s) => s.key === '2->3')).toBeUndefined();
   });
 
-  it('hotel leads the day — segments are hotel→first-stop→next-stop', () => {
+  it('connects entries of a day in sortOrder', () => {
     const pinsByDay = new Map<number, MapPin[]>([
-      [1, [makeHotel(99, 26.05, 127.55), makeEntry(1, 26.10, 127.60), makeEntry(2, 26.11, 127.61)]],
+      [1, [makeEntry(2, 26.11, 127.61), makeEntry(1, 26.10, 127.60)]],
     ]);
     const segs = buildSegments({
       pins: [], pinsByDay, focusedIdx: -1, pinIndexById: new Map(),
     });
-    // Hotel sortOrder=-1 sorts first, then entries by sortOrder.
-    // Expect 2 segments: hotel→entry1, entry1→entry2.
-    expect(segs).toHaveLength(2);
-    expect(segs[0]!.key).toBe('99->1');
-    expect(segs[1]!.key).toBe('1->2');
-  });
-
-  it('hotel-less day still connects entries normally', () => {
-    const pinsByDay = new Map<number, MapPin[]>([
-      [1, [makeEntry(1, 26.10, 127.60), makeEntry(2, 26.11, 127.61)]],
-    ]);
-    const segs = buildSegments({
-      pins: [], pinsByDay, focusedIdx: -1, pinIndexById: new Map(),
-    });
-    expect(segs).toHaveLength(1);
-    expect(segs[0]!.key).toBe('1->2');
+    expect(segs.map((s) => s.key)).toEqual(['1->2']);
   });
 
   it('tags each segment with its dayNum', () => {

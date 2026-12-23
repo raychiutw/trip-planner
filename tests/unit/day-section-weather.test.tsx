@@ -17,7 +17,6 @@ const day: Day = {
   id: 1,
   dayNum: 1,
   date: '2026-08-03',
-  hotel: null,
   timeline: [
     {
       id: 11,
@@ -55,8 +54,8 @@ describe('DaySection without system weather', () => {
     );
 
     const timeline = screen.getByTestId('timeline');
-    const hero = document.querySelector('.tp-hero');
-    expect(hero?.nextElementSibling?.firstElementChild).toBe(timeline);
+    const hero = screen.getByTestId('day-card');
+    expect(hero.nextElementSibling?.firstElementChild).toBe(timeline);
     expect(screen.queryByText(/天氣|預報/)).not.toBeInTheDocument();
     expect(fetchSpy).not.toHaveBeenCalled();
   });

@@ -1,5 +1,6 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { createPortal } from 'react-dom';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { useSheetBehavior } from '../../src/hooks/useSheetBehavior';
@@ -61,6 +62,91 @@ describe('#1161 引擎層 — Tab 在 panel 內繞回', () => {
     // fireEvent 回 false 代表 preventDefault 被呼叫過。中間位置不該被攔，
     // 要讓瀏覽器自己走原生 Tab 順序。
     expect(e, '中間位置的 Tab 被 preventDefault 了 —— trap 攔太多會弄壞原生順序').toBe(true);
+  });
+
+  it('瀏覽器原生 Tab 從中間跳到對話框外（macOS WebKit 預設只 Tab 表單欄位）→ 收回第一個', () => {
+    vi.useFakeTimers();
+    try {
+      render(<Harness />);
+      vi.runAllTimers();
+      screen.getByTestId('middle').focus();
+      fireEvent.keyDown(screen.getByTestId('panel'), { key: 'Tab' });
+      screen.getByTestId('outside-after').focus();
+      vi.runAllTimers();
+      expect(document.activeElement).toBe(screen.getByTestId('first'));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('瀏覽器原生 Shift+Tab 跳到對話框外 → 收回最後一個', () => {
+    vi.useFakeTimers();
+    try {
+      render(<Harness />);
+      vi.runAllTimers();
+      screen.getByTestId('middle').focus();
+      fireEvent.keyDown(screen.getByTestId('panel'), { key: 'Tab', shiftKey: true });
+      screen.getByTestId('outside-before').focus();
+      vi.runAllTimers();
+      expect(document.activeElement).toBe(screen.getByTestId('last'));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('瀏覽器原生 Tab 把焦點交給瀏覽器介面（activeElement 變 body）→ 收回第一個', () => {
+    vi.useFakeTimers();
+    try {
+      render(<Harness />);
+      vi.runAllTimers();
+      const middle = screen.getByTestId('middle');
+      middle.focus();
+      fireEvent.keyDown(screen.getByTestId('panel'), { key: 'Tab' });
+      middle.blur();
+      vi.runAllTimers();
+      expect(document.activeElement).toBe(screen.getByTestId('first'));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('原生 Tab 留在對話框內時不干涉', () => {
+    vi.useFakeTimers();
+    try {
+      render(<Harness />);
+      vi.runAllTimers();
+      screen.getByTestId('middle').focus();
+      fireEvent.keyDown(screen.getByTestId('panel'), { key: 'Tab' });
+      screen.getByTestId('last').focus();
+      vi.runAllTimers();
+      expect(document.activeElement).toBe(screen.getByTestId('last'));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('巢狀對話框（portal 到外層 panel 之外）裡按 Tab，外層不把焦點搶回去', () => {
+    function NestedHarness() {
+      const { panelRef, handlePanelKeyDown } = useSheetBehavior(true, () => {});
+      return (
+        <div ref={panelRef} tabIndex={-1} onKeyDown={handlePanelKeyDown} data-testid="outer-panel">
+          <button type="button" data-testid="outer-btn">外層</button>
+          {createPortal(<button type="button" data-testid="nested-btn">巢狀</button>, document.body)}
+        </div>
+      );
+    }
+    vi.useFakeTimers();
+    try {
+      render(<NestedHarness />);
+      vi.runAllTimers();
+      const nested = screen.getByTestId('nested-btn');
+      nested.focus();
+      fireEvent.keyDown(nested, { key: 'Tab' });
+      vi.runAllTimers();
+      expect(document.activeElement).toBe(nested);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('非 Tab 鍵完全不碰', () => {

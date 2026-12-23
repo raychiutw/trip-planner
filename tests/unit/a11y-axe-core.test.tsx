@@ -48,7 +48,7 @@ import StackPanelHeader from '../../src/components/shell/StackPanelHeader';
 import { SheetStackProvider } from '../../src/contexts/SheetStackContext';
 import DesktopSidebar from '../../src/components/shell/DesktopSidebar';
 import TripSheet from '../../src/components/trip/TripSheet';
-import ChatPage from '../../src/pages/ChatPage';
+import BotPage from '../../src/pages/BotPage';
 import GlobalMapPage from '../../src/pages/GlobalMapPage';
 import LoginPage from '../../src/pages/LoginPage';
 
@@ -134,8 +134,8 @@ describe('a11y — axe-core wcag2a + wcag2aa（task 5.1+5.2）', () => {
     expect(violations, describeViolations(violations)).toEqual([]);
   });
 
-  it('ChatPage placeholder 0 violations', async () => {
-    const { container } = render(withRouter(<ChatPage />, '/chat'));
+  it('BotPage 0 violations', async () => {
+    const { container } = render(withRouter(<BotPage />, '/bot'));
     const violations = await runAxe(container);
     expect(violations, describeViolations(violations)).toEqual([]);
   });

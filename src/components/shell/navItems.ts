@@ -1,15 +1,15 @@
 /**
- * navItems — rev2 primary IA（聊天 / 行程 / 地圖 / 收藏）單一來源。
+ * navItems — primary IA（行程 / 地圖 / 收藏 / Bot）單一來源。
  *
  * GlobalBottomNav（手機底部浮動玻璃膠囊）+ DesktopSidebar（桌機 macOS sidebar 頂部，
- * §10.1 owner 2026-07-19）共用同一份 items + active 判定，避免兩份路徑 pattern 漂移。
+ * §10.1 owner 2026-07-19；Bot 放側欄最下面）共用同一份 items + active 判定，避免兩份路徑 pattern 漂移。
  * 帳號 / 登入已移出 tab slot（手機 header 右上圓圈 / 桌機 sidebar 左下 chip）。
  *
  * 純資料 + 純函式模組（無 React / JSX）→ 可被 mock GlobalBottomNav 的測試安全共用。
  */
 
 export interface NavItem {
-  key: 'chat' | 'trips' | 'map' | 'favorites';
+  key: 'trips' | 'map' | 'expense' | 'favorites' | 'bot';
   label: string;
   href: string;
   icon: string;
@@ -19,21 +19,28 @@ export interface NavItem {
   exactOnly?: boolean;
   /** 額外 path 正則（比 prefix 更精確，例：/trip/:id/map 也算「地圖」active） */
   additionalActivePatterns?: readonly RegExp[];
+  sidebarFooter?: boolean;
+  tripHref?: (tripId: string) => string;
+  rootListsTrips?: boolean;
 }
 
 // 「地圖」 tab — /map exact + /trip/:id/map + /trip/:id/stop/:id/map（in-trip map view），
 // 但 /manage/map-xxx 不誤觸（純文字 prefix 不夠精確）。
 const MAP_ACTIVE_PATTERNS = [/^\/trip\/[^/]+\/map\/?$/, /^\/trip\/[^/]+\/stop\/[^/]+\/map\/?$/];
 // 「行程」 tab — /trips + /trip/:id + 子路由 active，但 /trip/:id/map 與 stop/:id/map 算地圖。
-const TRIPS_ACTIVE_PATTERNS = [/^\/trip\/[^/]+(?:\/?$|\/(?!(?:map|stop\/[^/]+\/map)\/?$).*)/];
+const TRIPS_ACTIVE_PATTERNS = [/^\/trip\/[^/]+(?:\/?$|\/(?!(?:map|expense|expense\/conflicts|stop\/[^/]+\/map)\/?$).*)/];
+const EXPENSE_ACTIVE_PATTERNS = [/^\/trip\/[^/]+\/expense(?:\/conflicts)?\/?$/];
 // 「收藏」 tab — /favorites primary + /favorites/* 子路由 + /explore（secondary entry）。
 const FAVORITES_ACTIVE_PATTERNS = [/^\/explore(?:\/|$)/, /^\/favorites\//];
 
+const tripDetailHref = (tripId: string) => `/trips?selected=${encodeURIComponent(tripId)}`;
+
 export const PRIMARY_NAV_ITEMS: ReadonlyArray<NavItem> = [
-  { key: 'chat',      label: '聊天', href: '/chat',      icon: 'nav-chat', iconActive: 'nav-chat-fill',  matchPrefixes: ['/chat'] },
-  { key: 'trips',     label: '行程', href: '/trips',     icon: 'nav-suitcase', iconActive: 'nav-suitcase-fill', matchPrefixes: ['/trips'], additionalActivePatterns: TRIPS_ACTIVE_PATTERNS },
-  { key: 'map',       label: '地圖', href: '/map',       icon: 'nav-map', iconActive: 'nav-map-fill',   matchPrefixes: ['/map'], exactOnly: true, additionalActivePatterns: MAP_ACTIVE_PATTERNS },
+  { key: 'trips',     label: '行程', href: '/trips',     icon: 'nav-suitcase', iconActive: 'nav-suitcase-fill', matchPrefixes: ['/trips'], additionalActivePatterns: TRIPS_ACTIVE_PATTERNS, tripHref: tripDetailHref, rootListsTrips: true },
+  { key: 'map',       label: '地圖', href: '/map',       icon: 'nav-map', iconActive: 'nav-map-fill',   matchPrefixes: ['/map'], exactOnly: true, additionalActivePatterns: MAP_ACTIVE_PATTERNS, tripHref: (id) => `/trip/${encodeURIComponent(id)}/map` },
+  { key: 'expense',   label: '分帳', href: '/expense',   icon: 'nav-split', iconActive: 'nav-split-fill', matchPrefixes: ['/expense'], exactOnly: true, additionalActivePatterns: EXPENSE_ACTIVE_PATTERNS, tripHref: (id) => `/trip/${encodeURIComponent(id)}/expense` },
   { key: 'favorites', label: '收藏', href: '/favorites', icon: 'nav-fav', iconActive: 'nav-fav-fill',   matchPrefixes: ['/favorites'], additionalActivePatterns: FAVORITES_ACTIVE_PATTERNS },
+  { key: 'bot',       label: 'Bot',  href: '/bot',       icon: 'nav-bot', iconActive: 'nav-bot-fill',   matchPrefixes: ['/bot'], sidebarFooter: true },
   // 帳號不在 tab（HIG 4-tab，grill v2 owner 2026-07-23，supersede #1120 五-tab）：
   // 帳號入口＝手機 header 右上 <AccountCircle/> 圓圈 → Account sheet（W1）／桌機 sidebar 左下 chip。
   // 見 docs/plans/apple-hig-compliance/、DESIGN.md :247。
@@ -65,14 +72,31 @@ export function scrollBranchToTop(): void {
 
 /**
  * 切換 active trip 後要去哪頁（桌機側欄與 trip switcher 共用的唯一判斷）：
- * 聊天 → 留在 /chat 並帶 ?tripId（⌘-click 開新分頁也停在該行程）、地圖 → 該行程地圖、其他 → 行程詳情。
+ * 地圖 → 該行程地圖、其他 → 行程詳情。
  */
 export function tripDestination(pathname: string, tripId: string): string {
-  const id = encodeURIComponent(tripId);
-  const key = PRIMARY_NAV_ITEMS.find((item) => isItemActive(pathname, item))?.key;
-  if (key === 'chat') return `/chat?tripId=${id}`;
-  if (key === 'map') return `/trip/${id}/map`;
-  return `/trips?selected=${id}`;
+  const tripHref = activeNavItem(pathname)?.tripHref ?? tripDetailHref;
+  return tripHref(tripId);
+}
+
+export function activeNavItem(pathname: string): NavItem | undefined {
+  return PRIMARY_NAV_ITEMS.find((item) => isItemActive(pathname, item));
+}
+
+export function tripIdOfLocation(location: string): string | null {
+  const url = new URL(location, 'http://x');
+  const inPath = url.pathname.match(/^\/trip\/([^/]+)/)?.[1];
+  if (inPath) return decodeURIComponent(inPath);
+  if (url.pathname === '/trips') return url.searchParams.get('selected');
+  return null;
+}
+
+export function tabDestination(item: NavItem, remembered: string | null, activeTripId: string | null): string {
+  if (!remembered) return item.href;
+  if (!item.tripHref || !activeTripId) return remembered;
+  const rememberedTripId = tripIdOfLocation(remembered);
+  if (rememberedTripId === null || rememberedTripId === activeTripId) return remembered;
+  return item.tripHref(activeTripId);
 }
 
 export function isItemActive(pathname: string, item: NavItem): boolean {

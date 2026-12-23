@@ -21,7 +21,6 @@
 - 僅程式碼/JSON 變更才跑測試
 - 盡量使用 agent teams 並行處理
 - 多 agent 並行修改檔案時，用 `isolation: "worktree"` 隔離避免衝突
-- `/tp-rebuild` 和 `/tp-create` 不問問題，直接給最佳解法
 - 不自動 commit 也不自動 push，由使用者明確要求
 
 ## 現有行程（7 個）
@@ -41,5 +40,4 @@
 - Node.js v22+ 內建 localStorage 與 jsdom 衝突 → `tests/setup-dom.js` 用 in-memory mock 覆蓋
 - GitHub API `state` 預設 `open`，查全部需帶 `&state=all`
 - 記憶檔跨機同步：`scripts/memory-sync.sh`（export/import），hook 自動 export
-- `scripts/tp-check.js`：CLI 品質規則驗證工具，讀 dist JSON，邏輯與 quality.test.js 一致
 - Node.js `!` 在 Windows bash `node -e` 中會被 escape → 用暫存 .js 檔代替 inline eval

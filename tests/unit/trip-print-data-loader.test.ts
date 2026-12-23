@@ -37,7 +37,7 @@ const RAW_DAYS = [
           { poiId: 1, sortOrder: 1, name: '那霸機場', type: 'transport', rating: 4.1, note: '國內線 2 樓集合' },
           { poiId: 2, sortOrder: 2, name: '備選：豐見城', type: 'attraction', note: '週三休息' },
         ],
-        travel: { type: 'car', min: 12, distanceM: 2100 },
+        travel: { type: 'car', min: 12, distanceM: 2100, desc: '10:05 特急' },
       },
     ],
     hotel: { name: '那霸東急 REI', rating: 4.2 },
@@ -99,14 +99,23 @@ describe('loadTripPrintData — real ?all=1 shape', () => {
     expect(formatTravelLine(travel)).toBe('開車 · 12 分 · 2.1km');
   });
 
-  it('maps meta (title||name), destinations, dateRange, hotel and notes', async () => {
+  it('maps meta (title||name), destinations, dateRange and notes', async () => {
     const d = await loadTripPrintData('t1');
     expect(d.name).toBe('沖繩');
     expect(d.title).toBe('沖繩 5 天 4 夜');
     expect(d.destinations).toBe('那霸 · 美麗海');
     expect(d.dateRange).toBe('2026-07-26');
-    expect(d.days[0]!.hotel?.name).toBe('那霸東急 REI');
     expect(d.notes.flights).toHaveLength(1);
+  });
+
+  it('舊快取仍帶每日住宿時不帶進列印資料（#1899）', async () => {
+    const d = await loadTripPrintData('t1');
+    expect(d.days[0]).not.toHaveProperty('hotel');
+  });
+
+  it('保留交通說明', async () => {
+    const d = await loadTripPrintData('t1');
+    expect(d.days[0]!.timeline[0]!.travel?.desc).toBe('10:05 特急');
   });
 
   it('rejects a notes failure rather than presenting partial output as complete', async () => {

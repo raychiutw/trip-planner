@@ -236,7 +236,7 @@ export default function SessionsPage() {
       if (retryRequested.current) {
         retryRequested.current = false;
         requestAnimationFrame(() => {
-          pageRef.current?.querySelector<HTMLButtonElement>('[data-testid="titlebar"] button[aria-label="返回"]')?.focus();
+          pageRef.current?.querySelector<HTMLButtonElement>('[data-testid="titlebar"] .tp-titlebar-back')?.focus();
         });
       }
     } catch {
@@ -330,6 +330,7 @@ export default function SessionsPage() {
       <TitleBar
         title="登入裝置"
         back={() => navigate('/account')}
+        backLabel="帳號"
         actions={otherSessions.length > 0 && (
           <button
             type="button"
@@ -461,7 +462,7 @@ export default function SessionsPage() {
           </svg>
           <div>
             登出某裝置後，該裝置上的 Tripline 會立即跳回登入畫面。
-            OAuth 已連結 app 不受影響（請至「<a href="/settings/connected-apps">已連結的應用</a>」管理）。
+            登入授權與存取權杖不受影響（請至 Bot 分頁的「<a href="/bot">我的 Bot</a>」管理）。
           </div>
         </div>
 

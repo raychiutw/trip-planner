@@ -56,9 +56,9 @@ test('逐頁掃描：樣式裡引用的 CSS 變數都有定義（build 產物）
   await setupApiMocks(page);
   const tripId = MOCK_TRIPS_LIST[0].tripId;
 
-  await page.goto(`/chat?tripId=${tripId}`);
-  await page.getByTestId('chat-input').waitFor();
-  expect.soft(await undefinedVars(page), '聊天頁（含 AppShell）').toEqual([]);
+  await page.goto('/bot');
+  await page.getByTestId('bot-page').waitFor();
+  expect.soft(await undefinedVars(page), 'Bot 頁（含 AppShell）').toEqual([]);
 
   await page.goto(`/trip/${tripId}/collab`);
   await page.locator('.tp-collab-page-title').waitFor();

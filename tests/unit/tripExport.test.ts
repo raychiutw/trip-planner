@@ -10,6 +10,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { buildTripExportJson } from '../../src/lib/tripExport';
 
 const SRC = readFileSync(path.resolve(__dirname, '../../src/lib/tripExport.ts'), 'utf-8');
 
@@ -48,4 +49,20 @@ describe('tripExport.ts — JSON round-trip export', () => {
     expect(SRC).toMatch(/export function tripFileBase/);
   });
   it('freezes schemaVersion 1', () => { expect(SRC).toContain('schemaVersion: 1'); });
+});
+
+describe('buildTripExportJson — 交通說明', () => {
+  const build = (segment: Record<string, unknown>) => buildTripExportJson({
+    meta: {},
+    days: [{ dayNum: 1, timeline: [{ id: 1 }, { id: 2 }] }],
+    segments: [{ fromEntryId: 1, toEntryId: 2, mode: 'transit', ...segment }],
+    notes: {},
+  }).segments[0];
+
+  it('匯出檔保留車程的交通說明', () => {
+    expect(build({ description: '10:05 特急' })?.description).toBe('10:05 特急');
+  });
+  it('沒有交通說明時為 null', () => {
+    expect(build({})?.description).toBeNull();
+  });
 });

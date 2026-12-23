@@ -85,6 +85,33 @@ describe('Explore search recovery', () => {
     expect(screen.queryByText('試試這些')).toBeNull();
   });
 
+  it('shows the maps quota message in the toast and the inline error when search is unavailable', async () => {
+    const quota = new ApiError('MAPS_QUOTA_EXHAUSTED', 503, '本月查詢額度已用完', { error: { code: 'MAPS_QUOTA_EXHAUSTED', message: '本月查詢額度已用完', reason: 'monthly_limit', resumeAt: '2027-01-01T08:00:00.000Z', resumeDate: '2027-01-01' } });
+    let secondCalls = 0;
+    apiFetchMock.mockImplementation((path) => {
+      if (path === '/poi-favorites') return Promise.resolve([]);
+      if (path.includes('q=first')) return Promise.resolve({ results: [poi('first')] });
+      if (path.includes('q=second')) return ++secondCalls === 1 ? Promise.reject(quota) : Promise.resolve({ results: [poi('second')] });
+      return Promise.resolve({ results: [] });
+    });
+    await open();
+    search('first');
+    await screen.findByText('first');
+    search('second');
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('本月查詢額度已用完，1 月 1 日恢復'));
+    expect(showToast).toHaveBeenCalledWith('本月查詢額度已用完，1 月 1 日恢復', 'error', 3000);
+    fireEvent.click(screen.getByRole('button', { name: '重新搜尋' }));
+    await screen.findByText('second');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('shows the maps quota message when the first search is unavailable', async () => {
+    apiFetchMock.mockImplementation((path) => path === '/poi-favorites' ? Promise.resolve([])
+      : Promise.reject(new ApiError('MAPS_LOCKED', 503, undefined, { error: { code: 'MAPS_LOCKED', message: '地圖查詢暫停中，請稍後再試' } })));
+    await open();
+    expect(screen.getByText('地圖查詢暫停中，請稍後再試')).toBeTruthy();
+  });
+
   it('keeps prior pages after load-more failure and retries the same cursor on request', async () => {
     let pageCalls = 0;
     apiFetchMock.mockImplementation((path) => {

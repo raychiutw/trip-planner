@@ -6,7 +6,7 @@
  * - trips.ts      → GET /api/trips       → array of trip rows
  * - trips/[id].ts → GET /api/trips/:id   → single trip row (footer parsed to object)
  * - days.ts       → GET /api/trips/:id/days → array of { id, dayNum, date, dayOfWeek, label }
- * - days/[num].ts → GET /api/trips/:id/days/:num → full day with hotel, timeline, stopPois, shopping
+ * - days/[num].ts → GET /api/trips/:id/days/:num → full day with timeline, stopPois, shopping
  * - docs/[type].ts → GET /api/trips/:id/docs/:type → { docType, content (JSON string), updatedAt }
  */
 
@@ -147,32 +147,6 @@ const MOCK_DAY1_OKINAWA = {
   date: '2026-07-01',
   dayOfWeek: '三',
   label: '那霸市區',
-  hotel: {
-    id: 1,
-    dayId: 1,
-    name: 'Hilton 沖繩那霸首里城',
-    checkout: '11:00',
-    address: '沖繩縣那霸市首里山川町 1-132-1',
-    maps: 'Hilton 沖繩那霸首里城',
-    description: '禁菸雙人房, 含早餐, 免費 Wi-Fi',
-    note: null,
-    breakfast: '{"included":true,"note":"7:00-9:30 一樓餐廳"}',
-    parking: '{"price":"1000 日圓/晚","maps":"Hilton 那霸停車場","note":"先到先停"}',
-    shopping: [
-      {
-        id: 1,
-        parentType: 'hotel',
-        parentId: 1,
-        name: '那霸國際通購物',
-        category: '購物',
-        maps: '國際通商店街',
-        googleRating: 4.2,
-        hours: '10:00-22:00',
-        mustBuy: '紅芋塔, 金楚糕, 黑糖',
-        note: '附近步行 10 分鐘',
-      },
-    ],
-  },
   timeline: [
     {
       id: 101,
@@ -382,19 +356,6 @@ function buildMinimalDay(dayNum, date, dayOfWeek, label) {
     date: date,
     dayOfWeek: dayOfWeek,
     label: label,
-    hotel: {
-      id: dayNum * 10,
-      dayId: dayNum,
-      name: 'Day ' + dayNum + ' Hotel',
-      checkout: '11:00',
-      address: '沖繩',
-      maps: null,
-      description: null,
-      note: null,
-      breakfast: '{"included":true}',
-      parking: null,
-      shopping: [],
-    },
     timeline: [
       {
         id: dayNum * 100 + 1,
@@ -449,19 +410,6 @@ const MOCK_DAY1_BUSAN = {
   date: '2026-08-10',
   dayOfWeek: '一',
   label: '海雲臺',
-  hotel: {
-    id: 50,
-    dayId: 1,
-    name: 'Park Hyatt Busan',
-    checkout: '12:00',
-    address: '釜山廣域市海雲臺區',
-    maps: 'Park Hyatt Busan',
-    description: '海景雙人房',
-    note: null,
-    breakfast: '{"included":true,"note":"自助餐 6:30-10:00"}',
-    parking: null,
-    shopping: [],
-  },
   timeline: [
     {
       id: 501,
@@ -654,8 +602,22 @@ const MOCK_CONNECTED_APPS = [
     app_description: 'Exports Tripline itineraries to local calendars',
     homepage_url: null,
     status: 'active',
-    scopes: ['read:trips', 'write:trips'],
+    scopes: ['trips:read', 'trips:write'],
     granted_at: Date.now() - 86400000,
+    kind: 'oauth',
+  },
+  {
+    // #1776：MCP OAuth client（CIMD，client_id 是網址），帶行程範圍
+    client_id: 'https://claude.ai/oauth/mcp-client-metadata',
+    app_name: 'Claude',
+    app_logo_url: null,
+    app_description: null,
+    homepage_url: 'https://claude.ai',
+    status: 'active',
+    scopes: ['trips:read', 'trips:write', 'favorites:read'],
+    granted_at: Date.now() - 2 * 86400000,
+    kind: 'mcp_oauth',
+    trip_range: { kind: 'all' },
   },
 ];
 
@@ -666,8 +628,152 @@ const MOCK_CONNECTED_APPS = [
  * Uses URL parsing to dispatch to the correct mock data.
  * @param {import('@playwright/test').Page} page
  */
-async function setupApiMocks(page) {
+/* ===== 分帳（#1847 起共用） ===== */
+const MOCK_CURRENCIES = [
+  { code: 'TWD', name: '新台幣', decimals: 0, countries: ['TW'] },
+  { code: 'JPY', name: '日圓', decimals: 0, countries: ['JP'] },
+  { code: 'KRW', name: '韓元', decimals: 0, countries: ['KR'] },
+  { code: 'HKD', name: '港幣', decimals: 2, countries: ['HK'] },
+  { code: 'MOP', name: '澳門幣', decimals: 2, countries: ['MO'] },
+  { code: 'CNY', name: '人民幣', decimals: 2, countries: ['CN'] },
+  { code: 'THB', name: '泰銖', decimals: 2, countries: ['TH'] },
+  { code: 'VND', name: '越南盾', decimals: 0, countries: ['VN'] },
+  { code: 'SGD', name: '新加坡幣', decimals: 2, countries: ['SG'] },
+  { code: 'MYR', name: '馬來西亞令吉', decimals: 2, countries: ['MY'] },
+  { code: 'PHP', name: '菲律賓披索', decimals: 2, countries: ['PH'] },
+  { code: 'IDR', name: '印尼盾', decimals: 0, countries: ['ID'] },
+  { code: 'KHR', name: '柬埔寨瑞爾', decimals: 0, countries: ['KH'] },
+  { code: 'USD', name: '美元', decimals: 2, countries: ['US', 'GU', 'MP', 'PW'] },
+  { code: 'CAD', name: '加幣', decimals: 2, countries: ['CA'] },
+  { code: 'AUD', name: '澳幣', decimals: 2, countries: ['AU'] },
+  { code: 'NZD', name: '紐幣', decimals: 2, countries: ['NZ'] },
+  { code: 'EUR', name: '歐元', decimals: 2, countries: ['DE', 'FR', 'IT', 'ES', 'NL', 'BE', 'AT', 'PT', 'GR', 'FI', 'IE', 'LU', 'SK', 'SI', 'EE', 'LV', 'LT', 'MT', 'CY', 'HR'] },
+  { code: 'GBP', name: '英鎊', decimals: 2, countries: ['GB'] },
+  { code: 'CHF', name: '瑞士法郎', decimals: 2, countries: ['CH'] },
+  { code: 'CZK', name: '捷克克朗', decimals: 0, countries: ['CZ'] },
+  { code: 'HUF', name: '匈牙利福林', decimals: 0, countries: ['HU'] },
+  { code: 'DKK', name: '丹麥克朗', decimals: 2, countries: ['DK'] },
+  { code: 'SEK', name: '瑞典克朗', decimals: 0, countries: ['SE'] },
+  { code: 'NOK', name: '挪威克朗', decimals: 0, countries: ['NO'] },
+  { code: 'ISK', name: '冰島克朗', decimals: 0, countries: ['IS'] },
+  { code: 'TRY', name: '土耳其里拉', decimals: 2, countries: ['TR'] },
+  { code: 'AED', name: '阿聯迪拉姆', decimals: 2, countries: ['AE'] },
+  { code: 'INR', name: '印度盧比', decimals: 2, countries: ['IN'] },
+  { code: 'MNT', name: '蒙古圖格里克', decimals: 0, countries: ['MN'] },
+];
+
+const MOCK_VIEWER_TRIP = {
+  tripId: 'kyoto-trip-2026-Viewer',
+  name: '京都四日遊',
+  owner: 'Demo',
+  title: '2026 京都四日遊',
+  role: 'viewer',
+  countries: '["JP"]',
+  published: 0,
+  lang: 'zh-TW',
+  dataSource: 'manual',
+};
+
+const EXPENSE_SETTINGS_PATH = /^\/api\/trips\/([^/]+)\/expense-settings$/;
+const EXPENSE_LEDGER_PATH = /^\/api\/trips\/([^/]+)\/ledger$/;
+
+function mockExpenseSettings(tripId) {
+  return { tripId, homeCurrency: 'TWD', travelCurrencies: [], settlementCurrency: null, rates: {}, version: 0, updatedAt: null };
+}
+
+const MOCK_LEDGER_MEMBERS = [
+  { id: '6a2f1c3e-0000-5000-8000-000000000001', name: MOCK_USER.displayName, userId: MOCK_USER.id, defaultIncluded: true, defaultShares: 1, sortOrder: 0, version: 0 },
+  { id: '6a2f1c3e-0000-5000-8000-000000000002', name: '小美', userId: 'user-mei', defaultIncluded: true, defaultShares: 1, sortOrder: 1, version: 0 },
+  { id: '6a2f1c3e-0000-5000-8000-000000000003', name: '大雄', userId: 'user-xiong', defaultIncluded: true, defaultShares: 1, sortOrder: 2, version: 0 },
+];
+
+function mockEmptyLedger(tripId, { canWrite = true } = {}) {
+  return {
+    tripId,
+    myMemberId: MOCK_LEDGER_MEMBERS[0].id,
+    canWrite,
+    members: MOCK_LEDGER_MEMBERS.map((m) => ({ ...m })),
+    expenses: [],
+    repayments: [],
+    settings: mockExpenseSettings(tripId),
+  };
+}
+
+const EXPENSE_WRITE_PATH = /^\/api\/trips\/([^/]+)\/(expenses|expense-members|repayments)\/([^/]+)$/;
+
+/** 每個 page 一份可寫的帳本：PUT／PATCH／DELETE 照 api 語意改這份，GET /ledger 回目前內容。 */
+function createLedgerMockStore(seed = {}) {
+  const ledgers = new Map();
+  const ledgerOf = (tripId) => {
+    if (!ledgers.has(tripId)) {
+      const base = mockEmptyLedger(tripId, { canWrite: tripId !== MOCK_VIEWER_TRIP.tripId });
+      const extra = seed[tripId] ?? {};
+      ledgers.set(tripId, { ...base, ...extra, settings: { ...base.settings, ...(extra.settings ?? {}) } });
+    }
+    return ledgers.get(tripId);
+  };
+  const sortExpenses = (list) => list.sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999') || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+  return function handle(path, method, rawBody, search) {
+    const read = path.match(EXPENSE_LEDGER_PATH);
+    if (read && method === 'GET') return { status: 200, body: ledgerOf(decodeURIComponent(read[1])) };
+    const settings = path.match(EXPENSE_SETTINGS_PATH);
+    if (settings && method === 'GET') return { status: 200, body: ledgerOf(decodeURIComponent(settings[1])).settings };
+    if (settings && method === 'PATCH') {
+      const target = ledgerOf(decodeURIComponent(settings[1]));
+      if (!target.canWrite) return { status: 403, body: { error: { code: 'PERM_DENIED', message: '沒有權限' } } };
+      const { expectedVersion, ...fields } = rawBody ? JSON.parse(rawBody) : {};
+      if (expectedVersion !== target.settings.version) return { status: 409, body: { error: { code: 'STALE_ENTRY', message: '版本不符', current: target.settings } } };
+      target.settings = { ...target.settings, ...fields, version: target.settings.version + 1, updatedAt: new Date().toISOString() };
+      return { status: 200, body: target.settings };
+    }
+    const write = path.match(EXPENSE_WRITE_PATH);
+    if (!write) return null;
+    const ledger = ledgerOf(decodeURIComponent(write[1]));
+    if (!ledger.canWrite) return { status: 403, body: { error: { code: 'PERM_DENIED', message: '沒有權限' } } };
+    const list = write[2] === 'expenses' ? ledger.expenses : write[2] === 'repayments' ? ledger.repayments : ledger.members;
+    const stamped = write[2] !== 'expense-members';
+    const id = decodeURIComponent(write[3]);
+    const body = rawBody ? JSON.parse(rawBody) : {};
+    const now = new Date().toISOString();
+    const index = list.findIndex((x) => x.id === id);
+    if (method === 'PUT') {
+      if (index !== -1) return { status: 200, body: list[index] };
+      const row = stamped
+        ? { ...(write[2] === 'expenses' ? { title: null, date: null, category: null } : {}), note: null, ...body, id, createdBy: MOCK_USER.id, updatedBy: MOCK_USER.id, createdByBot: null, updatedByBot: null, version: 1, createdAt: now, updatedAt: now }
+        : { userId: null, defaultIncluded: true, defaultShares: 1, sortOrder: list.length, ...body, id, version: 1 };
+      list.push(row);
+      if (stamped) sortExpenses(list);
+      return { status: 201, body: row };
+    }
+    if (index === -1) return { status: 404, body: { error: { code: 'DATA_NOT_FOUND', message: '找不到' } } };
+    const current = list[index];
+    if (method === 'PATCH') {
+      const { expectedVersion, ...fields } = body;
+      if (expectedVersion !== current.version) return { status: 409, body: { error: { code: 'STALE_ENTRY', message: '版本不符', current } } };
+      const row = { ...current, ...fields, version: current.version + 1, ...(stamped ? { updatedAt: now, updatedBy: MOCK_USER.id } : {}) };
+      list[index] = row;
+      return { status: 200, body: row };
+    }
+    if (method === 'DELETE') {
+      if (Number(new URLSearchParams(search).get('expectedVersion')) !== current.version) return { status: 409, body: { error: { code: 'STALE_ENTRY', message: '版本不符', current } } };
+      list.splice(index, 1);
+      return { status: 200, body: { id, deleted: true } };
+    }
+    return null;
+  };
+}
+
+const stubViewerTrip = (page) => page.route(/\/api\/my-trips$/, (r) => r.fulfill({
+  status: 200, contentType: 'application/json', body: JSON.stringify([...MOCK_TRIPS_LIST, MOCK_VIEWER_TRIP]),
+}));
+
+const stubNoTrips = (page) => page.route(/\/api\/my-trips$/, (r) => r.fulfill({
+  status: 200, contentType: 'application/json', body: JSON.stringify([]),
+}));
+
+async function setupApiMocks(page, { ledgers: ledgerSeed } = {}) {
   const savedPois = initialSavedPois();
+  const ledgerMock = createLedgerMockStore(ledgerSeed);
   // V2 cutover: tripIdeas removed — concept retired in migration 0046
   const sessions = MOCK_SESSIONS.map((s) => ({ ...s }));
   const connectedApps = MOCK_CONNECTED_APPS.map((a) => ({ ...a }));
@@ -749,6 +855,8 @@ async function setupApiMocks(page) {
     return route.fulfill({ status: 405, contentType: 'application/json', body: JSON.stringify({ error: 'Method not allowed' }) });
   });
 
+  await stubAccessTokens(page);
+
   await page.route(/\/api\/account\/connected-apps(?:\/[^/]+)?$/, async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
@@ -763,7 +871,7 @@ async function setupApiMocks(page) {
       const clientId = decodeURIComponent(path.split('/').pop() ?? '');
       const idx = connectedApps.findIndex((app) => app.client_id === clientId);
       if (idx >= 0) connectedApps.splice(idx, 1);
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) });
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, revoked_client_id: clientId }) });
     }
     return route.fulfill({ status: 405, contentType: 'application/json', body: JSON.stringify({ error: 'Method not allowed' }) });
   });
@@ -846,6 +954,9 @@ async function setupApiMocks(page) {
       ]),
     });
   });
+  await page.route(/\/api\/currencies$/, (route) => route.fulfill({
+    status: 200, contentType: 'application/json', body: JSON.stringify({ items: MOCK_CURRENCIES }),
+  }));
   await page.route(/\/api\/invitations(?:\?.*)?$/, (route) => route.fulfill({
     status: 200, contentType: 'application/json', body: JSON.stringify({ items: [] }),
   }));
@@ -854,6 +965,9 @@ async function setupApiMocks(page) {
     const url = route.request().url();
     const path = new URL(url).pathname;
     const method = route.request().method();
+
+    const expense = ledgerMock(path, method, route.request().postData(), new URL(url).search);
+    if (expense) return route.fulfill({ status: expense.status, contentType: 'application/json', body: JSON.stringify(expense.body) });
 
     // Pattern: POST /api/trips/:id/days/:num/entries
     const entryCreateMatch = path.match(/^\/api\/trips\/([^/]+)\/days\/(\d+)\/entries$/);
@@ -992,8 +1106,39 @@ async function setupApiMocks(page) {
   });
 }
 
+// #1769 存取權杖（GET 列表／POST 建立／DELETE 撤銷）：一組正常、一組快到期（有「重新建立」）；建立回一次性明文。到期以「現在」起算，畫面的剩餘天數才穩定。
+const stubAccessTokens = (page) => {
+  const json = (body, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
+  const DAY = 24 * 60 * 60 * 1000;
+  const iso = (ms) => new Date(ms).toISOString();
+  const now = Date.now();
+  const tokens = [
+    { id: 'at-1', name: '家族群組 MuseBot', tokenHint: 'aB3x', scopes: ['trips:read'], tripRange: { kind: 'all' }, createdAt: iso(now - 2 * DAY), expiresAt: iso(now + 28 * DAY), lastUsedAt: iso(now - 2 * 60 * 60 * 1000) },
+    { id: 'at-2', name: '我的 MuseBot', tokenHint: 'Zz9q', scopes: ['trips:read', 'trips:write', 'favorites:read'], tripRange: { kind: 'selected', tripIds: [MOCK_TRIPS_LIST[0].tripId] }, createdAt: iso(now - 23 * DAY), expiresAt: iso(now + 7 * DAY), lastUsedAt: null },
+  ];
+  return page.route(/\/api\/account\/access-tokens(?:\/[^/]+)?$/, (r) => {
+    const m = r.request().method();
+    if (m === 'GET') return r.fulfill(json({ accessTokens: tokens }));
+    if (m === 'POST') {
+      const b = r.request().postDataJSON();
+      const accessToken = { id: 'at-3', name: b.name, tokenHint: 'Qw7e', scopes: b.scopes, tripRange: b.tripRange, createdAt: iso(now), expiresAt: iso(now + b.expiresInDays * DAY), lastUsedAt: null };
+      return r.fulfill(json({ token: 'tripline_pat_7Qm2xK9vR4nL8wB3sJ6hF1dY5cT0pZaEuGx4Tn2Qw7e', accessToken }, 201));
+    }
+    return r.fulfill(json({ ok: true, revokedId: r.request().url().split('/').pop() }));
+  });
+};
+
 module.exports = {
   setupApiMocks,
+  stubAccessTokens,
+  stubViewerTrip,
+  stubNoTrips,
+  MOCK_CURRENCIES,
+  MOCK_VIEWER_TRIP,
+  EXPENSE_LEDGER_PATH,
+  mockExpenseSettings,
+  mockEmptyLedger,
+  MOCK_LEDGER_MEMBERS,
   MOCK_TRIPS_LIST,
   MOCK_USER,
   MOCK_TRIP_META_OKINAWA,

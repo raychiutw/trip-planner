@@ -6,6 +6,7 @@
  * Sentry release）就會跟 VERSION／CHANGELOG 對不上。
  */
 import { describe, it, expect } from 'vitest';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
@@ -28,5 +29,10 @@ describe('版號一致', () => {
   it('package-lock.json 的 version 與根套件 version 都等於 VERSION', () => {
     expect(lock.version).toBe(version);
     expect(lock.packages[''].version).toBe(version);
+  });
+
+  it('CHANGELOG.md 有這個版本的說明', () => {
+    const section = execFileSync('sh', ['scripts/changelog-section.sh', version], { cwd: ROOT, encoding: 'utf-8' });
+    expect(section.trim()).not.toBe('');
   });
 });

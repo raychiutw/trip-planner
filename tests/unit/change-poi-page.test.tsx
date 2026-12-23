@@ -3,6 +3,8 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import ChangePoiPage from '../../src/pages/ChangePoiPage';
 import type { PoiSearchResult } from '../../src/types/poi';
+import { resetToasts } from '../../src/lib/toastBus';
+import { __resetTravelRecomputeState } from '../../src/lib/travelRecompute';
 
 const navigateSpy = vi.fn();
 const mockPoiSearch = vi.hoisted(() => ({
@@ -137,6 +139,39 @@ describe('ChangePoiPage — alternate mode', () => {
       country: 'JP',
       source: 'google',
     });
+  });
+
+  it('搜尋結果沒有評分：卡片照常顯示名稱與地址、不顯示星等，選取送出時評分為 null', async () => {
+    mockPoiSearch.results = [{
+      place_id: 'ChIJ-no-rating',
+      name: '無評分小店',
+      address: '那霸市',
+      lat: 26.21,
+      lng: 127.68,
+      category: 'restaurant',
+      country: 'JP',
+    }];
+    renderPage();
+
+    const card = screen.getByTestId('change-poi-search-item-ChIJ-no-rating');
+    expect(card.textContent).toContain('無評分小店');
+    expect(card.textContent).toContain('那霸市');
+    expect(card.querySelector('.tp-change-poi-card-meta-sep')).toBeNull();
+    expect(card.textContent).not.toMatch(/\d\.\d/);
+
+    fireEvent.click(card);
+    fireEvent.click(screen.getByTestId('change-poi-submit'));
+
+    await waitFor(() => {
+      expect(apiFetchRaw).toHaveBeenCalledWith(
+        '/trips/okinawa-2026/entries/42/alternates',
+        expect.objectContaining({ method: 'POST' }),
+      );
+    });
+    const call = (apiFetchRaw as ReturnType<typeof vi.fn>).mock.calls[0]!;
+    const body = JSON.parse((call[1] as RequestInit).body as string);
+    expect(body).toMatchObject({ name: '無評分小店', address: '那霸市', source: 'google' });
+    expect(body.rating ?? null).toBeNull();
   });
 
   it('can add a favorite POI as an alternate from the same screen', async () => {
@@ -295,5 +330,41 @@ describe('ChangePoiPage — master search mode', () => {
       }],
     });
     expect(rows).toEqual([expect.objectContaining({ name: '美國村' })]);
+  });
+});
+
+describe('ChangePoiPage — 手機版整頁提示（#1795）', () => {
+  beforeEach(() => {
+    resetToasts();
+    __resetTravelRecomputeState();
+  });
+
+  it('置換景點後車程重算失敗 → 提示「景點已儲存，但車程更新失敗」顯示在頁面上', async () => {
+    expect(window.matchMedia('(min-width: 1024px)').matches).toBe(false);
+    (apiFetchRaw as ReturnType<typeof vi.fn>).mockImplementation((url: string) =>
+      Promise.resolve(
+        url.includes('recompute-travel')
+          ? new Response('{"error":"BOOM"}', { status: 500 })
+          : new Response('{}', { status: 200 }),
+      ),
+    );
+    mockPoiSearch.results = [{
+      place_id: 'ChIJ-toast',
+      name: '提示測試餐廳',
+      address: '沖繩',
+      lat: 26.1,
+      lng: 127.6,
+      category: 'restaurant',
+      country: 'JP',
+      rating: 4.0,
+    }];
+    renderPage('/trip/okinawa-2026/stop/42/change-poi');
+
+    fireEvent.click(screen.getByTestId('change-poi-search-item-ChIJ-toast'));
+    fireEvent.click(screen.getByTestId('change-poi-submit'));
+
+    await waitFor(() => {
+      expect(screen.getByText('景點已儲存，但車程更新失敗，重新整理後再試')).toBeTruthy();
+    });
   });
 });

@@ -20,7 +20,6 @@ import { useBlocker, useParams, useSearchParams } from 'react-router-dom';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useNavigateBack } from '../hooks/useNavigateBack';
 import { useTripMeta, useTripDays, NO_DESTINATIONS } from '../hooks/useTripRead';
-import { jsonData, typedApiRaw } from '../lib/api/typed';
 import { createEntry } from '../lib/entryMutations';
 import { formatDateLabel } from '../lib/mapDay';
 import AppShell from '../components/shell/AppShell';
@@ -32,7 +31,7 @@ import ConfirmModal from '../components/shared/ConfirmModal';
 import ToastContainer, { showToast } from '../components/shared/Toast';
 import { TripTimePicker } from '../components/TripTimePicker';
 import { LocationPickerMap } from '../components/trip/LocationPickerMap';
-import { usePlacesAutocomplete } from '../hooks/usePlacesAutocomplete';
+import { useAddressLookup } from '../hooks/useAddressLookup';
 import { useTypeaheadKeyboard } from '../hooks/useTypeaheadKeyboard';
 import {
   selectDefaultCenter,
@@ -71,6 +70,7 @@ function deriveDayLabel(day: DayApiRow | null, dayNum: number): string {
   const shortDate = date ? formatDateLabel(date) : '';
   return `Day ${dayNum}${shortDate ? ` · ${shortDate}` : ''}${dow ? `（${dow}）` : ''}`;
 }
+
 
 const SCOPED_STYLES = `
   .tp-custom-stop-shell {
@@ -403,30 +403,11 @@ export default function AddCustomStopPage() {
     (message: string | null, field?: 'duration') => setSubmitErr(message === null ? null : { message, field }),
     [],
   );
-  const [addressError, setAddressError] = useState(false);
   const durationInvalid = submitErr?.field === 'duration';
   const allowLeaveRef = useRef(false);
 
-  const typeahead = usePlacesAutocomplete();
-
-  const handlePickSuggestion = useCallback(
-    async (placeId: string) => {
-      setAddressError(false);
-      const closingToken = typeahead.pickSuggestion(placeId);
-      try {
-        const res = await typedApiRaw.get('/api/places/resolve', {
-          query: { placeId, ...(closingToken ? { sessionToken: closingToken } : {}) },
-        });
-        if (!res.ok) throw new Error('resolve failed');
-        const data = jsonData(res) as { lat: number; lng: number };
-        if (!isValidCoord({ lat: data.lat, lng: data.lng })) throw new Error('invalid coordinate');
-        setFlyToSignal({ coord: { lat: data.lat, lng: data.lng }, zoom: 15 });
-      } catch {
-        setAddressError(true);
-      }
-    },
-    [typeahead],
-  );
+  const flyTo = useCallback((coord: Coord) => setFlyToSignal({ coord, zoom: 15 }), []);
+  const { typeahead, addressMessage, pick: handlePickSuggestion, setQuery } = useAddressLookup(flyTo);
 
   // v2.31.94 a11y: ARIA combobox keyboard nav (Arrow/Enter/Escape) for typeahead.
   const typeaheadKb = useTypeaheadKeyboard({
@@ -463,7 +444,7 @@ export default function AddCustomStopPage() {
         lng: pickedCoord.lng,
         source: 'custom' as const,
       };
-      const r = await createEntry(tripId, dayNum, body);
+      const r = await createEntry(tripId, dayNum, body, { queueWhenOffline: true });
       if (!r.ok) throw new Error(`儲存失敗 (${r.status})`);
       showToast('已加入自訂景點', 'success');
       allowLeaveRef.current = true;
@@ -505,7 +486,7 @@ export default function AddCustomStopPage() {
         sidebar={<DesktopSidebarConnected />}
         main={
           <div className="tp-custom-stop-shell" data-testid="add-custom-stop-page">
-            <TitleBar title="自訂景點" back={handleBack} backLabel="返回" />
+            <TitleBar title="自訂景點" back={handleBack} backLabel="行程" />
             <div style={{ padding: 24, textAlign: 'center', color: 'var(--color-muted)' }}>
               無效的行程或日期參數
             </div>
@@ -537,7 +518,7 @@ export default function AddCustomStopPage() {
         main={
           <div className="tp-custom-stop-shell" data-testid="add-custom-stop-page">
             <style>{SCOPED_STYLES}</style>
-            <TitleBar title="自訂景點" back={handleBackGuarded} backLabel="返回" actions={titleBarActions} />
+            <TitleBar title="自訂景點" back={handleBackGuarded} backLabel="行程" actions={titleBarActions} />
             <div className="tp-custom-stop-day-meta">{dayLabel}</div>
 
             {/* 2026-07-07 day picker chips — 可切換加入哪天（對齊 AddStopPage）。 */}
@@ -561,7 +542,7 @@ export default function AddCustomStopPage() {
                       onClick={() => handlePickDay(d.dayNum)}
                       data-testid={`add-custom-stop-daypicker-chip-${d.dayNum}`}
                     >
-                      <span className="tp-add-stop-daypicker-chip-num">Day {String(d.dayNum).padStart(2, '0')}</span>
+                      <span className="tp-add-stop-daypicker-chip-num">Day {d.dayNum}</span>
                       {mmdd && <span className="tp-add-stop-daypicker-chip-date">{mmdd}{d.dayOfWeek ? `（${d.dayOfWeek}）` : ''}</span>}
                     </button>
                   );
@@ -601,11 +582,11 @@ export default function AddCustomStopPage() {
                     type="text"
                     className="tp-custom-stop-input"
                     value={typeahead.query}
-                    onChange={(e) => { setAddressError(false); typeahead.setQuery(e.target.value); }}
+                    onChange={(e) => setQuery(e.target.value)}
                     placeholder="輸入地址縮放地圖（選填）"
                     autoComplete="off"
-                    aria-invalid={addressError || undefined}
-                    aria-describedby={addressError ? 'cs-address-error' : undefined}
+                    aria-invalid={addressMessage ? true : undefined}
+                    aria-describedby={addressMessage ? 'cs-address-error' : undefined}
                     data-testid="add-custom-stop-address-typeahead"
                     {...typeaheadKb.inputProps}
                   />
@@ -639,7 +620,7 @@ export default function AddCustomStopPage() {
                   )}
                 </div>
                 <div className="tp-custom-stop-help">選填 — 用來把地圖縮放到大概區域，最終位置仍以地圖中心為準。</div>
-                {addressError && <div className="tp-custom-stop-error" id="cs-address-error" role="alert">無法取得此地址的位置。請改選其他候選，或拖曳地圖選位置。</div>}
+                {addressMessage && <div className="tp-custom-stop-error" id="cs-address-error" role="alert">{addressMessage}</div>}
               </div>
 
               <div className="tp-custom-stop-field">

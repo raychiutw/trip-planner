@@ -87,7 +87,7 @@ describe('全 codebase grep — 無 navigate(-N) 殘留（G-S1 depth-gated 例�
   // 只在 depth>1（location.state 由我方 push 端寫入 = 確定本 session in-app 操作 push 過）
   // 才 navigate(-1)，前一頁保證是我方操作頁、絕不會是外部 referrer / login redirect
   // → v2.33.139 的 footgun 不成立。其餘 back nav 一律 explicit-URL（useNavigateBack）。
-  const ALLOWLIST = ['OperationShell.tsx'];
+  const ALLOWLIST = ['OperationShell.tsx', 'ConnectBotPage.tsx'];
 
   // 遞迴 scan src/ pages + hooks + components 找剩餘 navigate(-N) calls
   function scanDir(dir: string): string[] {
@@ -129,5 +129,10 @@ describe('全 codebase grep — 無 navigate(-N) 殘留（G-S1 depth-gated 例�
     if (/navigate\(-1\)/.test(codeOnly)) {
       expect(codeOnly).toMatch(/depth > 1/);
     }
+  });
+
+  it('carve-out 本身受守：接上新的 Bot 的 navigate(-1) 只在非第一步（前一筆是自己 push 的步驟）', () => {
+    const page = readFileSync(join(__dirname, '../../src/pages/ConnectBotPage.tsx'), 'utf8');
+    expect(page).toMatch(/if \(step === initialStep\) navigate\(routes\.bot\(\)\);\s*else navigate\(-1\);/);
   });
 });

@@ -1,6 +1,6 @@
 {
   "name": "tripline",
-  "version": "2.57.140",
+  "version": "2.66.1",
   "engines": {
     "node": "^22.12.0 || ^24.0.0 || >=26.0.0"
   },
@@ -13,12 +13,14 @@
     "dev:prod": "concurrently -n vite,api -c cyan,red \"vite\" \"wrangler pages dev dist --port 8788\"",
     "dev:init": "node scripts/init-local-db.js && node scripts/sync-local-d1-migrations.mjs",
     "dev:reset": "node scripts/init-local-db.js --reset && node scripts/sync-local-d1-migrations.mjs",
-    "build": "cross-env BROWSERSLIST=\"last 2 Chrome versions\" vite build && node -e \"const fs=require('fs');const p=require('path');['admin','manage'].forEach(d=>{fs.mkdirSync(p.join('dist',d),{recursive:true});fs.copyFileSync(p.join('dist','index.html'),p.join('dist',d,'index.html'))})\"",
+    "build": "node scripts/assert-clean-build-env.mjs && cross-env BROWSERSLIST=\"last 2 Chrome versions\" vite build && node -e \"const fs=require('fs');const p=require('path');['admin','manage'].forEach(d=>{fs.mkdirSync(p.join('dist',d),{recursive:true});fs.copyFileSync(p.join('dist','index.html'),p.join('dist',d,'index.html'))})\"",
+    "build:staging": "node scripts/assert-clean-build-env.mjs && cross-env BROWSERSLIST=\"last 2 Chrome versions\" vite build --mode staging && node -e \"const fs=require('fs');const p=require('path');['admin','manage'].forEach(d=>{fs.mkdirSync(p.join('dist',d),{recursive:true});fs.copyFileSync(p.join('dist','index.html'),p.join('dist',d,'index.html'))})\"",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "typecheck:functions": "tsc --noEmit -p tsconfig.functions.json",
     "gen:api": "node scripts/gen-api.mjs",
     "check:api-contract": "node scripts/gen-api.mjs --check",
+    "check:split-core": "node scripts/sync-split-core.mjs --check",
     "test": "vitest run --maxWorkers=2",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
@@ -28,14 +30,14 @@
     "lint": "eslint \"src/**/*.{ts,tsx}\""
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261112.1",
+    "@cloudflare/workers-types": "^5.20261217.1",
     "@playwright/test": "^1.65.0",
-    "@sentry/vite-plugin": "^11.12.0",
-    "@tailwindcss/vite": "^4.3.3",
+    "@sentry/vite-plugin": "^11.26.0",
+    "@tailwindcss/vite": "^4.3.5",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.2",
-    "@types/react": "^19.3.0",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "ajv": "^8.20.0",
     "axe-core": "^4.12.1",
@@ -44,9 +46,9 @@
     "eslint": "^10.8.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "fake-indexeddb": "^6.2.8",
-    "globals": "^17.12.0",
-    "jsdom": "^31.0.0",
-    "miniflare": "^4.20260730.0",
+    "globals": "^17.15.0",
+    "jsdom": "^31.0.1",
+    "miniflare": "^5.20261216.0",
     "openapi-typescript": "7.13.0",
     "sharp": "^0.35.5",
     "tailwindcss": "^4.3.5",
@@ -55,7 +57,7 @@
     "vite": "^8.3.0",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.0",
-    "wrangler": "^4.161.0"
+    "wrangler": "^4.176.0"
   },
   "_overrides_note": "v2.33.61 round 14: pin transitive deps to patch HIGH CVE per `npm audit` 2026-05-24. Re-audit + remove if upstream releases fix.",
   "overrides": {
@@ -74,22 +76,20 @@
     "@dnd-kit/sortable": "^10.0.0",
     "@googlemaps/js-api-loader": "^2.1.1",
     "@headlessui/react": "^2.2.10",
-    "@sentry/react": "^11.12.0",
+    "@sentry/react": "^11.26.0",
     "@types/google.maps": "^3.66.10",
     "@types/qrcode": "^1.5.6",
     "@vitejs/plugin-react": "^6.3.0",
     "clsx": "^2.1.1",
     "date-fns": "^4.4.0",
-    "dotenv": "^18.0.9",
+    "dotenv": "^18.0.10",
     "html2pdf.js": "^0.14.0",
     "idb": "^8.0.3",
     "marked": "^18.1.2",
-    "nodemailer": "^10.0.12",
-    "oidc-provider": "^9.13.3",
     "qrcode": "^1.5.4",
     "react": "^19.3.0",
     "react-day-picker": "^10.0.1",
     "react-dom": "^19.3.0",
-    "react-router-dom": "^7.18.5"
+    "react-router-dom": "^7.18.7"
   }
 }

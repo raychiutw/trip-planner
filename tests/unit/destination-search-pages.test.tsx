@@ -14,7 +14,6 @@ vi.mock('../../src/components/shell/AppShell', () => ({ default: ({ main }: { ma
 vi.mock('../../src/components/shell/OperationShell', () => ({ default: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock('../../src/components/shell/DesktopSidebarConnected', () => ({ default: () => null }));
 vi.mock('../../src/components/shell/GlobalBottomNav', () => ({ default: () => null }));
-vi.mock('../../src/components/AiAuthorizeCard', () => ({ default: () => null }));
 
 const poi = { place_id: 'tokyo', name: '東京', address: '日本', lat: 35.6, lng: 139.7, country: 'JP' };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -92,6 +91,25 @@ describe('目的地搜尋', () => {
     fireEvent.keyDown(result, { key: 'Enter' });
     expect(screen.getByTestId('edit-trip-dest-rows').textContent).toContain('東京');
     expect(document.activeElement).toBe(screen.getByTestId('edit-trip-dest-add-btn'));
+  });
+
+  it('建立與編輯行程：每月額度用完時顯示恢復日期', async () => {
+    const quota = { error: { code: 'MAPS_QUOTA_EXHAUSTED', message: '本月查詢額度已用完', reason: 'monthly_limit', resumeAt: '2027-01-01T08:00:00.000Z', resumeDate: '2027-01-01' } };
+    apiFetchRaw.mockImplementation(async (path) => {
+      if (path === '/trips/t1') return json({ title: '東京旅行', destinations: [], published: 0 });
+      if (path === '/trips/t1/days?all=1') return json([]);
+      if (path.startsWith('/poi-search')) return json(quota, 503);
+      return json({});
+    });
+    const { unmount } = renderNewTrip();
+    fireEvent.change(screen.getByTestId('new-trip-destination-input'), { target: { value: 'kyoto' } });
+    expect(await screen.findByText('本月查詢額度已用完，1 月 1 日恢復')).toBeTruthy();
+    expect(screen.queryByText('搜尋失敗，請稍後再試')).toBeNull();
+    unmount();
+    renderEditTrip();
+    fireEvent.click(await screen.findByTestId('edit-trip-dest-add-btn'));
+    fireEvent.change(screen.getByTestId('edit-trip-dest-search-input'), { target: { value: 'kyoto' } });
+    expect(await screen.findByText('本月查詢額度已用完，1 月 1 日恢復')).toBeTruthy();
   });
 
   it('建立行程：鍵盤方向鍵可選候選，Escape 可關閉候選', async () => {

@@ -3,7 +3,7 @@
  * 四處選中（手機底部膠囊 / Day tab / 側欄主導覽 / 我的行程）：
  *   選中底 = --color-accent-bg 淡柔褐（不再實心 accent-fill + 白字）、
  *   選中前景 = --color-selected-fg（淺 #6F4C2C／深 #D0A576）、選中 icon 換實心、未選 icon 退 muted。
- * 聊天頁「聊天」為主（膠囊）；目前行程為次（無底、字重 700、左側 3px 柔褐短條）。
+ * 主導覽選中為主（膠囊）；目前行程為次（無底、字重 700、左側 3px 柔褐短條）。
  */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -60,11 +60,11 @@ describe('實心 icon（選中不只靠顏色）', () => {
   it('底部膠囊：選中 tab 渲染實心 icon、未選渲染外框', () => {
     const { getByTestId } = render(<MemoryRouter initialEntries={['/map']}><GlobalBottomNav authed /></MemoryRouter>);
     expect(getByTestId('global-bottom-nav-map').querySelector('[data-icon]')?.getAttribute('data-icon')).toBe('nav-map-fill');
-    expect(getByTestId('global-bottom-nav-chat').querySelector('[data-icon]')?.getAttribute('data-icon')).toBe('nav-chat');
+    expect(getByTestId('global-bottom-nav-bot').querySelector('[data-icon]')?.getAttribute('data-icon')).toBe('nav-bot');
   });
   it('側欄：選中 tab 渲染實心 icon', () => {
-    const { getByTestId } = render(<MemoryRouter initialEntries={['/chat']}><DesktopSidebar user={null} trips={[]} /></MemoryRouter>);
-    expect(getByTestId('sidebar-nav-chat').querySelector('[data-icon]')?.getAttribute('data-icon')).toBe('nav-chat-fill');
+    const { getByTestId } = render(<MemoryRouter initialEntries={['/bot']}><DesktopSidebar user={null} trips={[]} /></MemoryRouter>);
+    expect(getByTestId('sidebar-nav-bot').querySelector('[data-icon]')?.getAttribute('data-icon')).toBe('nav-bot-fill');
     expect(getByTestId('sidebar-nav-trips').querySelector('[data-icon]')?.getAttribute('data-icon')).toBe('nav-suitcase');
   });
 });

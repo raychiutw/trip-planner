@@ -1,7 +1,7 @@
 /**
  * trip-url.ts — parseSheetParam / setSheetParam / closeSheet tests
  *
- * URL query param driver for per-trip right sheet (`?sheet=itinerary|map|chat`).
+ * URL query param driver for per-trip right sheet (`?sheet=map`).
  * Invalid values degrade to null so URL injection can't crash the page.
  *
  * V2 cutover (migration 0046): 'ideas' tab retired — invalid value now degrades to null.
@@ -19,7 +19,6 @@ import {
 describe('parseSheetParam', () => {
   it('returns tab when valid', () => {
     expect(parseSheetParam('?sheet=map')).toBe('map');
-    expect(parseSheetParam('?sheet=chat')).toBe('chat');
   });
 
   it('returns null when param absent', () => {
@@ -35,6 +34,7 @@ describe('parseSheetParam', () => {
     expect(parseSheetParam('?sheet=ideas')).toBeNull();
     // v2.31.85: 'itinerary' retired (TripSheet 簡化為 map + chat)，deep-link degrades to null
     expect(parseSheetParam('?sheet=itinerary')).toBeNull();
+    expect(parseSheetParam('?sheet=chat'), '聊天分頁退場（#1791）').toBeNull();
   });
 
   it('accepts URLSearchParams instance', () => {
@@ -87,8 +87,8 @@ describe('closeSheet', () => {
 });
 
 describe('SHEET_TABS constant', () => {
-  it('has exactly 2 tabs in expected order (v2.31.85: itinerary tab retired)', () => {
-    expect(SHEET_TABS).toEqual(['map', 'chat']);
+  it('只剩地圖（聊天分頁退場）', () => {
+    expect(SHEET_TABS).toEqual(['map']);
   });
 
   it('SheetTab type matches tab values', () => {

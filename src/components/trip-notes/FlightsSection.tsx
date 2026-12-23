@@ -26,9 +26,10 @@ import Icon from '../shared/Icon';
 import AlertPanel from '../shared/AlertPanel';
 import ConfirmModal from '../shared/ConfirmModal';
 import NoteDateTimeField from './NoteDateTimeField';
-import { typedApi, unwrap } from '../../lib/api/typed';
+import { createNote, updateNoteField, deleteNote, reorderNotes } from '../../lib/noteMutations';
+import NoteBotSource, { NOTE_BOT_SOURCE_STYLES, type NoteBotSourceFields } from './NoteBotSource';
 
-export interface TripFlight {
+export interface TripFlight extends NoteBotSourceFields {
   id: number;
   sortOrder: number;
   airline: string;
@@ -357,6 +358,7 @@ function SortableFlightRow({ flight, isEditing, onEdit, onSaveField, onDelete, o
           </div>
         </div>
         {flight.note && <div className="tp-notes-flight-note">{flight.note}</div>}
+        <NoteBotSource botName={flight.botName} botWrittenAt={flight.botWrittenAt} />
       </div>
       {/* v2.34.44 PR44: 拔 edit pencil + trash ghost */}
       <div className="tp-notes-flight-actions">
@@ -385,7 +387,7 @@ export default function FlightsSection({ tripId, items, onChange }: FlightsSecti
     if (busy) return;
     setBusy(true); setError(null);
     try {
-      const created = await unwrap(await typedApi.post('/api/trips/{id}/notes/flights', { path: { id: tripId }, body: {} })) as TripFlight;
+      const created = await createNote<TripFlight>(tripId, 'flights');
       onChange([...items, created]);
       setEditingId(created.id);
     } catch (err) {
@@ -402,13 +404,7 @@ export default function FlightsSection({ tripId, items, onChange }: FlightsSecti
     if (flight[field] === value) return;
     setError(null);
     try {
-      const snakeField = (field as string).replace(/[A-Z]/g, (m) => '_' + m.toLowerCase());
-      const updated = await unwrap(
-        await typedApi.patch('/api/trips/{id}/notes/flights/{rowId}', {
-          path: { id: tripId, rowId: String(flightId) },
-          body: { [snakeField]: value, expectedVersion: flight.version },
-        }),
-      ) as TripFlight;
+      const updated = await updateNoteField<TripFlight>(tripId, 'flights', flight, field as string, value);
       onChange(items.map((f) => (f.id === flightId ? updated : f)));
     } catch (err) {
       setError(err instanceof Error ? err.message : '航班儲存失敗');
@@ -418,7 +414,7 @@ export default function FlightsSection({ tripId, items, onChange }: FlightsSecti
   const handleDelete = useCallback(async (flightId: number) => {
     setError(null);
     try {
-      await typedApi.delete('/api/trips/{id}/notes/flights/{rowId}', { path: { id: tripId, rowId: String(flightId) } });
+      await deleteNote(tripId, 'flights', flightId);
       onChange(items.filter((f) => f.id !== flightId));
       setPendingDeleteId(null);
       if (editingId === flightId) setEditingId(null);
@@ -437,10 +433,7 @@ export default function FlightsSection({ tripId, items, onChange }: FlightsSecti
     // Optimistic update
     onChange(reordered);
     try {
-      await typedApi.patch('/api/trips/{id}/notes/flights/reorder', {
-        path: { id: tripId },
-        body: { items: reordered.map((f, i) => ({ id: f.id, sortOrder: i })) },
-      });
+      await reorderNotes(tripId, 'flights', reordered.map((f) => f.id));
     } catch (err) {
       setError(err instanceof Error ? err.message : '排序儲存失敗');
       // revert
@@ -452,7 +445,7 @@ export default function FlightsSection({ tripId, items, onChange }: FlightsSecti
 
   return (
     <div className="tp-notes-flights-section" data-testid="flights-section">
-      <style>{SCOPED_STYLES}</style>
+      <style>{SCOPED_STYLES + NOTE_BOT_SOURCE_STYLES}</style>
       {error && (
         <div style={{ padding: '0 16px' }}>
           <AlertPanel

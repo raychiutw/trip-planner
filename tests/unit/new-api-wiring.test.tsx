@@ -112,6 +112,19 @@ describe('apiClient 走新 api', () => {
     expect(sent.url).toBe(`${FAKE_API_BASE}/api/public-config`);
     expect(sent.headers['authorization']).toBeUndefined();
   });
+
+  it('搜尋地點需要登入：重新載入後記憶體沒有 token，仍以 IndexedDB 還原登入並帶 DPoP 呼叫 /poi-search', async () => {
+    const first = await boot();
+    await first.auth.getNewApiAuth()!.login(FAKE_EMAIL, FAKE_PASSWORD);
+    vi.resetModules();
+    const apiClient = await import('../../src/lib/apiClient');
+    const res = await apiClient.apiFetchRaw('/poi-search?q=' + encodeURIComponent('東京'));
+    expect(res.status).toBe(200);
+    const req = apiCalls().at(-1)!;
+    expect(new URL(req.url).pathname).toBe('/api/poi-search');
+    expect(req.headers['authorization']).toMatch(/^DPoP \S+/);
+    expect(req.dpopClaims).toMatchObject({ htm: 'GET' });
+  });
 });
 
 describe('登出', () => {

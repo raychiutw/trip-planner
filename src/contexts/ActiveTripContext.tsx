@@ -1,17 +1,16 @@
 /**
  * ActiveTripContext — app-level「目前選擇的行程」 state.
  *
- * Section 5 (terracotta-mockup-parity-v2 / E4): mockup 採 5-tab global IA
- * (聊天 / 行程 / 地圖 / 探索 / 帳號)，所有 nav 都是 global route，不再帶 trip
- * 參數。/map 跟 /chat 都需要知道「user 目前在規劃哪個 trip」 才能合理 default。
+ * Section 5 (terracotta-mockup-parity-v2 / E4): mockup 採 global IA，所有 nav 都是
+ * global route，不再帶 trip 參數。/map 需要知道「user 目前在規劃哪個 trip」 才能合理 default。
  *
  * 本 context 是 single source of truth：
  *   - localStorage `LS_KEY_TRIP_PREF` 持久化（既有 key，繼承既有資料）
  *   - 進入 `/trip/:tripId` 自動 setActiveTrip(tripId) (TripPage useEffect)
  *   - 跨 tab 同步（window 'storage' event）
- *   - /map / /chat / /explore 預設 active trip 對應內容
+ *   - /map / /explore 預設 active trip 對應內容
  *
- * Migration：既有 GlobalMapPage / ChatPage / TripPage 各自 lsGet/lsSet
+ * Migration：既有 GlobalMapPage / TripPage 各自 lsGet/lsSet
  * `LS_KEY_TRIP_PREF` 散用，這個 context 統一。
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -75,7 +74,7 @@ export function ActiveTripProvider({ children }: ActiveTripProviderProps) {
  *
  * 規則：
  *   - 進入 `/trip/:tripId` → 自動 setActiveTrip(tripId) (TripPage 已 wired)
- *   - /chat / /map / /explore mount 時讀 activeTripId 預設
+ *   - /map / /explore mount 時讀 activeTripId 預設
  *   - 從 trip card click 進入時也算 set（TripsListPage / TripPickerSheet）
  */
 export function useActiveTrip(): ActiveTripContextValue {

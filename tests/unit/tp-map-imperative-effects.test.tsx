@@ -105,22 +105,17 @@ describe('TpMap.buildSegments (per-day mode)', () => {
     expect(keys).not.toContain('2->3'); // no cross-day
   });
 
-  it('hotel sortOrder=-1 starts the chain (within day)', () => {
-    // Day 1: hotel(id=99, sort=-1) + entry(id=1, sort=1) + entry(id=2, sort=2)
-    const hotel = { ...pin(99, 0), sortOrder: -1 };
+  it('unsorted pins are chained by sortOrder (within day)', () => {
     const e1 = pin(1, 1, 26, 127, 1);
     const e2 = pin(2, 2, 26, 127, 2);
-    const pinsByDay = new Map([[1, [e1, e2, hotel]]]);  // unsorted input
-    const flat = [hotel, e1, e2];
+    const e3 = pin(3, 3, 26, 127, 3);
     const result = buildSegments({
-      pins: flat,
-      pinsByDay,
+      pins: [e1, e2, e3],
+      pinsByDay: new Map([[1, [e2, e3, e1]]]),
       focusedIdx: -1,
-      pinIndexById: new Map([[99, 0], [1, 1], [2, 2]]),
+      pinIndexById: new Map([[1, 0], [2, 1], [3, 2]]),
     });
-    // Sorted by sortOrder (-1 first): hotel → e1 → e2
-    expect(result[0]?.key).toBe('99->1');
-    expect(result[1]?.key).toBe('1->2');
+    expect(result.map((s) => s.key)).toEqual(['1->2', '2->3']);
   });
 
   it('per-day mode preserves dayNum on each pair', () => {

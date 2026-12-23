@@ -16,7 +16,8 @@ import clsx from 'clsx';
 import Icon from '../shared/Icon';
 // rev2 §10.1（2026-07-19）：primary IA（4-tab）+ active 判定抽到 navItems 單一來源，
 // DesktopSidebar（桌機 sidebar 頂部）共用同一份，避免兩份路徑 pattern 漂移。
-import { PRIMARY_NAV_ITEMS, isItemActive, scrollBranchToTop } from './navItems';
+import { PRIMARY_NAV_ITEMS, isItemActive, scrollBranchToTop, tabDestination } from './navItems';
+import { useActiveTrip } from '../../contexts/ActiveTripContext';
 import { getRememberedBranchLocation } from '../../lib/branchMemory';
 
 const SCOPED_STYLES = `
@@ -110,6 +111,7 @@ export default function GlobalBottomNav({ authed }: GlobalBottomNavProps) {
   void authed; // 保留 prop（見 interface 註解）；目前 IA auth-independent。
   const { pathname } = useLocation();
   const navigate = useNavigate();
+  const { activeTripId } = useActiveTrip();
 
   return (
     <>
@@ -131,10 +133,10 @@ export default function GlobalBottomNav({ authed }: GlobalBottomNavProps) {
                   scrollBranchToTop();
                 } else if (!active) {
                   // per-branch stack：切到別的 tab → 回它記住的完整位置（含 ?selected/day/篩選），非 bare href。
-                  const remembered = getRememberedBranchLocation(item.key);
-                  if (remembered && remembered !== item.href) {
+                  const destination = tabDestination(item, getRememberedBranchLocation(item.key), activeTripId);
+                  if (destination !== item.href) {
                     e.preventDefault();
-                    navigate(remembered);
+                    navigate(destination);
                   }
                 }
               }}

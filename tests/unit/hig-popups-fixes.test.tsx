@@ -229,19 +229,11 @@ describe('分享對話框', () => {
   });
 });
 
-describe('#20 帳號 sheet「編輯名稱」與聊天建議 chip／送出鈕', () => {
+describe('#20 帳號 sheet「編輯名稱」', () => {
   it('編輯名稱鈕 44×44（量測的是元素本身，不是偽元素點擊區）', () => {
     const rule = cssRule(stripCssComments(read('src/pages/AccountPage.tsx')), '.tp-account-hero-name-edit');
     expect(rule).toMatch(/width:\s*var\(--spacing-tap-min\)/);
     expect(rule).toMatch(/height:\s*var\(--spacing-tap-min\)/);
-  });
-
-  it('聊天建議 chip 高度 ≥ 44、送出鈕 44×44', () => {
-    const css = stripCssComments(read('src/pages/ChatPage.tsx'));
-    expect(cssRule(css, '.tp-chat-suggestion')).toMatch(/min-height:\s*var\(--spacing-tap-min\)/);
-    const send = cssRule(css, '.tp-chat-send');
-    expect(send).toMatch(/width:\s*var\(--spacing-tap-min\)/);
-    expect(send).toMatch(/height:\s*var\(--spacing-tap-min\)/);
   });
 });
 
@@ -267,14 +259,12 @@ describe('#21 筆記區塊標題列不巢狀互動元素', () => {
     );
   }
 
-  it('展開含 AI 鈕的區塊後，axe nested-interactive 無違規；標題是真的 <button>，AI 鈕是它的兄弟', async () => {
+  it('展開區塊後，axe nested-interactive 無違規；標題是真的 <button>', async () => {
     const { container } = renderNotes();
     const head = await screen.findByTestId('trip-notes-section-head-pretrip');
     fireEvent.click(head);
-    expect(screen.getByTestId('trip-notes-ai-btn-pretrip')).toBeTruthy();
     expect(head.tagName).toBe('BUTTON');
     expect(head.getAttribute('aria-expanded')).toBe('true');
-    expect(head.contains(screen.getByTestId('trip-notes-ai-btn-pretrip'))).toBe(false);
     expect(container.querySelectorAll('[role="button"] button, button button')).toHaveLength(0);
     const res = await axe.run(container, { runOnly: ['nested-interactive'] });
     expect(res.violations.map((v) => v.id)).toEqual([]);
@@ -293,12 +283,9 @@ describe('#21 筆記區塊標題列不巢狀互動元素', () => {
 // ── 22：彈出層標題層級 ─────────────────────────────────────────────────────
 describe('#22 彈出層標題一律 h2（DESIGN.md：Modal 標題 <h2>；頁面只有一個 h1）', () => {
   const POPUPS: Record<string, RegExp> = {
-    'src/components/AiConsentSheet.tsx': /<(h\d)[^>]*id="tp-consent-title"/,
-    'src/components/AiDataConsentSheet.tsx': /<(h\d)[^>]*id="tp-dc-title"/,
     'src/components/shared/ConfirmModal.tsx': /<(h\d)[^>]*id="tp-confirm-title"/,
     'src/components/shared/ConflictModal.tsx': /<(h\d)[^>]*id="tp-conflict-title"/,
     'src/components/shared/InputModal.tsx': /<(h\d)[^>]*id="tp-input-title"/,
-    'src/components/trip-notes/NoteAiExclusionsDialog.tsx': /<(h\d)[^>]*id="tp-note-ai-exclusions-title"/,
     'src/components/trip/TravelPillDialog.tsx': /<(h\d)[^>]*id=\{titleId\}/,
     'src/components/share/ShareLinkModal.tsx': /<(h\d)[^>]*id="tp-sharemodal-title"/,
   };
