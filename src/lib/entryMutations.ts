@@ -141,10 +141,6 @@ export function createEntry(tripId: string, dayNum: DayNum, body: CreateEntryBod
   return postEntry(tripId, dayNum, body, false, opts.queueWhenOffline);
 }
 
-/**
- * 依序新增多個 entry 到同一天，失敗就停在那一個。整批只通知一次、重算一次車程：
- * 中途通知會讓時間軸看到缺口而自己補算（requestTravelRecompute 的 auto 模式）。
- */
 export async function createEntries(
   tripId: string,
   dayNum: DayNum,

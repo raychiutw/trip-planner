@@ -50,7 +50,6 @@ export const routes = {
   explore: () => '/explore',
 } as const;
 
-/** 行程畫面目前捲到第幾天；TripPage 隨捲動寫在網址的 `#dayN`。 */
 export function viewedDay(): string | null {
   return /^#day(\d+)$/.exec(window.location.hash)?.[1] ?? null;
 }

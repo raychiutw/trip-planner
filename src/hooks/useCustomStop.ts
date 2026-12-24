@@ -20,7 +20,6 @@ interface Draft {
   end: string;
   note: string;
   position: Coord | null;
-  /** 最後選的地址候選，用來說明圖釘離它多遠。 */
   picked: { name: string; coord: Coord } | null;
 }
 
@@ -39,7 +38,6 @@ function lookupFailure(error: unknown, fallback: string): string {
   return unavailable ? `${unavailable.replace(/。$/, '')}。仍可直接拖動地圖定位。` : fallback;
 }
 
-/** 新增停留點「自訂」的草稿，包含按次計費的地址查詢：只有 search() 會查，候選與取座標共用同一個 session token。 */
 export function useCustomStop() {
   const [draft, setDraft] = useState(EMPTY);
   const [lookup, setLookup] = useState(NO_LOOKUP);

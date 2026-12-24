@@ -185,7 +185,7 @@ export default function AddStopPage() {
     if (!details.current.has(place.place_id)) {
       try {
         details.current.set(place.place_id, unwrap(await typedApi.get('/api/places/resolve', { query: { placeId: place.place_id } })) as { hours?: string | null; priceLevel?: string | null });
-      } catch { /* 查不到營業時間時，備註只放地址 */ }
+      } catch { return buildPoiNote({ address: place.address }); }
     }
     const found = details.current.get(place.place_id);
     return buildPoiNote({ hoursRaw: found?.hours, priceLevel: found?.priceLevel, address: place.address });

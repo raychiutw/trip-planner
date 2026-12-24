@@ -23,7 +23,6 @@ export function defaultSheetBackground(pathname: string): string {
   return tripId ? routes.tripsSelected(decodeURIComponent(tripId)) : routes.trips();
 }
 
-/** 舊的新增停留點網址要轉到哪裡；日期與分頁照帶。不是舊網址時是 null。 */
 export function legacyAddStopTarget(pathname: string, search: string): string | null {
   const [, tripId, page] = LEGACY_ADD_STOP.exec(pathname) ?? [];
   if (!tripId) return null;

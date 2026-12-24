@@ -35,7 +35,6 @@ export const POI_TYPE_LABELS: Record<PoiType, string> = {
   other: '其他',
 };
 
-/** 分類選單的選項，順序同 App。 */
 export const POI_TYPE_OPTIONS = POI_TYPE_WHITELIST.map((value) => ({ value, label: POI_TYPE_LABELS[value] }));
 
 const WHITELIST_SET: ReadonlySet<string> = new Set(POI_TYPE_WHITELIST);

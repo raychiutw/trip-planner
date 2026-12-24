@@ -14,14 +14,12 @@ const DIRECTIONS = [
 ];
 
 export interface LocationPickerProps {
-  /** 還沒選位置時地圖停在哪裡；不算選定。 */
   initialCenter: Coord;
   value: Coord | null;
   onChange: (value: Coord) => void;
   children: ReactNode;
 }
 
-/** 圖釘固定在正中央，移動的是地圖。每次掛載都會計一次地圖載入，切換分頁時請藏起來而不是卸載。 */
 export default function LocationPicker({ initialCenter, value, onChange, children }: LocationPickerProps) {
   const { containerRef, map, loadError } = useGoogleMap({ center: value ?? initialCenter, zoom: value ? PICKED_ZOOM : BROWSE_ZOOM });
   const [zoom, setZoom] = useState(BROWSE_ZOOM);

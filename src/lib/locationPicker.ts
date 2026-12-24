@@ -77,7 +77,6 @@ export function selectDefaultCenter(opts: SelectDefaultCenterOptions): Coord {
 }
 
 const METERS_PER_DEGREE = 111_320;
-/** 按一次方向鈕，畫面上移動的距離（px）。 */
 const NUDGE_PIXELS = 24;
 const NUDGE_STEPS = [5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10_000];
 
@@ -85,17 +84,14 @@ function longitudeScale(lat: number): number {
   return Math.max(0.01, Math.abs(Math.cos((lat * Math.PI) / 180)));
 }
 
-/** 兩點的距離（公尺）；只用在同一個城市內的近距離。 */
 export function distanceMeters(a: Coord, b: Coord): number {
   return Math.hypot((b.lat - a.lat) * METERS_PER_DEGREE, (b.lng - a.lng) * METERS_PER_DEGREE * longitudeScale(a.lat));
 }
 
-/** 「北緯 26.21700，東經 127.71900」。 */
 export function coordLabel({ lat, lng }: Coord): string {
   return `${lat < 0 ? '南緯' : '北緯'} ${Math.abs(lat).toFixed(5)}，${lng < 0 ? '西經' : '東經'} ${Math.abs(lng).toFixed(5)}`;
 }
 
-/** 方向鈕在這個縮放層級一次移動幾公尺。 */
 export function nudgeMeters(zoom: number, lat: number): number {
   const raw = metersPerPixel(zoom, lat) * NUDGE_PIXELS;
   return Math.max(NUDGE_STEPS[0]!, ...NUDGE_STEPS.filter((step) => step <= raw));

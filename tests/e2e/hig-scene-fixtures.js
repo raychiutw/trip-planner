@@ -517,7 +517,7 @@ const stubNearbyStops = async (page) => {
 const ADD_STOP = '[data-testid="add-stop-page"]';
 const STOP_PLACES = [
   { place_id: 'p1', name: '淺草寺', address: '東京都台東區淺草 2-3-1', lat: 35.7148, lng: 139.7967, category: 'buddhist_temple' },
-  { place_id: 'p2', name: '一蘭拉麵 新宿中央東口店', address: '東京都新宿區新宿 3-34-11', lat: 35.6917, lng: 139.7022, category: 'ramen_restaurant' },
+  { place_id: 'p2', name: '一蘭拉麵 新宿店', address: '東京都新宿區新宿 3-34-11', lat: 35.6917, lng: 139.7022, category: 'ramen_restaurant' },
 ];
 const STOP_FAVORITES = [
   { id: 9, poiId: 321, poiName: '首里城', poiAddress: '那霸市首里金城町 1-2', poiLat: 26.217, poiLng: 127.719, poiType: 'attraction' },

@@ -1,11 +1,11 @@
 # web 頁面完整清單與 mock 場景對照（HIG 取證用）
 
-**目前數字**（#1568 彙整，以 `SCENES` 與路由表為準）：153 個場景、646 張截圖（2026-12-24 停留點卡片，新增 `trip-stop-expanded`、`trip-stop-expanded-viewer`、`trip-stop-time-edit`、`trip-stop-note-failed` 場景，#1933；2026-12-24 分帳表單改用共用視窗，新增 12 個 `expense-*`、`popup-expense-*`、`popup-repayment-fix` 場景，衝突待處理補上場景，#1920；2026-12-24 共用搜尋欄，新增 `trips-list-search`、`favorites-search`、`explore-search`、`trip-switcher-search` 場景，#1914；2026-12-24 iPad 直橫版面，新增 9 個 `pad-` 場景，#1926；2026-12-24 健檢列出已歇業與缺少資料的景點，新增 3 個 `trip-health-*` 場景，#1929；2026-12-24 地圖標記合併，新增 3 個用假 Google 地圖的 `trip-map-merged*` 場景，#1931；2026-11-08 扣除隨 Google 登入移除的 `/auth/callback`／`auth-callback`，#1643；2026-12-11 聊天退場，`chat` 換成 `bot`、移除兩個 AI 同意彈出層場景，#1791；2026-12-12 AI 閘門退場，刪除 `AiConsentSheet`、`AiDataConsentSheet` 兩個元件，#1793；2026-12-12 已排除項目退場，刪除 `NoteAiExclusionsDialog` 與 `popup-note-ai-exclusions-dialog` 場景；2026-12-12 接上新的 Bot，新增 `/bot/connect` 與 12 個場景，移除存取權杖建立表單與明文對話框的 3 個場景，#1799；2026-12-12 存取權杖與已連結的應用程式移到 Bot 分頁的「我的 Bot」，舊頁改為轉址，刪除 `account-connected-apps`、`account-access-tokens`、`account-access-tokens-guide` 場景，新增 `bot-*` 詳情與狀態場景及 `popup-bot-revoke-confirm`，#1798；2026-12-14 接上新的 Bot 只講操作，刪除 `bot-guide-open`、`bot-connect-audience` 場景，#1817；2026-12-20 分帳 tab 外殼，新增 `/expense`、`/trip/:tripId/expense` 與 `expense`、`expense-no-trips` 場景，#1847；2026-12-20 分帳的衝突待處理新增 `/trip/:tripId/expense/conflicts`（缺口），#1846；2026-12-20 帳本、明細、分帳成員與記支出 sheet、⋯ 選單，新增 `expense-ledger`、`expense-detail`、`expense-members`、`expense-member-edit`、`popup-expense-sheet`、`popup-expense-menu` 場景，#1850；2026-12-20 結算與還款，新增 `expense-settle`、`expense-settle-combined`、`popup-repayment-sheet` 場景，#1851；2026-12-20 分帳「⋯」加入幣別與匯率，新增 `expense-currencies` 場景，#1827 審查修正）；路由表 61 條：已取證 48、已排除 12、缺口 1；彈出層 22 個：已取證 19、缺口 3。逐項對照與覆蓋率見 review 報告文末「覆蓋率」。
+**目前數字**（#1568 彙整，以 `SCENES` 與路由表為準）：159 個場景、672 張截圖（2026-12-24 新增停留點改成一個視窗，新增 7 個 `trip-add-stop-*` 與 `popup-add-stop-discard` 場景，移除 `trip-add-entry`、`trip-add-custom-stop`，`add-entry`、`add-custom-stop`、`stop/0/change-poi` 改為轉址，#1916；2026-12-24 停留點卡片，新增 `trip-stop-expanded`、`trip-stop-expanded-viewer`、`trip-stop-time-edit`、`trip-stop-note-failed` 場景，#1933；2026-12-24 分帳表單改用共用視窗，新增 12 個 `expense-*`、`popup-expense-*`、`popup-repayment-fix` 場景，衝突待處理補上場景，#1920；2026-12-24 共用搜尋欄，新增 `trips-list-search`、`favorites-search`、`explore-search`、`trip-switcher-search` 場景，#1914；2026-12-24 iPad 直橫版面，新增 9 個 `pad-` 場景，#1926；2026-12-24 健檢列出已歇業與缺少資料的景點，新增 3 個 `trip-health-*` 場景，#1929；2026-12-24 地圖標記合併，新增 3 個用假 Google 地圖的 `trip-map-merged*` 場景，#1931；2026-11-08 扣除隨 Google 登入移除的 `/auth/callback`／`auth-callback`，#1643；2026-12-11 聊天退場，`chat` 換成 `bot`、移除兩個 AI 同意彈出層場景，#1791；2026-12-12 AI 閘門退場，刪除 `AiConsentSheet`、`AiDataConsentSheet` 兩個元件，#1793；2026-12-12 已排除項目退場，刪除 `NoteAiExclusionsDialog` 與 `popup-note-ai-exclusions-dialog` 場景；2026-12-12 接上新的 Bot，新增 `/bot/connect` 與 12 個場景，移除存取權杖建立表單與明文對話框的 3 個場景，#1799；2026-12-12 存取權杖與已連結的應用程式移到 Bot 分頁的「我的 Bot」，舊頁改為轉址，刪除 `account-connected-apps`、`account-access-tokens`、`account-access-tokens-guide` 場景，新增 `bot-*` 詳情與狀態場景及 `popup-bot-revoke-confirm`，#1798；2026-12-14 接上新的 Bot 只講操作，刪除 `bot-guide-open`、`bot-connect-audience` 場景，#1817；2026-12-20 分帳 tab 外殼，新增 `/expense`、`/trip/:tripId/expense` 與 `expense`、`expense-no-trips` 場景，#1847；2026-12-20 分帳的衝突待處理新增 `/trip/:tripId/expense/conflicts`（缺口），#1846；2026-12-20 帳本、明細、分帳成員與記支出 sheet、⋯ 選單，新增 `expense-ledger`、`expense-detail`、`expense-members`、`expense-member-edit`、`popup-expense-sheet`、`popup-expense-menu` 場景，#1850；2026-12-20 結算與還款，新增 `expense-settle`、`expense-settle-combined`、`popup-repayment-sheet` 場景，#1851；2026-12-20 分帳「⋯」加入幣別與匯率，新增 `expense-currencies` 場景，#1827 審查修正）；路由表 62 條：已取證 46、已排除 15、缺口 1；彈出層 22 個：已取證 19、缺口 3。逐項對照與覆蓋率見 review 報告文末「覆蓋率」。
 
 來源：flutter#531、trip-planner#1564。日期：2026-11-04，依 `src/entries/main.tsx` 的路由表產生。
 
 ## 狀態說明
-- **已取證**：已有 `tests/e2e/hig-scene-fixtures.js` 的場景，手機寬與桌機寬、淺色與深色各一張截圖（`popup-trip-sheet` 只有桌機寬、`add-custom-stop` 只有手機寬）。**不代表每張圖都逐張看過**：看過與沒看的清單在 `2026-11-04-hig-web-screenshot-review.md` 開頭的「web 取證的缺口與現況」。
+- **已取證**：已有 `tests/e2e/hig-scene-fixtures.js` 的場景，手機寬與桌機寬、淺色與深色各一張截圖（`popup-trip-sheet` 只有桌機寬）。**不代表每張圖都逐張看過**：看過與沒看的清單在 `2026-11-04-hig-web-screenshot-review.md` 開頭的「web 取證的缺口與現況」。
 - **部分**：該頁只在別的場景裡當背景出現，沒有自己的取證。
 - **未取證**／**缺口**：沒有場景；欄位內寫原因（路由是「尚未造」，彈出層是「使用者走不到，造不出真實狀態」）。
 - **已排除**：不是畫面（純轉址）或不在 HIG 比對範圍，附理由。
@@ -71,12 +71,13 @@
 | `stop/:entryId/move` | EntryActionPage | 已取證 | 0 | trip-stop-move、pad-pane-move |
 | `stop/:entryId/change-poi` | ChangePoiPage | 已取證（只有初始空搜尋態） | 0 | trip-stop-change-poi |
 | `stop/:entryId/edit` | EditEntryPage | 已取證 | 0 | trip-stop-edit、pad-pane-edit |
-| `add-stop` | AddStopPage | 已取證 | 5 | trip-add-stop |
-| `add-entry` | AddEntryPage | 已取證 | 2 | trip-add-entry |
+| `add-stop` | AddStopPage | 已取證（選位地圖是假地圖） | 5 | trip-add-stop、trip-add-stop-search（多選）、trip-add-stop-favorites、trip-add-stop-with-custom、trip-add-stop-partly-failed、trip-add-stop-custom、trip-add-stop-address、trip-add-stop-incomplete、popup-add-stop-discard（捨棄確認） |
+| `add-entry` | LegacyAddStopRedirect | 已排除（轉址到 `add-stop`，不是畫面，#1916） | 0 | — |
 | `collab` | CollabPage | 已取證 | 9 | trip-collab |
 | `health` | TripHealthCheckPage | 已取證 | 3 | trip-health（景點正常）、trip-health-issues（列出景點）、trip-health-issues-viewer（檢視成員）、trip-health-error（景點狀態讀取失敗） |
 | `notes` | TripNotesPage | 已取證 | 4 | trip-notes |
-| `add-custom-stop` | (巢狀 element) | 已取證（只有手機寬；地圖位置區是錯誤態） | 3 | trip-add-custom-stop（手機專用路由，桌機寬會轉址到 `add-stop`，不取桌機圖） |
+| `add-custom-stop` | LegacyAddStopRedirect | 已排除（轉址到 `add-stop?tab=custom`，不是畫面，#1916） | 0 | — |
+| `stop/0/change-poi` | LegacyAddStopRedirect | 已排除（轉址到 `add-stop`，不是畫面，#1916） | 0 | — |
 | `*` | LegacyRedirect | 已排除（純轉址，不是畫面） | 0 | — |
 
 ## 彈出層（Sheet／Modal／Dialog／Popover／Toast／Banner）

@@ -198,7 +198,6 @@ export function FormSwitchRow({ label, detail, checked, onChange, disabled, test
   );
 }
 
-/** accessory 疊在整列的勾選範圍上，可以單獨操作。 */
 export function FormCheckRow({ label, detail, checked, onChange, disabled, testId, accessory }: ToggleRowProps & { accessory?: ReactNode }) {
   return (
     <label className="tp-form-line">

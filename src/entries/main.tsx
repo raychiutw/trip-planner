@@ -177,7 +177,6 @@ function StopDetailRedirect() {
   return <Navigate to={`/trips?${params.toString()}`} replace />;
 }
 
-/** 舊的新增停留點網址 → 新增停留點視窗，保留日期與分頁（#1916）。 */
 function LegacyAddStopRedirect() {
   const { pathname, search } = useLocation();
   return <Navigate to={legacyAddStopTarget(pathname, search) ?? '/trips'} replace />;

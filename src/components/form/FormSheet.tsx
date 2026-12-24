@@ -19,7 +19,6 @@ export interface FormSheetProps {
   dirty?: boolean;
   error?: string | null;
   errorTestId?: string;
-  /** 錯誤橫幅右下的「重試」。 */
   onRetry?: () => void;
   /** 在同一個視窗推入的下一步。 */
   step?: { title: string; onBack: () => void; content: ReactNode; testId?: string } | null;
