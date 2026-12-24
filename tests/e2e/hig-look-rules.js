@@ -13,7 +13,7 @@ const RED_WORDS = /刪除|移除|撤銷|登出|停用|中斷|捨棄|取代|關�
 /** 不是按鈕家族的可點元素：表單欄位、列、分頁、選單、卡片、地圖 SDK。標題列與底部分頁列另有自己的規則。 */
 const NOT_BUTTONS = [
   '[aria-haspopup=listbox]', '[aria-haspopup=dialog]', '[role=tab]', '[role=menuitem]', '[role=option]', '[role=switch]', '[role=radio]:not(.tp-segment > *)', '[role=gridcell] *',
-  '.tp-global-bottom-nav *', '.tp-global-bottom-nav', '.tp-sidebar-nav-item', '.tp-trip-item', '.tp-account-card', '.tp-time-trigger', '.tp-poi-note-read', '.tp-ai-health-poi-row', '.gm-style *', '.rdp-root *',
+  '.tp-global-bottom-nav *', '.tp-global-bottom-nav', '.tp-sidebar-nav-item', '.tp-trip-item', '.tp-account-card', '.tp-time-trigger', '.tp-poi-note-read', '.tp-ai-health-poi-row', '.gm-style *', '.rdp-root *', '.tp-time-cell',
 ].join(',');
 
 async function lookViolations(page) {

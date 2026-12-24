@@ -255,7 +255,10 @@ const discardNewTrip = async (page) => {
 };
 const openTripCurrencies = (page) => page.getByTestId('edit-trip-currencies').click();
 const expandStopStart = (page) => page.getByTestId('edit-entry-start-time').getByRole('button').first().click();
-const openStopPlaceMenu = (page) => page.getByTestId('edit-entry-alt-more-201').click();
+const openStopPlaceMenu = async (page) => {
+  await page.getByTestId('edit-entry-alt-more-201').click();
+  await page.locator('[role="menu"].tp-rail-menu:popover-open').evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+};
 const failStopSave = async (page) => {
   await page.route(/\/entries\/101$/, (r) => (r.request().method() === 'PATCH' ? r.fulfill(json({ error: { message: '網路異常' } }, 500)) : r.fallback()));
 };

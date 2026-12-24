@@ -2212,6 +2212,7 @@ textarea.tp-form-input { min-height: 96px; resize: none; field-sizing: content; 
 .tp-form-check:disabled { cursor: not-allowed; }
 .tp-form-line.is-disabled { color: var(--color-muted); }
 .tp-form-choice-mark { display: inline-flex; flex: none; color: var(--color-accent-text); visibility: hidden; }
+.tp-form-check:not(:checked) ~ .tp-form-line-value + .tp-form-choice-mark { display: none; }
 .tp-form-choice-mark .svg-icon { width: 20px; height: 20px; }
 .tp-form-check:checked ~ .tp-form-choice-mark { visibility: visible; }
 .tp-form-check-mark {
