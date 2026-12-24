@@ -845,6 +845,14 @@ owner 2026-07-18「6 條全接」+ 2026-07-21「桌機三欄 shell panel 化」�
 | completed 且 `findings.length===0` | success bubble +「看起來沒有問題」 |
 | 讀取失敗 | `ai-health-read-error` 提示 +「重試讀取健檢報告」；有上次報告時保留顯示 |
 
+**景點狀態（`tp-ai-health-poi*`）**：報告下方固定有一段，列出已歇業與缺少資料的景點，和報告分開讀取，沒有報告也看得到。
+
+- 數量放在頁首行程名稱下方（「已歇業 N」「缺少資料 N」），只列大於 0 的；數量以景點計，同一景點出現在多個停留點只算一個。
+- 每列是景點名稱、「Day N 第 M 站 · 原因」與狀態標籤。標籤用中性底，不用紅色。備選寫成「第 M 站備選」。
+- 只在一個停留點時整列可點；在多個停留點時，景點下方逐一列出停留點，各自可點；找不到停留點時只顯示、不可點。
+- 可寫入的成員點了到編輯停留點；檢視成員點了回到行程並捲到該停留點。報告裡的「前往景點」相同。
+- 沒有問題顯示「景點狀態看起來正常」；行程還沒有停留點時整段不顯示；讀取失敗顯示「重試讀取景點狀態」，不影響報告。
+
 **請你的 Bot 處理**：hero 下方 `AskBotPanel`，展開後顯示可複製的指令（「幫我健檢『行程名』」）與「還沒接 Bot？」連結到 `/bot`。檢視成員（viewer）不能寫入，不顯示。
 
 **Severity 顏色**：用既有 `--color-priority-{high,medium,low}-{bg,dot}` token（不用 柔褐 — accent 仍保留給 chrome / CTA / sight-food icon）。每張 finding card 左側 6px bar + bg = priority 半透明色 + foreground = priority dot。Count chip 同色系。
