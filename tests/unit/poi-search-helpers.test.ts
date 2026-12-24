@@ -9,7 +9,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
   matchCategory,
-  poiTone,
+  poiSearchTone,
   poiMeta,
   normalizeSearchResults,
   REGION_OPTIONS,
@@ -76,28 +76,14 @@ describe('matchCategory', () => {
   });
 });
 
-describe('poiTone', () => {
-  it('restaurant → warm', () => {
-    expect(poiTone('restaurant', 0)).toBe('warm');
-    expect(poiTone('餐廳', 5)).toBe('warm');
-  });
-
-  it('shop → amber', () => {
-    expect(poiTone('shopping_mall', 0)).toBe('amber');
-    expect(poiTone('購物', 1)).toBe('amber');
-  });
-
-  it('hotel → cool', () => {
-    expect(poiTone('hotel', 0)).toBe('cool');
-    expect(poiTone('飯店', 0)).toBe('cool');
-  });
-
-  it('fallback by index → ocean / cool / amber / warm cycle', () => {
-    expect(poiTone('museum', 0)).toBe('blue');
-    expect(poiTone('museum', 1)).toBe('cool');
-    expect(poiTone('museum', 2)).toBe('amber');
-    expect(poiTone('museum', 3)).toBe('warm');
-    expect(poiTone('museum', 4)).toBe('blue');
+describe('poiSearchTone', () => {
+  it('依分類給 tone，其餘是 neutral（外觀同柔褐）、不依順序輪色', () => {
+    expect(poiSearchTone('restaurant')).toBe('cocoa');
+    expect(poiSearchTone('餐廳')).toBe('cocoa');
+    expect(poiSearchTone('hotel')).toBe('caramel');
+    expect(poiSearchTone('飯店')).toBe('caramel');
+    expect(poiSearchTone('shopping_mall')).toBe('neutral');
+    expect(poiSearchTone('museum')).toBe('neutral');
   });
 });
 

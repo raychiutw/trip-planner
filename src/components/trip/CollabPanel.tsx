@@ -127,7 +127,6 @@ const SCOPED_STYLES = `
   letter-spacing: 0.02em;
   flex-shrink: 0;
   white-space: nowrap;
-  /* Static badge default; dropdown trigger overrides cursor below */
 }
 .tp-collab-badge-dot {
   width: 6px; height: 6px;
@@ -159,14 +158,6 @@ const SCOPED_STYLES = `
 }
 
 /* Dropdown trigger button(member / viewer chip 點開可切角色) */
-.tp-collab-badge-trigger {
-  border: none;
-  font: inherit;
-  cursor: pointer;
-  transition: filter 120ms;
-}
-.tp-collab-badge-trigger:hover { filter: brightness(0.96); }
-.tp-collab-badge-trigger:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; box-shadow: 0 0 0 2px var(--color-background); }
 .tp-collab-badge-trigger .tp-collab-badge-caret {
   font-size: var(--font-size-eyebrow);
   opacity: 0.7;
@@ -461,7 +452,7 @@ export default function CollabPanel({ tripId }: CollabPanelProps) {
                       <span className="tp-collab-role-wrap">
                         <button
                           type="button"
-                          className={`tp-collab-badge ${badgeInfo.class} tp-collab-badge-trigger`}
+                          className={`${badgeInfo.class} tp-collab-badge-trigger tp-btn tp-btn-value`}
                           aria-haspopup="menu"
                           aria-expanded={menuOpen}
                           onClick={() => setOpenMenuId(menuOpen ? null : p.id)}

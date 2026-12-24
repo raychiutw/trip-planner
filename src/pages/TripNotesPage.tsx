@@ -81,11 +81,6 @@ const SCOPED_STYLES = `
  * without it the auto column blows out to content max-content → page-body
  * renders wider than the viewport → mobile horizontal scroll (QA 2026-05-30). */
 .tp-notes-shell { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; min-height: 100%; background: var(--color-background); }
-/* 2026-07-21 dark-mode elevation audit：桌機第三欄（TripStackLayout 右欄 bare panel）
- * 內比中欄內容再高一階 — 面板自己不透明背景需對齊 .app-shell-sheet 的
- * --color-tertiary，否則覆蓋掉那層 base（見 AppShell.tsx 註解）。手機整頁模式
- * （面板在 .app-shell-main 內）不受此 override 影響，維持原本 --color-background。 */
-.app-shell-sheet .tp-notes-shell { background: var(--color-background); }
 /* 底部為浮動 tab 膠囊讓位。
  *
  * v2.56.6 讓功能頁「全版鋪到底」的前提是 tab **全透明** —— 內容從 tab 之間透出。

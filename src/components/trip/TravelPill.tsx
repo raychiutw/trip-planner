@@ -38,7 +38,6 @@ const SCOPED_STYLES = `
 .tp-travel-pill.is-interactive { color: var(--color-caramel-text); }
 .tp-travel-pill.is-interactive:hover { background: var(--color-caramel-bg); }
 .tp-travel-pill-icon {
-  /* 柔褐三色：交通 sage（描邊式用較深 sage 維持對比，2026-06）*/
   color: var(--color-caramel-text);
   display: inline-flex; align-items: center;
   flex-shrink: 0;
@@ -63,21 +62,21 @@ const SCOPED_STYLES = `
   font-size: var(--font-size-eyebrow); line-height: 1;
   margin-left: 2px;
 }
-/* 車程重算中 status chip — 中性柔 sage 底（移動色系），非警示；self-healing 自動補算，無手動鈕 */
+/* 車程重算中 status chip — 焦糖淡底（移動色系），非警示；self-healing 自動補算，無手動鈕 */
 .tp-travel-pill-stale {
   display: inline-flex; align-items: center; gap: 4px;
   padding: 2px 8px;
   border-radius: var(--radius-full);
   /* G10：加 1px 描邊（--color-border-control 本身 light/dark 雙態），與旁邊
-   * .tp-travel-pill(sage 描邊)/.tp-travel-sameplace(line-strong 描邊)存在感一致；
+   * .tp-travel-pill／.tp-travel-sameplace 存在感一致；
    * 修 dark 底上 stale chip 淡字疊淡底可讀性不足。 */
   border: 1px solid var(--color-border-control);
   background: var(--color-caramel-bg);
   color: var(--color-muted);
   font-size: var(--font-size-caption);
   font-weight: 600;
-}/* v2.55.48 同一地點/免交通 marker — 中性描邊膠囊：形狀對齊交通膠囊（.tp-travel-pill 同
-   radius-full + padding），tone 用中性 line-strong 邊 + muted 字（刻意不用 sage：sage=有
+}/* v2.55.48 同一地點/免交通 marker — 中性膠囊：形狀對齊交通膠囊（.tp-travel-pill 同
+   radius-full + padding），用無底 + muted 字（刻意不用焦糖：焦糖=有
    移動、免交通要 recede），亦對齊 TravelPillDialog 同一地點選項的中性態 → timeline↔對話
    框↔編輯頁三面一致。字級 caption（比交通膠囊 footnote 略小）維持 recede。 */
 

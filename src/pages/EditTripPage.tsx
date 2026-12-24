@@ -152,12 +152,6 @@ const SCOPED_STYLES = `
   height: 100%;
   overflow-y: auto;
 }
-/* owner 2026-07-21（第二輪回報 #5）：桌機第三欄面板要跟新遷入的共編/健檢/筆記
- * 3 頁一樣套 tertiary elevation（見 AppShell.tsx .app-shell-sheet 註解 + CollabPage
- * 同型 override）。手機整頁 drill-down 不受影響，仍是上面的 --color-secondary。 */
-.app-shell-sheet .tp-edit-page-shell {
-  background: var(--color-background);
-}
 .tp-edit-page-form {
   max-width: 720px;
   margin: 0 auto;
@@ -346,37 +340,7 @@ const SCOPED_STYLES = `
 }
 
 /* 加一天 card button — 同 day row 大小 + accent 底色 (per user 2026-05-20 sign-off) */
-.tp-edit-day-add-card {
-  display: flex; align-items: center; justify-content: center; gap: 8px;
-  width: 100%;
-  padding: 14px 14px;
-  min-height: 56px;
-  border: 1px dashed var(--color-accent);
-  background: var(--color-accent-bg);
-  color: var(--color-accent-text);
-  border-radius: var(--radius-md);
-  font: inherit;
-  font-size: var(--font-size-callout);
-  font-weight: 700;
-  cursor: pointer;
-  transition: background 120ms, border-color 120ms, transform 80ms;
-}
-.tp-edit-day-add-card:hover:not(:disabled) {
-  background: var(--color-accent-bg);
-  border-style: solid;
-}
-.tp-edit-day-add-card:active:not(:disabled) { transform: scale(0.98); }
-.tp-edit-day-add-card:disabled { opacity: 0.5; cursor: not-allowed; }
-.tp-edit-day-add-card .plus {
-  display: inline-grid; place-items: center;
-  width: 24px; height: 24px;
-  background: var(--color-accent-fill);
-  color: var(--color-accent-foreground);
-  border-radius: var(--radius-full);
-  font-weight: 700;
-  flex-shrink: 0;
-}
-.tp-edit-day-add-card .plus .svg-icon { width: 14px; height: 14px; }
+.tp-edit-day-add-card { margin-inline: auto; }
 
 /* v2.33.7: gap placeholder — 中間刪 day 留 dashed 框，user 點即可加回 */
 .tp-edit-day-gap {
@@ -1264,7 +1228,7 @@ export default function EditTripPage() {
 
                         <button
                           type="button"
-                          className="tp-edit-day-add-card"
+                          className="tp-edit-day-add-card tp-btn tp-btn-block"
                           onClick={() => handleAddDay('start')}
                           disabled={daysMutating}
                           data-testid="edit-trip-day-prepend"
@@ -1335,7 +1299,7 @@ export default function EditTripPage() {
 
                         <button
                           type="button"
-                          className="tp-edit-day-add-card"
+                          className="tp-edit-day-add-card tp-btn tp-btn-block"
                           onClick={() => handleAddDay('end')}
                           disabled={daysMutating}
                           data-testid="edit-trip-day-append"

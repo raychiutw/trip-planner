@@ -100,9 +100,9 @@ describe('#2 中欄 .tp-stack-mid 要有自己的表面色（TitleBar 下方不�
     expect(TOKENS).toMatch(/\.tp-stack-mid\s*\{/);
   });
 
-  it('.tp-stack-mid 用 --color-secondary（與 TripPage 的 .tp-trip-page-shell 同階）', () => {
+  it('.tp-stack-mid 用頁面底（與 TripPage 的 .tp-trip-page-shell 同階）', () => {
     const body = ruleBody(TOKENS, '.tp-stack-mid');
-    expect(body).toMatch(/background:\s*var\(--color-secondary\)/);
+    expect(body).toMatch(/background:\s*var\(--color-background\)/);
   });
 
   it('.tp-stack-mid 撐滿欄高，短內容時下方也不露 base', () => {

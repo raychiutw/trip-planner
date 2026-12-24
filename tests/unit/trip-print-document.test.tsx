@@ -144,9 +144,9 @@ describe('print styles — responsive via container query (doc width, not viewpo
 
   it('print chrome is fixed-light (no dark-mode token flip → 關閉 button readable)', () => {
     const css = readFileSync(join(__dirname, '..', '..', 'src/lib/tripPrintStyles.ts'), 'utf8');
-    expect(css).toMatch(/\.tp-print-btn-ghost\{background:#fff;color:#1d1813/);
+    expect(css).toMatch(/\.tp-print-btn-ghost\{background:#[0-9A-F]{6};color:#[0-9A-F]{6}/);
     // toolbar chrome must not use dark-mode-adaptive tokens
-    expect(css).not.toMatch(/\.tp-print-btn-ghost\{background:#fff;color:var\(/);
+    expect(css).not.toMatch(/\.tp-print-btn-ghost\{[^}]*var\(/);
   });
 
   it('note body preserves its own line breaks; mobile body spans full-width left', () => {

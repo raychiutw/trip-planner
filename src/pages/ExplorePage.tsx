@@ -297,7 +297,7 @@ const SCOPED_STYLES = `
   display: inline-flex; align-items: center; gap: 6px;
   flex-wrap: wrap;
 }
-/* v2.55.73 動態細類 chip — 數量 badge + 三色 tone（吃=深可可／看買=柔褐／住移動=焦糖）。 */
+/* v2.55.73 動態細類 chip — 數量 badge + 分類 tone（吃=深可可／看買=柔褐／住移動=焦糖）。 */
 .explore-subtab-count {
   margin-left: 5px; font-size: var(--font-size-caption2); font-weight: 700;
   font-variant-numeric: tabular-nums; /* #1423：不用 opacity（會把對比稀釋到 2.75） */
@@ -374,11 +374,6 @@ const SCOPED_STYLES = `
   background: var(--color-destructive-bg); color: var(--color-destructive);
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
 }
-.explore-search-error button {
-  min-height: 44px; padding-inline: 12px; flex-shrink: 0;
-  border: 1px solid currentColor; border-radius: var(--radius-md);
-  background: transparent; color: inherit; font: inherit; cursor: pointer;
-}
 
 /* v2.31.22: category filter 0 結果 empty state — 暖 placeholder + reset CTA */
 .explore-filter-empty {
@@ -445,7 +440,7 @@ export default function ExplorePage() {
   const moreRef = useRef<HTMLDetailsElement>(null);
 
   // v2.55.73: 動態細類 chip（Variant C）— 由當前結果的 Google primaryType 生成、依數量
-  // 排序、帶父類三色 tone。前 INLINE_CHIP_LIMIT 個 inline，其餘進「更多」選單。
+  // 排序、帶父類 tone。前 INLINE_CHIP_LIMIT 個 inline，其餘進「更多」選單。
   const INLINE_CHIP_LIMIT = 4;
   const fineCategories = useMemo(() => {
     const byLabel = new Map<string, { label: string; tone: string; count: number }>();
@@ -827,7 +822,7 @@ export default function ExplorePage() {
 
             <div className="explore-subtabs" role="group" aria-label="景點類別">
               {/* v2.55.73: 動態細類 chip — 「為你推薦」永遠第一，其餘由結果 primaryType
-                  生成、依數量排序、帶三色 tone。前 4 inline，長尾收進「更多」details 選單。 */}
+                  生成、依數量排序、帶分類 tone。前 4 inline，長尾收進「更多」details 選單。 */}
               <button
                 type="button"
                 aria-pressed={activeCategory === 'all'}
@@ -894,7 +889,7 @@ export default function ExplorePage() {
             {searchError && results.length > 0 && !searching && (
               <div className="explore-search-error" role="alert">
                 <span>{mapsMessage ? `${mapsMessage}，仍顯示先前結果。` : '搜尋失敗，仍顯示先前結果。'}</span>
-                <button type="button" onClick={() => void runSearch(query.trim())}>重新搜尋</button>
+                <button type="button" className="tp-btn tp-btn-inline" onClick={() => void runSearch(query.trim())}>重新搜尋</button>
               </div>
             )}
 
@@ -945,7 +940,7 @@ export default function ExplorePage() {
                       const isSaving = savingIds.has(poi.place_id);
                       return (
                         <article className="explore-poi-card" key={poi.place_id} data-tone={poiTypeToTone(mapNominatimCategory(poi.category))}>
-                          {/* 裝飾 cover（純三色漸層、無語意）maintains aria-hidden。
+                          {/* 裝飾 cover（分類實色加圖示，類型另有文字標籤）maintains aria-hidden。
                               interactive 按鈕移到 card 直屬（card 是 position:relative 定位脈絡，
                               位置不變）— 否則 aria-hidden 會把收藏/加入行程按鈕從 a11y tree 移除。 */}
                           <div className="explore-poi-cover" aria-hidden="true"><Icon name={CATEGORY_ICON[mapNominatimCategory(poi.category)]} /></div>

@@ -78,9 +78,8 @@ function fmtCreated(iso: string | null | undefined): string {
 const STYLE = `
 .tp-sharemodal-backdrop{position:fixed;inset:0;z-index:var(--z-modal,1000);background:rgba(42,31,24,.45);display:flex;align-items:flex-start;justify-content:center;padding:18px;overflow-y:auto;}
 /* G9（W4r）：寫死 hex → 語意 token，讓 body.dark 既有覆寫自動生效（不改 JSX/字級/容器/圓角
- * —— 那是 W11 範圍）。fill 態（建立/pill.on/copy）用 --color-accent-fill + --color-accent-foreground
- * （純 --color-accent 白字對比 3.77 未過 AA，owner 2026-07-20 已裁決）；tonal 態（seg.on/badge/new）
- * 用 --color-accent-subtle + --color-accent-text；backdrop/shadow 的 rgba 屬 overlay/陰影、雙態通用保留。 */
+ * —— 那是 W11 範圍）。按鈕與分段用共用的 .tp-btn／.tp-segment；tonal 態（badge/new）
+ * 用 --color-accent-bg + --color-accent-text；backdrop/shadow 的 rgba 屬 overlay/陰影、雙態通用保留。 */
 .tp-sharemodal{background:var(--color-secondary);color:var(--color-foreground);width:100%;max-width:460px;border-radius:14px;box-shadow:0 16px 48px rgba(42,31,24,.3);padding:20px;font-family:inherit;margin:auto;}
 /* 觸控目標 ≥ 44（#1587 20）：一條規則涵蓋所有可點元素，新增按鈕時加進這個選擇器。 */
 

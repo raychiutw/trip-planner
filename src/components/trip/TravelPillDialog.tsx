@@ -104,7 +104,7 @@ const SCOPED_STYLES = `
 
 .tp-travel-dialog-footer { display: flex; margin-top: 16px; justify-content: flex-end; }
 
-/* v2.55.46 同一地點/免交通 — 中性整列，與交通方式晶片視覺區隔（非柔褐/ sage 選取態）。 */
+/* v2.55.46 同一地點/免交通 — 中性整列，與交通方式晶片視覺區隔（非選取態）。 */
 .tp-travel-sameplace-sep {
   display: flex; align-items: center; gap: 10px;
   margin: 13px 2px 0; color: var(--color-muted); font-size: var(--font-size-caption);

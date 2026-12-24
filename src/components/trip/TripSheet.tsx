@@ -48,6 +48,7 @@ const SCOPED_STYLES = `
  * 桌機 hide X — sheet 切換靠 tab header (.trip-sheet-tabs)，不需 close。
  * Mobile <1024px X 仍保留（mobile sheet 是 slide-up overlay，X dismiss 合理）。 */
 @media (min-width: 1024px) {
+  .trip-sheet-close { display: none; }
 }
 .trip-sheet-body { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 .trip-sheet-placeholder {

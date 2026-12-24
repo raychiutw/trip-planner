@@ -206,17 +206,14 @@ describe('分享對話框', () => {
     expect(name).not.toBe(x.getAttribute('aria-label'));
   });
 
-  it('#19 有效期限分段控制不折行（不會留下只有「自訂」的孤列）：單列並可橫向捲動', () => {
-    const rule = cssRule(STYLE, '.tp-sharemodal-seg');
-    expect(rule).toMatch(/flex-wrap:\s*nowrap/);
-    expect(rule).toMatch(/overflow-x:\s*auto/);
-    expect(rule).toMatch(/max-width:\s*100%/);
-    expect(rule).not.toMatch(/width:\s*fit-content/);
+  it('#19 有效期限用共用分段切換，不折行（不會留下只有「自訂」的孤列）', () => {
+    render(<ShareLinkModal tripId="t1" open onClose={() => {}} />);
+    expect(screen.getByRole('button', { name: '永久' }).parentElement).toHaveClass('tp-segment');
+    expect(cssRule(TOKENS, '.tp-segment')).toMatch(/grid-auto-flow:\s*column/);
   });
 
   it.each([
-    '.tp-sharemodal-x', '.tp-sharemodal-input', '.tp-sharemodal-pill', '.tp-sharemodal-seg button',
-    '.tp-sharemodal-create', '.tp-sharemodal-act', '.tp-sharemodal-anon',
+    '.tp-sharemodal-input', '.tp-sharemodal-anon',
   ])('#20 %s 的觸控高度 ≥ 44（--spacing-tap-min，由共用規則涵蓋）', (sel) => {
     const rules = [...STYLE.matchAll(/([^{}]+)\{([^}]*)\}/g)];
     const covered = rules.some(([, selectors, body]) => selectors.split(',').map((x) => x.trim()).includes(sel)
@@ -224,8 +221,12 @@ describe('分享對話框', () => {
     expect(covered, `${sel} 沒有被任何 min-height: var(--spacing-tap-min) 規則涵蓋`).toBe(true);
   });
 
-  it('#20 ✕ 是 44×44', () => {
-    expect(cssRule(STYLE, '.tp-sharemodal-x')).toMatch(/min-width:\s*var\(--spacing-tap-min\)/);
+  it('#20 ✕ 是 44×44 的共用圓鈕，其他按鈕都用共用按鈕', () => {
+    const src = read('src/components/share/ShareLinkModal.tsx');
+    for (const cls of ['tp-sharemodal-x tp-btn tp-btn-circle', 'tp-sharemodal-pill tp-btn', 'tp-sharemodal-create tp-btn', 'tp-sharemodal-act tp-btn']) expect(src).toContain(cls);
+    expect(src.match(/tp-sharemodal-(x|pill|create|act)(?![\w-]| tp-btn)[`"]/g) ?? []).toEqual([]);
+    expect(cssRule(TOKENS, '.tp-btn')).toMatch(/height:\s*44px/);
+    expect(cssRule(TOKENS, '.tp-btn-circle')).toMatch(/width:\s*44px/);
   });
 });
 

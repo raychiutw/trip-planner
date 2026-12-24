@@ -67,9 +67,7 @@ ${AUTH_LAYOUT_STYLES}
 .tp-verify-banner {
   display: flex; gap: 12px;
   background: var(--color-accent-bg);
-  /* 底是同色系淡底（tonal）→ 走 -text-on-tonal（DESIGN.md §Color Approach 通則）。
-   * 原本直接用 --color-accent 疊 --color-accent-subtle 只有 3.24:1，低於 AA 的 4.5；
-   * 換成 --color-accent-text-on-tonal 後 5.76:1。#1157 */
+  /* 底是同色系淡底（tonal）→ 走 --color-accent-text（DESIGN.md §Color Approach 通則），不用 --color-accent。#1157 */
   color: var(--color-accent-text);
   padding: 14px 16px;
   border-radius: var(--radius-md);
@@ -87,8 +85,7 @@ ${AUTH_LAYOUT_STYLES}
   font-size: var(--font-size-footnote); color: var(--color-muted);
 }
 .tp-verify-footer a {
-  /* 底是頁面色（--color-background）→ 走 -text（非 -text-on-tonal）。原本 --color-accent
-   * 疊頁面底只有 3.65:1；換成 --color-accent-text 後 5.35:1。#1157 */
+  /* 底是頁面色（--color-background）→ 走 --color-accent-text，不用 --color-accent。#1157 */
   color: var(--color-accent-text);
   font-weight: 600;
   text-decoration: none;

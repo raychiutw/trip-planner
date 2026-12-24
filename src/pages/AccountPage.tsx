@@ -473,9 +473,9 @@ export default function AccountPage() {
   const displayName = user ? currentName || user.email.split('@')[0] || user.email : '';
   const initial = displayName.charAt(0).toUpperCase();
 
-  // v2.54.10「依設定分區三色」(mockup V1)：每組設定一色，由 group.tone 驅動 row icon chip。
-  // 語意延伸：應用程式=accent 柔褐（你的偏好）、共編&整合=sage、帳號=pink（user 拍板，
-  // 與初版 mockup 的 sage↔pink 對調）。登出維持紅（.is-danger 覆寫，不混三色）。
+  // v2.54.10「依設定分區分色」(mockup V1)：每組設定一色，由 group.tone 驅動 row icon chip。
+  // 語意延伸：應用程式=accent 柔褐（你的偏好）、共編&整合=caramel 焦糖、
+  // 帳號=cocoa 深可可。登出維持紅（.is-danger 覆寫，不跟 tone）。
   const groups: { key: string; label: string; tone: 'accent' | 'caramel' | 'cocoa'; rows: SettingsRow[] }[] = [
     {
       key: 'application',

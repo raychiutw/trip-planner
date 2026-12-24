@@ -198,7 +198,7 @@ export const STOP_POI_CARD_STYLES = `
   line-height: 1.55;
 }
 
-/* 設為正選 按鈕（沿用 EditEntryPage .set-master：terracotta tonal，粉底備選卡上仍清晰）。 */
+/* 設為正選 按鈕（沿用 EditEntryPage .set-master：terracotta tonal）。 */
 .tp-rail-poi-actions { display: flex; gap: 8px; margin-top: 10px; }
 
 /* 起訖時間 chip（V2）：header sub-line 內可點膠囊，terracotta tonal + pencil；空值虛線提示。 */
@@ -313,7 +313,7 @@ export const TIMELINE_RAIL_STYLES = `
 }
 
 /* 2026-07-07 跨天拖拉：拖曳懸停本日 rail 時淡高亮（drop-target 回饋）。
- * neutral 陰影 + 淡底，不用 tone 框（三色系統雷：tone 太淺別當框）。 */
+ * neutral 陰影 + 淡底，不用 tone 框（tone 太淺別當框）。 */
 .tp-rail-body.is-drop-target {
   background: var(--color-secondary);
   border-radius: var(--radius-md);

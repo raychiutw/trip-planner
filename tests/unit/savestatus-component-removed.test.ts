@@ -40,7 +40,7 @@ describe('PR18 (A): TimelineRail note autosave silent + toast on error', () => {
   });
 
   it('完成 button 仍存在 (純關閉，不 fire save)', () => {
-    expect(TIMELINE).toMatch(/className="tp-rail-note-cancel"/);
+    expect(TIMELINE).toMatch(/className="tp-rail-note-cancel tp-btn tp-btn-inline"/);
   });
 });
 

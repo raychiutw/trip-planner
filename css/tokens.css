@@ -286,9 +286,9 @@ body:not(.dark) { color-scheme: light; }
 body {
     --color-glass-nav: color-mix(in srgb, var(--color-background) 92%, transparent);
 
-    /* 玻璃材質：底部 tab、標題列按鈕、Day tab、地圖控制項共用。偏不透明，讓上面的字不受底下內容影響；
+    /* 玻璃材質：底部 tab、標題列按鈕、Day tab、地圖控制項共用。
      * 用卡片色而非中性白，深淺色都跟著色票走。 */
-    --tabbar-tint: rgba(253, 249, 242, 0.9);
+    --tabbar-tint: rgba(253, 249, 242, 0.6);
     --tabbar-filter: blur(28px) saturate(150%);
     --tabbar-rim: 1px solid rgba(42, 31, 24, 0.08);
     --tabbar-shadow: 0 3px 14px rgba(42, 31, 24, 0.12);
@@ -316,7 +316,7 @@ input, select, textarea {
     font-size: max(16px, 1em);
 }
 body.dark {
-    --tabbar-tint: rgba(55, 44, 35, 0.93);
+    --tabbar-tint: rgba(45, 35, 27, 0.6);
     --tabbar-rim: 1px solid rgba(243, 233, 220, 0.14);
     --tabbar-shadow: 0 3px 14px rgba(18, 12, 8, 0.4);
 }
@@ -1245,7 +1245,7 @@ body.dark {
  *   選中：.is-active／.is-selected／aria-pressed="true"
  *
  * 新增按鈕先從這裡選，不要在頁面另外寫尺寸、圓角與底色；
- * tests/e2e/hig-look-rules.js 會量每個場景的按鈕。標題列按鈕是 .tp-titlebar-*。 */
+ * tests/e2e/hig-look-rules.js 會量每個場景的按鈕。標題列按鈕是 tp-titlebar 家族。 */
 .tp-btn {
   position: relative;
   display: inline-flex;
@@ -1872,7 +1872,7 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
   .tp-titlebar-back--labeled { width: var(--spacing-tap-min); padding: 0; justify-content: center; }
   .tp-titlebar-back--labeled .tp-titlebar-back-label { display: none; }
   .tp-titlebar:not([data-large-mode]) .tp-titlebar-title:has(.tp-titlebar-trip-title) { overflow: visible; }
-  .tp-titlebar:not([data-large-mode]) .tp-titlebar-trip-title { margin-left: 0; padding: 0 12px 0 16px; }
+  .tp-titlebar:not([data-large-mode]) .tp-titlebar-trip-title { margin-left: 0; padding: 0 12px 0 16px; font-size: var(--font-size-button); }
   .tp-titlebar[data-large-mode] .tp-titlebar-actions { margin-left: auto; }
   .tp-titlebar[data-large-mode] .tp-titlebar-title--inline {
     position: absolute;
@@ -1921,9 +1921,8 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
 }
 .tp-titlebar-action:hover {
   background: var(--color-hover);
-  /* 底是同色系 tint（--color-hover）→ 走 -text-on-tonal（DESIGN.md §Color Approach 通則）。
-   * 原本 --color-accent 疊 --color-hover：light 3.27:1、dark 3.82:1，label 是 16px/600 屬
-   * 一般文字、門檻 4.5，兩個色系都不達標。改後 light 5.81:1、dark 5.11:1。#1169
+  /* 底是同色系 tint（--color-hover）→ 走 --color-accent-text（DESIGN.md §Color Approach 通則），不用 --color-accent：label 屬
+   * 一般文字、門檻 4.5。#1169
    *
    * 這是**共用 chrome** —— .tp-titlebar-action 出現在每個有動作按鈕的 TitleBar 上。既有
    * e2e axe 守衛對 /trips、/favorites、/account 全綠，只是因為沒有任何一支測試去 hover 它。 */

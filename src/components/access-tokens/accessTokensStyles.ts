@@ -49,9 +49,6 @@ body.dark .tp-at-count { color: var(--color-foreground); }
 .tp-at-trips-empty { padding: 12px 0; font-size: var(--font-size-footnote); color: var(--color-muted); }
 
 .tp-at-seg { display: flex; flex-wrap: wrap; gap: 8px; }
-.tp-at-seg button { min-height: 44px; padding: 0 14px; border-radius: var(--radius-full); border: 1px solid var(--color-border); background: var(--color-secondary); font: inherit; font-size: var(--font-size-footnote); font-weight: 600; color: var(--color-foreground); cursor: pointer; }
-.tp-at-seg button[aria-pressed="true"] { background: var(--color-accent-fill); border-color: var(--color-accent-fill); color: var(--color-accent-foreground); }
-.tp-at-seg button:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
 .tp-at-date { margin-top: 12px; max-width: 220px; }
 
 .tp-at-backdrop { position: fixed; inset: 0; z-index: var(--z-modal, 9000); background: rgba(20, 14, 9, 0.42); display: grid; place-items: center; padding: 16px; }

@@ -72,13 +72,6 @@ const SCOPED_STYLES = `
   min-height: 100%;
   background: var(--color-background);
 }
-/* 2026-07-21 dark-mode elevation audit：桌機第三欄（TripStackLayout 右欄 bare panel）
- * 內比中欄內容再高一階 — 面板自己不透明背景需對齊 .app-shell-sheet 的
- * --color-tertiary，否則覆蓋掉那層 base（見 AppShell.tsx 註解）。手機整頁模式
- * （面板在 .app-shell-main 內）不受此 override 影響，維持原本 --color-background。 */
-.app-shell-sheet .tp-ai-health-shell {
-  background: var(--color-background);
-}
 .tp-ai-health-body {
   padding: 16px;
   max-width: 720px;

@@ -141,20 +141,20 @@ describe('TpMap.markerStyle (color contract)', () => {
 
   it('idle without dayColor falls back to muted neutral', () => {
     const style = markerStyle(pin(1, 1), false, false);
-    expect(style.stroke).toBe('#C1C1C1');
-    expect(style.text).toBe('#6A6A6A');
+    expect(style.stroke).toBe('#C8B89F');
+    expect(style.text).toBe('#655241');
   });
 
   it('past marker mutes both stroke + label (regardless of dayColor)', () => {
     const style = markerStyle(pin(1, 1), false, true, '#FF6B35');
-    expect(style.stroke).toBe('#E0E0E0');
-    expect(style.text).toBe('#C1C1C1');
+    expect(style.stroke).toBe('#DCCFBD');
+    expect(style.text).toBe('#806A55');
   });
 
   it('focused marker uses accent color + larger size', () => {
     const style = markerStyle(pin(1, 1), true, false, '#FF6B35');
     expect(style.fill).toBe('#8A6038'); // ACCENT_COLOR
-    expect(style.text).toBe('#FFFFFF'); // ACCENT_FG
+    expect(style.text).toBe('#FDF9F2'); // ACCENT_FG
     expect(style.size).toBeGreaterThan(28); // larger than idle 28 → focused 36
   });
 });

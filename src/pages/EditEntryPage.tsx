@@ -497,23 +497,6 @@ const SCOPED_STYLES = `
   color: var(--color-muted);
 }
 .tp-edit-entry-alt-actions { display: flex; gap: 4px; flex-shrink: 0; }
-.tp-edit-entry-alt-actions button {
-  width: 44px; height: 44px;
-  background: transparent;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  color: var(--color-muted);
-  font-size: var(--font-size-footnote);
-  display: inline-flex; align-items: center; justify-content: center;
-  cursor: pointer;
-}
-.tp-edit-entry-alt-actions button .svg-icon { width: 18px; height: 18px; }
-.tp-edit-entry-alt-actions button:focus-visible {
-  outline: 2px solid var(--color-focus-ring);
-  outline-offset: 2px;
-  box-shadow: 0 0 0 2px var(--color-background);
-}
-.tp-edit-entry-alt-actions button[disabled] { opacity: 0.4; cursor: not-allowed; }
 .tp-edit-entry-alt-empty {
   color: var(--color-muted);
   font-size: var(--font-size-footnote);
@@ -1807,6 +1790,7 @@ function EditEntryPageContent() {
                         <div className="tp-edit-entry-alt-actions">
                           <button
                             type="button"
+                            className="tp-btn tp-btn-circle"
                             aria-label={`上移 ${alt.name}`}
                             disabled={idx === 0 || altPending != null}
                             onClick={() => void handleReorderAlternate(alt.poiId, 'up')}
@@ -1814,6 +1798,7 @@ function EditEntryPageContent() {
                           ><Icon name="chevron-up" /></button>
                           <button
                             type="button"
+                            className="tp-btn tp-btn-circle"
                             aria-label={`下移 ${alt.name}`}
                             disabled={idx === alternates.length - 1 || altPending != null}
                             onClick={() => void handleReorderAlternate(alt.poiId, 'down')}
@@ -1830,7 +1815,7 @@ function EditEntryPageContent() {
                           </button>
                           <button
                             type="button"
-                            className="alt-delete tp-btn tp-btn-inline tp-btn-destructive"
+                            className="alt-delete tp-btn tp-btn-circle tp-btn-destructive"
                             aria-label={`移除備選 ${alt.name}`}
                             disabled={altPending != null}
                             onClick={() => handleRemoveAlternate(alt)}

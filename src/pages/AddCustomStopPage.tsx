@@ -559,7 +559,7 @@ export default function AddCustomStopPage() {
                   <input
                     id="cs-address"
                     type="text"
-                    className="tp-custom-stop-input"
+                    className="tp-custom-stop-input tp-input-long"
                     value={typeahead.query}
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder="輸入地址縮放地圖（選填）"

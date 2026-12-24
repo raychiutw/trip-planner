@@ -53,7 +53,7 @@ describe('EditTripPage — v2.33.0 行程天數 section', () => {
   it('prepend / append testid + Icon plus 用 card style', () => {
     expect(EDIT_TRIP_SRC).toMatch(/data-testid="edit-trip-day-prepend"/);
     expect(EDIT_TRIP_SRC).toMatch(/data-testid="edit-trip-day-append"/);
-    expect(EDIT_TRIP_SRC).toMatch(/className="tp-edit-day-add-card"/);
+    expect(EDIT_TRIP_SRC).toMatch(/className="tp-edit-day-add-card tp-btn tp-btn-block"/);
   });
 
   it('per-row ✕ testid + has-entries-warning class', () => {
@@ -96,9 +96,8 @@ describe('EditTripPage — v2.33.0 行程天數 section', () => {
     expect(EDIT_TRIP_SRC).not.toMatch(/const dateRange = original\?\.startDate/);
   });
 
-  it('CSS class .tp-edit-day-add-card + min-height 56px + accent-subtle bg', () => {
-    expect(EDIT_TRIP_SRC).toMatch(/\.tp-edit-day-add-card\s*\{[\s\S]{0,500}min-height:\s*56px/);
-    expect(EDIT_TRIP_SRC).toMatch(/\.tp-edit-day-add-card\s*\{[\s\S]{0,500}background:\s*var\(--color-accent-subtle\)/);
+  it('「加一天」用共用整寬按鈕', () => {
+    expect(EDIT_TRIP_SRC.match(/className="tp-edit-day-add-card tp-btn tp-btn-block"/g)).toHaveLength(2);
   });
 
   it('v2.33.3: day row 顯示 「N 個景點 · X km」對齊 mockup', () => {

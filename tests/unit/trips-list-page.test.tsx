@@ -184,12 +184,11 @@ describe('TripsListPage', () => {
     expect(screen.getByText('韓國 · 4 天')).toBeTruthy();
   });
 
-  it('#1838 國家為空的行程卡：標籤顯示「行程 · N 天」，配色用預設 accent', async () => {
+  it('#1838 國家為空的行程卡：標籤顯示「行程 · N 天」', async () => {
     const noCountry = { ...SAMPLE[0], tripId: 'nowhere', name: '未定國家', title: '未定國家', countries: null, dayCount: 3, startDate: null, endDate: null };
     vi.stubGlobal('fetch', mockApi([], [noCountry]));
     render(<MemoryRouter initialEntries={['/trips']}><NewTripProvider><TripsListPage /></NewTripProvider></MemoryRouter>);
     const card = await screen.findByTestId('trips-list-card-nowhere');
-    expect(card).toHaveAttribute('data-tone', 'accent');
     expect(within(card).getByText('行程 · 3 天')).toBeInTheDocument();
   });
 

@@ -209,10 +209,10 @@ describe('ExplorePage — Section 4.9 card cover + region + subtabs', () => {
     await waitFor(() => {
       expect(getByTestId('explore-save-btn-p7')).toBeTruthy();
     });
-    // v2.54.11: cover 漸層改依卡的三色 tone（取代舊 8 色 hash 裝飾）。tone 在 card 上、
+    // v2.54.11: cover 底色依卡的 tone（取代舊 8 色 hash 裝飾）。tone 在 card 上、
     // cover 經 CSS（.explore-poi-card[data-tone] .explore-poi-cover）繼承，cover 本身不再帶 data-tone。
     const card = container.querySelector('.explore-poi-card');
-    expect(card?.getAttribute('data-tone')).toMatch(/^(accent|sage|pink|neutral)$/);
+    expect(card?.getAttribute('data-tone')).toMatch(/^(accent|caramel|cocoa|neutral)$/);
     const cover = container.querySelector('.explore-poi-cover');
     expect(cover?.getAttribute('data-tone')).toBeNull();
     // heart button class 含 explore-poi-heart
@@ -225,7 +225,7 @@ describe('ExplorePage — Section 4.9 card cover + region + subtabs', () => {
     expect(heartBtn.closest('.explore-poi-card')).not.toBeNull();
   });
 
-  it('卡 data-tone 依 POI 類型映射（restaurant→粉 / museum→柔褐 / hotel→sage）', async () => {
+  it('卡 data-tone 依 POI 類型映射（restaurant→深可可 / museum→柔褐 / hotel→焦糖）', async () => {
     // v2.54.11 review F3：行為證明 category → tone 綁定（非僅「四色之一」）。
     mockSearch([
       { place_id: 'r1', name: '拉麵店', address: 'X', lat: 1, lng: 1, category: 'restaurant' },
@@ -241,9 +241,9 @@ describe('ExplorePage — Section 4.9 card cover + region + subtabs', () => {
     const cards = Array.from(container.querySelectorAll('.explore-poi-card'));
     const toneByName = (n: string) =>
       cards.find((c) => c.querySelector('.poi-name')?.textContent === n)?.getAttribute('data-tone');
-    expect(toneByName('拉麵店')).toBe('pink'); // restaurant → 吃 → 粉
+    expect(toneByName('拉麵店')).toBe('cocoa'); // restaurant → 吃 → 深可可
     expect(toneByName('博物館')).toBe('accent'); // museum → 景點 → 柔褐
-    expect(toneByName('飯店')).toBe('sage'); // hotel → 住 → sage
+    expect(toneByName('飯店')).toBe('caramel'); // hotel → 住 → 焦糖
   });
 
   it('rating meta line 顯示 ★ icon', async () => {

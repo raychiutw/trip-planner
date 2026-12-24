@@ -42,7 +42,7 @@ describe('W5 G15 — 降低透明度 / 提高對比 全玻璃面降級', () => {
       const block = mediaBlock(cond);
       expect(block, `${cond} block 缺失`).not.toBe('');
       expect(block).toMatch(/--blur-glass:\s*0px/);
-      expect(block).toMatch(/\.tp-bottom-nav,\s*\.tp-page-bottom-bar\s*\{\s*background:\s*var\(--color-background\)/);
+      expect(block).toMatch(/\.tp-bottom-nav,\s*\.tp-page-bottom-bar\s*\{\s*background:\s*var\(--color-secondary\)/);
       expect(block).toMatch(/--tabbar-filter:\s*none/);
     });
   }

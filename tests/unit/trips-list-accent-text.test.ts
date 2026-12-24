@@ -6,7 +6,7 @@ import { resolve } from 'path';
  * #1156 · 行程一覽頁 call-site 守衛 —— 品牌柔褐不得直接當文字色。
  *
  * 分工：token 之間的對比數值由 tests/unit/tokens-css.test.ts（#1153）守，
- * 那裡已經驗過 accent-text / accent-text-on-tonal 在 light 與 dark 都達 4.5。
+ * 那裡已經驗過 accent-text 在 light 與 dark 都達 4.5。
  * 這支只守「call-site 有沒有挑對 token」，不重算對比。
  *
  * 為什麼需要這一支、而不是靠 tests/e2e/a11y-axe.spec.js：
@@ -114,23 +114,13 @@ const ACCENT_AS_TEXT = /(^|[;{\s])color:\s*(var\(\s*--color-accent(-[23])?\s*[,)
  */
 const ACCENT_ALIAS_AS_TEXT = /(^|[;{\s])color:\s*var\(\s*--t\s*[,)]/m;
 
-/**
- * 允許繼續用 --color-accent 當 color 的例外：aria-hidden 的純裝飾圖示。
- * WCAG 1.4.11 把 pure decoration 列為**明文例外**（不是「適用但門檻降到 3:1」）—— 兩者旁邊
- * 都另有文字標籤，圖示本身不承載資訊，所以沒有任何對比門檻拘束它們。
- * 我們仍自訂 3:1 下限（實測 3.24:1）當安全邊際，理由見下面 aria-hidden 那條測試：
- * 一旦圖示不再是裝飾，1.4.11 就**真的**適用、門檻正好是 3:1，那時 3.24 才是唯一的緩衝。
- * 硬換成深色前景 token 會在淺 tonal 圓底上過深、與同頁其他圖示不協調（見票的「已知的坑」）。
- */
-const DECORATIVE_ICON_RULES = [
-  '.tp-trip-card-new .tp-new-icon',
-  '.tp-trips-empty-hero .tp-hero-icon',
-];
+/** 允許用 --color-accent 當 color 的例外。#1925 起裝飾圖示也用 --color-accent-text，沒有例外。 */
+const DECORATIVE_ICON_RULES: string[] = [];
 
 describe('TripsListPage 柔褐文字對比 call-site 守衛（#1156）', () => {
   const src = readFileSync(pagePath, 'utf-8');
 
-  it('SCOPED_STYLES 內 color: var(--color-accent) 只出現在裝飾圖示規則', () => {
+  it('SCOPED_STYLES 內 color: var(--color-accent) 不出現', () => {
     const offenders = flatRules(extractScopedStyles(src))
       .filter((r) => ACCENT_AS_TEXT.test(r.body))
       .map((r) => r.selector);
@@ -138,7 +128,7 @@ describe('TripsListPage 柔褐文字對比 call-site 守衛（#1156）', () => {
     expect(
       offenders.filter((s) => !DECORATIVE_ICON_RULES.includes(s)),
       '這些規則把品牌柔褐直接當文字色 —— 淺底上對比不足。'
-        + '底是頁面色請用 --color-accent-text，底是 tonal 請用 --color-accent-text-on-tonal。',
+        + '文字與圖示請用 --color-accent-text。',
     ).toEqual([]);
   });
 
@@ -151,21 +141,6 @@ describe('TripsListPage 柔褐文字對比 call-site 守衛（#1156）', () => {
       offenders,
       '這些規則透過 --t 別名間接把柔褐當文字色 —— 繞過主偵測式但對比一樣不足。',
     ).toEqual([]);
-  });
-
-  it('裝飾圖示例外清單沒有腐爛（規則被改名/刪除要炸掉，而不是靜默放行）', () => {
-    // 只驗 selector 字串存在是空洞的：`.tp-trip-card-new .tp-new-icon` 在 @media 內另有一條
-    // 同名的尺寸覆寫規則，就算 base 規則被改名，toContain 也永遠為真。
-    // 要驗的是「例外指向的那條規則，確實還帶著 color: var(--color-accent)」。
-    const rules = flatRules(extractScopedStyles(src));
-    for (const rule of DECORATIVE_ICON_RULES) {
-      const carrying = rules.filter((r) => r.selector === rule && ACCENT_AS_TEXT.test(r.body));
-      expect(
-        carrying.length,
-        `例外 ${rule} 實際帶 --color-accent 的規則有 ${carrying.length} 條，預期 1 條`
-        + '（0 = 規則被改名/刪除，或這條例外已是死條目該清掉；>1 = @media 覆寫也帶了色，需一併檢視）',
-      ).toBe(1);
-    }
   });
 
   it('--t-deep 放行的前提仍成立（它必須指向 --color-accent-deep）', () => {
@@ -181,18 +156,6 @@ describe('TripsListPage 柔褐文字對比 call-site 守衛（#1156）', () => {
       expect([...new Set(defs)], '--t-deep 不再指向 --color-accent-deep —— 放行它的前提垮了')
         .toEqual(['--color-accent-deep']);
     }
-  });
-
-  it('裝飾例外的前提仍成立：兩個圖示都還是 aria-hidden', () => {
-    // 這兩處留 --color-accent 的「全部」正當性，就是它們是 aria-hidden 的純裝飾 ——
-    // 那是 WCAG 1.4.11 的明文例外，沒有門檻拘束。前提一垮（圖示開始承載語意），
-    // 1.4.11 立刻適用、門檻 3:1，而現值只有 3.24、餘裕 0.24。
-    // 但 unit 守衛會因為它們在例外清單裡而放行、e2e 會因為 aria-hidden/單字元而看不到。
-    // 兩層都瞎，所以前提本身必須有人鎖。
-    expect(src, '.tp-new-icon 失去 aria-hidden → 3:1 例外不再成立')
-      .toMatch(/className="tp-new-icon"\s+aria-hidden="true"/);
-    expect(src, '.tp-hero-icon 失去 aria-hidden → 3:1 例外不再成立')
-      .toMatch(/className="tp-hero-icon"\s+aria-hidden="true"/);
   });
 
   it('規則上方的 CSS 註解不會混進 selector（否則例外清單會誤爆）', () => {
@@ -259,7 +222,7 @@ describe('TripsListPage 柔褐文字對比 call-site 守衛（#1156）', () => {
 
     // 尾端那條規則仍在掃描範圍內（截斷在它之前就會漏掉）。
     const selectors = flatRules(extractScopedStyles(src)).map((r) => r.selector);
-    expect(selectors).toContain('.tp-trips-load-error-btn:focus-visible');
+    expect(selectors).toContain('.tp-trips-load-error-desc');
   });
 
   it('抽取遇到裸 backtick 會炸而不是靜默截斷（守衛自身的 fail-open 防線）', () => {

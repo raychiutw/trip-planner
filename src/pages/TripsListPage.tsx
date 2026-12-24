@@ -90,7 +90,17 @@ const SCOPED_STYLES = `
 .tp-trips-next { margin-top: 16px; }
 .tp-trips-next .tp-card-menu-trigger { top: 12px; right: 12px; }
 .tp-trips-next .tp-brand-hero-title { padding-right: 32px; }
-.tp-trips-next-open { margin: 0; }
+.tp-trips-next-open {
+  margin: 0; padding: 0; border: 0; background: none;
+  font: inherit; color: inherit; letter-spacing: inherit; text-align: left;
+  cursor: pointer;
+}
+.tp-trips-next-open::after {
+  content: "";
+  position: absolute; inset: 0;
+  border-radius: inherit;
+}
+.tp-trips-next .tp-brand-hero:has(.tp-trips-next-open:hover) { filter: brightness(0.98); }
 .tp-trips-section-label {
   margin: 22px 4px 6px;
   font-size: var(--font-size-footnote);
@@ -309,7 +319,12 @@ const SCOPED_STYLES = `
   padding: 4px 12px; color: var(--color-muted);
 }
 /* 快捷鍵提示只給有實體鍵盤／指標裝置的人；觸控裝置隱藏 */
-.tp-trips-toolbar:has(.is-persistent) @media (hover: none), (pointer: coarse) { .tp-trips-search-hint { display: none; } }
+.tp-trips-toolbar:has(.is-persistent) .tp-trips-tabs { margin-left: auto; }
+.tp-trips-search-hint {
+  font: inherit; font-size: var(--font-size-caption2); color: var(--color-muted);
+  white-space: nowrap;
+}
+@media (hover: none), (pointer: coarse) { .tp-trips-search-hint { display: none; } }
 .tp-trips-search input {
   flex: 1; min-width: 0;
   border: 0; background: transparent;
@@ -359,7 +374,7 @@ const SCOPED_STYLES = `
 .tp-trip-card-new:hover {
   /* border 是非文字 UI，門檻 3:1，維持柔褐（DESIGN.md §Color Approach）。 */
   border-color: var(--color-accent);
-  /* #1156：hover 後底色換成 --color-accent-subtle（tonal）→ 文字改 -text-on-tonal。
+  /* #1156：hover 後底色換成 --color-accent-bg → 文字用 --color-accent-text。
    * 這一處 e2e 掃得到，見 tests/e2e/a11y-axe.spec.js 的 hover 場景。 */
   color: var(--color-accent-text);
   background: var(--color-accent-bg);
@@ -405,7 +420,7 @@ const SCOPED_STYLES = `
 
 /* Empty state hero — when user has 0 trips */
 .tp-trips-empty-hero {
-  background: var(--gradient-brand);
+  background: var(--color-hero);
   border-radius: var(--radius-hero);
   padding: 40px 24px 32px;
   text-align: center;
@@ -462,32 +477,6 @@ const SCOPED_STYLES = `
 `;
 
 type TripInfo = MyTrip;
-
-/**
- * destinationTone — 行程卡「依目的地三色切換」(v2.54.8)。
- *
- * 三色當分類/wayfinding 用：每個目的地穩定對應一個 tone，行程一覽照去的地方分色。
- * 常見國家**錨定**（日本=accent 柔褐、台灣=sage、韓國=pink，沿用 coverClass 的
- * .includes + JP>KR>TW 優先序，讓最常見的目的地穩定好看）；其餘國家用 deterministic
- * hash **輪替**這三色（不固定哪國哪色，但每國穩定一色、可擴到任何國家、不退化成全 neutral）。
- * 空/未知 → accent（柔褐，主色預設）。
- *
- * 注意這是「分類用色」（粉在此 = 某目的地，非 POI 語意的吃/收藏）—— DESIGN.md 已記此例外。
- */
-export type DestinationTone = 'accent' | 'caramel' | 'cocoa';
-const DEST_TONE_CYCLE: readonly DestinationTone[] = ['accent', 'caramel', 'cocoa'];
-export function destinationTone(countries: string | null | undefined): DestinationTone {
-  const c = (countries ?? '').toUpperCase().trim();
-  if (c.includes('JP')) return 'accent';
-  if (c.includes('KR')) return 'cocoa';
-  if (c.includes('TW')) return 'caramel';
-  if (!c) return 'accent';
-  // 未錨定國家：FNV-ish 32-bit hash → 三色之一，穩定且分布均勻。
-  let h = 0;
-  for (let i = 0; i < c.length; i++) h = (Math.imul(h, 31) + c.charCodeAt(i)) >>> 0;
-  // h % 3 ∈ {0,1,2} 永遠命中；?? 只為滿足 noUncheckedIndexedAccess，不會觸發。
-  return DEST_TONE_CYCLE[h % DEST_TONE_CYCLE.length] ?? 'accent';
-}
 
 /** 行程卡外框：持有自己的 ref 給右鍵 / Shift+F10 / Delete（#1695）。 */
 function TripCardWrap({ children, renderMenu, className }: {
@@ -943,7 +932,7 @@ export default function TripsListPage() {
                 title={
                   <button
                     type="button"
-                    className="tp-trips-next-open tp-btn tp-btn-inline"
+                    className="tp-trips-next-open"
                     onClick={(e) => handleCardClick(nextTrip.trip.tripId, e)}
                     data-testid={`trips-list-card-${nextTrip.trip.tripId}`}
                     aria-current={isWide && nextTrip.trip.tripId === effectiveSelectedId ? 'true' : undefined}
@@ -998,7 +987,6 @@ export default function TripsListPage() {
                       type="button"
                       onClick={(e) => handleCardClick(t.tripId, e)}
                       className={`tp-trip-card ${isActive ? 'is-active' : ''}`}
-                      data-tone={destinationTone(t.countries)}
                       data-ended={ended ? '' : undefined}
                       data-testid={`trips-list-card-${t.tripId}`}
                       aria-current={isActive ? 'true' : undefined}

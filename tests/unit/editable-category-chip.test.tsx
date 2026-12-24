@@ -10,12 +10,12 @@ describe('EditableCategoryChip', () => {
     expect(screen.queryByTestId('ec-pop')).toBeNull();
   });
 
-  // v2.54.7 三色：chip 依其分類 value 上 data-tone（吃=粉、住/移動=sage、玩看買=柔褐）。
-  it('carries data-tone matching its category (restaurant→pink, hotel→sage, attraction→accent)', () => {
+  // v2.54.7 三色：chip 依其分類 value 上 data-tone（吃=深可可、住/移動=caramel、玩看買=柔褐）。
+  it('carries data-tone matching its category (restaurant→cocoa, hotel→焦糖, attraction→accent)', () => {
     const { rerender } = render(<EditableCategoryChip value="restaurant" onChange={() => {}} testIdPrefix="ec" />);
-    expect(screen.getByTestId('ec-toggle').getAttribute('data-tone')).toBe('pink');
+    expect(screen.getByTestId('ec-toggle').getAttribute('data-tone')).toBe('cocoa');
     rerender(<EditableCategoryChip value="hotel" onChange={() => {}} testIdPrefix="ec" />);
-    expect(screen.getByTestId('ec-toggle').getAttribute('data-tone')).toBe('sage');
+    expect(screen.getByTestId('ec-toggle').getAttribute('data-tone')).toBe('caramel');
     rerender(<EditableCategoryChip value="attraction" onChange={() => {}} testIdPrefix="ec" />);
     expect(screen.getByTestId('ec-toggle').getAttribute('data-tone')).toBe('accent');
   });
