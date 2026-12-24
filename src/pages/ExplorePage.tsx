@@ -16,6 +16,7 @@ import { typedApi, unwrap } from '../lib/api/typed';
 import { ApiError } from '../lib/errors';
 import { mapsUnavailableMessage } from '../lib/mapsUnavailable';
 import { mapNominatimCategory, poiCategoryLabel } from '../lib/poiCategory';
+import { CATEGORY_ICON } from '../components/trip/CategoryPicker';
 import { poiTypeToTone } from '../lib/timelineUtils';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useCurrentUser } from '../hooks/useCurrentUser';
@@ -77,22 +78,11 @@ function readExploreContext(): ExploreContext | null {
 const SCOPED_STYLES = `
 /* 捲到底載更多的哨兵 / 結尾提示。哨兵本身要有高度，否則 IntersectionObserver
    永遠不會觸發（零高度元素在多數瀏覽器不算 intersecting）。 */
-.explore-load-more {
-  min-block-size: 44px;
-  width: 100%; border: 0; background: transparent;
-  display: grid;
-  place-items: center;
-  color: var(--color-muted);
-  font-size: 13px;
-  padding-block: 12px;
-}
-/* #1423：.is-end 原本被下一條 :not(:disabled) 蓋成 accent 色再疊 opacity .75（2.41／深色 3.95）。
- * 結尾提示是 muted 文字、不是可點的 CTA：排除 .is-end，且不用 opacity 稀釋。 */
-.explore-load-more.is-end { color: var(--color-muted); }
-.explore-load-more:not(:disabled):not(.is-end) { cursor: pointer; color: var(--color-accent-text); }
+
+.explore-load-more.is-end { min-block-size: 44px; padding-block: 12px; text-align: center; color: var(--color-muted); font-size: var(--font-size-footnote); }
 
 .explore-shell {
-  background: var(--color-secondary);
+  background: var(--color-background);
   height: 100%;
   overflow-y: auto;
 }
@@ -112,7 +102,7 @@ const SCOPED_STYLES = `
 
 .explore-search {
   display: flex; align-items: center; gap: 8px;
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border); border-radius: var(--radius-full);
   padding: 8px 16px; min-height: 48px;
 }
@@ -131,17 +121,6 @@ const SCOPED_STYLES = `
 @media (max-width: 760px) {
   .explore-search input { font-size: var(--font-size-body); }
 }
-.explore-search button {
-  padding: 8px 16px; border-radius: var(--radius-full);
-  background: var(--color-accent-fill); color: var(--color-accent-foreground);
-  border: none; cursor: pointer;
-  font: inherit; font-size: var(--font-size-footnote); font-weight: 600;
-  min-height: var(--spacing-tap-min);
-  /* 非 Apple 字型下輸入框預設寬度會把按鈕擠到文字直排換行；按鈕不縮、輸入框可縮 */
-  white-space: nowrap; flex-shrink: 0;
-}
-.explore-search button:disabled { opacity: 0.5; cursor: not-allowed; }
-.explore-search button:hover:not(:disabled) { filter: brightness(var(--hover-brightness)); }
 
 /* Selection toolbar — appears when ≥1 saved item is checked.
  * PR-X 2026-04-26：margin-bottom 16 給跟下方 POI grid 留間隔（user 指示）。 */
@@ -151,10 +130,10 @@ const SCOPED_STYLES = `
   gap: 12px;
   padding: 10px 14px;
   margin-bottom: 16px;
-  background: var(--color-accent-subtle);
+  background: var(--color-accent-bg);
   border: 1px solid var(--color-accent);
   border-radius: var(--radius-md);
-  font-size: var(--font-size-callout); color: var(--color-accent);
+  font-size: var(--font-size-callout); color: var(--color-accent-text);
 }
 /* .explore-toolbar-btn* 在 JSX 從未引用（dead CSS），統一由 .tp-action-btn
  * family (css/tokens.css) 提供 — 未來 toolbar UI 需要按鈕直接用新 class */
@@ -180,7 +159,7 @@ const SCOPED_STYLES = `
 }
 .explore-poi-card {
   position: relative;
-  background: var(--color-background); border: 1px solid var(--color-border);
+  background: var(--color-secondary); border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   display: flex; flex-direction: column;
   overflow: hidden;
@@ -192,24 +171,16 @@ const SCOPED_STYLES = `
   transform: translateY(-2px);
 }
 .explore-poi-card.is-selected { border-color: var(--color-accent); box-shadow: 0 0 0 1px var(--color-accent); }
-/* Section 4.9：cover placeholder — 16:9 漸層（v2.54.11 起依 POI 類型三色，見上方 .explore-poi-card[data-tone] .explore-poi-cover）*/
+/* Section 4.9：cover placeholder — 16:9 分類淡底 + 圖示 */
 .explore-poi-cover {
   position: relative;
   aspect-ratio: 16/9;
   width: 100%;
-  background: var(--color-tertiary);
+  display: grid; place-items: end start; padding: 12px;
+  background: var(--tone-bg);
+  color: var(--tone-text);
 }
-/* 三色：探索卡依 POI 類型上同色系淡底 + 類型標籤色 + cover 漸層（v2.54.11：cover 從舊的
-   8 色 hash 裝飾改成依 POI 類型三色，與行程一覽 cover 一致、整頁回歸木棕為主）。neutral 顯式
-   回 accent 柔褐。 */
-/* v2.55.89 V3 Phase 2：探索卡改 neutral system surface（design.md §8 收藏/探索不以色卡分類）。
-   卡底/border 走中性 secondary/tertiary；--tone/-deep 保留柔褐給 cover 漸層與 accent。 */
-.explore-poi-card[data-tone="accent"],
-.explore-poi-card[data-tone="sage"],
-.explore-poi-card[data-tone="pink"],
-.explore-poi-card[data-tone="neutral"] { --tone: var(--color-accent); --tone-deep: var(--color-accent-deep); --tone-subtle: var(--color-secondary); --tone-bg: var(--color-tertiary); }
-.explore-poi-card[data-tone] { background: var(--tone-subtle); border-color: var(--tone-bg); }
-.explore-poi-card[data-tone] .explore-poi-cover { background-image: linear-gradient(135deg, var(--tone) 0%, var(--tone-deep) 100%); }
+.explore-poi-cover .svg-icon { width: 32px; height: 32px; }
 .explore-poi-card .explore-poi-heart {
   position: absolute;
   top: 8px; right: 8px;
@@ -218,25 +189,21 @@ const SCOPED_STYLES = `
   border: 0; border-radius: 50%;
   /* H6 exception: heart icon on permanent rgba(0,0,0) overlay — text must
      stay light in both light/dark mode for contrast against dark backdrop. */
-  background: var(--glass-reduce-scrim, rgba(0, 0, 0, 0.45));
-  color: #ffffff;
+  background: var(--color-secondary);
+  color: var(--color-foreground);
   display: grid; place-items: center;
   cursor: pointer;
   transition: background 120ms, color 120ms, transform 120ms;
-  backdrop-filter: var(--glass-reduce-filter, blur(8px));
-  /* v2.54.11: cover 改三色後，已收藏的粉底愛心會疊在 food（粉）cover 上同色相溶、
-     邊界消失。加 neutral 陰影讓圓鈕在任何同色系 cover 上都浮起、邊界恆可辨（不靠淺 tone 當前景）。*/
+  /* 疊在同色系 cover 上也要看得出邊界。 */
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
 }
-.explore-poi-card .explore-poi-heart:hover:not(:disabled) { background: var(--glass-reduce-scrim-hover, rgba(0, 0, 0, 0.65)); transform: scale(1.05); }
+.explore-poi-card .explore-poi-heart:hover:not(:disabled) { background: var(--color-hover); transform: scale(1.05); }
 .explore-poi-card .explore-poi-heart.is-saved {
-  /* 三色：已收藏愛心 = 第三色粉（收藏/愛心 = 粉）*/
-  background: var(--color-accent-3); color: var(--color-accent-foreground);
+  background: var(--color-cocoa); color: var(--color-cocoa-foreground);
 }
-/* v2.31.43 saved 狀態 hover 顯「取消收藏」affordance — 紅化 + 維持 scale 提示可 click。 */
 .explore-poi-card .explore-poi-heart.is-saved:hover:not(:disabled) {
-  background: var(--color-priority-high-bg, #fee2e2);
-  color: var(--color-priority-high-dot, #b91c1c);
+  background: var(--color-cocoa-bg);
+  color: var(--color-cocoa-text);
   transform: scale(1.05);
 }
 .explore-poi-card .explore-poi-heart .svg-icon { width: 18px; height: 18px; }
@@ -252,8 +219,6 @@ const SCOPED_STYLES = `
   display: grid; place-items: center;
   cursor: pointer;
   transition: background 120ms, transform 120ms;
-  backdrop-filter: var(--glass-reduce-filter, blur(8px));
-  /* v2.54.11: 同上 — 柔褐底加入鈕疊在 attraction（柔褐）cover 上同色相溶，加陰影浮起。*/
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
 }
 .explore-poi-card .explore-poi-add-to-trip:hover {
@@ -271,10 +236,10 @@ const SCOPED_STYLES = `
   color: var(--color-muted);
   margin-top: 4px;
 }
-.explore-poi-card .explore-poi-rating-star { color: var(--color-priority-medium-dot, #f5a62c); }
+.explore-poi-card .explore-poi-rating-star { color: var(--color-caramel-text); }
 .explore-poi-card .poi-category {
   font-size: var(--font-size-eyebrow); font-weight: 700; letter-spacing: 0.18em;
-  text-transform: uppercase; color: var(--tone-deep, var(--color-muted));
+  text-transform: uppercase; color: var(--tone-text);
 }
 
 /* Section 4.9：region selector pill + subtabs (5 個 category chip) */
@@ -283,18 +248,6 @@ const SCOPED_STYLES = `
   margin: 12px 0;
   flex-wrap: wrap;
 }
-.explore-region-pill {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 6px 14px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-full);
-  background: var(--color-background);
-  font: inherit; font-size: var(--font-size-footnote); font-weight: 600;
-  color: var(--color-foreground); cursor: pointer;
-  min-height: var(--spacing-tap-min);
-}
-.explore-region-pill:hover { border-color: var(--color-accent); color: var(--color-accent); }
-.explore-region-pill[aria-expanded="true"] { border-color: var(--color-accent); color: var(--color-accent); }
 
 /* Section 4.9：region picker popover (取代 window.prompt) */
 .explore-region-picker-anchor { position: relative; display: inline-block; }
@@ -302,7 +255,7 @@ const SCOPED_STYLES = `
   position: absolute; top: calc(100% + 6px); left: 0;
   z-index: 50;
   min-width: 180px;
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-lg);
@@ -327,8 +280,8 @@ const SCOPED_STYLES = `
 }
 .explore-region-option:hover { background: var(--color-hover); }
 .explore-region-option.is-active {
-  background: var(--color-accent-subtle);
-  color: var(--color-accent-deep);
+  background: var(--color-accent-bg);
+  color: var(--color-accent-text);
   font-weight: 700;
 }
 .explore-region-option-divider {
@@ -337,52 +290,29 @@ const SCOPED_STYLES = `
   margin: 4px 0;
 }
 .explore-region-option-custom {
-  color: var(--color-accent);
+  color: var(--color-accent-text);
   font-weight: 600;
 }
 .explore-subtabs {
   display: inline-flex; align-items: center; gap: 6px;
   flex-wrap: wrap;
 }
-.explore-subtab {
-  border: 1px solid transparent; background: var(--color-secondary);
-  padding: 6px 12px; border-radius: var(--radius-full);
-  font: inherit; font-size: var(--font-size-footnote); font-weight: 600;
-  color: var(--color-muted); cursor: pointer;
-  min-height: var(--spacing-tap-min);
-}
-.explore-subtab:hover { color: var(--color-foreground); }
-.explore-subtab.is-active {
-  background: var(--color-accent-subtle);
-  color: var(--color-accent-deep);
-  border-color: var(--color-accent-bg);
-}
-/* v2.55.73 動態細類 chip — 數量 badge + 三色 tone（吃=粉／看買=柔褐／住移動=sage）。 */
+/* v2.55.73 動態細類 chip — 數量 badge + 分類 tone（吃=深可可／看買=柔褐／住移動=焦糖）。 */
 .explore-subtab-count {
   margin-left: 5px; font-size: var(--font-size-caption2); font-weight: 700;
   font-variant-numeric: tabular-nums; /* #1423：不用 opacity（會把對比稀釋到 2.75） */
-}
-.explore-subtab[data-tone] { --tone-subtle: var(--color-accent-subtle); --tone-deep: var(--color-accent-deep); --tone-bg: var(--color-accent-bg); }
-.explore-subtab[data-tone="sage"] { --tone-subtle: var(--color-accent-2-subtle); --tone-deep: var(--color-accent-2-deep); --tone-bg: var(--color-accent-2-bg); }
-.explore-subtab[data-tone="pink"] { --tone-subtle: var(--color-accent-3-subtle); --tone-deep: var(--color-accent-3-deep); --tone-bg: var(--color-accent-3-bg); }
-/* resting：tone-deep 文字（三色 legend），bg 維持中性；active：tone 淡底 pill（對齊 DESIGN.md 淡底 active）。 */
-.explore-subtab[data-tone="accent"] { color: var(--color-accent-deep); }
-.explore-subtab[data-tone="sage"] { color: var(--color-accent-2-deep); }
-.explore-subtab[data-tone="pink"] { color: var(--color-accent-3-deep); }
-.explore-subtab.is-active[data-tone] {
-  background: var(--tone-subtle); color: var(--tone-deep); border-color: var(--tone-bg);
 }
 /* 「更多」overflow — native <details> disclosure（原生 toggle + Escape + a11y）。 */
 .explore-cat-more { position: relative; display: inline-flex; }
 .explore-cat-more-summary { list-style: none; user-select: none; }
 .explore-cat-more-summary::-webkit-details-marker { display: none; }
 .explore-cat-more[open] .explore-cat-more-summary {
-  background: var(--color-accent-subtle); color: var(--color-accent-deep); border-color: var(--color-accent-bg);
+  background: var(--color-accent-bg); color: var(--color-accent-text); border-color: var(--color-accent-bg);
 }
 .explore-cat-menu {
   position: absolute; top: calc(100% + 6px); left: 0; z-index: 20;
   min-width: 200px; max-width: min(300px, 80vw);
-  background: var(--color-background); border: 1px solid var(--color-border);
+  background: var(--color-secondary); border: 1px solid var(--color-border);
   border-radius: var(--radius-md); box-shadow: var(--shadow-lg);
   padding: 6px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px;
 }
@@ -394,12 +324,10 @@ const SCOPED_STYLES = `
   min-height: var(--spacing-tap-min);
 }
 .explore-cat-menu-item:hover { background: var(--color-hover); }
-.explore-cat-menu-item.is-active { background: var(--color-accent-subtle); color: var(--color-accent-deep); }
+.explore-cat-menu-item.is-active { background: var(--color-accent-bg); color: var(--color-accent-text); }
 .explore-cat-menu-item .explore-subtab-count { margin-left: auto; }
 .explore-cat-menu-dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; background: var(--color-line-strong); }
-.explore-cat-menu-item[data-tone="accent"] .explore-cat-menu-dot { background: var(--color-accent); }
-.explore-cat-menu-item[data-tone="sage"] .explore-cat-menu-dot { background: var(--color-accent-2); }
-.explore-cat-menu-item[data-tone="pink"] .explore-cat-menu-dot { background: var(--color-accent-3); }
+.explore-cat-menu-item[data-tone]:not([data-tone="neutral"]) .explore-cat-menu-dot { background: var(--tone); }
 .explore-poi-card .poi-name {
   font-size: var(--font-size-headline); font-weight: 700;
   letter-spacing: -0.005em; color: var(--color-foreground);
@@ -411,12 +339,12 @@ const SCOPED_STYLES = `
 .explore-poi-card .poi-actions { display: flex; gap: 8px; margin-top: 6px; align-items: center; }
 .explore-poi-card .poi-actions button {
   padding: 6px 12px; border-radius: var(--radius-full);
-  border: 1px solid var(--color-border); background: var(--color-background);
+  border: 1px solid var(--color-border); background: var(--color-secondary);
   font: inherit; font-size: var(--font-size-caption); font-weight: 600;
   color: var(--color-foreground); cursor: pointer; min-height: var(--spacing-tap-min);
 }
-.explore-poi-card .poi-actions button:hover { border-color: var(--color-accent); color: var(--color-accent); }
-.explore-poi-card .poi-actions button.saved { background: var(--color-accent-3); color: var(--color-accent-foreground); border-color: var(--color-accent-3); }
+.explore-poi-card .poi-actions button:hover { border-color: var(--color-accent); color: var(--color-accent-text); }
+.explore-poi-card .poi-actions button.saved { background: var(--color-cocoa); color: var(--color-cocoa-foreground); border-color: var(--color-cocoa); }
 .explore-poi-card .poi-actions button:disabled { opacity: 0.6; cursor: not-allowed; }
 
 .explore-poi-card .poi-usage-badge {
@@ -429,12 +357,6 @@ const SCOPED_STYLES = `
   display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
   font-size: var(--font-size-footnote); color: var(--color-muted);
 }
-.explore-poi-card .poi-add-link {
-  font-size: var(--font-size-footnote);
-  color: var(--color-accent);
-  text-decoration: none;
-}
-.explore-poi-card .poi-add-link:hover { text-decoration: underline; }
 
 .explore-poi-checkbox {
   width: 22px; height: 22px;
@@ -444,7 +366,7 @@ const SCOPED_STYLES = `
 
 .explore-empty {
   padding: 24px; text-align: center; color: var(--color-muted);
-  background: var(--color-background); border: 1px dashed var(--color-border);
+  background: var(--color-secondary); border: 1px dashed var(--color-border);
   border-radius: var(--radius-md); font-size: var(--font-size-callout);
 }
 .explore-search-error {
@@ -452,34 +374,22 @@ const SCOPED_STYLES = `
   background: var(--color-destructive-bg); color: var(--color-destructive);
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
 }
-.explore-search-error button {
-  min-height: 44px; padding-inline: 12px; flex-shrink: 0;
-  border: 1px solid currentColor; border-radius: var(--radius-md);
-  background: transparent; color: inherit; font: inherit; cursor: pointer;
-}
 
 /* v2.31.22: category filter 0 結果 empty state — 暖 placeholder + reset CTA */
 .explore-filter-empty {
   padding: 32px 24px; text-align: center;
-  background: var(--color-background); border: 1px dashed var(--color-border);
+  background: var(--color-secondary); border: 1px dashed var(--color-border);
   border-radius: var(--radius-md);
   display: flex; flex-direction: column; gap: 12px; align-items: center;
 }
 .explore-filter-empty p {
   margin: 0; color: var(--color-muted); font-size: var(--font-size-callout);
 }
-.explore-filter-empty-reset {
-  padding: 8px 16px; border-radius: var(--radius-full);
-  background: var(--color-accent-fill); color: var(--color-accent-foreground);
-  border: 0; font-weight: 600; cursor: pointer;
-  font-size: var(--font-size-footnote);
-}
-.explore-filter-empty-reset:hover { filter: brightness(0.95); }
 
 /* F6 design-review: landing empty state — 暖色 onboarding card + chip suggestions */
 .explore-landing-empty {
   padding: 48px 24px;
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   text-align: center;
@@ -501,19 +411,6 @@ const SCOPED_STYLES = `
 }
 .explore-landing-empty .landing-chips {
   display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;
-}
-.explore-landing-empty .landing-chip {
-  font: inherit; font-size: var(--font-size-footnote); font-weight: 600;
-  padding: 10px 16px; border-radius: var(--radius-full);
-  background: var(--color-accent-subtle); color: var(--color-accent-deep);
-  border: 1px solid var(--color-accent-bg);
-  cursor: pointer;
-  min-height: var(--spacing-tap-min);
-  transition: background-color 120ms, color 120ms;
-}
-.explore-landing-empty .landing-chip:hover {
-  background: var(--color-accent-fill); color: var(--color-accent-foreground);
-  border-color: var(--color-accent-fill);
 }
 
 /* 2026-05-03 modal-to-fullpage migration audit: tp-trip-picker-* (backdrop +
@@ -543,7 +440,7 @@ export default function ExplorePage() {
   const moreRef = useRef<HTMLDetailsElement>(null);
 
   // v2.55.73: 動態細類 chip（Variant C）— 由當前結果的 Google primaryType 生成、依數量
-  // 排序、帶父類三色 tone。前 INLINE_CHIP_LIMIT 個 inline，其餘進「更多」選單。
+  // 排序、帶父類 tone。前 INLINE_CHIP_LIMIT 個 inline，其餘進「更多」選單。
   const INLINE_CHIP_LIMIT = 4;
   const fineCategories = useMemo(() => {
     const byLabel = new Map<string, { label: string; tone: string; count: number }>();
@@ -860,7 +757,7 @@ export default function ExplorePage() {
                 <button
                   ref={regionButtonRef}
                   type="button"
-                  className="explore-region-pill"
+                  className="explore-region-pill tp-btn tp-btn-inline"
                   onClick={() => setRegionPickerOpen((v) => !v)}
                   aria-expanded={regionPickerOpen}
                   data-testid="explore-region-pill"
@@ -915,7 +812,7 @@ export default function ExplorePage() {
                 data-testid="explore-search-input"
                 {...shortcutAttrs('search')}
               />
-              <button type="submit" disabled={searching} data-testid="explore-search-submit">
+              <button type="submit" className="tp-btn tp-btn-primary" disabled={searching} data-testid="explore-search-submit">
                 {searching ? '搜尋中...' : '搜尋'}
               </button>
             </form>
@@ -925,11 +822,11 @@ export default function ExplorePage() {
 
             <div className="explore-subtabs" role="group" aria-label="景點類別">
               {/* v2.55.73: 動態細類 chip — 「為你推薦」永遠第一，其餘由結果 primaryType
-                  生成、依數量排序、帶三色 tone。前 4 inline，長尾收進「更多」details 選單。 */}
+                  生成、依數量排序、帶分類 tone。前 4 inline，長尾收進「更多」details 選單。 */}
               <button
                 type="button"
                 aria-pressed={activeCategory === 'all'}
-                className={`explore-subtab ${activeCategory === 'all' ? 'is-active' : ''}`}
+                className={`explore-subtab tp-btn tp-btn-inline ${activeCategory === 'all' ? 'is-active' : ''}`}
                 onClick={() => setCategory('all')}
                 data-testid="explore-cat-all"
               >
@@ -941,7 +838,7 @@ export default function ExplorePage() {
                   key={chip.label}
                   type="button"
                   aria-pressed={activeCategory === chip.label}
-                  className={`explore-subtab ${activeCategory === chip.label ? 'is-active' : ''}`}
+                  className={`explore-subtab tp-btn tp-btn-inline ${activeCategory === chip.label ? 'is-active' : ''}`}
                   data-tone={chip.tone}
                   onClick={() => setCategory(chip.label)}
                   data-testid={`explore-cat-${chip.label}`}
@@ -959,7 +856,7 @@ export default function ExplorePage() {
                   }
                 }}>
                   <summary
-                    className={`explore-subtab explore-cat-more-summary ${activeInOverflow ? 'is-active' : ''}`}
+                    className={`explore-subtab tp-btn tp-btn-inline explore-cat-more-summary ${activeInOverflow ? 'is-active' : ''}`}
                     data-testid="explore-cat-more"
                   >
                     {activeInOverflow ? activeCategory : '更多'}
@@ -992,7 +889,7 @@ export default function ExplorePage() {
             {searchError && results.length > 0 && !searching && (
               <div className="explore-search-error" role="alert">
                 <span>{mapsMessage ? `${mapsMessage}，仍顯示先前結果。` : '搜尋失敗，仍顯示先前結果。'}</span>
-                <button type="button" onClick={() => void runSearch(query.trim())}>重新搜尋</button>
+                <button type="button" className="tp-btn tp-btn-inline" onClick={() => void runSearch(query.trim())}>重新搜尋</button>
               </div>
             )}
 
@@ -1024,7 +921,7 @@ export default function ExplorePage() {
                       <p>沒有符合「{activeCategory}」的結果。試試其他分類或回到「為你推薦」。</p>
                       <button
                         type="button"
-                        className="explore-filter-empty-reset"
+                        className="explore-filter-empty-reset tp-btn"
                         onClick={() => setCategory('all')}
                         data-testid="explore-filter-empty-reset"
                       >
@@ -1043,10 +940,10 @@ export default function ExplorePage() {
                       const isSaving = savingIds.has(poi.place_id);
                       return (
                         <article className="explore-poi-card" key={poi.place_id} data-tone={poiTypeToTone(mapNominatimCategory(poi.category))}>
-                          {/* 裝飾 cover（純三色漸層、無語意）maintains aria-hidden。
+                          {/* 裝飾 cover（分類實色加圖示，類型另有文字標籤）maintains aria-hidden。
                               interactive 按鈕移到 card 直屬（card 是 position:relative 定位脈絡，
                               位置不變）— 否則 aria-hidden 會把收藏/加入行程按鈕從 a11y tree 移除。 */}
-                          <div className="explore-poi-cover" aria-hidden="true" />
+                          <div className="explore-poi-cover" aria-hidden="true"><Icon name={CATEGORY_ICON[mapNominatimCategory(poi.category)]} /></div>
                           <button
                             type="button"
                             className={`explore-poi-heart ${isPoiFavorited ? 'is-saved' : ''}`}
@@ -1119,7 +1016,7 @@ export default function ExplorePage() {
               <button
                 type="button"
                 ref={loadMoreSentinelRef}
-                className="explore-load-more"
+                className="explore-load-more tp-btn tp-btn-block"
                 data-testid="explore-load-more"
                 aria-live="polite"
                 disabled={!loadMoreError}
@@ -1153,7 +1050,7 @@ export default function ExplorePage() {
                     <button
                       key={s}
                       type="button"
-                      className="landing-chip"
+                      className="landing-chip tp-btn tp-btn-inline"
                       onClick={() => handleChipClick(s)}
                       data-testid={`explore-suggestion-${s}`}
                     >

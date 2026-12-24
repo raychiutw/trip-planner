@@ -31,7 +31,7 @@ const SCOPED_STYLES = `
 .tp-conflict-modal {
   width: min(440px, 100%);
   border-radius: var(--radius-xl);
-  background: var(--color-background);
+  background: var(--color-secondary);
   color: var(--color-foreground);
   box-shadow: var(--shadow-lg);
   border: 1px solid var(--color-border);
@@ -58,8 +58,7 @@ const SCOPED_STYLES = `
 .tp-conflict-summary {
   margin: 0 0 20px;
   padding: 12px 14px;
-  background: var(--color-secondary);
-  border-left: 3px solid var(--color-warning, #c88500);
+  background: var(--color-tertiary);
   border-radius: var(--radius-md);
   font-size: var(--font-size-footnote);
   color: var(--color-foreground);
@@ -69,42 +68,6 @@ const SCOPED_STYLES = `
 .tp-conflict-actions {
   display: flex; flex-direction: column; gap: 8px;
 }
-.tp-conflict-btn {
-  width: 100%;
-  min-height: var(--spacing-tap-min);
-  border-radius: var(--radius-full);
-  font: inherit;
-  font-weight: 700;
-  font-size: var(--font-size-footnote);
-  cursor: pointer;
-  border: 1px solid;
-  transition: background 120ms, border-color 120ms;
-}
-.tp-conflict-btn-replace {
-  background: var(--color-priority-high-dot);
-  color: var(--color-accent-foreground);
-  border-color: var(--color-priority-high-dot);
-}
-.tp-conflict-btn-replace:hover { filter: brightness(0.92); }
-.tp-conflict-btn-replace:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; box-shadow: 0 0 0 2px var(--color-background); }
-
-.tp-conflict-btn-after {
-  background: var(--color-accent-fill);
-  color: var(--color-accent-foreground, #fff);
-  border-color: var(--color-accent-fill);
-}
-.tp-conflict-btn-after:hover { filter: brightness(0.92); }
-.tp-conflict-btn-after:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; box-shadow: 0 0 0 2px var(--color-background); }
-
-.tp-conflict-btn-cancel {
-  background: var(--color-secondary);
-  color: var(--color-foreground);
-  border-color: var(--color-border);
-}
-.tp-conflict-btn-cancel:hover { background: var(--color-tertiary); border-color: var(--color-line-strong); }
-.tp-conflict-btn-cancel:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; box-shadow: 0 0 0 2px var(--color-background); }
-
-.tp-conflict-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 `;
 
 export interface ConflictWith {
@@ -185,7 +148,7 @@ export default function ConflictModal({
             {onPushAfter && (
               <button
                 type="button"
-                className="tp-conflict-btn tp-conflict-btn-after"
+                className="tp-conflict-btn tp-btn tp-btn-block tp-conflict-btn-after tp-btn-primary"
                 onClick={onPushAfter}
                 disabled={busy}
                 data-testid="conflict-modal-after"
@@ -196,7 +159,7 @@ export default function ConflictModal({
             {onReplace && (
               <button
                 type="button"
-                className="tp-conflict-btn tp-conflict-btn-replace"
+                className="tp-conflict-btn tp-btn tp-btn-block tp-conflict-btn-replace tp-btn-destructive"
                 onClick={onReplace}
                 disabled={busy}
                 data-testid="conflict-modal-replace"
@@ -207,7 +170,7 @@ export default function ConflictModal({
             <button
               ref={cancelRef}
               type="button"
-              className="tp-conflict-btn tp-conflict-btn-cancel"
+              className="tp-conflict-btn tp-btn tp-btn-block tp-conflict-btn-cancel"
               onClick={onCancel}
               disabled={busy}
               data-testid="conflict-modal-cancel"

@@ -57,7 +57,7 @@ async function accentColors(page) {
       accent: resolve('--color-accent'),
       deep: resolve('--color-accent-deep'),
       bg: resolve('--color-accent-bg'),
-      subtle: resolve('--color-accent-subtle'),
+      hero: resolve('--color-hero'),
       selectedFg: resolve('--color-selected-fg'),
       destructive: resolve('--color-priority-high-dot'),
     };
@@ -94,11 +94,12 @@ for (const [vpName, vp] of [['手機', MOBILE], ['桌機', DESKTOP]]) {
         inTitleBar: !!el.closest('[data-testid="titlebar"]'),
         exposedSvg: [...el.querySelectorAll('svg')].filter((s) => !s.closest('[aria-hidden="true"]')).length,
         image: getComputedStyle(el).backgroundImage,
+        bg: getComputedStyle(el).backgroundColor,
       }));
       expect(m.inTitleBar).toBe(false);
       expect(m.exposedSvg, '裝飾圖形對輔助技術隱藏').toBe(0);
       const c = await accentColors(page);
-      expect(m.image, 'hero 是淡柔褐漸層').toContain(c.bg.replace(/^rgb\(|\)$/g, ''));
+      expect({ image: m.image, bg: m.bg }, 'hero 是實色').toEqual({ image: 'none', bg: c.hero });
       if (heading) await expect(hero.getByRole('heading', { level: 2, name: heading })).toBeVisible();
       await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
     });
@@ -163,7 +164,7 @@ test('收藏：篩選選中是淡柔褐底、選中前景色', async ({ page }) 
 });
 
 for (const scheme of ['light', 'dark']) {
-  test(`收藏：未選中篩選維持 #1888 之前的次要底、次要字（${scheme}）`, async ({ page }) => {
+  test(`收藏：未選中篩選是共用按鈕的灰底、一般字（${scheme}）`, async ({ page }) => {
     await open(page, 'favorites', MOBILE, { scheme });
     if (scheme === 'dark') await expect(page.locator('body')).toHaveClass(/\bdark\b/);
     await page.getByTestId('favorites-filter-titlebar').click();
@@ -173,7 +174,7 @@ for (const scheme of ['light', 'dark']) {
       const probe = document.createElement('span');
       document.body.appendChild(probe);
       const resolve = (prop, t) => { probe.style[prop] = `var(${t})`; return getComputedStyle(probe)[prop]; };
-      const want = { bg: resolve('backgroundColor', '--color-secondary'), fg: resolve('color', '--color-muted') };
+      const want = { bg: resolve('backgroundColor', '--color-tertiary'), fg: resolve('color', '--color-foreground') };
       probe.remove();
       return { bg: getComputedStyle(el).backgroundColor, fg: getComputedStyle(el).color, want };
     });

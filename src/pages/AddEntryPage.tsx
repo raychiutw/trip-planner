@@ -44,12 +44,6 @@ const SCOPED_STYLES = `
   overflow-y: auto;
   display: flex; flex-direction: column;
 }
-/* owner 2026-07-21（第二輪回報 #5）：桌機第三欄面板要跟新遷入的共編/健檢/筆記
- * 3 頁一樣套 tertiary elevation（見 AppShell.tsx .app-shell-sheet 註解 + CollabPage
- * 同型 override）。手機整頁 drill-down 不受影響，仍是上面的 --color-background。 */
-.app-shell-sheet .tp-add-entry-shell {
-  background: var(--color-tertiary);
-}
 .tp-add-entry-body {
   flex: 1;
   padding: 24px 20px 96px;
@@ -93,8 +87,8 @@ const SCOPED_STYLES = `
 }
 .tp-add-entry-poi-placeholder-icon {
   width: 56px; height: 56px;
-  background: var(--color-accent-subtle);
-  color: var(--color-accent);
+  background: var(--color-accent-bg);
+  color: var(--color-accent-text);
   border-radius: var(--radius-md);
   display: inline-flex; align-items: center; justify-content: center;
 }
@@ -115,26 +109,6 @@ const SCOPED_STYLES = `
   gap: 10px;
   justify-content: center;
   width: 100%;
-}
-.tp-add-entry-poi-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 10px 18px;
-  min-height: 44px;
-  border: 1.5px solid var(--color-accent);
-  border-radius: var(--radius-full);
-  background: var(--color-background);
-  color: var(--color-accent-text);
-  font: inherit;
-  font-size: var(--font-size-callout);
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 120ms;
-}
-.tp-add-entry-poi-button:hover {
-  background: var(--color-accent-fill);
-  color: var(--color-accent-foreground);
 }
 .tp-add-entry-poi-button .svg-icon { width: 16px; height: 16px; }
 
@@ -285,7 +259,7 @@ export default function AddEntryPage() {
               <div className="tp-add-entry-poi-buttons">
                 <button
                   type="button"
-                  className="tp-add-entry-poi-button"
+                  className="tp-add-entry-poi-button tp-btn"
                   onClick={() => openPicker('search')}
                   data-testid="add-entry-pick-search"
                   disabled={dayNum === null}
@@ -295,7 +269,7 @@ export default function AddEntryPage() {
                 </button>
                 <button
                   type="button"
-                  className="tp-add-entry-poi-button"
+                  className="tp-add-entry-poi-button tp-btn"
                   onClick={() => openPicker('favorites')}
                   data-testid="add-entry-pick-favorites"
                   disabled={dayNum === null}
@@ -305,7 +279,7 @@ export default function AddEntryPage() {
                 </button>
                 <button
                   type="button"
-                  className="tp-add-entry-poi-button"
+                  className="tp-add-entry-poi-button tp-btn"
                   onClick={() => openPicker('custom')}
                   data-testid="add-entry-pick-custom"
                   disabled={dayNum === null}

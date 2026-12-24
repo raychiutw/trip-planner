@@ -27,31 +27,28 @@
 
 ## Aesthetic Direction
 - **Direction:** Warm editorial — 明信片／旅遊雜誌的暖色排版，cream-paper + 焦糖陶土
-- **Decoration level:** Restrained — 靠排版、留白、hairline、柔褐三色（主柔褐 + sage + 粉）支撐畫面，不靠裝飾 SVG
-- **Mood:** 旅途上的溫度、紙本旅遊書的安心感。奶油底（`#FFFBF5`）+ 柔褐 焦糖（`#8A6038`，淺色全站唯一品牌色，#1572）accent 把行程資訊保持主角，避免 SaaS 冷藍感
-- **Differentiation:** 暖調 V2 柔褐三色（主柔褐 + sage 交通 + 粉 活動/收藏；非六主題切換、非冷色 Ocean）、Airbnb 式三層陰影但 rgba 用暖棕（`rgba(42, 31, 24, …)`）、Inter + Noto Sans TC 排版
+- **Decoration level:** Restrained — 靠排版、留白、hairline 與單一柔褐色相的深淺支撐畫面，不靠裝飾 SVG
+- **Mood:** 旅途上的溫度、紙本旅遊書的安心感。奶油底（`#F4EDE3`）+ 柔褐 焦糖（`#8A6038`，淺色全站唯一品牌色，#1572）accent 把行程資訊保持主角，避免 SaaS 冷藍感
+- **Differentiation:** 同一個棕色色相的三階（柔褐／焦糖／深可可，ADR-0022）、Airbnb 式三層陰影但 rgba 用暖棕（`rgba(42, 31, 24, …)`）、Inter + Noto Sans TC 排版
 - **Reference sites:** Airbnb（card + shadow）、Apple HIG（tap target、subheadline）、Anthropic Claude Design 稿（Okinawa Trip Redesign/Mobile）、`docs/design-sessions/mockup-trip-v2.html`（V2 canonical mockup）
 
-> **⚠️ V3 Apple Music 改版進行中（2026-07-17，桌機 React）。** 語意三色（sage 交通 / 粉 收藏活動）**退場**。SoT 轉移到 `trip-planner.flutter/docs/discovery/design.md` §2 + 桌機 mockup `docs/design-sessions/2026-07-15-v3-apple-music-desktop.html`。**Phase 1（v2.55.88）已 ship**：`--color-accent-2/-3` 在 tokens.css 收斂成單一柔褐 accent（全站不再彩虹）+ dark mode 換中性深灰（**v2.56.4 owner「全黑太多、tab 也黑，參考 HIG」→ 整條 iOS system gray 往上抬一階**：base `#1C1C1E`/surface `#2C2C2E`/tertiary `#3A3A3C`/hover `#48484A` + accent `#D0A576`（2026-11-14 #1702 由 `#CBA06E` 改 App 單一值），取代原近黑 `#121214` 系與下方舊暖褐 dark 表）。**卡片 neutral surface + 去封面/常駐 sidebar/單層 DAY selector 是後續 Phase**——下方三色表為歷史，逐 Phase 改寫。見 memory `project_v3_desktop_redesign`。
+## Palette（canonical source: `css/tokens.css` `@theme`，深色在 `body.dark`）
 
-## Palette — V2 柔褐三色（canonical source: tokens.css `@theme`）
-| Token | Hex | 用途 |
-|-------|-----|------|
-| `--color-accent` | `#8A6038` | UI chrome 唯一主色（active 指示、邊框、裝飾圖示、tint 底），淺色全部 accent 系列 token 同值（#1572 收斂） |
-| `--color-accent-deep` | `#8A6038` | hover / pressed |
-| `--color-accent-text` | `#8A6038` | 疊頁面／表面色（`-background`／`-secondary`／`-tertiary`／`-hover`）的**文字色** |
-| `--color-accent-text-on-tonal` | `#8A6038` | 疊同色系 tint（`-subtle`／`-bg`）的**文字色** |
-| `--color-accent-fill` | `#8A6038` | 實心填色面（主要按鈕等）+ `--color-accent-foreground` 白字；**不再用於 tab 選中**（見 [ADR-0013](docs/adr/0013-selection-style-tonal-bg-solid-icon.md)） |
-| `--color-switch-thumb` | `#FFFFFF` | 開關（switch）的圓鈕，深淺色都維持白色（iOS 慣例） |
-| `--color-selected-fg` | 淺 `#6F4C2C`／深 `#D0A576` | **選中前景**（root tab／Day tab／側欄選中的 icon 與 label），底是 `--color-accent-bg`；對 accent-bg 6.31／5.74、頁面底 7.42 |
-| `--color-accent-subtle` | `#F6EFE6` | badge bg、selected row |
-| `--color-accent-bg` | `#F1E8DE` | accent panel |
-| `--color-background` | `#FFFBF5` | page bg |
-| `--color-secondary` | `#FAF4EA` | card bg |
-| `--color-foreground` | `#2A1F18` | body text |
-| `--color-muted` | `#6F5A47` | secondary text |
-| `--color-border` | `#EADFCF` | hairline |
-| `--color-line-strong` | `#C8B89F` | divider strong |
+頁面、卡片、文字、主要按鈕、選中、hero、分類與紅字的值見「對齊 Apple 內建 App（iOS 27）」的色票，App 與 Web 相同（ADR-0022），守門在 `tests/unit/shared-look-palette.test.ts`。對應的 token：
+
+| Token | 用途 |
+|---|---|
+| `--color-background`／`--color-secondary` | 頁面底／卡片、側欄、選單、輸入框底 |
+| `--color-tertiary`／`--color-hover` | 灰底（一般按鈕、分段、程式碼區）`#E8DECF`・`#40342A`／hover 底 |
+| `--color-hero` | hero 實色底 |
+| `--color-foreground`／`--color-muted` | 主要／次要文字 |
+| `--color-border`／`--color-line-strong`／`--color-border-control` | 分隔線／較深的線／輸入框邊界（≥3:1） |
+| `--color-accent` | 邊框、裝飾圖示、分類圖示底；不當文字色 |
+| `--color-accent-fill`＋`--color-accent-foreground` | 主要按鈕底與字 |
+| `--color-accent-bg`＋`--color-selected-fg` | 選中底與字（[ADR-0013](docs/adr/0013-selection-style-tonal-bg-solid-icon.md)） |
+| `--color-accent-text` | 柔褐文字與連結，疊頁面、卡片、灰底、選中底都 ≥4.5 |
+| `--color-caramel*`、`--color-cocoa*` | 焦糖、深可可，各有本色、`-bg`、`-text`、`-foreground` |
+| `--color-switch-thumb`、`--color-segment-on` | 開關圓鈕、分段選中格 |
 
 > **Day palette exception**: 10 色 Tailwind -500（sky/teal/amber/rose/violet/lime/orange/cyan/fuchsia/emerald）**只用於地圖 polyline 與 entry card**（map polyline + Map page bottom entry card num/eyebrow）。對應 Data Visualization 例外。**Day 指示 tab（day strip / MapDayTab）嚴守 柔褐主色 accent 統一色系**（idle eyebrow muted、active accent-bg 淡柔褐底 + selected-fg，ADR-0013），**地圖與 Trip 明細頁一致、都不套 dayColor**（owner 2026-07-24「地圖模式 day tab 移除依日期不同顏色，回到統一色系」；此前地圖 day strip eyebrow 曾套 per-day 色，已退場）。理由：多色服務於地圖 N 條 polyline 視覺區分需求；day tab chrome 一致性更重要，且淺色天（amber/lime）在膠囊上對比不足。
 
@@ -64,9 +61,9 @@
 > | polyline stroke | `dayColor(n)` — 原飽和 -500 |
 > | entry card `num` **圓框**（非文字） | `dayColor(n)` — 原飽和 -500 |
 > | entry card `num` **數字**、`day` eyebrow **文字** | `dayTextColor(n)` → `var(--day-text-N)` |
-> | 地圖 marker 的**編號**（#1445） | `DAY_TEXT_ON_WHITE[n-1]`（固定 hex，與 `:root` 淺色 `--day-text-N` 同值）。marker 底色恆為白、不隨主題，`var(--day-text-N)` 在深色會換成給深底用的淺色，疊白底反而更差，所以不用變數；描邊仍是飽和色與 polyline 對應 |
+> | 地圖 marker 的**編號**（#1445） | `DAY_TEXT_ON_WHITE[n-1]`（固定 hex，與 `:root` 淺色 `--day-text-N` 同值）。marker 底色恆為 `#FDF9F2`、不隨主題，`var(--day-text-N)` 在深色會換成給深底用的淺色，疊淺底反而更差，所以不用變數；描邊仍是飽和色與 polyline 對應 |
 >
-> **取值口徑**：淺色降亮度到「疊頁面底 `#FFFBF5` 與列印底 `#FFFFFF` 兩者的較差值 ≥5.0」；深色方向相反要更淺，且**原色有 9/10 本來就達標**（疊 `#1C1C1E`：lime 8.61…rose 4.63），只有 violet 4.02 真不足，故深色多數維持原值以保住與 polyline 的一致性，僅把 rose/violet/fuchsia 三顆往白插值到 ≥5.0。逐色數字寫在 `css/tokens.css` 的 `--day-text-*` 區塊，守衛在 `tests/unit/day-palette-text.test.ts`。
+> **取值口徑**：淺色降亮度到「疊頁面底 `#F4EDE3` ≥5.0」；深色方向相反要更淺，且**原色有 9/10 本來就達標**（疊卡片底 `#2D231B`），故深色多數維持原值以保住與 polyline 的一致性，僅把 rose/violet/fuchsia 三顆往白插值到 ≥5.0。逐色數字寫在 `css/tokens.css` 的 `--day-text-*` 區塊，守衛在 `tests/unit/day-palette-text.test.ts`。
 >
 > ⚠️ **`5.0` 是本專案的內部安全邊際，不是任何標準的門檻，不得當成合規事實引用。** Web 的 3:1 大字資格依上方 WCAG 1.4.3 的 large-scale 定義；Apple HIG 的 native bold 表格不能套到任何大小的 Web 粗體字。之所以抓 5.0，純粹是因為貼著 4.5 的值在底色微調時會靜默掉到門檻以下，而這個 repo 已經因此痛過（見 §Color Approach 的對比雙軌）。
 >
@@ -123,19 +120,15 @@
 ## Color
 
 ### Approach
-**柔褐三色主題（2026-06 改版，tone v2.53）** — 暖奶油底上三色分區：主色柔褐 `#A97A4A`（景點·購物·活動、CTA 填色、active 指示、邊框、裝飾圖示；**link / rating 等文字用 `-text` / `-text-on-tonal`，見下方通則**）+ 第二色 sage 綠 `#A8BAAA`（住宿·交通·停車、travel pill / connector）+ 第三色玫瑰粉 `#E78C99`（用餐·咖啡、備選、收藏／愛心）。記憶法：玩/看/買=柔褐、住/移動=sage、吃=粉。中性色維持暖奶油底。
+**單一色相，三階深淺（ADR-0022，#1925）**：柔褐是主色，分類只再用焦糖與深可可。中性色是暖奶油底。
 
-行程表套色方式（canonical mockup：`design-sessions/2026-06-06-three-color-trip-theme.html`）：
-- **卡片依類型上同色系淡底**：POI 卡 `data-tone`（accent／sage／pink／neutral）→ 對應色 `-subtle` 底 + `-bg` 邊。
-- **icon 同色系階梯（ghost）**：卡片 `-subtle` → icon 底 `-bg` → glyph/描邊 `-deep`，同一色相由淺到深、icon 融入卡片，不填滿不洗版。
-- **交通 pill 描邊式**：透明底 + sage `-deep` 邊框與文字（取代填滿）。
-- 類型標籤**文字**同步上對應色系的深變體（卡底是 tonal → `-text-on-tonal`；base token 疊自家淡底只有 3.24:1，見下方通則）；備選卡粉底（dark 用加強粉）；CTA 維持柔褐**填色**。
-
-參考 mamahoikuen.jp 暖柔三色。完整 4 階色碼見下方 Light/Dark 表 + `design-sessions/2026-06-06-three-color-system.md`。
+- 卡片底一律 `--color-secondary`，不依類型換底；分類只出現在圖示底與類型標籤。
+- 元素標 `data-tone="accent|caramel|cocoa|neutral"`，樣式只引用 `--tone`（圖示底）、`--tone-fg`（圖示底上的字）、`--tone-bg`（淡底）、`--tone-text`（文字）。四個變數只在 `css/tokens.css` 的 `[data-tone]` 定義一次，頁面不要重複宣告。
+- 分類一定另有圖示或文字。
 
 > **Dark mode 覆寫不得冗餘**：若 base 規則已用 `var(--token)` 且該 token 在 `body.dark` 已有覆寫值，就 SHALL NOT 再寫 `body.dark .class { property: var(--token) }` —— token 值會自動切換，重寫是死碼、且日後改 token 時容易漏掉這份重複。〔遷自已歸檔的 `css-hig-discipline` spec〕
 
-> **`--color-accent` SHALL NOT 當文字色**（#1156，通則）：品牌柔褐是給邊框、active 指示、裝飾圖示與 tint 底用的，它在自家淺底上撐不到 WCAG AA 的 4.5:1。（**實心 CTA 也不要直接用它** —— 白字疊 `#A97A4A` 只有 3.77:1，填色面走 `--color-accent-fill`，見上方色票表。）文字要照**底色**挑深變體 —— 底是頁面／表面色（`--color-background`、`--color-secondary`、`--color-tertiary`、`--color-hover`）用 `--color-accent-text`；底是同色系 tint（`--color-accent-subtle` / `--color-accent-bg`）用更深的 `--color-accent-text-on-tonal`。
+> **`--color-accent` SHALL NOT 當文字色**（#1156，通則）：品牌柔褐是給邊框、active 指示、裝飾圖示與 tint 底用的，它在自家淺底上撐不到 WCAG AA 的 4.5:1。（**實心 CTA 也不要直接用它**，填色面走 `--color-accent-fill`。）文字與連結一律用 `--color-accent-text`，它疊頁面、卡片、灰底與選中底都 ≥4.5:1（#1925 起不再分 `-text-on-tonal`）。
 >
 > 例外只有一種：`aria-hidden` 的**純裝飾**圖示——旁邊已有文字標籤、圖示本身不承載資訊。硬套深色前景 token 反而會在淺 tint 圓底上過深、與同頁其他圖示不協調。邊框同理。
 >
@@ -156,7 +149,7 @@ HIG Branding 2026-09 改版寫明：品牌色要少用在控制項上，改放�
 | C1 | 主要動作（完成、建立、儲存） | `--color-accent-fill` 實心底＋`--color-accent-foreground`；每畫面 toolbar ≤1 顆、內容區 ≤2 顆 |
 | C2 | 選中狀態：底部 tab、側欄主導覽、Day tab | `--color-accent-bg` 底＋`--color-selected-fg` 前景＋實心 icon（[ADR-0013](docs/adr/0013-selection-style-tonal-bg-solid-icon.md)） |
 | C3 | 狀態指示：衝突數、未讀、「進行中」「今天」、hero 的倒數格 | 柔褐小 badge／圓點或實心格＋文字（不能只靠顏色） |
-| C4 | 內容層品牌區塊：品牌 hero、每日色卡、行程色帶卡、空狀態插圖 | `--color-accent-bg` → `--color-accent-subtle` 漸層或淡底，放在**捲動內容裡**，不放在 bar 上；區塊內的 eyebrow 可用 `--color-accent-text` |
+| C4 | 內容層品牌區塊：品牌 hero、每日色卡、行程色帶卡、空狀態插圖 | `--color-hero` 實色，放在**捲動內容裡**，不放在 bar 上；區塊內的 eyebrow 可用 `--color-accent-text` |
 | C5 | 內容裡的裝飾圖示與結構線：時間軸節點與連接線、類型 icon 圓底、Day 序號 | `aria-hidden` 裝飾可用 `--color-accent`；承載資訊的用 `-text` 深階 |
 | C6 | 可互動文字：連結、文字鈕 | `--color-accent-text` |
 | C7 | 焦點框 | `--color-focus-ring` |
@@ -176,7 +169,7 @@ HIG Branding 2026-09 改版寫明：品牌色要少用在控制項上，改放�
 
 **通則**：內容層的柔褐面積要大於 chrome 的柔褐面積，chrome 只留 C1–C3 的點狀用色；淺色、深色、提高對比三種外觀都要過（文字 ≥4.5:1、非文字 UI ≥3:1）；選中與狀態要有顏色以外的第二訊號；Day palette 10 色例外不變（§Data Visualization 例外）。不新增顏色，新的語意 token 放 plain `:root`／`body`，不放 `@theme`。
 
-**品牌 hero（`BrandHero`，`src/components/shared/BrandHero.tsx`）**：eyebrow（圖示＋文字）、標題、副標、選用統計格、選用主要動作。底是 `--color-accent-bg` → `--color-accent-subtle` 160° 漸層、圓角 28px，右上角同心圓裝飾 `aria-hidden`。統計格底淺色 `--color-background`、深色 `--color-secondary`；**最多一格實心**（`--color-accent-fill`＋`--color-accent-foreground`，用於狀態，如行程倒數），多給的實心旗標只取第一格。行程頁的 hero 標題就是頁面 h1；可切換的行程超過一筆時，標題本身是 `TripTitleSwitcher`（testid 前綴 `trip-hero`，行程名稱後接 chevron），手機與桌機都不用捲過 hero 就能切換行程（#1879）。標題列的切換器只在手機保留（hero 捲走後才出現）；桌機標題列的行程名稱是純文字，切換行程只有 hero 一個入口。
+**品牌 hero（`BrandHero`，`src/components/shared/BrandHero.tsx`）**：eyebrow（圖示＋文字）、標題、副標、選用統計格、選用主要動作。底是 `--color-hero` 實色、圓角 28px，右上角同心圓裝飾 `aria-hidden`。統計格底 `--color-secondary`；**最多一格實心**（`--color-accent-fill`＋`--color-accent-foreground`，用於狀態，如行程倒數），多給的實心旗標只取第一格。行程頁的 hero 標題就是頁面 h1；可切換的行程超過一筆時，標題本身是 `TripTitleSwitcher`（testid 前綴 `trip-hero`，行程名稱後接 chevron），手機與桌機都不用捲過 hero 就能切換行程（#1879）。標題列的切換器只在手機保留（hero 捲走後才出現）；桌機標題列的行程名稱是純文字，切換行程只有 hero 一個入口。
 
 
 ### 語意色的角色分離（HIG，2026-07-26 立）
@@ -207,7 +200,7 @@ HIG Branding 2026-09 改版寫明：品牌色要少用在控制項上，改放�
 >
 > ⚠️ **半透明底是不可靠的對比基礎。** HIG 點名：「Consider how artwork and translucency affect nearby colors」。**v2.57.69（#1176）起 `success` / `warning` / `info` / `destructive` 四個 `-bg` 在淺深兩色系都是不透明 6 碼 hex**，值＝原本的 `rgba()` 合成在頁面底色上的結果，所以最常見的那個外觀不變。
 >
-> 改的理由是半透明底疊在不同父層上會合成出不同的底 —— 同一顆 pill 在頁面底／卡片底／`accent-subtle` 列上實測 **4.60 / 4.36 / 4.12**，只有第一種過 4.5。不透明底讓「文字對比」變成一個能在 `tokens.css` 算死的數字，而不是要逐個 call-site 追父層。原本就不透明的 `--color-destructive-bg`（`#FDECEC`）是這個作法的對照組（淺色一直都沒有對比問題），現在四個都對齊它。
+> 改的理由是半透明底疊在不同父層上會合成出不同的底 —— 同一顆 pill 在頁面底／卡片底／淡底列上實測 **4.60 / 4.36 / 4.12**，只有第一種過 4.5。不透明底讓「文字對比」變成一個能在 `tokens.css` 算死的數字，而不是要逐個 call-site 追父層。原本就不透明的 `--color-destructive-bg`（`#FDECEC`）是這個作法的對照組（淺色一直都沒有對比問題），現在四個都對齊它。
 >
 > **已對齊（v2.57.69 / #1176）**：11 條語意底上的文字改成 `--color-foreground`，中性字對四個 `-bg` 實測 **10.82–14.10**（先前那條「壓深語意色字」的路只有 4.59–4.60，剛好擦過門檻）。清單：`SessionsPage` `.tp-pill-current`、`LoginPage` / `ForgotPasswordPage` / `SignupPage` 的 banner、`DeveloperAppsPage` / `DeveloperAppNewPage` 的 pill、`AlertPanel` `.is-warning`（含 title）、`CollabPanel` `.tp-collab-badge-owner`。
 >
@@ -216,78 +209,31 @@ HIG Branding 2026-09 改版寫明：品牌色要少用在控制項上，改放�
 > ⚠️ **`destructive` 當文字色是刻意保留的偏離，不是漏掉的違規。** 紅字錯誤訊息是很強的慣例，而它的底本來就不透明、實測淺色 4.85／深色 4.78 都過 4.5。但偏離的正當性完全建立在「還過 4.5」上 —— 一旦破線就要改中性字，不是再調深。已鎖在 `tests/unit/semantic-color-contrast.test.ts`。
 >
 > **執法者**：`tests/unit/semantic-color-contrast.test.ts` 守 token 層（含深色與 `prefers-contrast` 加強階，那兩者 axe 都掃不到）＋ call-site 層（掃全 `src/`，把「同族語意色當文字」判違規，含 `-deep` —— 那正是 #1176 第一版走錯的路）。15 條斷言、9 個 mutation 逐一驗過會轉紅。
-> ⚠ **兩個本規則管不到的地方**：(a) Tailwind utility —— `@theme` 會把 `--color-accent` 生成 `text-accent`，`hover:text-accent` 這種寫法不在任何 CSS 字串裡，掃 template literal 的守衛永遠看不到（元件裡寫 `hover:text-accent` 這類 utility 的地方）。(b) `body.theme-print` 只覆寫了 `--color-accent` / `-subtle` / `-bg`，**沒有覆寫 `-text` / `-text-on-tonal` / `-deep`**，所以遷移到 `-text` 的文字在灰階列印版面裡會是暖褐色。目前 print mode 只掛在行程明細頁（`usePrintMode`），影響有限，但全庫推廣前要先補 print 的 token 覆寫。
+> ⚠ **兩個本規則管不到的地方**：(a) Tailwind utility —— `@theme` 會把 `--color-accent` 生成 `text-accent`，`hover:text-accent` 這種寫法不在任何 CSS 字串裡，掃 template literal 的守衛永遠看不到（元件裡寫 `hover:text-accent` 這類 utility 的地方）。(b) `body.theme-print` 另有一套灰階覆寫（#1925 起含 `-text`／`-deep`、焦糖與深可可），新增彩色 token 時那裡也要補。
 >
 > 實際色值一律以 `css/tokens.css` 為準（本文件的色票表是衍生）。對比數值由 `tests/unit/tokens-css.test.ts` 守 token 層；call-site 層由 `tests/e2e/a11y-axe.spec.js` 的「全頁面」掃描執法（淺/深色 × 手機/桌機，每頁擷圖；#1423），並由 `tests/unit/trips-list-accent-text.test.ts`（單字元徽章，axe 盲區）與 `tests/unit/trip-print-styles-contrast.test.ts`（分享／列印頁寫死色）補強。例外只准寫在該 spec 的 `EXCEPTIONS`，要有理由。
-
-### Light Mode (柔褐三色 — Default)
-| Token | Hex | 用途 |
-|-------|-----|------|
-| accent（柔褐） | `#8A6038` | 主強調：CTA 填色、active 指示、邊框、一般 POI icon/卡。**文字與連結請用 `-text` / `-text-on-tonal`**（見 §Color Approach） |
-| accent-deep | `#8A6038` | hover / pressed、icon glyph/描邊 |
-| accent-subtle | `#F4EDE3` | 卡片淡底、hover、selected row、chip bg |
-| accent-bg | `#E9DBC8` | icon 底、卡片邊、badge |
-| accent-2（sage） | `#A8BAAA` | 交通：travel pill / connector / 交通類 POI |
-| accent-2-deep | `#7E9580` | pill 描邊/文字、交通 icon glyph |
-| accent-2-subtle | `#ECF0ED` | 交通卡淡底 |
-| accent-2-bg | `#D4DDD5` | 交通 icon 底、卡片邊 |
-| accent-3（玫瑰粉） | `#E78C99` | 活動、備選、收藏／愛心 |
-| accent-3-deep | `#C66B78` | icon glyph/描邊、活動標籤 |
-| accent-3-subtle | `#FAF1F3` | 活動/備選卡淡底 |
-| accent-3-bg | `#F2DBE0` | icon 底、卡片邊 |
-| background | `#FFFBF5` | page bg（暖奶油） |
-| tertiary | `#F2EAD9` | recessed surface、input bg |
-| foreground | `#2A1F18` | 主要文字 |
-| muted | `#6F5A47` | 次要文字 |
-| border | `#EADFCF` | hairline |
-| line-strong | `#C8B89F` | 強分隔線、中性 icon 描邊 |
-
-### Dark Mode (柔褐三色 Dark)
-| Token | Hex | 用途 |
-|-------|-----|------|
-| accent（柔褐） | `#D0A576` | 深色主 accent（2026-11-14 #1702 起與 App 單一值 `#D0A576` 對齊） |
-| accent-deep | `#E5C39F` | hover、icon glyph（深色更亮；即 App 的 tintDeep） |
-| accent-subtle | `#33271A` | 卡片淡底、selected row |
-| accent-bg | `#44341F` | icon 底、卡片邊、badge |
-| accent-2（sage） | `#8FBE9C` | 交通 |
-| accent-2-deep | `#A8D0B4` | pill 描邊/文字、交通 glyph |
-| accent-2-subtle | `#243A2C` | 交通卡淡底 |
-| accent-2-bg | `#2E3D30` | 交通 icon 底、卡片邊 |
-| accent-3（玫瑰粉） | `#E8A0AB` | 活動、備選、收藏 |
-| accent-3-deep | `#F0B8C0` | glyph/標籤（深色更亮） |
-| accent-3-subtle | `#4A2A3A` | 活動/備選卡淡底（深色加強粉，避免太暗讀不出） |
-| accent-3-bg | `#6B3F52` | icon 底、卡片邊（深色加強粉） |
-| background | `#1A140F` | page bg |
-| tertiary | `#2E2418` | recessed surface、input bg |
-| foreground | `#F5EBDD` | 主要文字 |
-| muted | `#A1A1A6` | 次要文字（v2.56.4 起是 iOS system gray，不再是暖褐；舊值 `#B89E84` 已作廢） |
-| border | `#3D2D22` | hairline |
-| line-strong | `#5A4634` | 強分隔線、中性 icon 描邊 |
 
 ### Semantic Colors
 | Token | Light | Dark | 用途 |
 |-------|-------|------|------|
-| destructive | `#C13515` | `#FF6B52` | 刪除、錯誤 |
+| destructive | `#B3261E` | `#FF8A7A` | 刪除、錯誤、緊急聯絡 |
 | success | `#06A77D` | `#7EC89A` | 成功、確認 |
 | warning | `#F48C06` | `#FAA94B` | 警告 |
 | info | `#007AFF` | `#0A84FF` | 資訊提示（iOS systemBlue）；不用 柔褐，避免和 CTA 混淆 |
 
 > ⚠️ **本表 2026-07-26 更正過 5 個值**（`warning` 淺深、`info` 淺深、`destructive` 深）。舊值 `#C88500` / `#E8B556` / `#3B7EA1` / `#8FB8D1` / `#E8A0A0` 已作廢 —— `info` 在 W4/G14 遷到 iOS systemBlue（原本與 accent 同為柔褐、分不出資訊與品牌），`destructive` 深色在 G11 從過淡的 `#E8A0A0` 換掉。**色值的權威是 `css/tokens.css`，本表是衍生**；發現不一致以 tokens.css 為準並回頭修本表。
 
-### Stop Type Color Convention（三色 tone 對應）
-POI 類型 → tone，由 `deriveTypeMeta` 決定，驅動卡片同色系淡底 + ghost icon + 類型標籤色：
+### Stop Type Color Convention
 
-| tone | 類型 | 色 |
-|------|------|----|
-| `accent`（柔褐） | 景點 attraction、購物 shopping、活動 activity | `--color-accent-*` |
-| `sage`（綠） | 住宿 hotel、交通 transport、停車 parking、移動/開車 drive、步行 walk、飛行 plane | `--color-accent-2-*` |
-| `pink`（粉） | 用餐 restaurant、咖啡 café、備選 alternate、收藏／愛心 | `--color-accent-3-*` |
-| `neutral` | 休息 rest、未分類 fallback 歸 accent | `--color-line-strong` 中性描邊 |
+POI 類型 → tone，由 `deriveTypeMeta`／`poiTypeToTone`（`src/lib/timelineUtils.ts`）決定，搜尋結果用 `poiSearchTone`：
 
-> v2.53 tone 調整：用餐→粉、住宿→sage、活動→柔褐（café 跟用餐歸粉）。記憶法：**玩/看/買 = 柔褐、住/移動 = sage、吃 = 粉**。
-> **展開明細同色**：stop 點開的 `.tp-rail-detail`（景點說明/備註/actions 面板）**自帶 `data-tone`**（它是 `.tp-rail-item` 的 sibling、非後代，繼承不到 item 的 `--tone-*`），背景 + 邊框用該 tone 的 `--tone-subtle/-bg`，與卡片同色系；neutral fallback secondary。travel pill / connector 永遠 sage。
-> **tone 套用範圍（v2.54）**：時間軸卡 `.tp-rail-item` + 展開明細 `.tp-rail-detail` + 收藏頁卡 `.favorites-card`（`poiTypeToTone(poiType)` 驅動，因非 `TimelineEntryData`）。**收藏/愛心 affordance = 粉**：ExplorePage `.explore-poi-heart.is-saved` + `.poi-actions button.saved` → `--color-accent-3`（與卡片 tone 無關，永遠粉）。探索卡卡身（`.explore-poi-card`，v2.54.1）依 `poiTypeToTone` 上同色系淡底 + 類型標籤 tone 色。**cover 漸層（v2.54.11）**：從舊的 8 色 hash 裝飾改為**依 POI 類型三色**（`--tone → --tone-deep`，與行程一覽 cover 一致）—— /qa 三色比例稽核發現舊 8 色 cover（5/8 冷色）讓探索整頁像彩虹、非木棕主，故統一回三色。neutral 顯式回 accent。
-> **編輯/輸入面（v2.54.2）**：分類選擇器 `CategoryPicker` 每格 tile 帶 `data-tone={poiTypeToTone(type)}`，**選中態**用該分類自己的 tone（picker = 三色 legend，選餐廳亮粉、住宿亮 sage、景點/購物亮柔褐）；加入行程精靈的 POI 摘要框 `.tp-form-poi-summary`（`AddPoiFavoriteToTripPage`）依加收藏 POI 類型上 tone。至此顯示面 + 編輯面皆涵蓋。
+| tone | 類型 |
+|------|------|
+| `accent`（柔褐） | 景點、購物、活動 |
+| `caramel`（焦糖） | 住宿、交通、停車、移動、步行、飛行；交通膠囊與 Bot |
+| `cocoa`（深可可） | 用餐、咖啡；收藏／愛心 |
+| `neutral` | 休息、未分類，外觀同柔褐 |
+
 > **時間軸時間顯示（v2.55.14）**：timeline 卡 sub-line `.tp-rail-sub-time` 顯示**抵達–離開區間**（en-dash「–」，`formatTimeRange(start, end)`）+ 停留時數 `formatDurationCompact`，例「09:00–13:00 · 景點 · 4 hr · ★4.6」。只有抵達（無 end）→ 顯示單一時間不加區間；只有離開（罕見）→ 顯示離開時間。`endTime` 資料早存於 `trip_entries.end_time`、EditEntryPage 可編、用來算停留時數，v2.55.14 才在 timeline sub-line 把**離開時間絕對值**顯示出來（先前只顯示抵達）。列印行程表 `entry.time` 早已是 `start-end` 合成（`mapDay` composedTime，hyphen），故只改互動 timeline。mockup `tp-stop-v-time` 同步加區間（grid time col 60→88px 容納）。
 > **正選細類 label（v2.55.75）**：timeline 卡展開的「景點說明」補上正選（master, `sortOrder=1`）POI 的**細類 label**（`.tp-rail-poi-type`，`poiCategoryLabel(master.category)` → 拉麵/神社/百貨），與 ExplorePage 卡、備選卡同源。**只取細類、不 fallback 粗類 type**：正選已有相鄰的 collapsed row 粗類 badge（`.tp-rail-sub-type` = `deriveTypeMeta`），若再 fallback 粗類會冒出重複回聲；故無 Google `primaryType` 時正選 pill 不顯示（備選卡無相鄰 badge，仍保留 `poi.type` fallback）。**粗類 vs 細類分工**：collapsed row 粗類 badge 驅動卡片三色 tone（景點/用餐，不變），badge 文字本身自 #1882 起一律 `--color-accent-text`（時間軸柔褐，owner 併票確認），不再跟 tone 走 `--tone-deep`；細類只在展開明細＋探索卡顯示，屬純資訊 label、不影響 tone。修正 v2.30.14「master 升格景點說明」時漏掉細類、導致每日行程頁看不到 v2.55.73 新分類的缺口。
 
@@ -296,21 +242,9 @@ POI 類型 → tone，由 `deriveTypeMeta` 決定，驅動卡片同色系淡底 
 > - **備選一鍵升正選**：`.tp-rail-detail` 備選景點卡加「設為正選」鈕（柔褐 tonal，`swap-horizontal` icon，沿用 EditEntryPage `.set-master` 視覺）→ PATCH `/entries/:eid/master { poiId }`（後端 swap sort_order + mark segments stale）。timeline 資料不帶 `entry_pois_version` → **LWW**；需嚴格防丟更新 / 跨區距離提醒走全編輯頁。
 > - **依抵達時間重排（後端 `functions/api/_entry_sort.ts::resortDayByArrival`）**：改景點時間（inline 或全編輯頁 PATCH `/entries/:eid`）或**互動新增景點**（POST `/days/:num/entries`、POST `/poi-favorites/:id/add-to-trip`）後，後端依 `start_time` 升冪重排當日 `sort_order`（無時間者殿後、同時間 stable、no-op 早退）。**手動拖曳**（走 `/entries/batch` 顯式 sort_order）與 **bulk 建立**（import / clone / copy）**不觸發**。重排改變相鄰 → 前端 dispatch `entryUpdated` + `requestTravelRecompute` 觸發車程重算。
 
-### 非-POI 頁的分色（categorical / wayfinding 用色）
+### 非-POI 頁的分色
 
-三色除了上面的 POI 語意用法，也可在**沒有 POI 分類的頁**當「分類辨識」用 —— 每個分類維度穩定對應一個 tone，幫 wayfinding。**注意這是 categorical 用色：同一個 tone 在此的意義 ≠ POI 語意**（例：行程一覽的 `粉` = 某個目的地，不是「吃/收藏」）。這是刻意的 context-dependent 用色，與上面的「Day palette 多色只給地圖」同精神（categorical encoding 的受控例外），不是矛盾。
-
-**行程一覽 — 依目的地三色（v2.54.8，`TripsListPage`）**：行程卡依目的地上 tone，`destinationTone(countries)` 決定：
-- 錨定常見國家：**日本=accent 柔褐、台灣=sage、韓國=pink**（沿用 `coverClass` 舊邏輯的 `.includes` + JP>KR>TW 優先序）。
-- 其餘國家：deterministic hash → 三色輪替（每國穩定一色、可擴到任何國家、不退化成全 neutral；空/未知 → accent）。
-- 視覺（mockup V3「整卡同色」）：cover 用 `--t → --t-deep` 漸層、卡身 `--t-subtle` 淡底、border/hover/選取框/選取點都跟 `--t`、avatar `--t-bg` 底。**字一律 `--color-foreground`/`--color-muted`**（不用 `--t-deep` 當字 —— light mode sage/粉 `-deep` 對 `-subtle` 對比 <4.5:1；色由 cover + 卡底承載）。canonical mockup：`design-sessions/2026-06-07-trips-list-by-destination.html`。
-- 取代了舊的 `--color-cover-*` 國家別 cover 漸層 token（jp/kr/tw/other，v2.54.8 移除）。
-
-**帳號 — 依設定分區三色（v2.54.10，`AccountPage`）**：設定 hub 每個分區一色，由 `group.tone` 驅動 row icon chip（mockup V1「輕觸」，只 icon chip 上色）：
-- **應用程式=accent 柔褐**（外觀/通知，你的偏好）、**共編 & 整合=sage**（連結 app/開發者）、**帳號=pink**（裝置/登出）。語意延伸（user 拍板，sage↔pink 與初版 mockup 對調）。**登出=destructive 紅**（`.is-danger` 覆寫、不混三色）。
-- icon chip = `.tp-account-rows[data-tone]` 帶 `--t-bg` 底 + `--color-foreground` glyph（~11–12:1）；tone 規則用 `:not(.is-danger)` 排除登出，讓紅 icon 不被蓋。canonical mockup：`design-sessions/2026-06-08-account-tricolor-by-group.html`。
-- ~~**至此非-POI 頁三色收齊**：行程一覽（目的地）+ AI聊天（角色）+ 帳號（分區）。~~
-  > ⚠️ **這句已不成立（2026-07-26 更正）**：語意三色在 Phase 1（v2.55.88）就退場了 —— `tokens.css` 的 `--color-accent-2` / `--color-accent-3` 已收斂成與 `--color-accent` 同值的單一柔褐（淺深皆是），所以目的地／角色／分區的 tone **仍在資料層計算，但解析出來是同一顆柔褐**，視覺上沒有三色。上面各節保留為決策軌跡，不要照著實作。
+帳號頁每個設定分區一個 tone，只上在列的圖示底：應用程式＝柔褐、共編與整合＝焦糖、帳號＝深可可；登出是紅字，不跟 tone。行程一覽的卡片不依目的地換色。
 
 ### Data Visualization 例外
 
@@ -410,17 +344,17 @@ POI 類型 → tone，由 `deriveTypeMeta` 決定，驅動卡片同色系淡底 
 | Token | Value | 用途 |
 |-------|-------|------|
 | xs | 4px | input、極小元素 |
-| sm | 6px | 按鈕、小 icon box |
+| sm | 6px | 小 icon box |
 | md | 8px | 卡片（stop card、side card）、day chip |
 | lg | 12px | hero、sidebar card |
 | xl | 16px | 大型 panel（day-header fallback） |
-| full | 9999px | FAB、pill |
+| full | 9999px | 按鈕、FAB、pill |
 
 ## Material & Effects
 
 - **Glass 實作（毛玻璃面 module）：** 新增半透明毛玻璃面一律加 class `tp-glass` 並宣告參數 `--glass-alpha`／`--glass-filter`（可選 `--glass-base`），recipe 與「降低透明度／提高對比」降級都在 `css/tokens.css` 的 `.tp-glass` 與其後合併的降級區塊，**不要在元件裡手寫 `backdrop-filter` 或半透明底**（`tests/unit/glass-surface-module.test.ts` 會紅；既有的底部列家族 `--tabbar-*`／`--blur-glass` 與探索頁 scrim 圓鈕是另外兩條已有降級的路徑，守門允許；瀏覽器端降級由 `tests/e2e/glass-degrade.spec.js` 驗）。各 call site 依材質給自己的值（chrome 14px、浮卡 20px 等，與下一條「統一 14px」的 chrome 規則不衝突：那條講的是 titlebar／bottom-nav／sheet 這個家族），`.tp-glass` 的預設值（88%、blur(20px)）只是兜底。tokens.css 內 `.tp-glass` 只寫標準 `backdrop-filter`、不成對寫 `-webkit-`（lightningcss 會去重並留下 Chromium 不認得的版本）。圖片上的 scrim 圓鈕（探索頁愛心）走 `--glass-reduce-scrim*`，不屬於 `.tp-glass`。
-- **Glass:** Titlebar、bottom-nav、sheet 統一使用 `backdrop-filter: blur(14px)`（`--blur-glass: 14px`）。三層 glass 元素保持一致強度，避免不同 blur 強度造成視覺雜亂。Sheet 不加 `saturate(1.8)` — 對齊 editorial clean direction，去除色飽和增強。不再給 timeline card 用（設計稿強調乾淨、無模糊）。**Small floating button 例外**：≤32px 的浮動按鈕（POI 卡 cover 漸層上的 `+ 加入` / `⋯` menu / `❤ 收藏 toggle`）可用 `blur(6px)` — 14px blur 在小元素上會 over-soften 邊緣，6px 給更 proportional 的玻璃感。**扁平卡（無 cover 圖）的 `⋯` 例外**（`TripsListPage` 行程卡 `TripCardMenu`）：**不做玻璃圓** — resting 透明只留字符、hover/focus 才淡底（44px tap 區保留）。實心玻璃圓在奶油卡上與卡片圓角相撞、像貼紙破版；扁平卡無 cover 需要對比，故走 iOS HIG 卡片 more-menu 輕觸慣例，對齊 `TimelineRail` 的 `.tp-rail-menu-trigger`（rev2 D-review 2026-07-18）。**桌機 sidebar（#1689）已改實底**，不再是玻璃例外，見 §Desktop Sidebar。
-- **Photos（v2.55.78）：全站不做 POI 照片 / artwork / 縮圖。** `pois.photos` **從未有過任何資料** —— 0038 規劃的 Wikimedia backfill 從未執行（該 script 不存在），且從來沒有任何寫入路徑（`functions/api/pois/[id].ts` 的 `ALLOWED_FIELDS` 不含 photos），所以它與 POI 筆數無關、恆為 NULL。欄位本身由 migration 0086 DROP（**分開的後續 PR** —— CI 在 push 命中 `migrations/**` 時會自動 apply 且常搶在 CF Pages 部署之前，故 DROP 必須晚於「不再引用 photos 的 code」上線；該檔載有帶日期的實測數字與完整順序說明）。POI 卡的 `.explore-poi-cover` 是**依類型三色的漸層佔位**（v2.54.11，實作見 `ExplorePage.tsx` 的 `.explore-poi-cover`：`<div aria-hidden>` + `linear-gradient`，無 `<img>`），不是照片，不要當圖片容器用。要重開照片：Google Places API 的 `places.photos` 欄位本身不加價（現有 field mask 已含 Enterprise tier 的 `places.rating`），但**取圖是獨立計費的 Place Photos SKU，且不在 `scripts/lib/google-maps-quota.js` 的 FREE_CAP / PRICE_PER_1K 監控表內** —— 開之前先補監控，否則花費不可見。
+- **Glass:** Titlebar、bottom-nav、sheet 統一使用 `backdrop-filter: blur(14px)`（`--blur-glass: 14px`）。三層 glass 元素保持一致強度，避免不同 blur 強度造成視覺雜亂。Sheet 不加 `saturate(1.8)` — 對齊 editorial clean direction，去除色飽和增強。不再給 timeline card 用（設計稿強調乾淨、無模糊）。**Small floating button 例外**：≤32px 的浮動按鈕（POI 卡 cover 上的 `+ 加入` / `⋯` menu / `❤ 收藏 toggle`）改用實底（#1925）。**扁平卡（無 cover 圖）的 `⋯` 例外**（`TripsListPage` 行程卡 `TripCardMenu`）：**不做玻璃圓** — resting 透明只留字符、hover/focus 才淡底（44px tap 區保留）。實心玻璃圓在奶油卡上與卡片圓角相撞、像貼紙破版；扁平卡無 cover 需要對比，故走 iOS HIG 卡片 more-menu 輕觸慣例，對齊 `TimelineRail` 的 `.tp-rail-menu-trigger`（rev2 D-review 2026-07-18）。**桌機 sidebar（#1689）已改實底**，不再是玻璃例外，見 §Desktop Sidebar。
+- **Photos（v2.55.78）：全站不做 POI 照片 / artwork / 縮圖。** `pois.photos` **從未有過任何資料** —— 0038 規劃的 Wikimedia backfill 從未執行（該 script 不存在），且從來沒有任何寫入路徑（`functions/api/pois/[id].ts` 的 `ALLOWED_FIELDS` 不含 photos），所以它與 POI 筆數無關、恆為 NULL。欄位本身由 migration 0086 DROP（**分開的後續 PR** —— CI 在 push 命中 `migrations/**` 時會自動 apply 且常搶在 CF Pages 部署之前，故 DROP 必須晚於「不再引用 photos 的 code」上線；該檔載有帶日期的實測數字與完整順序說明）。POI 卡的 `.explore-poi-cover` 是**依類型的實色佔位加圖示**（`ExplorePage.tsx` 的 `.explore-poi-cover`，`<div aria-hidden>`，無 `<img>`），不是照片，不要當圖片容器用。要重開照片：Google Places API 的 `places.photos` 欄位本身不加價（現有 field mask 已含 Enterprise tier 的 `places.rating`），但**取圖是獨立計費的 Place Photos SKU，且不在 `scripts/lib/google-maps-quota.js` 的 FREE_CAP / PRICE_PER_1K 監控表內** —— 開之前先補監控，否則花費不可見。
 - **Shadow specialized 例外**：地圖 markers 的 active state ring + drop shadow 可用 inline 多層 shadow（如 `0 0 0 4px rgba(217,120,72,0.3), 0 4px 12px rgba(42,31,24,0.45)`），因為 marker 浮在地圖背景上需要更強對比，token 三層 shadow 過弱。例外限定地圖 marker，其他 UI 一律用 token。
 - **Shadow scale（Airbnb 三層）：**
   | Token | Value | 用途 |
@@ -454,7 +388,7 @@ POI 類型 → tone，由 `deriveTypeMeta` 決定，驅動卡片同色系淡底 
 
 ### 對齊 Apple 內建 App（iOS 27）（[ADR-0021](docs/adr/0021-form-chrome-follows-apple-built-in-apps.md)、[ADR-0022](docs/adr/0022-app-and-web-share-one-look.md)）
 
-> **目標規範，隨 #1908 實作。** 與本文件其他段落衝突時以本段為準，包含三色 tone、BrandHero 漸層、寬版 720–1023px 與按鈕圓角；尚未改到的頁面不因此算錯。參考畫面與尺寸見[研究](docs/research/2026-12-24-apple-app-conventions-iphone-ipad.md)。App 版的同一套規則在 trip-planner.flutter 的 `DESIGN.md` §4.3。
+> **隨 #1908 實作。** 色彩與按鈕已由 #1925 實作；標題列、搜尋、寬版 720–1023px 與表單由後續票實作。與本文件其他段落衝突時以本段為準。參考畫面與尺寸見[研究](docs/research/2026-12-24-apple-app-conventions-iphone-ipad.md)。App 版的同一套規則在 trip-planner.flutter 的 `DESIGN.md` §4.3。
 
 **色彩（App 與 Web 相同）**
 
@@ -499,6 +433,7 @@ POI 類型 → tone，由 `deriveTypeMeta` 決定，驅動卡片同色系淡底 
 - 主要按鈕一律柔褐實底，不跟著次要色變；每側最多一顆。
 - 刪除、撤銷、登出、停用只用紅字，不做成主要按鈕。
 - 同一組按鈕大小相同，只用樣式分主次。停用時原位變灰。
+- 實作是 `css/tokens.css` 的 `.tp-btn` 家族（`-inline`、`-circle`、`-value`、`-menu`、`-block`＋`-primary`、`-destructive`），分段切換是 `.tp-segment`（外框 36、每格 32）。頁面 class 只寫位置，不另寫尺寸、圓角與底色。`tests/e2e/hig-look-rules.js` 在每個 HIG 場景量測。
 
 **版面**
 
@@ -814,17 +749,17 @@ owner 2026-07-18「6 條全接」+ 2026-07-21「桌機三欄 shell panel 化」�
 - **動作 = ⋯ context menu**：row 右側 `.tp-rail-head-actions` = ⋯ trigger（桌機 hover/focus/menu-open 才顯、觸控恆顯）+ 展開 caret。⋯ 用**原生 Popover API**（top-layer 自動逃 `.tp-rail-content` 的 overflow:hidden、light-dismiss、鍵盤 ↑↓/Home/End）。menu 分組（destructive 獨立末組）：**在地圖開啟｜編輯備註 / 換景點 / 編輯景點｜重新排序 / **上移一格 / 下移一格**（W13 拖拉 a11y：VoiceOver/觸控不靠拖曳的替代排序，首列無上移、末列無下移，與拖曳共用 `applyReorder`→`/entries/batch`）/ 複製到其他天 / 移到其他天｜刪除景點（紅）**。testid 沿用舊 toolbar（`timeline-rail-edit/-delete/-copy-open/-move-open-N`）。展開明細只留**資訊面**（景點說明 / 備註 inline / 備選景點），**無 action 工具列**（`.tp-rail-actions` 已移除）。
 - **右鍵 / 鍵盤開選單（#1694）**：`RailRowMenu` 收 `contextTargetRef`，該元素上**右鍵**（游標位置開）、**Shift+F10 / 選單鍵**（元素左側垂直置中開）開出和 ⋯ 同一個選單；輸入框、連結、選單內保留瀏覽器原生行為。列內聚焦（非輸入框）按 **Delete** 開「刪除景點」同一個 ConfirmModal（排序模式停用）。**同一個機制延伸到（#1695）**：行程卡與側欄行程列（`TripCardMenu` 收 `contextTargetRef`；側欄行程列用 `hideTrigger`，不渲染 ⋯，與 `RailRowMenu` 同名；Delete 鍵都走 `onDeleteKey`）、收藏卡（`RailRowMenu` + `hideTrigger`：加入行程｜移除收藏〔紅、末組〕；Delete 對該卡開「移除收藏」確認，卡片已在選取中則沿用整組選取）。三者共用 `useContextMenuTrigger`（`src/hooks/`；右鍵 / Shift+F10 / 選單鍵 / Delete），不另做第二套。**權限一份**：選單項、右鍵、Delete 同一個判斷——刪除行程與歸檔 owner-only（`isTripOwner`，旅伴沒有該選單項、Delete 鍵不動作）；刪除景點要求非 viewer（`canEditTrip` → `EntryEditAccessContext`，預設 fail-closed；與後端 `hasWritePermission` 的 `role != 'viewer'` 一致，`/api/my-trips` 沒帶 role 時退回 `ownerUserId`）。
 - **排序模式**：⋯「重新排序」→ `.tp-rail-body[data-sort-mode]`：所有列顯 grip、可拖（dnd-kit，`useSortable` disabled 由 sortMode gate）、底部 sticky「完成排序」bar 退出。resting 列不放常駐 grip（拖拉排序在 ⋯ 內，非列上 icon）。
-- **依類型 tone 上同色系淡底**：卡片 bg = tone `-subtle`、border = tone `-bg`（柔褐／sage／粉，見 Stop Type Color Convention）。`data-now="true"` → 編號 node accent 實心；`data-past="true"` → opacity 0.55。
+- **卡片底不分類**：`--color-secondary` 底，類型只上在圖示底與標籤（見 Stop Type Color Convention）。`data-now="true"` → 編號 node accent 實心；`data-past="true"` → opacity 0.55。
 
 ### Travel Connector
-- Stop 之間的交通段（travel pill）：**sage 描邊式** — 透明底 + 1.5px sage 邊框 + sage `-deep` 文字/icon（取代填滿）。
+- Stop 之間的交通段（travel pill）：內容膠囊（高 36、字 15），焦糖文字與圖示。
 - 縮排 34px（對齊 stop 內 icon box 左緣）。
 
 #### 同一地點 / 免交通 state（v2.55.46）
 - 使用者可把一段連續同地停靠（如同一機場內兩停靠點：那覇機場 → 牛排屋88 機場店）手動標記為「免交通」→ travel pill **收合成「同一地點」marker**，不顯示自動算出的荒謬車程（直線略過 1km walk/drive gate → 被算成開車 9.4 km／21 分）。
-- **收合 marker = 中性描邊膠囊（v2.55.48）** — 形狀對齊交通膠囊（`.tp-travel-pill` 同 `--radius-full` + `padding:5px 14px`），但 tone 用中性 `--color-line-strong` 邊 + `--color-muted` 字，**刻意不用 sage**（sage 代表「有移動」；免交通是「無移動」要 recede）。`location-pin` icon（13px、opacity 0.7）+ caption（12px）「同一地點」。互動 timeline 上是 button（tap 開對話框改回交通方式；hover = `--color-hover` 暖中性底）。此中性膠囊與對話框同一地點選項（下方 `--color-line-strong` 邊）同語言 → timeline↔對話框↔編輯頁三面一致。〔v2.55.46 初版為裸 muted 圖釘（無膠囊容器），與交通膠囊並排視覺不一致，v2.55.48 改膠囊化。〕
+- **收合 marker = 中性描邊膠囊（v2.55.48）** — 形狀對齊交通膠囊（`.tp-travel-pill` 同 `--radius-full` + `padding:5px 14px`），但 tone 用中性 `--color-line-strong` 邊 + `--color-muted` 字，不用焦糖（焦糖代表「有移動」；免交通要 recede）。`location-pin` icon（13px、opacity 0.7）+ caption（12px）「同一地點」。互動 timeline 上是 button（tap 開對話框改回交通方式；hover = `--color-hover` 暖中性底）。此中性膠囊與對話框同一地點選項（下方 `--color-line-strong` 邊）同語言 → timeline↔對話框↔編輯頁三面一致。〔v2.55.46 初版為裸 muted 圖釘（無膠囊容器），與交通膠囊並排視覺不一致，v2.55.48 改膠囊化。〕
 - **兩個標記入口**（共用同一後端 flag + 同一 marker）：
-  - **對話框（V1）**：TravelPill 8-方式晶片格下方，分隔線「或」後一整列「同一地點・免交通」。**非第 9 個晶片**（它不是交通方式）→ 中性選取態（暖中性底 + `--color-line-strong` 邊），與柔褐/ sage 晶片區隔。
+  - **對話框（V1）**：TravelPill 8-方式晶片格下方，分隔線「或」後一整列「同一地點・免交通」。**非第 9 個晶片**（它不是交通方式）→ 中性選取態（暖中性底 + `--color-line-strong` 邊），與交通方式晶片區隔。
   - **編輯頁（V3）**：EditEntryPage 交通段區塊一個 toggle switch（on = 柔褐 accent，active 慣例）+ 說明；on 時 dim 掉 3-mode segmented control。
 - 資料：`trip_segments.no_travel`（additive nullable，migration 0084）。`1` = 免交通、`NULL` = 正常段。recompute 見 `no_travel=1` 跳過不覆寫（同 manual-lock）；read path（days/_merge、segments GET）吐 `sameplace` marker。列印/分享面（tripPrintData）顯「同一地點」。AI 健檢餵「同一地點（免交通，刻意無移動）」給 Claude，非「移動時間未記錄」。import 邊界強制 `no_travel=1 ⟹ min/dist/source NULL`。
 - **端點失效**：換掉某停靠點的 master POI（真正 swap，非 no-op drift-repair）→ 相鄰段 `no_travel` 一併清 `NULL` → recompute 重算（「同一地點」前提隨端點改變而失效）。取捨：若只是重選「同機場另一航廈」這種仍同地點的 POI，會被重算成短程開車，需再標一次免交通。
@@ -855,7 +790,7 @@ owner 2026-07-18「6 條全接」+ 2026-07-21「桌機三欄 shell panel 化」�
 
 **請你的 Bot 處理**：hero 下方 `AskBotPanel`，展開後顯示可複製的指令（「幫我健檢『行程名』」）與「還沒接 Bot？」連結到 `/bot`。檢視成員（viewer）不能寫入，不顯示。
 
-**Severity 顏色**：用既有 `--color-priority-{high,medium,low}-{bg,dot}` token（不用 柔褐 — accent 仍保留給 chrome / CTA / sight-food icon）。每張 finding card 左側 6px bar + bg = priority 半透明色 + foreground = priority dot。Count chip 同色系。
+**Severity 顏色**：用既有 `--color-priority-{high,medium,low}-{bg,dot}` token（不用 柔褐 — accent 仍保留給 chrome / CTA / sight-food icon）。finding card 是一般卡片、沒有左側色條；嚴重度由分組標題的 count chip（圓點＋文字）表達，bg = priority 半透明色、圓點 = priority dot、文字用前景色。
 
 **Finding action**：若 `action_target.day` 存在 → 「前往 Day N」accent-filled button，click → navigate `/trip/:id?day=N`。
 
@@ -865,13 +800,13 @@ owner 2026-07-18「6 條全接」+ 2026-07-21「桌機三欄 shell panel 化」�
 ┌─ severity bar (6px column)
 │  ├─ head-row: title + dimension chip（「時間」「移動」「餐飲」「景點」「住宿」）
 │  ├─ desc: 具體描述（≤120 字）
-│  ├─ suggestion block: 「建議」label + 建議文字（accent-subtle bg、accent-deep text、`--color-accent-text-on-tonal` eyebrow label；既有 `.suggestion .label` call-site 待遷移，見 §Color Approach 遷移清單）
+│  ├─ suggestion block: 「建議」label + 建議文字（accent-bg 底、`--color-accent-text` 字）
 │  └─ actions: 「前往景點」（有 entry_id）優先於「前往 Day N」（只有 day）
 └─
 ```
 
 - **Dimension chip** (`.dimension-chip`)：tertiary bg + muted text + caption2 + 中文 label，緊接 title 旁邊
-- **Suggestion block** (`.suggestion`)：accent-subtle bg + accent-deep text + caption2 eyebrow「建議」label，不用 emoji（DESIGN.md 第 10 條無裝飾原則）
+- **Suggestion block** (`.suggestion`)：accent-bg + accent-text text + caption2 eyebrow「建議」label，不用 emoji（DESIGN.md 第 10 條無裝飾原則）
 - **Navigation hierarchy**：`action_target.entry_id` 帶 → 直接 navigate `/trip/:id/stop/:eid/edit`（更具體）；只有 `day` → navigate `/trip/:id?day=N`
 
 ### Trip Notes Page (`tp-notes-*`)
@@ -909,7 +844,7 @@ owner 2026-07-18「6 條全接」+ 2026-07-21「桌機三欄 shell panel 化」�
 
 **Visual specs**：
 - Section card: 12px gap + 1px hairline border + secondary bg + `tp-notes-section.is-open` border 改 `line-strong`
-- Section icon box: 36×36 + radius-md + `is-accent` variant accent-subtle bg + accent-deep color
+- Section icon box: 36×36 + radius-md + `is-accent` variant accent-bg + accent-text color
 - Row hover: bg → `--color-background` + grip handle (1.5×14 SVG) 顯示
 - Edit mode: 2px accent box-shadow + 6/8/12 margin + 2-col edit grid
 - ConfirmModal delete: 對齊 DESIGN.md「Destructive 必走 ConfirmModal」
@@ -944,7 +879,7 @@ Mockup sign-off：`docs/design-sessions/2026-05-30-trip-print-document.html`（V
 
 Mockup sign-off：`docs/design-sessions/2026-05-30-share-page.html`（Variant B「分享封面」，2026-05-30）。設計文件：office-hours `ray-master-design-20260530-191308.md`。
 
-- **版面（Variant B）**：柔褐 漸層 hero（`.tp-share-hero`）顯 eyebrow「由 {display_name} 分享給你」（無名 → 「有人分享了一份行程給你」）+ 行程名 + 日期/目的地 meta；sticky `.tp-share-actionbar`（列印 / 存 PDF ghost + 全寬「複製到我的行程」accent CTA）。hero 取代文件自身 header（`hideHeader`）。
+- **版面（Variant B）**：實色 hero（`.tp-share-hero`，與 `--color-hero` 淺色同值）顯 eyebrow「由 {display_name} 分享給你」（無名 → 「有人分享了一份行程給你」）+ 行程名 + 日期/目的地 meta；sticky `.tp-share-actionbar`（列印 / 存 PDF ghost + 全寬「複製到我的行程」accent CTA）。hero 取代文件自身 header（`hideHeader`）。
 - **顏色**：chrome 固定淺色（hero 柔褐，doc 白紙），不隨 dark mode 翻轉。CSS 在 `tripPrintStyles.ts` 的 `SHARE_CHROME_CSS`，文件本體重用 `PRINT_CSS`。
 - **未公開區塊**：整段消失（不顯鎖）。`@media print` 隱藏 hero + actionbar。
 - **入口（owner）**：列印頁工具列 +（v2.39.1）行程一覽卡片 ⋯（`TripCardMenu`）+ 行程頁右上角 ⋯（`EmbeddedActionMenu`）的「分享連結」→ `ShareLinkModal`（`tp-sharemodal-*`）建立連結 → 一次性顯示網址 + 複製 + 關閉分享。已建立連結的網址無法再次顯示（DB 只存 hash），要新網址須建新連結（PR2 加重新產生）。
@@ -1156,7 +1091,7 @@ v2.57.70 依此修了三處：`AccountSheet`（宣告了但只有一個 window E
 `src/components/shared/ConfirmModal.tsx`
 
 - Role: `alertdialog`（語意上要求 user 注意）
-- Title `<h2>` + message `<p>` + 兩個 button：取消 ghost / 確認 destructive 實心
+- Title `<h2>` + message `<p>` + 兩個 button：取消（灰底）／確認（刪除是紅字，不做紅底）
 - **取消（安全）button 自動 focus，不是 confirm button** —— keyboard user 按 Enter 落在安全的那一邊。
   ⚠ 本行原本寫「Confirm button 自動 focus（keyboard user 直接 Enter）」，那是 2026-07-25 前的舊行為，
   已由 #1150 的 P1-1 修正（`initialFocusRef` 指向 cancel 鈕），且與 §Desktop CRUD Interaction
@@ -1236,11 +1171,11 @@ Toast 只用於環境狀態與低風險通知，例如離線、恢復連線、�
 ### Visual Style
 
 - Error surfaces 使用 semantic error，不使用 柔褐。柔褐保留給品牌、active state、CTA。
-- `error`（`--color-destructive`）: `#C13515`；**`--color-destructive-bg` 是不透明的 `#FDECEC`**（深色同樣是不透明的 `#402926`；#1587 起 `ServerStatusBanner` 的文字對比以這兩組不透明色驗證，淺色 4.85:1、深色 4.78:1）；border 可用 `rgba(193, 53, 21, 0.24)`。
+- `error`（`--color-destructive`）: `#B3261E`；**`--color-destructive-bg` 是不透明的 `#FBE3DE`**（深色 `#4C2A24`；文字對比淺色 5.34:1、深色 5.51:1）；border 用 `color-mix` 從 `--color-destructive` 調淡。
 - Warning 使用 `#F48C06`；info 使用 `#007AFF`（iOS systemBlue）；success 使用 `#06A77D`。
 
 > ⚠️ **2026-07-26 更正兩處**：(a) `error-bg` 原寫成半透明 `rgba(193, 53, 21, 0.08)`，實際是**不透明**的 `#FDECEC` —— 這個差別是有意義的，§語意色的角色分離正是拿它當「不透明底所以對比可預測」的對照組（全站 51 處 destructive 當文字都沒有對比問題，而半透明的 success/warning 有）。(b) warning / info 沿用了已作廢的 `#C88500` / `#3B7EA1`。
-- Persistent alert panel：8px radius、1px hairline border、左側 4px 狀態色條、icon / title / message / action。
+- Persistent alert panel：8px radius、1px hairline border、icon / title / message / action。
 - 不用大面積實心紅底；錯誤要明顯，但不要破壞 柔褐 editorial 風格。
 - Mobile action 可換行到下一列，避免按鈕擠壓文字。
 
@@ -1336,7 +1271,7 @@ Toast 只用於環境狀態與低風險通知，例如離線、恢復連線、�
 ## Accessibility
 - **Touch target:** mobile 主操作以 44×44 CSS px 為本專案目標；Web AA 的 24×24 CSS px 與例外、Apple native 預設／最小 pt 值見「Web 設計驗收與來源」。
   - 既有 drag handle（如 `.ocean-rail-grip`）若 hit area 為 24×24 CSS px，須逐項驗 WCAG 2.5.8 與鍵盤焦點；它不是對 44px 專案目標的通用豁免。
-- **Color contrast:** Web 以 WCAG 2.2 1.4.3/1.4.11 為驗收；一般文字 4.5:1、符合 large-scale 定義的大字 3:1，必要的非文字 UI／圖形 3:1。**11px bold 不因粗體自動降到 3:1**。持續驗證 muted text（light `#6F5A47` / dark `#A1A1A6`）；`5.0` 是內部安全邊際，不是合規門檻。**深色第三欄 sheet（`.app-shell-sheet`，底 = tertiary）內局部提亮**：muted → `#ABABB0`（對 tertiary 4.95）、destructive → `#FF806A`（4.63）；提高對比時 destructive 取加強階 `#FFB9AB`。定義在 `css/tokens.css` 的 `body.dark .app-shell-sheet`（#1423）。分享／列印頁寫死淺色，hero 漸層 `#8A6038 → #7A5430`（白字 5.51／7.0）、星等金 `#85691F`（對白紙 5.2）。
+- **Color contrast:** Web 以 WCAG 2.2 1.4.3/1.4.11 為驗收；一般文字 4.5:1、符合 large-scale 定義的大字 3:1，必要的非文字 UI／圖形 3:1。**11px bold 不因粗體自動降到 3:1**。持續驗證 muted text（light `#655241` / dark `#C3B19E`）；`5.0` 是內部安全邊際，不是合規門檻。深色第三欄不再另外提亮：底改成頁面色後，次要文字與紅字用一般值就達標（#1925）。分享／列印頁寫死淺色，分享 hero 是實色 `#E9D8C1` 配深字、星等金 `#85691F`（對白紙 5.2）。
 - **Focus:** 所有互動元素 SHALL 有可見的鍵盤焦點指示。**拿掉 `outline` 就一定要補等效的替代指示** —— 不能只拿掉卻不補（那會讓純鍵盤使用者無法定位）。例外：表單輸入（`input`/`textarea`/`select`）以文字游標 + `border-color` 變化當焦點指示。〔本條的「不得無指示」意圖遷自已歸檔的 `css-hig-discipline` spec；曾於 `8ead450b` 被整段移除只留 `outline: none`，判定為誤刪、已補回〕
   > ⚠️ **2026-07-26 更正**：本條原本把**機制**寫死成「SHALL 同時宣告 `box-shadow: var(--shadow-ring)`」。**意圖對、機制不該寫死** —— 那個寫法正是同檔 §Focus Indicator 判定為缺陷的「慣例 A」（疊 `--color-accent-fill` 實測淺色 1.46:1、深色 1.00:1）。Web 的作者自訂 outline 與 box-shadow 都不是 Apple 原生系統效果；按 WCAG 可見性、遮擋和適用對比驗證。**用哪個機制見 §Focus Indicator**，本條只管「不得無指示」。
 - **Increased contrast（HIG 對自訂色的明文要求）**：`@media (prefers-contrast: more)` SHALL 為自訂色提供更高對比的變體。HIG Color：「If you define a custom color, make sure to supply light and dark variants, **and an increased contrast option for each variant**」。
@@ -1496,7 +1431,7 @@ email → user_id 完整切換。
 
 ## Design Principles（開發時參考）
 1. **DESIGN.md + design-sessions 是單一來源** — `tokens.css` 是實作；若文件和程式衝突，先更新文件再實作。
-2. **柔褐三色 tone 分區** — 玩/看/買（景點·購物·活動）+ active/CTA 用柔褐；住/移動（住宿·交通·停車）用 sage；吃（用餐·咖啡）+ 備選/收藏用粉。同類型同色、不交叉，避免七彩稀釋重點；中性類型維持 ink。展開明細與卡片同色。
+2. **分類三階** — 玩/看/買用柔褐；住/移動用焦糖；吃與收藏用深可可。只上在圖示底與標籤，卡片底不變，且另有圖示或文字。
 3. **Chrome 一致優先** — 行程、地圖、分帳、收藏、Bot、帳號的 sidebar / bottom nav / titlebar 行為要一致；desktop 帳號以 sidebar 左下 account chip 呈現，compact 帳號以 **header 右上圓圈**（`AccountCircle` → Account sheet）呈現；地圖只例外在內容 full bleed。
 
    > ⚠️ **2026-07-26 更正**：原寫「compact 帳號以 **bottom-nav tab** 呈現」。W1（v2.57.20 / PR #1122）已把帳號**移出 tab slot**，底部導覽是 4-tab（行程／地圖／收藏／Bot），`navItems.ts` 的 `PRIMARY_NAV_ITEMS` 只有 4 筆、型別上就沒有 account。〔2026-12-20：加入分帳後為 5-tab（行程／地圖／分帳／收藏／Bot），仍沒有 account，ADR-0017。〕

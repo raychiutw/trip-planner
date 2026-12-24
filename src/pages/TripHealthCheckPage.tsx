@@ -74,13 +74,6 @@ const SCOPED_STYLES = `
   min-height: 100%;
   background: var(--color-background);
 }
-/* 2026-07-21 dark-mode elevation audit：桌機第三欄（TripStackLayout 右欄 bare panel）
- * 內比中欄內容再高一階 — 面板自己不透明背景需對齊 .app-shell-sheet 的
- * --color-tertiary，否則覆蓋掉那層 base（見 AppShell.tsx 註解）。手機整頁模式
- * （面板在 .app-shell-main 內）不受此 override 影響，維持原本 --color-background。 */
-.app-shell-sheet .tp-ai-health-shell {
-  background: var(--color-tertiary);
-}
 .tp-ai-health-body {
   padding: 16px;
   max-width: 720px;
@@ -120,7 +113,7 @@ const SCOPED_STYLES = `
   line-height: 20px;
   color: var(--color-muted);
 }
-.tp-ai-health-hero .meta.is-active { color: var(--color-accent); }
+.tp-ai-health-hero .meta.is-active { color: var(--color-accent-text); }
 
 .tp-ai-health-poi-counts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .tp-ai-health-poi-tag {
@@ -177,16 +170,17 @@ const SCOPED_STYLES = `
   font-size: var(--font-size-caption);
   line-height: 16px;
   font-weight: 600;
+  color: var(--color-foreground);
 }
 .tp-ai-health-count .dot {
   width: 6px; height: 6px;
   border-radius: var(--radius-full);
 }
-.tp-ai-health-count.is-high { background: var(--color-priority-high-bg); color: var(--color-priority-high-dot); }
+.tp-ai-health-count.is-high { background: var(--color-priority-high-bg); }
 .tp-ai-health-count.is-high .dot { background: var(--color-priority-high-dot); }
-.tp-ai-health-count.is-medium { background: var(--color-priority-medium-bg); color: var(--color-priority-medium-dot); }
+.tp-ai-health-count.is-medium { background: var(--color-priority-medium-bg); }
 .tp-ai-health-count.is-medium .dot { background: var(--color-priority-medium-dot); }
-.tp-ai-health-count.is-low { background: var(--color-priority-low-bg); color: var(--color-priority-low-dot); }
+.tp-ai-health-count.is-low { background: var(--color-priority-low-bg); }
 .tp-ai-health-count.is-low .dot { background: var(--color-priority-low-dot); }
 
 /* Severity groups */
@@ -214,20 +208,11 @@ const SCOPED_STYLES = `
   gap: 10px;
 }
 .tp-ai-health-finding {
-  display: grid;
-  grid-template-columns: 6px 1fr;
-  gap: 12px;
   padding: 12px;
   background: var(--color-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
 }
-.tp-ai-health-finding .bar {
-  border-radius: var(--radius-full);
-}
-.tp-ai-health-finding.is-high .bar { background: var(--color-priority-high-dot); }
-.tp-ai-health-finding.is-medium .bar { background: var(--color-priority-medium-dot); }
-.tp-ai-health-finding.is-low .bar { background: var(--color-priority-low-dot); }
 .tp-ai-health-finding .body .head-row {
   display: flex;
   align-items: center;
@@ -263,18 +248,18 @@ const SCOPED_STYLES = `
   align-items: baseline;
   padding: 8px 10px;
   margin: 4px 0 8px;
-  background: var(--color-accent-subtle);
+  background: var(--color-accent-bg);
   border-radius: var(--radius-sm);
   font-size: var(--font-size-footnote);
   line-height: 20px;
-  color: var(--color-accent-deep);
+  color: var(--color-accent-text);
 }
 .tp-ai-health-finding .body .suggestion .label {
   font-size: var(--font-size-caption2);
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--color-accent);
+  color: var(--color-accent-text);
   white-space: nowrap;
 }
 .tp-ai-health-finding .body .actions {
@@ -282,39 +267,10 @@ const SCOPED_STYLES = `
   gap: 6px;
   flex-wrap: wrap;
 }
-.tp-ai-health-finding .body .action {
-  background: transparent;
-  border: 1px solid var(--color-border);
-  color: var(--color-foreground);
-  padding: 6px 12px;
-  border-radius: var(--radius-full);
-  font-size: var(--font-size-caption);
-  line-height: 16px;
-  font-weight: 600;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: var(--spacing-tap-min);
-}
-.tp-ai-health-finding .body .action:hover {
-  background: var(--color-hover);
-  border-color: var(--color-accent);
-  color: var(--color-accent);
-}
-.tp-ai-health-finding .body .action.is-primary {
-  background: var(--color-accent-fill);
-  color: var(--color-accent-foreground);
-  border-color: var(--color-accent-fill);
-}
-.tp-ai-health-finding .body .action.is-primary:hover {
-  background: var(--color-accent-deep);
-  border-color: var(--color-accent-deep);
-}
 
 .tp-ai-health-notice {
-  background: color-mix(in srgb, var(--color-tertiary-bg, var(--color-background)) 70%, transparent);
-  border-left: 3px solid var(--color-accent);
+  background: var(--color-secondary);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   padding: 12px 14px;
   margin-bottom: 16px;
@@ -322,19 +278,7 @@ const SCOPED_STYLES = `
   line-height: 20px;
   color: var(--color-foreground);
 }
-.tp-ai-health-retry {
-  display: block;
-  min-height: var(--spacing-tap-min);
-  margin-top: 8px;
-  padding: 6px 0;
-  border: 0;
-  background: transparent;
-  color: var(--color-accent-deep);
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
-.tp-ai-health-retry:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+.tp-ai-health-notice .tp-btn { display: flex; margin-top: 12px; }
 
 /* Footnote */
 .tp-ai-health-footnote {
@@ -347,14 +291,9 @@ const SCOPED_STYLES = `
 
 /* Skeleton row */
 .tp-ai-health-skel {
-  background: linear-gradient(90deg, var(--color-tertiary) 25%, var(--color-secondary) 50%, var(--color-tertiary) 75%);
-  background-size: 200% 100%;
+  background: var(--color-tertiary);
   border-radius: var(--radius-sm);
-  animation: tp-aih-shimmer 1.4s infinite;
-}
-@keyframes tp-aih-shimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
+  animation: tp-skel-pulse 1.4s ease-in-out infinite alternate;
 }
 `;
 
@@ -479,7 +418,7 @@ export default function TripHealthCheckPage() {
         {readStatus === 'error' && (
           <div className="tp-ai-health-notice" role="status" data-testid="ai-health-read-error">
             無法讀取最新的健檢報告；{hasReport ? '下方保留上次取得的報告。' : '請稍後再試。'}
-            <button type="button" className="tp-ai-health-retry" onClick={() => void loadReport()}>
+            <button type="button" className="tp-btn tp-btn-inline" onClick={() => void loadReport()}>
               重試讀取健檢報告
             </button>
           </div>
@@ -582,7 +521,6 @@ export default function TripHealthCheckPage() {
                         className={`tp-ai-health-finding is-${sev}`}
                         data-testid={`ai-health-finding-${sev}-${idx}`}
                       >
-                        <div className="bar" aria-hidden="true" />
                         <div className="body">
                           <div className="head-row">
                             <div className="title">{f.title}</div>
@@ -609,7 +547,7 @@ export default function TripHealthCheckPage() {
                             {typeof f.actionTarget?.entryId === 'number' && (
                               <button
                                 type="button"
-                                className="action is-primary"
+                                className="action tp-btn tp-btn-inline"
                                 onClick={() => goToEntry(f.actionTarget!.entryId!, f.actionTarget!.day)}
                                 data-testid={`ai-health-finding-goto-entry-${sev}-${idx}`}
                               >
@@ -620,7 +558,7 @@ export default function TripHealthCheckPage() {
                               && typeof f.actionTarget?.entryId !== 'number' && (
                               <button
                                 type="button"
-                                className="action is-primary"
+                                className="action tp-btn tp-btn-inline"
                                 onClick={() => goToDay(f.actionTarget!.day!)}
                               >
                                 前往 Day {f.actionTarget.day}

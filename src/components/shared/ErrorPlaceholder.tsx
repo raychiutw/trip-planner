@@ -76,7 +76,7 @@ function ReportButton({ error, tripId }: { error: ApiError; tripId: string }) {
   return (
     <button
       onClick={handleReport}
-      className="mt-3 min-h-[44px] min-w-[44px] px-4 py-2 rounded-md bg-(--color-accent) text-white text-footnote font-medium"
+      className="tp-btn mt-3"
     >
       回報問題
     </button>

@@ -47,7 +47,7 @@ const WHITELIST_SET: ReadonlySet<string> = new Set(POI_TYPE_WHITELIST);
  * key 一律小寫（lookup 前 toLowerCase）。
  */
 const GOOGLE_PRIMARY_TYPE_LABELS: Record<string, string> = {
-  // 餐飲（吃 → 粉）
+  // 餐飲（吃 → 深可可）
   ramen_restaurant: '拉麵', sushi_restaurant: '壽司', japanese_restaurant: '日式料理',
   chinese_restaurant: '中式料理', korean_restaurant: '韓式料理', italian_restaurant: '義式料理',
   french_restaurant: '法式料理', thai_restaurant: '泰式料理', indian_restaurant: '印度料理',
@@ -85,11 +85,11 @@ const GOOGLE_PRIMARY_TYPE_LABELS: Record<string, string> = {
   liquor_store: '酒品店', pharmacy: '藥局', drugstore: '藥妝店', pet_store: '寵物店', florist: '花店',
   cosmetics_store: '美妝店', sporting_goods_store: '運動用品', discount_store: '折扣店', store: '商店',
   wholesaler: '批發',
-  // 住宿（住 → sage）
+  // 住宿（住 → 焦糖）
   lodging: '飯店', motel: '汽車旅館', hostel: '青年旅館', guest_house: '民宿', bed_and_breakfast: '民宿',
   resort_hotel: '度假飯店', campground: '露營地', rv_park: '露營車場', cottage: '小屋', inn: '旅館',
   extended_stay_hotel: '長租旅館',
-  // 交通（移動 → sage）
+  // 交通（移動 → 焦糖）
   airport: '機場', international_airport: '國際機場', train_station: '火車站', subway_station: '地鐵站',
   bus_station: '巴士站', transit_station: '轉運站', light_rail_station: '輕軌站', ferry_terminal: '渡輪碼頭',
   taxi_stand: '計程車站', bus_stop: '公車站', gas_station: '加油站', ev_charging_station: '充電站',

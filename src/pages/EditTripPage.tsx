@@ -148,15 +148,9 @@ const SCOPED_STYLES = `
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-height: 100%;
-  background: var(--color-secondary);
+  background: var(--color-background);
   height: 100%;
   overflow-y: auto;
-}
-/* owner 2026-07-21（第二輪回報 #5）：桌機第三欄面板要跟新遷入的共編/健檢/筆記
- * 3 頁一樣套 tertiary elevation（見 AppShell.tsx .app-shell-sheet 註解 + CollabPage
- * 同型 override）。手機整頁 drill-down 不受影響，仍是上面的 --color-secondary。 */
-.app-shell-sheet .tp-edit-page-shell {
-  background: var(--color-tertiary);
 }
 .tp-edit-page-form {
   max-width: 720px;
@@ -177,12 +171,12 @@ const SCOPED_STYLES = `
 
 /* Edit-page-specific destination row visuals (overlap with EditTripModal removed) */
 .tp-edit-dest-row.is-new {
-  background: var(--color-accent-subtle);
+  background: var(--color-accent-bg);
   border-color: var(--color-accent);
 }
 .tp-edit-dest-badge {
   margin-left: 6px;
-  color: var(--color-accent-deep);
+  color: var(--color-accent-text);
   font-size: var(--font-size-caption);
   font-weight: 600;
 }
@@ -194,22 +188,6 @@ const SCOPED_STYLES = `
 
 /* + 加入目的地 trigger */
 .tp-edit-dest-add-wrap { position: relative; }
-.tp-edit-dest-add-btn {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 8px 14px;
-  border: 1.5px dashed var(--color-border);
-  background: transparent;
-  color: var(--color-foreground);
-  border-radius: var(--radius-full);
-  font: inherit; font-size: var(--font-size-footnote); font-weight: 600;
-  cursor: pointer;
-  min-height: 36px;
-}
-.tp-edit-dest-add-btn:hover {
-  background: var(--color-accent-subtle);
-  border-color: var(--color-accent);
-  color: var(--color-accent-deep);
-}
 .tp-edit-dest-search-wrap { position: relative; margin-top: 8px; }
 .tp-edit-dest-search-wrap input { width: 100%; }
 
@@ -237,23 +215,13 @@ const SCOPED_STYLES = `
   margin-top: 6px;
   display: flex; align-items: center; gap: 8px;
   padding: 10px 12px;
-  background: var(--color-accent-subtle);
+  background: var(--color-accent-bg);
   border: 1px solid var(--color-accent);
   border-radius: var(--radius-md);
   font-size: var(--font-size-footnote);
 }
 .tp-edit-title-hint-text { flex: 1; color: var(--color-foreground); }
-.tp-edit-title-hint-text strong { color: var(--color-accent-deep); }
-.tp-edit-title-hint-btn {
-  padding: 6px 12px;
-  border: 0;
-  border-radius: var(--radius-full);
-  background: var(--color-accent-fill);
-  color: var(--color-accent-foreground);
-  font: inherit; font-weight: 600; font-size: var(--font-size-caption);
-  cursor: pointer;
-  min-height: var(--spacing-tap-min);
-}
+.tp-edit-title-hint-text strong { color: var(--color-accent-text); }
 .tp-edit-title-hint-dismiss {
   width: 28px; height: 28px;
   border: 0; background: transparent;
@@ -263,7 +231,7 @@ const SCOPED_STYLES = `
   display: grid; place-items: center;
 }
 .tp-edit-title-hint-dismiss:hover {
-  background: var(--color-background);
+  background: var(--color-hover);
   color: var(--color-foreground);
 }
 
@@ -279,32 +247,12 @@ const SCOPED_STYLES = `
 .tp-edit-publish-card-text { display: flex; flex-direction: column; min-width: 0; }
 .tp-edit-publish-card-text small { color: var(--color-muted); font-size: var(--font-size-footnote); }
 
-.tp-edit-actions-publish {
-  display: inline-flex;
-  padding: 4px;
-  border-radius: var(--radius-full);
-  background: var(--color-secondary);
-  border: 1px solid var(--color-border);
-}
-.tp-edit-actions-publish button {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 8px 14px;
-  border: 0; background: transparent;
-  border-radius: var(--radius-full);
-  font: inherit; font-size: var(--font-size-footnote); font-weight: 600;
-  color: var(--color-muted); cursor: pointer;
-  min-height: 36px;
-}
+.tp-edit-actions-publish button { display: inline-flex; align-items: center; gap: 6px; }
 .tp-edit-actions-publish button .dot {
   width: 8px; height: 8px; border-radius: 50%;
   background: var(--color-line-strong);
 }
-.tp-edit-actions-publish button.is-active {
-  background: var(--color-background);
-  color: var(--color-foreground);
-  box-shadow: var(--shadow-sm);
-}
-.tp-edit-actions-publish button.is-active.is-published .dot { background: var(--color-success, #2e8540); }
+.tp-edit-actions-publish button.is-active.is-published .dot { background: var(--color-success); }
 .tp-edit-actions-publish button.is-active.is-draft .dot { background: var(--color-line-strong); }
 
 
@@ -324,14 +272,14 @@ const SCOPED_STYLES = `
 .tp-edit-day-row {
   display: flex; align-items: center; gap: 12px;
   padding: 12px 14px;
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
 }
 .tp-edit-day-num {
   width: 32px; height: 32px;
-  background: var(--color-accent-subtle);
-  color: var(--color-accent-deep);
+  background: var(--color-accent-bg);
+  color: var(--color-accent-text);
   border-radius: var(--radius-full);
   display: grid; place-items: center;
   font-size: var(--font-size-caption);
@@ -350,7 +298,7 @@ const SCOPED_STYLES = `
   margin-top: 2px;
 }
 .tp-edit-day-meta.has-entries {
-  color: var(--color-accent-deep);
+  color: var(--color-accent-text);
   font-weight: 600;
 }
 .tp-edit-day-meta.is-empty {
@@ -361,7 +309,7 @@ const SCOPED_STYLES = `
   width: 44px; height: 44px;
   display: grid; place-items: center;
   border: 1px solid var(--color-border);
-  background: var(--color-background);
+  background: var(--color-secondary);
   color: var(--color-muted);
   cursor: pointer;
   border-radius: var(--radius-full);
@@ -373,8 +321,8 @@ const SCOPED_STYLES = `
   /* v2.33.14: 改 accent (terracotta) 不用 destructive red — user 不要紅色
      (real destructive moment 是 confirm dialog，那邊保留紅色) */
   border-color: var(--color-accent);
-  background: var(--color-accent-subtle);
-  color: var(--color-accent-deep);
+  background: var(--color-accent-bg);
+  color: var(--color-accent-text);
 }
 .tp-edit-day-remove:disabled { opacity: 0.4; cursor: not-allowed; }
 .tp-edit-day-remove.has-entries-warning {
@@ -383,7 +331,7 @@ const SCOPED_STYLES = `
      #C13515 看起來偏 terracotta，desktop 大畫面看起來偏 vivid red。改 accent
      一致對齊 Tripline 暖橘色系，無 cross-device 色差。 */
   border-color: var(--color-accent-deep);
-  color: var(--color-accent-deep);
+  color: var(--color-accent-text);
 }
 .tp-edit-day-remove.has-entries-warning:hover:not(:disabled) {
   background: var(--color-accent-deep);
@@ -392,37 +340,7 @@ const SCOPED_STYLES = `
 }
 
 /* 加一天 card button — 同 day row 大小 + accent 底色 (per user 2026-05-20 sign-off) */
-.tp-edit-day-add-card {
-  display: flex; align-items: center; justify-content: center; gap: 8px;
-  width: 100%;
-  padding: 14px 14px;
-  min-height: 56px;
-  border: 1px dashed var(--color-accent);
-  background: var(--color-accent-subtle);
-  color: var(--color-accent-deep);
-  border-radius: var(--radius-md);
-  font: inherit;
-  font-size: var(--font-size-callout);
-  font-weight: 700;
-  cursor: pointer;
-  transition: background 120ms, border-color 120ms, transform 80ms;
-}
-.tp-edit-day-add-card:hover:not(:disabled) {
-  background: var(--color-accent-bg);
-  border-style: solid;
-}
-.tp-edit-day-add-card:active:not(:disabled) { transform: scale(0.98); }
-.tp-edit-day-add-card:disabled { opacity: 0.5; cursor: not-allowed; }
-.tp-edit-day-add-card .plus {
-  display: inline-grid; place-items: center;
-  width: 24px; height: 24px;
-  background: var(--color-accent-fill);
-  color: var(--color-accent-foreground);
-  border-radius: var(--radius-full);
-  font-weight: 700;
-  flex-shrink: 0;
-}
-.tp-edit-day-add-card .plus .svg-icon { width: 14px; height: 14px; }
+.tp-edit-day-add-card { margin-inline: auto; }
 
 /* v2.33.7: gap placeholder — 中間刪 day 留 dashed 框，user 點即可加回 */
 .tp-edit-day-gap {
@@ -441,9 +359,9 @@ const SCOPED_STYLES = `
   transition: background 120ms, border-color 120ms, color 120ms, transform 80ms;
 }
 .tp-edit-day-gap:hover:not(:disabled) {
-  background: var(--color-accent-subtle);
+  background: var(--color-accent-bg);
   border-color: var(--color-accent);
-  color: var(--color-accent-deep);
+  color: var(--color-accent-text);
 }
 .tp-edit-day-gap:active:not(:disabled) { transform: scale(0.98); }
 .tp-edit-day-gap:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -460,28 +378,9 @@ const SCOPED_STYLES = `
   color: var(--color-accent-foreground);
 }
 .tp-edit-day-gap .plus .svg-icon { width: 12px; height: 12px; }
-
 /* v2.33.8: 整體平移行程 button + modal */
-.tp-edit-day-shift-btn {
-  display: flex; align-items: center; gap: 8px;
-  width: 100%;
-  padding: 12px 14px;
-  background: var(--color-background);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  color: var(--color-foreground);
-  cursor: pointer;
-  font: inherit;
-  font-size: var(--font-size-callout);
-  margin-bottom: 8px;
-  text-align: left;
-  transition: background 120ms, border-color 120ms;
-}
-.tp-edit-day-shift-btn:hover:not(:disabled) {
-  background: var(--color-hover);
-  border-color: var(--color-accent);
-}
-.tp-edit-day-shift-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.tp-edit-day-shift-btn { margin-bottom: 8px; }
 .tp-edit-day-shift-label {
   flex: 1; min-width: 0;
   color: var(--color-muted);
@@ -515,7 +414,7 @@ const SCOPED_STYLES = `
 .tp-shift-modal {
   width: min(380px, 100%);
   border-radius: var(--radius-xl);
-  background: var(--color-background);
+  background: var(--color-secondary);
   padding: 20px;
   box-shadow: var(--shadow-lg);
   border: 1px solid var(--color-border);
@@ -542,8 +441,8 @@ const SCOPED_STYLES = `
 .tp-shift-modal-preview {
   margin: 14px 0 16px;
   padding: 10px 12px;
-  background: var(--color-accent-subtle);
-  color: var(--color-accent-deep);
+  background: var(--color-accent-bg);
+  color: var(--color-accent-text);
   border-radius: var(--radius-md);
   font-size: var(--font-size-footnote);
   line-height: 1.5;
@@ -554,43 +453,7 @@ const SCOPED_STYLES = `
 .tp-shift-modal-actions {
   display: flex; gap: 8px;
 }
-.tp-shift-modal-btn {
-  flex: 1; min-width: 112px;
-  min-height: var(--spacing-tap-min);
-  border-radius: var(--radius-full);
-  font: inherit;
-  font-weight: 700;
-  font-size: var(--font-size-footnote);
-  cursor: pointer;
-  border: 1px solid;
-  transition: background 120ms, border-color 120ms, filter 120ms;
-}
-.tp-shift-modal-cancel {
-  background: var(--color-secondary);
-  color: var(--color-foreground);
-  border-color: var(--color-border);
-}
-.tp-shift-modal-cancel:hover:not(:disabled) {
-  background: var(--color-tertiary);
-  border-color: var(--color-line-strong);
-}
-.tp-shift-modal-cancel:focus-visible {
-  outline: 2px solid var(--color-focus-ring);
-  outline-offset: 2px;
-  box-shadow: 0 0 0 2px var(--color-background);
-}
-.tp-shift-modal-cancel:disabled { opacity: 0.5; cursor: not-allowed; }
-
-.tp-shift-modal-confirm {
-  background: var(--color-accent-fill);
-  color: var(--color-accent-foreground);
-  border-color: var(--color-accent-fill);
-}
-.tp-shift-modal-confirm:hover:not(:disabled) {
-  background: var(--color-accent-deep);
-  border-color: var(--color-accent-deep);
-}
-.tp-shift-modal-confirm:disabled { opacity: 0.5; cursor: not-allowed; }
+.tp-shift-modal-btn { flex: 1; }
 `;
 
 interface SortableDestinationRowProps {
@@ -1155,7 +1018,7 @@ export default function EditTripPage() {
                     <b>發布狀態</b>
                     <small id="edit-trip-publish-note">上線後，任何知道網址的人都能看到完整行程，包含訂位資訊、備註與緊急聯絡人。</small>
                   </div>
-                  <div className="tp-edit-actions-publish" role="radiogroup" aria-label="發布狀態" aria-describedby="edit-trip-publish-note">
+                  <div className="tp-edit-actions-publish tp-segment" role="radiogroup" aria-label="發布狀態" aria-describedby="edit-trip-publish-note">
                     <button
                       type="button"
                       role="radio"
@@ -1206,7 +1069,7 @@ export default function EditTripPage() {
                         </span>
                         <button
                           type="button"
-                          className="tp-edit-title-hint-btn"
+                          className="tp-edit-title-hint-btn tp-btn tp-btn-inline"
                           onClick={applyTitleSuggestion}
                           data-testid="edit-trip-title-hint-apply"
                         >
@@ -1252,7 +1115,7 @@ export default function EditTripPage() {
                         <button
                           ref={addDestinationButtonRef}
                           type="button"
-                          className="tp-edit-dest-add-btn"
+                          className="tp-edit-dest-add-btn tp-btn"
                           onClick={() => setShowSearch(true)}
                           data-testid="edit-trip-dest-add-btn"
                         >
@@ -1280,7 +1143,7 @@ export default function EditTripPage() {
                               {poiSearch.status === 'loading' && <div className="tp-edit-dest-status" role="status">搜尋中⋯</div>}
                               {poiSearch.status === 'error' && <div className="tp-edit-dest-status" role="alert">
                                 {poiSearch.error?.message ?? (poiSearch.error?.kind === 'http-error' ? '搜尋失敗，請稍後再試' : '網路連線失敗')}
-                                <button type="button" className="tp-dest-retry" onClick={retryPoiSearch}>重試搜尋</button>
+                                <button type="button" className="tp-dest-retry tp-btn tp-btn-inline" onClick={retryPoiSearch}>重試搜尋</button>
                               </div>}
                               {poiSearch.status === 'success' && poiSearch.results.length === 0 && (
                                 <div className="tp-edit-dest-status">沒找到結果，試試別的關鍵字</div>
@@ -1333,7 +1196,7 @@ export default function EditTripPage() {
                       daysLoadError ? (
                         <div className="tp-edit-loading" role="alert">
                           無法取得最新行程日期。
-                          <button type="button" className="tp-edit-day-shift-btn" onClick={() => void refetchDays()}>
+                          <button type="button" className="tp-edit-day-shift-btn tp-btn tp-btn-inline" onClick={() => void refetchDays()}>
                             重新讀取行程日期
                           </button>
                         </div>
@@ -1351,7 +1214,7 @@ export default function EditTripPage() {
                         {days.length > 0 && days[0]?.date && (
                           <button
                             type="button"
-                            className="tp-edit-day-shift-btn"
+                            className="tp-edit-day-shift-btn tp-btn tp-btn-inline"
                             onClick={handleOpenShift}
                             disabled={daysMutating}
                             data-testid="edit-trip-day-shift-btn"
@@ -1365,7 +1228,7 @@ export default function EditTripPage() {
 
                         <button
                           type="button"
-                          className="tp-edit-day-add-card"
+                          className="tp-edit-day-add-card tp-btn tp-btn-block"
                           onClick={() => handleAddDay('start')}
                           disabled={daysMutating}
                           data-testid="edit-trip-day-prepend"
@@ -1436,7 +1299,7 @@ export default function EditTripPage() {
 
                         <button
                           type="button"
-                          className="tp-edit-day-add-card"
+                          className="tp-edit-day-add-card tp-btn tp-btn-block"
                           onClick={() => handleAddDay('end')}
                           disabled={daysMutating}
                           data-testid="edit-trip-day-append"
@@ -1534,7 +1397,7 @@ export default function EditTripPage() {
             <div className="tp-shift-modal-actions">
               <button
                 type="button"
-                className="tp-shift-modal-btn tp-shift-modal-cancel"
+                className="tp-shift-modal-btn tp-btn tp-shift-modal-cancel"
                 onClick={() => setShiftModalOpen(false)}
                 disabled={daysMutating}
               >
@@ -1542,7 +1405,7 @@ export default function EditTripPage() {
               </button>
               <button
                 type="button"
-                className="tp-shift-modal-btn tp-shift-modal-confirm"
+                className="tp-shift-modal-btn tp-btn tp-shift-modal-confirm tp-btn-primary"
                 onClick={handleConfirmShift}
                 disabled={daysMutating || shiftNewDate === days[0]!.date}
                 data-testid="edit-trip-shift-confirm-btn"

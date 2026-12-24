@@ -203,7 +203,7 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
 
   const selected = op === 'detail' ? expenseById(sel) : null;
   const headBtn = (label: string, onClick: () => void, opts: { disabled?: boolean; testId?: string; ariaLabel?: string } = {}) => (
-    <button type="button" className={desktop ? 'tp-xp-headbtn' : `tp-titlebar-action tp-titlebar-action--labeled${label === '完成' ? ' tp-titlebar-action--done' : ''}`} onClick={onClick} disabled={opts.disabled}
+    <button type="button" className={desktop ? 'tp-xp-headbtn tp-btn' : `tp-titlebar-action tp-titlebar-action--labeled${label === '完成' ? ' tp-titlebar-action--done' : ''}`} onClick={onClick} disabled={opts.disabled}
       aria-label={opts.ariaLabel ?? (!desktop && label === '完成' ? '完成' : undefined)} data-testid={opts.testId}>{!desktop && label === '完成' && <Icon name="check" />}{!desktop && label === '完成' ? <span className="tp-titlebar-action-label">{label}</span> : label}</button>
   );
 
@@ -260,7 +260,7 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
       <div className="tp-expense-icon" aria-hidden="true"><Icon name="nav-split" /></div>
       <h2>還沒有支出</h2>
       <p>{canWrite ? '記下第一筆支出後，這裡會列出每一筆，以及你的份或你借出的金額。' : '有人記下支出後，這裡會列出每一筆。'}</p>
-      {canWrite && <button type="button" className="tp-expense-cta" onClick={openNew} data-testid="expense-empty-add"><span aria-hidden="true">+</span><span>記第一筆支出</span></button>}
+      {canWrite && <button type="button" className="tp-expense-cta tp-btn tp-btn-primary" onClick={openNew} data-testid="expense-empty-add"><span aria-hidden="true">+</span><span>記第一筆支出</span></button>}
     </div>
   ) : desktop ? (
     <LedgerTable ledger={ledger} currencies={currencies ?? []} pendingIds={pendingIds} selectedId={op === 'detail' ? sel : null} narrow={inPane}

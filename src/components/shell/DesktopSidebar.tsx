@@ -41,7 +41,7 @@ const SCOPED_STYLES = `
   color: var(--color-foreground);
   flex-shrink: 0;
 }
-.tp-sidebar-brand .accent-dot { color: var(--color-accent); }
+.tp-sidebar-brand .accent-dot { color: var(--color-accent-text); }
 .tp-sidebar-toggle {
   margin-left: auto; width: 32px; height: 32px; border-radius: 8px; border: 0; cursor: pointer;
   display: grid; place-items: center; background: transparent; color: var(--color-muted);
@@ -94,7 +94,7 @@ const SCOPED_STYLES = `
 .tp-sidebar-trips-filter {
   flex-shrink: 0; width: 100%; box-sizing: border-box; margin: 0 0 4px;
   padding: 6px 10px; border-radius: var(--radius-md);
-  border: 1px solid var(--color-border); background: var(--color-background);
+  border: 1px solid var(--color-border); background: var(--color-secondary);
   color: var(--color-foreground); font: inherit; font-size: var(--font-size-body); /* iOS 聚焦 <16px 會放大 */
 }
 .tp-sidebar-trips-filter:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 1px; }

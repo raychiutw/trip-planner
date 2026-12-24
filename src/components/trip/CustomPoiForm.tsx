@@ -90,7 +90,7 @@ const SCOPED_STYLES = `
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--color-foreground);
-  background: var(--color-secondary);
+  background: var(--color-tertiary);
   padding: 4px 8px;
   border-radius: var(--radius-sm);
   box-shadow: var(--shadow-sm);
@@ -128,7 +128,7 @@ const SCOPED_STYLES = `
   padding: 10px 12px; min-height: 44px;
   border: 1px solid var(--color-border-control);
   border-radius: var(--radius-md);
-  background: var(--color-background);
+  background: var(--color-secondary);
   font: inherit; font-size: var(--font-size-callout);
   color: var(--color-foreground);
 }
@@ -151,7 +151,7 @@ const SCOPED_STYLES = `
 .tp-custom-poi-typeahead-wrap { position: relative; }
 .tp-custom-poi-typeahead-list {
   margin-top: 4px;
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-md);
@@ -175,7 +175,7 @@ const SCOPED_STYLES = `
 .tp-custom-poi-typeahead-item:hover,
 .tp-custom-poi-typeahead-item:focus-visible,
 .tp-custom-poi-typeahead-item.is-focused {
-  background: var(--color-accent-subtle);
+  background: var(--color-accent-bg);
   outline: none;
 }
 .tp-custom-poi-typeahead-main {
@@ -194,7 +194,7 @@ const SCOPED_STYLES = `
   align-items: center;
   gap: 10px;
   padding: 12px 14px;
-  background: var(--color-accent-subtle);
+  background: var(--color-accent-bg);
   border: 1px solid var(--color-accent-bg);
   border-radius: var(--radius-md);
 }
@@ -206,7 +206,7 @@ const SCOPED_STYLES = `
   border-radius: var(--radius-sm);
   cursor: pointer;
   flex-shrink: 0;
-  background: var(--color-background);
+  background: var(--color-secondary);
   margin: 0;
   position: relative;
 }
@@ -254,7 +254,7 @@ const SCOPED_STYLES = `
   font-size: var(--font-size-footnote);
   color: var(--color-muted);
   padding: 12px 14px;
-  background: var(--color-accent-subtle);
+  background: var(--color-accent-bg);
   border-radius: var(--radius-md);
   line-height: 1.5;
 }
@@ -276,7 +276,7 @@ const SCOPED_STYLES = `
   .tp-custom-poi-form-pane {
     padding: 20px 24px;
     border-right: 1px solid var(--color-border);
-    background: var(--color-background);
+    background: var(--color-secondary);
     overflow-y: auto;
     display: flex;
     flex-direction: column;

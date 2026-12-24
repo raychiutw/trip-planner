@@ -70,9 +70,9 @@ for (const [vpName, vp] of [['手機', MOBILE], ['桌機', DESKTOP]]) {
       });
     };
     const upcoming = await bandOf('首爾美食三日');
-    expect(upcoming.image).toContain('linear-gradient');
     const ended = await bandOf('2025 北海道');
-    expect(ended.image).toBe('none');
+    expect([upcoming.image, ended.image], '色帶是實色').toEqual(['none', 'none']);
+    expect(upcoming.color).not.toBe(ended.color);
     expect(ended.color).not.toMatch(/rgba\(0, 0, 0, 0\)/);
     expect(ended.color).not.toBe(ended.card);
     expect(await visibleSolidAccentButtons(page)).toBeLessThanOrEqual(1);
@@ -107,8 +107,15 @@ test('沒有行程：柔褐空狀態＋唯一一顆實心「建立行程」', as
   await expect(empty.getByRole('button')).toHaveCount(1);
   await expect(empty.getByRole('button', { name: '建立行程' })).toBeVisible();
   expect(await visibleSolidAccentButtons(page)).toBe(1);
-  const bg = await empty.evaluate((el) => getComputedStyle(el).backgroundImage);
-  expect(bg).toContain('gradient');
+  const bg = await empty.evaluate((el) => {
+    const probe = document.createElement('div');
+    probe.style.backgroundColor = 'var(--color-hero)';
+    document.body.appendChild(probe);
+    const hero = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return { solid: getComputedStyle(el).backgroundImage === 'none', hero: getComputedStyle(el).backgroundColor === hero };
+  });
+  expect(bg).toEqual({ solid: true, hero: true });
   await expect(page.getByTestId('trips-list-next-hero')).toHaveCount(0);
 });
 

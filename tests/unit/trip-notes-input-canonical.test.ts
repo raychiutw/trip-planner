@@ -61,7 +61,7 @@ describe('trip-notes inputs — canonical components (no native date/time/select
     // ghost 關閉 button that collapses the row (onClose → setEditingId(null)).
     for (const f of SECTIONS) {
       const src = read(f);
-      expect(src, `${f} 關閉 button`).toMatch(/tp-btn-ghost[^>]*onClick=\{onClose\}[\s\S]*?關閉/);
+      expect(src, `${f} 關閉 button`).toMatch(/className="tp-btn"[^>]*onClick=\{onClose\}[\s\S]*?關閉/);
       expect(src, `${f} -close- testid`).toMatch(/-close-\$\{/);
       expect(src, `${f} onClose prop wired to setEditingId\\(null\\)`).toMatch(/onClose=\{\(\) => setEditingId\(null\)\}/);
     }

@@ -95,27 +95,7 @@ const SCOPED_STYLES = `
     gap: 8px;
     padding: 12px 20px 0;
   }
-  .tp-add-stop-daypicker-chip {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 2px;
-    padding: 8px 14px;
-    min-height: 48px;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-md);
-    background: var(--color-background);
-    font: inherit;
-    color: var(--color-foreground);
-    cursor: pointer;
-    transition: background 0.15s ease, border-color 0.15s ease;
-  }
-  .tp-add-stop-daypicker-chip:hover { background: var(--color-hover); }
-  .tp-add-stop-daypicker-chip.is-active {
-    background: var(--color-accent-fill);
-    border-color: var(--color-accent-fill);
-    color: var(--color-accent-foreground);
-  }
+  .tp-add-stop-daypicker-chip { flex-direction: column; gap: 0; }
   .tp-add-stop-daypicker-chip-num {
     font-size: var(--font-size-caption);
     font-weight: 700;
@@ -153,7 +133,7 @@ const SCOPED_STYLES = `
     padding: 10px 12px;
     border: 1px solid var(--color-border-control);
     border-radius: var(--radius-md);
-    background: var(--color-background);
+    background: var(--color-secondary);
     color: var(--color-foreground);
     font-size: var(--font-size-body);
     outline: none;
@@ -180,7 +160,7 @@ const SCOPED_STYLES = `
   .tp-custom-stop-typeahead-wrap { position: relative; }
   .tp-custom-stop-typeahead-list {
     margin-top: 4px;
-    background: var(--color-background);
+    background: var(--color-secondary);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
     box-shadow: var(--shadow-md);
@@ -202,7 +182,7 @@ const SCOPED_STYLES = `
   .tp-custom-stop-typeahead-item:hover,
   .tp-custom-stop-typeahead-item:focus,
   .tp-custom-stop-typeahead-item.is-focused {
-    background: var(--color-accent-subtle);
+    background: var(--color-accent-bg);
     outline: none;
   }
   .tp-custom-stop-typeahead-main {
@@ -255,7 +235,7 @@ const SCOPED_STYLES = `
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     color: var(--color-foreground);
-    background: var(--color-secondary);
+    background: var(--color-tertiary);
     padding: 4px 8px;
     border-radius: var(--radius-sm);
     box-shadow: var(--shadow-sm);
@@ -274,7 +254,7 @@ const SCOPED_STYLES = `
     align-items: center;
     gap: 10px;
     padding: 12px 14px;
-    background: var(--color-accent-subtle);
+    background: var(--color-accent-bg);
     border: 1px solid var(--color-accent-bg);
     border-radius: var(--radius-md);
     margin-top: 12px;
@@ -288,7 +268,7 @@ const SCOPED_STYLES = `
     cursor: pointer;
     position: relative;
     flex-shrink: 0;
-    background: var(--color-background);
+    background: var(--color-secondary);
     margin: 0;
   }
   .tp-custom-stop-hint-checkbox:checked {
@@ -316,7 +296,6 @@ const SCOPED_STYLES = `
     margin: 12px 20px;
     padding: 10px 12px;
     background: var(--color-destructive-bg);
-    border-left: 3px solid var(--color-destructive);
     border-radius: var(--radius-sm);
     font-size: var(--font-size-footnote);
     color: var(--color-destructive);
@@ -538,7 +517,7 @@ export default function AddCustomStopPage() {
                       type="button"
                       role="tab"
                       aria-selected={isActive}
-                      className={`tp-add-stop-daypicker-chip ${isActive ? 'is-active' : ''}`}
+                      className={`tp-add-stop-daypicker-chip tp-btn ${isActive ? 'is-active' : ''}`}
                       onClick={() => handlePickDay(d.dayNum)}
                       data-testid={`add-custom-stop-daypicker-chip-${d.dayNum}`}
                     >
@@ -580,7 +559,7 @@ export default function AddCustomStopPage() {
                   <input
                     id="cs-address"
                     type="text"
-                    className="tp-custom-stop-input"
+                    className="tp-custom-stop-input tp-input-long"
                     value={typeahead.query}
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder="輸入地址縮放地圖（選填）"

@@ -44,7 +44,7 @@ import {
   CATEGORY_TABS,
   matchCategory,
   normalizeSearchResults,
-  poiTone,
+  poiSearchTone,
   poiMeta,
   type PoiSearchTab as Tab,
   type PoiSearchCategory,
@@ -124,12 +124,6 @@ const SCOPED_STYLES = `
   display: flex;
   flex-direction: column;
 }
-/* owner 2026-07-21（第二輪回報 #5）：桌機第三欄面板要跟新遷入的共編/健檢/筆記
- * 3 頁一樣套 tertiary elevation（見 AppShell.tsx .app-shell-sheet 註解 + CollabPage
- * 同型 override）。手機整頁 drill-down 不受影響，仍是上面的 --color-background。 */
-.app-shell-sheet .tp-add-stop-page-shell {
-  background: var(--color-tertiary);
-}
 .tp-add-stop-page-day-meta {
   font-size: var(--font-size-footnote);
   color: var(--color-muted);
@@ -144,29 +138,7 @@ const SCOPED_STYLES = `
   gap: 8px;
   padding: 12px 20px 0;
 }
-.tp-add-stop-daypicker-chip {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 8px 14px;
-  min-height: 48px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-background);
-  font: inherit;
-  color: var(--color-foreground);
-  cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease;
-}
-.tp-add-stop-daypicker-chip:hover {
-  background: var(--color-hover);
-}
-.tp-add-stop-daypicker-chip.is-active {
-  background: var(--color-accent-fill);
-  border-color: var(--color-accent-fill);
-  color: var(--color-accent-foreground);
-}
+.tp-add-stop-daypicker-chip { flex-direction: column; gap: 0; }
 .tp-add-stop-daypicker-chip-num {
   font-size: var(--font-size-caption);
   font-weight: 700;
@@ -225,38 +197,12 @@ const SCOPED_STYLES = `
   display: flex; flex-wrap: wrap; gap: 6px;
   margin-bottom: 16px;
 }
-.tp-add-stop-subtab {
-  border: 1px solid var(--color-border);
-  background: var(--color-background);
-  padding: 6px 12px;
-  border-radius: var(--radius-full);
-  font: inherit; font-size: var(--font-size-footnote); font-weight: 600;
-  color: var(--color-foreground); cursor: pointer;
-  min-height: var(--spacing-tap-min);
-}
-.tp-add-stop-subtab:hover { color: var(--color-foreground); }
-.tp-add-stop-subtab.is-active {
-  background: var(--color-foreground);
-  color: var(--color-accent-foreground);
-  border-color: var(--color-foreground);
-}
 
 .tp-add-stop-region-row { position: relative; margin-bottom: 14px; }
-.tp-add-stop-region-pill {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  font: inherit; font-size: var(--font-size-headline); font-weight: 700;
-  letter-spacing: -0.01em;
-  color: var(--color-foreground); cursor: pointer;
-}
-.tp-add-stop-region-pill:hover { color: var(--color-accent-deep); }
-.tp-add-stop-region-pill .svg-icon { width: 14px; height: 14px; color: var(--color-muted); }
 .tp-add-stop-region-menu {
   position: absolute; top: calc(100% + 4px); left: 0;
   z-index: 1; min-width: 160px;
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-md);
@@ -272,8 +218,8 @@ const SCOPED_STYLES = `
 }
 .tp-add-stop-region-menu li button:hover { background: var(--color-hover); }
 .tp-add-stop-region-menu li[aria-selected="true"] button {
-  background: var(--color-accent-subtle);
-  color: var(--color-accent-deep);
+  background: var(--color-accent-bg);
+  color: var(--color-accent-text);
   font-weight: 700;
 }
 
@@ -282,19 +228,7 @@ const SCOPED_STYLES = `
   gap: 8px;
   margin-bottom: 14px;
 }
-.tp-add-stop-filter-btn {
-  display: inline-flex; align-items: center; gap: 4px;
-  padding: 8px 14px;
-  border-radius: var(--radius-full);
-  border: 1px solid var(--color-border);
-  background: var(--color-background);
-  font: inherit; font-size: var(--font-size-footnote); font-weight: 600;
-  color: var(--color-foreground); cursor: pointer;
-  min-height: 40px;
-  flex-shrink: 0;
-}
-.tp-add-stop-filter-btn:hover { border-color: var(--color-accent); color: var(--color-accent-deep); }
-.tp-add-stop-filter-btn .svg-icon { width: 14px; height: 14px; color: var(--color-muted); }
+.tp-add-stop-filter-btn { flex-shrink: 0; }
 .tp-add-stop-filter-sheet {
   margin: 0 0 12px;
   padding: 12px;
@@ -344,7 +278,7 @@ const SCOPED_STYLES = `
   padding: 0;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  background: var(--color-background);
+  background: var(--color-secondary);
   overflow: hidden;
   cursor: pointer;
   transition: border-color 120ms, background 120ms;
@@ -352,10 +286,10 @@ const SCOPED_STYLES = `
   font: inherit;
   color: var(--color-foreground);
 }
-.tp-add-stop-card:hover { border-color: var(--color-accent); background: var(--color-background); }
+.tp-add-stop-card:hover { border-color: var(--color-accent); background: var(--color-secondary); }
 .tp-add-stop-card.is-selected {
   border-color: var(--color-accent);
-  background: var(--color-background);
+  background: var(--color-secondary);
 }
 .tp-add-stop-card-checkbox {
   position: absolute;
@@ -364,28 +298,16 @@ const SCOPED_STYLES = `
   pointer-events: none;
 }
 .tp-add-stop-card-photo {
+  background: var(--tone-bg);
+  color: var(--tone-text);
   height: 96px;
   display: grid;
   place-items: center;
   position: relative;
 }
-.tp-add-stop-card-photo[data-tone="warm"] {
-  background: linear-gradient(135deg, var(--color-accent-bg), var(--color-tertiary));
-}
-.tp-add-stop-card-photo[data-tone="cool"] {
-  background: linear-gradient(135deg, #DCE7E0, #C8DCE0);
-}
-.tp-add-stop-card-photo[data-tone="blue"] {
-  background: linear-gradient(135deg, #C7DBE5, #A6C5D2);
-}
-.tp-add-stop-card-photo[data-tone="amber"] {
-  background: linear-gradient(135deg, #F2DCB0, #E0C089);
-}
 .tp-add-stop-card-photo .svg-icon {
   width: 32px;
   height: 32px;
-  color: rgba(255, 255, 255, 0.78);
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.18));
 }
 .tp-add-stop-card-add {
   position: absolute;
@@ -397,8 +319,8 @@ const SCOPED_STYLES = `
   padding: 5px 10px;
   border: 0;
   border-radius: var(--radius-full);
-  background: var(--color-foreground);
-  color: var(--color-accent-foreground);
+  background: var(--color-secondary);
+  color: var(--color-foreground);
   font: inherit;
   font-size: var(--font-size-caption2);
   font-weight: 700;
@@ -410,7 +332,8 @@ const SCOPED_STYLES = `
   height: 12px;
 }
 .tp-add-stop-card.is-selected .tp-add-stop-card-add {
-  background: var(--color-success, #2E7D32);
+  background: var(--color-accent-fill);
+  color: var(--color-accent-foreground);
 }
 .tp-add-stop-card-body { min-width: 0; padding: 10px 12px; }
 .tp-add-stop-card-cat { margin-top: 6px; }
@@ -431,7 +354,7 @@ const SCOPED_STYLES = `
 .tp-add-stop-card-meta .svg-icon {
   width: 10px;
   height: 10px;
-  color: var(--color-warning);
+  color: var(--color-caramel-text);
   vertical-align: -1px;
   margin-right: 4px;
 }
@@ -455,8 +378,8 @@ const SCOPED_STYLES = `
   width: 64px;
   height: 64px;
   border-radius: 50%;
-  background: var(--color-accent-subtle);
-  color: var(--color-accent);
+  background: var(--color-accent-bg);
+  color: var(--color-accent-text);
   display: grid;
   place-items: center;
 }
@@ -489,17 +412,6 @@ const SCOPED_STYLES = `
   font-weight: 700;
   margin: 0;
 }
-.tp-add-stop-favorites-sort {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  border: 0;
-  background: transparent;
-  color: var(--color-muted);
-  font: inherit;
-  font-size: var(--font-size-caption);
-  cursor: pointer;
-}
 
 .tp-add-stop-form { display: flex; flex-direction: column; gap: 14px; }
 .tp-add-stop-form-row {
@@ -527,7 +439,7 @@ const SCOPED_STYLES = `
   padding: 10px 12px; min-height: 44px;
   border: 1px solid var(--color-border-control);
   border-radius: var(--radius-md);
-  background: var(--color-background);
+  background: var(--color-secondary);
   font: inherit; font-size: var(--font-size-callout);
   color: var(--color-foreground);
 }
@@ -926,7 +838,7 @@ export default function AddStopPage() {
                       type="button"
                       role="tab"
                       aria-selected={isActive}
-                      className={`tp-add-stop-daypicker-chip ${isActive ? 'is-active' : ''}`}
+                      className={`tp-add-stop-daypicker-chip tp-btn ${isActive ? 'is-active' : ''}`}
                       onClick={() => handlePickDay(d.dayNum)}
                       data-testid={`add-stop-daypicker-chip-${d.dayNum}`}
                     >
@@ -972,7 +884,7 @@ export default function AddStopPage() {
                       type="button"
                       role="tab"
                       aria-selected={category === c.key}
-                      className={`tp-add-stop-subtab ${category === c.key ? 'is-active' : ''}`}
+                      className={`tp-add-stop-subtab tp-btn tp-btn-inline ${category === c.key ? 'is-active' : ''}`}
                       onClick={() => setCategory(c.key)}
                       data-testid={`add-stop-subtab-${c.key}`}
                     >
@@ -987,7 +899,7 @@ export default function AddStopPage() {
                   <div className="tp-add-stop-region-row">
                     <button
                       type="button"
-                      className="tp-add-stop-region-pill"
+                      className="tp-add-stop-region-pill tp-btn tp-btn-inline"
                       onClick={() => setRegionMenuOpen((v) => !v)}
                       data-testid="add-stop-region-pill"
                       aria-haspopup="listbox"
@@ -1035,7 +947,7 @@ export default function AddStopPage() {
                     </div>
                     <button
                       type="button"
-                      className="tp-add-stop-filter-btn"
+                      className="tp-add-stop-filter-btn tp-btn tp-btn-inline"
                       onClick={() => setFilterSheetOpen((v) => !v)}
                       aria-label="篩選"
                       aria-expanded={filterSheetOpen}
@@ -1086,7 +998,7 @@ export default function AddStopPage() {
                           {query.trim().length >= 2 ? '搜尋結果' : '熱門景點'} · {region}
                         </h3>
                         <div className="tp-add-stop-grid">
-                          {filtered.map((r, index) => {
+                          {filtered.map((r) => {
                             const isSelected = selectedSearch.has(r.place_id);
                             return (
                               <label
@@ -1100,7 +1012,7 @@ export default function AddStopPage() {
                                   checked={isSelected}
                                   onChange={() => toggleSearch(r.place_id)}
                                 />
-                                <div className="tp-add-stop-card-photo" data-tone={poiTone(r.category, index)}>
+                                <div className="tp-add-stop-card-photo" data-tone={poiSearchTone(r.category)}>
                                   <Icon name="location-pin" />
                                 </div>
                                 <span className="tp-add-stop-card-add">
@@ -1176,12 +1088,12 @@ export default function AddStopPage() {
                       <>
                         <div className="tp-add-stop-favorites-header">
                           <h3 className="tp-add-stop-favorites-title">收藏 · {poiFavorites.length} 個景點</h3>
-                          <button className="tp-add-stop-favorites-sort" type="button">
+                          <button className="tp-add-stop-favorites-sort tp-btn tp-btn-inline" type="button">
                             按收藏時間排序 <Icon name="chevron-down" />
                           </button>
                         </div>
                         <div className="tp-add-stop-grid">
-                          {filtered.map((r, index) => {
+                          {filtered.map((r) => {
                             const isSelected = selectedSaved.has(r.id);
                             return (
                               <label
@@ -1195,7 +1107,7 @@ export default function AddStopPage() {
                                   checked={isSelected}
                                   onChange={() => toggleSaved(r.id)}
                                 />
-                                <div className="tp-add-stop-card-photo" data-tone={poiTone(r.poiType, index)}>
+                                <div className="tp-add-stop-card-photo" data-tone={poiSearchTone(r.poiType)}>
                                   <Icon name="location-pin" />
                                 </div>
                                 <span className="tp-add-stop-card-add">

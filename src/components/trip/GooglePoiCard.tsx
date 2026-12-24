@@ -82,7 +82,7 @@ export default function GooglePoiCard({ poi, onClose }: GooglePoiCardProps) {
         )}
         <button
           type="button"
-          className="tp-google-poi-close"
+          className="tp-google-poi-close tp-btn tp-btn-circle"
           onClick={onClose}
           aria-label="關閉 Google 地圖地點"
         >
@@ -92,7 +92,7 @@ export default function GooglePoiCard({ poi, onClose }: GooglePoiCardProps) {
       <div className="tp-google-poi-actions">
         <button
           type="button"
-          className="tp-google-poi-open"
+          className="tp-google-poi-open tp-btn tp-btn-inline"
           onClick={openInGoogleMaps}
           aria-label={`在 Google 地圖開啟${name ?? ''}`}
         >
@@ -108,7 +108,7 @@ const SCOPED_STYLES = `
   --glass-alpha: 88%; --glass-filter: blur(20px) saturate(1.5);   /* recipe：tokens.css 的 .tp-glass */
   border: 1px solid color-mix(in srgb, var(--color-foreground) 10%, transparent);
   border-radius: var(--radius-lg, 14px);
-  box-shadow: 0 8px 24px rgba(42, 31, 24, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  box-shadow: 0 8px 24px rgba(42, 31, 24, 0.20);
   padding: 12px 12px 8px;
   display: flex;
   flex-direction: column;
@@ -121,7 +121,7 @@ const SCOPED_STYLES = `
 }
 .tp-google-poi-icon {
   width: 20px; height: 20px; flex-shrink: 0; margin-top: 1px;
-  color: var(--color-accent);
+  color: var(--color-accent-text);
 }
 .tp-google-poi-icon .svg-icon { width: 20px; height: 20px; }
 .tp-google-poi-name {
@@ -136,28 +136,6 @@ const SCOPED_STYLES = `
   font-size: var(--font-size-footnote);
   color: var(--color-muted);
 }
-.tp-google-poi-close {
-  width: var(--spacing-tap-min, 44px);
-  height: var(--spacing-tap-min, 44px);
-  margin: -10px -8px -10px 0;
-  border: 0; border-radius: 50%;
-  background: transparent;
-  color: var(--color-muted);
-  display: grid; place-items: center;
-  cursor: pointer; flex-shrink: 0;
-}
-.tp-google-poi-close:hover { background: var(--color-hover); color: var(--color-foreground); }
-.tp-google-poi-close .svg-icon { width: 16px; height: 16px; }
+.tp-google-poi-close { margin: -10px -8px -10px 0; flex-shrink: 0; }
 .tp-google-poi-actions { display: flex; justify-content: flex-end; }
-.tp-google-poi-open {
-  display: inline-flex; align-items: center; gap: 6px;
-  min-height: var(--spacing-tap-min, 44px);
-  padding: 0 14px;
-  border: 0; border-radius: var(--radius-full);
-  background: transparent;
-  color: var(--color-accent);
-  font: inherit; font-size: var(--font-size-footnote); font-weight: 700;
-  cursor: pointer;
-}
-.tp-google-poi-open:hover { background: var(--color-hover); }
 `;

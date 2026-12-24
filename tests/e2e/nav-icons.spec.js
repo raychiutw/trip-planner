@@ -21,9 +21,9 @@ test('手機底部「行程」是行李箱圖示；帳號圓圈是人像圖示�
   await page.goto('/trips');
   const tab = page.getByTestId('global-bottom-nav-trips');
   await expect(tab.locator('[data-icon="nav-suitcase-fill"]')).toHaveCount(1);
-  // #1707：選中底 = accent-bg #F1E8DE、前景 = selected-fg #6F4C2C（真實渲染值，非原始碼 grep）
-  await expect(tab).toHaveCSS('background-color', 'rgb(241, 232, 222)');
-  await expect(tab).toHaveCSS('color', 'rgb(111, 76, 44)');
+  // #1707：選中底 = accent-bg #EBDDCB、前景 = selected-fg #6A4826（真實渲染值，非原始碼 grep）
+  await expect(tab).toHaveCSS('background-color', 'rgb(235, 221, 203)');
+  await expect(tab).toHaveCSS('color', 'rgb(106, 72, 38)');
   await expect(page.getByTestId('global-bottom-nav-bot').locator('[data-icon="nav-bot"]')).toHaveCount(1);
   const circle = page.getByTestId('titlebar-account');
   await expect(circle).toHaveAttribute('aria-label', '帳號');

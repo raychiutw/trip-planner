@@ -2,7 +2,7 @@
  * #1707 選取樣式統一（owner 2026-11-14 簽核 #1703 變體 B）。
  * 四處選中（手機底部膠囊 / Day tab / 側欄主導覽 / 我的行程）：
  *   選中底 = --color-accent-bg 淡柔褐（不再實心 accent-fill + 白字）、
- *   選中前景 = --color-selected-fg（淺 #6F4C2C／深 #D0A576）、選中 icon 換實心、未選 icon 退 muted。
+ *   選中前景 = --color-selected-fg（淺 #6A4826／深 #E8CAA6）、選中 icon 換實心、未選 icon 退 muted。
  * 主導覽選中為主（膠囊）；目前行程為次（無底、字重 700、左側 3px 柔褐短條）。
  */
 import { describe, expect, it } from 'vitest';
@@ -34,9 +34,9 @@ const darkStart = tokens.indexOf('body.dark {', tokens.indexOf('@layer base'));
 const darkBlock = tokens.slice(darkStart, darkStart + 6000);
 
 describe('選中前景 token 對比（WCAG 2.2 AA 4.5:1，11px label）', () => {
-  it('淺色 --color-selected-fg = #6F4C2C，對 accent-bg／頁面底／secondary ≥ 4.5', () => {
+  it('淺色 --color-selected-fg = #6A4826，對 accent-bg／頁面底／secondary ≥ 4.5', () => {
     const fg = tokenIn(lightBlock, '--color-selected-fg');
-    expect(fg.toUpperCase()).toBe('#6F4C2C');
+    expect(fg.toUpperCase()).toBe('#6A4826');
     for (const bg of ['--color-accent-bg', '--color-background', '--color-secondary']) {
       expect(contrast(fg, tokenIn(lightBlock, bg)), bg).toBeGreaterThanOrEqual(4.5);
     }

@@ -14,12 +14,12 @@ import type { MapPin, Coord } from './mapTypes';
 /* ===== Marker styling ===== */
 
 const ACCENT_COLOR = '#8A6038';
-const ACCENT_FG = '#FFFFFF';
-const IDLE_BG = '#FFFFFF';
-const IDLE_BORDER = '#C1C1C1';
-const IDLE_FG = '#6A6A6A';
-const PAST_BORDER = '#E0E0E0';
-const PAST_FG = '#C1C1C1';
+const ACCENT_FG = '#FDF9F2';
+const IDLE_BG = '#FDF9F2';
+const IDLE_BORDER = '#C8B89F';
+const IDLE_FG = '#655241';
+const PAST_BORDER = '#DCCFBD';
+const PAST_FG = '#806A55';
 
 type MarkerState = 'focused' | 'past' | 'idle';
 

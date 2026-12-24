@@ -64,7 +64,7 @@ const CONNECT_BOT_STYLES = `
 .tp-bc-step .tp-bc-revoke-old { margin-top: 28px; text-align: left; }
 .tp-bc-focus { max-width: 480px; margin: 0 auto; padding: 24px 0 140px; display: flex; flex-direction: column; text-align: center; }
 @media (min-width: 761px) { .tp-bc-focus { padding-top: 56px; max-width: 560px; } }
-.tp-bc-icon { align-self: center; width: 64px; height: 64px; border-radius: 50%; background: var(--color-accent-subtle); color: var(--color-accent-fill); display: grid; place-items: center; margin-bottom: 16px; }
+.tp-bc-icon { align-self: center; width: 64px; height: 64px; border-radius: 50%; background: var(--color-accent-bg); color: var(--color-accent-fill); display: grid; place-items: center; margin-bottom: 16px; }
 .tp-bc-icon .svg-icon, .tp-bc-icon svg { width: 32px; height: 32px; }
 .tp-bc-title { margin: 0; font-size: var(--font-size-title2); font-weight: 800; color: var(--color-foreground); }
 .tp-bc-sub { margin: 8px 0 24px; font-size: var(--font-size-callout); color: var(--color-muted); line-height: 1.55; }
@@ -78,8 +78,6 @@ const CONNECT_BOT_STYLES = `
 .tp-bc-note::before { content: '!'; flex-shrink: 0; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: var(--color-warning); color: var(--color-background); font-weight: 800; font-size: 0.6875rem; margin-top: 1px; }
 .tp-bc-buttons { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
 .tp-bc-buttons.is-loose { margin-top: 28px; }
-.tp-bc-buttons .tp-btn { width: 100%; min-height: 52px; font-size: var(--font-size-callout); }
-.tp-bc-soft { background: var(--color-tertiary); border-color: transparent; color: var(--color-accent-fill); }
 .tp-bc-hint { margin: 0 8px; font-size: var(--font-size-footnote); color: var(--color-muted); line-height: 1.55; }
 .tp-bc-toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 112px); transform: translateX(-50%); z-index: 9500; background: var(--color-foreground); color: var(--color-background); padding: 10px 18px; border-radius: var(--radius-full); font-size: var(--font-size-footnote); font-weight: 600; box-shadow: var(--shadow-lg); max-width: calc(100vw - 32px); text-align: center; }
 .tp-bc-toast:empty { display: none; }
@@ -153,7 +151,7 @@ type Copier = ReturnType<typeof useCopier>;
 
 function CopyButton({ copier, target, text, label, soft = false }: { copier: Copier; target: CopyTarget; text: string; label: string; soft?: boolean }) {
   return (
-    <button type="button" className={soft ? 'tp-btn tp-bc-soft' : 'tp-btn tp-btn-primary'} onClick={() => void copier.copy(target, text)} data-testid={`connect-bot-copy-${target}`}>
+    <button type="button" className={soft ? 'tp-btn tp-btn-block' : 'tp-btn tp-btn-primary tp-btn-block'} onClick={() => void copier.copy(target, text)} data-testid={`connect-bot-copy-${target}`}>
       {label}
     </button>
   );

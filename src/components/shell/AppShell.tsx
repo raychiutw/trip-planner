@@ -49,19 +49,11 @@ export const APP_SHELL_STYLES = `
   overscroll-behavior: contain;
 }
 
-/* 2026-07-21 dark-mode elevation audit（PR #1102 修 .trip-content 透明壓在
- * .app-shell 底色上的同型問題）：第三欄 sheet 應比中欄內容再高一階，讓三欄讀得出
- * 層次 —— .app-shell base = --color-background，中欄內容 = --color-secondary
- * （見 .trip-content / .tp-trips-shell 等），第三欄 = --color-tertiary。
- * 這是 base/fallback；個別 sheet content（TripSheet / OperationShell 面板）若自己
- * 畫了不透明背景會覆蓋這層，需各自對齊（見 CollabPage/TripHealthCheckPage/
- * TripNotesPage 的 .app-shell-sheet .tp-*-shell override）。 */
+/* 三欄都是頁面底（--color-background），內容用卡片（--color-secondary）浮起。
+ * 面板自己的外層若要上色，也用同一個頁面底。 */
 .app-shell-sheet {
-  background: var(--color-tertiary);
+  background: var(--color-background);
 }
-/* 深色下 sheet（tertiary）內的 muted／destructive 文字局部提亮：定義在 css/tokens.css
- * 的 body.dark .app-shell-sheet 規則（#1423；色值一律以 tokens.css 為準）。 */
-
 /* Pull-to-refresh visual indicator. iOS Safari 對 inner scroll container 沒 native
  * pull-to-refresh，自己 implement。indicator 在 main 頂端，translate by pullPx。 */
 .app-shell-ptr {
@@ -71,7 +63,7 @@ export const APP_SHELL_STYLES = `
   display: flex; align-items: center; justify-content: center;
   width: 40px; height: 40px;
   border-radius: 50%;
-  background: var(--color-background);
+  background: var(--color-secondary);
   box-shadow: 0 2px 8px rgba(0,0,0,0.1);
   pointer-events: none;
   opacity: calc(var(--ptr-pull-px, 0px) / 80);
@@ -251,7 +243,7 @@ export const APP_SHELL_STYLES = `
   .app-shell::before {
     content: '';
     grid-column: 1 / -1; grid-row: 1;
-    background: var(--color-secondary);
+    background: var(--color-background);
     border-bottom: 1px solid var(--color-border);
   }
   .app-shell-sidebar { grid-column: 1; grid-row: 2; }

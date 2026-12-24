@@ -36,7 +36,7 @@ import InlineError from '../components/shared/InlineError';
 const SCOPED_STYLES = `
 .tp-dev-new-shell {
   min-height: 100dvh;
-  background: var(--color-secondary);
+  background: var(--color-background);
 }
 .tp-dev-new-inner {
   max-width: 720px;
@@ -44,7 +44,7 @@ const SCOPED_STYLES = `
   padding: 24px 16px 96px;
 }
 .tp-dev-new-card {
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   padding: 28px 32px;
@@ -105,7 +105,7 @@ const SCOPED_STYLES = `
   z-index: 200; padding: 16px;
 }
 .tp-modal {
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   width: 100%; max-width: 540px;
@@ -142,8 +142,8 @@ const SCOPED_STYLES = `
 .tp-secret-icon-circle svg { width: 28px; height: 28px; }
 
 .tp-code-block {
-  background: var(--color-foreground);
-  color: var(--color-background);
+  background: var(--color-background);
+  color: var(--color-foreground);
   font-family: 'SF Mono', ui-monospace, monospace;
   font-size: var(--font-size-caption);
   padding: 12px 16px;
@@ -152,24 +152,10 @@ const SCOPED_STYLES = `
   display: flex; align-items: center; justify-content: space-between;
   gap: 12px; word-break: break-all;
 }
-.tp-code-block-secret {
-  background: var(--color-destructive); color: var(--color-accent-foreground);
-}
 .tp-code-block code { flex: 1; user-select: all; }
-.tp-code-block button {
-  flex-shrink: 0; padding: 4px 10px;
-  border-radius: var(--radius-xs);
-  background: rgba(255, 255, 255, 0.18); color: var(--color-background);
-  border: none; font-size: var(--font-size-caption2);
-  font-weight: 600; cursor: pointer; font-family: inherit;
-}
-.tp-code-block-secret button {
-  background: rgba(255, 255, 255, 0.2);
-  color: var(--color-accent-foreground);
-}
 .tp-secret-warning {
   font-size: var(--font-size-caption);
-  color: var(--color-destructive);
+  color: var(--color-warning-deep);
   margin-top: 4px;
 }
 `;

@@ -94,7 +94,7 @@ export function MemberEditor({ ledger, member, draft, onChange, readOnly, onDele
       {member && !readOnly && <div className="tp-xp-sub" style={{ margin: '0 4px' }}>對應到旅伴的帳號後，這位成員記的帳會算在那位旅伴身上；行程自動帶入的同一人會合併成這一位。</div>}
       {onDelete && (
         <div className="tp-xp-group">
-          <button type="button" className="tp-xp-destructive" onClick={onDelete} data-testid="expense-member-delete">刪除成員</button>
+          <button type="button" className="tp-xp-destructive tp-btn tp-btn-destructive tp-btn-block" onClick={onDelete} data-testid="expense-member-delete">刪除成員</button>
         </div>
       )}
     </div>

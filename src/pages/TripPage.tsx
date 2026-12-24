@@ -93,12 +93,12 @@ const SCOPED_STYLES = `
 .trip-content {
   min-width: 0;
 }
-/* 疊在全域 .tp-shell（tokens.css，background: var(--color-background)）之上；兩個
+/* 疊在全域 .tp-shell（tokens.css，background: var(--color-secondary)）之上；兩個
  * class 的組合選擇器特異度大於單一 class，不受 import 順序影響一定覆蓋成功。
  * TripPage 現在永遠 noShell=true（embedded），這個 outer div 就是中欄/embedded 詳情
  * 唯一涵蓋整個欄寬的節點，在這裡上色才能讓兩側 padding 區、DayNav 等都被涵蓋到。 */
 .tp-shell.tp-trip-page-shell {
-  background: var(--color-secondary);
+  background: var(--color-background);
 }
 
 /* Compact-hidden TitleBar actions — 桌機(>=761px) 顯示「建議 / 共編 / 下載」
@@ -108,7 +108,7 @@ const SCOPED_STYLES = `
 }
 
 /* Print mode */
-.print-mode .print-exit-btn { display: block; }
+.print-exit-btn { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: var(--z-print-exit); }
 .print-mode .page-layout { padding-right: 0 !important; }
 .print-mode #tripContent section { background: var(--color-background) !important; }
 .print-mode .day-header { background: var(--color-background); position: relative !important; flex-wrap: wrap; padding: 8px 12px; }
@@ -795,7 +795,7 @@ function TripPageInner(
               onAction={() => window.location.reload()}
             />
             <div className="text-center p-10 text-foreground">
-              <a className="inline-block py-3 px-6 bg-accent text-accent-foreground rounded-md no-underline font-semibold text-callout transition-[filter] duration-fast ease-apple hover:brightness-110" href="/trips">回行程列表</a>
+              <a className="tp-btn tp-btn-primary" href="/trips">回行程列表</a>
             </div>
           </div>
         </div>
@@ -906,7 +906,7 @@ function TripPageInner(
 
       {isPrintMode && (
         <button
-          className="print-exit-btn hidden fixed top-[10px] left-1/2 -translate-x-1/2 z-(--z-print-exit) bg-destructive text-accent-foreground border-none py-3 px-6 rounded-sm text-callout font-system font-semibold hover:brightness-[0.85] focus-visible:outline-none"
+          className="print-exit-btn tp-btn"
           id="printExitBtn"
           onClick={togglePrint}
         >

@@ -57,16 +57,6 @@ body.dark .tp-lp{--d1:#D9968F;--d2:#8FB8D9;--d3:#9FCF9A;--d4:#D9B98F}
 .tp-lp-sub{font-size:var(--font-size-body);line-height:1.7;color:var(--color-muted);margin:0 0 26px;max-width:50ch}
 .tp-lp-import-note{font-size:var(--font-size-callout);line-height:1.5;color:var(--color-muted);margin:16px 0 0;max-width:50ch}
 .tp-lp-cta-row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
-.tp-lp-cta{
-  display:inline-flex;align-items:center;justify-content:center;gap:8px;
-  min-height:52px;padding:0 26px;border-radius:var(--radius-full);
-  background:var(--color-accent-fill);color:var(--color-accent-foreground);
-  font-size:var(--font-size-callout);font-weight:700;text-decoration:none;border:none;cursor:pointer;
-  box-shadow:var(--shadow-md);
-  transition:filter var(--transition-duration-fast) var(--transition-timing-function-apple);
-}
-.tp-lp-cta:hover{filter:brightness(var(--hover-brightness))}
-.tp-lp-cta:focus-visible{outline:2px solid var(--color-focus-ring);outline-offset:2px;box-shadow:0 0 0 2px var(--color-background),var(--shadow-md)}
 .tp-lp-hero-visual{margin-top:28px}
 .tp-lp-art{width:100%;height:auto;max-width:460px;margin:0 auto;display:block}
 
@@ -155,7 +145,7 @@ export default function LandingPage() {
             <h1 className="tp-lp-h1">你的行程，<br /><em>你的 Bot</em></h1>
             <p className="tp-lp-sub">用登入授權或存取權杖接上你的 Bot（例如 Claude、MuseBot），它就能以你的身分查看、編輯與健檢行程。</p>
             <div className="tp-lp-cta-row">
-              <a className="tp-lp-cta" href="/login">登入後開始規劃</a>
+              <a className="tp-lp-cta tp-btn tp-btn-primary" href="/login">登入後開始規劃</a>
             </div>
             <p className="tp-lp-import-note">已有行程？登入後可用 JSON 匯入，再接著編排。</p>
           </div>
@@ -178,10 +168,10 @@ export default function LandingPage() {
               <circle cx="158" cy="210" r="15" fill="var(--d2)" />
               <circle cx="288" cy="142" r="15" fill="var(--d3)" />
               <circle cx="400" cy="66" r="15" fill="var(--d4)" />
-              <text x="46" y="288" textAnchor="middle" fontSize="13" fontWeight="800" fill="#fff">1</text>
-              <text x="158" y="216" textAnchor="middle" fontSize="13" fontWeight="800" fill="#fff">2</text>
-              <text x="288" y="148" textAnchor="middle" fontSize="13" fontWeight="800" fill="#fff">3</text>
-              <text x="400" y="72" textAnchor="middle" fontSize="13" fontWeight="800" fill="#fff">4</text>
+              <text x="46" y="288" textAnchor="middle" fontSize="13" fontWeight="800" fill="var(--color-accent-foreground)">1</text>
+              <text x="158" y="216" textAnchor="middle" fontSize="13" fontWeight="800" fill="var(--color-accent-foreground)">2</text>
+              <text x="288" y="148" textAnchor="middle" fontSize="13" fontWeight="800" fill="var(--color-accent-foreground)">3</text>
+              <text x="400" y="72" textAnchor="middle" fontSize="13" fontWeight="800" fill="var(--color-accent-foreground)">4</text>
               <rect x="70" y="24" width="238" height="62" rx="20" fill="var(--color-accent-fill)" />
               <path d="M96 86 L110 86 L96 102 Z" fill="var(--color-accent-fill)" />
               <text x="92" y="52" fontSize="15" fontWeight="700" fill="var(--color-accent-foreground)">第二天下午</text>
@@ -242,7 +232,7 @@ export default function LandingPage() {
           <div className="tp-lp-close-inner">
             <h2>準備好開始規劃？</h2>
             <p>登入後建立行程；已有行程的 JSON 檔，也能匯入後繼續編排。</p>
-            <a className="tp-lp-cta" href="/login">登入後開始規劃</a>
+            <a className="tp-lp-cta tp-btn tp-btn-primary" href="/login">登入後開始規劃</a>
           </div>
         </section>
         </main>

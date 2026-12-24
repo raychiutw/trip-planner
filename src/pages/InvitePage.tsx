@@ -31,7 +31,7 @@ const SCOPED_STYLES = `
   max-width: 480px; width: 100%;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  background: var(--color-background);
+  background: var(--color-secondary);
   padding: 32px 28px;
   display: flex; flex-direction: column; gap: 20px;
 }
@@ -45,7 +45,7 @@ const SCOPED_STYLES = `
   font-size: var(--font-size-title2); font-weight: 800;
   line-height: 1.3; text-align: center;
 }
-.tp-invite-trip-name { color: var(--color-accent); }
+.tp-invite-trip-name { color: var(--color-accent-text); }
 .tp-invite-body {
   font-size: var(--font-size-callout);
   color: var(--color-muted);
@@ -55,29 +55,10 @@ const SCOPED_STYLES = `
 .tp-invite-cta {
   display: flex; flex-direction: column; gap: 10px;
 }
-.tp-invite-btn {
-  display: inline-flex; align-items: center; justify-content: center;
-  padding: 12px 20px;
-  font: inherit; font-size: var(--font-size-callout); font-weight: 700;
-  border-radius: var(--radius-md);
-  cursor: pointer; min-height: var(--spacing-tap-min);
-  text-decoration: none;
-  transition: opacity 120ms;
-}
-.tp-invite-btn-primary {
-  background: var(--color-accent-fill); color: var(--color-accent-foreground);
-  border: 1px solid var(--color-accent-fill);
-}
-.tp-invite-btn-secondary {
-  background: var(--color-background); color: var(--color-foreground);
-  border: 1px solid var(--color-border);
-}
-.tp-invite-btn:hover { opacity: 0.85; }
-.tp-invite-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .tp-invite-error {
   padding: 12px 16px; border-radius: var(--radius-md);
-  background: var(--color-destructive-bg, #fee2e2);
-  color: var(--color-destructive, #991b1b);
+  background: var(--color-destructive-bg);
+  color: var(--color-destructive);
   font-size: var(--font-size-callout);
 }
 .tp-invite-hint {
@@ -179,7 +160,7 @@ export default function InvitePage() {
               ? <p className="tp-invite-hint">請聯絡邀請者重寄一份新的邀請連結。</p>
               : currentState.code === 'INVITATION_ACCEPTED'
                 ? <a href="/trips" className="tp-invite-hint">查看我的行程</a>
-                : <button type="button" className="tp-invite-btn tp-invite-btn-secondary" onClick={() => setRetryCount((n) => n + 1)} data-testid="invite-retry">重試載入</button>}
+                : <button type="button" className="tp-invite-btn tp-btn tp-invite-btn-secondary" onClick={() => setRetryCount((n) => n + 1)} data-testid="invite-retry">重試載入</button>}
           </>
         )}
 
@@ -202,14 +183,14 @@ export default function InvitePage() {
             {user === null && (
               <div className="tp-invite-cta">
                 <a
-                  className="tp-invite-btn tp-invite-btn-primary"
+                  className="tp-invite-btn tp-btn tp-invite-btn-primary tp-btn-primary"
                   href={`/signup?invitation=${encodeURIComponent(token)}`}
                   data-testid="invite-signup-btn"
                 >
                   註冊並加入
                 </a>
                 <a
-                  className="tp-invite-btn tp-invite-btn-secondary"
+                  className="tp-invite-btn tp-btn tp-invite-btn-secondary"
                   href={`/login?invitation=${encodeURIComponent(token)}`}
                   data-testid="invite-login-btn"
                 >
@@ -242,7 +223,7 @@ export default function InvitePage() {
                 )}
                 <button
                   type="button"
-                  className="tp-invite-btn tp-invite-btn-primary"
+                  className="tp-invite-btn tp-btn tp-invite-btn-primary tp-btn-primary"
                   onClick={() => void handleAccept()}
                   disabled={accepting}
                   data-testid="invite-accept-btn"

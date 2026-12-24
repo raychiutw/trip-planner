@@ -23,10 +23,7 @@ import { sanitizeRedirectAfter } from '../lib/redirect';
 const SCOPED_STYLES = `
 .tp-login-shell {
   min-height: 100dvh;
-  background:
-    radial-gradient(circle at 20% 0%, rgba(138, 96, 56, 0.06), transparent 50%),
-    radial-gradient(circle at 80% 100%, rgba(138, 96, 56, 0.04), transparent 50%),
-    var(--color-secondary);
+  background: var(--color-background);
   /* mobile fallback: single-column centered */
   display: flex; align-items: center; justify-content: center;
   padding: 48px 24px;
@@ -40,7 +37,7 @@ const SCOPED_STYLES = `
 }
 .tp-login-card {
   width: 100%; max-width: 440px;
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-xl);
   padding: 40px 36px;
@@ -62,8 +59,8 @@ const SCOPED_STYLES = `
 
 .tp-login-brand-hero {
   display: none;
-  background: linear-gradient(135deg, var(--color-foreground) 0%, var(--color-accent-deep, #8A6038) 100%);
-  color: var(--color-background);
+  background: var(--color-hero);
+  color: var(--color-foreground);
   padding: 56px 48px;
   position: relative;
   overflow: hidden;
@@ -73,23 +70,18 @@ const SCOPED_STYLES = `
 @media (min-width: 1024px) {
   .tp-login-brand-hero { display: flex; }
 }
-/* §8.4：原為 solid rgba 圓 + border-radius:50%，其硬 edge 弧線會橫切 hero 標題區
- * （即使文字 z-index 在上、硬弧線仍在標題後方造成視覺切割）。改 radial-gradient
- * 從中心淡出到透明 → 軟 ambient glow、無硬 edge，標題區乾淨。 */
 .tp-login-brand-hero::before {
   content: '';
   position: absolute;
-  top: -100px; right: -100px;
-  width: 400px; height: 400px;
-  background: radial-gradient(circle, rgba(247, 223, 203, 0.16) 0%, transparent 68%);
-  pointer-events: none;
-}
-.tp-login-brand-hero::after {
-  content: '';
-  position: absolute;
-  bottom: -80px; left: -80px;
-  width: 300px; height: 300px;
-  background: radial-gradient(circle, rgba(138, 96, 56, 0.24) 0%, transparent 68%);
+  top: -36px; right: -36px;
+  width: 200px; height: 200px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-accent) 30%, var(--color-hero));
+  box-shadow:
+    0 0 0 60px var(--color-hero),
+    0 0 0 62px color-mix(in srgb, var(--color-accent) 45%, var(--color-hero)),
+    0 0 0 120px var(--color-hero),
+    0 0 0 122px color-mix(in srgb, var(--color-accent) 35%, var(--color-hero));
   pointer-events: none;
 }
 .tp-bs-eyebrow {
@@ -119,10 +111,10 @@ const SCOPED_STYLES = `
 .tp-bs-feature .tp-feat-icon {
   width: 36px; height: 36px;
   border-radius: var(--radius-md);
-  background: rgba(255, 251, 245, 0.12);
+  background: var(--color-secondary);
   display: grid; place-items: center;
   flex-shrink: 0;
-  color: var(--color-background);
+  color: var(--color-accent-text);
 }
 .tp-bs-feature .tp-feat-icon svg {
   width: 18px; height: 18px;
@@ -151,7 +143,7 @@ const SCOPED_STYLES = `
   margin-bottom: 28px;
   font-size: var(--font-size-headline); font-weight: 800; letter-spacing: -0.02em;
 }
-.tp-login-brand-dot { color: var(--color-accent); }
+.tp-login-brand-dot { color: var(--color-accent-text); }
 
 /* 左上角回首頁（owner 2026-07-21）。/login 先前沒有任何回首頁的出口 ——
  * 未登入訪客從搜尋或分享連結落到這裡，只能登入或關掉。
@@ -170,7 +162,7 @@ const SCOPED_STYLES = `
   text-decoration: none;
 }
 .tp-login-home:hover { background: var(--color-hover); }
-.tp-login-home-dot { color: var(--color-accent); }
+.tp-login-home-dot { color: var(--color-accent-text); }
 .tp-login-headline { text-align: center; margin-bottom: 24px; }
 .tp-login-headline h1 {
   font-size: var(--font-size-title2); font-weight: 800;
@@ -188,7 +180,6 @@ const SCOPED_STYLES = `
 .tp-login-password-header label {
   font-size: var(--font-size-footnote); font-weight: 600;
 }
-/* .tp-btn family 移到 css/tokens.css 共用。LoginPage 用 .tp-btn-block (full width) + .tp-btn-lg。 */
 
 .tp-banner {
   display: flex; gap: 12px;
@@ -413,7 +404,7 @@ export default function LoginPage() {
           <p style={{ fontSize: 13, color: 'var(--color-muted)', margin: '0 0 20px' }}>
             倒數結束後即可再試。如果不是本人操作，建議立即重設密碼。
           </p>
-          <a href="/login/forgot" className="tp-btn tp-btn-primary" data-testid="login-locked-reset">
+          <a href="/login/forgot" className="tp-btn tp-btn-primary tp-btn-block" data-testid="login-locked-reset">
             重設密碼
           </a>
         </div>
@@ -503,7 +494,7 @@ export default function LoginPage() {
 
           <button
             type="submit"
-            className="tp-btn tp-btn-primary"
+            className="tp-btn tp-btn-primary tp-btn-block"
             disabled={submitting}
             data-testid="login-submit"
           >

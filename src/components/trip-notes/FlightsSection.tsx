@@ -59,7 +59,7 @@ const SCOPED_STYLES = `
   transition: background 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .tp-notes-flight-row:last-child { border-bottom: none; }
-.tp-notes-flight-row:hover { background: var(--color-background); }
+.tp-notes-flight-row:hover { background: var(--color-hover); }
 .tp-notes-flight-row.is-dragging { background: var(--color-tertiary); opacity: 0.7; }
 
 .tp-notes-flight-grip {
@@ -134,7 +134,7 @@ const SCOPED_STYLES = `
 
 /* Edit mode */
 .tp-notes-flight-row.is-editing {
-  background: var(--color-background);
+  background: var(--color-secondary);
   box-shadow: 0 0 0 2px var(--color-accent);
   border-radius: var(--radius-md);
   margin: 6px 8px;
@@ -174,7 +174,7 @@ const SCOPED_STYLES = `
 }
 /* v2.34.44 PR44 user feedback: ghost style */
 .tp-notes-flight-icon-btn { opacity: 0.7; }
-.tp-notes-flight-icon-btn:hover { opacity: 1; color: var(--color-accent-deep); }
+.tp-notes-flight-icon-btn:hover { opacity: 1; color: var(--color-accent-text); }
 .tp-notes-flight-icon-btn.is-danger:hover { opacity: 1; color: var(--color-destructive); }
 .tp-notes-flight-icon-btn .svg-icon { width: 16px; height: 16px; }
 
@@ -188,7 +188,7 @@ const SCOPED_STYLES = `
   min-height: 44px; cursor: pointer;
   transition: background 150ms, color 150ms;
 }
-.tp-notes-add-row-btn:hover { background: var(--color-accent-subtle); color: var(--color-accent-deep); }
+.tp-notes-add-row-btn:hover { background: var(--color-accent-bg); color: var(--color-accent-text); }
 `;
 
 function formatDateTime(iso: string): { time: string; date: string } {
@@ -308,7 +308,7 @@ function SortableFlightRow({ flight, isEditing, onEdit, onSaveField, onDelete, o
             />
           </div>
           <div className="tp-notes-flight-edit-actions">
-            <button type="button" className="tp-btn tp-btn-ghost" onClick={onClose} data-testid={`flight-close-${flight.id}`}>
+            <button type="button" className="tp-btn" onClick={onClose} data-testid={`flight-close-${flight.id}`}>
               關閉
             </button>
             <button type="button" className="tp-btn tp-btn-destructive" onClick={onDelete} data-testid={`flight-delete-${flight.id}`}>

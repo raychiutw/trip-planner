@@ -14,11 +14,8 @@ export const RAIL_ROW_STYLES = `
    * 建 stacking → 卡壓在 spine 之上（線在展開區被卡蓋住，符合「壓在 timeline 上」）。 */
   position: relative;
   z-index: 1;
-  /* 展開明細與卡片同色系（繼承 .tp-rail-item[data-tone] 的 --tone-*；neutral fallback tertiary）。
-   * v2.57.x：外層內容欄整片改 --color-secondary 後（見 TripPage.tsx .tp-trip-page-shell），
-   * fallback 若還留在 secondary 會跟外層同色、展開明細沒層次 —— 調高一階到 tertiary。 */
-  background: var(--tone-subtle, var(--color-tertiary));
-  border: 1px solid var(--tone-bg, var(--color-border));
+  background: var(--color-secondary);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   display: flex; flex-direction: column; gap: 12px;
   /* iOS 式展開（2026-07-07）：interpolate-size 讓 height:auto 可 transition，
@@ -79,7 +76,7 @@ export const RAIL_ROW_STYLES = `
   font-variant-numeric: tabular-nums;
 }
 .tp-rail-poi-meta-sep { opacity: 0.4; }
-.tp-rail-poi-meta-star { color: var(--color-accent); font-weight: 700; }
+.tp-rail-poi-meta-star { color: var(--color-accent-text); font-weight: 700; }
 .tp-rail-poi-meta-strong { color: var(--color-foreground); font-weight: 600; }
 .tp-rail-detail-maps { margin-bottom: 10px; }
 .tp-rail-detail-desc-master {
@@ -90,7 +87,7 @@ export const RAIL_ROW_STYLES = `
 
 .tp-rail-note-value {
   font-size: var(--font-size-body); line-height: 1.55;
-  background: var(--color-background); border: 1.5px solid transparent;
+  background: var(--color-secondary); border: 1.5px solid transparent;
   border-radius: var(--radius-md);
   padding: 10px 12px;
   cursor: text;
@@ -103,7 +100,7 @@ export const RAIL_ROW_STYLES = `
 .tp-rail-note-input {
   font: inherit; font-size: var(--font-size-body); line-height: 1.55;
   width: 100%;
-  background: var(--color-background); border: 1.5px solid var(--color-accent);
+  background: var(--color-secondary); border: 1.5px solid var(--color-accent);
   border-radius: var(--radius-md);
   padding: 10px 12px;
   resize: vertical;
@@ -115,26 +112,9 @@ export const RAIL_ROW_STYLES = `
   display: flex; align-items: center; gap: 8px; margin-top: 8px;
   flex-wrap: wrap;
 }
-.tp-rail-note-save, .tp-rail-note-cancel {
-  font: inherit; font-size: var(--font-size-footnote); font-weight: 700;
-  border-radius: var(--radius-full); cursor: pointer;
-  /* H4: Apple HIG 44px tap target — these are primary edit-mode actions. */
-  min-height: var(--spacing-tap-min);
-  padding: 8px 16px;
-  border: 1px solid transparent;
-}
-.tp-rail-note-save {
-  background: var(--color-accent-fill); color: var(--color-accent-foreground); border-color: var(--color-accent-fill);
-}
-.tp-rail-note-save:hover:not(:disabled) { filter: brightness(0.95); }
-.tp-rail-note-save:disabled { opacity: 0.5; cursor: not-allowed; }
-.tp-rail-note-cancel {
-  background: transparent; color: var(--color-muted);
-}
-.tp-rail-note-cancel:hover { background: var(--color-background); color: var(--color-foreground); }
 .tp-rail-note-kbd { font-size: var(--font-size-caption); color: var(--color-muted); margin-left: auto; }
 .tp-rail-note-kbd kbd {
-  background: var(--color-background); padding: 1px 6px; border-radius: var(--radius-xs);
+  background: var(--color-tertiary); padding: 1px 6px; border-radius: var(--radius-xs);
   font-family: ui-monospace, SFMono-Regular, monospace;
   font-size: var(--font-size-caption); border: 1px solid var(--color-border);
 }
@@ -174,14 +154,13 @@ export const RAIL_ROW_STYLES = `
 export const STOP_POI_CARD_STYLES = `
 .tp-rail-poi-list { display: flex; flex-direction: column; gap: 8px; }
 .tp-rail-poi-card {
-  /* 備選 = 第三色粉（柔褐三色主題 2026-06）*/
-  background: var(--color-accent-3-subtle);
-  border: 1px solid var(--color-accent-3-bg);
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   padding: 12px 14px;
   transition: border-color 160ms var(--transition-timing-function-apple);
 }
-.tp-rail-poi-card:hover { border-color: var(--color-accent-3); }
+.tp-rail-poi-card:hover { border-color: var(--color-line-strong); }
 .tp-rail-poi-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; row-gap: 4px; }
 .tp-rail-poi-name {
   font-size: var(--font-size-callout);
@@ -219,44 +198,16 @@ export const STOP_POI_CARD_STYLES = `
   line-height: 1.55;
 }
 
-/* 設為正選 按鈕（沿用 EditEntryPage .set-master：terracotta tonal，粉底備選卡上仍清晰）。 */
+/* 設為正選 按鈕（沿用 EditEntryPage .set-master：terracotta tonal）。 */
 .tp-rail-poi-actions { display: flex; gap: 8px; margin-top: 10px; }
-.tp-rail-set-master {
-  display: inline-flex; align-items: center; gap: 6px;
-  min-height: 32px; padding: 0 14px;
-  border: none; border-radius: var(--radius-full);
-  background: var(--color-accent-subtle); color: var(--color-accent-deep);
-  font: inherit; font-size: var(--font-size-caption); font-weight: 600;
-  cursor: pointer;
-}
-.tp-rail-set-master:hover:not(:disabled) { background: var(--color-accent-bg); }
-.tp-rail-set-master:disabled { opacity: 0.5; cursor: default; }
-.tp-rail-set-master .svg-icon { width: 15px; height: 15px; }
-.tp-rail-set-master:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; box-shadow: 0 0 0 2px var(--color-background); }
 
 /* 起訖時間 chip（V2）：header sub-line 內可點膠囊，terracotta tonal + pencil；空值虛線提示。 */
 `;
 
 export const ENTRY_TIME_CHIP_STYLES = `
-.tp-rail-time-chip {
-  display: inline-flex; align-items: center; gap: 4px;
-  min-height: 24px; /* WCAG 2.2 的 2.5.8（AA）目標尺寸；原本約 20px（#1424） */
-  padding: 1px 8px;
-  border: 1px solid transparent; border-radius: var(--radius-full);
-  background: var(--color-accent-subtle); color: var(--color-accent-deep);
-  font: inherit; font-size: var(--font-size-caption2); font-weight: 700;
-  font-variant-numeric: tabular-nums; letter-spacing: -0.01em;
-  cursor: pointer; line-height: 1.4;
-}
-.tp-rail-time-chip:hover:not(:disabled) { border-color: var(--color-accent-bg); background: var(--color-accent-bg); }
-.tp-rail-time-chip[aria-expanded="true"] { border-color: var(--color-accent); }
-.tp-rail-time-chip.is-empty {
-  background: transparent; color: var(--color-muted);
-  border-color: var(--color-line-strong); border-style: dashed; font-weight: 600;
-}
-.tp-rail-time-chip:disabled { opacity: 0.55; cursor: default; }
+.tp-rail-time-chip { background: var(--color-accent-bg); color: var(--color-accent-text); font-variant-numeric: tabular-nums; }
+.tp-rail-time-chip.is-empty { background: transparent; color: var(--color-muted); border-style: dashed; }
 .tp-rail-time-chip .svg-icon { width: 11px; height: 11px; opacity: 0.75; }
-.tp-rail-time-chip:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; box-shadow: 0 0 0 2px var(--color-background); }
 
 /* 起訖時間 popup（portal 到 body，逃離 header .tp-rail-content overflow:hidden 裁切）。
    z 低於內層 TripTimePicker 的 .tp-time-popover(1100)，高於 sticky-nav(200)。 */
@@ -264,7 +215,7 @@ export const ENTRY_TIME_CHIP_STYLES = `
   position: fixed; z-index: 1000;
   display: flex; flex-direction: column; gap: 10px;
   padding: 14px; min-width: 208px;
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border); border-radius: var(--radius-lg);
   box-shadow: 0 12px 32px rgba(42, 31, 24, 0.18);
 }
@@ -272,13 +223,7 @@ export const ENTRY_TIME_CHIP_STYLES = `
 /* 抵達/離開 標籤在 flex row 內被壓成 min-content → 2 字 CJK 折成上下兩行（audit）。
  * nowrap + flex-shrink:0 保持單行。 */
 .tp-rail-time-pop-label { font-size: var(--font-size-caption); font-weight: 700; color: var(--color-muted); white-space: nowrap; flex-shrink: 0; }
-.tp-rail-time-pop-done {
-  align-self: flex-end; min-height: 36px; padding: 0 18px;
-  border: none; border-radius: var(--radius-full);
-  background: var(--color-accent-fill); color: var(--color-accent-foreground);
-  font: inherit; font-size: var(--font-size-caption); font-weight: 700; cursor: pointer;
-}
-.tp-rail-time-pop-done:hover { background: var(--color-accent-deep); }
+.tp-rail-time-pop-done { align-self: flex-end; }
 `;
 
 export const RAIL_MENU_STYLES = `
@@ -308,7 +253,7 @@ export const RAIL_MENU_STYLES = `
   min-width: 208px; max-width: 264px; padding: 6px;
   /* 短視窗（landscape phone、8 項 menu ~320px）夾在畫面內可捲，避免末項（刪除）落在畫面外不可及。 */
   max-height: calc(100dvh - 16px); overflow-y: auto;
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-lg, 0 10px 28px rgba(0,0,0,0.12));
@@ -341,7 +286,7 @@ export const TIMELINE_RAIL_STYLES = `
   border: 0; background: transparent;
   display: none; align-items: center; justify-content: center;
   width: 24px; height: 24px;
-  cursor: grab; color: var(--color-accent);
+  cursor: grab; color: var(--color-accent-text);
   border-radius: var(--radius-sm);
   /* drag-vs-scroll：pan-y 讓垂直快滑仍捲動 timeline，長按走 TouchSensor 認定 reorder。 */
   touch-action: pan-y; flex-shrink: 0;
@@ -368,7 +313,7 @@ export const TIMELINE_RAIL_STYLES = `
 }
 
 /* 2026-07-07 跨天拖拉：拖曳懸停本日 rail 時淡高亮（drop-target 回饋）。
- * neutral 陰影 + 淡底，不用 tone 框（三色系統雷：tone 太淺別當框）。 */
+ * neutral 陰影 + 淡底，不用 tone 框（tone 太淺別當框）。 */
 .tp-rail-body.is-drop-target {
   background: var(--color-secondary);
   border-radius: var(--radius-md);

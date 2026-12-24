@@ -18,7 +18,7 @@ import ThemeToggle from '../components/shared/ThemeToggle';
 const SCOPED_STYLES = `
 .tp-appearance-shell {
   min-height: 100%;
-  background: var(--color-secondary);
+  background: var(--color-background);
   overflow-y: auto;
 }
 .tp-appearance-inner {
@@ -30,7 +30,7 @@ const SCOPED_STYLES = `
   .tp-appearance-inner { padding: 40px 24px 80px; gap: 32px; }
 }
 .tp-appearance-section {
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   padding: 20px;

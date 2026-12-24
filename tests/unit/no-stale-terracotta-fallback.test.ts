@@ -29,7 +29,7 @@ function walk(dir: string, exts: string[]): string[] {
 const SRC_ROOT = path.resolve(__dirname, '../../src');
 const CSS_ROOT = path.resolve(__dirname, '../../css');
 const STALE_PATTERNS = [
-  /#c0392b/i, // old Flat UI red — superseded by terracotta #C13515
+  /#c0392b/i, // old Flat UI red — superseded by #B3261E
   /rgba\(192,\s*57,\s*43/, // same RGB triplet for old red
 ];
 
@@ -59,7 +59,7 @@ describe('design token — no stale terracotta fallback', () => {
 
   it('canonical priority-high token 仍存在 css/tokens.css', () => {
     const tokens = readFileSync(path.join(CSS_ROOT, 'tokens.css'), 'utf-8');
-    expect(tokens).toContain('--color-priority-high-bg: rgba(193, 53, 21, 0.12)');
-    expect(tokens).toContain('--color-priority-high-dot: #C13515');
+    expect(tokens).toContain('--color-priority-high-bg: rgba(179, 38, 30, 0.12)');
+    expect(tokens).toContain('--color-priority-high-dot: #B3261E');
   });
 });

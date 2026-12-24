@@ -47,7 +47,7 @@ const SCOPED_STYLES = `
   transition: background 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .tp-notes-pretrip-row:last-child { border-bottom: none; }
-.tp-notes-pretrip-row:hover { background: var(--color-background); }
+.tp-notes-pretrip-row:hover { background: var(--color-hover); }
 .tp-notes-pretrip-row.is-dragging { background: var(--color-tertiary); opacity: 0.7; }
 .tp-notes-pretrip-grip {
   width: 24px; height: 24px;
@@ -74,8 +74,8 @@ const SCOPED_STYLES = `
   display: inline-flex; align-items: center; gap: 4px;
   padding: 2px 8px;
   border-radius: var(--radius-full);
-  background: var(--color-accent-subtle);
-  color: var(--color-accent-deep);
+  background: var(--color-accent-bg);
+  color: var(--color-accent-text);
   font-size: var(--font-size-caption2); font-weight: 600;
   white-space: nowrap;
 }
@@ -98,7 +98,7 @@ const SCOPED_STYLES = `
 }
 
 .tp-notes-pretrip-row.is-editing {
-  background: var(--color-background);
+  background: var(--color-secondary);
   box-shadow: 0 0 0 2px var(--color-accent);
   border-radius: var(--radius-md);
   margin: 6px 8px;
@@ -138,7 +138,7 @@ const SCOPED_STYLES = `
 }
 /* v2.34.44 PR44 user feedback: ghost style — 拔 bg hover，只 opacity + 變色 */
 .tp-notes-pretrip-icon-btn { opacity: 0.7; }
-.tp-notes-pretrip-icon-btn:hover { opacity: 1; color: var(--color-accent-deep); }
+.tp-notes-pretrip-icon-btn:hover { opacity: 1; color: var(--color-accent-text); }
 .tp-notes-pretrip-icon-btn.is-danger:hover { opacity: 1; color: var(--color-destructive); }
 .tp-notes-pretrip-icon-btn .svg-icon { width: 16px; height: 16px; }
 `;
@@ -198,11 +198,11 @@ function SortablePretripRow({
           </div>
           <div className="tp-notes-pretrip-edit-actions">
             {note.origin === 'ai' && note.managedBy === 'human' && (
-              <button type="button" className="tp-btn tp-btn-ghost" onClick={onReturnToAi}>
+              <button type="button" className="tp-btn" onClick={onReturnToAi}>
                 交還 Bot 維護
               </button>
             )}
-            <button type="button" className="tp-btn tp-btn-ghost" onClick={onClose} data-testid={`pretrip-close-${note.id}`}>
+            <button type="button" className="tp-btn" onClick={onClose} data-testid={`pretrip-close-${note.id}`}>
               關閉
             </button>
             <button type="button" className="tp-btn tp-btn-destructive" onClick={onDelete} data-testid={`pretrip-delete-${note.id}`}>

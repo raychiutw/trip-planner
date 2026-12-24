@@ -46,7 +46,7 @@ const SCOPED_STYLES = `
 }
 @media (min-width: 760px) { .tp-travel-overlay { align-items: center; } }
 .tp-travel-dialog {
-  background: var(--color-background);
+  background: var(--color-secondary);
   width: 100%;
   padding: 8px 16px 24px;
   box-shadow: 0 -8px 32px rgba(42, 31, 24, 0.18);
@@ -69,78 +69,42 @@ const SCOPED_STYLES = `
 
 /* 方式晶片格 */
 .tp-travel-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.tp-travel-chip {
-  display: flex; align-items: center; gap: 8px;
-  min-height: var(--spacing-tap-min, 44px);
-  padding: 10px 12px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-background);
-  font: inherit; font-size: var(--font-size-body);
-  color: var(--color-foreground);
-  cursor: pointer; text-align: left; width: 100%;
-}
-.tp-travel-chip:hover { background: var(--color-hover); }
-.tp-travel-chip.is-selected {
-  background: var(--color-accent-subtle);
-  border-color: var(--color-accent);
-  color: var(--color-accent-deep);
-}
-.tp-travel-chip-icon { display: inline-flex; align-items: center; color: var(--color-accent); flex-shrink: 0; }
-.tp-travel-chip.is-selected .tp-travel-chip-icon { color: var(--color-accent-deep); }
+.tp-travel-chip-icon { display: inline-flex; align-items: center; color: var(--color-accent-text); flex-shrink: 0; }
+.tp-travel-chip.is-selected .tp-travel-chip-icon { color: var(--color-accent-text); }
 .tp-travel-chip-icon .svg-icon { width: 18px; height: 18px; }
 .tp-travel-chip-label { font-weight: 600; }
 .tp-travel-chip-tag { margin-left: auto; font-size: var(--font-size-caption); color: var(--color-muted); }
-.tp-travel-chip.is-selected .tp-travel-chip-tag { color: var(--color-accent-deep); }
+.tp-travel-chip.is-selected .tp-travel-chip-tag { color: var(--color-accent-text); }
 
 /* detail / input 區 */
 .tp-travel-detail {
   margin-top: 10px; padding: 12px 14px;
   border: 1px solid var(--color-accent);
   border-radius: var(--radius-md);
-  background: var(--color-accent-subtle);
+  background: var(--color-accent-bg);
   display: flex; flex-direction: column; gap: 8px;
 }
 .tp-travel-field { display: flex; flex-direction: column; gap: 4px; }
-.tp-travel-field-label { font-size: var(--font-size-footnote); color: var(--color-accent-deep); font-weight: 600; }
+.tp-travel-field-label { font-size: var(--font-size-footnote); color: var(--color-accent-text); font-weight: 600; }
 .tp-travel-detail input {
   font: inherit; font-size: var(--font-size-body);
   padding: 8px 12px;
   border: 1px solid var(--color-border-control);
   border-radius: var(--radius-sm);
   width: 100%;
-  background: var(--color-background); color: var(--color-foreground);
+  background: var(--color-secondary); color: var(--color-foreground);
 }
 .tp-travel-detail input:focus { border-color: var(--color-accent); }
 .tp-travel-detail input:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
 .tp-travel-hint { font-size: var(--font-size-caption); color: var(--color-muted); }
 .tp-travel-compute { font-size: var(--font-size-footnote); color: var(--color-foreground); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .tp-travel-compute-val { font-weight: 700; }
-.tp-travel-lock { color: var(--color-accent-deep); font-size: var(--font-size-caption); font-weight: 600; display: inline-flex; align-items: center; gap: 2px; }
-.tp-travel-revert {
-  align-self: flex-start;
-  min-height: 36px; padding: 6px 14px;
-  border-radius: var(--radius-full);
-  border: 1px solid var(--color-accent);
-  background: var(--color-background);
-  color: var(--color-accent-deep);
-  font: inherit; font-size: var(--font-size-footnote); font-weight: 600;
-  cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
-}
-.tp-travel-revert:hover { background: var(--color-hover); }
-.tp-travel-revert .svg-icon { width: 14px; height: 14px; }
+.tp-travel-lock { color: var(--color-accent-text); font-size: var(--font-size-caption); font-weight: 600; display: inline-flex; align-items: center; gap: 2px; }
+.tp-travel-revert { align-self: flex-start; }
 
 .tp-travel-dialog-footer { display: flex; margin-top: 16px; justify-content: flex-end; }
-.tp-travel-dialog-btn {
-  min-height: var(--spacing-tap-min, 44px);
-  padding: 10px 20px; border-radius: var(--radius-full);
-  font: inherit; font-size: var(--font-size-body); font-weight: 600;
-  cursor: pointer; border: 1px solid var(--color-border);
-  background: var(--color-background); color: var(--color-foreground);
-}
-.tp-travel-dialog-btn:hover { background: var(--color-hover); }
 
-/* v2.55.46 同一地點/免交通 — 中性整列，與交通方式晶片視覺區隔（非柔褐/ sage 選取態）。 */
+/* v2.55.46 同一地點/免交通 — 中性整列，與交通方式晶片視覺區隔（非選取態）。 */
 .tp-travel-sameplace-sep {
   display: flex; align-items: center; gap: 10px;
   margin: 13px 2px 0; color: var(--color-muted); font-size: var(--font-size-caption);
@@ -152,7 +116,7 @@ const SCOPED_STYLES = `
   display: flex; align-items: center; gap: 10px; width: 100%;
   margin-top: 10px; padding: 11px 12px;
   border: 1px solid var(--color-border); border-radius: var(--radius-md);
-  background: var(--color-background);
+  background: var(--color-secondary);
   font: inherit; text-align: left; cursor: pointer; color: var(--color-foreground);
   min-height: var(--spacing-tap-min, 44px);
 }
@@ -415,7 +379,7 @@ export default function TravelPillDialog({
                 <button
                   key={method.key}
                   type="button"
-                  className={`tp-travel-chip ${isSelected ? 'is-selected' : ''}`}
+                  className={`tp-travel-chip tp-btn tp-btn-inline ${isSelected ? 'is-selected' : ''}`}
                   onClick={() => handleSelectMethod(method)}
                   aria-pressed={isSelected}
                   data-testid={`travel-method-${method.key}`}
@@ -467,7 +431,7 @@ export default function TravelPillDialog({
               </div>
             )}
             {m.auto && isOverridden && (
-              <button type="button" className="tp-travel-revert" onClick={handleRevert} data-testid="travel-revert">
+              <button type="button" className="tp-travel-revert tp-btn tp-btn-inline" onClick={handleRevert} data-testid="travel-revert">
                 <Icon name="refresh-cw" /> 恢復自動計算
               </button>
             )}
@@ -518,7 +482,7 @@ export default function TravelPillDialog({
           <div className="tp-travel-dialog-footer">
             <button
               type="button"
-              className="tp-travel-dialog-btn"
+              className="tp-travel-dialog-btn tp-btn"
               onClick={handleClose}
               data-testid="travel-dialog-close"
             >
@@ -537,7 +501,7 @@ export default function TravelPillDialog({
         onConfirm={() => { leaveAttemptRef.current++; autosave.cancel(); onClose(); }}
         onCancel={() => { leaveAttemptRef.current++; setLeaveOpen(false); }}
       >
-        <button type="button" disabled={leaveBusy} onClick={handleClose}>重試儲存</button>
+        <button type="button" className="tp-btn" disabled={leaveBusy} onClick={handleClose}>重試儲存</button>
       </ConfirmModal>
     </>,
     document.body,

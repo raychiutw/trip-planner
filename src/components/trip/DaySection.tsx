@@ -23,7 +23,7 @@ const MAP_CHIP_STYLES = `
   min-height: 44px; /* F010: Apple HIG 最小 tap target 44pt */
   font-size: var(--font-size-eyebrow); font-weight: 600;
   letter-spacing: 0.14em; text-transform: uppercase;
-  color: var(--color-accent);
+  color: var(--color-accent-text);
   text-decoration: none;
   padding: 2px 0;
   white-space: nowrap;

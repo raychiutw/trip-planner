@@ -2,7 +2,7 @@
  * POI search helpers shared by AddStopPage + ChangePoiPage.
  *
  * v2.33.34 (simplify PR-7): 兩個 page 之前 100% 複製 REGION_OPTIONS /
- * CATEGORY_TABS / matchCategory / poiTone / poiMeta / normalizeSearchResults
+ * CATEGORY_TABS / matchCategory / poiSearchTone / poiMeta / normalizeSearchResults
  * — 已造成 drift (ChangePoi 的 normalizeSearchResults 不做 type 檢查，
  * AddStop 的版本檢查嚴格)。本檔取嚴格版作 canonical，兩個 page 共用。
  *
@@ -13,8 +13,7 @@ import type { PoiSearchResult } from '../types/poi';
 // v2.33.38 round 3: 引 POI_TYPE_LABELS 避免 poiMeta '景點' fallback 硬寫字串
 // (PR-1 統一後若 attraction label 改名，這裡會 drift)。
 import { POI_TYPE_LABELS, poiCategoryLabel } from './poiCategory';
-
-export type PoiCardTone = 'warm' | 'cool' | 'blue' | 'amber';
+import { poiTypeToTone, type StopTone } from './timelineUtils';
 
 /** Add-stop / change-poi page tabs（search 預設、收藏池、自訂 POI）。 */
 export type PoiSearchTab = 'search' | 'favorites' | 'custom';
@@ -43,13 +42,10 @@ export function matchCategory(category: string | null | undefined, target: PoiSe
   return false;
 }
 
-export function poiTone(category: string | null | undefined, index: number): PoiCardTone {
-  const cat = (category ?? '').toLowerCase();
-  if (/restaurant|cafe|food|bar|bakery|餐|食/.test(cat)) return 'warm';
-  if (/shop|mall|market|購物/.test(cat)) return 'amber';
-  if (/hotel|hostel|guest|inn|住宿|飯店/.test(cat)) return 'cool';
-  const tones: readonly PoiCardTone[] = ['blue', 'cool', 'amber', 'warm'];
-  return tones[index % tones.length] ?? 'blue';
+export function poiSearchTone(category: string | null | undefined): StopTone {
+  if (matchCategory(category, 'food')) return 'cocoa';
+  if (matchCategory(category, 'hotel')) return 'caramel';
+  return poiTypeToTone(category);
 }
 
 export function poiMeta(address: string | null | undefined, category: string | null | undefined): string {

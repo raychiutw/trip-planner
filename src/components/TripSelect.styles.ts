@@ -25,7 +25,7 @@ export const TRIP_SELECT_STYLES = `
   min-height: var(--spacing-tap-min, 44px);
   border: 1.5px solid var(--color-border-control);
   border-radius: var(--radius-md);
-  background-color: var(--color-background);
+  background-color: var(--color-secondary);
   color: var(--color-foreground);
   font: inherit;
   font-size: 1rem;
@@ -44,7 +44,7 @@ export const TRIP_SELECT_STYLES = `
   border-color: var(--color-accent);
 }
 .tp-select-trigger[data-open] {
-  box-shadow: 0 0 0 3px var(--color-accent-subtle);
+  box-shadow: 0 0 0 3px var(--color-accent-bg);
 }
 .tp-select-trigger:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
 .tp-select-trigger:disabled {
@@ -79,12 +79,12 @@ export const TRIP_SELECT_STYLES = `
 }
 .tp-select-trigger[data-open] .tp-select-chev {
   transform: rotate(180deg);
-  color: var(--color-accent);
+  color: var(--color-accent-text);
 }
 
 /* === ListboxOptions popover === */
 .tp-select-list {
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1.5px solid var(--color-border);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-lg);
@@ -120,11 +120,11 @@ export const TRIP_SELECT_STYLES = `
 }
 .tp-select-item[data-focus],
 .tp-select-item:hover:not([data-disabled]) {
-  background: var(--color-accent-subtle);
+  background: var(--color-accent-bg);
 }
 .tp-select-item[data-selected] {
-  background: var(--color-accent-subtle);
-  color: var(--color-accent-deep);
+  background: var(--color-accent-bg);
+  color: var(--color-accent-text);
   font-weight: 700;
 }
 .tp-select-item[data-disabled] {
@@ -140,7 +140,7 @@ export const TRIP_SELECT_STYLES = `
 .tp-select-check {
   width: 18px;
   height: 18px;
-  color: var(--color-accent);
+  color: var(--color-accent-text);
   flex-shrink: 0;
 }
 `;

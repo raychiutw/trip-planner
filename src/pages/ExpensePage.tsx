@@ -29,15 +29,13 @@ import { parseTripCountries } from '../lib/tripCountries';
 import type { SettlementSettingsPatch } from '../components/expense/ExpenseSettlement';
 
 const STYLES = `
-.tp-expense-shell { min-height: 100%; background: var(--color-secondary); }
+.tp-expense-shell { min-height: 100%; background: var(--color-background); }
 .tp-expense-body { max-width: 760px; margin: 0 auto; padding: 16px 16px calc(24px + var(--nav-overlay-h)); }
-.tp-expense-card { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; background: var(--color-background); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: 36px 24px; }
+.tp-expense-card { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; background: var(--color-secondary); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: 36px 24px; }
 .tp-expense-card h2 { margin: 0; font-size: var(--font-size-title3); font-weight: 700; }
 .tp-expense-card p { margin: 0; color: var(--color-muted); font-size: var(--font-size-callout); line-height: 1.55; }
-.tp-expense-icon { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: var(--color-accent-subtle); color: var(--color-accent-text); }
+.tp-expense-icon { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: var(--color-accent-bg); color: var(--color-accent-text); }
 .tp-expense-icon .svg-icon, .tp-expense-icon svg { width: 28px; height: 28px; }
-.tp-expense-cta { display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px; border-radius: var(--radius-full); background: var(--color-accent-fill); color: var(--color-accent-foreground); border: none; cursor: pointer; font: inherit; font-weight: 700; font-size: var(--font-size-callout); min-height: var(--spacing-tap-min); }
-.tp-expense-cta:hover { filter: brightness(var(--hover-brightness)); }
 `;
 
 function Card({ title, text, testId, role, children }: { title: string; text?: string; testId: string; role?: 'alert'; children?: ReactNode }) {
@@ -74,13 +72,13 @@ export default function ExpensePage() {
   if (!tripId && status === 'error') {
     body = (
       <Card title="無法載入行程清單" testId="expense-error" role="alert">
-        <button type="button" className="tp-expense-cta" onClick={() => window.location.reload()}>重試</button>
+        <button type="button" className="tp-expense-cta tp-btn tp-btn-primary" onClick={() => window.location.reload()}>重試</button>
       </Card>
     );
   } else if (!tripId) {
     body = (
       <Card title="還沒有行程可以分帳" text="新增第一個行程後，就能在這裡記下旅伴先墊的錢，最後算出誰該付誰多少。" testId="expense-no-trips">
-        <button type="button" className="tp-expense-cta" onClick={openNewTrip} data-testid="expense-new-trip">
+        <button type="button" className="tp-expense-cta tp-btn tp-btn-primary" onClick={openNewTrip} data-testid="expense-new-trip">
           <span aria-hidden="true">+</span><span>新增行程</span>
         </button>
       </Card>
@@ -92,7 +90,7 @@ export default function ExpensePage() {
   } else if (ledger.status === 'error') {
     body = (
       <Card title="無法載入分帳" testId="expense-ledger-error" role="alert">
-        <button type="button" className="tp-expense-cta" onClick={() => { void ledger.ledgerHandle?.refresh(); }}>重試</button>
+        <button type="button" className="tp-expense-cta tp-btn tp-btn-primary" onClick={() => { void ledger.ledgerHandle?.refresh(); }}>重試</button>
       </Card>
     );
   }

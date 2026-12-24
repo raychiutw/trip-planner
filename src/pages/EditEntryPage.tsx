@@ -65,30 +65,21 @@ const SCOPED_STYLES = `
   .tp-edit-entry { padding: 32px 24px 96px; }
 }
 
-/* 三色：master POI 卡依分類上 tone（與收藏卡 / 加入行程摘要同語言）。
-   icon badge：--tone-bg 底 + --color-foreground 字。不用「填滿 --tone + 白字」
-   （sage/粉太淺、白字對比不足），也不用 --tone-deep 字（light mode 下 deep 對 -bg
-   對比 <3:1，WCAG 非文字 fail）。--color-foreground 隨 light/dark 翻轉，對 --tone-bg
-   一律高對比（~10:1），tone 由 badge 底色承載。
-   neutral 顯式回 accent，不靠 var() fallback，避免被有設 --tone-* 的祖先繼承汙染。 */
-.tp-edit-entry-poi[data-tone="accent"]  { --tone: var(--color-accent);   --tone-deep: var(--color-accent-deep);   --tone-subtle: var(--color-accent-subtle);   --tone-bg: var(--color-accent-bg); }
-.tp-edit-entry-poi[data-tone="sage"]    { --tone: var(--color-accent-2); --tone-deep: var(--color-accent-2-deep); --tone-subtle: var(--color-accent-2-subtle); --tone-bg: var(--color-accent-2-bg); }
-.tp-edit-entry-poi[data-tone="pink"]    { --tone: var(--color-accent-3); --tone-deep: var(--color-accent-3-deep); --tone-subtle: var(--color-accent-3-subtle); --tone-bg: var(--color-accent-3-bg); }
-.tp-edit-entry-poi[data-tone="neutral"] { --tone: var(--color-accent);   --tone-deep: var(--color-accent-deep);   --tone-subtle: var(--color-accent-subtle);   --tone-bg: var(--color-accent-bg); }
+/* master POI 卡的圖示底跟分類走，色階見 css/tokens.css 的 [data-tone]。 */
 .tp-edit-entry-poi {
   /* v2.34.0: align-items flex-start — meta 內含 per-POI 備註行（一行 read /
      展開 textarea），對齊 mockup .ee-poi align-items flex-start。 */
   display: flex; align-items: flex-start; gap: 12px;
   padding: 14px 16px;
-  background: var(--tone-subtle, var(--color-secondary));
-  border-left: 3px solid var(--tone, var(--color-accent));
+  background: var(--color-secondary);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   margin-bottom: 28px;
 }
 .tp-edit-entry-poi-icon {
   width: 44px; height: 44px;
-  background: var(--tone-bg, var(--color-accent-bg));
-  color: var(--color-foreground);
+  background: var(--tone-bg);
+  color: var(--tone-text);
   border-radius: var(--radius-md);
   display: inline-flex; align-items: center; justify-content: center;
   flex-shrink: 0;
@@ -103,29 +94,7 @@ const SCOPED_STYLES = `
   color: var(--color-muted); font-size: var(--font-size-footnote);
   margin-top: 2px;
 }
-.tp-edit-entry-poi-action {
-  width: 44px; height: 44px;
-  flex-shrink: 0;
-  border-radius: var(--radius-md);
-  background: var(--color-background);
-  border: 1.5px solid var(--color-border);
-  color: var(--color-foreground);
-  display: inline-flex; align-items: center; justify-content: center;
-  cursor: pointer;
-  font: inherit;
-  transition: all 120ms;
-}
-.tp-edit-entry-poi-action:hover {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
-  background: var(--color-accent-subtle);
-}
-.tp-edit-entry-poi-action:focus-visible {
-  outline: 2px solid var(--color-focus-ring);
-  outline-offset: 2px;
-  box-shadow: 0 0 0 2px var(--color-background);
-}
-.tp-edit-entry-poi-action .svg-icon { width: 20px; height: 20px; }
+.tp-edit-entry-poi-action { flex-shrink: 0; }
 
 .tp-edit-entry-section { margin-bottom: 28px; }
 .tp-edit-entry-section-h {
@@ -180,7 +149,7 @@ const SCOPED_STYLES = `
   font-size: var(--font-size-footnote);
   color: var(--color-muted);
   font-variant-numeric: tabular-nums;
-  background: var(--color-secondary);
+  background: var(--color-tertiary);
   padding: 4px 12px;
   border-radius: var(--radius-full);
 }
@@ -194,7 +163,7 @@ const SCOPED_STYLES = `
   font-size: var(--font-size-body);
   line-height: 1.6;
   color: var(--color-foreground);
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1.5px solid var(--color-border-control);
   border-radius: var(--radius-md);
   padding: 12px 14px;
@@ -213,7 +182,7 @@ const SCOPED_STYLES = `
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 4px;
-  background: var(--color-secondary);
+  background: var(--color-tertiary);
   border-radius: var(--radius-md);
   padding: 4px;
 }
@@ -230,16 +199,16 @@ const SCOPED_STYLES = `
   min-height: 64px;
 }
 .tp-edit-entry-mode-btn:hover {
-  background: var(--color-background);
+  background: var(--color-secondary);
   color: var(--color-foreground);
 }
 .tp-edit-entry-mode-btn.is-selected {
-  background: var(--color-background);
+  background: var(--color-secondary);
   box-shadow: var(--shadow-md);
   color: var(--color-foreground);
 }
 .tp-edit-entry-mode-btn .svg-icon { width: 22px; height: 22px; color: var(--color-muted); }
-.tp-edit-entry-mode-btn.is-selected .svg-icon { color: var(--color-accent); }
+.tp-edit-entry-mode-btn.is-selected .svg-icon { color: var(--color-accent-text); }
 .tp-edit-entry-mode-lab { font-size: var(--font-size-footnote); font-weight: 600; }
 .tp-edit-entry-mode-btn.is-selected .tp-edit-entry-mode-lab { font-weight: 700; }
 
@@ -248,7 +217,7 @@ const SCOPED_STYLES = `
   display: flex; align-items: center; gap: 12px; width: 100%;
   padding: 12px 14px; margin-bottom: 10px;
   border: 1px solid var(--color-border); border-radius: var(--radius-md);
-  background: var(--color-background); font: inherit; text-align: left; cursor: pointer;
+  background: var(--color-secondary); font: inherit; text-align: left; cursor: pointer;
   color: var(--color-foreground); min-height: var(--spacing-tap-min, 44px);
 }
 .tp-edit-entry-sameplace:hover { background: var(--color-hover); }
@@ -261,7 +230,7 @@ const SCOPED_STYLES = `
 }
 .tp-edit-entry-switch::after {
   content: ""; position: absolute; top: 3px; left: 3px; width: 21px; height: 21px; border-radius: 50%;
-  background: #fff; box-shadow: 0 1px 3px rgba(42, 31, 24, 0.25); transition: left 140ms;
+  background: var(--color-switch-thumb); box-shadow: 0 1px 3px rgba(42, 31, 24, 0.25); transition: left 140ms;
 }
 .tp-edit-entry-sameplace.is-on .tp-edit-entry-switch { background: var(--color-accent); }
 .tp-edit-entry-sameplace.is-on .tp-edit-entry-switch::after { left: 22px; }
@@ -272,7 +241,7 @@ const SCOPED_STYLES = `
   gap: 8px; flex-wrap: wrap;
   padding: 12px 16px;
   margin-top: 12px;
-  background: var(--color-secondary);
+  background: var(--color-tertiary);
   border-radius: var(--radius-md);
   font-size: var(--font-size-footnote);
   color: var(--color-muted);
@@ -285,7 +254,7 @@ const SCOPED_STYLES = `
   margin-top: 12px;
   display: flex; align-items: center; gap: 8px;
   flex-wrap: wrap;
-  background: var(--color-secondary);
+  background: var(--color-tertiary);
   border-radius: var(--radius-md);
   padding: 12px 16px;
 }
@@ -301,7 +270,7 @@ const SCOPED_STYLES = `
   font-weight: 700;
   color: var(--color-foreground);
   border: 1.5px solid var(--color-accent);
-  background: var(--color-background);
+  background: var(--color-secondary);
   border-radius: var(--radius-sm);
   padding: 8px 12px;
   width: 90px;
@@ -321,7 +290,7 @@ const SCOPED_STYLES = `
   margin-top: 8px;
   font-size: var(--font-size-footnote);
   color: var(--color-foreground);
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1.5px solid transparent;
   border-radius: var(--radius-sm);
   /* 44px tap target：padding 撐到 ≥44px 高（硬規則）。 */
@@ -369,7 +338,7 @@ const SCOPED_STYLES = `
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--color-accent);
+  color: var(--color-accent-text);
   font-size: var(--font-size-body);
   text-decoration: none;
   border-radius: var(--radius-sm);
@@ -382,7 +351,7 @@ const SCOPED_STYLES = `
   font: inherit;
   font-size: var(--font-size-body);
   line-height: 1.5;
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1.5px solid var(--color-accent);
   border-radius: var(--radius-sm);
   padding: 8px 10px;
@@ -399,35 +368,13 @@ const SCOPED_STYLES = `
   flex-wrap: wrap;
   margin-top: 6px;
 }
-.tp-poi-note-done {
-  font: inherit;
-  font-size: var(--font-size-caption);
-  font-weight: 700;
-  border-radius: var(--radius-full);
-  border: 1px solid var(--color-border);
-  background: var(--color-background);
-  color: var(--color-muted);
-  padding: 0 16px;
-  cursor: pointer;
-  /* 44px tap target（硬規則）— mockup 34px bump 到 44px。 */
-  min-height: 44px;
-}
-.tp-poi-note-done:hover {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
-}
-.tp-poi-note-done:focus-visible {
-  outline: 2px solid var(--color-focus-ring);
-  outline-offset: 2px;
-  box-shadow: 0 0 0 2px var(--color-background);
-}
 .tp-poi-note-kbd {
   font-size: var(--font-size-caption);
   color: var(--color-muted);
   margin-left: auto;
 }
 .tp-poi-note-kbd kbd {
-  background: var(--color-background);
+  background: var(--color-tertiary);
   padding: 1px 6px;
   border-radius: var(--radius-xs);
   border: 1px solid var(--color-border);
@@ -457,8 +404,8 @@ const SCOPED_STYLES = `
 }
 .tp-edit-entry-alt-chip {
   display: inline-flex; align-items: center; gap: 6px;
-  background: var(--color-accent-subtle);
-  color: var(--color-accent-deep);
+  background: var(--color-accent-bg);
+  color: var(--color-accent-text);
   padding: 4px 10px;
   border-radius: var(--radius-full);
   font-size: var(--font-size-footnote);
@@ -479,12 +426,12 @@ const SCOPED_STYLES = `
   color: var(--color-muted);
   padding: 2px 8px;
   border-radius: var(--radius-sm);
-  background: var(--color-secondary); /* muted 字疊 tertiary 深色只有 4.41，secondary 5.42 */
+  background: var(--color-tertiary);
   border: 1px solid var(--color-border);
   line-height: 1.4;
 }
 .tp-edit-entry-alt-extra .alt-extra-chip.is-link {
-  color: var(--color-accent);
+  color: var(--color-accent-text);
   text-decoration: none;
 }
 .tp-edit-entry-alt-extra .alt-extra-chip.is-link:hover {
@@ -503,7 +450,7 @@ const SCOPED_STYLES = `
      （對齊 mockup .ee-alt align-items flex-start）。mobile 已 flex-wrap。 */
   display: flex; align-items: flex-start; gap: 10px;
   padding: 10px 12px;
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   margin-bottom: 8px;
@@ -550,37 +497,6 @@ const SCOPED_STYLES = `
   color: var(--color-muted);
 }
 .tp-edit-entry-alt-actions { display: flex; gap: 4px; flex-shrink: 0; }
-.tp-edit-entry-alt-actions button {
-  width: 44px; height: 44px;
-  background: transparent;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  color: var(--color-muted);
-  font-size: var(--font-size-footnote);
-  display: inline-flex; align-items: center; justify-content: center;
-  cursor: pointer;
-}
-.tp-edit-entry-alt-actions button .svg-icon { width: 18px; height: 18px; }
-.tp-edit-entry-alt-actions button:focus-visible {
-  outline: 2px solid var(--color-focus-ring);
-  outline-offset: 2px;
-  box-shadow: 0 0 0 2px var(--color-background);
-}
-.tp-edit-entry-alt-actions button[disabled] { opacity: 0.4; cursor: not-allowed; }
-.tp-edit-entry-alt-actions button.set-master {
-  width: auto; min-width: 76px;
-  padding: 0 12px;
-  background: var(--color-accent-subtle);
-  color: var(--color-accent-deep);
-  border-color: transparent;
-  font-weight: 600;
-  font-size: var(--font-size-caption);
-}
-.tp-edit-entry-alt-actions button.set-master:hover { background: var(--color-accent-bg); }
-.tp-edit-entry-alt-actions button.alt-delete:hover {
-  color: var(--color-destructive);
-  border-color: var(--color-destructive);
-}
 .tp-edit-entry-alt-empty {
   color: var(--color-muted);
   font-size: var(--font-size-footnote);
@@ -588,30 +504,13 @@ const SCOPED_STYLES = `
   padding: 10px 12px;
   border: 1px dashed var(--color-border);
   border-radius: var(--radius-md);
-  background: var(--color-secondary);
+  background: var(--color-tertiary);
 }
 
 .tp-edit-entry-alt-add-row {
   display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap;
 }
-.tp-edit-entry-alt-add-btn {
-  flex: 1;
-  min-width: 180px;
-  min-height: 44px;
-  background: var(--color-accent-subtle);
-  color: var(--color-accent-deep);
-  border: 1px dashed var(--color-accent);
-  border-radius: var(--radius-md);
-  font-weight: 600;
-  font-size: var(--font-size-footnote);
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  cursor: pointer;
-}
-.tp-edit-entry-alt-add-btn:focus-visible {
-  outline: 2px solid var(--color-focus-ring);
-  outline-offset: 2px;
-  box-shadow: 0 0 0 2px var(--color-background);
-}
+.tp-edit-entry-alt-add-btn { flex: 1; }
 
 .tp-edit-entry-alt-error {
   background: var(--color-destructive-bg);
@@ -627,23 +526,6 @@ const SCOPED_STYLES = `
   margin-top: 32px;
   padding-top: 16px;
   border-top: 1px solid var(--color-border);
-}
-.tp-edit-entry-danger-btn {
-  width: 100%;
-  min-height: 44px;
-  background: transparent;
-  color: var(--color-destructive);
-  border: 1px solid var(--color-destructive-bg);
-  border-radius: var(--radius-md);
-  font-weight: 600;
-  font-size: var(--font-size-footnote);
-  cursor: pointer;
-}
-.tp-edit-entry-danger-btn:hover { background: var(--color-destructive-bg); }
-.tp-edit-entry-danger-btn:focus-visible {
-  outline: 2px solid var(--color-focus-ring);
-  outline-offset: 2px;
-  box-shadow: 0 0 0 2px var(--color-background);
 }
 
 /* discard-changes 用 shared <ConfirmModal>（沒額外樣式） */
@@ -927,7 +809,7 @@ function PerPoiNoteRow({ tripId, entryId, poiId, field = 'note', initialNote, pl
         <div className="tp-poi-note-bar">
           <button
             type="button"
-            className="tp-poi-note-done"
+            className="tp-poi-note-done tp-btn tp-btn-inline"
             onClick={() => void closeEdit()}
             data-testid={`edit-entry-poi-${field}-done-${poiId}`}
           >
@@ -1824,7 +1706,7 @@ function EditEntryPageContent() {
                   </div>
                   <button
                     type="button"
-                    className="tp-edit-entry-poi-action"
+                    className="tp-edit-entry-poi-action tp-btn tp-btn-circle"
                     aria-label="置換景點"
                     title="置換景點"
                     onClick={() => navigate(`/trip/${encodeURIComponent(tripId!)}/stop/${entryId}/change-poi`, { state: { opStacked: true, depth: 2 } })}
@@ -1908,6 +1790,7 @@ function EditEntryPageContent() {
                         <div className="tp-edit-entry-alt-actions">
                           <button
                             type="button"
+                            className="tp-btn tp-btn-circle"
                             aria-label={`上移 ${alt.name}`}
                             disabled={idx === 0 || altPending != null}
                             onClick={() => void handleReorderAlternate(alt.poiId, 'up')}
@@ -1915,6 +1798,7 @@ function EditEntryPageContent() {
                           ><Icon name="chevron-up" /></button>
                           <button
                             type="button"
+                            className="tp-btn tp-btn-circle"
                             aria-label={`下移 ${alt.name}`}
                             disabled={idx === alternates.length - 1 || altPending != null}
                             onClick={() => void handleReorderAlternate(alt.poiId, 'down')}
@@ -1922,7 +1806,7 @@ function EditEntryPageContent() {
                           ><Icon name="chevron-down" /></button>
                           <button
                             type="button"
-                            className="set-master"
+                            className="set-master tp-btn tp-btn-inline"
                             disabled={altPending != null}
                             onClick={() => setAltSwapConfirm(alt)}
                             data-testid={`edit-entry-alt-setmaster-${alt.poiId}`}
@@ -1931,7 +1815,7 @@ function EditEntryPageContent() {
                           </button>
                           <button
                             type="button"
-                            className="alt-delete"
+                            className="alt-delete tp-btn tp-btn-circle tp-btn-destructive"
                             aria-label={`移除備選 ${alt.name}`}
                             disabled={altPending != null}
                             onClick={() => handleRemoveAlternate(alt)}
@@ -1944,7 +1828,7 @@ function EditEntryPageContent() {
                   <div className="tp-edit-entry-alt-add-row">
                     <button
                       type="button"
-                      className="tp-edit-entry-alt-add-btn"
+                      className="tp-edit-entry-alt-add-btn tp-btn tp-btn-inline"
                       onClick={() => navigate(`/trip/${encodeURIComponent(tripId!)}/stop/${entryId}/change-poi?mode=alternate&tab=search`, { state: { opStacked: true, depth: 2 } })}
                       data-testid="edit-entry-alt-add-search"
                     >
@@ -1953,7 +1837,7 @@ function EditEntryPageContent() {
                     </button>
                     <button
                       type="button"
-                      className="tp-edit-entry-alt-add-btn"
+                      className="tp-edit-entry-alt-add-btn tp-btn tp-btn-inline"
                       onClick={() => navigate(`/trip/${encodeURIComponent(tripId!)}/stop/${entryId}/change-poi?mode=alternate&tab=favorites`, { state: { opStacked: true, depth: 2 } })}
                       data-testid="edit-entry-alt-add-favorites"
                     >
@@ -2077,7 +1961,7 @@ function EditEntryPageContent() {
                 <div className="tp-edit-entry-danger" data-testid="edit-entry-danger-zone">
                   <button
                     type="button"
-                    className="tp-edit-entry-danger-btn"
+                    className="tp-edit-entry-danger-btn tp-btn tp-btn-destructive tp-btn-block"
                     onClick={() => setShowDeleteStopConfirm(true)}
                     data-testid="edit-entry-delete-stop"
                     disabled={submitting}

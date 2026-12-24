@@ -60,7 +60,7 @@ export default function PoiHealthSection({ read, onRetry, stopLink }: PoiHealthS
       {read.status === 'error' && (
         <div className="tp-ai-health-notice" role="alert">
           無法讀取景點狀態；請稍後再試。
-          <button type="button" className="tp-ai-health-retry" onClick={onRetry}>重試讀取景點狀態</button>
+          <button type="button" className="tp-btn tp-btn-inline" onClick={onRetry}>重試讀取景點狀態</button>
         </div>
       )}
       {read.status === 'ready' && (

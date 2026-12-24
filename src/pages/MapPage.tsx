@@ -44,7 +44,7 @@ const SCOPED_STYLES = `
   display: flex;
   flex-direction: column;
   padding-bottom: calc(var(--nav-overlay-h, 0px) + env(safe-area-inset-bottom, 0px));
-  background: var(--color-secondary);
+  background: var(--color-background);
   overflow: hidden;
 }
 .map-page-body {
@@ -65,16 +65,7 @@ const SCOPED_STYLES = `
   max-height: calc(100% - 170px);
   overflow-y: auto;
 }
-.map-page-body .tp-page-error-link {
-  display: inline-flex; align-items: center; justify-content: center;
-  min-height: var(--spacing-tap-min);
-  padding: 9px 14px;
-  border-radius: 8px;
-  font-weight: 700;
-  text-decoration: none;
-}
 .map-page-body .tp-page-error-btn { margin-right: 8px; }
-.map-page-body .tp-page-error-link { border: 1px solid var(--color-destructive); background: var(--color-background); color: var(--color-destructive); }
 
 /* ===== Loading state — shimmer canvas + accent spinner（mockup Section 20） ===== */
 .map-page-loading {
@@ -82,9 +73,7 @@ const SCOPED_STYLES = `
   inset: 0;
   display: grid;
   place-items: center;
-  background: linear-gradient(135deg, var(--color-secondary) 0%, var(--color-tertiary) 50%, var(--color-secondary) 100%);
-  background-size: 200% 200%;
-  animation: shimmer 2s ease-in-out infinite;
+  background: var(--color-background);
   z-index: 4;
 }
 .map-page-loading-stack {
@@ -173,9 +162,9 @@ const SCOPED_STYLES = `
 .map-page-cards .tp-map-entry-card {
   /* recipe：tokens.css 的 .tp-glass（class 掛在 MapEntryCard）。#1445 F6：卡片列一次 N 張（production 38 張），
    * 每張各一層 backdrop-filter 與「玻璃宜少用」相悖，也是繪製成本；底色維持 90% tint，不再各自模糊（none）。 */
-  --glass-alpha: 90%; --glass-filter: none;
+  --glass-base: var(--color-secondary); --glass-alpha: 90%; --glass-filter: none;
   border: 1px solid color-mix(in srgb, var(--color-foreground) 10%, transparent);
-  box-shadow: 0 8px 24px rgba(42, 31, 24, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  box-shadow: 0 8px 24px rgba(42, 31, 24, 0.20);
 }
 .map-page-card-empty {
   flex: 0 0 auto;
@@ -577,7 +566,7 @@ export default function MapPage() {
               /* The shorter viewport keeps Google's footer above the cards. Put official
                * zoom controls opposite the right-side MapFabs so both remain usable. */
               zoomControlPosition="LEFT_CENTER"
-              errorAction={<Link className="tp-page-error-link" to={tripId ? `/trips?selected=${encodeURIComponent(tripId)}` : '/trips'}>查看行程</Link>}
+              errorAction={<Link className="tp-page-error-link tp-btn" to={tripId ? `/trips?selected=${encodeURIComponent(tripId)}` : '/trips'}>查看行程</Link>}
             />
           </Suspense>
         )}

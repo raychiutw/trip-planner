@@ -60,7 +60,7 @@ const SCOPED_STYLES = `
  * compact 2-column cards, and embedded trip detail remains full-page. */
 .tp-trips-shell {
   min-height: 100%;
-  background: var(--color-secondary);
+  background: var(--color-background);
   height: 100%;
   overflow-y: auto;
   /* TitleBar sticky 從 viewport edge 開始;inner 自己 handle 水平 padding。 */
@@ -131,7 +131,7 @@ const SCOPED_STYLES = `
   position: relative;
 }
 .tp-trip-card {
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-grouped);
   padding: 0;
@@ -165,7 +165,7 @@ const SCOPED_STYLES = `
   vertical-align: 1px;
   border-radius: var(--radius-full);
   background: var(--color-accent);
-  box-shadow: 0 0 0 3px var(--color-accent-subtle);
+  box-shadow: 0 0 0 3px var(--color-accent-bg);
 }
 .tp-trip-card-cover {
   height: 88px;
@@ -184,7 +184,7 @@ const SCOPED_STYLES = `
   display: flex; align-items: center; gap: 6px;
   min-height: 58px;
   padding: 12px 48px 12px 16px;
-  background: linear-gradient(135deg, var(--color-accent-bg), var(--color-accent-subtle));
+  background: var(--color-hero);
   color: var(--color-accent-text);
   flex-shrink: 0;
 }
@@ -210,7 +210,7 @@ const SCOPED_STYLES = `
   flex-shrink: 0;
   padding: 2px 8px;
   border-radius: var(--radius-full);
-  background: var(--color-background);
+  background: var(--color-secondary);
   color: var(--color-foreground);
   font-size: var(--font-size-caption2);
   font-weight: 600;
@@ -222,21 +222,6 @@ const SCOPED_STYLES = `
 .tp-trip-card[data-ended] .tp-trip-card-band .tp-trip-card-eyebrow { color: var(--color-foreground); }
 .tp-trip-card-chevron { display: inline-flex; flex-shrink: 0; margin-left: auto; color: var(--color-muted); }
 .tp-trip-card-chevron .svg-icon { width: 15px; height: 15px; }
-/* v2.54.8「依目的地三色切換」：行程卡依 destinationTone(countries) 整卡同色（mockup V3）。
-   日本=accent 柔褐／台灣=sage／韓國=pink／其餘 hash 輪替。cover 用 tone 漸層、卡身 tone 淡底、
-   hover/選取框與選取點都跟 tone。字一律 --color-foreground / --color-muted（不用 --t-deep
-   當字 —— light mode sage/粉 -deep 對 -subtle 對比 <4.5:1；色由 cover 漸層 + 卡底承載）。 */
-/* v2.55.89 V3 Phase 3：行程卡去封面 + neutral surface（design.md「行程頁不用封面」+ §2.3
-   「所有卡同一 system surface」）。destination 三色退場 → 卡身中性 secondary；--t 保留柔褐
-   供 hover/選取框/avatar 承載 accent。 */
-.tp-trip-card[data-tone="accent"],
-.tp-trip-card[data-tone="sage"],
-.tp-trip-card[data-tone="pink"] { --t: var(--color-accent); --t-deep: var(--color-accent-deep); --t-subtle: var(--color-secondary); --t-bg: var(--color-tertiary); }
-.tp-trip-card[data-tone] { background: var(--color-background); border-color: var(--color-border); }
-.tp-trip-card[data-tone]:hover { border-color: var(--t); }
-.tp-trip-card[data-tone].is-active { border-color: var(--t); }
-.tp-trip-card[data-tone].is-active .tp-trip-card-eyebrow::before { background: var(--t); box-shadow: 0 0 0 3px var(--t-subtle); }
-.tp-trip-card[data-tone] .tp-trip-card-avatar { background: var(--t-bg); color: var(--color-foreground); }
 
 .tp-trip-card-eyebrow {
   font-size: var(--font-size-eyebrow);
@@ -289,61 +274,29 @@ const SCOPED_STYLES = `
 /* v2.18.0:tabs 在窄螢幕(375px)會把「全部 N」 文字壓到換行(每 tab ~85px)。
  * 改 horizontal scroll 對齊 mockup .tp-add-subtab pattern — tab 不換行,
  * user 滑動切換。Inner-flex 不必 flex:1 等寬,讓內容自然寬度。 */
-.tp-trips-tabs {
-  display: inline-flex; align-items: center;
-  /* §2（owner「功能 tab 一片白色」）：原 --color-secondary 容器與 --color-background
-   * active thumb 幾乎同色（#FAF4EA vs #FFFBF5），只靠弱 shadow-sm 分隔 → thumb 讀不出、
-   * 整條像一片白色塊。改用略深暖底 track + inset 邊界界定，讓白 thumb 明確浮起。 */
-  background: var(--color-hover);
-  box-shadow: inset 0 0 0 1px var(--color-border);
-  border-radius: var(--radius-full);
-  padding: 4px;
-  max-width: 100%;
-  overflow-x: auto;
-  scrollbar-width: none; /* Firefox */
-}
 .tp-trips-tabs::-webkit-scrollbar { display: none; }
-.tp-trips-tab {
-  border: 0; background: transparent; cursor: pointer;
-  padding: 6px 14px; border-radius: var(--radius-full);
-  font: inherit; font-size: var(--font-size-footnote); font-weight: 600;
-  color: var(--color-muted);
-  display: inline-flex; align-items: center; gap: 6px;
-  min-height: var(--spacing-tap-min);
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-.tp-trips-tab:hover { color: var(--color-foreground); }
-/* Dark track is --color-hover (#48484A); --color-muted is only 3.54:1 on it. */
-body.dark .tp-trips-tab:not(.is-active) { color: var(--color-foreground); }
-.tp-trips-tab.is-active {
-  background: var(--color-background);
-  /* W15 a11y：原 --color-accent（舊淺棕） 在 #FFFBF5 上僅 3.65:1（<4.5，axe serious）。
-   * 改用較深的 --color-accent-text（#8A6038 ≈ 5.5:1），仍是品牌 terracotta、對比達標。 */
-  color: var(--color-accent-text);
-  /* 明顯浮起的 thumb 陰影（取代弱 shadow-sm）— 在暖 track 上清楚可辨。 */
-  box-shadow: 0 1px 3px rgba(42, 31, 24, 0.16), 0 1px 1px rgba(42, 31, 24, 0.06);
-}
+.tp-trips-tabs { grid-auto-columns: auto; }
+.tp-trips-tab { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .tp-trips-tab-count {
   font-size: var(--font-size-caption2);
   font-weight: 700;
   padding: 1px 6px;
   border-radius: var(--radius-full);
-  background: var(--color-secondary);
+  background: var(--color-tertiary);
   color: var(--color-muted);
 }
 .tp-trips-tab.is-active .tp-trips-tab-count {
-  background: var(--color-accent-subtle);
-  /* #1156：底是 tonal → --color-accent-text-on-tonal。規則見 DESIGN.md §Color Approach。
+  background: var(--color-accent-bg);
+  /* #1156：底是 tonal → --color-accent-text。規則見 DESIGN.md §Color Approach。
    * ⚠ 計數是個位數時 axe 掃不到這一處：axe 的 color-contrast 對「內容恰好 1 個字元」的
    *   元素降級成 incomplete（visibleText.length === 1 → messageKey: shortTextContent），
    *   不會進 violations。行程滿 10 筆變兩位數才掃得到。守衛見
    *   tests/unit/trips-list-accent-text.test.ts。 */
-  color: var(--color-accent-text-on-tonal);
+  color: var(--color-accent-text);
 }
 .tp-trips-search {
   display: inline-flex; align-items: center; gap: 6px;
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-full);
   min-height: var(--spacing-tap-min);
@@ -399,8 +352,8 @@ body.dark .tp-trips-tab:not(.is-active) { color: var(--color-foreground); }
 .tp-trip-card-avatar {
   width: 22px; height: 22px;
   border-radius: 50%;
-  background: var(--color-accent-subtle);
-  color: var(--color-accent-deep);
+  background: var(--color-accent-bg);
+  color: var(--color-accent-text);
   display: grid; place-items: center;
   font: inherit; font-weight: 700; font-size: var(--font-size-caption2);
   flex-shrink: 0;
@@ -421,20 +374,20 @@ body.dark .tp-trips-tab:not(.is-active) { color: var(--color-foreground); }
 .tp-trip-card-new:hover {
   /* border 是非文字 UI，門檻 3:1，維持柔褐（DESIGN.md §Color Approach）。 */
   border-color: var(--color-accent);
-  /* #1156：hover 後底色換成 --color-accent-subtle（tonal）→ 文字改 -text-on-tonal。
+  /* #1156：hover 後底色換成 --color-accent-bg → 文字用 --color-accent-text。
    * 這一處 e2e 掃得到，見 tests/e2e/a11y-axe.spec.js 的 hover 場景。 */
-  color: var(--color-accent-text-on-tonal);
-  background: var(--color-accent-subtle);
+  color: var(--color-accent-text);
+  background: var(--color-accent-bg);
   transform: none;
   box-shadow: none;
 }
 .tp-trip-card-new .tp-new-icon {
   width: 40px; height: 40px;
   border-radius: 50%;
-  background: var(--color-accent-subtle);
+  background: var(--color-accent-bg);
   /* #1156 刻意不改：aria-hidden 裝飾圖示，走 3:1 門檻的例外（DESIGN.md §Color Approach）。
    * hover 態另有 --color-accent-fill 覆寫（見下），本來就沒有對比問題。 */
-  color: var(--color-accent);
+  color: var(--color-accent-text);
   display: grid; place-items: center;
   font-size: var(--font-size-title3);
   font-weight: 700;
@@ -467,7 +420,7 @@ body.dark .tp-trips-tab:not(.is-active) { color: var(--color-foreground); }
 
 /* Empty state hero — when user has 0 trips */
 .tp-trips-empty-hero {
-  background: var(--gradient-brand);
+  background: var(--color-hero);
   border-radius: var(--radius-hero);
   padding: 40px 24px 32px;
   text-align: center;
@@ -480,7 +433,7 @@ body.dark .tp-trips-tab:not(.is-active) { color: var(--color-foreground); }
   border-radius: 50%;
   background: transparent;
   /* #1156 刻意不改：aria-hidden 裝飾 svg，同 .tp-new-icon 的 3:1 例外。 */
-  color: var(--color-accent);
+  color: var(--color-accent-text);
   display: grid; place-items: center;
 }
 .tp-trips-empty-hero .tp-hero-icon-art {
@@ -504,25 +457,9 @@ body.dark .tp-trips-tab:not(.is-active) { color: var(--color-foreground); }
   margin: 0 auto 24px;
   line-height: 1.5;
 }
-.tp-trips-empty-hero .tp-hero-cta {
-  display: inline-flex; align-items: center; gap: 8px;
-  min-height: var(--spacing-tap-min);
-  padding: 12px 28px;
-  border: 0;
-  border-radius: var(--radius-full);
-  background: var(--color-accent-fill);
-  color: var(--color-accent-foreground);
-  font-weight: 700;
-  font-size: var(--font-size-callout);
-  text-decoration: none;
-  cursor: pointer;
-}
-.tp-trips-empty-hero .tp-hero-cta:hover { filter: brightness(0.92); }
-.tp-trips-empty-hero .tp-hero-cta .svg-icon { width: 18px; height: 18px; }
-.tp-trips-empty-hero .tp-hero-cta:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
 
 .tp-trips-loading {
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   padding: 48px 24px;
@@ -533,46 +470,13 @@ body.dark .tp-trips-tab:not(.is-active) { color: var(--color-foreground); }
 .tp-trips-load-error {
   display: flex; flex-direction: column; align-items: center; gap: 12px;
   margin-top: 24px; padding: 32px 24px; text-align: center;
-  background: var(--color-background); border: 1px solid var(--color-border); border-radius: var(--radius-lg);
+  background: var(--color-secondary); border: 1px solid var(--color-border); border-radius: var(--radius-lg);
 }
 .tp-trips-load-error-title { margin: 0; font-weight: 700; color: var(--color-destructive); }
 .tp-trips-load-error-desc { margin: 0; font-size: var(--font-size-footnote); color: var(--color-muted); }
-.tp-trips-load-error-btn {
-  min-height: var(--spacing-tap-min); padding: 8px 16px;
-  border: 1px solid var(--color-border-control); border-radius: var(--radius-full);
-  background: var(--color-secondary); color: var(--color-foreground);
-  font: inherit; font-weight: 600; cursor: pointer;
-}
-.tp-trips-load-error-btn:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
 `;
 
 type TripInfo = MyTrip;
-
-/**
- * destinationTone — 行程卡「依目的地三色切換」(v2.54.8)。
- *
- * 三色當分類/wayfinding 用：每個目的地穩定對應一個 tone，行程一覽照去的地方分色。
- * 常見國家**錨定**（日本=accent 柔褐、台灣=sage、韓國=pink，沿用 coverClass 的
- * .includes + JP>KR>TW 優先序，讓最常見的目的地穩定好看）；其餘國家用 deterministic
- * hash **輪替**這三色（不固定哪國哪色，但每國穩定一色、可擴到任何國家、不退化成全 neutral）。
- * 空/未知 → accent（柔褐，主色預設）。
- *
- * 注意這是「分類用色」（粉在此 = 某目的地，非 POI 語意的吃/收藏）—— DESIGN.md 已記此例外。
- */
-export type DestinationTone = 'accent' | 'sage' | 'pink';
-const DEST_TONE_CYCLE: readonly DestinationTone[] = ['accent', 'sage', 'pink'];
-export function destinationTone(countries: string | null | undefined): DestinationTone {
-  const c = (countries ?? '').toUpperCase().trim();
-  if (c.includes('JP')) return 'accent';
-  if (c.includes('KR')) return 'pink';
-  if (c.includes('TW')) return 'sage';
-  if (!c) return 'accent';
-  // 未錨定國家：FNV-ish 32-bit hash → 三色之一，穩定且分布均勻。
-  let h = 0;
-  for (let i = 0; i < c.length; i++) h = (Math.imul(h, 31) + c.charCodeAt(i)) >>> 0;
-  // h % 3 ∈ {0,1,2} 永遠命中；?? 只為滿足 noUncheckedIndexedAccess，不會觸發。
-  return DEST_TONE_CYCLE[h % DEST_TONE_CYCLE.length] ?? 'accent';
-}
 
 /** 行程卡外框：持有自己的 ref 給右鍵 / Shift+F10 / Delete（#1695）。 */
 function TripCardWrap({ children, renderMenu, className }: {
@@ -945,7 +849,7 @@ export default function TripsListPage() {
           {!loading && !error && myTrips.length > 0 && (
             <div className="tp-trips-toolbar" data-testid="trips-list-toolbar">
               {searchPersistent && searchField}
-              <div className="tp-trips-tabs" role="group" aria-label="行程分類">
+              <div className="tp-trips-tabs tp-segment" role="group" aria-label="行程分類">
                 {([
                   { key: 'all', label: '全部', count: tabCounts.all },
                   { key: 'mine', label: '我的', count: tabCounts.mine },
@@ -986,7 +890,7 @@ export default function TripsListPage() {
               <button
                 type="button"
                 onClick={openNewTrip}
-                className="tp-hero-cta"
+                className="tp-hero-cta tp-btn tp-btn-primary"
                 data-testid="trips-list-new-trip-hero"
               >
                 <Icon name="plus" />
@@ -1083,7 +987,6 @@ export default function TripsListPage() {
                       type="button"
                       onClick={(e) => handleCardClick(t.tripId, e)}
                       className={`tp-trip-card ${isActive ? 'is-active' : ''}`}
-                      data-tone={destinationTone(t.countries)}
                       data-ended={ended ? '' : undefined}
                       data-testid={`trips-list-card-${t.tripId}`}
                       aria-current={isActive ? 'true' : undefined}

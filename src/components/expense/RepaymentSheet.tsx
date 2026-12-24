@@ -62,9 +62,9 @@ export default function RepaymentSheet({ initialDraft, suggestedCurrency, ledger
               <h2 id="tp-xp-repay-title" className="tp-xp-sheet-title">新增還款</h2>
             ) : (
               <div className="tp-xp-sheet-head">
-                <button type="button" className="tp-xp-headbtn" onClick={requestClose}>取消</button>
+                <button type="button" className="tp-xp-headbtn tp-btn" onClick={requestClose}>取消</button>
                 <h2 id="tp-xp-repay-title">新增還款</h2>
-                <button type="submit" className="tp-xp-headbtn" disabled={!canSubmit} data-testid="repayment-submit">加入</button>
+                <button type="submit" className="tp-xp-headbtn tp-btn tp-btn-primary" disabled={!canSubmit} data-testid="repayment-submit">加入</button>
               </div>
             )}
             <div className="tp-xp-sheet-body">

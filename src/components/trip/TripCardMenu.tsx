@@ -45,7 +45,7 @@ const SCOPED_STYLES = `
   min-width: 160px;
   max-height: calc(100dvh - 112px);
   overflow-y: auto;
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-lg);

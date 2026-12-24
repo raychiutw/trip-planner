@@ -34,38 +34,11 @@ const SCOPED_STYLES = `
   /* #1571：手機寬時整顆膠囊不超出右緣（扣掉左邊的 margin） */
   max-width: calc(100% - 56px);
 }
-.tp-travel-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 5px 14px;
-  border-radius: var(--radius-full);
-  /* 柔褐三色：交通 = sage 描邊式（透明底 + sage 邊 + sage 字，2026-06）*/
-  background: transparent;
-  border: 1.5px solid var(--color-accent-2);
-  color: var(--color-accent-2-deep);
-  font-size: var(--font-size-footnote);
-  width: fit-content;
-  font-variant-numeric: tabular-nums;
-  max-width: 100%;
-  min-width: 0;
-}
-.tp-travel-pill.is-interactive {
-  cursor: pointer;
-  border: 1.5px solid var(--color-accent-2); /* sage 描邊（取代填滿）*/
-  color: var(--color-accent-2-deep);
-  font: inherit; font-size: var(--font-size-footnote);
-  transition: background 120ms;
-}
-.tp-travel-pill.is-interactive:hover { background: var(--color-accent-2-subtle); }
-.tp-travel-pill.is-interactive:focus-visible {
-  outline: 2px solid var(--color-focus-ring);
-  outline-offset: 2px;
-  box-shadow: 0 0 0 2px var(--color-background);
-}
+.tp-travel-pill { background: transparent; color: var(--color-caramel-text); font-variant-numeric: tabular-nums; max-width: 100%; }
+.tp-travel-pill.is-interactive { color: var(--color-caramel-text); }
+.tp-travel-pill.is-interactive:hover { background: var(--color-caramel-bg); }
 .tp-travel-pill-icon {
-  /* 柔褐三色：交通 sage（描邊式用較深 sage 維持對比，2026-06）*/
-  color: var(--color-accent-2-deep);
+  color: var(--color-caramel-text);
   display: inline-flex; align-items: center;
   flex-shrink: 0;
 }
@@ -76,7 +49,7 @@ const SCOPED_STYLES = `
   min-width: 0;
 }
 /* v2.55.45 方式 label 與 min 同樣式（單軌/地鐵/火車/高鐵共用 train icon → 文字 label 區分）。 */
-.tp-travel-pill-min, .tp-travel-pill-method { font-weight: 700; color: var(--color-accent-2-deep); }
+.tp-travel-pill-min, .tp-travel-pill-method { font-weight: 700; color: var(--color-caramel-text); }
 .tp-travel-pill-sep { color: var(--color-muted); opacity: 0.5; }
 .tp-travel-pill-desc {
   color: var(--color-muted);
@@ -89,45 +62,30 @@ const SCOPED_STYLES = `
   font-size: var(--font-size-eyebrow); line-height: 1;
   margin-left: 2px;
 }
-/* 車程重算中 status chip — 中性柔 sage 底（移動色系），非警示；self-healing 自動補算，無手動鈕 */
+/* 車程重算中 status chip — 焦糖淡底（移動色系），非警示；self-healing 自動補算，無手動鈕 */
 .tp-travel-pill-stale {
   display: inline-flex; align-items: center; gap: 4px;
   padding: 2px 8px;
   border-radius: var(--radius-full);
   /* G10：加 1px 描邊（--color-border-control 本身 light/dark 雙態），與旁邊
-   * .tp-travel-pill(sage 描邊)/.tp-travel-sameplace(line-strong 描邊)存在感一致；
+   * .tp-travel-pill／.tp-travel-sameplace 存在感一致；
    * 修 dark 底上 stale chip 淡字疊淡底可讀性不足。 */
   border: 1px solid var(--color-border-control);
-  background: var(--color-accent-2-subtle);
+  background: var(--color-caramel-bg);
   color: var(--color-muted);
   font-size: var(--font-size-caption);
   font-weight: 600;
-}
-/* v2.55.48 同一地點/免交通 marker — 中性描邊膠囊：形狀對齊交通膠囊（.tp-travel-pill 同
-   radius-full + padding），tone 用中性 line-strong 邊 + muted 字（刻意不用 sage：sage=有
+}/* v2.55.48 同一地點/免交通 marker — 中性膠囊：形狀對齊交通膠囊（.tp-travel-pill 同
+   radius-full + padding），用無底 + muted 字（刻意不用焦糖：焦糖=有
    移動、免交通要 recede），亦對齊 TravelPillDialog 同一地點選項的中性態 → timeline↔對話
    框↔編輯頁三面一致。字級 caption（比交通膠囊 footnote 略小）維持 recede。 */
-.tp-travel-sameplace {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 5px 14px;
-  border-radius: var(--radius-full);
-  background: transparent; border: 1.5px solid var(--color-line-strong);
-  color: var(--color-muted);
-  font: inherit; font-size: var(--font-size-caption);
-  font-weight: 600; letter-spacing: 0.02em;
-}
+
+.tp-travel-sameplace { background: transparent; color: var(--color-muted); }
 .tp-travel-sameplace .svg-icon { width: 13px; height: 13px; opacity: 0.7; }
-.tp-travel-sameplace.is-interactive { cursor: pointer; transition: background 120ms, color 120ms; }
 .tp-travel-sameplace.is-interactive:hover { background: var(--color-hover); color: var(--color-foreground); }
-.tp-travel-sameplace.is-interactive:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; box-shadow: 0 0 0 2px var(--color-background); }
 @media (max-width: 760px) {
   /* v2.30.12: mobile dot 中心 56→44px (page padding 16 + grip 20 + gap 8 + dot/2 12 — 對齊 .tp-rail-detail mobile margin-left). */
   .tp-travel-pill-wrap { margin: 6px 0 6px 44px; max-width: calc(100% - 44px); }
-  .tp-travel-pill {
-    padding: 4px 12px;
-    gap: 8px;
-    font-size: var(--font-size-caption);
-  }
   .tp-travel-pill-desc { font-size: var(--font-size-caption); }
 }
 `;
@@ -319,7 +277,7 @@ export default function TravelPill({
           {spInteractive ? (
             <button
               type="button"
-              className="tp-travel-sameplace is-interactive"
+              className="tp-travel-sameplace tp-btn tp-btn-inline is-interactive"
               onClick={() => setDialogOpen(true)}
               aria-label="不需計算路程（點擊變更）"
               data-testid="travel-sameplace"
@@ -327,7 +285,7 @@ export default function TravelPill({
               {spInner}
             </button>
           ) : (
-            <span className="tp-travel-sameplace" data-testid="travel-sameplace">{spInner}</span>
+            <span className="tp-travel-sameplace tp-btn tp-btn-inline" data-testid="travel-sameplace">{spInner}</span>
           )}
           {descEl}
         </span>
@@ -428,7 +386,7 @@ export default function TravelPill({
         {isInteractive ? (
           <button
             type="button"
-            className="tp-travel-pill is-interactive"
+            className="tp-travel-pill tp-btn tp-btn-inline is-interactive"
             onClick={() => setDialogOpen(true)}
             aria-label={`${visibleText ? `${visibleText}，` : ''}交通方式 ${a11yMethod}，點擊變更`}
             data-testid="travel-pill"
@@ -436,7 +394,7 @@ export default function TravelPill({
             {inner}
           </button>
         ) : (
-          <div className="tp-travel-pill" role="presentation" data-testid="travel-pill">
+          <div className="tp-travel-pill tp-btn tp-btn-inline" role="presentation" data-testid="travel-pill">
             {inner}
           </div>
         )}

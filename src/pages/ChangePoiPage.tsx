@@ -31,7 +31,7 @@ import {
   CATEGORY_TABS,
   matchCategory,
   normalizeSearchResults,
-  poiTone,
+  poiSearchTone,
   poiMeta,
   type PoiSearchTab as Tab,
   type PoiSearchCategory,
@@ -59,12 +59,6 @@ const SCOPED_STYLES = `
   display: flex;
   flex-direction: column;
   background: var(--color-background);
-}
-/* owner 2026-07-21（第二輪回報 #5）：桌機第三欄面板要跟新遷入的共編/健檢/筆記
- * 3 頁一樣套 tertiary elevation（見 AppShell.tsx .app-shell-sheet 註解 + CollabPage
- * 同型 override）。手機整頁 drill-down 不受影響，仍是上面的 --color-background。 */
-.app-shell-sheet .tp-change-poi-page-shell {
-  background: var(--color-tertiary);
 }
 .tp-change-poi-tabs {
   display: flex;
@@ -119,48 +113,9 @@ const SCOPED_STYLES = `
   gap: 6px;
   margin: 0 0 16px;
 }
-.tp-change-poi-subtab {
-  border: 1px solid var(--color-border);
-  background: var(--color-background);
-  padding: 6px 12px;
-  border-radius: var(--radius-full);
-  font: inherit;
-  font-size: var(--font-size-footnote);
-  font-weight: 600;
-  color: var(--color-foreground);
-  cursor: pointer;
-  min-height: var(--spacing-tap-min);
-}
-.tp-change-poi-subtab.is-active {
-  background: var(--color-foreground);
-  color: var(--color-accent-foreground);
-  border-color: var(--color-foreground);
-}
 .tp-change-poi-region-row {
   position: relative;
   margin-bottom: 14px;
-}
-.tp-change-poi-region-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  font: inherit;
-  font-size: var(--font-size-headline);
-  font-weight: 700;
-  letter-spacing: 0;
-  color: var(--color-foreground);
-  cursor: pointer;
-}
-.tp-change-poi-region-pill:hover {
-  color: var(--color-accent-deep);
-}
-.tp-change-poi-region-pill .svg-icon {
-  width: 14px;
-  height: 14px;
-  color: var(--color-muted);
 }
 .tp-change-poi-region-menu {
   position: absolute;
@@ -168,7 +123,7 @@ const SCOPED_STYLES = `
   left: 0;
   z-index: 1;
   min-width: 160px;
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-md);
@@ -192,8 +147,8 @@ const SCOPED_STYLES = `
   background: var(--color-hover);
 }
 .tp-change-poi-region-menu li[aria-selected="true"] button {
-  background: var(--color-accent-subtle);
-  color: var(--color-accent-deep);
+  background: var(--color-accent-bg);
+  color: var(--color-accent-text);
   font-weight: 700;
 }
 .tp-change-poi-search-row {
@@ -239,31 +194,7 @@ const SCOPED_STYLES = `
   -webkit-text-fill-color: var(--color-muted);
   opacity: 1;
 }
-.tp-change-poi-filter-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 8px 14px;
-  border-radius: var(--radius-full);
-  border: 1px solid var(--color-border);
-  background: var(--color-background);
-  font: inherit;
-  font-size: var(--font-size-footnote);
-  font-weight: 600;
-  color: var(--color-foreground);
-  cursor: pointer;
-  min-height: 40px;
-  flex-shrink: 0;
-}
-.tp-change-poi-filter-btn:hover {
-  border-color: var(--color-accent);
-  color: var(--color-accent-deep);
-}
-.tp-change-poi-filter-btn .svg-icon {
-  width: 14px;
-  height: 14px;
-  color: var(--color-muted);
-}
+.tp-change-poi-filter-btn { flex-shrink: 0; }
 .tp-change-poi-filter-sheet {
   margin: 0 0 12px;
   padding: 12px;
@@ -290,7 +221,7 @@ const SCOPED_STYLES = `
   padding: 0;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  background: var(--color-background);
+  background: var(--color-secondary);
   overflow: hidden;
   cursor: pointer;
   transition: border-color 120ms, background 120ms;
@@ -303,30 +234,18 @@ const SCOPED_STYLES = `
 }
 .tp-change-poi-card.is-selected {
   border-color: var(--color-accent);
-  background: var(--color-background);
+  background: var(--color-secondary);
 }
 .tp-change-poi-card-photo {
+  background: var(--tone-bg);
+  color: var(--tone-text);
   height: 96px;
   display: grid;
   place-items: center;
 }
-.tp-change-poi-card-photo[data-tone="warm"] {
-  background: linear-gradient(135deg, var(--color-accent-bg), var(--color-tertiary));
-}
-.tp-change-poi-card-photo[data-tone="cool"] {
-  background: linear-gradient(135deg, var(--color-poi-card-tone-cool-from), var(--color-poi-card-tone-cool-to));
-}
-.tp-change-poi-card-photo[data-tone="blue"] {
-  background: linear-gradient(135deg, var(--color-poi-card-tone-tp-from), var(--color-poi-card-tone-tp-to));
-}
-.tp-change-poi-card-photo[data-tone="amber"] {
-  background: linear-gradient(135deg, var(--color-poi-card-tone-amber-from), var(--color-poi-card-tone-amber-to));
-}
 .tp-change-poi-card-photo .svg-icon {
   width: 32px;
   height: 32px;
-  color: var(--color-poi-card-tone-icon);
-  filter: drop-shadow(0 1px 2px var(--color-poi-card-tone-icon-shadow));
 }
 .tp-change-poi-card-add {
   position: absolute;
@@ -338,8 +257,8 @@ const SCOPED_STYLES = `
   padding: 5px 10px;
   border: 0;
   border-radius: var(--radius-full);
-  background: var(--color-foreground);
-  color: var(--color-accent-foreground);
+  background: var(--color-secondary);
+  color: var(--color-foreground);
   font: inherit;
   font-size: var(--font-size-caption2);
   font-weight: 700;
@@ -351,7 +270,8 @@ const SCOPED_STYLES = `
   height: 12px;
 }
 .tp-change-poi-card.is-selected .tp-change-poi-card-add {
-  background: var(--color-success);
+  background: var(--color-accent-fill);
+  color: var(--color-accent-foreground);
 }
 .tp-change-poi-card-body {
   min-width: 0;
@@ -377,7 +297,7 @@ const SCOPED_STYLES = `
 .tp-change-poi-card-meta .svg-icon {
   width: 10px;
   height: 10px;
-  color: var(--color-warning);
+  color: var(--color-caramel-text);
   vertical-align: -1px;
   margin-right: 4px;
 }
@@ -401,8 +321,8 @@ const SCOPED_STYLES = `
   width: 64px;
   height: 64px;
   border-radius: 50%;
-  background: var(--color-accent-subtle);
-  color: var(--color-accent);
+  background: var(--color-accent-bg);
+  color: var(--color-accent-text);
   display: grid;
   place-items: center;
 }
@@ -826,7 +746,7 @@ export default function ChangePoiPage() {
           key={item.key}
           type="button"
           aria-pressed={category === item.key}
-          className={`tp-change-poi-subtab ${category === item.key ? 'is-active' : ''}`}
+          className={`tp-change-poi-subtab tp-btn tp-btn-inline ${category === item.key ? 'is-active' : ''}`}
           onClick={() => setCategory(item.key)}
           data-testid={`change-poi-subtab-${item.key}`}
         >
@@ -932,7 +852,7 @@ export default function ChangePoiPage() {
             <div className="tp-change-poi-region-row">
               <button
                 type="button"
-                className="tp-change-poi-region-pill"
+                className="tp-change-poi-region-pill tp-btn tp-btn-inline"
                 onClick={() => setRegionMenuOpen((open) => !open)}
                 data-testid="change-poi-region-pill"
                 aria-haspopup="listbox"
@@ -985,7 +905,7 @@ export default function ChangePoiPage() {
               </div>
               <button
                 type="button"
-                className="tp-change-poi-filter-btn"
+                className="tp-change-poi-filter-btn tp-btn tp-btn-inline"
                 onClick={() => setFilterSheetOpen((open) => !open)}
                 aria-label="篩選"
                 aria-expanded={filterSheetOpen}
@@ -1027,7 +947,7 @@ export default function ChangePoiPage() {
                   {query.trim().length >= 2 ? '搜尋結果' : '熱門景點'} · {region}
                 </h3>
                 <div className="tp-change-poi-grid">
-                  {filteredSearchResults.map((result, index) => {
+                  {filteredSearchResults.map((result) => {
                     const isSelected = selected?.source === 'search' && selected.name === result.name && selected.lat === result.lat;
                     return (
                       <button
@@ -1052,7 +972,7 @@ export default function ChangePoiPage() {
                         aria-pressed={isSelected}
                         data-testid={`change-poi-search-item-${result.place_id}`}
                       >
-                        <div className="tp-change-poi-card-photo" data-tone={poiTone(result.category, index)}>
+                        <div className="tp-change-poi-card-photo" data-tone={poiSearchTone(result.category)}>
                           <Icon name="location-pin" />
                         </div>
                         <span className="tp-change-poi-card-add">
@@ -1107,7 +1027,7 @@ export default function ChangePoiPage() {
                   <span className="tp-change-poi-favorites-sort">按收藏時間排序 <Icon name="chevron-down" /></span>
                 </div>
                 <div className="tp-change-poi-grid">
-                  {filteredFavorites.map((favorite, index) => {
+                  {filteredFavorites.map((favorite) => {
                     const isSelected = selected?.source === 'favorite' && selected.poiId === favorite.poiId;
                     return (
                       <button
@@ -1131,7 +1051,7 @@ export default function ChangePoiPage() {
                         aria-pressed={isSelected}
                         data-testid={`change-poi-favorite-item-${favorite.id}`}
                       >
-                        <div className="tp-change-poi-card-photo" data-tone={poiTone(favorite.poiType, index)}>
+                        <div className="tp-change-poi-card-photo" data-tone={poiSearchTone(favorite.poiType)}>
                           <Icon name="location-pin" />
                         </div>
                         <span className="tp-change-poi-card-add">

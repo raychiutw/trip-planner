@@ -47,7 +47,7 @@ const SCOPED_STYLES = `
   transition: background 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .tp-notes-lodging-row:last-child { border-bottom: none; }
-.tp-notes-lodging-row:hover { background: var(--color-background); }
+.tp-notes-lodging-row:hover { background: var(--color-hover); }
 .tp-notes-lodging-row.is-dragging { background: var(--color-tertiary); opacity: 0.7; }
 .tp-notes-lodging-grip {
   width: 24px; height: 24px;
@@ -85,7 +85,7 @@ const SCOPED_STYLES = `
 .tp-notes-lodging-note { margin-top: 6px; font-size: var(--font-size-footnote); color: var(--color-muted); word-break: break-word; }
 
 .tp-notes-lodging-row.is-editing {
-  background: var(--color-background);
+  background: var(--color-secondary);
   box-shadow: 0 0 0 2px var(--color-accent);
   border-radius: var(--radius-md);
   margin: 6px 8px;
@@ -122,7 +122,7 @@ const SCOPED_STYLES = `
   opacity: 0.7;
   transition: opacity 150ms, color 150ms;
 }
-.tp-notes-lodging-icon-btn:hover { opacity: 1; color: var(--color-accent-deep); }
+.tp-notes-lodging-icon-btn:hover { opacity: 1; color: var(--color-accent-text); }
 .tp-notes-lodging-icon-btn.is-ghost.is-danger:hover { opacity: 1; color: var(--color-destructive); }
 .tp-notes-lodging-icon-btn .svg-icon { width: 16px; height: 16px; }
 `;
@@ -214,7 +214,7 @@ function SortableLodgingRow({ lodging, isEditing, onEdit, onSaveField, onDelete,
             />
           </div>
           <div className="tp-notes-lodging-edit-actions">
-            <button type="button" className="tp-btn tp-btn-ghost" onClick={onClose} data-testid={`lodging-close-${lodging.id}`}>
+            <button type="button" className="tp-btn" onClick={onClose} data-testid={`lodging-close-${lodging.id}`}>
               關閉
             </button>
             <button type="button" className="tp-btn tp-btn-destructive" onClick={onDelete} data-testid={`lodging-delete-${lodging.id}`}>

@@ -28,22 +28,10 @@ const STYLES = `
 }
 .tp-trip-currency-tool:disabled { opacity: 0.4; cursor: not-allowed; }
 .tp-trip-currency-tool.is-remove:hover:not(:disabled) { color: var(--color-destructive); }
-.tp-trip-currency-text-btn {
-  border: none; background: transparent; padding: 0; font: inherit;
-  font-size: var(--font-size-footnote); color: var(--color-accent-deep);
-  min-width: var(--spacing-tap-min); min-height: var(--spacing-tap-min); cursor: pointer;
-}
-.tp-trip-currency-text-btn:disabled { color: var(--color-muted); cursor: not-allowed; }
 .tp-trip-currency-empty { margin: 0 0 8px; font-size: var(--font-size-footnote); color: var(--color-muted); }
 .tp-trip-currency-note { margin: 0 0 8px; font-size: var(--font-size-footnote); color: var(--color-muted); }
 .tp-trip-currency-note.is-error { color: var(--color-destructive); }
-.tp-trip-currency-confirm {
-  margin-top: 8px; min-height: var(--spacing-tap-min); padding: 0 16px;
-  border: none; border-radius: var(--radius-full);
-  background: var(--color-accent-fill); color: var(--color-accent-foreground);
-  font: inherit; font-size: var(--font-size-footnote); font-weight: 600; cursor: pointer;
-}
-.tp-trip-currency-confirm:disabled { opacity: 0.5; cursor: not-allowed; }
+.tp-trip-currency-confirm { margin-top: 8px; }
 `;
 
 export function currencyLabel(code: string, currencies: readonly CurrencyInfo[]): string {
@@ -88,7 +76,7 @@ export default function TripCurrencyField({ rowClassName, currencies, value, sug
       <div className="tp-trip-currency-head">
         <span id="trip-currency-travel-label">旅行幣別</span>
         {editable && travel.length > 0 && (
-          <button type="button" className="tp-trip-currency-text-btn" aria-pressed={editing} disabled={disabled} onClick={() => setEditing((e) => !e)}>
+          <button type="button" className="tp-trip-currency-text-btn tp-btn tp-btn-inline" aria-pressed={editing} disabled={disabled} onClick={() => setEditing((e) => !e)}>
             {editing ? '完成' : '編輯'}
           </button>
         )}
@@ -148,7 +136,7 @@ export default function TripCurrencyField({ rowClassName, currencies, value, sug
       </div>
       {footnote && <p className="tp-trip-currency-note" style={{ marginTop: 8 }}>{footnote}</p>}
       {onConfirm && (
-        <button type="button" className="tp-trip-currency-confirm" onClick={onConfirm} disabled={disabled}>
+        <button type="button" className="tp-trip-currency-confirm tp-btn" onClick={onConfirm} disabled={disabled}>
           確認幣別
         </button>
       )}

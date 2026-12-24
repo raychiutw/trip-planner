@@ -32,7 +32,7 @@ describe('mockup-parity-qa-fixes AddStopPage region + filter + DAY format', () =
   });
 
   it('region pill render 含 chevron-down icon + dropdown menu', () => {
-    expect(SRC).toMatch(/className="tp-add-stop-region-pill"/);
+    expect(SRC).toMatch(/className="tp-add-stop-region-pill tp-btn tp-btn-inline"/);
     expect(SRC).toMatch(/data-testid="add-stop-region-pill"/);
     expect(SRC).toMatch(/<Icon name="chevron-down" \/>/);
     expect(SRC).toMatch(/className="tp-add-stop-region-menu"/);
@@ -40,7 +40,7 @@ describe('mockup-parity-qa-fixes AddStopPage region + filter + DAY format', () =
   });
 
   it('filter button trailing search input 含 filter icon + 篩選 label', () => {
-    expect(SRC).toMatch(/className="tp-add-stop-filter-btn"/);
+    expect(SRC).toMatch(/className="tp-add-stop-filter-btn tp-btn[^"]*"/);
     expect(SRC).toMatch(/data-testid="add-stop-filter-btn"/);
     expect(SRC).toMatch(/<Icon name="filter" \/>/);
     expect(SRC).toMatch(/<span>篩選<\/span>/);

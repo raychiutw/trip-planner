@@ -23,10 +23,7 @@ const SCOPED_STYLES = `
 .tp-auth-shell {
   display: flex; align-items: center; justify-content: center;
   min-height: 100dvh; padding: 48px 24px;
-  background:
-    radial-gradient(circle at 20% 0%, rgba(138, 96, 56, 0.06), transparent 50%),
-    radial-gradient(circle at 80% 100%, rgba(138, 96, 56, 0.04), transparent 50%),
-    var(--color-secondary);
+  background: var(--color-background);
 }
 ${AUTH_LAYOUT_STYLES}
 /* 個資條款同意勾選框。觸控區給足 44px（HIG），label 整塊可點。 */
@@ -55,7 +52,7 @@ ${AUTH_LAYOUT_STYLES}
 
 .tp-auth-card {
   width: 100%; max-width: 440px;
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-xl);
   padding: 40px 36px;
@@ -66,7 +63,7 @@ ${AUTH_LAYOUT_STYLES}
   margin-bottom: 28px;
   font-size: var(--font-size-headline); font-weight: 800; letter-spacing: -0.02em;
 }
-.tp-auth-brand-dot { color: var(--color-accent); }
+.tp-auth-brand-dot { color: var(--color-accent-text); }
 .tp-auth-headline { text-align: center; margin-bottom: 28px; }
 .tp-auth-headline h1 {
   font-size: var(--font-size-title2); font-weight: 800;
@@ -80,7 +77,6 @@ ${AUTH_LAYOUT_STYLES}
 
 /* .tp-form / .tp-form-row 移到 css/tokens.css；用 .tp-form--auth 拉高觸控尺寸。 */
 
-/* .tp-btn family 移到 css/tokens.css 共用。 */
 
 .tp-banner {
   display: flex; gap: 12px; padding: 14px 16px;
@@ -347,7 +343,7 @@ export default function SignupPage() {
 
           <button
             type="submit"
-            className="tp-btn tp-btn-primary"
+            className="tp-btn tp-btn-primary tp-btn-block"
             disabled={submitting || !privacyConsent}
             aria-describedby={!privacyConsent ? 'signup-consent-hint' : undefined}
             data-testid="signup-submit"

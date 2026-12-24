@@ -47,7 +47,7 @@ export function TransferList({ transfers, ledger, currencies, onRepay, empty }: 
               <span className="tp-xp-amt" style={{ fontWeight: 600 }}>{money}</span>
             </span>
             {onRepay && (
-              <button type="button" className="tp-xp-headbtn" aria-label={`記還款：${from}付給${to} ${money}`} onClick={() => onRepay(t)} data-testid="expense-transfer-repay">記還款</button>
+              <button type="button" className="tp-xp-headbtn tp-btn tp-btn-inline" aria-label={`記還款：${from}付給${to} ${money}`} onClick={() => onRepay(t)} data-testid="expense-transfer-repay">記還款</button>
             )}
           </li>
         );
@@ -106,7 +106,7 @@ export function HomeSummary({ ledger, currencies, settlement, onRepay, onSettle 
   onRepay?: RepayHandler;
   onSettle: () => void;
 }) {
-  const settleLink = <button type="button" className="tp-xp-headbtn" onClick={onSettle} data-testid="expense-summary-settle">結算</button>;
+  const settleLink = <button type="button" className="tp-xp-headbtn tp-btn tp-btn-inline" onClick={onSettle} data-testid="expense-summary-settle">結算</button>;
   const viewer = ledger.myMemberId === null;
   return (
     <div className="tp-xp-aside" data-testid="expense-summary">
@@ -272,7 +272,7 @@ export function SettlementView({ ledger, currencies, settlement, onRepay, saveSe
     : saveSettings && !unconfirmed ? settlement.byCurrency.map((c) => c.currency).filter((code) => code !== ledger.settings.homeCurrency) : [];
   return (
     <div className="tp-xp-op" data-testid="settle-view">
-      <div className="tp-xp-seg" role="radiogroup" aria-label="結算方式">
+      <div className="tp-xp-seg tp-segment" role="radiogroup" aria-label="結算方式">
         <button type="button" role="radio" aria-checked={mode === 'separate'} onClick={() => setMode('separate')} data-testid="settle-mode-separate">分開</button>
         <button type="button" role="radio" aria-checked={mode === 'combined'} onClick={() => setMode('combined')} data-testid="settle-mode-combined">合併</button>
       </div>

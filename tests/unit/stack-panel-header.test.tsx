@@ -37,10 +37,7 @@ describe('StackPanelHeader — rev2 共用堆疊面板 header', () => {
   // 舊值 38×38 低於 Apple HIG 最小觸控區。改用 --spacing-tap-min（44px）。
   it('G-H6a: ‹/✕ 觸控區用 --spacing-tap-min（44pt），不再是 38px', () => {
     expect(STACK_PANEL_HEADER_STYLES).not.toContain('38px');
-    // 按鈕與佔位 spacer 都須用 tap-min token
-    expect(STACK_PANEL_HEADER_STYLES).toMatch(
-      /\.tp-stack-head-btn\s*\{[^}]*var\(--spacing-tap-min\)/,
-    );
+    // 佔位 spacer 用 tap-min token；按鈕是 44×44 的共用圓鈕
     expect(STACK_PANEL_HEADER_STYLES).toMatch(
       /\.tp-stack-head-spacer\s*\{[^}]*var\(--spacing-tap-min\)/,
     );

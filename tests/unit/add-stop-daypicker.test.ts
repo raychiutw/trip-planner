@@ -85,6 +85,6 @@ describe('AddStopPage — v2.31.99 day picker chip row', () => {
 
   it('day picker chip active state 對齊 selected day', () => {
     expect(ADD_STOP_SRC).toMatch(/d\.dayNum === dayNum/);
-    expect(ADD_STOP_SRC).toMatch(/className=\{`tp-add-stop-daypicker-chip \$\{isActive \? 'is-active' : ''\}`\}/);
+    expect(ADD_STOP_SRC).toMatch(/className=\{`tp-add-stop-daypicker-chip tp-btn \$\{isActive \? 'is-active' : ''\}`\}/);
   });
 });

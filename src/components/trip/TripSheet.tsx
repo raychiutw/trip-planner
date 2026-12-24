@@ -43,15 +43,6 @@ const SCOPED_STYLES = `
   border-bottom: 1px solid var(--color-border);
   flex-shrink: 0;
 }
-.trip-sheet-close {
-  width: 32px; height: 32px; border-radius: var(--radius-sm);
-  border: 1px solid var(--color-border);
-  background: var(--color-background);
-  color: var(--color-muted);
-  display: grid; place-items: center; cursor: pointer;
-  font: inherit; font-size: var(--font-size-footnote);
-}
-.trip-sheet-close:hover { border-color: var(--color-accent); color: var(--color-accent); }
 /* v2.31.81 #4：桌機 ≥1024px sheet 是 always-on 右側 column（3-pane layout 由
  * AppShell 控），X 點下去 URL 改 closeSheet 但 sheet 仍 mount → user 看到「X 沒用」。
  * 桌機 hide X — sheet 切換靠 tab header (.trip-sheet-tabs)，不需 close。
@@ -141,7 +132,7 @@ export default function TripSheet({ tripId, allPins, pinsByDay, dark }: TripShee
       <div className="trip-sheet-header">
         <button
           type="button"
-          className="trip-sheet-close"
+          className="trip-sheet-close tp-btn tp-btn-circle"
           onClick={handleClose}
           aria-label="關閉 sheet"
           data-testid="trip-sheet-close"

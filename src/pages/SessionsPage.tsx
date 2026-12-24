@@ -31,14 +31,14 @@ import { writeAuthHint } from '../lib/authHint';
 const SCOPED_STYLES = `
 .tp-sessions-shell {
   min-height: 100dvh; padding: 32px 16px 64px;
-  background: var(--color-secondary);
+  background: var(--color-background);
 }
 .tp-sessions-inner { max-width: 920px; margin: 0 auto; }
 
 /* page heading 改用統一 <TitleBar> + .tp-page-eyebrow / .tp-page-meta inline (2026-05-03 PageHeader 退役)。 */
 
 .tp-list {
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   overflow: hidden;
@@ -53,14 +53,14 @@ const SCOPED_STYLES = `
 }
 .tp-row:last-child { border-bottom: none; }
 .tp-row-header {
-  background: var(--color-secondary);
+  background: var(--color-tertiary);
   font-size: var(--font-size-caption2);
   font-weight: 700; letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--color-muted);
 }
 .tp-row-current {
-  background: var(--color-accent-subtle);
+  background: var(--color-accent-bg);
 }
 
 .tp-device-info { display: flex; align-items: center; gap: 12px; }
@@ -116,12 +116,11 @@ const SCOPED_STYLES = `
   font-size: var(--font-size-subheadline); line-height: 1.5;
   margin-top: 16px;
 }
-/* 底是同色系淡底（tonal）→ 走 -text-on-tonal（DESIGN.md §Color Approach 通則）。
- * 原本 --color-accent 疊 --color-accent-subtle 只有 3.24:1，低於 AA 的 4.5；現為 5.76:1。
+/* 底是同色系淡底（tonal）→ 走 --color-accent-text（DESIGN.md §Color Approach 通則），不用 --color-accent。
  * 全 codebase 只有本檔 :330 真的 render 這個 class —— LoginPage / ResetPasswordPage 也各有
  * 一份同名規則但沒有對應 JSX，那兩份已在本次刪除（見 #1157）。 */
-.tp-banner-info { background: var(--color-accent-subtle); color: var(--color-accent-text-on-tonal); }
-/* #1445 F1：banner 內的文字連結沿用 banner 的字色（accent-text-on-tonal，與底色成對）+ 底線。
+.tp-banner-info { background: var(--color-accent-bg); color: var(--color-accent-text); }
+/* #1445 F1：banner 內的文字連結沿用 banner 的字色（accent-text，與底色成對）+ 底線。
  * 原本是瀏覽器預設藍 #0000EE，手動選「深色」（UA 仍是淺色 color-scheme）時疊深底只有 1.63:1。 */
 .tp-banner-info a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 .tp-banner-error { background: var(--color-destructive-bg); color: var(--color-destructive); }
@@ -134,20 +133,13 @@ const SCOPED_STYLES = `
 .tp-sessions-load-error { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; padding: 32px 24px; text-align: center; }
 .tp-sessions-load-error-title { flex-basis: 100%; margin: 0; font-size: var(--font-size-headline); font-weight: 700; }
 .tp-sessions-load-error-desc { flex-basis: 100%; margin: 0 0 4px; font-size: var(--font-size-footnote); color: var(--color-muted); }
-.tp-sessions-load-error-btn {
-  min-height: var(--spacing-tap-min); padding: 8px 16px;
-  border: 1px solid var(--color-border-control); border-radius: var(--radius-full);
-  background: var(--color-secondary); color: var(--color-foreground);
-  font: inherit; font-weight: 600; cursor: pointer;
-}
-.tp-sessions-load-error-btn:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
 
 /* PR-O 2026-04-26：登出區搬到頁面最下方（user 指示）+ 簡化為純 logout button。
  * 深淺模式 toggle 仍留在帳號頁但移到 logout 上方，跟 logout 共用同一容器。 */
 .tp-account-footer {
   margin-top: 32px;
   padding: 20px;
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   display: flex; flex-direction: column; gap: 16px;
@@ -161,19 +153,6 @@ const SCOPED_STYLES = `
   font-weight: 600;
   color: var(--color-foreground);
 }
-.tp-account-logout-btn {
-  display: inline-flex; align-items: center; justify-content: center;
-  padding: 12px 16px;
-  border-radius: var(--radius-full);
-  border: 1px solid var(--color-destructive);
-  background: transparent; color: var(--color-destructive);
-  font: inherit; font-weight: 600; font-size: var(--font-size-callout);
-  text-decoration: none;
-  min-height: var(--spacing-tap-min);
-  text-align: center;
-  width: 100%;
-}
-.tp-account-logout-btn:hover { background: var(--color-destructive-bg); }
 `;
 
 interface SessionRow {
@@ -478,7 +457,7 @@ export default function SessionsPage() {
               AccountPage 既有 POST pattern。 */}
           <button
             type="button"
-            className="tp-account-logout-btn"
+            className="tp-account-logout-btn tp-btn tp-btn-destructive tp-btn-block"
             data-testid="sessions-logout"
             disabled={loggingOut}
             onClick={() => void logoutAccount()}

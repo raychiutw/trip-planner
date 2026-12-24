@@ -111,16 +111,7 @@ function VerifyEmailFlow({ token }: { token: string }) {
               type="button"
               onClick={() => void performVerify()}
               data-testid="verify-email-confirm-btn"
-              style={{
-                padding: '12px 28px',
-                borderRadius: 'var(--radius-full)',
-                background: 'var(--color-accent-fill)',
-                color: 'var(--color-accent-foreground)',
-                border: 'none',
-                fontWeight: 700,
-                fontSize: 15,
-                cursor: 'pointer',
-              }}
+              className="tp-btn tp-btn-primary"
             >
               點此完成驗證
             </button>
@@ -135,11 +126,11 @@ function VerifyEmailFlow({ token }: { token: string }) {
 
         {status === 'success' ? (
           <>
-            <p role="status" style={{ color: 'var(--color-priority-low-dot)', fontWeight: 700, margin: 0 }}
+            <p role="status" style={{ color: 'var(--color-success-deep)', fontWeight: 700, margin: 0 }}
                data-testid="verify-email-status-success">
               ✓ Email 驗證成功！
             </p>
-            <Link to="/login?verified=1" style={{ display: 'inline-block', marginTop: 20, padding: '10px 18px', borderRadius: 'var(--radius-full)', background: 'var(--color-accent-fill)', color: 'var(--color-accent-foreground)', fontWeight: 700, textDecoration: 'none', fontSize: 14 }}>
+            <Link to="/login?verified=1" className="tp-btn tp-btn-primary" style={{ marginTop: 20 }}>
               前往登入
             </Link>
           </>
@@ -158,15 +149,7 @@ function VerifyEmailFlow({ token }: { token: string }) {
               {errorCode === 'expired' || errorCode === 'missing_token' ? (
                 <Link
                   to="/signup/check-email"
-                  style={{
-                    padding: '10px 18px',
-                    borderRadius: 'var(--radius-full)',
-                    background: 'var(--color-accent-fill)',
-                    color: 'var(--color-accent-foreground)',
-                    fontWeight: 700,
-                    textDecoration: 'none',
-                    fontSize: 14,
-                  }}
+                  className="tp-btn tp-btn-primary"
                   data-testid="verify-email-resend-link"
                 >
                   重新取得驗證信
@@ -175,15 +158,7 @@ function VerifyEmailFlow({ token }: { token: string }) {
               {errorCode === 'used' ? (
                 <Link
                   to="/login"
-                  style={{
-                    padding: '10px 18px',
-                    borderRadius: 'var(--radius-full)',
-                    background: 'var(--color-accent-fill)',
-                    color: 'var(--color-accent-foreground)',
-                    fontWeight: 700,
-                    textDecoration: 'none',
-                    fontSize: 14,
-                  }}
+                  className="tp-btn tp-btn-primary"
                   data-testid="verify-email-login-link"
                 >
                   前往登入
@@ -193,16 +168,7 @@ function VerifyEmailFlow({ token }: { token: string }) {
                 <button
                   type="button"
                   onClick={() => void performVerify()}
-                  style={{
-                    padding: '10px 18px',
-                    borderRadius: 'var(--radius-full)',
-                    background: 'var(--color-accent-fill)',
-                    color: 'var(--color-accent-foreground)',
-                    border: 'none',
-                    fontWeight: 700,
-                    fontSize: 14,
-                    cursor: 'pointer',
-                  }}
+                  className="tp-btn tp-btn-primary"
                   data-testid="verify-email-retry"
                 >
                   重試
@@ -210,16 +176,7 @@ function VerifyEmailFlow({ token }: { token: string }) {
               ) : null}
               <Link
                 to="/"
-                style={{
-                  padding: '10px 18px',
-                  borderRadius: 'var(--radius-full)',
-                  background: 'var(--color-secondary)',
-                  color: 'var(--color-foreground)',
-                  border: '1px solid var(--color-border)',
-                  textDecoration: 'none',
-                  fontWeight: 700,
-                  fontSize: 14,
-                }}
+                className="tp-btn"
                 data-testid="verify-email-home-link"
               >
                 回首頁

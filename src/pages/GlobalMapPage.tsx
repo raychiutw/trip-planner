@@ -10,13 +10,11 @@ import GlobalBottomNav from '../components/shell/GlobalBottomNav';
 import Icon from '../components/shared/Icon';
 
 const STYLES = `
-.tp-global-map-shell { min-height: 100%; display: grid; place-items: center; background: linear-gradient(135deg, var(--color-accent-subtle), var(--color-tertiary)); padding: 32px 24px; }
-.tp-global-map-empty-card { max-width: 480px; text-align: center; display: flex; flex-direction: column; gap: 16px; align-items: center; background: var(--color-background); border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-md); padding: 36px 28px; }
-.tp-global-map-empty-icon { width: 64px; height: 64px; border-radius: 50%; background: var(--color-accent-subtle); color: var(--color-accent); display: grid; place-items: center; }
+.tp-global-map-shell { min-height: 100%; display: grid; place-items: center; background: var(--color-background); padding: 32px 24px; }
+.tp-global-map-empty-card { max-width: 480px; text-align: center; display: flex; flex-direction: column; gap: 16px; align-items: center; background: var(--color-secondary); border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-md); padding: 36px 28px; }
+.tp-global-map-empty-icon { width: 64px; height: 64px; border-radius: 50%; background: var(--color-accent-bg); color: var(--color-accent-text); display: grid; place-items: center; }
 .tp-global-map-empty-card h2 { font-size: var(--font-size-title2); font-weight: 800; letter-spacing: -0.01em; margin: 0; }
 .tp-global-map-empty-card p { color: var(--color-muted); font-size: var(--font-size-callout); line-height: 1.55; margin: 0; }
-.tp-global-map-empty-card .cta { display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px; border-radius: var(--radius-full); background: var(--color-accent-fill); color: var(--color-accent-foreground); border: none; cursor: pointer; font: inherit; font-weight: 700; font-size: var(--font-size-callout); min-height: var(--spacing-tap-min); }
-.tp-global-map-empty-card .cta:hover { filter: brightness(var(--hover-brightness)); }
 `;
 
 export default function GlobalMapPage() {
@@ -38,12 +36,12 @@ export default function GlobalMapPage() {
       <style>{STYLES}</style>
       {status === 'error' ? <div className="tp-global-map-empty-card" role="alert">
         <h2>無法載入行程清單</h2>
-        <button type="button" className="cta" onClick={() => window.location.reload()}>重試</button>
+        <button type="button" className="cta tp-btn tp-btn-primary" onClick={() => window.location.reload()}>重試</button>
       </div> : trips?.length === 0 ? <div className="tp-global-map-empty-card" data-testid="global-map-empty">
         <div className="tp-global-map-empty-icon" aria-hidden="true"><Icon name="map" /></div>
         <h2>還沒有行程可以看</h2>
         <p>新增第一個行程後，這裡就會把所有景點點在地圖上、用真實導航路線連起來。</p>
-        <button type="button" className="cta" onClick={openNewTrip} data-testid="global-map-new-trip">
+        <button type="button" className="cta tp-btn tp-btn-primary" onClick={openNewTrip} data-testid="global-map-new-trip">
           <span aria-hidden="true">+</span><span>新增行程</span>
         </button>
       </div> : null}

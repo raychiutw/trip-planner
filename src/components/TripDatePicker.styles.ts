@@ -19,7 +19,7 @@ export const TRIP_DATE_PICKER_STYLES = `
   min-height: var(--spacing-tap-min, 44px);
   border: 1.5px solid var(--color-border);
   border-radius: var(--radius-md);
-  background-color: var(--color-background);
+  background-color: var(--color-secondary);
   color: var(--color-foreground);
   font: inherit;
   font-size: 1.375rem;
@@ -39,7 +39,7 @@ export const TRIP_DATE_PICKER_STYLES = `
   border-color: var(--color-accent);
 }
 .tp-date-trigger.is-open {
-  box-shadow: 0 0 0 3px var(--color-accent-subtle);
+  box-shadow: 0 0 0 3px var(--color-accent-bg);
 }
 .tp-date-trigger:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
 .tp-date-trigger:disabled {
@@ -72,7 +72,7 @@ export const TRIP_DATE_PICKER_STYLES = `
   top: calc(100% + 8px);
   left: 0;
   z-index: var(--z-popover, 1100);
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1.5px solid var(--color-border);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-lg);
@@ -87,8 +87,8 @@ export const TRIP_DATE_PICKER_STYLES = `
 /* === react-day-picker overrides (.rdp-*) === */
 .tp-date-popover .rdp-root {
   --rdp-accent-color: var(--color-accent);
-  --rdp-accent-background-color: var(--color-accent-subtle);
-  --rdp-background-color: var(--color-background);
+  --rdp-accent-background-color: var(--color-accent-bg);
+  --rdp-background-color: var(--color-secondary);
   --rdp-today-color: var(--color-accent-deep);
   --rdp-disabled-opacity: 0.35;
   --rdp-outside-opacity: 0.4;
@@ -125,7 +125,7 @@ export const TRIP_DATE_PICKER_STYLES = `
   width: 36px;
   height: 36px;
   border: 1px solid var(--color-border);
-  background: var(--color-background);
+  background: var(--color-secondary);
   border-radius: var(--radius-sm);
   color: var(--color-foreground);
   cursor: pointer;
@@ -134,9 +134,9 @@ export const TRIP_DATE_PICKER_STYLES = `
   justify-content: center;
 }
 .tp-date-popover .rdp-nav button:hover {
-  background: var(--color-accent-subtle);
+  background: var(--color-accent-bg);
   border-color: var(--color-accent);
-  color: var(--color-accent-deep);
+  color: var(--color-accent-text);
 }
 .tp-date-popover .rdp-nav button:disabled {
   opacity: 0.4;
@@ -166,8 +166,8 @@ export const TRIP_DATE_PICKER_STYLES = `
   transition: background-color var(--transition-duration-fast), color var(--transition-duration-fast);
 }
 .tp-date-popover .rdp-day_button:hover:not(:disabled) {
-  background: var(--color-accent-subtle);
-  color: var(--color-accent-deep);
+  background: var(--color-accent-bg);
+  color: var(--color-accent-text);
 }
 .tp-date-popover .rdp-outside .rdp-day_button {
   color: var(--color-muted);
@@ -175,7 +175,7 @@ export const TRIP_DATE_PICKER_STYLES = `
 }
 .tp-date-popover .rdp-today:not(.rdp-selected) .rdp-day_button {
   border: 1.5px solid var(--color-accent);
-  color: var(--color-accent-deep);
+  color: var(--color-accent-text);
   font-weight: 700;
 }
 .tp-date-popover .rdp-selected .rdp-day_button {

@@ -81,15 +81,9 @@ interface EntryApiRow {
 const SCOPED_STYLES = `
 .tp-entry-action-shell {
   min-height: 100%;
-  background: var(--color-secondary);
+  background: var(--color-background);
   height: 100%;
   overflow-y: auto;
-}
-/* owner 2026-07-21（第二輪回報 #5）：桌機第三欄面板要跟新遷入的共編/健檢/筆記
- * 3 頁一樣套 tertiary elevation（見 AppShell.tsx .app-shell-sheet 註解 + CollabPage
- * 同型 override）。手機整頁 drill-down 不受影響，仍是上面的 --color-secondary。 */
-.app-shell-sheet .tp-entry-action-shell {
-  background: var(--color-tertiary);
 }
 .tp-entry-action-content {
   max-width: 720px;
@@ -118,7 +112,7 @@ const SCOPED_STYLES = `
   align-items: center;
   padding: 12px 14px;
   border-radius: var(--radius-md);
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1.5px solid var(--color-border);
   cursor: pointer;
   font: inherit;
@@ -131,7 +125,7 @@ const SCOPED_STYLES = `
 }
 .tp-entry-action-day[aria-pressed="true"] {
   border-color: var(--color-accent);
-  box-shadow: 0 0 0 3px var(--color-accent-subtle);
+  box-shadow: 0 0 0 3px var(--color-accent-bg);
 }
 .tp-entry-action-day[aria-disabled="true"] {
   opacity: 0.45;
@@ -162,15 +156,15 @@ const SCOPED_STYLES = `
 .tp-entry-action-day-current-chip {
   font-size: var(--font-size-eyebrow); font-weight: 700;
   letter-spacing: 0.08em; text-transform: uppercase;
-  color: var(--color-accent-deep);
-  background: var(--color-accent-subtle);
+  color: var(--color-accent-text);
+  background: var(--color-accent-bg);
   padding: 1px 6px; border-radius: var(--radius-full);
 }
 
 .tp-entry-action-time-row {
   margin-top: 8px;
   padding: 16px;
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
 }
@@ -192,7 +186,7 @@ const SCOPED_STYLES = `
   color: var(--color-foreground);
   /* v2.31.81 #3：拔 native UA chrome + 加 site-style chevron（accent terracotta） */
   appearance: none; -webkit-appearance: none; -moz-appearance: none;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B85F2A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238A6038' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");
   background-repeat: no-repeat;
   background-position: right 12px center;
   background-size: 16px 16px;
@@ -200,7 +194,7 @@ const SCOPED_STYLES = `
   cursor: pointer;
 }
 body.dark .tp-entry-action-time-select {
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23FFFBF5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23F3E9DC' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");
 }
 .tp-entry-action-time-select:focus { border-color: var(--color-accent); }
 .tp-entry-action-time-select:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
@@ -209,7 +203,6 @@ body.dark .tp-entry-action-time-select {
   padding: 10px 12px;
   background: var(--color-destructive-bg);
   border: 1px solid var(--color-destructive);
-  border-left-width: 4px;
   border-radius: var(--radius-sm);
   font-size: var(--font-size-footnote);
   color: var(--color-destructive);

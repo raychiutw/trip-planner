@@ -92,7 +92,7 @@ function deriveRegion(addr: string | null | undefined): string {
 }
 
 const SCOPED_STYLES = `
-.favorites-shell { background: var(--color-secondary); height: 100%; overflow-y: auto; }
+.favorites-shell { background: var(--color-background); height: 100%; overflow-y: auto; }
 .favorites-wrap {
   padding: 24px 24px 64px;
   max-width: 1040px; margin: 0 auto;
@@ -106,7 +106,7 @@ const SCOPED_STYLES = `
 
 .favorites-search {
   display: flex; align-items: center; gap: 8px;
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border); border-radius: var(--radius-full);
   padding: 8px 16px; min-height: 44px;
 }
@@ -143,24 +143,7 @@ const SCOPED_STYLES = `
   letter-spacing: 0.08em;
   color: var(--color-muted);
 }
-.favorites-chip {
-  position: relative;
-  font: inherit; font-size: var(--font-size-footnote); font-weight: 600;
-  padding: 6px 14px; border-radius: var(--radius-full);
-  background: var(--color-secondary); color: var(--color-muted);
-  border: 1px solid var(--color-border);
-  cursor: pointer;
-  min-height: 36px;
-  display: inline-flex; align-items: center; gap: 6px;
-  transition: background 120ms, color 120ms, border-color 120ms;
-}
-.favorites-chip::before { content: ''; position: absolute; inset: -4px 0; } /* #1445 F4：視覺 36px，點擊區 44px */
-.favorites-chip:hover { background: var(--color-tertiary); color: var(--color-foreground); }
-.favorites-chip[aria-pressed="true"] {
-  background: var(--color-accent-bg);
-  color: var(--color-selected-fg);
-  border-color: var(--color-accent-bg);
-}
+.favorites-chip { position: relative; } /* #1445 F4：視覺 36px，點擊區 44px */
 .favorites-chip[aria-pressed="true"] .favorites-chip-count { color: inherit; }
 .favorites-chip-count {
   font-variant-numeric: tabular-nums;
@@ -171,7 +154,7 @@ const SCOPED_STYLES = `
   position: sticky; bottom: 0; z-index: 5;
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: space-between;
   padding: 10px 14px; border-radius: var(--radius-md);
-  background: var(--color-accent-subtle); border: 1px solid var(--color-accent-bg);
+  background: var(--color-accent-bg); border: 1px solid var(--color-accent-bg);
 }
 .favorites-toolbar-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 /* button visual treatment 由 .tp-action-btn / --ghost / --destructive 提供 (css/tokens.css) */
@@ -183,31 +166,23 @@ const SCOPED_STYLES = `
 @media (max-width: 639px) { .favorites-grid { grid-template-columns: 1fr; gap: 12px; } }
 
 .favorites-card {
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border); border-radius: var(--radius-md);
   padding: 14px;
   display: flex; flex-direction: column; gap: 6px;
   transition: opacity 200ms, border-color 120ms;
 }
-.favorites-card.is-selected { border-color: var(--color-accent); background: var(--color-accent-subtle); }
+.favorites-card.is-selected { border-color: var(--color-accent); background: var(--color-accent-bg); }
 .favorites-card.is-deleting { opacity: 0.5; pointer-events: none; }
-
-/* 三色：收藏卡依 POI 類型上同色系淡底（玩/看/買=柔褐、住/移動=sage、吃=粉）*/
-.favorites-card[data-tone="accent"] { --tone-deep: var(--color-accent-deep); --tone-subtle: var(--color-accent-subtle); --tone-bg: var(--color-accent-bg); }
-.favorites-card[data-tone="sage"]   { --tone-deep: var(--color-accent-2-deep); --tone-subtle: var(--color-accent-2-subtle); --tone-bg: var(--color-accent-2-bg); }
-.favorites-card[data-tone="pink"]   { --tone-deep: var(--color-accent-3-deep); --tone-subtle: var(--color-accent-3-subtle); --tone-bg: var(--color-accent-3-bg); }
-.favorites-card[data-tone="accent"]:not(.is-selected),
-.favorites-card[data-tone="sage"]:not(.is-selected),
-.favorites-card[data-tone="pink"]:not(.is-selected) { background: var(--tone-subtle); border-color: var(--tone-bg); }
 
 .favorites-card .poi-category {
   font-size: var(--font-size-eyebrow); font-weight: 700;
   letter-spacing: 0.16em; text-transform: uppercase;
-  color: var(--tone-deep, var(--color-muted));
+  color: var(--tone-text);
 }
 .favorites-card .poi-name { font-size: var(--font-size-callout); font-weight: 700; color: var(--color-foreground); }
 .favorites-card .poi-address { font-size: var(--font-size-footnote); color: var(--color-muted); }
-.favorites-card .poi-rating { color: var(--color-accent-text-on-tonal); font-weight: 600; } /* #1423：卡片是 accent tint 底 → -on-tonal；--color-accent 當文字只有 3.2 */
+.favorites-card .poi-rating { color: var(--color-accent-text); font-weight: 600; }
 .favorites-card .poi-meta-sep { color: var(--color-muted); }
 .favorites-card .poi-usage-badge {
   font-size: var(--font-size-footnote); color: var(--color-muted);
@@ -228,13 +203,6 @@ const SCOPED_STYLES = `
   font-size: var(--font-size-footnote); color: var(--color-muted);
   cursor: pointer;
 }
-.favorites-card .poi-add-link {
-  font-size: var(--font-size-footnote); font-weight: 700;
-  color: var(--color-accent-text); text-decoration: none;
-  padding: 6px 10px; border-radius: var(--radius-sm);
-  transition: background 120ms;
-}
-.favorites-card .poi-add-link:hover { background: var(--color-accent-subtle); }
 .favorites-card .poi-deleting-label {
   font-size: var(--font-size-footnote); color: var(--color-muted); font-style: italic;
 }
@@ -249,7 +217,7 @@ const SCOPED_STYLES = `
 
 .favorites-empty-cta {
   padding: 48px 24px;
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px dashed var(--color-line-strong);
   border-radius: var(--radius-lg);
   text-align: center;
@@ -267,71 +235,39 @@ const SCOPED_STYLES = `
 .favorites-empty-cta .empty-message {
   margin: 0; color: var(--color-muted); font-size: var(--font-size-footnote);
 }
-.favorites-empty-cta .empty-cta-btn {
-  font: inherit; font-size: var(--font-size-footnote); font-weight: 600;
-  padding: 10px 20px; border-radius: var(--radius-full);
-  background: var(--color-accent-fill); color: var(--color-accent-foreground);
-  border: 1px solid var(--color-accent-fill);
-  cursor: pointer; min-height: var(--spacing-tap-min);
-  text-decoration: none; display: inline-block;
-}
 
 .favorites-error {
-  padding: 32px 24px; background: var(--color-background);
+  padding: 32px 24px; background: var(--color-secondary);
   border: 1px solid var(--color-border); border-radius: var(--radius-md);
   text-align: center;
   display: flex; flex-direction: column; align-items: center; gap: 12px;
 }
 .favorites-error-title { font-weight: 700; color: var(--color-foreground); }
 .favorites-error-desc { color: var(--color-muted); font-size: var(--font-size-footnote); }
-.favorites-error-btn {
-  font: inherit; font-weight: 600; padding: 8px 16px;
-  border-radius: var(--radius-full); border: 1px solid var(--color-border);
-  background: var(--color-secondary); cursor: pointer; min-height: 36px;
-}
 
 .favorites-skeleton-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 @media (max-width: 1023px) and (min-width: 640px) { .favorites-skeleton-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; } }
 @media (max-width: 639px) { .favorites-skeleton-grid { grid-template-columns: 1fr; gap: 12px; } }
 .favorites-skeleton-card {
   height: 140px; border-radius: var(--radius-md);
-  background: linear-gradient(90deg, var(--color-secondary) 0%, var(--color-tertiary) 50%, var(--color-secondary) 100%);
-  background-size: 200% 100%;
-  animation: tp-skel-shimmer 1.4s linear infinite;
+  background: var(--color-tertiary);
+  animation: tp-skel-pulse 1.4s ease-in-out infinite alternate;
 }
-@keyframes tp-skel-shimmer { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .favorites-skeleton-card { animation: none; background: var(--color-secondary); }
+  .favorites-skeleton-card { animation: none; }
 }
 
 .favorites-no-match {
-  padding: 24px; background: var(--color-background);
+  padding: 24px; background: var(--color-secondary);
   border: 1px dashed var(--color-border); border-radius: var(--radius-md);
   text-align: center; color: var(--color-muted); font-size: var(--font-size-footnote);
   display: flex; flex-direction: column; align-items: center; gap: 10px;
-}
-.favorites-no-match-clear {
-  font: inherit; font-weight: 600;
-  padding: 6px 14px; border-radius: var(--radius-full);
-  background: transparent; color: var(--color-foreground);
-  border: 1px solid var(--color-line-strong); cursor: pointer; min-height: 36px;
 }
 
 .favorites-pagination {
   display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 12px;
 }
-.favorites-pagination-btn {
-  font: inherit; font-variant-numeric: tabular-nums;
-  min-width: 36px; min-height: 36px;
-  padding: 6px 10px; border-radius: var(--radius-md);
-  background: var(--color-background); color: var(--color-foreground);
-  border: 1px solid var(--color-border); cursor: pointer;
-}
-.favorites-pagination-btn[aria-current="page"] {
-  background: var(--color-accent-fill); color: var(--color-accent-foreground);
-  border-color: var(--color-accent-fill);
-}
-.favorites-pagination-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.favorites-pagination-btn { font-variant-numeric: tabular-nums; }
 `;
 
 /** 收藏卡：自己持有 ref 給右鍵 / Shift+F10 / Delete（#1695）。選單沿用 RailRowMenu（沒有常駐 ⋯）。 */
@@ -403,7 +339,7 @@ function FavoriteCard({ row, isSelected, deletingSelected, onToggle, onCardClick
             {deletingSelected ? <span className="poi-deleting-label">請稍候…</span> : (
               <a
                 href={`/favorites/${row.id}/add-to-trip`}
-                className="poi-add-link"
+                className="poi-add-link tp-btn tp-btn-inline"
                 data-testid={`favorites-add-to-trip-${row.id}`}
               >
                 加入行程 →
@@ -724,7 +660,7 @@ export default function PoiFavoritesPage() {
                 <span className="favorites-row-label" aria-hidden="true">地區</span>
                 <button
                   type="button"
-                  className="favorites-chip"
+                  className="favorites-chip tp-btn tp-btn-inline"
                   aria-pressed={regionFilter === 'all'}
                   onClick={() => setRegionFilter('all')}
                   data-testid="favorites-region-all"
@@ -735,7 +671,7 @@ export default function PoiFavoritesPage() {
                   <button
                     key={r}
                     type="button"
-                    className="favorites-chip"
+                    className="favorites-chip tp-btn tp-btn-inline"
                     aria-pressed={regionFilter === r}
                     onClick={() => setRegionFilter(r)}
                     data-testid={`favorites-region-${r}`}
@@ -757,7 +693,7 @@ export default function PoiFavoritesPage() {
                 <button
                   key={opt.key}
                   type="button"
-                  className="favorites-chip"
+                  className="favorites-chip tp-btn tp-btn-inline"
                   aria-pressed={typeFilter === opt.key}
                   onClick={() => setTypeFilter(opt.key)}
                   data-testid={`favorites-type-${opt.key}`}
@@ -770,7 +706,7 @@ export default function PoiFavoritesPage() {
             {!filtersOpen && activeFilters && (
               <div className="favorites-filter-summary" data-testid="favorites-filter-summary">
                 <span>篩選：{activeFilters}</span>
-                <button type="button" className="favorites-no-match-clear" onClick={() => { setTypeFilter('all'); setRegionFilter('all'); }}>
+                <button type="button" className="favorites-no-match-clear tp-btn" onClick={() => { setTypeFilter('all'); setRegionFilter('all'); }}>
                   清除篩選
                 </button>
               </div>
@@ -787,7 +723,7 @@ export default function PoiFavoritesPage() {
                 <div className="favorites-toolbar-actions">
                   <button
                     type="button"
-                    className="tp-action-btn tp-action-btn--ghost"
+                    className="tp-action-btn tp-btn tp-action-btn--ghost"
                     onClick={selectAllVisible}
                     disabled={deletingSelected}
                     data-testid="favorites-select-all"
@@ -796,7 +732,7 @@ export default function PoiFavoritesPage() {
                   </button>
                   <button
                     type="button"
-                    className="tp-action-btn tp-action-btn--ghost"
+                    className="tp-action-btn tp-btn tp-action-btn--ghost"
                     onClick={clearSelection}
                     disabled={deletingSelected}
                     data-testid="favorites-clear-selection"
@@ -805,7 +741,7 @@ export default function PoiFavoritesPage() {
                   </button>
                   <button
                     type="button"
-                    className="tp-action-btn tp-action-btn--destructive"
+                    className="tp-action-btn tp-btn tp-action-btn--destructive tp-btn-destructive"
                     onClick={requestDeleteSelected}
                     disabled={deletingSelected}
                     data-testid="favorites-delete-selected"
@@ -821,7 +757,7 @@ export default function PoiFavoritesPage() {
                 <span>目前的篩選沒有符合的收藏</span>
                 <button
                   type="button"
-                  className="favorites-no-match-clear"
+                  className="favorites-no-match-clear tp-btn"
                   onClick={clearAllFilters}
                   data-testid="favorites-clear-filters"
                 >
@@ -852,7 +788,7 @@ export default function PoiFavoritesPage() {
                   >
                     <button
                       type="button"
-                      className="favorites-pagination-btn"
+                      className="favorites-pagination-btn tp-btn tp-btn-inline"
                       disabled={page === 1}
                       onClick={() => setPage((p) => Math.max(1, p - 1))}
                       aria-label="上一頁"
@@ -863,7 +799,7 @@ export default function PoiFavoritesPage() {
                       <button
                         key={n}
                         type="button"
-                        className="favorites-pagination-btn"
+                        className="favorites-pagination-btn tp-btn tp-btn-inline"
                         aria-current={page === n ? 'page' : undefined}
                         onClick={() => setPage(n)}
                       >
@@ -872,7 +808,7 @@ export default function PoiFavoritesPage() {
                     ))}
                     <button
                       type="button"
-                      className="favorites-pagination-btn"
+                      className="favorites-pagination-btn tp-btn tp-btn-inline"
                       disabled={page === totalPages}
                       onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                       aria-label="下一頁"

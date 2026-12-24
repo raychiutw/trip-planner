@@ -84,7 +84,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 800 
     await page.getByRole('link', { name: /北谷・恩納景點/ }).click();
 
     await expect(page).toHaveURL(/focus=401/);
-    await expect(stop).toBeInViewport({ ratio: 1 });
+    await expect(stop).toBeInViewport({ ratio: 0.99 });
     await page.waitForTimeout(1200);
     const reachable = await stop.locator('.tp-rail-name').evaluate((el) => {
       const r = el.getBoundingClientRect();

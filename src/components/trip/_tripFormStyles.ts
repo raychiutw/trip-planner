@@ -33,7 +33,7 @@ export const TRIP_FORM_STYLES = `
 
 .tp-new-modal,
 .tp-edit-modal {
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-lg);
@@ -121,7 +121,7 @@ export const TRIP_FORM_STYLES = `
   appearance: none;
   -webkit-appearance: none;
   -moz-appearance: none;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B85F2A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238A6038' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");
   background-repeat: no-repeat;
   background-position: right 14px center;
   background-size: 16px 16px;
@@ -129,7 +129,7 @@ export const TRIP_FORM_STYLES = `
   cursor: pointer;
 }
 body.dark .tp-edit-row select {
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23FFFBF5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23F3E9DC' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");
 }
 .tp-new-form-row textarea,
 .tp-edit-row textarea {
@@ -143,7 +143,7 @@ body.dark .tp-edit-row select {
 .tp-edit-row textarea:focus,
 .tp-edit-row select:focus {
   border-color: var(--color-accent);
-  background: var(--color-background);
+  background: var(--color-secondary);
 }
 .tp-new-form-row input:focus-visible,
 .tp-new-form-row textarea:focus-visible,
@@ -176,7 +176,7 @@ body.dark .tp-edit-row select {
 .tp-edit-dest-row { grid-template-columns: 24px 28px 1fr auto auto; }
 .tp-new-dest-row.is-dragging,
 .tp-edit-dest-row.is-dragging {
-  background: var(--color-accent-subtle);
+  background: var(--color-accent-bg);
   border-color: var(--color-accent);
   box-shadow: var(--shadow-md);
 }
@@ -230,7 +230,7 @@ body.dark .tp-edit-row select {
   top: calc(100% + 4px);
   left: 0; right: 0;
   z-index: 3;
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-md);
@@ -245,16 +245,7 @@ body.dark .tp-edit-row select {
   color: var(--color-muted);
   text-align: center;
 }
-.tp-dest-retry {
-  margin-left: 8px;
-  border: 0;
-  background: none;
-  color: var(--color-accent-text);
-  font: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-}
-.tp-dest-retry:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+.tp-dest-retry { margin-left: 8px; }
 .tp-new-dest-result,
 .tp-edit-dest-result {
   display: flex; flex-direction: column; gap: 2px;
@@ -271,7 +262,7 @@ body.dark .tp-edit-row select {
 .tp-new-dest-result:last-child,
 .tp-edit-dest-result:last-child { border-bottom: 0; }
 .tp-new-dest-result:hover,
-.tp-edit-dest-result:hover { background: var(--color-accent-subtle); }
+.tp-edit-dest-result:hover { background: var(--color-accent-bg); }
 .tp-new-dest-result:focus-visible,
 .tp-edit-dest-result:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; box-shadow: 0 0 0 2px var(--color-background); }
 .tp-new-dest-result .name,
@@ -290,37 +281,6 @@ body.dark .tp-edit-row select {
 }
 
 /* ===== Segmented control (NewTripModal date mode + EditTripModal travel mode) ===== */
-.tp-new-segmented,
-.tp-edit-segment {
-  display: inline-flex; gap: 0;
-  padding: 4px; border-radius: var(--radius-full);
-  background: var(--color-secondary);
-  border: 1px solid var(--color-border);
-  align-self: stretch;
-}
-.tp-new-segmented button,
-.tp-edit-segment button {
-  flex: 1;
-  font: inherit; font-size: var(--font-size-footnote); font-weight: 600;
-  padding: 10px 16px; border-radius: var(--radius-full);
-  border: none; background: transparent;
-  color: var(--color-muted);
-  cursor: pointer;
-  transition: all 0.15s;
-  /* H4: Apple HIG 44px tap target — keep 44px even inside the 4px-padded
-   * segmented chrome so the inner button itself remains tappable. */
-  min-height: var(--spacing-tap-min);
-}
-.tp-new-segmented button.is-active,
-.tp-edit-segment button.is-active {
-  /* QA 2026-04-26 BUG-029：原本只有 --shadow-sm 對比度不夠，加 accent border
-   * + 升 --shadow-md 讓 active state 一眼看得出。仍守 mockup「白底 active」 base。 */
-  background: var(--color-background);
-  color: var(--color-accent-deep);
-  box-shadow: var(--shadow-md), inset 0 0 0 1.5px var(--color-accent);
-}
-.tp-new-segmented button:hover:not(.is-active),
-.tp-edit-segment button:hover:not(.is-active) { color: var(--color-foreground); }
 
 /* ===== Sticky CTA actions row ===== */
 .tp-new-modal-actions,

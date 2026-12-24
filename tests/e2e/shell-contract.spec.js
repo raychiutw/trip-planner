@@ -152,9 +152,13 @@ for (const colorScheme of ['light', 'dark']) {
     await expect(page.locator('body')).toHaveClass(colorScheme === 'dark' ? /dark/ : /^(?!.*dark)/);
     const controls = [page.getByTestId('global-bottom-nav-trips'), page.getByTestId('trips-list-tab-collab')];
     for (const control of controls) {
-      const box = await control.boundingBox();
-      expect(box).toBeTruthy();
-      expect(box.height).toBeGreaterThanOrEqual(44);
+      const hits = await control.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const x = r.left + r.width / 2;
+        const y = r.top + r.height / 2;
+        return [y - 21.5, y, y + 21.5].map((py) => el.contains(document.elementFromPoint(x, py)));
+      });
+      expect(hits, '點擊區高度至少 44').toEqual([true, true, true]);
     }
     await page.addScriptTag({ path: axePath });
     const violations = await page.evaluate(async () => {
