@@ -60,6 +60,26 @@ export const TRIP_SELECT_STYLES = `
   font-weight: 600;
   width: auto;
 }
+.tp-select--menu, .tp-select--value { width: auto; min-width: 0; }
+.tp-form-line .tp-select--menu .tp-select-trigger, .tp-form-line .tp-select--menu .tp-select-trigger[data-open] { color: var(--color-accent-text); }
+.tp-select--menu .tp-select-value { text-align: right; }
+.tp-select--menu .tp-select-chev { width: 16px; height: 16px; color: inherit; }
+.tp-select--menu .tp-select-trigger[data-open] .tp-select-chev { transform: none; }
+.tp-select--value .tp-select-trigger {
+  position: relative;
+  gap: 4px;
+  width: auto;
+  height: 36px;
+  min-height: 36px;
+  padding: 0 12px 0 14px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background-color: var(--color-tertiary);
+  color: var(--color-accent-text);
+  font-size: var(--font-size-button);
+  font-weight: 400;
+}
+.tp-select--value .tp-select-trigger::after { content: ''; position: absolute; inset: -4px 0; }
 .tp-select-trigger.is-placeholder .tp-select-value {
   color: var(--color-muted);
   font-weight: 500;

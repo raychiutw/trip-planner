@@ -31,7 +31,7 @@ async function open(page, name, vp = MOBILE, scheme = 'light') {
 
 const TOOLBARS = [
   { scene: 'trips-list', add: '新增行程', more: '更多動作：行程清單' },
-  { scene: 'expense-ledger', add: '新增支出', more: '更多' },
+  { scene: 'expense-ledger', add: '記支出', more: '更多' },
   { scene: 'favorites', add: '新增收藏', more: '篩選' },
 ];
 
