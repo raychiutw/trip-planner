@@ -90,6 +90,16 @@ export function FormTextRow({ label, value, onChange, testId, error, ...rest }: 
   return <FormField error={error}>{(aria) => <input type="text" {...rest} {...aria} className="tp-form-input" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} data-testid={testId} />}</FormField>;
 }
 
+/** 左邊看得到名稱、右邊直接輸入的列。 */
+export function FormInputRow({ label, ariaLabel = label, value, onChange, testId, ...rest }: Omit<FieldProps<InputHTMLAttributes<HTMLInputElement>>, 'error'> & { ariaLabel?: string }) {
+  return (
+    <label className="tp-form-line tp-form-input-line">
+      <span className="tp-form-input-label">{label}</span>
+      <input type="text" autoComplete="off" {...rest} aria-label={ariaLabel} value={value} onChange={(e) => onChange(e.target.value)} data-testid={testId} />
+    </label>
+  );
+}
+
 export function FormTextAreaRow({ label, value, onChange, testId, error, rows = 3, ...rest }: FieldProps<TextareaHTMLAttributes<HTMLTextAreaElement>>) {
   return <FormField error={error}>{(aria) => <textarea {...rest} {...aria} rows={rows} className="tp-form-input" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} data-testid={testId} />}</FormField>;
 }
@@ -150,11 +160,18 @@ interface DateTimeRowProps {
   testId?: string;
 }
 
-/** 值是 `YYYY-MM-DD`。 */
-export function FormDateRow({ value, onChange, min, max, placeholder = '選擇', ...row }: DateTimeRowProps & { min?: string; max?: string }) {
+/** 值是 `YYYY-MM-DD`；month 是還沒選日期時先翻到哪一天的月份。 */
+export function FormDateRow({ value, onChange, min, max, month, clearable = false, placeholder = '選擇', ...row }: DateTimeRowProps & { min?: string; max?: string; month?: string; clearable?: boolean }) {
   return (
     <PickerRow {...row} text={value ? formatDateWithWeekday(value) : placeholder} isPlaceholder={!value}>
-      {(collapse) => <TripCalendar value={value} min={min} max={max} onSelect={(day) => { onChange(day); collapse(); }} />}
+      {(collapse) => (
+        <>
+          <TripCalendar value={value} min={min} max={max} month={month} onSelect={(day) => { onChange(day); collapse(); }} />
+          {clearable && value && (
+            <button type="button" className="tp-form-picker-clear tp-btn tp-btn-inline" onClick={() => { onChange(''); collapse(); }}>清除日期</button>
+          )}
+        </>
+      )}
     </PickerRow>
   );
 }
@@ -208,21 +225,23 @@ export function FormSwitchRow({ label, detail, checked, onChange, disabled, test
   );
 }
 
-export function FormCheckRow({ label, detail, checked, onChange, disabled, testId }: ToggleRowProps) {
+export function FormCheckRow({ label, detail, checked, onChange, disabled, testId, accessory }: ToggleRowProps & { accessory?: ReactNode }) {
   return (
     <label className="tp-form-line">
       <input type="checkbox" className="tp-form-check" aria-label={label} checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} data-testid={testId} />
       <span className="tp-form-check-mark" aria-hidden="true"><Icon name="check" /></span>
       <span className="tp-form-line-label">{label}{detail && <small>{detail}</small>}</span>
+      {accessory}
     </label>
   );
 }
 
 /** 單選清單的一列；同一組給同樣的 name，選中時右側有 ✓。 */
-export function FormChoiceRow({ name, label, detail, value, checked, onSelect, disabled, testId }: { name: string; label: ReactNode; detail?: ReactNode; value?: ReactNode; checked: boolean; onSelect: () => void; disabled?: boolean; testId?: string }) {
+export function FormChoiceRow({ name, label, detail, leading, value, checked, onSelect, disabled, testId }: { name: string; label: ReactNode; detail?: ReactNode; leading?: ReactNode; value?: ReactNode; checked: boolean; onSelect: () => void; disabled?: boolean; testId?: string }) {
   return (
     <label className={`tp-form-line${disabled ? ' is-disabled' : ''}`}>
       <input type="radio" name={name} className="tp-form-check" checked={checked} disabled={disabled} onChange={onSelect} data-testid={testId} />
+      {leading}
       <span className="tp-form-line-label">{label}{detail && <small>{detail}</small>}</span>
       {value != null && <>{' '}<span className="tp-form-line-value">{value}</span></>}
       <span className="tp-form-choice-mark" aria-hidden="true"><Icon name="check" /></span>

@@ -376,6 +376,74 @@ const auditKeepsLoading = async (page) => {
   await page.getByRole('button', { name: '重試' }).click();
 };
 const NO_ROLLBACK = { selector: '[data-testid="trip-history-page"] :text("還原")', why: '異動紀錄只能檢視，不該有還原' };
+const HUMAN_NOTE = { origin: 'human', managedBy: 'human', botName: null, botWrittenAt: null, version: 0 };
+const NOTES = {
+  flights: [
+    { id: 1, sortOrder: 0, airline: '全日空', flightNo: 'NH1863', cabinClass: '經濟艙', departAirport: '東京羽田', arriveAirport: '那霸', departAt: '2026-07-01T08:20', arriveAt: '2026-07-01T11:00', note: '第二航廈報到，提早 2 小時到', ...HUMAN_NOTE },
+    { id: 2, sortOrder: 1, airline: '全日空', flightNo: 'NH1864', cabinClass: '', departAirport: '那霸', arriveAirport: '東京羽田', departAt: '2026-07-05T12:00', arriveAt: '2026-07-05T14:30', note: '', ...HUMAN_NOTE },
+  ],
+  lodgings: [{ id: 1, sortOrder: 0, name: '海之家飯店', address: '沖繩縣國頭郡恩納村 1-2-3', checkInAt: '2026-07-01T15:00', checkOutAt: '2026-07-03T11:00', bookingNo: 'BK-7281', phone: '098-000-0000', note: '', ...HUMAN_NOTE }],
+  reservations: [{ id: 1, sortOrder: 0, kind: 'transport', title: '租車取車', reservedAt: '2026-07-01T10:30', partySize: 4, reservationNo: 'R-7788', phone: '', note: '那霸機場店', ...HUMAN_NOTE }],
+  pretripNotes: [
+    { id: 1, sortOrder: 0, section: '證件', title: '帶駕照日文譯本', content: '租車時要出示，正本和影本各一份。', ...HUMAN_NOTE, origin: 'ai', managedBy: 'ai', botName: 'MuseBot', botWrittenAt: '2026-12-10 04:00:00' },
+    { id: 2, sortOrder: 1, section: '', title: '先下載離線地圖', content: '北部山區收訊不好', ...HUMAN_NOTE, origin: 'ai' },
+  ],
+  emergencyContacts: [
+    { id: 1, sortOrder: 0, kind: 'police', name: '沖繩縣警察', relationship: '報案', phone: '110', email: '', ...HUMAN_NOTE },
+    { id: 2, sortOrder: 1, kind: 'personal', name: '小美', relationship: '姊姊', phone: '0912-000-000', email: '', ...HUMAN_NOTE },
+  ],
+};
+const NOTE_SHEET = '[data-testid="note-sheet"]';
+const openNote = (id) => (page) => page.getByTestId(`note-open-${id}`).click();
+const addNote = (page) => page.getByTestId('note-add').click();
+const stubNotesEmpty = (page) => page.route(new RegExp(`/api/trips/${TRIP}/notes$`), (r) =>
+  r.fulfill(json({ flights: [], lodgings: [], reservations: [], pretripNotes: [], emergencyContacts: [] })));
+const openNoteCalendar = async (page) => {
+  await openNote(1)(page);
+  await page.getByTestId('note-field-departAt-date').getByRole('button').first().click();
+};
+const openNoteClock = async (page) => {
+  await openNote(1)(page);
+  await page.getByTestId('note-field-departAt-time').getByRole('button').first().click();
+};
+const discardNote = async (page) => {
+  await openNote(1)(page);
+  await page.getByTestId('note-field-cabinClass').fill('商務艙');
+  await page.getByTestId('note-sheet-cancel').click();
+};
+const deleteNoteAsk = async (page) => {
+  await openNote(1)(page);
+  await page.getByTestId('note-delete').click();
+};
+const failNoteSave = async (page) => {
+  await openNote(1)(page);
+  await page.getByTestId('note-field-cabinClass').fill('商務艙');
+  await page.getByTestId('note-submit').click();
+};
+const TRAVEL_SHEET = '[data-testid="travel-pill-dialog"]';
+const openTravel = (page) => page.getByTestId('travel-pill').first().click();
+const openTravelManual = async (page) => {
+  await openTravel(page);
+  await page.getByTestId('travel-manual').click();
+  await page.getByTestId('travel-min-input').fill('0');
+};
+const openTravelOther = async (page) => {
+  await openTravel(page);
+  await page.getByTestId('travel-method-other').click();
+  await page.getByTestId('travel-other-name').fill('渡輪');
+};
+const discardTravel = async (page) => {
+  await openTravelOther(page);
+  await page.getByTestId('travel-dialog-close').click();
+};
+const failTravel = async (page) => {
+  await openTravel(page);
+  await page.getByTestId('travel-method-walking').click();
+};
+
+const STOP = `/trip/${TRIP}/stop/101`;
+const EDIT_STOP = '[data-testid="edit-entry-page"]';
+const MOVE_STOP = '[data-testid="entry-action-page"]';
 const SHEET = ['mobile', 'pad-portrait', 'desktop'];
 const EVERY = ['mobile', 'pad-portrait', 'pad-landscape', 'desktop'];
 // ── 搜尋欄（#1914）：⌥⌘F 在每個寬度都會聚焦到該畫面的搜尋欄 ──
@@ -425,6 +493,22 @@ const discardNewTrip = async (page) => {
   await page.getByTestId('new-trip-page-cancel').click();
 };
 const openTripCurrencies = (page) => page.getByTestId('edit-trip-currencies').click();
+const expandStopStart = (page) => page.getByTestId('edit-entry-start-time').getByRole('button').first().click();
+const openStopPlaceMenu = async (page) => {
+  await page.getByTestId('edit-entry-alt-more-201').click();
+  await page.locator('[role="menu"].tp-rail-menu:popover-open').evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+};
+const failStopSave = async (page) => {
+  await page.route(/\/entries\/101$/, (r) => (r.request().method() === 'PATCH' ? r.fulfill(json({ error: { message: '網路異常' } }, 500)) : r.fallback()));
+};
+const discardStopChanges = async (page) => {
+  await page.getByTestId('edit-entry-description-input').fill('改到一半的說明');
+  await page.getByTestId('edit-entry-done').click();
+};
+const pickCustomMoveTime = async (page) => {
+  await page.getByTestId('entry-action-slot-custom').check({ force: true });
+  await page.getByTestId('entry-action-custom-start').getByRole('button').first().click();
+};
 const openTimePicker = async (page) => {
   await pickTripOnly(page);
   await page.getByTestId('favorites-add-to-trip-start').locator('button').first().click();
@@ -550,6 +634,70 @@ const stubNearbyStops = async (page) => {
     return r.fulfill(json({ polyline: [at('from'), at('to')], duration: 600, distance: 5000 }));
   });
   await page.route(/maps\.googleapis\.com\/maps\/api\/js/, (r) => r.fulfill({ contentType: 'text/javascript', body: FAKE_GOOGLE_MAPS_SCRIPT }));
+};
+// ── 新增停留點（#1916）──
+const ADD_STOP = '[data-testid="add-stop-page"]';
+const STOP_PLACES = [
+  { place_id: 'p1', name: '淺草寺', address: '東京都台東區淺草 2-3-1', lat: 35.7148, lng: 139.7967, category: 'buddhist_temple' },
+  { place_id: 'p2', name: '一蘭拉麵 新宿店', address: '東京都新宿區新宿 3-34-11', lat: 35.6917, lng: 139.7022, category: 'ramen_restaurant' },
+];
+const STOP_FAVORITES = [
+  { id: 9, poiId: 321, poiName: '首里城', poiAddress: '那霸市首里金城町 1-2', poiLat: 26.217, poiLng: 127.719, poiType: 'attraction' },
+  { id: 10, poiId: 322, poiName: '暖暮拉麵 那霸牧志店', poiAddress: '那霸市牧志 2-16-10', poiLat: 26.2155, poiLng: 127.6897, poiType: 'restaurant' },
+];
+const stubAddStop = async (page) => {
+  await page.route(/\/api\/poi-search/, (r) => r.fulfill(json({ results: STOP_PLACES })));
+  await page.route(/\/api\/poi-favorites$/, (r) => r.fulfill(json(STOP_FAVORITES)));
+  await page.route(/\/api\/places\/autocomplete$/, (r) => r.fulfill(json({ predictions: [
+    { placeId: 'a1', primaryText: '首里城公園', secondaryText: '那霸市首里金城町 1-2' },
+    { placeId: 'a2', primaryText: '首里站', secondaryText: '那霸市首里汀良町 3 丁目' },
+  ] })));
+  await page.route(/\/api\/places\/resolve/, (r) => r.fulfill(json({ lat: 26.217, lng: 127.719 })));
+  await page.route(/\/recompute-travel/, (r) => r.fulfill(json({})));
+  await page.route(/maps\.googleapis\.com\/maps\/api\/js/, (r) => r.fulfill({ contentType: 'text/javascript', body: FAKE_GOOGLE_MAPS_SCRIPT }));
+};
+const ADD_STOP_SCENE = { path: `/trip/${TRIP}/add-stop?day=1`, viewports: SHEET, scope: ADD_STOP, stub: stubAddStop };
+const pickStops = async (page) => {
+  await page.getByTestId('add-stop-search-input').fill('東京');
+  for (const { name } of STOP_PLACES) await page.getByRole('checkbox', { name }).check();
+};
+const pickFavoriteStop = async (page) => {
+  await page.getByTestId('add-stop-tab-favorites').click();
+  await page.getByRole('checkbox', { name: '首里城' }).waitFor();
+};
+const findAddress = async (page) => {
+  await page.getByTestId('add-stop-tab-custom').click();
+  await page.getByTestId('add-stop-custom-name').fill('集合點');
+  await page.getByTestId('add-stop-custom-address').fill('首里');
+  await page.keyboard.press('Enter');
+  await page.getByTestId('add-stop-address-candidates').waitFor();
+  await page.locator('.tp-location-frame .gm-style').waitFor();
+};
+const fillCustomStop = async (page) => {
+  await findAddress(page);
+  await page.getByRole('button', { name: /首里城公園/ }).click();
+  await expect(page.getByText(/已選定：首里城公園/)).toBeVisible();
+};
+const addCustomAndPlaces = async (page) => {
+  await fillCustomStop(page);
+  await page.getByTestId('add-stop-tab-search').click();
+  await pickStops(page);
+};
+const failSecondStop = async (page) => {
+  await page.route(/\/days\/1\/entries$/, (r) => (r.request().postDataJSON().name === STOP_PLACES[1].name ? r.fulfill(json(errBody('SYS_INTERNAL'), 500)) : r.fallback()));
+  await pickStops(page);
+  await page.getByTestId('add-stop-confirm').click();
+  await page.getByTestId('add-stop-error').waitFor();
+};
+const leaveCustomIncomplete = async (page) => {
+  await page.getByTestId('add-stop-tab-custom').click();
+  await page.getByTestId('add-stop-custom-name').fill('集合點');
+  await page.getByTestId('add-stop-tab-search').click();
+  await pickStops(page);
+};
+const discardStops = async (page) => {
+  await pickStops(page);
+  await page.getByRole('button', { name: '取消' }).click();
 };
 const marker = (page, name) => page.locator('.gm-style').getByRole('button', { name, exact: true });
 const expectNoOverlap = async (page) => {
@@ -720,7 +868,12 @@ const SCENES = [
   { name: 'trip-map-merged', path: `/trip/${TRIP}/map?day=all`, stub: stubNearbyStops, act: expectMergedMarkers, proof: 'map-fabs' },
   { name: 'trip-map-merged-split', path: `/trip/${TRIP}/map?day=all`, stub: stubNearbyStops, act: splitMergedMarker, proof: 'map-fabs' },
   { name: 'trip-map-merged-selected', path: `/trip/${TRIP}/map?day=2`, stub: stubNearbyStops, act: expectSameSpotSelectable, proof: 'map-fabs' },
-  { name: 'trip-notes', path: `/trip/${TRIP}/notes` },
+  { name: 'trip-notes', path: `/trip/${TRIP}/notes`, viewports: SHEET, proof: 'trip-notes-tile-emergency', proofText: '沖繩縣警察' },
+  { name: 'trip-notes-viewer', path: `/trip/${TRIP}/notes/reservations`, viewports: SHEET, stub: asViewer, proof: 'note-row-1', proofText: '預約編號：R-7788', proofAbsent: { selector: '[data-testid="note-add"], [data-testid="note-add-row"], [data-testid^="note-open-"], .tp-note-grip', why: '檢視成員不該有編輯入口' } },
+  { name: 'trip-notes-empty', path: `/trip/${TRIP}/notes/lodgings`, viewports: SHEET, stub: stubNotesEmpty, proof: 'trip-notes-empty', proofText: '還沒有資料' },
+  { name: 'trip-notes-flights', path: `/trip/${TRIP}/notes/flights`, viewports: SHEET, proof: 'note-row-1', proofText: '7/1 08:20 出發 · 經濟艙' },
+  { name: 'trip-notes-pretrip', path: `/trip/${TRIP}/notes/pretrip`, viewports: SHEET, proof: 'note-row-1', proofText: '由 MuseBot 產生於 2026/12/10' },
+  { name: 'trip-notes-emergency', path: `/trip/${TRIP}/notes/emergency`, viewports: SHEET, proof: 'note-row-1', proofText: '沖繩縣警察' },
   { name: 'trip-print', path: `/trip/${TRIP}/print` },
   { name: 'trip-collab', path: `/trip/${TRIP}/collab` },
   { name: 'trip-health', path: `/trip/${TRIP}/health`, proof: 'ai-health-poi', proofText: '景點狀態看起來正常' },
@@ -734,8 +887,15 @@ const SCENES = [
   { name: 'trip-history-forbidden', path: `/trip/${TRIP}/history`, viewports: SHEET, stub: async (page) => { await asViewer(page); await stubAudit(json(errBody('PERM_DENIED'), 403))(page); }, proof: 'trip-history-forbidden', proofText: '沒有權限查看異動紀錄', intended: `403 /api/trips/${TRIP}/audit` },
   { name: 'trip-edit', path: `/trip/${TRIP}/edit`, viewports: SHEET, scope: EDIT_TRIP, proof: 'edit-trip-done' },
   { name: 'trip-edit-currencies', path: `/trip/${TRIP}/edit`, viewports: SHEET, scope: EDIT_TRIP, act: openTripCurrencies, proof: 'trip-currency-options' },
-  { name: 'trip-add-stop', path: `/trip/${TRIP}/add-stop` },
-  { name: 'trip-add-entry', path: `/trip/${TRIP}/add-entry` },
+  { name: 'trip-add-stop', ...ADD_STOP_SCENE, proof: 'add-stop-search-input' },
+  { name: 'trip-add-stop-search', ...ADD_STOP_SCENE, act: pickStops, proofText: '新增 2 個停留點' },
+  { name: 'trip-add-stop-favorites', ...ADD_STOP_SCENE, act: pickFavoriteStop, proofText: '收藏的地點' },
+  { name: 'trip-add-stop-with-custom', ...ADD_STOP_SCENE, act: addCustomAndPlaces, proofText: '也會一起加入' },
+  { name: 'trip-add-stop-partly-failed', ...ADD_STOP_SCENE, act: failSecondStop, proofText: '沒有加入。', intended: '500 /api/trips/' },
+  { name: 'trip-add-stop-custom', ...ADD_STOP_SCENE, act: fillCustomStop, proofText: '北緯 26.21700' },
+  { name: 'trip-add-stop-address', ...ADD_STOP_SCENE, act: findAddress, proof: 'add-stop-address-candidates' },
+  { name: 'trip-add-stop-incomplete', ...ADD_STOP_SCENE, act: leaveCustomIncomplete, proofText: '還沒填完' },
+  { name: 'popup-add-stop-discard', ...ADD_STOP_SCENE, act: discardStops, scope: '.tp-form-discard', proofText: '捨棄變更' },
   // ── 認證流程的各狀態、邀請與清單的空／錯誤態（取證補強）──
   { name: 'login-error', path: '/login', newApi: true, loggedIn: false, stub: stubLogin(401, 'LOGIN_INVALID'), act: submitLogin, proofText: '電子郵件或密碼錯誤', intended: '401 /api/oauth/login' },
   { name: 'login-rate-limited', path: '/login', newApi: true, loggedIn: false, stub: stubLogin(429, 'LOGIN_RATE_LIMITED', { 'Retry-After': '900' }), act: submitLogin, proof: 'login-page-locked', intended: '429 /api/oauth/login' },
@@ -748,12 +908,16 @@ const SCENES = [
   { name: 'trips-list-error', path: '/trips', stub: stubTripsError, proofText: '無法載入你的行程清單', intended: '500 /api/my-trips' },
   // ── #1567：行程詳情與編輯流程的新增場景（entry 讀取沿用 api-mocks 的 /entries/:id）──
   { name: 'trip-share', path: '/s/demo-share', loggedIn: false, stub: stubShareRead, proof: 'share-title' },
-  { name: 'trip-stop-copy', path: `/trip/${TRIP}/stop/101/copy`, proof: 'entry-action-confirm', proofText: '複製到哪一天', proofPath: `/trip/${TRIP}/stop/101/copy` },
-  { name: 'trip-stop-move', path: `/trip/${TRIP}/stop/101/move`, proof: 'entry-action-confirm', proofText: '移到哪一天', proofPath: `/trip/${TRIP}/stop/101/move` },
-  { name: 'trip-stop-change-poi', path: `/trip/${TRIP}/stop/101/change-poi`, proof: 'change-poi-search-input' },
-  { name: 'trip-stop-edit', path: `/trip/${TRIP}/stop/101/edit`, proof: 'edit-entry-poi-summary' },
-  // add-custom-stop 是手機專用路由（MobileOnlyRoute），桌機寬會轉址到 add-stop，所以只取手機寬。
-  { name: 'trip-add-custom-stop', path: `/trip/${TRIP}/add-custom-stop?day=1`, viewports: ['mobile'], proof: 'add-custom-stop-page' },
+  // 停留點操作（#1915）：手機是視窗，720 以上在右欄。
+  { name: 'trip-stop-copy', path: `${STOP}/copy`, viewports: SHEET, scope: MOVE_STOP, proof: 'entry-action-confirm', proofText: '要複製到', proofPath: `${STOP}/copy` },
+  { name: 'trip-stop-move', path: `${STOP}/move`, viewports: SHEET, scope: MOVE_STOP, proof: 'entry-action-confirm', proofText: '要移動到', proofPath: `${STOP}/move` },
+  { name: 'trip-stop-move-custom-time', path: `${STOP}/move`, viewports: SHEET, scope: MOVE_STOP, act: pickCustomMoveTime, proof: 'entry-action-custom-start', proofText: '23' },
+  { name: 'trip-stop-change-poi', path: `${STOP}/change-poi`, viewports: SHEET, scope: EDIT_STOP, proof: 'change-poi-search-input' },
+  { name: 'trip-stop-edit', path: `${STOP}/edit`, viewports: SHEET, scope: EDIT_STOP, proof: 'edit-entry-manage-places', proofText: '備選 2' },
+  { name: 'trip-stop-edit-time', path: `${STOP}/edit`, viewports: SHEET, scope: EDIT_STOP, act: expandStopStart, proof: 'edit-entry-start-time', proofText: '清除時間' },
+  { name: 'trip-stop-edit-discard', path: `${STOP}/edit`, viewports: SHEET, scope: EDIT_STOP, stub: failStopSave, act: discardStopChanges, proof: 'edit-entry-page-discard', intended: `500 /api/trips/${TRIP}/entries/101` },
+  { name: 'trip-stop-places', path: `${STOP}/places`, viewports: SHEET, scope: EDIT_STOP, proof: 'edit-entry-alt-row-202' },
+  { name: 'popup-stop-place-menu', path: `${STOP}/places`, viewports: SHEET, act: openStopPlaceMenu, scope: '[role="menu"].tp-rail-menu:popover-open', proofText: '移除備選' },
   // ── 彈出層（Sheet／Modal／Dialog／Banner／Toast）──
   { name: 'popup-account-sheet', path: '/trips', act: openAccountSheet, scope: '[role="dialog"][aria-label="帳號"]', proof: 'account-page' },
   { name: 'popup-share-link-modal', path: `/trip/${TRIP}/print`, stub: stubShares, act: (page) => page.getByTestId('trip-print-share').click(), scope: '[data-testid="share-modal"]', proof: 'share-link-row' },
@@ -780,7 +944,22 @@ const SCENES = [
   { name: 'popup-session-revoke-no-password', path: SESSION_IPHONE, viewports: SHEET, stub: stubNoPassword, act: openSessionRevoke, scope: '[data-testid="confirm-modal"]', proofText: '要先設定密碼' },
   { name: 'popup-conflict-modal', path: '/favorites/8001/add-to-trip', stub: stubFavoriteConflict, act: submitFavoriteToTrip, scope: '[data-testid="conflict-modal"]', proof: 'conflict-modal-summary', intended: '409 /api/poi-favorites' },
   { name: 'popup-input-modal', path: '/explore', act: openRegionInput, scope: '[data-testid="input-modal"]', proof: 'input-modal-field' },
-  { name: 'popup-travel-pill-dialog', path: `/trip/${TRIP}`, act: (page) => page.getByTestId('travel-pill').first().click(), scope: '[data-testid="travel-pill-dialog"]', proof: 'travel-dialog-close' },
+  { name: 'popup-travel-pill-dialog', path: `/trip/${TRIP}`, viewports: SHEET, act: openTravel, scope: TRAVEL_SHEET, proof: 'travel-summary', proofText: '13 分' },
+  { name: 'popup-travel-manual', path: `/trip/${TRIP}`, viewports: SHEET, act: openTravelManual, scope: TRAVEL_SHEET, proofText: '請填 1 到 1440 的整數。' },
+  { name: 'popup-travel-other', path: `/trip/${TRIP}`, viewports: SHEET, act: openTravelOther, scope: TRAVEL_SHEET, proof: 'travel-min-input' },
+  { name: 'popup-travel-discard', path: `/trip/${TRIP}`, viewports: SHEET, act: discardTravel, scope: '.tp-form-discard', proofText: '捨棄變更' },
+  { name: 'popup-travel-error', path: `/trip/${TRIP}`, stub: (page) => page.route(/\/segments\/\d+$/, (r) => r.fulfill(json(errBody('SYS_INTERNAL'), 500))), act: failTravel, scope: TRAVEL_SHEET, proof: 'travel-error', proofText: '交通方式沒有存到', intended: `500 /api/trips/${TRIP}/segments` },
+  { name: 'popup-note-flight', path: `/trip/${TRIP}/notes/flights`, viewports: EVERY, act: openNote(1), scope: NOTE_SHEET, proof: 'note-field-cabinClass', proofText: '編輯航班' },
+  { name: 'popup-note-flight-new', path: `/trip/${TRIP}/notes/flights`, viewports: SHEET, act: addNote, scope: NOTE_SHEET, proof: 'note-submit', proofText: '新增航班', proofAbsent: { selector: '[data-testid="note-delete"]', why: '新增時沒有可刪的東西' } },
+  { name: 'popup-note-date', path: `/trip/${TRIP}/notes/flights`, viewports: SHEET, act: openNoteCalendar, scope: NOTE_SHEET, proofText: '2026 年 7 月' },
+  { name: 'popup-note-time', path: `/trip/${TRIP}/notes/flights`, viewports: SHEET, act: openNoteClock, scope: NOTE_SHEET, proof: 'note-field-departAt-time' },
+  { name: 'popup-note-discard', path: `/trip/${TRIP}/notes/flights`, viewports: SHEET, act: discardNote, scope: '.tp-form-discard', proofText: '捨棄變更' },
+  { name: 'popup-note-delete', path: `/trip/${TRIP}/notes/flights`, viewports: SHEET, act: deleteNoteAsk, scope: '[data-testid="confirm-modal"]', proofText: '「NH1863」會永久刪除，無法復原。' },
+  { name: 'popup-note-error', path: `/trip/${TRIP}/notes/flights`, stub: (page) => page.route(/\/notes\/flights\/1$/, (r) => r.fulfill(json(errBody('SYS_INTERNAL'), 500))), act: failNoteSave, scope: NOTE_SHEET, proof: 'note-sheet-error', proofText: '輸入的內容還在', intended: `500 /api/trips/${TRIP}/notes` },
+  { name: 'popup-note-lodging', path: `/trip/${TRIP}/notes/lodgings`, viewports: SHEET, act: openNote(1), scope: NOTE_SHEET, proof: 'note-field-bookingNo', proofText: '編輯住宿' },
+  { name: 'popup-note-reservation', path: `/trip/${TRIP}/notes/reservations`, viewports: SHEET, act: openNote(1), scope: NOTE_SHEET, proof: 'note-field-kind', proofText: '編輯預訂' },
+  { name: 'popup-note-pretrip', path: `/trip/${TRIP}/notes/pretrip`, viewports: SHEET, act: openNote(2), scope: NOTE_SHEET, proof: 'note-return-to-bot', proofText: '交還 Bot 維護' },
+  { name: 'popup-note-emergency', path: `/trip/${TRIP}/notes/emergency`, viewports: SHEET, act: openNote(1), scope: NOTE_SHEET, proof: 'note-field-relationship', proofText: '編輯緊急聯絡' },
   { name: 'popup-trip-sheet', path: `/trips?selected=${TRIP}&sheet=map`, viewports: ['desktop'], scope: '[data-testid="trip-sheet"]', proof: 'trip-sheet-tab-map' },
   { name: 'popup-error-banner', path: '/account/sessions', stub: stubLogoutFails, act: (page) => page.getByTestId('sessions-logout').click(), scope: '[data-testid="sessions-error"]', proofText: '登出失敗', noTargets: true, intended: '500 /api/oauth/logout' },
   { name: 'popup-server-status-banner', path: '/favorites', act: goOffline, scope: '[data-testid="server-status-banner"]', proofText: '目前離線', noTargets: true },
@@ -808,7 +987,7 @@ const SCENES = [
   // iPad 寬度（#1926）：834×1194 側欄收起、1194×834 側欄固定。
   { name: 'pad-trips-list', path: '/trips', viewports: PAD, act: showTripsList, proof: 'trips-list-page' },
   { name: 'pad-timeline', path: `/trips?selected=${TRIP}`, viewports: PAD, proof: 'trip-hero-trip-title' },
-  { name: 'pad-pane-edit', path: `/trip/${TRIP}/stop/101/edit`, viewports: PAD, scope: '[data-testid="app-shell-sheet"]', proof: 'edit-entry-poi-summary' },
+  { name: 'pad-pane-edit', path: `/trip/${TRIP}/stop/101/edit`, viewports: PAD, scope: '[data-testid="app-shell-sheet"]', proof: 'edit-entry-manage-places' },
   { name: 'pad-pane-move', path: `/trip/${TRIP}/stop/101/move`, viewports: PAD, scope: '[data-testid="app-shell-sheet"]', proof: 'entry-action-confirm' },
   { name: 'pad-sidebar', path: `/trips?selected=${TRIP}`, viewports: PAD, act: openSidebar, scope: '[data-testid="app-shell-sidebar"]', proof: `sidebar-trip-${TRIP}` },
   { name: 'pad-map', path: `/trip/${TRIP}/map`, stub: stubNearbyStops, viewports: PAD, proofText: '全部' },
@@ -862,11 +1041,7 @@ async function showTripsList(page) {
  * 形狀照 design-review-guard.spec.js 與各 spec 的既有 fixture。 */
 async function setupSceneExtras(page) {
   await page.route(new RegExp(`/api/trips/${TRIP}/notes$`), (r) =>
-    r.fulfill(json({
-      flights: [{ id: 1, sortOrder: 0, airline: '中華航空', flightNo: 'CI 120', cabinClass: '', departAirport: 'TPE', arriveAirport: 'OKA', departAt: '2026-07-26T09:35', arriveAt: '2026-07-26T12:00', note: '', version: 0 }],
-      lodgings: [], reservations: [], pretripNotes: [],
-      emergencyContacts: [{ id: 1, sortOrder: 0, name: '日本警察', relationship: '報案', phone: '110', email: '', kind: 'police', aiGenerated: 0, origin: 'human', managedBy: 'human', semanticKey: null, version: 0 }],
-    })));
+    r.fulfill(json(NOTES)));
   await page.route(new RegExp(`/api/trips/${TRIP}/segments$`), (r) =>
     r.fulfill(json([{ id: 1, tripId: TRIP, fromEntryId: 101, toEntryId: 102, mode: 'driving', submode: null, min: 13, distanceM: 6600, source: 'google', computedAt: 1, updatedAt: 1, noTravel: null }])));
   await page.route(new RegExp(`/api/trips/${TRIP}/health-check$`), (r) => r.fulfill(json({ report: null })));

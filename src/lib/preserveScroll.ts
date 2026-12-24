@@ -47,7 +47,7 @@ export function restoreDragScroll(): void {
  *
  * TripPage 掛 scroll listener 持續呼 `rememberScroll` 記下 `.app-shell-main` scrollTop
  * （不能等 unmount 才讀 — 屆時 timeline 已被移除、scrollTop 被 clamp 成 0）；導向
- * /stop/:eid/edit、/add-entry 等子頁再返回 mount 時 `recallScroll` 取回還原。走 module-
+ * /stop/:eid/edit 等子頁再返回 mount 時 `recallScroll` 取回還原。走 module-
  * level Map（跨 mount 存活；整頁 reload 才清），所以只在 SPA 內導航返回時有值 →
  * 冷開（reload / 首訪）走預設 auto-locate 行為，不受影響。
  */

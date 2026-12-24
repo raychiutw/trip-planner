@@ -17,6 +17,7 @@ const ALL = [
   ['favorites-list', MOBILE, 'favorites-search-input'],
   ['explore', MOBILE, 'explore-search-input'],
   ['trip-switcher-search', MOBILE, 'map-trip-search'],
+  ['trip-add-stop', MOBILE, 'add-stop-search-input'],
   ['trip-stop-change-poi', MOBILE, 'change-poi-search-input'],
 ];
 

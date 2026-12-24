@@ -46,7 +46,7 @@ module.exports = {
     "trip-map-merged": [],
     "trip-map-merged-split": [],
     "trip-map-merged-selected": [],
-    "trip-notes": ["刪除航班：中華航空 CI 120 32x32", "拖移航班：中華航空 CI 120 24x24"],
+    "trip-notes": [],
     "trip-print": [],
     "trip-collab": [],
     // 「移除 Day」鈕已於 #1636 放大到 44x44（hig-fixes.spec.js 直接量每一顆，不受視窗內判定影響）。
@@ -59,7 +59,11 @@ module.exports = {
     "trip-stop-move": [],
     "trip-stop-change-poi": [],
     "trip-stop-edit": [],
-    "trip-add-custom-stop": ["add-custom-stop-hint 20x20"],
+    "trip-stop-edit-time": [],
+    "trip-stop-edit-discard": [],
+    "trip-stop-places": [],
+    "popup-stop-place-menu": [],
+    "trip-stop-move-custom-time": [],
     // ── 彈出層場景（只量彈出層本身，不含背景頁面；以 Linux 容器的量測為準）──
     "popup-account-sheet": [],
     // #1587 20：分享對話框的觸控目標已補到 44（✕、區塊 pill、期限分段、輸入框、建立、編輯／重新產生／關閉連結／刪除）。

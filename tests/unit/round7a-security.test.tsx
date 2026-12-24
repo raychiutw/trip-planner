@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 const SESSIONS_SRC = readFileSync(path.resolve(__dirname, '../../src/pages/SessionsPage.tsx'), 'utf-8');
-const EDIT_ENTRY_SRC = readFileSync(path.resolve(__dirname, '../../src/pages/EditEntryPage.tsx'), 'utf-8');
+const NOTE_ROW_SRC = readFileSync(path.resolve(__dirname, '../../src/components/trip/PerPoiNoteRow.tsx'), 'utf-8');
 const CONSENT_SRC = readFileSync(path.resolve(__dirname, '../../src/pages/ConsentPage.tsx'), 'utf-8');
 const TRIP_SRC = readFileSync(path.resolve(__dirname, '../../src/pages/TripPage.tsx'), 'utf-8');
 const LOGIN_SRC = readFileSync(path.resolve(__dirname, '../../src/pages/LoginPage.tsx'), 'utf-8');
@@ -31,13 +31,13 @@ describe('v2.33.46 round 7a — EditEntryPage reservationUrl XSS guard', () => {
   // v2.55：reservation 從唯讀 chip 改成 PerPoiNoteRow 可編 row，訂位連結移到 row 右側
   // 外連 link（className tp-poi-note-link），escUrl + noopener 守護不變。
   it('reservationUrl 套 escUrl', () => {
-    expect(EDIT_ENTRY_SRC).toMatch(/import\s+\{\s*escUrl\s*\}\s+from\s+['"][./]+lib\/sanitize['"]/);
-    expect(EDIT_ENTRY_SRC).toMatch(/escUrl\(reservationUrl\)/);
+    expect(NOTE_ROW_SRC).toMatch(/import\s+\{\s*escUrl\s*\}\s+from\s+['"][./]+lib\/sanitize['"]/);
+    expect(NOTE_ROW_SRC).toMatch(/escUrl\(reservationUrl\)/);
   });
 
   it('reservation link 有 rel="noopener noreferrer" (不只 noreferrer)', () => {
     // 抓 reservation link 的 rel attribute
-    expect(EDIT_ENTRY_SRC).toMatch(/rel="noopener noreferrer"\s*\n\s*className="tp-poi-note-link"/);
+    expect(NOTE_ROW_SRC).toMatch(/rel="noopener noreferrer"\s*\n\s*className="tp-poi-note-link"/);
   });
 });
 

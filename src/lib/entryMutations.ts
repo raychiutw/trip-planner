@@ -52,11 +52,16 @@ function recompute(tripId: string, dayNums: DayNum[]): { initial: Promise<boolea
   return { initial: retry(), retry };
 }
 
+function announce(after: { tripId: string; dayNums: DayNum[]; quiet?: boolean }, entryId?: number | string): void {
+  if (after.quiet) return;
+  for (const dayNum of after.dayNums.length ? after.dayNums : [undefined]) emit({ tripId: after.tripId, entryId, dayNum });
+}
+
 const NO_RECOMPUTE = Promise.resolve(true);
 
 async function call<T>(
   send: () => Promise<RawResult>,
-  after: { tripId: string; entryId?: number | string; dayNums: DayNum[]; recompute: boolean; entryIdFrom?: (data: T) => number | string | undefined },
+  after: { tripId: string; entryId?: number | string; dayNums: DayNum[]; recompute: boolean; quiet?: boolean; entryIdFrom?: (data: T) => number | string | undefined },
 ): Promise<MutationResult<T>> {
   let res: RawResult;
   try {
@@ -81,7 +86,7 @@ async function call<T>(
       }
     }
     // 失敗也 emit：LWW（未帶 version）不會 STALE 409，畫面 refetch resync。
-    for (const dayNum of after.dayNums.length ? after.dayNums : [undefined]) emit({ tripId: after.tripId, entryId: after.entryId, dayNum });
+    announce(after, after.entryId);
     return { ok: false, status: res.status, message, code, payload };
   }
   // 2xx 但 body 不是 JSON（空 body、閘道純文字）也算成功：data 不是物件就當 undefined
@@ -89,7 +94,7 @@ async function call<T>(
   const entryId = after.entryId ?? after.entryIdFrom?.(data);
   const rc = after.recompute ? recompute(after.tripId, after.dayNums) : { initial: NO_RECOMPUTE, retry: () => NO_RECOMPUTE };
   // 先觸發 recompute 再 emit：listener 的 refetch 才看得到 in-flight 狀態。
-  for (const dayNum of after.dayNums.length ? after.dayNums : [undefined]) emit({ tripId: after.tripId, entryId, dayNum });
+  announce(after, entryId);
   return { ok: true, data, recompute: rc.initial, retryRecompute: rc.retry };
 }
 
@@ -113,21 +118,46 @@ async function callOrQueue<T>(op: NewQueuedOp, send: () => Promise<RawResult>, a
     return call<T>(() => Promise.resolve(raw), after);
   }
   const entryId = after.entryId ?? after.entryIdFrom?.(optimistic);
-  for (const dayNum of after.dayNums.length ? after.dayNums : [undefined]) emit({ tripId: after.tripId, entryId, dayNum });
+  announce(after, entryId);
   return { ok: true, data: optimistic, queued: true, recompute: NO_RECOMPUTE, retryRecompute: () => NO_RECOMPUTE };
 }
 
 const tripPath = (tripId: string) => `/api/trips/${encodeURIComponent(tripId)}`;
 
-/** POST /trips/:id/days/:n/entries —— 新增 entry（搜尋結果、自訂地點）。 */
-export function createEntry(tripId: string, dayNum: DayNum, body: CreateEntryBody, opts: OfflineOption = {}): Promise<MutationResult<{ id?: number }>> {
+type Added = { id?: number };
+
+function postEntry(tripId: string, dayNum: DayNum, body: CreateEntryBody, batch: boolean, queueWhenOffline = false): Promise<MutationResult<Added>> {
   const send = () => typedApiRaw.post('/api/trips/{id}/days/{num}/entries', { path: { id: tripId, num: String(dayNum) }, body });
-  const after: CallAfter<{ id?: number }> = { tripId, dayNums: [dayNum], recompute: true, entryIdFrom: (d) => d?.id };
-  if (!opts.queueWhenOffline) return call(send, after);
+  const after: CallAfter<Added> = { tripId, dayNums: [dayNum], recompute: !batch, quiet: batch, entryIdFrom: (d) => d?.id };
+  if (!queueWhenOffline) return call(send, after);
   const tempId = newTempId();
   const entry = optimisticEntry(tempId, body as Record<string, unknown>);
   return callOrQueue({ type: 'entry.add', method: 'POST', path: `${tripPath(tripId)}/days/${dayNum}/entries`, body, tempId, args: { tripId, dayNum, entry } },
     send, after, { id: tempId });
+}
+
+/** POST /trips/:id/days/:n/entries —— 新增 entry（搜尋結果、自訂地點）。 */
+export function createEntry(tripId: string, dayNum: DayNum, body: CreateEntryBody, opts: OfflineOption = {}): Promise<MutationResult<Added>> {
+  return postEntry(tripId, dayNum, body, false, opts.queueWhenOffline);
+}
+
+export async function createEntries(
+  tripId: string,
+  dayNum: DayNum,
+  bodies: ReadonlyArray<() => CreateEntryBody | Promise<CreateEntryBody>>,
+  onAdded: (index: number) => void,
+): Promise<{ failure: Extract<MutationResult, { ok: false }> | null; recompute: Promise<boolean> }> {
+  let failure: Extract<MutationResult, { ok: false }> | null = null;
+  let sent = false;
+  for (const [index, body] of bodies.entries()) {
+    const result = await postEntry(tripId, dayNum, await body(), true, true);
+    if (!result.ok) { failure = result; break; }
+    sent ||= !result.queued;
+    onAdded(index);
+  }
+  const recomputed = sent ? recompute(tripId, [dayNum]).initial : NO_RECOMPUTE;
+  emit({ tripId, dayNum });
+  return { failure, recompute: recomputed };
 }
 
 /** PATCH /trips/:id/entries/:eid/master —— 備選升正選。 */

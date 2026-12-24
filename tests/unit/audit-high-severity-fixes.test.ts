@@ -30,14 +30,6 @@ describe('audit fix source locks', () => {
     expect(mod).not.toMatch(/\{ dayId:/);
   });
 
-
-
-  it('TripNotesPage accordion header: toggle <button> 與 AI <button> 是兄弟（#1587 21，不再 div[role=button] 內含 button）', () => {
-    const src = read('src/pages/TripNotesPage.tsx');
-    expect(src).not.toMatch(/role="button"\s+tabIndex=\{0\}\s+className="tp-notes-section-head"/);
-    expect(src).toMatch(/<div className="tp-notes-section-head">\s*<button\s+type="button"\s+className="tp-notes-section-toggle"/);
-  });
-
 });
 
 // ---- Medium-tier audit fixes (v2.45.x) ----

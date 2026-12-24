@@ -21,22 +21,20 @@ describe('resolveDesktopMiddleColumnTripId', () => {
   });
 
   it.each([
-    ['/trip/t1/add-stop', 't1'],
-    ['/trip/t1/add-entry', 't1'],
     ['/trip/t1/collab', 't1'],
     ['/trip/t1/health', 't1'],
-    ['/trip/t1/notes', 't1'],
     ['/trip/t1/history', 't1'],
     ['/trip/t1/stop/42/copy', 't1'],
     ['/trip/t1/stop/42/move', 't1'],
     ['/trip/t1/stop/42/change-poi', 't1'],
+    ['/trip/t1/stop/42/places', 't1'],
     ['/trip/t1/stop/42/edit', 't1'],
-  ])('%s → %s（10 條操作路由都要中欄顯示 TripPage）', (pathname, expected) => {
+  ])('%s → %s（8 條操作路由都要中欄顯示 TripPage）', (pathname, expected) => {
     expect(resolveDesktopMiddleColumnTripId(pathname, '')).toBe(expected);
   });
 
-  it('/trip/:id/edit → null（視窗，中欄由下面那一頁決定）', () => {
-    expect(resolveDesktopMiddleColumnTripId('/trip/t1/edit', '')).toBeNull();
+  it.each(['/trip/t1/edit', '/trip/t1/add-stop'])('%s → null（視窗，中欄由下面那一頁決定）', (pathname) => {
+    expect(resolveDesktopMiddleColumnTripId(pathname, '')).toBeNull();
   });
 
   it.each([
@@ -45,6 +43,8 @@ describe('resolveDesktopMiddleColumnTripId', () => {
     '/trip/t1/stop/42',
     '/trip/t1/stop/42/map',
     '/trip/t1/print',
+    '/trip/t1/notes',
+    '/trip/t1/notes/flights',
   ])('%s → null（獨立整頁，不經過中欄，不該掛 TripPage）', (pathname) => {
     expect(resolveDesktopMiddleColumnTripId(pathname, '')).toBeNull();
   });
@@ -59,31 +59,36 @@ describe('resolveDesktopMiddleColumnTripId', () => {
 describe('TRIP_STACK_OPERATION_PATTERNS cross-check against main.tsx route 表', () => {
   const MAIN = readFileSync(join(__dirname, '../../src/entries/main.tsx'), 'utf8');
 
-  it('main.tsx 的 <Route element={<TripStackLayout />}> 區塊剛好有 10 條操作路由', () => {
+  it('main.tsx 的 <Route element={<TripStackLayout />}> 區塊剛好有 8 條操作路由', () => {
     const block = MAIN.match(/<Route element=\{<TripStackLayout \/>\}>([\s\S]*?)<\/Route>/);
     expect(block).toBeTruthy();
     const paths = [...(block?.[1] ?? '').matchAll(/path="([^"]+)"/g)].map((m) => m[1]);
     expect(paths.sort()).toEqual(
       [
-        'add-stop',
-        'add-entry',
         'collab',
         'health',
-        'notes',
         'history',
         'stop/:entryId/copy',
         'stop/:entryId/move',
         'stop/:entryId/change-poi',
+        'stop/:entryId/places',
         'stop/:entryId/edit',
       ].sort(),
     );
   });
 
-  it('編輯行程與新增行程由 SheetRoutes 畫成視窗，不在主路由表', () => {
+  it('新增停留點、編輯行程與新增行程由 SheetRoutes 畫成視窗，不在主路由表', () => {
     const block = MAIN.match(/function SheetRoutes\(\)([\s\S]*?)\n}/)?.[1] ?? '';
-    expect([...block.matchAll(/path="([^"]+)"/g)].map((m) => m[1])).toEqual(['/trips/new', '/trip/:tripId/edit', '/trip/:tripId/expense/conflicts', '/developer/apps/:clientId/edit']);
+    expect([...block.matchAll(/path="([^"]+)"/g)].map((m) => m[1])).toEqual(['/trips/new', '/trip/:tripId/edit', '/trip/:tripId/add-stop', '/trip/:tripId/stop/:entryId/:action', '/trip/:tripId/expense/conflicts', '/developer/apps/:clientId/edit']);
     expect(MAIN.match(/<EditTripPage \/>/g)).toHaveLength(1);
     expect(MAIN.match(/<NewTripPage \/>/g)).toHaveLength(1);
+    expect(MAIN.match(/<AddStopPage \/>/g)).toHaveLength(1);
+  });
+
+  it('舊的新增停留點網址都轉到新視窗，而且在 TripLayout 外（不先抓行程）', () => {
+    const outside = MAIN.slice(0, MAIN.indexOf('element={<TripLayout />}'));
+    expect([...outside.matchAll(/path="([^"]+)" element=\{<LegacyAddStopRedirect \/>\}/g)].map((m) => m[1]).sort())
+      .toEqual(['/trip/:tripId/add-custom-stop', '/trip/:tripId/add-entry', '/trip/:tripId/stop/0/change-poi']);
   });
 
   it('每一條 main.tsx 路由 path 都被 TRIP_STACK_OPERATION_PATTERNS 其中一條 pattern 命中（避免清單漂移）', () => {

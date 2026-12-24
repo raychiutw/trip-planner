@@ -44,7 +44,6 @@ vi.mock('../../src/lib/shareApi', () => ({
 import { ServerStatusBanner } from '../../src/components/ServerStatusBanner';
 import ToastContainer, { showToast, resetToasts } from '../../src/components/shared/Toast';
 import ShareLinkModal from '../../src/components/share/ShareLinkModal';
-import TripNotesPage from '../../src/pages/TripNotesPage';
 import ExplorePage from '../../src/pages/ExplorePage';
 import SessionsPage from '../../src/pages/SessionsPage';
 import ErrorBanner from '../../src/components/shared/ErrorBanner';
@@ -238,56 +237,12 @@ describe('#20 帳號 sheet「編輯名稱」', () => {
   });
 });
 
-// ── 21：筆記區塊標題列 ─────────────────────────────────────────────────────
-describe('#21 筆記區塊標題列不巢狀互動元素', () => {
-  beforeEach(() => {
-    apiFetchMock.mockReset();
-    apiFetchMock.mockResolvedValue({ flights: [], lodgings: [], reservations: [], pretripNotes: [], emergencyContacts: [] });
-    Object.defineProperty(window, 'matchMedia', {
-      writable: true,
-      value: vi.fn().mockImplementation((q: string) => ({
-        matches: false, media: q, addEventListener: vi.fn(), removeEventListener: vi.fn(),
-        addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn(),
-      })),
-    });
-  });
-
-  function renderNotes() {
-    return render(
-      <MemoryRouter initialEntries={['/trip/trip-1/notes']}>
-        <Routes><Route path="/trip/:tripId/notes" element={<TripNotesPage />} /></Routes>
-      </MemoryRouter>,
-    );
-  }
-
-  it('展開區塊後，axe nested-interactive 無違規；標題是真的 <button>', async () => {
-    const { container } = renderNotes();
-    const head = await screen.findByTestId('trip-notes-section-head-pretrip');
-    fireEvent.click(head);
-    expect(head.tagName).toBe('BUTTON');
-    expect(head.getAttribute('aria-expanded')).toBe('true');
-    expect(container.querySelectorAll('[role="button"] button, button button')).toHaveLength(0);
-    const res = await axe.run(container, { runOnly: ['nested-interactive'] });
-    expect(res.violations.map((v) => v.id)).toEqual([]);
-  });
-
-  it('鍵盤：標題按鈕是原生 button（Enter／Space 由瀏覽器處理），點擊仍切換展開', async () => {
-    renderNotes();
-    const head = await screen.findByTestId('trip-notes-section-head-lodgings');
-    expect(head.getAttribute('aria-expanded')).toBe('false');
-    expect(head.getAttribute('type')).toBe('button');
-    fireEvent.click(head);
-    expect(head.getAttribute('aria-expanded')).toBe('true');
-  });
-});
-
 // ── 22：彈出層標題層級 ─────────────────────────────────────────────────────
 describe('#22 彈出層標題一律 h2（DESIGN.md：Modal 標題 <h2>；頁面只有一個 h1）', () => {
   const POPUPS: Record<string, RegExp> = {
     'src/components/shared/ConfirmModal.tsx': /<(h\d)[^>]*id="tp-confirm-title"/,
     'src/components/shared/ConflictModal.tsx': /<(h\d)[^>]*id="tp-conflict-title"/,
     'src/components/shared/InputModal.tsx': /<(h\d)[^>]*id="tp-input-title"/,
-    'src/components/trip/TravelPillDialog.tsx': /<(h\d)[^>]*id=\{titleId\}/,
     'src/components/share/ShareLinkModal.tsx': /<(h\d)[^>]*id="tp-sharemodal-title"/,
   };
   it.each(Object.entries(POPUPS))('%s', (file, re) => {

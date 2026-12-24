@@ -31,9 +31,9 @@ const TRIP = 'okinawa-trip-2026-Ray';
 const PAGES = [
   '/trips', '/bot', '/explore', '/favorites', '/privacy',
   '/account', '/account/appearance', '/account/notifications', '/account/sessions', '/bot/token/at-1',
-  `/trip/${TRIP}/map?day=all`, `/trip/${TRIP}/add-entry`, `/trip/${TRIP}/add-stop`, `/trip/${TRIP}/edit`,
+  `/trip/${TRIP}/map?day=all`, `/trip/${TRIP}/add-stop`, `/trip/${TRIP}/edit`,
   `/trip/${TRIP}/collab`, `/trip/${TRIP}/health`, `/trip/${TRIP}/notes`,
-  `/trip/${TRIP}/stop/101/edit`, `/trip/${TRIP}/stop/101/copy`, `/trip/${TRIP}/stop/101/move`, `/trip/${TRIP}/stop/101/change-poi`,
+  `/trip/${TRIP}/stop/101/edit`, `/trip/${TRIP}/stop/101/places`, `/trip/${TRIP}/stop/101/copy`, `/trip/${TRIP}/stop/101/move`, `/trip/${TRIP}/stop/101/change-poi`,
 ].map((p) => ({ p, anon: false, expectGlass: true }));
 // 匿名頁面（userinfo 回 401）：落地頁的頂列是玻璃面（LandingPage），過去只有原始碼證據、沒有執行期驗證；
 // 登入／註冊沒有玻璃面，但仍要掃，確保日後新增時也被涵蓋。

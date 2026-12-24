@@ -31,7 +31,7 @@ test('離線重新整理筆記頁：不導去登入頁，從本機快取顯示�
     }
   });
   await page.reload();
-  await expect(page.getByTestId('trip-notes-section-lodgings')).toContainText('1 間', { timeout: 10000 });
+  await expect(page.getByTestId('trip-notes-tile-lodgings')).toHaveAccessibleName('住宿，1 筆', { timeout: 10000 });
   await expect.poll(() => page.evaluate(() => new Promise((resolve) => {
     const req = indexedDB.open('tripline-offline-queue');
     req.onsuccess = () => {
@@ -47,6 +47,6 @@ test('離線重新整理筆記頁：不導去登入頁，從本機快取顯示�
 
   await expect(page.getByTestId('server-status-banner')).toBeVisible({ timeout: 10000 });
   expect(new URL(page.url()).pathname).toBe(`/trip/${TRIP_ID}/notes`);
-  await expect(page.getByTestId('trip-notes-section-lodgings')).toContainText('1 間', { timeout: 10000 });
+  await expect(page.getByTestId('trip-notes-tile-lodgings')).toHaveAccessibleName('住宿，1 筆', { timeout: 10000 });
   expect(new URL(page.url()).pathname).toBe(`/trip/${TRIP_ID}/notes`);
 });

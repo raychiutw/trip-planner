@@ -75,3 +75,31 @@ export function selectDefaultCenter(opts: SelectDefaultCenterOptions): Coord {
   if (isValidCoord(opts.tripCenter ?? null)) return opts.tripCenter!;
   return TOKYO_STATION;
 }
+
+const METERS_PER_DEGREE = 111_320;
+const NUDGE_PIXELS = 24;
+const NUDGE_STEPS = [5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10_000];
+
+function longitudeScale(lat: number): number {
+  return Math.max(0.01, Math.abs(Math.cos((lat * Math.PI) / 180)));
+}
+
+export function distanceMeters(a: Coord, b: Coord): number {
+  return Math.hypot((b.lat - a.lat) * METERS_PER_DEGREE, (b.lng - a.lng) * METERS_PER_DEGREE * longitudeScale(a.lat));
+}
+
+export function coordLabel({ lat, lng }: Coord): string {
+  return `${lat < 0 ? '南緯' : '北緯'} ${Math.abs(lat).toFixed(5)}，${lng < 0 ? '西經' : '東經'} ${Math.abs(lng).toFixed(5)}`;
+}
+
+export function nudgeMeters(zoom: number, lat: number): number {
+  const raw = metersPerPixel(zoom, lat) * NUDGE_PIXELS;
+  return Math.max(NUDGE_STEPS[0]!, ...NUDGE_STEPS.filter((step) => step <= raw));
+}
+
+export function nudge(from: Coord, north: number, east: number, meters: number): Coord {
+  return {
+    lat: Math.min(85, Math.max(-85, from.lat + (north * meters) / METERS_PER_DEGREE)),
+    lng: from.lng + (east * meters) / (METERS_PER_DEGREE * longitudeScale(from.lat)),
+  };
+}

@@ -55,20 +55,15 @@ const NO_TAB_OVERLAP_PAGES = [
 
 /**
  * 文字對比與連結辨識（axe color-contrast + link-in-text-block）要掃的頁面，淺深色都跑。
- * F1：登入裝置頁「已連結的應用」連結是瀏覽器預設藍，深色 1.64:1。F12：行程筆記急難電話 110／119 深色 3.95:1。
+ * F1：登入裝置頁「已連結的應用」連結是瀏覽器預設藍，深色 1.64:1。F12：行程筆記急難電話（撥打鈕）深色 3.95:1。
  * 既有 a11y-axe.spec.js 只掃預設（淺色）狀態，所以深色下的對比缺陷它看不到。
  */
 const CONTRAST_PAGES = [
   { name: 'sessions', path: '/account/sessions' },
   {
     name: 'notes',
-    path: `/trip/${TRIP_ID}/notes`,
-    // 急難電話在「緊急聯絡」區塊內，預設收合，要展開才進 DOM／被量到。
-    prepare: async (page) => {
-      const head = page.getByTestId('trip-notes-section-head-emergency');
-      await head.waitFor();
-      if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
-    },
+    path: `/trip/${TRIP_ID}/notes/emergency`,
+    prepare: (page) => page.getByRole('link', { name: /^撥打/ }).first().waitFor(),
   },
   { name: 'account', path: '/account' },
   { name: 'bot-token-detail', path: '/bot/token/at-2' },
@@ -79,7 +74,7 @@ const CONTRAST_PAGES = [
 /**
  * 「按 Esc 關閉並把焦點還給觸發按鈕」的浮層清單（F17）。trigger／overlay 回傳 Locator。
  * 只在淺色 390／1440 跑（鍵盤行為與主題、寬度無關，不必乘滿矩陣）。
- * 行程下拉（W6 前就有 Esc）一起列入，防止之後有人改壞；時間編輯 popover 是 production 唯一缺 Esc 的。
+ * 行程下拉（W6 前就有 Esc）一起列入，防止之後有人改壞。
  */
 const ESC_CASES = [
   {
@@ -106,11 +101,6 @@ const ESC_CASES = [
     name: 'travel-mode-dialog',
     trigger: (page) => page.getByRole('button', { name: /交通方式/ }).first(),
     overlay: (page) => page.getByRole('dialog', { name: /交通方式/ }),
-  },
-  {
-    name: 'entry-time-popover',
-    trigger: (page) => page.getByRole('button', { name: /編輯起訖時間/ }).first(),
-    overlay: (page) => page.getByRole('dialog', { name: '起訖時間' }),
   },
 ];
 

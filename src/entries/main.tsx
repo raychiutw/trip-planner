@@ -36,9 +36,10 @@ import TripPageHost from '../components/trip/TripPageHost';
 import AccountSheet from '../components/shell/AccountSheet';
 import { AccountSheetProvider, useAccountSheet } from '../contexts/AccountSheetContext';
 import { RefreshProvider } from '../contexts/RefreshContext';
-import { SheetBackground, SheetRouteProvider, useBackgroundLocation, useSheetRoute } from '../contexts/SheetRouteContext';
+import { SheetPane, SheetBackground, SheetRouteProvider, useBackgroundLocation, useSheetRoute } from '../contexts/SheetRouteContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { activeNavItem } from '../components/shell/navItems';
+import { legacyAddStopTarget } from '../lib/sheetRoutes';
 import { rememberBranchLocation } from '../lib/branchMemory';
 import { Suspense, StrictMode, useEffect, useRef, type ReactNode } from 'react';
 import { useDarkMode } from '../hooks/useDarkMode';
@@ -118,15 +119,8 @@ const LandingPage = lazyWithRetry(() => import('../pages/LandingPage'));
 const PrivacyPage = lazyWithRetry(() => import('../pages/PrivacyPage'));
 const EntryActionPage = lazyWithRetry(() => import('../pages/EntryActionPage'));
 const AddStopPage = lazyWithRetry(() => import('../pages/AddStopPage'));
-const AddCustomStopPage = lazyWithRetry(() => import('../pages/AddCustomStopPage'));
-// v2.32.0: 「新增景點」EditEntryPage 形狀的 wizard page，day 下拉 + 3 個 picker buttons。
-const AddEntryPage = lazyWithRetry(() => import('../pages/AddEntryPage'));
-// v2.31.94: mobile-only route guard
-import { MobileOnlyRoute } from '../components/MobileOnlyRoute';
 // poi-favorites-rename: poi_favorites universal pool → 加入行程 fast-path page
 const AddPoiFavoriteToTripPage = lazyWithRetry(() => import('../pages/AddPoiFavoriteToTripPage'));
-// v2.23.8: 變更 POI 全頁 form
-const ChangePoiPage = lazyWithRetry(() => import('../pages/ChangePoiPage'));
 // v2.26.0: 編輯 entry 全頁 form (起訖時間 + 從上一站移動方式 + 備註)
 const EditEntryPage = lazyWithRetry(() => import('../pages/EditEntryPage'));
 // v2.31.0: AI 健檢全頁 (severity-grouped findings, polling pending state)
@@ -182,6 +176,11 @@ function StopDetailRedirect() {
   params.set('selected', tripId ?? '');
   if (entryId) params.set('focus', entryId);
   return <Navigate to={`/trips?${params.toString()}`} replace />;
+}
+
+function LegacyAddStopRedirect() {
+  const { pathname, search } = useLocation();
+  return <Navigate to={legacyAddStopTarget(pathname, search) ?? '/trips'} replace />;
 }
 
 /**
@@ -273,6 +272,11 @@ function DocumentTitleTracker() {
   return null;
 }
 
+function StopSheet() {
+  const { action } = useParams<{ action: string }>();
+  return action === 'move' || action === 'copy' ? <EntryActionPage action={action} /> : <EditEntryPage />;
+}
+
 /** 有網址的表單視窗：畫在前一個畫面上方（#1913）。網址清單在 lib/sheetRoutes.ts。 */
 function SheetRoutes() {
   const sheet = useSheetRoute()?.sheet;
@@ -282,6 +286,8 @@ function SheetRoutes() {
       <Routes location={sheet}>
         <Route path="/trips/new" element={<NewTripPage />} />
         <Route path="/trip/:tripId/edit" element={<EditTripPage />} />
+        <Route path="/trip/:tripId/add-stop" element={<AddStopPage />} />
+        <Route path="/trip/:tripId/stop/:entryId/:action" element={<StopSheet />} />
         <Route path="/trip/:tripId/expense/conflicts" element={<ExpenseConflictsPage />} />
         <Route path="/developer/apps/:clientId/edit" element={<DeveloperAppEditPage />} />
       </Routes>
@@ -376,50 +382,38 @@ if (el) {
               <Route path="/oauth/authorize" element={<OauthAuthorizePage />} />
               <Route path="/invite" element={<InvitePage />} />
               <Route path="/trips" element={<TripsListPage />} />
-              {/* 只做轉址的兩條放在 TripLayout 外：放裡面會先抓一次行程，轉到 /trips 後 TripPage 又抓一次。 */}
+              {/* 只做轉址的放在 TripLayout 外：放裡面會先抓一次行程，轉到 /trips 後 TripPage 又抓一次。 */}
               <Route path="/trip/:tripId" element={<TripIndexRedirect />} />
               <Route path="/trip/:tripId/stop/:entryId" element={<StopDetailRedirect />} />
+              <Route path="/trip/:tripId/add-entry" element={<LegacyAddStopRedirect />} />
+              <Route path="/trip/:tripId/add-custom-stop" element={<LegacyAddStopRedirect />} />
+              <Route path="/trip/:tripId/stop/0/change-poi" element={<LegacyAddStopRedirect />} />
               <Route path="/trip/:tripId/expense" element={<ExpensePage />} />
               <Route path="/trip/:tripId" element={<TripLayout />}>
                 <Route path="map" element={<MapPage />} />
                 <Route path="stop/:entryId/map" element={<MapPage />} />
                 {/* v2.36.0 列印文件 — 資料驅動全展開文件（取代 usePrintMode 收合列印） */}
                 <Route path="print" element={<TripPrintPage />} />
+                <Route path="notes/:section?" element={<TripNotesPage />} />
                 {/* rev2 owner 2026-07-18「6 條全接」：6 條操作路由包進 TripStackLayout。
                   * 桌機 → 右欄 bare panel 疊在中欄行程詳情上（‹ 前一頁 / ✕ 整個關閉）；
                   * 手機 → 各頁整頁（OperationShell inStack=false，既有行為）。
-                  * v2.57.x：共編設定/AI 健檢/行程筆記 3 條也遷入本 layout（owner 2026-07-21
+                  * v2.57.x：共編設定/AI 健檢 2 條也遷入本 layout（owner 2026-07-21
                   * 「桌機三欄 shell panel 化」）—— 原本是 TripLayout 直接子路由，獨立整頁
                   * AppShell，導覽過去會讓中欄（含 header）整個被換掉；遷入後改用 OperationShell
                   * bare panel，中欄行程詳情（含新補的 TitleBar）保留。 */}
                 <Route element={<TripStackLayout />}>
-                  {/* 2026-05-03 modal-to-fullpage migration: EntryActionPopover → /stop/:eid/(copy|move) */}
-                  <Route path="stop/:entryId/copy" element={<EntryActionPage action="copy" />} />
-                  <Route path="stop/:entryId/move" element={<EntryActionPage action="move" />} />
-                  {/* v2.23.8 變更 POI — :tripId + :entryId from parent route */}
-                  <Route path="stop/:entryId/change-poi" element={<ChangePoiPage />} />
-                  {/* v2.26.0 編輯景點（起訖時間 + 從上一站移動方式 + 備註） */}
-                  <Route path="stop/:entryId/edit" element={<EditEntryPage />} />
-                  {/* 2026-05-03 modal-to-fullpage migration: AddStopModal → /add-stop?day=N */}
-                  <Route path="add-stop" element={<AddStopPage />} />
-                  {/* v2.32.0: 新增景點 wizard — EditEntryPage 形狀 + day 下拉 + picker buttons → ChangePoiPage mode=new */}
-                  <Route path="add-entry" element={<AddEntryPage />} />
+                  {/* 停留點的編輯、管理地點、換景點、移動、複製由 SheetRoutes 畫，這裡只留右欄的位置（#1915） */}
+                  <Route path="stop/:entryId/copy" element={<SheetPane />} />
+                  <Route path="stop/:entryId/move" element={<SheetPane />} />
+                  <Route path="stop/:entryId/change-poi" element={<SheetPane />} />
+                  <Route path="stop/:entryId/places" element={<SheetPane />} />
+                  <Route path="stop/:entryId/edit" element={<SheetPane />} />
                   {/* v2.18.0:共編設定(取代 ?sheet=collab bottom-sheet)。v2.57.x 遷入 TripStackLayout。 */}
                   <Route path="collab" element={<CollabPage />} />
                   <Route path="health" element={<TripHealthCheckPage />} />
-                  {/* v2.34.x 行程筆記 — 5 section accordion + AI gen pretrip/emergency。v2.57.x 遷入 TripStackLayout。 */}
-                  <Route path="notes" element={<TripNotesPage />} />
                   <Route path="history" element={<TripHistoryPage />} />
                 </Route>
-                {/* v2.31.94: mobile-only fullpage 自訂景點（IME occlusion 避讓）— desktop redirect 回 add-stop?tab=custom */}
-                <Route
-                  path="add-custom-stop"
-                  element={
-                    <MobileOnlyRoute fallbackPath="/trips">
-                      <AddCustomStopPage />
-                    </MobileOnlyRoute>
-                  }
-                />
               </Route>
               <Route path="*" element={<LegacyRedirect />} />
             </Routes>

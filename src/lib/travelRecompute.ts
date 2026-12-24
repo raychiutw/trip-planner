@@ -4,7 +4,7 @@
  * ## 為何存在（2026-07-06 車程重算缺口重盤）
  *
  * 車程 invalidation 原本散彈式分佈在各頁面「自己記得打」recompute-travel：
- * 新增（AddStopPage / AddCustomStopPage / AddPoiFavoriteToTripPage）、換 POI
+ * 新增（AddStopPage / AddPoiFavoriteToTripPage）、換 POI
  * （ChangePoiPage）、拖曳排序（TimelineRail）有打；**刪除（TimelineRail /
  * EditEntryPage）、搬日/複製（EntryActionPage）、後端直寫（AI chat / import /
  * share clone / tp-* CLI）全漏**。所有觸發點（含 TimelineRail self-healing

@@ -43,16 +43,11 @@ const RING = /outline:\s*2px solid var\(--color-focus-ring\)/;
 
 /** 目標：file + 欄位選擇器片段（選擇器要「包含」該片段且含 :focus-visible）。 */
 const TARGETS: Array<[file: string, fragment: string]> = [
-  ['src/pages/AddStopPage.tsx', '.tp-add-stop-form-field textarea'],
-  ['src/pages/AddStopPage.tsx', '.tp-add-stop-form-field input'],
   ['src/components/trip/CustomPoiForm.tsx', '.tp-custom-poi-form-field textarea'],
   ['src/components/trip/CustomPoiForm.tsx', '.tp-custom-poi-form-field input'],
   ['src/components/trip/CollabPanel.tsx', '.tp-collab-add-input'],
   ['src/components/shared/InputModal.tsx', '.tp-input-field'],
-  ['src/pages/EntryActionPage.tsx', '.tp-entry-action-time-select'],
-  ['src/pages/EditEntryPage.tsx', '.tp-edit-entry-desc-input'],
-  ['src/pages/EditEntryPage.tsx', '.tp-edit-entry-transit input'],
-  ['src/pages/EditEntryPage.tsx', '.tp-poi-note-input'],
+  ['src/components/trip/PerPoiNoteRow.tsx', '.tp-poi-note-input'],
   ['css/tokens.css', '.tp-input-long'],
   ['css/tokens.css', '.tp-input-short:has('],
   ['css/tokens.css', 'input.tp-input-short'],
@@ -62,7 +57,6 @@ const TARGETS: Array<[file: string, fragment: string]> = [
   ['css/tokens.css', '.tp-search-pill:has('],
   ['css/tokens.css', '.tp-form-row > input'],
   ['css/tokens.css', '.tp-form-row > textarea'], // 全域 input/textarea/select baseline
-  ['src/components/trip/TravelPillDialog.tsx', '.tp-travel-detail input'],
   ['src/components/trip/TimelineRail.styles.ts', '.tp-rail-note-input'],
   ['src/components/TripDatePicker.styles.ts', '.tp-date-trigger'],
   ['src/components/TripSelect.styles.ts', '.tp-select-trigger'],
@@ -126,7 +120,6 @@ describe('全站掃描：任何 :focus／:focus-visible 規則都不得用 outli
     '.tp-custom-stop-typeahead-item:focus',
     '.tp-rail-menu-item:focus-visible',
     // 按鈕本身不畫，外框改畫在子元素／容器（已有 2px focus-ring 規則）
-    '.tp-notes-section-toggle:focus-visible',
     '.tp-xp-split-input:focus-visible',
     '.tp-xp-repay-amount:focus-visible',
   ]);

@@ -45,16 +45,6 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-function renderPage() {
-  return render(
-    <MemoryRouter initialEntries={['/trip/trip-1/notes']}>
-      <Routes>
-        <Route path="/trip/:tripId/notes" element={<TripNotesPage />} />
-      </Routes>
-    </MemoryRouter>,
-  );
-}
-
 beforeEach(() => {
   apiFetchMock.mockReset();
   resetToasts();

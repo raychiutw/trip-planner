@@ -4,7 +4,7 @@
  * User feedback：「都要拔」(指剩餘 TimelineRail inline + TravelPillDialog footer
  * SaveStatus instance)。拔完後 SaveStatus.tsx 0 caller → 整 component 刪除。
  *
- * 失敗走 showToast；停留點卡片的備註例外（#1933）：錯誤、重試、放棄修改留在卡片裡，行為在 stop-card-1933.test.tsx。
+ * 失敗走 showToast；交通方式（#1919）寫在視窗裡，停留點卡片的備註（#1933）：錯誤、重試、放棄修改留在卡片裡，行為在 stop-card-1933.test.tsx。
  */
 import { describe, it, expect } from 'vitest';
 import { readTimelineRailSources } from './__helpers__/railSources';
@@ -27,26 +27,10 @@ describe('PR18 (A): TimelineRail note autosave silent', () => {
   });
 });
 
-describe('PR18 (B): TravelPillDialog footer silent + toast on error', () => {
-  it('SaveStatus import 已拔，showToast import 已加', () => {
+describe('PR18 (B): TravelPillDialog 沒有 SaveStatus', () => {
+  it('SaveStatus import 已拔；失敗寫在視窗裡（行為在 travel-pill-tap-switch.test.tsx）', () => {
     expect(DIALOG).not.toMatch(/import SaveStatus from/);
-    expect(DIALOG).toMatch(/import \{ showToast \} from '\.\.\/shared\/Toast'/);
-  });
-
-  it('footer 內 SaveStatus JSX 已拔', () => {
-    const block = DIALOG.match(/<div className="tp-travel-dialog-footer">[\s\S]+?<\/div>/);
-    expect(block).toBeTruthy();
-    expect(block![0]).not.toMatch(/<SaveStatus/);
-    expect(block![0]).not.toMatch(/autosave\.state/);
-  });
-
-  it('error toast useEffect 監聽 autosave.state==="error" + showToast', () => {
-    expect(DIALOG).toMatch(/lastErrorRef = useRef<string \| null>\(null\)/);
-    expect(DIALOG).toMatch(/showToast\(`交通方式儲存失敗：\$\{autosave\.error\}`, 'error', 6000\)/);
-  });
-
-  it('關閉 button 仍是 footer 唯一 element', () => {
-    expect(DIALOG).toMatch(/<button[\s\S]+?data-testid="travel-dialog-close"[\s\S]+?>\s*關閉\s*<\/button>/);
+    expect(DIALOG).not.toMatch(/<SaveStatus/);
   });
 });
 

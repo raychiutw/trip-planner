@@ -451,7 +451,6 @@ export default function TripHealthCheckPage() {
         {canEdit && (
           <AskBotPanel
             command={`幫我健檢『${tripTitle}』`}
-            hint="把這句話貼給你的 Bot，它會讀取行程、找出問題，並把報告寫回這裡。"
             testId="ai-health-ask-bot"
           />
         )}

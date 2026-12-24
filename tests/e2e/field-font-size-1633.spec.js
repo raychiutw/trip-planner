@@ -22,11 +22,11 @@ test.beforeEach(async ({}, testInfo) => {
  */
 const PAGES = [
   { name: 'AddStop', url: `/trip/${TRIP}/add-stop?day=1` },
-  { name: 'AddCustomStop', url: `/trip/${TRIP}/add-custom-stop?day=1` },
+  { name: 'AddCustomStop', url: `/trip/${TRIP}/add-stop?day=1&tab=custom` },
   { name: 'ChangePoi', url: `/trip/${TRIP}/stop/101/change-poi` },
   { name: 'ChangePoi 自訂', url: `/trip/${TRIP}/stop/101/change-poi?tab=custom` },
   { name: 'EditEntry', url: `/trip/${TRIP}/stop/101/edit` },
-  { name: 'EditEntry POI 備註', url: `/trip/${TRIP}/stop/101/edit`,
+  { name: '管理地點 POI 備註', url: `/trip/${TRIP}/stop/101/places`,
     prepare: async (p) => { await p.getByTestId('edit-entry-poi-note-read-101').click(); } },
   { name: 'Collab', url: `/trip/${TRIP}/collab` },
   { name: 'Explore', url: '/explore' },

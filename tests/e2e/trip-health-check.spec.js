@@ -35,7 +35,6 @@ test('健檢頁顯示 Bot 寫入的報告，改由「請你的 Bot 處理」，�
   await expect(page.getByTestId('ai-health-source')).toHaveText('由 MuseBot 產生於 2026/12/10');
   await expect(page.getByTestId('ai-health-start-btn')).toHaveCount(0);
 
-  await page.getByRole('button', { name: '請你的 Bot 處理' }).click();
   await expect(page.getByTestId('ask-bot-command')).toHaveText('幫我健檢『2026 沖繩自駕五日遊』');
   await expect(page.getByRole('link', { name: '還沒接 Bot？' })).toHaveAttribute('href', '/bot');
   expect(aiCalls).toEqual([]);
@@ -52,7 +51,7 @@ test('檢視成員沒有報告時只看到「尚未有健檢報告」，沒有�
   const empty = page.getByTestId('ai-health-empty');
   await expect(empty.getByRole('heading', { name: '尚未有健檢報告' })).toBeVisible({ timeout: 10000 });
   await expect(empty).not.toContainText('Bot');
-  await expect(page.getByRole('button', { name: '請你的 Bot 處理' })).toHaveCount(0);
+  await expect(page.getByText('請你的 Bot 處理')).toHaveCount(0);
 });
 
 const poiHealth = (items) => ({

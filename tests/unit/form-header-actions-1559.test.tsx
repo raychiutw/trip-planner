@@ -17,7 +17,6 @@ import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import AddStopPage from '../../src/pages/AddStopPage';
 import ChangePoiPage from '../../src/pages/ChangePoiPage';
 import EntryActionPage from '../../src/pages/EntryActionPage';
 import EditTripPage from '../../src/pages/EditTripPage';
@@ -45,9 +44,9 @@ vi.mock('../../src/components/shell/GlobalBottomNav', () => ({ default: () => nu
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
 const searchRow = { place_id: 'place-1', name: '東京塔', lat: 35.65, lng: 139.75, category: 'attraction' };
 
-/** 標題列：OperationShell 的 StackPanelHeader 或 TitleBar。 */
+/** 標題列：OperationShell 的 StackPanelHeader、視窗的 FormTitleBar 或 TitleBar。 */
 const headerOf = () =>
-  (screen.queryByTestId('stack-panel-header') ?? screen.getByTestId('titlebar')) as HTMLElement;
+  (screen.queryByTestId('stack-panel-header') ?? screen.queryByTestId('form-title-bar') ?? screen.getByTestId('titlebar')) as HTMLElement;
 
 /** 錯誤橫幅必須緊貼標題列：中間最多只隔一條摘要列。 */
 function expectAlertRightBelowHeader(message: RegExp | string) {
@@ -66,7 +65,6 @@ function mount(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
-        <Route path="/trip/:tripId/add-stop" element={<AddStopPage />} />
         <Route path="/trip/:tripId/stop/:entryId/change-poi" element={<ChangePoiPage />} />
         <Route path="/trip/:tripId/stop/:entryId/copy" element={<EntryActionPage action="copy" />} />
         <Route path="/trip/:tripId/edit" element={<EditTripPage />} />
@@ -134,51 +132,11 @@ describe('TitleBarPrimaryAction（owner 點 1、5）', () => {
   });
 });
 
-describe('AddStopPage', () => {
-  it('完成在標題列、無底部列、無取消鈕、計數在摘要列', async () => {
-    mount('/trip/t1/add-stop?day=1');
-    const head = headerOf();
-    const confirm = within(head).getByTestId('add-stop-confirm');
-    expect(confirm).toHaveTextContent('完成');
-    expectNoBottomBar();
-    expect(screen.queryByTestId('add-stop-cancel')).toBeNull();
-    expect(screen.getByTestId('add-stop-counter').closest('.tp-form-summary')).not.toBeNull();
-  });
-
-  it('送出失敗：role=alert 橫幅緊貼標題列，完成恢復可點可重試', async () => {
-    mount('/trip/t1/add-stop?day=1');
-    fireEvent.input(screen.getByTestId('add-stop-search-input'), { target: { value: '東京' } });
-    fireEvent.click(await screen.findByTestId('add-stop-search-card-place-1'));
-    apiFetchRaw.mockImplementation(async (path) => (path.startsWith('/poi-search') ? json({ results: [searchRow] }) : json({ error: { message: '網路異常' } }, 500)));
-    const confirm = within(headerOf()).getByTestId('add-stop-confirm');
-    fireEvent.click(confirm);
-    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
-    expectAlertRightBelowHeader(/./);
-    expect(within(headerOf()).getByTestId('add-stop-confirm')).toBeEnabled();
-  });
-
-  it('送出中：busy label、disabled、aria-busy，返回鈕停用', async () => {
-    mount('/trip/t1/add-stop?day=1');
-    fireEvent.input(screen.getByTestId('add-stop-search-input'), { target: { value: '東京' } });
-    fireEvent.click(await screen.findByTestId('add-stop-search-card-place-1'));
-    apiFetchRaw.mockImplementation(() => new Promise<Response>(() => {}));
-    fireEvent.click(within(headerOf()).getByTestId('add-stop-confirm'));
-    const confirm = await waitFor(() => {
-      const el = within(headerOf()).getByTestId('add-stop-confirm');
-      expect(el).toBeDisabled();
-      return el;
-    });
-    expect(confirm).toHaveAttribute('aria-busy', 'true');
-    expect(confirm).toHaveTextContent('加入中⋯');
-    expect(screen.getByTestId('stack-panel-back') ?? screen.getByTestId('stack-panel-close')).toBeDisabled();
-  });
-});
-
 describe('ChangePoiPage', () => {
   it('確認在標題列、無底部列、無取消鈕、摘要列有已選計數', async () => {
     mount('/trip/t1/stop/42/change-poi?mode=master');
     const submit = within(headerOf()).getByTestId('change-poi-submit');
-    expect(submit).toHaveTextContent('置換景點');
+    expect(submit).toHaveTextContent('換景點');
     expectNoBottomBar();
     expect(screen.queryByTestId('change-poi-cancel')).toBeNull();
     expect(screen.getByTestId('change-poi-counter').closest('.tp-form-summary')).not.toBeNull();
@@ -210,12 +168,13 @@ describe('ChangePoiPage', () => {
 });
 
 describe('EntryActionPage', () => {
-  it('確認在標題列、無底部列、無取消鈕', async () => {
+  it('左 ✕、右文字膠囊；還沒選日期時停用但留在原位', async () => {
     mount('/trip/t1/stop/42/copy');
     const confirm = await waitFor(() => within(headerOf()).getByTestId('entry-action-confirm'));
     expect(confirm).toHaveTextContent('複製');
     expectNoBottomBar();
-    expect(screen.queryByTestId('entry-action-cancel')).toBeNull();
+    expect(within(headerOf()).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['取消', '複製']);
+    expect(confirm).toBeDisabled();
   });
 
   it('送出失敗：role=alert 橫幅緊貼標題列（不再埋在清單後面）、確認恢復可點', async () => {
