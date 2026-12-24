@@ -1,3 +1,4 @@
+import { WEEKDAYS } from '../formDate';
 import { apportion, type SplitMethod } from '../splitCore';
 import type { ExpenseLedger, LedgerExpense } from './types';
 
@@ -41,7 +42,6 @@ export function splitSummary(expense: Pick<LedgerExpense, 'splitMethod' | 'split
   return `${expense.splits.length} 人${METHOD_SUMMARY[expense.splitMethod]}`;
 }
 
-const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
 
 export function dateLabel(date: string | null): string {
   if (!date) return '沒有日期';

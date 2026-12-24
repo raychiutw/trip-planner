@@ -1,6 +1,6 @@
+import { WEEKDAYS } from './formDate';
 import { parseLocalDate } from './mapDay';
 
-const WEEKDAYS = '日一二三四五六';
 
 export function shortDateLabel(iso: string | null | undefined): string | null {
   const d = parseLocalDate(iso);

@@ -9,6 +9,7 @@ import { useParams } from 'react-router-dom';
 import { arrayMove } from '@dnd-kit/sortable';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useCloseSheet } from '../contexts/SheetRouteContext';
+import { WEEKDAYS } from '../lib/formDate';
 import { apiErrorMessage, jsonData, typedApiRaw } from '../lib/api/typed';
 import { EVENT } from '../lib/events';
 import { deleteDay } from '../lib/tripMutations';
@@ -123,7 +124,7 @@ function shiftDateByDays(yyyyMmDd: string, delta: number): string {
 /** v2.33.7: chinese weekday 從 ISO date 算出。 */
 function chineseDayOfWeek(yyyyMmDd: string): string {
   const idx = new Date(yyyyMmDd + 'T00:00:00Z').getUTCDay();
-  return ['日', '一', '二', '三', '四', '五', '六'][idx]!;
+  return WEEKDAYS[idx]!;
 }
 
 /** v2.33.2: ISO date `2026-05-01` → `5/1` short form 對齊 mockup 視覺。 */

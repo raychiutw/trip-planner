@@ -16,6 +16,7 @@
 import { Children, Fragment, isValidElement, useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import Icon from '../shared/Icon';
 import DiscardPrompt from '../form/DiscardPrompt';
+import FormBarConfirm from '../form/FormBarConfirm';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { MQ_COMPACT } from '../../lib/breakpoints';
 import { useRegisteredLargeTitle } from '../../contexts/LargeTitleContext';
@@ -149,20 +150,7 @@ export default function TitleBar({ id, className, title, back, actions, backLabe
       {(items.length > 0 || confirm) && (
         <div className="tp-titlebar-actions">
           {items.length > 0 && <div className="tp-titlebar-group">{items}</div>}
-          {confirm && (
-            <button
-              type="button"
-              className={`tp-form-bar-btn tp-btn ${confirm.text ? '' : 'tp-btn-circle '}tp-btn-primary`}
-              onClick={confirm.onPress}
-              disabled={confirm.disabled || confirm.busy}
-              aria-busy={confirm.busy || undefined}
-              aria-label={confirm.label}
-              title={confirm.label}
-              data-testid={confirm.testId}
-            >
-              {confirm.busy ? <span className="tp-form-bar-spinner" aria-hidden="true" /> : confirm.text ? confirm.label : <Icon name="check" />}
-            </button>
-          )}
+          {confirm && <FormBarConfirm {...confirm} />}
         </div>
       )}
       {account}

@@ -18,7 +18,7 @@ import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useTripDays, useTripDestinations } from '../hooks/useTripRead';
 import { typedApi, unwrap } from '../lib/api/typed';
 import { createEntries, type CreateEntryBody } from '../lib/entryMutations';
-import { selectDefaultCenter, type Coord } from '../lib/locationPicker';
+import { coordOf, selectDefaultCenter, type Coord } from '../lib/locationPicker';
 import { buildPoiNote } from '../lib/poiNote';
 import { noticeRecompute } from '../lib/recomputeNotice';
 
@@ -39,10 +39,6 @@ interface PendingStop {
 function dayLabel({ dayNum, date, dayOfWeek }: DayRow): string {
   const [, month, day] = (date ?? '').split('-').map(Number);
   return `Day ${dayNum}${month && day ? ` · ${month}/${day}` : ''}${dayOfWeek ? `（${dayOfWeek}）` : ''}`;
-}
-
-function coordOf(place: { lat?: number | null; lng?: number | null } | null | undefined): Coord | null {
-  return place?.lat != null && place.lng != null ? { lat: place.lat, lng: place.lng } : null;
 }
 
 function lastStopOf(day: DayRow | undefined): Coord | null {

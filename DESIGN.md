@@ -48,7 +48,7 @@
 | `--color-accent-bg`＋`--color-selected-fg` | 選中底與字（[ADR-0013](docs/adr/0013-selection-style-tonal-bg-solid-icon.md)） |
 | `--color-accent-text` | 柔褐文字與連結，疊頁面、卡片、灰底、選中底都 ≥4.5 |
 | `--color-caramel*`、`--color-cocoa*` | 焦糖、深可可，各有本色、`-bg`、`-text`、`-foreground` |
-| `--color-switch-thumb`、`--color-segment-on` | 開關圓鈕、分段選中格 |
+| `--color-segment-on` | 分段選中格 |
 
 > **Day palette exception**: 10 色 Tailwind -500（sky/teal/amber/rose/violet/lime/orange/cyan/fuchsia/emerald）**只用於地圖 polyline 與 entry card**（map polyline + Map page bottom entry card num/eyebrow）。對應 Data Visualization 例外。**Day 指示 tab（day strip / MapDayTab）嚴守 柔褐主色 accent 統一色系**（idle eyebrow muted、active accent-bg 淡柔褐底 + selected-fg，ADR-0013），**地圖與 Trip 明細頁一致、都不套 dayColor**（owner 2026-07-24「地圖模式 day tab 移除依日期不同顏色，回到統一色系」；此前地圖 day strip eyebrow 曾套 per-day 色，已退場）。理由：多色服務於地圖 N 條 polyline 視覺區分需求；day tab chrome 一致性更重要，且淺色天（amber/lime）在膠囊上對比不足。
 

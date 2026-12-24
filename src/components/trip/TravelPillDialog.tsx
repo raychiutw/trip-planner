@@ -10,6 +10,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Icon from '../shared/Icon';
 import FormSheet from '../form/FormSheet';
 import { FormChoiceRow, FormGroup, FormInputRow, FormRow, FormSwitchRow, FormTextRow } from '../form/FormRows';
+import { cappedSave } from '../../lib/cappedSave';
 import { jsonData, typedApiRaw } from '../../lib/api/typed';
 import { saveSegment } from '../../lib/segmentMutations';
 import { useAutosave } from '../../hooks/useAutosave';
@@ -54,7 +55,6 @@ interface Choice {
 }
 
 const NO_TRAVEL = 'sameplace';
-const FLUSH_TIMEOUT_MS = 1200;
 
 function parseMin(input: string): number | null {
   if (!/^\d+$/.test(input.trim())) return null;
@@ -159,12 +159,7 @@ export default function TravelPillDialog({
 
   const flush = async () => {
     if (!commit()) return false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const done = await Promise.race([
-      autosave.flush().catch(() => false),
-      new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), FLUSH_TIMEOUT_MS); }),
-    ]);
-    clearTimeout(timer);
+    const done = await cappedSave(autosave.flush());
     return done && !autosave.hasUnsaved();
   };
 

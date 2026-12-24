@@ -19,6 +19,7 @@ import ErrorBanner from '../components/shared/ErrorBanner';
 import Icon from '../components/shared/Icon';
 import ToastContainer, { showToast } from '../components/shared/Toast';
 import { useRequireAuth } from '../hooks/useRequireAuth';
+import { useUnloadWarning } from '../hooks/useUnloadWarning';
 import { useNavigateBack } from '../hooks/useNavigateBack';
 import { useSheetStack } from '../contexts/SheetStackContext';
 import { ApiError } from '../lib/errors';
@@ -258,12 +259,7 @@ function ShareLinks({ tripId }: { tripId: string }) {
   const initial = useMemo(() => draftOf(editing), [editing]);
   const dirty = step === 'form' && JSON.stringify(draft) !== JSON.stringify(initial);
 
-  useEffect(() => {
-    if (!dirty) return;
-    const onBeforeUnload = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
-    window.addEventListener('beforeunload', onBeforeUnload);
-    return () => window.removeEventListener('beforeunload', onBeforeUnload);
-  }, [dirty]);
+  useUnloadWarning(() => dirty);
 
   const shownStep = useRef(step);
   useLayoutEffect(() => {

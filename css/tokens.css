@@ -49,7 +49,6 @@ body:not(.dark) { color-scheme: light; }
     --color-hero: #E9D8C1;
     --color-foreground: #2A1F18;
     --color-muted: #655241;
-    --color-switch-thumb: #FDF9F2;
     --color-segment-on: #FDF9F2;
     --color-border: #DCCFBD;
     --color-line-strong: #C8B89F;
@@ -110,6 +109,12 @@ body:not(.dark) { color-scheme: light; }
     --spacing-8: 32px;
     --spacing-10: 40px;
 
+    /* AppShell layout grid templates（只看可用寬度）。
+     *   ≥1024px: 側欄 230（含左側 12 的間距）／主區／右欄
+     *   720–1023px: 側欄收起，主區／右欄；沒開右欄時主區滿版
+     *   <720px（<1024px 起沒有固定側欄）: 單欄 + 底部浮動玻璃膠囊 tab
+     * 右欄佔主區＋右欄的 45%，最窄 360、最寬 420（和 App 相同）；拖過分隔線後由 usePaneDivider 給寬度。
+     */
     --grid-pane-desktop: minmax(0, 1fr) clamp(360px, (100% - 230px) * 0.45, 420px);
     --grid-pane-medium: minmax(0, 1fr) clamp(360px, 45%, 420px);
     /* #1140 item 8/9（owner 2026-07-24「輸入框/地圖 POI 卡與 root tab 間距過高」）：底部浮動玻璃

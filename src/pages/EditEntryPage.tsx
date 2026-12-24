@@ -31,11 +31,11 @@ import type { ErrorCodeType } from '../types/api';
 import { ApiError } from '../lib/errors';
 import { noticeRecompute, STOP_DELETED_RECOMPUTE_FAILED } from '../lib/recomputeNotice';
 import { EVENT } from '../lib/events';
-import { selectDefaultCenter } from '../lib/locationPicker';
+import { cappedSave } from '../lib/cappedSave';
+import { coordOf, selectDefaultCenter } from '../lib/locationPicker';
 import { haversineMeters, avgLatLng, CROSS_REGION_THRESHOLD_M, type LatLng } from '../lib/geo';
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
-const FLUSH_LIMIT_MS = 1200;
 const PLACES_FAILED = '地點資料讀取失敗，備選可能沒有列出。';
 
 type PlaceApi = Partial<Omit<StopPlace, 'name'>> & { name?: string | null };
@@ -115,19 +115,6 @@ function extractSiblingCoords(
     }
   }
   return out;
-}
-
-function coordOf(place: { lat?: number | null; lng?: number | null } | null | undefined): LatLng | null {
-  return place?.lat != null && place.lng != null ? { lat: place.lat, lng: place.lng } : null;
-}
-
-/** 1.2 秒只停止等待；逾時、離線與失敗都留在原處，由使用者重試或明確捨棄。 */
-function cappedSave(task: Promise<boolean>): Promise<boolean> {
-  let timer: ReturnType<typeof setTimeout>;
-  return Promise.race([
-    task.catch(() => false),
-    new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), FLUSH_LIMIT_MS); }),
-  ]).finally(() => clearTimeout(timer));
 }
 
 interface StopForm {
