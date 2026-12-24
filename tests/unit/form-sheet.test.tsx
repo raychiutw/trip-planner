@@ -159,6 +159,31 @@ describe('FormSheet 下一步', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it('連續推入兩步再逐步退回：每一步的焦點都回到原來的按鈕', () => {
+    function Nested() {
+      const [page, setPage] = useState<'main' | 'places' | 'change'>('main');
+      const steps = {
+        main: null,
+        places: { title: '管理地點', testId: 'places', onBack: () => setPage('main'), content: <button type="button" data-testid="change-row" onClick={() => setPage('change')}>換成別的地點</button> },
+        change: { title: '換景點', testId: 'change', onBack: () => setPage('places'), content: null },
+      };
+      return (
+        <FormSheet title="編輯停留點" testId="sheet" onClose={vi.fn()} step={steps[page]}>
+          <button type="button" onClick={() => setPage('places')}>管理地點</button>
+        </FormSheet>
+      );
+    }
+    render(<Nested />);
+    fireEvent.click(screen.getByRole('button', { name: '管理地點' }));
+    expect(screen.getByTestId('places')).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: '換成別的地點' }));
+    expect(screen.getByTestId('change')).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: '返回' }));
+    expect(screen.getByRole('button', { name: '換成別的地點' })).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: '返回' }));
+    expect(screen.getByRole('button', { name: '管理地點' })).toHaveFocus();
+  });
+
   it('Esc 先退回上一步，不關閉整個視窗', () => {
     const onClose = vi.fn();
     render(<Stepped onClose={onClose} />);

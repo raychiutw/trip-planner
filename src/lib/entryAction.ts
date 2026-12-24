@@ -5,6 +5,7 @@
  * 2026-05-03 modal-to-fullpage migration: 取代 EntryActionPopover 內 export。
  * shortenDateLabel 為純字串轉換 (無 React)，DayOption 為純 type。
  */
+import { parseClockToMinutes } from './drag-strategy';
 
 export interface DayOption {
   dayNum: number;
@@ -41,6 +42,17 @@ export function shortenDateLabel(label: string): string {
   const dom = parseInt(m[2]!, 10);
   const rest = m[3] ?? '';
   return `${month}/${dom}${rest}`;
+}
+
+/** 依開始時間排進目標日的位置；沒有時間的排最後。 */
+export function entrySlot(
+  timeline: ReadonlyArray<{ id: number; startTime?: string | null }>,
+  startTime: string | null | undefined,
+): { before: number[]; after: number[] } {
+  const start = parseClockToMinutes(startTime ?? '');
+  const later = start == null ? -1 : timeline.findIndex((e) => (parseClockToMinutes(e.startTime ?? '') ?? -1) > start);
+  const ids = timeline.map((e) => e.id);
+  return later < 0 ? { before: ids, after: [] } : { before: ids.slice(0, later), after: ids.slice(later) };
 }
 
 export const ENTRY_ACTION_TIME_SLOTS = [

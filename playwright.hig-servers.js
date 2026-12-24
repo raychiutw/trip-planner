@@ -18,7 +18,7 @@ const HIG_WEB_SERVERS = [
   { command: NEWAPI_CMD, port: 3001, reuseExistingServer: true, timeout: 120000 },
 ];
 
-// 預設 config 以此排除、HIG config 以此納入；add-stop-page 要用這份建置才有假地圖。
-const HIG_SPECS = /(hig-(scenes|a11y-collect)|add-stop-page)\.spec\.js$/;
+// 預設 config 以此排除、HIG config 以此納入；add-stop-page、map-controls 要用這份建置才有假地圖。
+const HIG_SPECS = /(hig-(scenes|a11y-collect)|add-stop-page|map-controls)\.spec\.js$/;
 
 module.exports = { HIG_WEB_SERVERS, HIG_SPECS };

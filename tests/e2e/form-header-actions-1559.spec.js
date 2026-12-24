@@ -187,7 +187,9 @@ test.describe('編輯行程的視窗', () => {
     const toggle = page.getByRole('switch', { name: '公開行程' });
     const note = page.getByRole('group', { name: '發布' }).getByText(/任何知道網址的人都能看到完整行程，包含訂位資訊、備註與緊急聯絡人。/);
     for (const on of [false, true]) {
-      await toggle.setChecked(on);
+      await toggle.click();
+      if (on) await page.getByRole('alertdialog', { name: '公開這個行程？' }).getByRole('button', { name: '公開' }).click();
+      await expect(toggle).toBeChecked({ checked: on });
       await note.scrollIntoViewIfNeeded();
       await expect(note).toBeVisible();
       const fits = await note.evaluate((el) => {
