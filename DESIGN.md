@@ -768,7 +768,7 @@ owner 2026-07-18「6 條全接」+ 2026-07-21「桌機三欄 shell panel 化」�
 - **卡片底不分類**：`--color-secondary` 底，類型只上在分類標籤（見 Stop Type Color Convention）。`data-now="true"` → 編號 node accent 實心；`data-past="true"` → opacity 0.55。
 
 ### Travel Connector
-- Stop 之間的交通段（travel pill）：內容膠囊（高 36、字 15），焦糖淡底、文字與圖示。
+- Stop 之間的交通段（travel pill）：內容膠囊（高 36、字 15），焦糖淡底、文字與圖示。可點的膠囊不加箭頭（縮小後看起來像多一個「·」）。
 - 縮排 40px，對齊停留點卡片左緣。
 - **交通方式視窗（#1919）**：點膠囊開 `FormSheet`，手機底部、iPad 與桌機置中，自動儲存所以只有 ✓「完成」。由上而下：
   1. 路程：「A → B」、小字「5.3 km · 自動計算」（手動填寫／計算中…／還沒有存到）、右側「11 分」或「—」

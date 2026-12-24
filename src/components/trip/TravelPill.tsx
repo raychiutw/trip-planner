@@ -56,11 +56,6 @@ const SCOPED_STYLES = `
   min-width: 0; max-width: 100%;
   overflow-wrap: anywhere;
 }
-.tp-travel-pill-affordance {
-  color: var(--color-muted); opacity: 0.6;
-  font-size: var(--font-size-eyebrow); line-height: 1;
-  margin-left: 2px;
-}
 /* 車程重算中 status chip — 焦糖淡底（移動色系），非警示；self-healing 自動補算，無手動鈕 */
 .tp-travel-pill-stale {
   display: inline-flex; align-items: center; gap: 4px;
@@ -332,9 +327,6 @@ export default function TravelPill({
           </Fragment>
         ))}
       </span>
-      {isInteractive && (
-        <span className="tp-travel-pill-affordance" aria-hidden="true">▾</span>
-      )}
     </>
   );
 

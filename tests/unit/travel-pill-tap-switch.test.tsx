@@ -10,7 +10,7 @@
  *
  * 驗證：
  *   - 沒 segment props → 唯讀
- *   - 有 segment props → button + ▾ affordance + click 開 dialog
+ *   - 有 segment props → button + click 開 dialog
  *   - 自動方式 chip click → 立即 PATCH（不帶 min）
  *   - 手填方式（地鐵）+ min + onBlur → PATCH 帶 mode + submode + min
  *   - 單軌 chip click → PATCH transit + submode=monorail（自動，不帶 min）
@@ -65,12 +65,11 @@ describe('TravelPill — interactive auto-save (v2.55.45 多方式)', () => {
     noTravel: null,
   };
 
-  it('segment + tripId → render 為 button + ▾ affordance', () => {
+  it('segment + tripId → render 為 button', () => {
     render(<TravelPill segment={baseSegment} tripId="trip-1" />);
     const pill = screen.getByTestId('travel-pill');
     expect(pill.tagName).toBe('BUTTON');
     expect(pill).toHaveAttribute('aria-label', expect.stringContaining('交通方式'));
-    expect(pill.textContent).toContain('▾');
   });
 
   it('click pill → 開 dialog（8 種方式的清單 + driving 打勾、無恢復鈕）', () => {
@@ -350,8 +349,8 @@ describe('TravelPill — interactive auto-save (v2.55.45 多方式)', () => {
     expect(apiFetchRawMock).not.toHaveBeenCalled();
   });
 
-  it('交通段的最後沒有多餘的「·」', () => {
-    render(<TravelPill segment={{ ...baseSegment, description: '走國道' }} />);
+  it('交通段的最後沒有多餘的記號（縮小的 ▾ 看起來就是「·」）', () => {
+    render(<TravelPill segment={{ ...baseSegment, description: '走國道' }} tripId="trip-1" />);
     const pill = screen.getByTestId('travel-pill');
     expect(pill.textContent).toBe('11 min·5.3 km');
     expect(screen.getByTestId('travel-desc').textContent).toBe('走國道');
