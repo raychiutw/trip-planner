@@ -1,9 +1,9 @@
 /**
- * EditEntryPage — 編輯停留點、管理地點與換景點。
+ * EditEntryPage — 編輯停留點、管理地點、編輯地點資訊與換景點。
  *
- * Routes: `/trip/:tripId/stop/:entryId/(edit|places|change-poi)`
- * （由 main.tsx 的 SheetRoutes 畫出：手機是底部視窗，720 以上在右欄；三個網址共用同一份畫面，往下一步推入）。
- * 時間與說明在停下 800ms 後儲存；正選、備選、分類各自即時送出；備註與訂位逐列自動儲存。
+ * Routes: `/trip/:tripId/stop/:entryId/(edit|places|place-info|change-poi)`
+ * （由 main.tsx 的 SheetRoutes 畫出：手機是底部視窗，720 以上在右欄；四個網址共用同一份畫面，往下一步推入）。
+ * 時間與說明在停下 800ms 後儲存；正選與備選即時送出；地點資訊、換景點按 ✓ 才送出。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -12,28 +12,31 @@ import FormSheet, { type FormSheetStep } from '../components/form/FormSheet';
 import { FormGroup, FormRow, FormTextAreaRow, FormTimeRow } from '../components/form/FormRows';
 import ConfirmModal from '../components/shared/ConfirmModal';
 import ToastContainer, { showToast } from '../components/shared/Toast';
-import type { NoteSave } from '../components/trip/PerPoiNoteRow';
-import StopPlaces, { type AlternatePoi, type MasterPoi } from '../components/trip/StopPlaces';
+import ChangePlaceStep, { CHANGE_PLACE_TEXT, type ChangePlaceMode } from '../components/trip/ChangePlaceStep';
+import PlaceInfoStep from '../components/trip/PlaceInfoStep';
+import StopPlaces, { type StopPlace } from '../components/trip/StopPlaces';
 import { useCloseSheet, useSheetStepBack } from '../contexts/SheetRouteContext';
+import { canEditTrip, useMyTrips } from '../hooks/useMyTrips';
 import { useRequireAuth } from '../hooks/useRequireAuth';
+import type { StepBar } from '../hooks/useStepBar';
 import { getReadCache } from '../lib/offline';
 import { dayKey, entryKey } from '../lib/offline/tripOfflineOps';
-import { useTripDays } from '../hooks/useTripRead';
+import { useTripDays, useTripDestinations } from '../hooks/useTripRead';
 import { shortenDateLabel } from '../lib/entryAction';
 import { POI_TYPE_LABELS, type PoiType } from '../lib/poiCategory';
 import { routes } from '../lib/routes';
 import { typedApi, unwrap } from '../lib/api/typed';
-import { setMaster, deleteEntry, updateEntry, updateEntryPoi, removeAlternate, reorderAlternates } from '../lib/entryMutations';
+import { setMaster, deleteEntry, updateEntry, removeAlternate, reorderAlternates } from '../lib/entryMutations';
 import type { ErrorCodeType } from '../types/api';
 import { ApiError } from '../lib/errors';
 import { EVENT } from '../lib/events';
+import { selectDefaultCenter } from '../lib/locationPicker';
 import { haversineMeters, avgLatLng, CROSS_REGION_THRESHOLD_M, type LatLng } from '../lib/geo';
-import ChangePoiPage, { type ChangePoiBar } from './ChangePoiPage';
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const FLUSH_LIMIT_MS = 1200;
 
-type EntryPoiPayload = Omit<AlternatePoi, 'sortOrder'> & { sortOrder?: number | null };
+type PlaceApi = Partial<Omit<StopPlace, 'name'>> & { name?: string | null };
 
 // API 走 json() 自動 deepCamel — 必須用 camelCase 讀，不是 DB snake_case。
 interface EntryApi {
@@ -45,17 +48,8 @@ interface EntryApi {
   endTime?: string | null;
   description?: string | null;
   note?: string | null;
-  master?: {
-    poiId?: number;
-    name?: string | null;
-    type?: string | null;
-    note?: string | null;
-    address?: string | null;
-    rating?: number | null;
-    lat?: number | null;
-    lng?: number | null;
-  } | null;
-  alternates?: EntryPoiPayload[];
+  master?: PlaceApi | null;
+  alternates?: PlaceApi[];
   entryPoisVersion?: string | number | null;
 }
 
@@ -71,8 +65,8 @@ interface DayApi {
   dayNum?: number;
   timeline?: Array<{
     id?: number | null;
-    master?: EntryApi['master'];
-    alternates?: EntryPoiPayload[];
+    master?: PlaceApi | null;
+    alternates?: PlaceApi[];
     entryPoisVersion?: string | number | null;
   }>;
 }
@@ -95,24 +89,13 @@ function formatDuration(minutes: number): string {
   return [h && `${h} 小時`, m && `${m} 分`].filter(Boolean).join(' ');
 }
 
-// Restaurant / coord fields shared between init useEffect and refreshEntryPois —
-// 抽 helper 避免 drift（v2.28.0 ship 時 refresh path 漏抄 restaurant fields → swap 後 chips 消失）。
-function mapAlternate(a: EntryPoiPayload): AlternatePoi {
-  return {
-    poiId: a.poiId,
-    name: a.name ?? '景點',
-    sortOrder: a.sortOrder ?? 0,
-    type: a.type ?? null,
-    category: a.category ?? null,
-    hours: a.hours ?? null,
-    rating: a.rating ?? null,
-    price: a.price ?? null,
-    reservation: a.reservation ?? null,
-    reservationUrl: a.reservationUrl ?? null,
-    note: a.note ?? null,
-    lat: a.lat ?? null,
-    lng: a.lng ?? null,
-  };
+function placeFrom(place: PlaceApi | null | undefined): StopPlace | null {
+  if (place?.poiId == null) return null;
+  return { ...place, poiId: place.poiId, name: place.name ?? '景點' };
+}
+
+function placesFrom(places: PlaceApi[]): StopPlace[] {
+  return places.flatMap((place) => placeFrom(place) ?? []);
 }
 
 /** Pluck master coords from timeline siblings (exclude self). 用於 cross-region warning。 */
@@ -132,18 +115,8 @@ function extractSiblingCoords(
   return out;
 }
 
-function masterFrom(master: EntryApi['master']): MasterPoi | null {
-  if (master?.poiId == null) return null;
-  return {
-    poiId: master.poiId,
-    name: master.name ?? '景點',
-    type: master.type ?? null,
-    note: master.note ?? null,
-    address: master.address ?? null,
-    rating: master.rating ?? null,
-    lat: master.lat ?? null,
-    lng: master.lng ?? null,
-  };
+function coordOf(place: { lat?: number | null; lng?: number | null } | null | undefined): LatLng | null {
+  return place?.lat != null && place.lng != null ? { lat: place.lat, lng: place.lng } : null;
 }
 
 /** 1.2 秒只停止等待；逾時、離線與失敗都留在原處，由使用者重試或明確捨棄。 */
@@ -169,26 +142,31 @@ export default function EditEntryPage() {
 }
 
 function EditEntryPageContent() {
-  const signedIn = !!useRequireAuth().user;
+  const { user } = useRequireAuth();
+  const signedIn = !!user;
+  const { trips } = useMyTrips(user?.id);
   const { tripId = '', entryId: entryIdParam } = useParams<{ tripId: string; entryId: string }>();
   const entryId = Number(entryIdParam);
-  const { pathname, state } = useLocation();
+  const trip = trips?.find((it) => it.tripId === tripId);
+  const viewOnly = !!trip && !canEditTrip(trip, user?.id);
+  const { pathname, search, state } = useLocation();
   const depth = (state as { depth?: number } | null)?.depth ?? 1;
   const navigate = useNavigate();
   const close = useCloseSheet();
   const stepBack = useSheetStepBack();
-  const page = pathname.endsWith('/places') ? 'places' : pathname.endsWith('/change-poi') ? 'change-poi' : 'edit';
+  const page = (['places', 'place-info', 'change-poi'] as const).find((it) => pathname.endsWith(`/${it}`)) ?? 'edit';
+  const query = new URLSearchParams(search);
   const push = (path: string) => navigate(path, { state: { opStacked: true, depth: depth + 1 } });
 
   const [entry, setEntry] = useState<EntryApi | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [alternates, setAlternates] = useState<AlternatePoi[]>([]);
-  const [masterSummary, setMasterSummary] = useState<MasterPoi | null>(null);
+  const [alternates, setAlternates] = useState<StopPlace[]>([]);
+  const [masterSummary, setMasterSummary] = useState<StopPlace | null>(null);
   const [entryPoisVersion, setEntryPoisVersion] = useState<string | null>(null);
   /** 當日其他 entries 的 master 座標（cross-region warning 基準）。 */
   const [siblingMasterCoords, setSiblingMasterCoords] = useState<LatLng[]>([]);
-  const [altSwapConfirm, setAltSwapConfirm] = useState<AlternatePoi | null>(null);
-  const [altRemoveConfirm, setAltRemoveConfirm] = useState<AlternatePoi | null>(null);
+  const [altSwapConfirm, setAltSwapConfirm] = useState<StopPlace | null>(null);
+  const [altRemoveConfirm, setAltRemoveConfirm] = useState<StopPlace | null>(null);
   const [showDeleteStopConfirm, setShowDeleteStopConfirm] = useState(false);
   const [altPending, setAltPending] = useState<number | null>(null);
   const [altError, setAltError] = useState<string | null>(null);
@@ -200,37 +178,14 @@ function EditEntryPageContent() {
   const [failed, setFailed] = useState<StopForm | null>(null);
   const setField = (field: keyof StopForm) => (value: string) => setForm((f) => ({ ...f, [field]: value }));
 
-  /** 更改某個 POI（正選或備選）的分類。後端 PATCH 走 re-point，回傳新的 effective poiId。 */
-  const handleChangeCategory = useCallback(
-    async (poiId: number, isMaster: boolean, newType: PoiType) => {
-      if (!tripId) return;
-      try {
-        const r = await updateEntryPoi<{ poiId: number; type: string }>(tripId, entryId, entryDayNumRef.current, poiId, { poi_type: newType });
-        if (!r.ok) throw new Error(r.message || '更新分類失敗');
-        const newPoiId = r.data.poiId;
-        if (isMaster) {
-          setMasterSummary((s) => (s ? { ...s, poiId: newPoiId, type: newType } : s));
-        } else {
-          setAlternates((alts) =>
-            alts.map((a) => (a.poiId === poiId ? { ...a, poiId: newPoiId, type: newType } : a)),
-          );
-        }
-        showToast('已更新分類', 'success');
-      } catch (err) {
-        showToast(err instanceof Error ? err.message : '更新分類失敗', 'error');
-      }
-    },
-    [tripId, entryId],
-  );
-
   const applyDay = useCallback((dayData: DayApi) => {
     const timeline = Array.isArray(dayData.timeline) ? dayData.timeline : [];
     setSiblingMasterCoords(extractSiblingCoords(timeline, entryId));
     const me = timeline.find((e) => e.id === entryId);
     if (!me) return null;
-    const master = masterFrom(me.master);
+    const master = placeFrom(me.master);
     if (master) setMasterSummary(master);
-    if (Array.isArray(me.alternates)) setAlternates(me.alternates.map(mapAlternate));
+    if (Array.isArray(me.alternates)) setAlternates(placesFrom(me.alternates));
     if (me.entryPoisVersion != null) setEntryPoisVersion(String(me.entryPoisVersion));
     return me;
   }, [entryId]);
@@ -250,9 +205,9 @@ function EditEntryPageContent() {
         setEntry(data);
         setForm(loaded);
         setSaved(loaded);
-        const master = masterFrom(data.master);
+        const master = placeFrom(data.master);
         if (master) setMasterSummary(master);
-        setAlternates((data.alternates ?? []).map(mapAlternate));
+        setAlternates(placesFrom(data.alternates ?? []));
         if (data.entryPoisVersion != null) setEntryPoisVersion(String(data.entryPoisVersion));
       } catch (err) {
         if (!cancelled) setLoadError(err instanceof Error ? err.message : '載入失敗');
@@ -348,19 +303,6 @@ function EditEntryPageContent() {
     return () => clearTimeout(timer);
   }, [dirty, endBeforeStart, failed, form, saved, save]);
 
-  // v2.55.x：per-POI 備註 autosave 的註冊表。離開前先 await 沖出 pending 備註 PATCH，
-  // 確保返回時重新 fetch 的 days 讀到已 commit 的新值（否則 debounce PATCH 未 commit 就被返回的
-  // GET 搶先讀到舊值 = 「改備註返回沒生效、F5 才對」的 stale race）。
-  const noteSavesRef = useRef<Set<NoteSave>>(new Set());
-  const registerNoteFlush = useCallback((note: NoteSave) => {
-    noteSavesRef.current.add(note);
-    return () => { noteSavesRef.current.delete(note); };
-  }, []);
-  const notesSave = useMemo(() => ({
-    get pending() { return [...noteSavesRef.current].some((note) => note.pending()); },
-    flush: async () => (await Promise.all([...noteSavesRef.current].map((note) => cappedSave(note.flush())))).every(Boolean),
-    discard: () => noteSavesRef.current.forEach((note) => note.cancel()),
-  }), []);
   const allSaved = async () => {
     const saveForm = async () => {
       while (saveTaskRef.current || formDirty()) {
@@ -368,10 +310,10 @@ function EditEntryPageContent() {
       }
       return true;
     };
-    const [formSaved, notesSaved] = await Promise.all([cappedSave(saveForm()), notesSave.flush()]);
+    const formSaved = await cappedSave(saveForm());
     if (!openRef.current) return false;
-    if (!formSaved || !notesSaved) setError((e) => e ?? '還沒儲存完成。可以再按一次 ✓，或捨棄變更。');
-    return formSaved && notesSaved;
+    if (!formSaved) setError((e) => e ?? '還沒儲存完成。可以再按一次 ✓，或捨棄變更。');
+    return formSaved;
   };
 
   // round 9 fix: refreshEntryPois 回傳新的 master + version 供 caller decision logic
@@ -421,7 +363,7 @@ function EditEntryPageContent() {
       : '備選清單已在別處更新，請重新整理頁面後再試');
   }, [refreshEntryPois]);
 
-  const handleSetAsMaster = useCallback(async (alt: AlternatePoi) => {
+  const handleSetAsMaster = useCallback(async (alt: StopPlace) => {
     if (!tripId || altPending) return;
     setAltPending(alt.poiId);
     setAltError(null);
@@ -480,7 +422,7 @@ function EditEntryPageContent() {
     }
   }, [tripId, entryId, entryPoisVersion, altPending, refreshEntryPois, masterSummary]);
 
-  const handleConfirmRemoveAlternate = useCallback(async (alt: AlternatePoi) => {
+  const handleConfirmRemoveAlternate = useCallback(async (alt: StopPlace) => {
     if (!tripId) return;
     setAltPending(alt.poiId);
     setAltError(null);
@@ -557,17 +499,51 @@ function EditEntryPageContent() {
     return () => window.removeEventListener('keydown', onKey);
   }, [save, confirming]);
 
-  const [bar, setBar] = useState<ChangePoiBar | null>(null);
+  const [bar, setBar] = useState<StepBar | null>(null);
+  const stepDoneRef = useRef(false);
+  const reportBar = useCallback((next: StepBar | null) => {
+    if (next === null) stepDoneRef.current = false;
+    if (!stepDoneRef.current) setBar(next);
+  }, []);
   const submitRef = useRef<() => void>(() => {});
   const placesPath = routes.tripStopSheet(tripId, entryId, 'places');
+  const changeMode: ChangePlaceMode = query.get('mode') === 'alternate' ? 'alternate' : 'master';
+  const changeText = CHANGE_PLACE_TEXT[changeMode];
+  const destinations = useTripDestinations(tripId, signedIn && page === 'change-poi');
+  const mapCenter = useMemo(() => selectDefaultCenter({
+    prevEntry: coordOf(masterSummary) ?? siblingMasterCoords[siblingMasterCoords.length - 1],
+    tripDestinations: (destinations ?? []).map(coordOf),
+  }), [masterSummary, siblingMasterCoords, destinations]);
   const leaveChangePoi = depth > 1 ? () => stepBack(placesPath) : close;
-  const finishChangePoi = () => {
+  const finishStep = (leave: () => void) => {
+    stepDoneRef.current = true;
     flushSync(() => setBar(null));
     void refreshEntryPois();
-    leaveChangePoi();
+    leave();
+  };
+  const leavePlaceInfo = () => stepBack(placesPath);
+
+  const infoPoiId = Number(query.get('poi'));
+  const infoPlace = [masterSummary, ...alternates].find((place) => place?.poiId === infoPoiId);
+  const infoRef = useRef<{ poiId: number; place: StopPlace } | null>(null);
+  if (page !== 'place-info') infoRef.current = null;
+  else if (infoPlace) infoRef.current = { poiId: infoPoiId, place: infoPlace };
+  const editedPlace = infoRef.current?.poiId === infoPoiId ? infoRef.current.place : null;
+  const finishPlaceInfo = (change: Partial<StopPlace>) => {
+    const apply = (place: StopPlace) => (place.poiId === infoPoiId ? { ...place, ...change } : place);
+    setMasterSummary((place) => place && apply(place));
+    setAlternates((places) => places.map(apply));
+    finishStep(leavePlaceInfo);
   };
 
   if (!signedIn) return null;
+  if (viewOnly) {
+    return (
+      <FormSheet routed title="編輯停留點" testId="edit-entry-page" onClose={close} autosave={{ pending: false, flush: async () => true, testId: 'edit-entry-done' }}>
+        <p className="tp-form-status">你是檢視成員，只能看</p>
+      </FormSheet>
+    );
+  }
 
   const steps: Record<typeof page, FormSheetStep | null> = {
     edit: null,
@@ -576,7 +552,6 @@ function EditEntryPageContent() {
       testId: 'edit-entry-places',
       routed: true,
       onBack: () => stepBack(routes.tripStopSheet(tripId, entryId, 'edit')),
-      autosave: notesSave,
       error: altError,
       errorTestId: 'edit-entry-alt-error',
       action: masterSummary
@@ -584,30 +559,60 @@ function EditEntryPageContent() {
         : undefined,
       content: (
         <StopPlaces
-          tripId={tripId}
-          entryId={entryId}
           master={masterSummary}
           alternates={alternates}
           pendingPoiId={altPending}
           onChangeMaster={() => push(routes.tripStopSheet(tripId, entryId, 'change-poi'))}
           onSetMaster={setAltSwapConfirm}
           onMove={(poiId, direction) => void handleReorderAlternate(poiId, direction)}
+          onEditInfo={(place) => push(`${routes.tripStopSheet(tripId, entryId, 'place-info')}?poi=${place.poiId}`)}
           onRemove={setAltRemoveConfirm}
-          onChangeCategory={(poiId, isMaster, type) => void handleChangeCategory(poiId, isMaster, type)}
-          registerFlush={registerNoteFlush}
         />
       ),
     },
+    'place-info': {
+      title: '編輯地點資訊',
+      testId: 'place-info-step',
+      routed: true,
+      onBack: leavePlaceInfo,
+      confirm: { label: '儲存', onPress: () => submitRef.current(), disabled: bar?.disabled ?? true, busy: bar?.busy, testId: 'place-info-submit' },
+      dirty: bar?.dirty,
+      error: bar?.error,
+      errorTestId: 'place-info-error',
+      content: editedPlace
+        ? <PlaceInfoStep key={infoPoiId} tripId={tripId} entryId={entryId} dayNum={dayNum} place={editedPlace} onBar={reportBar} submitRef={submitRef} onSaved={finishPlaceInfo} />
+        : entry || loadError
+          ? <p className="tp-form-status" role="alert">{loadError ?? '找不到這個地點，可能已經移除或換成別的地點。'}</p>
+          : <p className="tp-form-status" role="status">載入中⋯</p>,
+    },
     'change-poi': {
-      title: bar?.title ?? '換景點',
+      title: changeText.title,
       testId: 'change-poi-step',
       routed: true,
       onBack: leaveChangePoi,
-      confirm: { label: bar?.label ?? '換景點', onPress: () => submitRef.current(), disabled: bar?.disabled ?? true, busy: bar?.busy, testId: 'change-poi-submit' },
+      confirm: { label: changeText.submit, onPress: () => submitRef.current(), disabled: bar?.disabled ?? true, busy: bar?.busy, testId: 'change-poi-submit' },
       dirty: bar?.dirty,
-      error: bar?.error,
+      error: loadError ? '無法載入這個停留點，請稍後再試。' : bar?.error,
       errorTestId: 'change-poi-error',
-      content: <ChangePoiPage step={{ onBar: setBar, submitRef, onDone: finishChangePoi }} />,
+      content: (
+        <ChangePlaceStep
+          key={changeMode}
+          tripId={tripId}
+          entryId={entryId}
+          dayNum={dayNum}
+          mode={changeMode}
+          initialTab={query.get('tab')}
+          ready={!!entry}
+          currentName={masterSummary?.name}
+          time={[startTime, endTime].filter(Boolean).join('–')}
+          center={mapCenter}
+          entryPoisVersion={entryPoisVersion}
+          onStale={async () => !!await refreshEntryPois()}
+          onBar={reportBar}
+          submitRef={submitRef}
+          onDone={() => finishStep(leaveChangePoi)}
+        />
+      ),
     },
   };
 
@@ -626,9 +631,8 @@ function EditEntryPageContent() {
         testId="edit-entry-page"
         onClose={close}
         autosave={{
-          get pending() { return !!saveTaskRef.current || formDirty() || notesSave.pending; },
+          get pending() { return !!saveTaskRef.current || formDirty(); },
           flush: allSaved,
-          discard: notesSave.discard,
           testId: 'edit-entry-done',
         }}
         error={error}

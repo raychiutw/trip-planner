@@ -26,7 +26,7 @@ test.beforeEach(async ({}, testInfo) => {
 const CASES = [
   { name: 'AddStop 搜尋框', url: `/trip/${TRIP}/add-stop?day=1`, field: '[data-testid="add-stop-search-input"]', ring: '.tp-search-pill' },
   { name: 'ChangePoi 搜尋框', url: `/trip/${TRIP}/stop/101/change-poi`, field: '[data-testid="change-poi-search-input"]', ring: '.tp-search-pill' },
-  { name: 'CustomPoiForm input（ChangePoi 自訂）', url: `/trip/${TRIP}/stop/101/change-poi?tab=custom`, field: '.tp-custom-poi-form-field input' },
+  { name: 'ChangePoi 自訂地點名稱', url: `/trip/${TRIP}/stop/101/change-poi?tab=custom`, field: '[data-testid="add-stop-custom-name"]' },
   { name: 'EditEntry 說明 textarea', url: `/trip/${TRIP}/stop/101/edit`, field: '[data-testid="edit-entry-description-input"]' },
   { name: 'Collab 邀請輸入', url: `/trip/${TRIP}/collab`, field: '.tp-collab-add-input' },
   { name: 'Explore 搜尋框', url: '/explore', field: '[data-testid="explore-search-input"]', ring: '.tp-search-pill' },
@@ -38,8 +38,7 @@ const CASES = [
   { name: 'EditTrip TripSelect trigger', url: `/trip/${TRIP}/edit`, field: '.tp-select-trigger' },
   { name: 'NewTrip 日期列', url: '/trips/new', field: '.tp-form-picker-trigger' },
   { name: 'EditEntry 時間列', url: `/trip/${TRIP}/stop/101/edit`, field: '.tp-form-picker-trigger' },
-  { name: '管理地點 POI 備註 textarea', url: `/trip/${TRIP}/stop/101/places`, field: '.tp-poi-note-input',
-    prepare: async (p) => { await p.getByTestId('edit-entry-poi-note-read-101').click(); } },
+  { name: '編輯地點資訊 備註', url: `/trip/${TRIP}/stop/101/place-info?poi=101`, field: '[data-testid="place-info-note"]' },
   { name: 'Login 表單欄位（.tp-form-row）', url: '/login', field: '.tp-form-row > input' },
 ];
 

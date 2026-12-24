@@ -8,12 +8,12 @@
  */
 
 /** 可以是紅字的文案：刪除、撤銷、登出、停用、錯誤、緊急。 */
-const RED_WORDS = /刪除|移除|撤銷|登出|停用|中斷|捨棄|取代|關閉連結|不正確|錯誤|無法|失敗|過多|過期|失效|無效|上限|要晚於|不能|至少|不可|請|緊急|報案|救護|消防|警察|大使館|還差|還缺|沒有加入|超出|多了|弱|高|必看|風險|Client Secret|放棄|離線|^[+\d][\d\s-]{2,}$|^D?\d+$/;
+const RED_WORDS = /刪除|移除|撤銷|登出|停用|中斷|捨棄|取代|關閉連結|不正確|錯誤|無法|失敗|過多|過期|失效|無效|上限|要晚於|不能|至少|不可|請|緊急|報案|救護|消防|警察|大使館|還差|還缺|沒有加入|剛被更新|超出|多了|弱|高|必看|風險|Client Secret|放棄|離線|^[+\d][\d\s-]{2,}$|^D?\d+$/;
 
 /** 不是按鈕家族的可點元素：表單欄位、列、分頁、選單、卡片、地圖 SDK。標題列與底部分頁列另有自己的規則。 */
 const NOT_BUTTONS = [
   '[aria-haspopup=listbox]', '[aria-haspopup=dialog]', '[role=tab]', '[role=menuitem]', '[role=option]', '[role=switch]', '[role=radio]:not(.tp-segment > *)', '[role=gridcell] *',
-  '.tp-global-bottom-nav *', '.tp-global-bottom-nav', '.tp-sidebar-nav-item', '.tp-trip-item', '.tp-account-card', '.tp-time-trigger', '.tp-poi-note-read', '.tp-rail-note-value', '.tp-ai-health-poi-row', '.gm-style *', '.rdp-root *', '.tp-time-cell',
+  '.tp-global-bottom-nav *', '.tp-global-bottom-nav', '.tp-sidebar-nav-item', '.tp-trip-item', '.tp-account-card', '.tp-time-trigger', '.tp-rail-note-value', '.tp-ai-health-poi-row', '.gm-style *', '.rdp-root *', '.tp-time-cell',
 ].join(',');
 
 async function lookViolations(page) {

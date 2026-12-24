@@ -73,15 +73,25 @@ export function FormRow({ label, detail, value, accessory, leading, onPress, act
   );
 }
 
-type FieldProps<T> = Omit<T, 'onChange' | 'value' | 'className'> & { label: string; value: string; onChange: (value: string) => void; testId?: string };
+type FieldProps<T> = Omit<T, 'onChange' | 'value' | 'className'> & { label: string; value: string; onChange: (value: string) => void; testId?: string; error?: string };
+
+function FormField({ error, children }: { error?: string; children: (aria: { 'aria-invalid'?: true; 'aria-describedby'?: string }) => ReactNode }) {
+  const errorId = useId();
+  return (
+    <div className="tp-form-field">
+      {children(error ? { 'aria-invalid': true, 'aria-describedby': errorId } : {})}
+      {error && <p id={errorId} className="tp-form-field-error" role="alert">{error}</p>}
+    </div>
+  );
+}
 
 /** 整列就是輸入框；名稱給螢幕閱讀器，畫面上看 placeholder。 */
-export function FormTextRow({ label, value, onChange, testId, ...rest }: FieldProps<InputHTMLAttributes<HTMLInputElement>>) {
-  return <div className="tp-form-field"><input type="text" {...rest} className="tp-form-input" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} data-testid={testId} /></div>;
+export function FormTextRow({ label, value, onChange, testId, error, ...rest }: FieldProps<InputHTMLAttributes<HTMLInputElement>>) {
+  return <FormField error={error}>{(aria) => <input type="text" {...rest} {...aria} className="tp-form-input" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} data-testid={testId} />}</FormField>;
 }
 
 /** 左邊看得到名稱、右邊直接輸入的列。 */
-export function FormInputRow({ label, ariaLabel = label, value, onChange, testId, ...rest }: FieldProps<InputHTMLAttributes<HTMLInputElement>> & { ariaLabel?: string }) {
+export function FormInputRow({ label, ariaLabel = label, value, onChange, testId, ...rest }: Omit<FieldProps<InputHTMLAttributes<HTMLInputElement>>, 'error'> & { ariaLabel?: string }) {
   return (
     <label className="tp-form-line tp-form-input-line">
       <span className="tp-form-input-label">{label}</span>
@@ -90,8 +100,8 @@ export function FormInputRow({ label, ariaLabel = label, value, onChange, testId
   );
 }
 
-export function FormTextAreaRow({ label, value, onChange, testId, rows = 3, ...rest }: FieldProps<TextareaHTMLAttributes<HTMLTextAreaElement>>) {
-  return <div className="tp-form-field"><textarea {...rest} rows={rows} className="tp-form-input" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} data-testid={testId} /></div>;
+export function FormTextAreaRow({ label, value, onChange, testId, error, rows = 3, ...rest }: FieldProps<TextareaHTMLAttributes<HTMLTextAreaElement>>) {
+  return <FormField error={error}>{(aria) => <textarea {...rest} {...aria} rows={rows} className="tp-form-input" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} data-testid={testId} />}</FormField>;
 }
 
 interface PickerRowProps {

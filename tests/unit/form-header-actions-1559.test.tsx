@@ -7,9 +7,9 @@
  *   4 StackPanelHeader 新增右側 primary action slot；.tp-page-bottom-bar 對表單頁退役
  *   5 錯誤：標題列正下方 role="alert" 橫幅，主要動作恢復可點；送出中 busy + spinner + disabled，返回也停用
  *
- * 三頁（AddStop / ChangePoi / EntryAction）逐頁驗證：
+ * 逐頁驗證：
  *   - 主要動作在標題列內、沒有 .tp-page-bottom-bar、沒有取消鈕
- *   - 錯誤橫幅緊貼標題列（中間只允許摘要列）
+ *   - 錯誤橫幅緊貼標題列
  *   - 送出中 busy / disabled，返回鈕停用；失敗後動作恢復可點
  */
 import { readFileSync } from 'node:fs';
@@ -17,7 +17,6 @@ import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import ChangePoiPage from '../../src/pages/ChangePoiPage';
 import EntryActionPage from '../../src/pages/EntryActionPage';
 import EditTripPage from '../../src/pages/EditTripPage';
 import NewTripPage from '../../src/pages/NewTripPage';
@@ -48,13 +47,11 @@ const searchRow = { place_id: 'place-1', name: '東京塔', lat: 35.65, lng: 139
 const headerOf = () =>
   (screen.queryByTestId('stack-panel-header') ?? screen.queryByTestId('form-title-bar') ?? screen.getByTestId('titlebar')) as HTMLElement;
 
-/** 錯誤橫幅必須緊貼標題列：中間最多只隔一條摘要列。 */
+/** 錯誤橫幅必須緊貼標題列。 */
 function expectAlertRightBelowHeader(message: RegExp | string) {
   const alert = screen.getByRole('alert');
   expect(alert).toHaveTextContent(message);
-  let prev = alert.previousElementSibling as HTMLElement | null;
-  if (prev?.classList.contains('tp-form-summary')) prev = prev.previousElementSibling as HTMLElement | null;
-  expect(prev).toBe(headerOf());
+  expect(alert.previousElementSibling).toBe(headerOf());
 }
 
 function expectNoBottomBar() {
@@ -65,7 +62,6 @@ function mount(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
-        <Route path="/trip/:tripId/stop/:entryId/change-poi" element={<ChangePoiPage />} />
         <Route path="/trip/:tripId/stop/:entryId/copy" element={<EntryActionPage action="copy" />} />
         <Route path="/trip/:tripId/edit" element={<EditTripPage />} />
         <Route path="/trips/new" element={<NewTripPage />} />
@@ -129,41 +125,6 @@ describe('TitleBarPrimaryAction（owner 點 1、5）', () => {
     expect(btn).toHaveAttribute('aria-busy', 'true');
     expect(btn).toHaveTextContent('建立中⋯');
     expect(btn.querySelector('.tp-titlebar-action-spinner')).not.toBeNull();
-  });
-});
-
-describe('ChangePoiPage', () => {
-  it('確認在標題列、無底部列、無取消鈕、摘要列有已選計數', async () => {
-    mount('/trip/t1/stop/42/change-poi?mode=master');
-    const submit = within(headerOf()).getByTestId('change-poi-submit');
-    expect(submit).toHaveTextContent('換景點');
-    expectNoBottomBar();
-    expect(screen.queryByTestId('change-poi-cancel')).toBeNull();
-    expect(screen.getByTestId('change-poi-counter').closest('.tp-form-summary')).not.toBeNull();
-  });
-
-  it('mode=new 的分類 chip 在「已選景點」卡片下的欄位列，不再 dropUp、不在標題列', async () => {
-    mount('/trip/t1/stop/42/change-poi?mode=new&day=1');
-    fireEvent.input(screen.getByTestId('change-poi-search-input'), { target: { value: '東京' } });
-    fireEvent.click(await screen.findByTestId('change-poi-search-item-place-1'));
-    const card = await screen.findByTestId('change-poi-selected-card');
-    expect(card).toHaveTextContent('已選景點');
-    const field = screen.getByTestId('change-poi-category-field');
-    expect(card.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(headerOf().contains(field)).toBe(false);
-    fireEvent.click(within(field).getByTestId('change-poi-cat-toggle'));
-    expect(within(field).getByTestId('change-poi-cat-pop').className).not.toContain('is-up');
-  });
-
-  it('送出失敗：role=alert 橫幅緊貼標題列、確認恢復可點', async () => {
-    mount('/trip/t1/stop/42/change-poi?mode=master');
-    fireEvent.input(screen.getByTestId('change-poi-search-input'), { target: { value: '東京' } });
-    fireEvent.click(await screen.findByTestId('change-poi-search-item-place-1'));
-    apiFetchRaw.mockImplementation(async (path) => (path.startsWith('/poi-search') ? json({ results: [searchRow] }) : json({ error: { message: '置換失敗' } }, 500)));
-    fireEvent.click(within(headerOf()).getByTestId('change-poi-submit'));
-    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
-    expectAlertRightBelowHeader(/./);
-    expect(within(headerOf()).getByTestId('change-poi-submit')).toBeEnabled();
   });
 });
 

@@ -6,7 +6,8 @@ import type { CustomStop } from '../../hooks/useCustomStop';
 import type { Coord } from '../../lib/locationPicker';
 import { POI_TYPE_OPTIONS } from '../../lib/poiCategory';
 
-export default function CustomStopForm({ stop, initialCenter }: { stop: CustomStop; initialCenter: Coord }) {
+/** placeOnly：只填地點本身，不問時間與備註。 */
+export default function CustomStopForm({ stop, initialCenter, placeOnly = false }: { stop: CustomStop; initialCenter: Coord; placeOnly?: boolean }) {
   const { lookup } = stop;
   const searchOnEnter = (e: KeyboardEvent) => {
     if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
@@ -34,13 +35,17 @@ export default function CustomStopForm({ stop, initialCenter }: { stop: CustomSt
         {!stop.position ? '還沒選位置。拖動地圖，讓圖釘對準要去的地方。'
           : <>已選定：{stop.positionName}{stop.positionName && <br />}{stop.positionLabel}</>}
       </LocationPicker>
-      <FormGroup title="時間（選填）" note={stop.timeError} noteTone="error">
-        <FormTimeRow label="開始" ariaLabel="開始時間" placeholder="未設定" clearable value={stop.start} onChange={(start) => stop.patch({ start })} testId="add-stop-custom-start" />
-        <FormTimeRow label="結束" ariaLabel="結束時間" placeholder="未設定" clearable value={stop.end} onChange={(end) => stop.patch({ end })} testId="add-stop-custom-end" />
-      </FormGroup>
-      <FormGroup>
-        <FormTextAreaRow label="備註" placeholder="備註（選填）" value={stop.note} onChange={(note) => stop.patch({ note })} testId="add-stop-custom-note" />
-      </FormGroup>
+      {!placeOnly && (
+        <>
+          <FormGroup title="時間（選填）" note={stop.timeError} noteTone="error">
+            <FormTimeRow label="開始" ariaLabel="開始時間" placeholder="未設定" clearable value={stop.start} onChange={(start) => stop.patch({ start })} testId="add-stop-custom-start" />
+            <FormTimeRow label="結束" ariaLabel="結束時間" placeholder="未設定" clearable value={stop.end} onChange={(end) => stop.patch({ end })} testId="add-stop-custom-end" />
+          </FormGroup>
+          <FormGroup>
+            <FormTextAreaRow label="備註" placeholder="備註（選填）" value={stop.note} onChange={(note) => stop.patch({ note })} testId="add-stop-custom-note" />
+          </FormGroup>
+        </>
+      )}
     </>
   );
 }

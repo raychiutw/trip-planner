@@ -5,7 +5,7 @@
  *
  * 車程 invalidation 原本散彈式分佈在各頁面「自己記得打」recompute-travel：
  * 新增（AddStopPage / AddPoiFavoriteToTripPage）、換 POI
- * （ChangePoiPage）、拖曳排序（TimelineRail）有打；**刪除（TimelineRail /
+ * （ChangePlaceStep）、拖曳排序（TimelineRail）有打；**刪除（TimelineRail /
  * EditEntryPage）、搬日/複製（EntryActionPage）、後端直寫（AI chat / import /
  * share clone / tp-* CLI）全漏**。所有觸發點（含 TimelineRail self-healing
  * 自動補算）改走本 helper，dedup 才成立。

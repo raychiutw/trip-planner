@@ -32,4 +32,4 @@
 
 ## 目前快照
 
-`contracts/openapi.json` 取自 trip-planner-api 0.6.0（b7a901c，115 條路徑）的 production 匯出（`GET https://trip-planner-api-production.lean-lean.workers.dev/openapi.json`）。從 production 更新的指令：`curl -sS <上述網址> -o /tmp/o.json && node -e "const fs=require('fs');fs.writeFileSync('contracts/openapi.json',JSON.stringify(JSON.parse(fs.readFileSync('/tmp/o.json','utf8')),null,2)+'\\n')" && npm run gen:api`，再跑 `npm run check:api-contract` 與測試。
+`contracts/openapi.json` 取自 trip-planner-api master（a9e8910，115 條路徑，將隨 0.7.0 發佈）。從 production（`GET https://trip-planner-api-production.lean-lean.workers.dev/openapi.json`） 更新的指令：`curl -sS <上述網址> -o /tmp/o.json && node -e "const fs=require('fs');fs.writeFileSync('contracts/openapi.json',JSON.stringify(JSON.parse(fs.readFileSync('/tmp/o.json','utf8')),null,2)+'\\n')" && npm run gen:api`，再跑 `npm run check:api-contract` 與測試。

@@ -64,7 +64,7 @@ function openCard(t: MyTrip) {
 const OWNER = [
   ['分享', '共編', '健檢'],
   ['編輯行程', '調整順序', '行程筆記'],
-  ['列印', '下載 PDF', '匯出 JSON'],
+  ['列印', '下載 PDF', '匯出 JSON', '異動紀錄'],
   ['歸檔'],
 ];
 
@@ -89,6 +89,12 @@ describe('行程選單', () => {
     expect(groups(openCard(trip('viewer')))).toEqual([['共編', '健檢'], ['行程筆記'], ['列印', '下載 PDF', '匯出 JSON']]);
   });
 
+  it('行程卡右鍵：沒有異動紀錄', () => {
+    render(<MemoryRouter><Card t={trip('owner')} /></MemoryRouter>);
+    fireEvent.contextMenu(screen.getByTestId('card'));
+    expect(groups(screen.getByTestId('trip-card-menu-t1'))).toEqual([['分享', '共編', '健檢'], ['編輯行程', '行程筆記'], ['刪除行程']]);
+  });
+
   it('已歸檔的行程：歸檔換成取消歸檔', () => {
     expect(groups(openDetail(trip('owner', { archivedAt: '2026-01-01' })))[3]).toEqual(['取消歸檔']);
   });
@@ -105,7 +111,7 @@ describe('行程選單', () => {
 
   it.each([
     ['共編', '/trip/t1/collab'], ['健檢', '/trip/t1/health'], ['編輯行程', '/trip/t1/edit'],
-    ['行程筆記', '/trip/t1/notes'], ['列印', '/trip/t1/print'],
+    ['行程筆記', '/trip/t1/notes'], ['列印', '/trip/t1/print'], ['異動紀錄', '/trip/t1/history'],
   ])('詳情的「%s」打開 %s', (name, path) => {
     openDetail(trip('owner'));
     fireEvent.click(screen.getByRole('menuitem', { name, hidden: true }));

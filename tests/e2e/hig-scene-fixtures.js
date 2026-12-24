@@ -206,9 +206,31 @@ const openRegionInput = async (page) => {
   await page.getByTestId('explore-region-pill').click();
   await page.getByTestId('explore-region-option-custom').click();
 };
-const stubSessionRevokeFails = (page) =>
+const DEV_APP = {
+  client_id: 'tp_app', app_name: 'Travel App', client_type: 'public', app_description: '把行程同步到行事曆', app_logo_url: null, homepage_url: 'https://example.com',
+  redirect_uris: ['https://example.com/auth/callback', 'http://localhost:8787/callback'], allowed_scopes: ['openid', 'profile'], status: 'active',
+  created_at: '2026-09-26T00:00:00Z', updated_at: '2026-09-26T00:00:00Z',
+};
+const DEV_APP_EDIT = { path: '/developer/apps/tp_app/edit', scope: '[data-testid="dev-app-edit"]' };
+const stubDevApp = (over = {}, write) => (page) =>
+  page.route(/\/api\/dev\/apps\/tp_app$/, (r) => r.fulfill(r.request().method() === 'GET' ? json({ ...DEV_APP, ...over }) : write));
+const saveDevApp = async (page, uris) => {
+  await page.getByTestId('dev-app-edit-uris').fill(uris);
+  await page.getByTestId('dev-app-edit-submit').click();
+};
+const SESSION_IPHONE = '/account/sessions/iphone';
+const stubSessionRevoke = (response) => (page) =>
   page.route(/\/api\/account\/sessions\/iphone$/, (r) =>
-    r.request().method() === 'DELETE' ? r.fulfill(json(errBody('INTERNAL'), 500)) : r.fallback());
+    r.request().method() === 'DELETE' ? r.fulfill(response) : r.fallback());
+const stubNoPassword = (page) =>
+  page.route(/\/api\/account$/, (r) => r.fulfill(json({ hasPassword: false, tripsOwned: 2, collaboratorsAffected: 1 })));
+const openSessionRevoke = (page) => page.getByTestId('session-detail-revoke').click();
+const submitSessionRevoke = async (page) => {
+  await openSessionRevoke(page);
+  await page.getByTestId('revoke-password').fill('mock');
+  await page.getByTestId('confirm-modal-confirm').click();
+};
+const stubLogoutFails = (page) => page.route('**/api/oauth/logout', (r) => r.fulfill(json(errBody('SYS_INTERNAL'), 500)));
 // 離線狀態由 window 的 offline 事件驅動（useOnlineStatus 同時聽這個事件）；不真的斷網，避免後續請求全失敗。
 // 狀態切到離線有 3 秒 debounce，之後橫幅與（TripPage 內的）離線 Toast 才出現。
 const goOffline = (page) => page.evaluate(() => window.dispatchEvent(new Event('offline')));
@@ -338,6 +360,22 @@ const openDatePicker = async (page) => {
 // 新增／編輯行程是疊在行程畫面上的視窗（#1913）：三種寬度的外形不同，都要拍。
 const NEW_TRIP = '[data-testid="new-trip-page"]';
 const EDIT_TRIP = '[data-testid="edit-trip-page"]';
+const AUDIT_ROWS = [
+  { id: 4, tableName: 'trip_entries', action: 'update', changedBy: '小美', createdAt: '2026-11-06T06:20:00Z', diffJson: JSON.stringify({ end_time: { old: '12:30', new: '13:00' }, note: { old: '先看正殿', new: '先看正殿，再走石板路，傍晚前回到停車場' } }) },
+  { id: 3, tableName: 'trip_permissions', action: 'insert', changedBy: 'Ray', createdAt: '2026-11-06T05:05:00Z', diffJson: JSON.stringify({ role: 'member' }) },
+  { id: 2, tableName: 'trip_entries', action: 'delete', changedBy: '阿哲', createdAt: '2026-11-05T09:40:00Z', snapshot: JSON.stringify({ title: '舊海軍壕', day_num: 2, start_time: '15:00' }) },
+  { id: 1, tableName: 'trips', action: 'insert', changedBy: null, createdAt: '2026-11-01T03:00:00Z' },
+].map((r) => ({ tripId: TRIP, recordId: 101, changedByUserId: null, diffJson: null, snapshot: null, companionFailureReason: null, ...r }));
+const AUDIT = new RegExp(`/api/trips/${TRIP}/audit\\?limit=50$`);
+const stubAudit = (reply) => async (page) => {
+  await page.clock.setFixedTime(new Date('2026-11-06T08:00:00Z'));
+  await page.route(AUDIT, (r) => r.fulfill(reply));
+};
+const auditKeepsLoading = async (page) => {
+  await page.route(AUDIT, () => {});
+  await page.getByRole('button', { name: '重試' }).click();
+};
+const NO_ROLLBACK = { selector: '[data-testid="trip-history-page"] :text("還原")', why: '異動紀錄只能檢視，不該有還原' };
 const HUMAN_NOTE = { origin: 'human', managedBy: 'human', botName: null, botWrittenAt: null, version: 0 };
 const NOTES = {
   flights: [
@@ -688,6 +726,46 @@ const discardStops = async (page) => {
   await pickStops(page);
   await page.getByRole('button', { name: '取消' }).click();
 };
+// ── 編輯地點資訊與換景點（#1930）──
+const PLACE_INFO = { path: `${STOP}/place-info?poi=201`, viewports: SHEET, scope: EDIT_STOP };
+const CHANGE_PLACE = { path: `${STOP}/change-poi`, viewports: SHEET, scope: EDIT_STOP, stub: stubAddStop };
+const fillPlaceInfo = async (page) => {
+  await page.getByTestId('place-info-reservation').fill('已訂 11:30，4 位');
+  await page.getByTestId('place-info-note').fill('招牌先點，賣完就沒有。');
+};
+const failPlaceInfo = async (page) => {
+  await page.route(/\/entries\/101\/pois\/201$/, (r) => r.fulfill(json(errBody('SYS_INTERNAL'), 500)));
+  await fillPlaceInfo(page);
+  await page.getByTestId('place-info-submit').click();
+  await page.getByTestId('place-info-error').waitFor();
+};
+const discardPlaceInfo = async (page) => {
+  await fillPlaceInfo(page);
+  await page.getByTestId('place-info-step-back').click();
+};
+const pickOnePlace = async (page) => {
+  await page.getByTestId('change-poi-search-input').fill('東京');
+  await page.getByRole('radio', { name: STOP_PLACES[0].name }).check();
+  await expect(page.getByTestId('change-poi-submit')).toBeEnabled();
+};
+const pickOneFavorite = async (page) => {
+  await page.getByTestId('change-poi-tab-favorites').click();
+  await page.getByRole('radio', { name: '首里城' }).check();
+};
+const fillCustomPlace = async (page) => {
+  await page.getByTestId('change-poi-tab-custom').click();
+  await page.getByTestId('add-stop-custom-name').fill('集合點');
+  await page.getByTestId('add-stop-custom-address').fill('首里');
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: /首里城公園/ }).click();
+  await expect(page.getByText(/已選定：首里城公園/)).toBeVisible();
+};
+const stalePlace = async (page) => {
+  await page.route(/\/entries\/101\/poi-id$/, (r) => r.fulfill(json(errBody('STALE_ENTRY'), 409)));
+  await pickOnePlace(page);
+  await page.getByTestId('change-poi-submit').click();
+  await page.getByTestId('change-poi-error').waitFor();
+};
 const marker = (page, name) => page.locator('.gm-style').getByRole('button', { name, exact: true });
 const expectNoOverlap = async (page) => {
   const overlaps = await page.locator('.gm-style [role=button]').evaluateAll((els) => {
@@ -806,6 +884,10 @@ const SCENES = [
   { name: 'account-appearance', path: '/account/appearance' },
   { name: 'account-notifications', path: '/account/notifications' },
   { name: 'account-sessions', path: '/account/sessions' },
+  { name: 'account-session-detail', path: SESSION_IPHONE, viewports: SHEET, proof: 'session-detail-revoke', proofText: '登出此裝置' },
+  { name: 'account-session-current', path: '/account/sessions/current', viewports: SHEET, proof: 'session-detail-card', proofText: '目前裝置', proofAbsent: { selector: '[data-testid="session-detail-revoke"]', why: '目前這台不提供登出此裝置' } },
+  { name: 'account-session-gone', path: '/account/sessions/gone', viewports: SHEET, proof: 'session-detail-gone', proofText: '這台裝置已經登出' },
+  { name: 'account-session-error', path: SESSION_IPHONE, viewports: SHEET, stub: (page) => page.route(/\/api\/account\/sessions$/, (r) => r.fulfill(json(errBody('SYS_INTERNAL'), 500))), proof: 'session-detail-error', intended: '500 /api/account/sessions' },
   { name: 'bot-connect-mode', ...BOT_CONNECT, act: connectThrough('mode'), proof: 'connect-bot-mode-token', proofText: '選擇連線方式' },
   { name: 'bot-connect-oauth', ...BOT_CONNECT, act: connectThrough('oauth', { mode: 'oauth' }), proof: 'connect-bot-url', proofText: '把這個網址交給 Bot' },
   { name: 'bot-connect-scopes', ...BOT_CONNECT, act: connectThrough('scopes'), proof: 'connect-bot-progress', proofText: '第 1 步，共 4 步' },
@@ -817,6 +899,13 @@ const SCENES = [
   { name: 'bot-connect-recreate-done', ...BOT_RECREATE, act: connectThrough('done', { mode: null }), proof: 'connect-bot-revoke-old' },
   { name: 'developer-apps', path: '/developer/apps' },
   { name: 'developer-apps-new', path: '/developer/apps/new' },
+  { name: 'developer-app-edit', ...DEV_APP_EDIT, viewports: EVERY, stub: stubDevApp(), proof: 'dev-app-edit-name' },
+  { name: 'developer-app-edit-bottom', ...DEV_APP_EDIT, viewports: SHEET, stub: stubDevApp(), act: (page) => page.getByTestId('dev-app-edit-suspend').scrollIntoViewIfNeeded(), proof: 'dev-app-edit-suspend' },
+  { name: 'developer-app-edit-invalid', ...DEV_APP_EDIT, viewports: SHEET, stub: stubDevApp({}, json({ error: { code: 'DATA_VALIDATION', message: 'redirect_uris[1] 必須是 HTTPS（localhost 例外）' } }, 400)), act: (page) => saveDevApp(page, 'https://example.com/auth/callback\nhttp://example.com/callback'), proofText: '第 2 行不正確：必須是 HTTPS', intended: '400 /api/dev/apps' },
+  { name: 'developer-app-edit-failed', ...DEV_APP_EDIT, stub: stubDevApp({}, json(errBody('SYS_INTERNAL'), 500)), act: (page) => saveDevApp(page, 'https://example.com/new'), proof: 'dev-app-edit-error', proofText: '儲存應用程式失敗', intended: '500 /api/dev/apps' },
+  { name: 'developer-app-edit-load-error', ...DEV_APP_EDIT, stub: (page) => page.route(/\/api\/dev\/apps\/tp_app$/, (r) => r.fulfill(json(errBody('SYS_INTERNAL'), 500))), proof: 'dev-app-edit-load-error', intended: '500 /api/dev/apps' },
+  { name: 'developer-app-edit-suspended', ...DEV_APP_EDIT, stub: stubDevApp({ status: 'suspended' }), act: (page) => page.getByText('已停用').last().scrollIntoViewIfNeeded(), proofText: '已停用', proofAbsent: { selector: '[data-testid="dev-app-edit-suspend"]', why: '已停用的應用不該還能停用' } },
+  { name: 'popup-developer-app-suspend', path: DEV_APP_EDIT.path, viewports: SHEET, stub: stubDevApp(), act: (page) => page.getByTestId('dev-app-edit-suspend').click(), scope: '[data-testid="confirm-modal"]', proof: 'confirm-modal-confirm', proofText: '使用這個應用的人會無法再登入' },
   // ── 認證與帳號類補強（#1565）：變更密碼的各狀態、OAuth 授權與同意 ──
   { name: 'change-password', ...CHANGE_PASSWORD, stub: stubChangePassword(), proof: 'change-password-page' },
   { name: 'change-password-current-invalid', ...CHANGE_PASSWORD, stub: stubChangePassword(pwError('CHANGE_PASSWORD_CURRENT_INVALID', '目前密碼不正確', 403)), act: submitPasswordChange, proofText: '目前密碼不正確', intended: '403 /api/account/password' },
@@ -858,6 +947,11 @@ const SCENES = [
   { name: 'trip-health-issues', path: `/trip/${TRIP}/health`, stub: stubPoiHealth(), act: showPoiHealthLinks(4, '/edit'), proof: 'ai-health-poi', proofText: '已永久歇業' },
   { name: 'trip-health-issues-viewer', path: `/trip/${TRIP}/health`, stub: stubPoiHealth({ viewer: true }), act: showPoiHealthLinks(4, 'focus='), proof: 'ai-health-poi', proofText: '尚未有健檢報告', proofAbsent: { selector: 'a[href*="/edit"], [data-testid="ai-health-ask-bot"]', why: '檢視成員不該有編輯入口' } },
   { name: 'trip-health-error', path: `/trip/${TRIP}/health`, stub: stubPoiHealth({ fails: true }), act: showPoiHealthLinks(0), proof: 'ai-health-poi', proofText: '無法讀取景點狀態', intended: `500 /api/trips/${TRIP}/health` },
+  { name: 'trip-history', path: `/trip/${TRIP}/history`, viewports: EVERY, stub: stubAudit(json(AUDIT_ROWS)), proof: 'trip-history-row-4', proofText: '結束時間: 12:30 → 13:00', proofAbsent: NO_ROLLBACK },
+  { name: 'trip-history-empty', path: `/trip/${TRIP}/history`, viewports: SHEET, stub: stubAudit(json([])), proof: 'trip-history-empty', proofText: '尚無異動紀錄' },
+  { name: 'trip-history-loading', path: `/trip/${TRIP}/history`, viewports: SHEET, stub: stubAudit(json(errBody('SYS_INTERNAL'), 500)), act: auditKeepsLoading, proof: 'trip-history-loading', intended: `500 /api/trips/${TRIP}/audit` },
+  { name: 'trip-history-error', path: `/trip/${TRIP}/history`, viewports: SHEET, stub: stubAudit(json(errBody('SYS_INTERNAL'), 500)), proof: 'trip-history-error', proofText: '重試', intended: `500 /api/trips/${TRIP}/audit` },
+  { name: 'trip-history-forbidden', path: `/trip/${TRIP}/history`, viewports: SHEET, stub: async (page) => { await asViewer(page); await stubAudit(json(errBody('PERM_DENIED'), 403))(page); }, proof: 'trip-history-forbidden', proofText: '沒有權限查看異動紀錄', intended: `403 /api/trips/${TRIP}/audit` },
   { name: 'trip-edit', path: `/trip/${TRIP}/edit`, viewports: SHEET, scope: EDIT_TRIP, proof: 'edit-trip-done' },
   { name: 'trip-edit-currencies', path: `/trip/${TRIP}/edit`, viewports: SHEET, scope: EDIT_TRIP, act: openTripCurrencies, proof: 'trip-currency-options' },
   { name: 'trip-add-stop', ...ADD_STOP_SCENE, proof: 'add-stop-search-input' },
@@ -885,7 +979,16 @@ const SCENES = [
   { name: 'trip-stop-copy', path: `${STOP}/copy`, viewports: SHEET, scope: MOVE_STOP, proof: 'entry-action-confirm', proofText: '要複製到', proofPath: `${STOP}/copy` },
   { name: 'trip-stop-move', path: `${STOP}/move`, viewports: SHEET, scope: MOVE_STOP, proof: 'entry-action-confirm', proofText: '要移動到', proofPath: `${STOP}/move` },
   { name: 'trip-stop-move-custom-time', path: `${STOP}/move`, viewports: SHEET, scope: MOVE_STOP, act: pickCustomMoveTime, proof: 'entry-action-custom-start', proofText: '23' },
-  { name: 'trip-stop-change-poi', path: `${STOP}/change-poi`, viewports: SHEET, scope: EDIT_STOP, proof: 'change-poi-search-input' },
+  { name: 'trip-stop-change-poi', ...CHANGE_PLACE, proof: 'change-poi-search-input', proofText: '時間不變' },
+  { name: 'trip-stop-change-poi-search', ...CHANGE_PLACE, act: pickOnePlace, proofText: '淺草寺' },
+  { name: 'trip-stop-change-poi-favorites', ...CHANGE_PLACE, act: pickOneFavorite, proofText: '收藏的地點' },
+  { name: 'trip-stop-change-poi-custom', ...CHANGE_PLACE, act: fillCustomPlace, proofText: '北緯 26.21700' },
+  { name: 'trip-stop-change-poi-stale', ...CHANGE_PLACE, act: stalePlace, proofText: '你的選擇還在', intended: `409 /api/trips/${TRIP}/entries/101/poi-id` },
+  { name: 'trip-stop-add-alternate', ...CHANGE_PLACE, path: `${STOP}/change-poi?mode=alternate`, act: pickOnePlace, proofText: '加入備選', proofAbsent: { selector: '[data-testid="change-poi-current"]', why: '加入備選不會換掉目前的地點' } },
+  { name: 'trip-stop-place-info', ...PLACE_INFO, proof: 'place-info-note', proofText: '訂位資訊' },
+  { name: 'trip-stop-place-info-failed', ...PLACE_INFO, act: failPlaceInfo, proofText: '輸入內容已保留', intended: `500 /api/trips/${TRIP}/entries/101/pois/201` },
+  { name: 'popup-place-info-discard', ...PLACE_INFO, act: discardPlaceInfo, scope: '.tp-form-discard', proofText: '捨棄變更' },
+  { name: 'trip-stop-places-viewer', path: `${STOP}/places`, viewports: SHEET, scope: EDIT_STOP, stub: asViewer, proofText: '你是檢視成員，只能看', proofAbsent: { selector: '[data-testid="edit-entry-place-info"], [data-testid="edit-entry-change-poi"], [data-testid="edit-entry-alt-add"]', why: '檢視成員不能編輯地點' } },
   { name: 'trip-stop-edit', path: `${STOP}/edit`, viewports: SHEET, scope: EDIT_STOP, proof: 'edit-entry-manage-places', proofText: '備選 2' },
   { name: 'trip-stop-edit-time', path: `${STOP}/edit`, viewports: SHEET, scope: EDIT_STOP, act: expandStopStart, proof: 'edit-entry-start-time', proofText: '清除時間' },
   { name: 'trip-stop-edit-discard', path: `${STOP}/edit`, viewports: SHEET, scope: EDIT_STOP, stub: failStopSave, act: discardStopChanges, proof: 'edit-entry-page-discard', intended: `500 /api/trips/${TRIP}/entries/101` },
@@ -909,7 +1012,12 @@ const SCENES = [
   { name: 'popup-bot-revoke-confirm', path: '/bot/token/at-1', stub: stubAccessTokens, act: (page) => page.getByTestId('my-bot-revoke').click(), scope: '[data-testid="confirm-modal"]', proof: 'confirm-modal-confirm', proofText: '貼在 Bot 設定裡的這組存取權杖會失效' },
   { name: 'popup-bot-connect-leave', ...BOT_CONNECT, act: leaveConnect, scope: '[data-testid="confirm-modal"]', proofText: '放棄這次設定？' },
   { name: 'popup-bot-connect-revoke-old', ...BOT_RECREATE, act: connectThrough('revoke-old', { mode: null }), scope: '[data-testid="confirm-modal"]', proofText: '會立即失去存取權，已經貼在 Bot 裡的設定會失效，無法復原' },
-  { name: 'popup-confirm-modal', path: '/account/sessions', act: (page) => page.getByTestId('sessions-revoke-all').click(), scope: '[data-testid="confirm-modal"]', proof: 'confirm-modal-confirm' },
+  { name: 'popup-confirm-modal', path: '/account/sessions', act: (page) => page.getByTestId('sessions-revoke-all').click(), scope: '[data-testid="confirm-modal"]', proof: 'revoke-password' },
+  { name: 'popup-session-revoke', path: SESSION_IPHONE, viewports: SHEET, act: openSessionRevoke, scope: '[data-testid="confirm-modal"]', proof: 'revoke-password' },
+  { name: 'popup-session-revoke-wrong', path: SESSION_IPHONE, viewports: SHEET, stub: stubSessionRevoke(json(errBody('SESSION_REVOKE_PASSWORD_INVALID'), 403)), act: submitSessionRevoke, scope: '[data-testid="confirm-modal"]', proofText: '密碼不正確', intended: '403 /api/account/sessions' },
+  { name: 'popup-session-revoke-limited', path: SESSION_IPHONE, stub: stubSessionRevoke({ ...json(errBody('SESSION_REVOKE_RATE_LIMITED'), 429), headers: { 'Retry-After': '600' } }), act: submitSessionRevoke, scope: '[data-testid="confirm-modal"]', proofText: '嘗試次數過多，請在 10 分鐘後再試', intended: '429 /api/account/sessions' },
+  { name: 'popup-session-revoke-failed', path: SESSION_IPHONE, stub: stubSessionRevoke(json(errBody('SYS_INTERNAL'), 500)), act: submitSessionRevoke, scope: '[data-testid="confirm-modal"]', proofText: '登出此裝置失敗', intended: '500 /api/account/sessions' },
+  { name: 'popup-session-revoke-no-password', path: SESSION_IPHONE, viewports: SHEET, stub: stubNoPassword, act: openSessionRevoke, scope: '[data-testid="confirm-modal"]', proofText: '要先設定密碼' },
   { name: 'popup-conflict-modal', path: '/favorites/8001/add-to-trip', stub: stubFavoriteConflict, act: submitFavoriteToTrip, scope: '[data-testid="conflict-modal"]', proof: 'conflict-modal-summary', intended: '409 /api/poi-favorites' },
   { name: 'popup-input-modal', path: '/explore', act: openRegionInput, scope: '[data-testid="input-modal"]', proof: 'input-modal-field' },
   { name: 'popup-travel-pill-dialog', path: `/trip/${TRIP}`, viewports: SHEET, act: openTravel, scope: TRAVEL_SHEET, proof: 'travel-summary', proofText: '13 分' },
@@ -929,7 +1037,7 @@ const SCENES = [
   { name: 'popup-note-pretrip', path: `/trip/${TRIP}/notes/pretrip`, viewports: SHEET, act: openNote(2), scope: NOTE_SHEET, proof: 'note-return-to-bot', proofText: '交還 Bot 維護' },
   { name: 'popup-note-emergency', path: `/trip/${TRIP}/notes/emergency`, viewports: SHEET, act: openNote(1), scope: NOTE_SHEET, proof: 'note-field-relationship', proofText: '編輯緊急聯絡' },
   { name: 'popup-trip-sheet', path: `/trips?selected=${TRIP}&sheet=map`, viewports: ['desktop'], scope: '[data-testid="trip-sheet"]', proof: 'trip-sheet-tab-map' },
-  { name: 'popup-error-banner', path: '/account/sessions', stub: stubSessionRevokeFails, act: (page) => page.getByTestId('sessions-revoke-iphone').click(), scope: '[data-testid="sessions-error"]', proofText: '登出此裝置失敗', noTargets: true, intended: '500 /api/account/sessions' },
+  { name: 'popup-error-banner', path: '/account/sessions', stub: stubLogoutFails, act: (page) => page.getByTestId('sessions-logout').click(), scope: '[data-testid="sessions-error"]', proofText: '登出失敗', noTargets: true, intended: '500 /api/oauth/logout' },
   { name: 'popup-server-status-banner', path: '/favorites', act: goOffline, scope: '[data-testid="server-status-banner"]', proofText: '目前離線', noTargets: true },
   { name: 'popup-toast-error', path: '/explore', stub: stubSearchFails, act: searchFails, scope: '.tp-toast', proofText: '搜尋失敗', noTargets: true, intended: '500 /api/poi-search' },
   { name: 'popup-toast-online', path: `/trips?selected=${TRIP}`, act: goOfflineThenOnline, scope: '.tp-toast', proofText: '已恢復連線', noTargets: true },

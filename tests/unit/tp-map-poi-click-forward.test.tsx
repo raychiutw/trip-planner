@@ -3,7 +3,7 @@
  *
  * owner 2026-07-21「地圖點選 Google POI」：TpMap 必須把 onPoiClick/onMapClick
  * 轉給 useGoogleMap，且只有呼叫端有給 onPoiClick 時才打開 clickableIcons
- * （否則沿用舊行為 — LocationPickerMap 等其他 useGoogleMap 呼叫端不受影響）。
+ * （否則沿用舊行為 — LocationPicker 等其他 useGoogleMap 呼叫端不受影響）。
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render } from '@testing-library/react';

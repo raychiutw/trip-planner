@@ -26,6 +26,7 @@ export function useTripMenuActions({ userId, onShare, onArchive, onDelete }: {
       onNotes: go(routes.tripNotes),
       onPrint: go(routes.tripPrint),
       onDownload: (tripId, format) => { void downloadTrip({ tripId, name: trip?.name ?? '', format }); },
+      onHistory: canEdit ? go(routes.tripHistory) : undefined,
       onArchive: isOwner ? onArchive : undefined,
       archived: trip?.archivedAt != null,
       onDelete: isOwner ? onDelete : undefined,

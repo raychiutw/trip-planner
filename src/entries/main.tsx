@@ -95,8 +95,10 @@ const ForgotPasswordPage = lazyWithRetry(() => import('../pages/ForgotPasswordPa
 const ResetPasswordPage = lazyWithRetry(() => import('../pages/ResetPasswordPage'));
 const VerifyEmailPage = lazyWithRetry(() => import('../pages/VerifyEmailPage'));
 const DeveloperAppsPage = lazyWithRetry(() => import('../pages/DeveloperAppsPage'));
+const DeveloperAppEditPage = lazyWithRetry(() => import('../pages/DeveloperAppEditPage'));
 const DeveloperAppNewPage = lazyWithRetry(() => import('../pages/DeveloperAppNewPage'));
 const SessionsPage = lazyWithRetry(() => import('../pages/SessionsPage'));
+const SessionDetailPage = lazyWithRetry(() => import('../pages/SessionDetailPage'));
 // Section 2 (terracotta-account-hub-page) — unified Account hub + sub-settings
 const AccountPage = lazyWithRetry(() => import('../pages/AccountPage'));
 const AppearanceSettingsPage = lazyWithRetry(() => import('../pages/AppearanceSettingsPage'));
@@ -124,6 +126,7 @@ const EditEntryPage = lazyWithRetry(() => import('../pages/EditEntryPage'));
 // v2.31.0: AI 健檢全頁 (severity-grouped findings, polling pending state)
 const TripHealthCheckPage = lazyWithRetry(() => import('../pages/TripHealthCheckPage'));
 const TripNotesPage = lazyWithRetry(() => import('../pages/TripNotesPage'));
+const TripHistoryPage = lazyWithRetry(() => import('../pages/TripHistoryPage'));
 const TripPrintPage = lazyWithRetry(() => import('../pages/TripPrintPage'));
 // v2.39.0: 無登入公開分享頁 /s/:token（不呼叫 useRequireAuth）
 const TripSharePage = lazyWithRetry(() => import('../pages/TripSharePage'));
@@ -214,6 +217,7 @@ function AccountModalRoutes({ children }: { children: (loc: ReturnType<typeof us
               <Route path="/account/appearance" element={<AppearanceSettingsPage />} />
               <Route path="/account/notifications" element={<NotificationsSettingsPage />} />
               <Route path="/account/sessions" element={<SessionsPage />} />
+              <Route path="/account/sessions/:sid" element={<SessionDetailPage />} />
               <Route path="/account/password" element={<ChangePasswordPage />} />
               <Route path="/account/connected-apps" element={<Navigate to="/bot" replace />} />
               <Route path="/account/access-tokens/new" element={<Navigate to="/bot/connect" replace />} />
@@ -221,6 +225,7 @@ function AccountModalRoutes({ children }: { children: (loc: ReturnType<typeof us
               <Route path="/settings/appearance" element={<AppearanceSettingsPage />} />
               <Route path="/settings/notifications" element={<NotificationsSettingsPage />} />
               <Route path="/settings/sessions" element={<SessionsPage />} />
+              <Route path="/settings/sessions/:sid" element={<SessionDetailPage />} />
               <Route path="/settings/connected-apps" element={<Navigate to="/bot" replace />} />
             </Routes>
           </Suspense>
@@ -284,6 +289,7 @@ function SheetRoutes() {
         <Route path="/trip/:tripId/add-stop" element={<AddStopPage />} />
         <Route path="/trip/:tripId/stop/:entryId/:action" element={<StopSheet />} />
         <Route path="/trip/:tripId/expense/conflicts" element={<ExpenseConflictsPage />} />
+        <Route path="/developer/apps/:clientId/edit" element={<DeveloperAppEditPage />} />
       </Routes>
     </Suspense>
   );
@@ -356,6 +362,7 @@ if (el) {
               {/* 2026-05-03 modal-to-fullpage migration: create-app modal → /developer/apps/new */}
               <Route path="/developer/apps/new" element={<DeveloperAppNewPage />} />
               <Route path="/settings/sessions" element={<SessionsPage />} />
+              <Route path="/settings/sessions/:sid" element={<SessionDetailPage />} />
               {/* Section 2 (terracotta-account-hub-page) routes */}
               <Route path="/account" element={<AccountPage />} />
               <Route path="/account/appearance" element={<AppearanceSettingsPage />} />
@@ -363,6 +370,7 @@ if (el) {
               {/* v2.32.4 cross-prefix aliases: account hub 用 /account/*, sessions/connected-apps
                   歷史在 /settings/*。User 直接打 URL 或舊書籤可能用任一 prefix → 兩個都 valid。 */}
               <Route path="/account/sessions" element={<SessionsPage />} />
+              <Route path="/account/sessions/:sid" element={<SessionDetailPage />} />
               <Route path="/account/password" element={<ChangePasswordPage />} />
               <Route path="/account/connected-apps" element={<Navigate to="/bot" replace />} />
               <Route path="/account/access-tokens/new" element={<Navigate to="/bot/connect" replace />} />
@@ -395,15 +403,17 @@ if (el) {
                   * AppShell，導覽過去會讓中欄（含 header）整個被換掉；遷入後改用 OperationShell
                   * bare panel，中欄行程詳情（含新補的 TitleBar）保留。 */}
                 <Route element={<TripStackLayout />}>
-                  {/* 停留點的編輯、管理地點、換景點、移動、複製由 SheetRoutes 畫，這裡只留右欄的位置（#1915） */}
+                  {/* 停留點的編輯、管理地點、編輯地點資訊、換景點、移動、複製由 SheetRoutes 畫，這裡只留右欄的位置（#1915） */}
                   <Route path="stop/:entryId/copy" element={<SheetPane />} />
                   <Route path="stop/:entryId/move" element={<SheetPane />} />
                   <Route path="stop/:entryId/change-poi" element={<SheetPane />} />
                   <Route path="stop/:entryId/places" element={<SheetPane />} />
+                  <Route path="stop/:entryId/place-info" element={<SheetPane />} />
                   <Route path="stop/:entryId/edit" element={<SheetPane />} />
                   {/* v2.18.0:共編設定(取代 ?sheet=collab bottom-sheet)。v2.57.x 遷入 TripStackLayout。 */}
                   <Route path="collab" element={<CollabPage />} />
                   <Route path="health" element={<TripHealthCheckPage />} />
+                  <Route path="history" element={<TripHistoryPage />} />
                 </Route>
               </Route>
               <Route path="*" element={<LegacyRedirect />} />

@@ -841,6 +841,9 @@ async function setupApiMocks(page, { ledgers: ledgerSeed } = {}) {
         body: JSON.stringify({ sessions }),
       });
     }
+    if (request.method() === 'DELETE' && !request.postDataJSON()?.password) {
+      return route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ error: { code: 'SESSION_REVOKE_PASSWORD_INVALID', message: '密碼不正確' } }) });
+    }
     if (request.method() === 'DELETE' && path === '/api/account/sessions') {
       const current = sessions.find((s) => s.is_current);
       sessions.splice(0, sessions.length, ...(current ? [current] : []));
