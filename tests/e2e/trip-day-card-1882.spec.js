@@ -46,14 +46,16 @@ test('每一天都有每日色卡：實心 Day 序號方塊、日期、當天標
     probe.style.color = 'var(--color-accent-fill)';
     document.body.appendChild(probe);
     const fill = getComputedStyle(probe).color;
+    probe.style.color = 'var(--color-hero)';
+    const hero = getComputedStyle(probe).color;
     probe.remove();
     return {
       badgeHidden: badge.getAttribute('aria-hidden'),
       badgeFilled: getComputedStyle(badge).backgroundColor === fill,
-      gradient: getComputedStyle(el).backgroundImage.startsWith('linear-gradient'),
+      solidHero: getComputedStyle(el).backgroundImage === 'none' && getComputedStyle(el).backgroundColor === hero,
     };
   });
-  expect(m).toEqual({ badgeHidden: 'true', badgeFilled: true, gradient: true });
+  expect(m).toEqual({ badgeHidden: 'true', badgeFilled: true, solidHero: true });
 });
 
 test('Day 列置頂後是獨立一塊滿欄寬玻璃，選中用淡柔褐底', async ({ page }) => {

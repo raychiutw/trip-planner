@@ -88,7 +88,7 @@ async function chromeColors(page) {
     const probe = document.createElement('span');
     document.body.appendChild(probe);
     const resolve = (v) => { probe.style.backgroundColor = v; return getComputedStyle(probe).backgroundColor; };
-    const accents = ['--color-accent', '--color-accent-fill', '--color-accent-bg', '--color-accent-subtle', '--color-accent-deep']
+    const accents = ['--color-accent', '--color-accent-fill', '--color-accent-bg', '--color-hero', '--color-accent-deep']
       .map((t) => resolve(`var(${t})`));
     probe.remove();
     const surface = (el) => {

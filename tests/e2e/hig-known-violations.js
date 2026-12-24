@@ -42,26 +42,26 @@ module.exports = {
     // 清單以 CI 為準；那顆按鈕換行本身是排版問題，另案修正，不屬取證範圍。
     "explore": ["搜尋景點、餐廳、住宿… 228x28"],
     "bot": [],
-    "map": ["Day 1 68x34", "Day 2 68x34", "Day 3 68x34", "Day 4 68x34", "Day 5 68x34", "全部 54x34"],
+    "map": [],
     "account": [],
     "developer-apps-new": ["dev-app-new-name 292x42", "dev-app-new-scope-email 13x13", "dev-app-new-scope-offlin 13x13", "dev-app-new-scope-openid 13x13", "dev-app-new-scope-profil 13x13", "dev-app-new-type-confide 13x13", "dev-app-new-type-public 13x13"],
     // 景點列的「展開景點」「更多動作」已於 #1638 放大到 44x44（hig-fixes.spec.js 直接量每一顆；hig-scenes 量測也不再只算視窗內）。
-    "trip-detail": ["Day 1 — 7/1（三） — 那霸市區 68x34", "Day 2 — 7/2（四） — 美國村 68x34", "Day 3 — 7/3（五） — 海洋博公園 68x34", "Day 4 — 7/4（六） — 北谷・恩納 68x34", "Day 5 — 7/5（日） — 回程 68x34", "13 min · 6.6 km 286x32", "設定時間，編輯起訖時間 79x24"],
-    "trip-map": ["Day 1 68x34", "Day 2 68x34", "Day 3 68x34", "Day 4 68x34", "Day 5 68x34", "全部 54x34"],
+    "trip-detail": [],
+    "trip-map": [],
     "trip-notes": ["刪除航班：中華航空 CI 120 32x32", "拖移航班：中華航空 CI 120 24x24"],
-    "trip-print": ["分享連結 106x40", "列印 78x40", "關閉 58x40"],
-    "trip-collab": ["共編成員 89x33", "共編成員▾ 111x32", "檢視成員 89x33"],
+    "trip-print": [],
+    "trip-collab": [],
     // 「移除 Day」鈕已於 #1636 放大到 44x44（hig-fixes.spec.js 直接量每一顆，不受視窗內判定影響）。
-    "trip-edit": ["上線 72x38", "加入目的地 125x40", "草稿 72x38"],
-    "trip-add-stop": ["全部地區 92x27"],
+    "trip-edit": [],
+    "trip-add-stop": [],
     // ── #1567 行程詳情與編輯流程新增場景（Linux 容器量測）──
     // 寬度（44、248）只是參考；比對只看標籤前綴與最短邊 38（見檔頭說明）。
-    "trip-share": ["列印 44x38", "存成 PDF 44x38", "複製到我的行程 248x38"],
+    "trip-share": [],
     "trip-stop-copy": [],
     "trip-stop-move": [],
-    "trip-stop-change-poi": ["全部地區 92x27"],
-    "trip-stop-edit": ["分類：景點，點擊更改 78x28", "分類：餐廳，點擊更改 78x28"],
-    "trip-add-custom-stop": ["add-custom-stop-hint 20x20", "輸入地址縮放地圖（選填） 253x26"],
+    "trip-stop-change-poi": [],
+    "trip-stop-edit": [],
+    "trip-add-custom-stop": ["add-custom-stop-hint 20x20"],
     // ── 彈出層場景（只量彈出層本身，不含背景頁面；以 Linux 容器的量測為準）──
     "popup-account-sheet": [],
     // #1587 20：分享對話框的觸控目標已補到 44（✕、區塊 pill、期限分段、輸入框、建立、編輯／重新產生／關閉連結／刪除）。
@@ -83,6 +83,6 @@ module.exports = {
     "popup-trip-date-picker": ["Friday, December 4th, 20 40x40", "Friday, November 13th, 2 40x40", "Friday, November 20th, 2 40x40", "Friday, November 27th, 2 40x40", "Monday, November 16th, 2 40x40", "Monday, November 23rd, 2 40x40", "Monday, November 2nd, 20 40x40", "Monday, November 30th, 2 40x40", "Monday, November 9th, 20 40x40", "Saturday, December 5th,  40x40", "Saturday, November 14th, 40x40", "Saturday, November 21st, 40x40", "Saturday, November 28th, 40x40", "Saturday, November 7th,  40x40", "Sunday, November 15th, 2 40x40", "Sunday, November 1st, 20 40x40", "Sunday, November 22nd, 2 40x40", "Sunday, November 29th, 2 40x40", "Sunday, November 8th, 20 40x40", "Thursday, December 3rd,  40x40", "Thursday, November 12th, 40x40", "Thursday, November 19th, 40x40", "Thursday, November 26th, 40x40", "Thursday, November 5th,  40x40", "Today, Friday, November  40x40", "Tuesday, December 1st, 2 40x40", "Tuesday, November 10th,  40x40", "Tuesday, November 17th,  40x40", "Tuesday, November 24th,  40x40", "Tuesday, November 3rd, 2 40x40", "Wednesday, December 2nd, 40x40", "Wednesday, November 11th 40x40", "Wednesday, November 18th 40x40", "Wednesday, November 25th 40x40", "Wednesday, November 4th, 40x40", "上個月 36x36", "下個月 36x36"],
     "popup-trip-time-picker": [],
     // 手機寬：類型 chip 36 高、「加入行程 →」34 高、勾選框 13、搜尋輸入框內層 28（發現 51）。
-    "favorites-list": ["加入行程 → 99x34", "搜尋收藏 288x28", "選取 首里城 收藏 13x13"],
+    "favorites-list": ["搜尋收藏 288x28", "選取 首里城 收藏 13x13"],
   },
 };

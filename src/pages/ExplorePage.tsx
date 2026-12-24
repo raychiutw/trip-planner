@@ -176,7 +176,7 @@ const SCOPED_STYLES = `
   position: relative;
   aspect-ratio: 16/9;
   width: 100%;
-  display: grid; place-items: center;
+  display: grid; place-items: end start; padding: 12px;
   background: var(--tone-bg);
   color: var(--tone-text);
 }
@@ -236,7 +236,7 @@ const SCOPED_STYLES = `
   color: var(--color-muted);
   margin-top: 4px;
 }
-.explore-poi-card .explore-poi-rating-star { color: var(--color-warning); }
+.explore-poi-card .explore-poi-rating-star { color: var(--color-caramel-text); }
 .explore-poi-card .poi-category {
   font-size: var(--font-size-eyebrow); font-weight: 700; letter-spacing: 0.18em;
   text-transform: uppercase; color: var(--tone-text);

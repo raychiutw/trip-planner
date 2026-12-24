@@ -465,12 +465,12 @@ async function runAxeContrastAndTarget(page) {
   });
 }
 
-test.describe('a11y 全頁面（淺/深 × 手機/桌機）', () => {
-  // 四組彼此獨立；每組走 40 頁約 2–3 分鐘，單 worker 會串起來，CI 兩個 worker 可分攤。
+test.describe('a11y 全頁面（淺/深 × 手機/桌機／手機提高對比）', () => {
+  // 六組彼此獨立；每組走 40 頁約 2–3 分鐘，單 worker 會串起來，CI 兩個 worker 可分攤。
   test.describe.configure({ mode: 'parallel' });
 for (const scheme of ['light', 'dark']) {
-  for (const [w, h] of [[390, 844], [1440, 900]]) {
-    test(`a11y 全頁面：color-contrast 與 target-size 零違規 — ${scheme} ${w}px`, async ({ page }, testInfo) => {
+  for (const [w, h, contrast] of [[390, 844], [1440, 900], [390, 844, 'more']]) {
+    test(`a11y 全頁面：color-contrast 與 target-size 零違規 — ${scheme} ${w}px${contrast ? ' 提高對比' : ''}`, async ({ page }, testInfo) => {
       test.skip(testInfo.project.name !== 'chromium', '只在 chromium 專案跑（固定 viewport 自行量；master 矩陣不製造噪音）');
       test.setTimeout(480000); // 40 頁 × (networkidle ≤4s + 0.8s + 擷圖 + 2 次 axe)；慢 runner 也要有餘裕
       await setupApiMocks(page);
@@ -492,7 +492,8 @@ for (const scheme of ['light', 'dark']) {
         body: JSON.stringify({ app_name: '示範應用程式', app_description: '測試用', app_logo_url: null, homepage_url: null }),
       }));
       await page.setViewportSize({ width: w, height: h });
-      await page.emulateMedia({ colorScheme: scheme });
+      await page.emulateMedia({ colorScheme: scheme, contrast });
+      if (contrast) expect(await page.evaluate(() => matchMedia('(prefers-contrast: more)').matches), '提高對比模擬沒生效').toBe(true);
 
       const bad = [];
       const incomplete = [];
@@ -548,9 +549,9 @@ for (const scheme of ['light', 'dark']) {
 }
 });
 
-// 深色第三欄 sheet 的局部提亮（#1423）不得蓋掉「提高對比」的加強階（code review 抓到的回歸）：
-// sheet 元素上的局部宣告離子孫更近，會把 body.dark 的 --color-destructive: #FFB9AB 蓋回 #FF806A。
-test('a11y: 深色 sheet 內 destructive — 一般取局部提亮值、提高對比時取加強階', async ({ page }, testInfo) => {
+// 第三欄的紅字用全站值（#1925 起不再局部提亮），「提高對比」時也要真的換成加強階（#1423 的回歸）：
+// 第三欄元素上若有局部宣告，會離子孫更近而把加強階蓋回去。
+test('a11y: 深色 sheet 內 destructive — 一般取全站值、提高對比時取加強階', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium', '用到 CDP，只在 chromium 專案跑');
   await setupApiMocks(page);
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -561,8 +562,8 @@ test('a11y: 深色 sheet 內 destructive — 一般取局部提亮值、提高�
   });
   await page.goto(`/trip/${ALL_TRIP}/edit`);
   await expect(page.locator('.app-shell-sheet')).toBeVisible();
-  expect(await read(), '一般深色：sheet 內 destructive 應為局部提亮值').toBe('#ff806a');
+  expect(await read(), '一般深色：sheet 內 destructive 應為全站值').toBe('#ff8a7a');
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-contrast', value: 'more' }] });
-  expect(await read(), '提高對比：應取加強階 #FFB9AB，不可被 sheet 的局部覆寫蓋回').toBe('#ffb9ab');
+  expect(await read(), '提高對比：應取加強階 #FFC4BA，不可被 sheet 的局部覆寫蓋回').toBe('#ffc4ba');
 });

@@ -138,7 +138,7 @@ const SCOPED_STYLES = `
   gap: 8px;
   padding: 12px 20px 0;
 }
-.tp-add-stop-daypicker-chip { flex-direction: column; }
+.tp-add-stop-daypicker-chip { flex-direction: column; gap: 0; }
 .tp-add-stop-daypicker-chip-num {
   font-size: var(--font-size-caption);
   font-weight: 700;
@@ -354,7 +354,7 @@ const SCOPED_STYLES = `
 .tp-add-stop-card-meta .svg-icon {
   width: 10px;
   height: 10px;
-  color: var(--color-warning);
+  color: var(--color-caramel-text);
   vertical-align: -1px;
   margin-right: 4px;
 }
@@ -838,7 +838,7 @@ export default function AddStopPage() {
                       type="button"
                       role="tab"
                       aria-selected={isActive}
-                      className={`tp-add-stop-daypicker-chip tp-btn tp-btn-inline ${isActive ? 'is-active' : ''}`}
+                      className={`tp-add-stop-daypicker-chip tp-btn ${isActive ? 'is-active' : ''}`}
                       onClick={() => handlePickDay(d.dayNum)}
                       data-testid={`add-stop-daypicker-chip-${d.dayNum}`}
                     >

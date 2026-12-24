@@ -57,7 +57,7 @@ async function accentColors(page) {
       accent: resolve('--color-accent'),
       deep: resolve('--color-accent-deep'),
       bg: resolve('--color-accent-bg'),
-      subtle: resolve('--color-accent-subtle'),
+      hero: resolve('--color-hero'),
       selectedFg: resolve('--color-selected-fg'),
       destructive: resolve('--color-priority-high-dot'),
     };
@@ -94,11 +94,12 @@ for (const [vpName, vp] of [['手機', MOBILE], ['桌機', DESKTOP]]) {
         inTitleBar: !!el.closest('[data-testid="titlebar"]'),
         exposedSvg: [...el.querySelectorAll('svg')].filter((s) => !s.closest('[aria-hidden="true"]')).length,
         image: getComputedStyle(el).backgroundImage,
+        bg: getComputedStyle(el).backgroundColor,
       }));
       expect(m.inTitleBar).toBe(false);
       expect(m.exposedSvg, '裝飾圖形對輔助技術隱藏').toBe(0);
       const c = await accentColors(page);
-      expect(m.image, 'hero 是淡柔褐漸層').toContain(c.bg.replace(/^rgb\(|\)$/g, ''));
+      expect({ image: m.image, bg: m.bg }, 'hero 是實色').toEqual({ image: 'none', bg: c.hero });
       if (heading) await expect(hero.getByRole('heading', { level: 2, name: heading })).toBeVisible();
       await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
     });

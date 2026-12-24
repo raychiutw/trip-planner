@@ -297,7 +297,7 @@ const SCOPED_STYLES = `
 .tp-change-poi-card-meta .svg-icon {
   width: 10px;
   height: 10px;
-  color: var(--color-warning);
+  color: var(--color-caramel-text);
   vertical-align: -1px;
   margin-right: 4px;
 }
