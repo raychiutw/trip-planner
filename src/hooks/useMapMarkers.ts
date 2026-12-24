@@ -8,11 +8,13 @@
  * Behaviour invariants (mirror original):
  *   - markersRef built once per (map, visiblePins, onMarkerClick, pinIdToDayColor)
  *   - prevFocusRef tracks last focus state to compute affected marker set
+ *   - Pins that would overlap at the current zoom are hidden behind one cluster marker (#1931)
  *   - Cleanup removes all listeners + clears AdvancedMarkerElement.map
  */
-import { useEffect, useRef } from 'react';
-import { markerStyle, markerContent } from '../lib/mapHelpers';
-import type { MapPin } from '../lib/mapTypes';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { clusterStyle, markerStyle, markerContent } from '../lib/mapHelpers';
+import { placeMarkers, splitView } from '../lib/mapClusters';
+import type { Coord, MapPin } from '../lib/mapTypes';
 
 export interface UseMapMarkersParams {
   map: google.maps.Map | null;
@@ -24,6 +26,7 @@ export interface UseMapMarkersParams {
   isPastPin: (pinId: number) => boolean;
   pinIdToDayColor: Map<number, string>;
   onMarkerClick?: (pinId: number) => void;
+  flyTo: (coord: Coord, zoom?: number) => void;
 }
 
 export function useMapMarkers(params: UseMapMarkersParams): void {
@@ -37,6 +40,7 @@ export function useMapMarkers(params: UseMapMarkersParams): void {
     isPastPin,
     pinIdToDayColor,
     onMarkerClick,
+    flyTo,
   } = params;
 
   // v2.31.75: google.maps.Marker (deprecated) → AdvancedMarkerElement。
@@ -51,7 +55,6 @@ export function useMapMarkers(params: UseMapMarkersParams): void {
       const style = markerStyle(pin, false, false, pinIdToDayColor.get(pin.id));
       const marker = new google.maps.marker.AdvancedMarkerElement({
         position: { lat: pin.lat, lng: pin.lng },
-        map,
         content: markerContent(style),
         title: `第 ${pin.index} 站：${pin.title}`,
         // gmpClickable 預設 false；onMarkerClick 才需要點擊
@@ -117,4 +120,56 @@ export function useMapMarkers(params: UseMapMarkersParams): void {
 
     prevFocusRef.current = { focusId, focusedIdx, markers };
   }, [map, onMarkerClick, visiblePins, visiblePinsById, focusId, focusedIdx, pinIndexById, isPastPin, pinIdToDayColor]);
+
+  const [zoom, setZoom] = useState<number | null>(null);
+  useEffect(() => {
+    if (!map) return;
+    const sync = () => setZoom(map.getZoom() ?? null);
+    sync();
+    const listener = map.addListener('idle', sync);
+    return () => listener.remove();
+  }, [map]);
+
+  const placements = useMemo(
+    () => (zoom === null ? [] : placeMarkers(visiblePins, zoom, focusId)),
+    [visiblePins, zoom, focusId],
+  );
+
+  useEffect(() => {
+    if (!map) return;
+    const markers = markersRef.current;
+    const clusters: google.maps.marker.AdvancedMarkerElement[] = [];
+    const listeners: google.maps.MapsEventListener[] = [];
+    const single = new Map<number, Coord>();
+    for (const { pins, position } of placements) {
+      const first = pins[0]!;
+      if (pins.length === 1) {
+        single.set(first.id, position);
+        continue;
+      }
+      const cluster = new google.maps.marker.AdvancedMarkerElement({
+        position,
+        map,
+        content: markerContent(clusterStyle(pins.length, pinIdToDayColor.get(first.id))),
+        title: `${pins.length} 個停留點`,
+        gmpClickable: true,
+        zIndex: 900,
+      });
+      listeners.push(cluster.addListener('gmp-click', () => {
+        const view = splitView(pins, map.getZoom() ?? 0);
+        flyTo(view.center, view.zoom);
+      }));
+      clusters.push(cluster);
+    }
+    for (const [id, marker] of markers) {
+      const position = single.get(id);
+      const target = position ? map : null;
+      if (position) marker.position = position;
+      if (marker.map !== target) marker.map = target;
+    }
+    return () => {
+      for (const l of listeners) l.remove();
+      for (const cluster of clusters) cluster.map = null;
+    };
+  }, [map, placements, visiblePins, onMarkerClick, pinIdToDayColor, flyTo]);
 }
