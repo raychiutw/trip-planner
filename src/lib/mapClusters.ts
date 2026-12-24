@@ -5,13 +5,15 @@ const SPREAD_DISTANCE_PX = 40;
 const SPREAD_ZOOM = 16;
 const SPLIT_MAX_ZOOM = 17;
 const SPLIT_SPAN_PX = 240;
+const TAP_SIZE_PX = 44;
 
 export interface MarkerPlacement {
   pins: MapPin[];
   position: Coord;
 }
 
-interface Point { x: number; y: number }
+export interface Point { x: number; y: number }
+export interface MarkerDisc extends Point { radius: number }
 
 function toPixels({ lat, lng }: Coord, zoom: number): Point {
   const scale = 256 * 2 ** zoom;
@@ -67,6 +69,38 @@ export function placeMarkers(pins: MapPin[], zoom: number, focusId?: number): Ma
     return group.length === 1
       ? spread(group[0]!, zoom)
       : [{ pins: group.flat(), position: { lat: first.lat, lng: first.lng } }];
+  });
+}
+
+export function markerDisc(position: Coord, zoom: number, radius: number): MarkerDisc {
+  const { x, y } = toPixels(position, zoom);
+  return { x, y: y - radius, radius };
+}
+
+function cutHalfPlane(area: Point[], normal: Point, limit: number): Point[] {
+  const over = (p: Point) => p.x * normal.x + p.y * normal.y - limit;
+  return area.flatMap((a, i) => {
+    const b = area[(i + 1) % area.length]!;
+    const da = over(a);
+    const db = over(b);
+    const kept = da <= 0 ? [a] : [];
+    if ((da < 0 && db > 0) || (da > 0 && db < 0)) {
+      const t = da / (da - db);
+      kept.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+    }
+    return kept;
+  });
+}
+
+export function tapAreas(discs: MarkerDisc[]): Point[][] {
+  const smallest = Math.min(...discs.map((disc) => disc.radius));
+  return discs.map((self) => {
+    const half = Math.sqrt((TAP_SIZE_PX / 2) ** 2 + self.radius ** 2 - smallest ** 2);
+    return discs.reduce<Point[]>((area, other) => {
+      if (other === self) return area;
+      const d = { x: other.x - self.x, y: other.y - self.y };
+      return cutHalfPlane(area, d, (d.x ** 2 + d.y ** 2 + self.radius ** 2 - other.radius ** 2) / 2);
+    }, [{ x: -half, y: -half }, { x: half, y: -half }, { x: half, y: half }, { x: -half, y: half }]);
   });
 }
 
