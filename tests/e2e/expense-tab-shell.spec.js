@@ -34,7 +34,7 @@ test.describe('桌機側欄', () => {
     await page.goto('/favorites');
     await expect(page.getByTestId('sidebar-nav-bot')).toBeVisible();
     const keys = await page.locator('[data-testid^="sidebar-nav-"]').evaluateAll((els) => els.map((el) => el.getAttribute('data-testid')));
-    expect(keys).toEqual(['sidebar-nav-trips', 'sidebar-nav-map', 'sidebar-nav-expense', 'sidebar-nav-favorites', 'sidebar-nav-bot']);
+    expect(keys).toEqual(['sidebar-nav-trips', 'sidebar-nav-map', 'sidebar-nav-expense', 'sidebar-nav-favorites', 'sidebar-nav-explore', 'sidebar-nav-bot']);
   });
 });
 

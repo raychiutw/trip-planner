@@ -9,8 +9,7 @@
  * （typeahead pick 後 fire flyTo → map idle 觸發 onCoordChange）。
  *
  * Layout：
- *   - 桌機 ≥1024px：left form pane 380px / right map pane 1fr (per mockup C)
- *   - 行動裝置 ≤1023px：stacked single-column
+ *   - 各寬度都是單欄：欄位在上、地圖在下（右欄最寬 420，#1926）
  *   - extraRows prop：父層額外 form 欄位（e.g. AddStopPage 的 time/duration/note）
  */
 import { useCallback, useState, type ReactNode } from 'react';
@@ -264,44 +263,14 @@ const SCOPED_STYLES = `
   margin-bottom: 4px;
 }
 
-/* Desktop two-pane layout (mockup C) */
-@media (min-width: 1024px) {
-  .tp-custom-poi-form.tp-custom-poi-form-twopane {
-    display: grid;
-    grid-template-columns: 380px 1fr;
-    min-height: 540px;
-    column-gap: 0;
-    gap: 0;
-  }
-  .tp-custom-poi-form-pane {
-    padding: 20px 24px;
-    border-right: 1px solid var(--color-border);
-    background: var(--color-secondary);
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-  }
-  .tp-custom-poi-form-map-pane {
-    padding: 20px 24px;
-    background: var(--color-secondary);
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-  .tp-custom-poi-form-map-pane .tp-custom-picker-wrap {
-    flex: 1;
-    min-height: 380px;
-    height: auto;
-  }
+/* 右欄最寬 420（#1926），地圖放在欄位下方，各寬度相同 */
+.tp-custom-poi-form-pane,
+.tp-custom-poi-form-map-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
-@media (max-width: 1023px) {
-  .tp-custom-poi-form-pane,
-  .tp-custom-poi-form-map-pane {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-  }
+@media (max-width: 719px) {
   .tp-custom-poi-form-sidehelp { display: none; }
 }
 @media (max-width: 760px) {
@@ -338,7 +307,7 @@ export function CustomPoiForm({
 
   return (
     <div
-      className="tp-custom-poi-form tp-custom-poi-form-twopane"
+      className="tp-custom-poi-form"
       data-testid={`${testIdPrefix}-twopane`}
     >
       <style>{SCOPED_STYLES}</style>

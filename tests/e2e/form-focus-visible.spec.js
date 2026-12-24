@@ -3,7 +3,7 @@
  * 表單欄位鍵盤焦點外框一致性（#1595 搜尋框、#1628 textarea 的統一寫法）。
  * 用真鍵盤 Tab 進欄位（:focus-visible 才成立），量 computed outline：樣式非 none、寬度 ≥2px、
  * 對底色對比 ≥3:1；同時記錄欄位字級（iOS 聚焦自動放大門檻 16px，不足只回報不擋）。
- * 淺／深色各跑一次。MobileOnlyRoute 路由只在 ≤1023px 渲染，故全部用 390 寬。
+ * 淺／深色各跑一次。MobileOnlyRoute 路由只在 ≤719px 渲染，故全部用 390 寬。
  * 無法在 mock 下到達的欄位（需特殊狀態）不在這裡，只由 tests/unit/focus-visible-consistency.test.ts 守。
  * 執行：npx playwright test tests/e2e/form-focus-visible.spec.js --project=chromium
  * 環境變數：SHOT_DIR（存截圖）、SHOT_TAG（檔名前綴）。

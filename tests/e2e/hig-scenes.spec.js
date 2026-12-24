@@ -3,7 +3,7 @@
  * HIG 取證場景（flutter#531 / trip-planner#1563）。
  *
  * 用既有的 api-mocks 把每個頁面開出來（不碰 prod、不需真實登入），在
- * 手機寬（390×844）與桌機寬（1280×800）、淺色與深色各截一張圖，並量測可點擊元素尺寸。
+ * 手機寬（390×844）與桌機寬（1280×800）、iPad 場景再加 834×1194 與 1194×834，淺色與深色各截一張圖，並量測可點擊元素尺寸。
  *
  * 執行：
  *   HIG_SHOT_DIR=/path npx playwright test -c playwright.hig.config.js hig-scenes --project=chromium
@@ -16,7 +16,7 @@ import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 const { setupApiMocks } = require('./api-mocks');
-const { SCENES, setupSceneExtras, openScene, proveScene } = require('./hig-scene-fixtures');
+const { SCENES, PAD_SCENES, setupSceneExtras, openScene, proveScene } = require('./hig-scene-fixtures');
 const { KNOWN_TAP_VIOLATIONS, LABEL_MAX, diffViolations } = require('./hig-known-violations');
 const { lookViolations } = require('./hig-look-rules');
 
@@ -33,6 +33,8 @@ const MIN = 44;
 const VIEWPORTS = [
   { key: 'mobile', width: 390, height: 844 },
   { key: 'desktop', width: 1280, height: 800 },
+  { key: 'pad-portrait', width: 834, height: 1194 },
+  { key: 'pad-landscape', width: 1194, height: 834 },
 ];
 const SCHEMES = ['light', 'dark'];
 
@@ -92,8 +94,8 @@ async function tapViolations(page, scope) {
   );
 }
 
-for (const scene of SCENES) {
-  for (const vp of VIEWPORTS.filter((v) => !scene.viewports || scene.viewports.includes(v.key))) {
+for (const scene of [...SCENES, ...PAD_SCENES]) {
+  for (const vp of VIEWPORTS.filter((v) => (scene.viewports ?? ['mobile', 'desktop']).includes(v.key))) {
     for (const scheme of SCHEMES) {
       test(`${scene.name} · ${vp.key} · ${scheme}`, async ({ page }) => {
         await page.emulateMedia({ colorScheme: /** @type {'light'|'dark'} */ (scheme) });
@@ -140,8 +142,8 @@ for (const scene of SCENES) {
         console.log(`HIGLOOK\t${scene.name}\t${vp.key}\t${scheme}\t${JSON.stringify(look)}`);
         if (!COLLECT) expect.soft(look, `共用外觀規則（#1925）：${scene.name}`).toEqual({ buttons: [], colors: [], shapes: [], reds: [] });
 
-        // 量測只在手機寬淺色做一次（尺寸與主題無關）；只有桌機寬的表面（viewports 不含 mobile）改在桌機寬量。
-        const measureVp = scene.viewports && !scene.viewports.includes('mobile') ? 'desktop' : 'mobile';
+        // 量測只在手機寬淺色做一次（尺寸與主題無關）；只有桌機寬的表面（viewports 不含 mobile）改在它的第一種寬度量。
+        const measureVp = scene.viewports && !scene.viewports.includes('mobile') ? scene.viewports[0] : 'mobile';
         if (vp.key !== measureVp || scheme !== 'light') return;
         const { found, measured } = await tapViolations(page, scene.scope);
         console.log(`HIGWEB\t${scene.name}\t${JSON.stringify(found)}`);

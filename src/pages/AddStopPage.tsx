@@ -62,7 +62,7 @@ import { usePoiSelection } from '../hooks/usePoiSelection';
 import { regionToApiParam } from '../lib/maps/region';
 // v2.31.94/98: 自訂 tab 用 shared <CustomPoiForm> component（同 ChangePoiPage）。
 import { CustomPoiForm } from '../components/trip/CustomPoiForm';
-import { MQ_BELOW_DESKTOP } from '../lib/breakpoints';
+import { MQ_BELOW_WIDE } from '../lib/breakpoints';
 import { EditableCategoryChip } from '../components/trip/EditableCategoryChip';
 import {
   selectDefaultCenter,
@@ -105,17 +105,6 @@ function deriveDayLabel(day: DayApiRow | null, dayNum: number): string {
 }
 
 const SCOPED_STYLES = `
-/* v2.31.98: 自訂 tab CSS 全搬到 <CustomPoiForm>。下方 :has() rule 留著，讓
-   桌機切到自訂 tab 時放寬 .tp-add-stop-body max-width 720→1024px，
-   給 380 + map 兩 pane 排得開（其他 tab 仍 720px 不變）。 */
-@media (min-width: 1024px) {
-  .tp-add-stop-body:has(.tp-custom-poi-form-twopane) {
-    max-width: 1024px;
-    padding-left: 0;
-    padding-right: 0;
-  }
-}
-
 .tp-add-stop-page-shell {
   min-height: 100%;
   background: var(--color-background);
@@ -580,12 +569,12 @@ export default function AddStopPage() {
     setSearchParams(sp, { replace: true });
   }, [dayNum, searchParams, setSearchParams]);
 
-  // v2.31.94: 自訂 tab 在 mobile (≤1023px) 上 redirect 到 fullpage route，避免 IME
+  // v2.31.94: 自訂 tab 在 mobile (<720) 上 redirect 到 fullpage route，避免 IME
   // occlusion 把 280px map 整個遮蓋。Desktop 仍走 inline tab。
   useEffect(() => {
     if (tab !== 'custom' || !tripId || !Number.isFinite(dayNum)) return;
     if (typeof window === 'undefined' || !window.matchMedia) return;
-    if (!window.matchMedia(MQ_BELOW_DESKTOP).matches) return;
+    if (!window.matchMedia(MQ_BELOW_WIDE).matches) return;
     navigate(
       `/trip/${encodeURIComponent(tripId)}/add-custom-stop?day=${dayNum}`,
       { replace: true },

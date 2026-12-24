@@ -323,20 +323,10 @@ test('a11y: 地圖頁 trip switcher 下拉無 serious/critical 違規（鎖住 #
 test('a11y: 帳號 sheet（帳號圓圈開啟）無 serious/critical axe 違規', async ({ page }) => {
   await page.goto('/trips');
   await page.waitForLoadState('networkidle');
-  // 帳號入口每個 form factor 各一顆，另一顆由 CSS 藏起來：手機是 header 圓圈
-  // （AccountCircle 的 `titlebar-account`，.tp-account-circle 在 ≥1024 display:none），
-  // 桌機是側欄左下 chip（DesktopSidebar 的 `sidebar-account-card`）。兩顆都在 DOM 裡。
-  //
-  // ⚠ 這裡不能用 `.first()`：`.or()` 是**按 DOM 順序**挑，不是「挑第一個有 match 的
-  // locator」。手機視窗下 DOM 裡先出現的是隱藏的桌機 chip → click 永遠等不到 visible，
-  // 30s 逾時（master 連紅 30 小時的根因，另一半是原本寫的 `account-circle` 這個 testid
-  // 在 src/ 根本不存在，於是 `.or()` 每次都只剩桌機那顆）。必須 filter visible。
-  const trigger = page
-    .getByTestId('titlebar-account')
-    .or(page.getByTestId('sidebar-account-card'))
-    .filter({ visible: true });
-  // 恰好一顆：0 顆代表 testid 又漂了（原本的 `if (count)` 會直接跳過互動、只掃 /trips
-  // 就綠 —— fail-open）；2 顆代表 form factor 的 display 切換壞了。
+  // 帳號入口每個寬度都是標題列右上那一顆（#1926）。
+  const trigger = page.getByTestId('titlebar-account');
+  // 恰好一顆：不是一顆代表 testid 又漂了（原本的 `if (count)` 會直接跳過互動、只掃 /trips
+  // 就綠 —— fail-open）。
   await expect(trigger, '帳號入口在當前 viewport 應恰好一顆可見').toHaveCount(1);
   await trigger.click();
   // sheet 真的開了才算掃到 sheet。openSheet 只設 flag，導航仍是 <Link to="/account">：
@@ -368,10 +358,7 @@ test('a11y: 帳號 sheet 的焦點真的關在裡面（aria-modal 不是空頭�
   // 根本不會動 —— 在那裡寫這條測試會恆綠。
   await page.goto('/trips');
   await page.waitForLoadState('networkidle');
-  const trigger = page
-    .getByTestId('titlebar-account')
-    .or(page.getByTestId('sidebar-account-card'))
-    .filter({ visible: true });
+  const trigger = page.getByTestId('titlebar-account');
   await expect(trigger, '帳號入口在當前 viewport 應恰好一顆可見').toHaveCount(1);
   await trigger.click();
   const sheet = page.getByRole('dialog', { name: '帳號' });

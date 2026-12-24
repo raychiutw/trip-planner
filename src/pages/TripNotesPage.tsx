@@ -244,25 +244,10 @@ export default function TripNotesPage() {
   const notesRequestRef = useRef(0);
   const currentTripIdRef = useRef(tripId);
   currentTripIdRef.current = tripId;
-  // Mobile: 預設只展 'flights'。Desktop ≥768px：CSS 控所有 section 展（看 :host-context 受限，這裡用 set 全填）
-  const [openSet, setOpenSet] = useState<Set<SectionKey>>(() => new Set<SectionKey>(['flights']));
-
-  // Detect desktop on mount → 預展全部
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const mq = window.matchMedia('(min-width: 768px)');
-    const apply = (isDesktop: boolean) => {
-      if (isDesktop) {
-        setOpenSet(new Set<SectionKey>(SECTIONS.map((s) => s.key)));
-      } else {
-        setOpenSet(new Set<SectionKey>(['flights']));
-      }
-    };
-    apply(mq.matches);
-    const handler = (e: MediaQueryListEvent) => apply(e.matches);
-    mq.addEventListener('change', handler);
-    return () => mq.removeEventListener('change', handler);
-  }, []);
+  // 進來時決定一次：手機寬只展開航班，寬畫面全部展開。之後旋轉或縮放都不動，維持使用者展開的樣子。
+  const [openSet, setOpenSet] = useState<Set<SectionKey>>(() => new Set<SectionKey>(
+    typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches ? SECTIONS.map((s) => s.key) : ['flights'],
+  ));
 
   const loadData = useCallback(async (silent = false) => {
     if (!tripId) return;

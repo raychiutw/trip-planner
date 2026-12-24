@@ -77,10 +77,14 @@ for (const scene of ['trips-list', 'expense-ledger', 'favorites', 'bot', 'trip-m
   });
 }
 
-test('桌機的帳號入口在側邊欄，標題列沒有帳號鈕', async ({ page }) => {
+test('桌機的帳號入口也在標題列右上，側欄沒有帳號（#1926）', async ({ page }) => {
   await open(page, 'trips-list', DESKTOP);
-  await expect(page.getByTestId('titlebar-account')).toBeHidden();
-  await expect(page.getByTestId('sidebar-account-card')).toBeVisible();
+  const account = page.getByRole('link', { name: '帳號' });
+  await expect(account).toHaveCount(1);
+  const b = await account.evaluate((e) => { const r = e.getBoundingClientRect(); return { w: r.width, h: r.height, right: r.right, inTitlebar: !!e.closest('[data-testid="titlebar"]') }; });
+  expect([b.w, b.h, b.inTitlebar]).toEqual([44, 44, true]);
+  const others = await page.getByTestId('titlebar').locator('button').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().right));
+  for (const right of others) expect(right).toBeLessThanOrEqual(b.right - b.w);
 });
 
 for (const [vpName, vp] of /** @type {const} */ ([['390', MOBILE], ['320', SMALL]])) {

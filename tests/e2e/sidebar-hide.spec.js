@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * 桌機 HIG 16（#1708）：側欄整欄隱藏。切換鈕、⌥⇧S、<1200px 自動收合（推開內容）、手動偏好、reduced motion。
+ * 桌機 HIG 16（#1708）：側欄整欄隱藏。切換鈕、⌥⇧S、<1024 收起、叫出來浮在主區上（#1926）、手動偏好、reduced motion。
  */
 import { test, expect } from '@playwright/test';
 const { setupApiMocks } = require('./api-mocks');
@@ -50,24 +50,26 @@ test('⌥⇧S 切換，按鈕帶 aria-keyshortcuts 與 tooltip', async ({ page }
   await expect(page.getByTestId('app-shell-sidebar')).toBeVisible();
 });
 
-test('視窗 <1200 自動收合，手動展開是推開內容；跨過門檻重設；不覆寫手動偏好', async ({ page }) => {
+test('視窗 <1024 側欄收起，叫出來是浮在主區上；跨過門檻重設；不覆寫手動偏好（#1926）', async ({ page }) => {
   await page.goto(`/trips?selected=${TRIP}`);
-  await page.setViewportSize({ width: 1100, height: 800 });
-  await expect(page.getByTestId('app-shell-sidebar')).toBeHidden();
-  await toggle(page).click(); // 窄視窗手動展開
   await expect(page.getByTestId('app-shell-sidebar')).toBeVisible();
-  await expect.poll(() => mainX(page)).toBeGreaterThan(200);
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await expect(page.getByTestId('app-shell-sidebar')).toBeHidden();
+  await page.keyboard.press('Alt+Shift+s');
+  await expect(page.getByTestId('app-shell-sidebar')).toBeVisible();
+  expect(await mainX(page)).toBe(0);
 
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect(page.getByTestId('app-shell-sidebar')).toBeVisible();
-  await page.setViewportSize({ width: 1100, height: 800 });
+  await expect.poll(() => mainX(page)).toBeGreaterThan(200);
+  await page.setViewportSize({ width: 1000, height: 800 });
   await expect(page.getByTestId('app-shell-sidebar')).toBeHidden(); // 窄視窗的展開不跨門檻保留
 
   // 寬視窗手動收合 → 窄再寬，仍是收合（手動偏好沒被自動行為覆寫）
   await page.setViewportSize({ width: 1280, height: 800 });
   await toggle(page).click();
-  await page.setViewportSize({ width: 1100, height: 800 });
-  await toggle(page).click(); // 窄視窗展開，不能改寫偏好
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await toggle(page).click(); // 窄視窗叫出來，不能改寫偏好
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect(page.getByTestId('app-shell-sidebar')).toBeHidden();
 });

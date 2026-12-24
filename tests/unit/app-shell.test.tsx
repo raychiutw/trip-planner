@@ -55,33 +55,29 @@ describe('AppShell — render slots + data-layout', () => {
 });
 
 describe('AppShell — CSS rules（驗 SCOPED_STYLES，jsdom 不套 media query）', () => {
-  it('desktop 3-pane 用 var(--grid-3pane-desktop)', () => {
-    expect(APP_SHELL_STYLES).toMatch(
-      /\[data-layout="3pane"\][\s\S]*?grid-template-columns:\s*var\(--grid-3pane-desktop\)/,
-    );
+  const media = (query: string) => {
+    const start = APP_SHELL_STYLES.indexOf(`@media ${query} {`);
+    expect(start, query).toBeGreaterThanOrEqual(0);
+    const end = APP_SHELL_STYLES.indexOf('\n}', start);
+    return APP_SHELL_STYLES.slice(start, end);
+  };
+
+  it('1024 以上：側欄＋主區＋右欄；沒有右欄時側欄＋主區', () => {
+    const css = media('(min-width: 1024px)');
+    expect(css).toMatch(/\[data-layout="3pane"\] \{\s*grid-template-columns:\s*var\(--sidebar-width-desktop\) var\(--grid-pane-rest, var\(--grid-pane-desktop\)\)/);
+    expect(css).toMatch(/\[data-layout="2pane"\] \{\s*grid-template-columns:\s*var\(--sidebar-width-desktop\) minmax\(0, 1fr\)/);
   });
 
-  it('desktop 2-pane 用 var(--grid-2pane-desktop)', () => {
-    expect(APP_SHELL_STYLES).toMatch(
-      /\[data-layout="2pane"\][\s\S]*?grid-template-columns:\s*var\(--grid-2pane-desktop\)/,
-    );
+  it('720–1023：主區＋右欄；沒開操作時主區滿版；收起的側欄不可見也不能聚焦', () => {
+    const css = media('(min-width: 720px) and (max-width: 1023px)');
+    expect(css).toMatch(/\[data-layout="3pane"\]:not\(\[data-sheet-idle="true"\]\) \{ grid-template-columns:\s*var\(--grid-pane-rest, var\(--grid-pane-medium\)\)/);
+    expect(css).toMatch(/\[data-sheet-idle="true"\] > \.app-shell-sheet,[^{]*\{ display:\s*none/);
+    expect(css).toMatch(/\[data-sidebar="hidden"\] > \.app-shell-sidebar \{\s*visibility:\s*hidden/);
   });
 
-  it('mobile breakpoint <720px 隱藏 sidebar（#1713：720–1023 sidebar 變行程清單欄）', () => {
-    expect(APP_SHELL_STYLES).toMatch(
-      /@media \(max-width: 719px\) \{\s*\.app-shell-sidebar \{\s*display:\s*none/,
-    );
-  });
-
-  it('寬版 720–1023px：頂部 bar + 240px 左欄、隱藏底部膠囊', () => {
-    expect(APP_SHELL_STYLES).toMatch(/@media \(min-width: 720px\) and \(max-width: 1023px\)[\s\S]*?grid-template-columns:\s*var\(--sidebar-width-wide\) 1fr/);
-    expect(APP_SHELL_STYLES).toMatch(/@media \(min-width: 720px\) \{\s*\.app-shell-bottom-nav \{\s*display:\s*none/);
-  });
-
-  it('mobile breakpoint <1024px 隱藏 sheet', () => {
-    expect(APP_SHELL_STYLES).toMatch(
-      /@media \(max-width: 1023px\) \{\s*\.app-shell-sheet \{\s*display:\s*none/,
-    );
+  it('720 以上隱藏底部膠囊；720 以下隱藏側欄與右欄', () => {
+    expect(media('(min-width: 720px)')).toMatch(/\.app-shell-bottom-nav \{ display:\s*none/);
+    expect(media('(max-width: 719px)')).toMatch(/\.app-shell-sidebar,\s*\.app-shell-sheet,[^{]*\{\s*display:\s*none/);
   });
 
   it('app-shell sets explicit grid height so each column is a real scroll container', () => {

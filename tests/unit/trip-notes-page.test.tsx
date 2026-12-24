@@ -13,7 +13,7 @@
  *   - mobile default: 只 航班 is-open；desktop ≥768px: 5 全 is-open
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import TripNotesPage from '../../src/pages/TripNotesPage';
 import { TripContext } from '../../src/contexts/TripContext';
@@ -64,6 +64,23 @@ beforeEach(() => {
       removeListener: vi.fn(),
       dispatchEvent: vi.fn(),
     })),
+  });
+});
+
+describe('旋轉或縮放（#1926）', () => {
+  it('跨過寬度分界時，使用者展開的段落維持原樣', async () => {
+    const listeners: ((e: { matches: boolean }) => void)[] = [];
+    vi.mocked(window.matchMedia).mockImplementation((q: string) => ({
+      matches: false, media: q,
+      addEventListener: (_: string, f: (e: { matches: boolean }) => void) => { listeners.push(f); },
+      removeEventListener: vi.fn(),
+    }) as unknown as MediaQueryList);
+    apiFetchMock.mockResolvedValue({ flights: [{ id: 1, airline: 'CI', sortOrder: 0 }], lodgings: [], reservations: [], pretripNotes: [], emergencyContacts: [] });
+    renderPage();
+    fireEvent.click(await screen.findByTestId('trip-notes-section-head-pretrip'));
+    act(() => listeners.forEach((f) => f({ matches: true })));
+    act(() => listeners.forEach((f) => f({ matches: false })));
+    expect(screen.getByTestId('trip-notes-section-head-pretrip')).toHaveAttribute('aria-expanded', 'true');
   });
 });
 

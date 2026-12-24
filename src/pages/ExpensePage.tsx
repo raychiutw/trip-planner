@@ -15,7 +15,7 @@ import Icon from '../components/shared/Icon';
 import { useExpenseHome } from '../components/expense/useExpenseHome';
 import { useCurrencyCatalog, type CatalogCurrency } from '../lib/expense/currencyCatalog';
 import { useMediaQuery } from '../hooks/useMediaQuery';
-import { MQ_DESKTOP } from '../lib/breakpoints';
+import { MQ_WIDE } from '../lib/breakpoints';
 import type { LocalLedger, LocalLedgerState } from '../lib/expense/localLedger';
 import type { ExpenseLedger } from '../lib/expense/types';
 import { ConflictsEntry } from '../components/expense/ConflictsEntry';
@@ -159,7 +159,7 @@ function ReadyExpensePage({ tripId, state, handle, ledger, switcher, authed, cou
   authed: boolean;
   countries: string[];
 }) {
-  const desktop = useMediaQuery(MQ_DESKTOP);
+  const desktop = useMediaQuery(MQ_WIDE);
   const currencies = useCurrencyCatalog();
   const online = useOnlineStatus();
   const refreshLedger = useCallback(() => { void handle?.refresh(); }, [handle]);

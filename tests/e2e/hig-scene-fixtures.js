@@ -121,7 +121,7 @@ const stubTripsError = (page) =>
 
 // ── 彈出層場景（#1565～#1568）：每個都從使用者實際走得到的操作打開彈出層 ──
 const openAccountSheet = (page) =>
-  page.locator('[data-testid=titlebar-account], [data-testid=sidebar-account-card]').filter({ visible: true }).first().click();
+  page.getByTestId('titlebar-account').filter({ visible: true }).first().click();
 const SHARE_ROW = { id: 1, label: '給爸媽', visibleSections: '["flights","lodgings"]', expiresAt: null, viewCount: 3, anonymous: 0, createdBy: 'ray@example.com', createdAt: '2026-10-20T08:00:00Z', revokedAt: null };
 const stubShares = (page) =>
   page.route(new RegExp(`/api/trips/${TRIP}/shares$`), (r) =>
@@ -379,7 +379,7 @@ const expectSameSpotSelectable = async (page) => {
 };
 
 /**
- * @typedef {{ name: string, path: string, loggedIn?: boolean, proof?: string, proofText?: string | RegExp, stub?: (page: any) => Promise<void>, act?: (page: any) => Promise<void>, scope?: string, noTargets?: boolean, viewports?: ('mobile' | 'desktop')[], newApi?: boolean, intended?: string, proofAbsent?: { selector: string, why: string }, proofPath?: string }} Scene
+ * @typedef {{ name: string, path: string, loggedIn?: boolean, proof?: string, proofText?: string | RegExp, stub?: (page: any) => Promise<void>, act?: (page: any) => Promise<void>, scope?: string, noTargets?: boolean, viewports?: ('mobile' | 'desktop' | 'pad-portrait' | 'pad-landscape')[], newApi?: boolean, intended?: string, proofAbsent?: { selector: string, why: string }, proofPath?: string }} Scene
  * proof：頁面渲染完成時一定存在的 data-testid；proofText 是畫面上一定要出現的文字（錯誤態、空狀態用，
  * 證明拍到的是想取證的那一種狀態，不是任意一種）；沒有時退而求其次檢查沒有錯誤頁。
  * stub：進頁前追加的 API 覆寫（後註冊的 route 優先）；act：進頁後的互動（例如送出表單）。
@@ -520,6 +520,24 @@ const SCENES = [
   { name: 'popup-trip-time-picker', path: DIRECT_ADD_PATH, act: openTimePicker, scope: '.tp-time-popover', proofText: '23' },
 ];
 
+/** @type {Scene['viewports']} */
+const PAD = ['pad-portrait', 'pad-landscape'];
+/**
+ * iPad 寬度的場景（#1926）：834×1194 側欄收起、1194×834 側欄固定。
+ * @type {Scene[]}
+ */
+const PAD_SCENES = [
+  { name: 'pad-trips-list', path: '/trips', viewports: PAD, act: showTripsList, proof: 'trips-list-page' },
+  { name: 'pad-timeline', path: `/trips?selected=${TRIP}`, viewports: PAD, proof: 'trip-hero-trip-title' },
+  { name: 'pad-pane-edit', path: `/trip/${TRIP}/stop/101/edit`, viewports: PAD, scope: '[data-testid="app-shell-sheet"]', proof: 'edit-entry-poi-summary' },
+  { name: 'pad-pane-move', path: `/trip/${TRIP}/stop/101/move`, viewports: PAD, scope: '[data-testid="app-shell-sheet"]', proof: 'entry-action-confirm' },
+  { name: 'pad-sidebar', path: `/trips?selected=${TRIP}`, viewports: PAD, act: openSidebar, scope: '[data-testid="app-shell-sidebar"]', proof: `sidebar-trip-${TRIP}` },
+  { name: 'pad-map', path: `/trip/${TRIP}/map`, stub: stubNearbyStops, viewports: PAD, proofText: '全部' },
+  { name: 'pad-explore', path: '/explore', viewports: PAD, proof: 'explore-search-input' },
+  { name: 'pad-expense', path: EXPENSE_PATH, stub: stubLedgerWithExpenses, viewports: PAD, proofText: '海鮮丼' },
+  { name: 'pad-expense-detail', path: `${EXPENSE_PATH}?op=detail&sel=${EXPENSE_ID}`, stub: stubLedgerWithExpenses, viewports: PAD, scope: '[data-testid="app-shell-sheet"]', proof: 'expense-detail', proofText: '海鮮丼' },
+];
+
 /**
  * 證明畫面是想取證的那一種狀態（兩支 spec 共用）。有 scope 時，彈出層必須可見，
  * proof／proofText 只在彈出層內找。
@@ -551,6 +569,16 @@ async function openScene(page, scene) {
   if (scene.scope) await page.waitForTimeout(600);
 }
 
+async function openSidebar(page) {
+  const open = page.getByTestId('sidebar-toggle-float');
+  if (await open.count()) await open.click();
+}
+async function showTripsList(page) {
+  await page.goto(`/trips?selected=${TRIP}`);
+  await page.getByRole('button', { name: '返回行程列表' }).click();
+  await page.waitForTimeout(400);
+}
+
 /** 預設 api-mocks 沒涵蓋、但場景頁面會打的端點。沒有它們頁面會落到錯誤態，取證的就不是想看的那一頁。
  * 形狀照 design-review-guard.spec.js 與各 spec 的既有 fixture。 */
 async function setupSceneExtras(page) {
@@ -573,4 +601,4 @@ async function setupSceneExtras(page) {
   await page.route('**/api/route**', (r) => r.fulfill(json({ polyline: [], duration: null, distance: 0, approx: true })));
 }
 
-module.exports = { TRIP, SCENES, setupSceneExtras, openScene, proveScene, json };
+module.exports = { TRIP, SCENES, PAD_SCENES, setupSceneExtras, openScene, proveScene, json };

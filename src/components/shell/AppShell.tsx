@@ -9,14 +9,15 @@ import { useRef, type ReactNode } from 'react';
 import { usePullToRefresh } from '../../hooks/usePullToRefresh';
 import { useRefreshRunner } from '../../contexts/RefreshContext';
 import { useSheetMode } from '../../contexts/SheetModeContext';
-import { useSidebarCollapsed } from '../../lib/sidebarCollapse';
+import { useSheetBehavior } from '../../hooks/useSheetBehavior';
+import { closeSidebarDrawer, useSidebarState } from '../../lib/sidebarCollapse';
 import SidebarToggle from './SidebarToggle';
 import { usePaneDivider } from './usePaneDivider';
 
 export const APP_SHELL_STYLES = `
 .app-shell {
   display: grid;
-  /* 透明底部 tab 疊在內容之上的高度（owner 2026-07-20「全版」）。預設 0 —— 桌機（tab 隱藏）
+  /* 透明底部 tab 疊在內容之上的高度（owner 2026-07-20「全版」）。預設 0 —— 720 以上（tab 隱藏）
    * 與操作頁 drill-down（不顯 tab）都不需讓位；手機且有 tab 時由下方 media query 覆寫。
    * 只有「底部有互動元件、被 tab 蓋住會壞掉」的頁面才需要 padding-bottom: var(--nav-overlay-h)。 */
   --nav-overlay-h: 0px;
@@ -125,7 +126,7 @@ export const APP_SHELL_STYLES = `
  * 原 grid row 結構無法 transform-hide（row 仍佔空間），改 fixed 才能 slide
  * down 完全消失。Main 加 padding-bottom 對應 nav 高度避免 content 被遮。 */
 /* rev2「手機也做」：底部 nav 是**浮動玻璃膠囊**（非滿版 bar）→ fixed 置中浮在底部
- * 上方（手機 bottom:12+safe；桌機 @≥1024 覆蓋為置中中欄+右欄、bottom:18）。膠囊視覺
+ * 上方（bottom:12+safe；720 以上隱藏）。膠囊視覺
  * 在 GlobalBottomNav。捲動隱藏往下滑出。 */
 .app-shell-bottom-nav {
   position: fixed;
@@ -157,38 +158,36 @@ export const APP_SHELL_STYLES = `
   pointer-events: none;
 }
 
-/* Desktop ≥1024px：grid 兩 / 三欄 */
-@media (min-width: 1024px) {
-  .app-shell[data-layout="3pane"] {
-    grid-template-columns: var(--grid-3pane-desktop);
-    grid-template-rows: 1fr;
+/* 720 以上（#1926）：主區＋右欄，沒有底部膠囊。只看可用寬度。 */
+@media (min-width: 720px) {
+  .app-shell { position: relative; }
+  .app-shell-bottom-nav { display: none; }
+  .app-shell-sidebar {
+    box-sizing: border-box;
+    width: var(--sidebar-width-desktop);
+    padding: 12px 0 12px 12px;
+    overflow: visible;
   }
-  .app-shell[data-layout="2pane"] {
-    grid-template-columns: var(--grid-2pane-desktop);
-    grid-template-rows: 1fr;
-  }
-  /* #1708 側欄整欄隱藏：第一欄寬度收成 0（推開內容，不做浮層）；sidebar 以 visibility 退出可見與 Tab 順序 */
-  .app-shell { transition: grid-template-columns 220ms cubic-bezier(0.2, 0.8, 0.2, 1); }
-  /* #1710：3-pane 的欄比例會被分隔線即時改動（拖曳／方向鍵／雙擊），不能被 220ms 過場拖著跑 */
-  .app-shell[data-layout="3pane"] { transition: none; }
-  .app-shell[data-sidebar-collapsed="true"][data-layout="3pane"] { grid-template-columns: 0px var(--grid-3pane-rest, 1fr 1fr); }
-  .app-shell[data-sidebar-collapsed="true"][data-layout="2pane"] { grid-template-columns: 0px 1fr; }
-  .app-shell[data-sidebar-collapsed="true"] > .app-shell-sidebar {
-    visibility: hidden;
-    overflow: hidden;
-    transition: visibility 0s linear 220ms;
-  }
-  .app-shell[data-sidebar-collapsed="true"] { position: relative; }
-  .app-shell[data-sidebar-collapsed="true"] .app-shell-main .tp-titlebar { padding-left: 56px; }
+  .app-shell-sidebar:focus { outline: none; }
+
+  /* 側欄收起時，叫出側欄的按鈕在標題列最左邊，標題列讓出位置 */
   .tp-sidebar-toggle.tp-sidebar-toggle-float {
-    position: absolute; top: 16px; left: 12px; z-index: 500;
-    background: var(--color-secondary); border: 1px solid var(--color-border);
+    position: absolute; left: 16px;
+    top: calc(env(safe-area-inset-top, 0px) + (var(--titlebar-h) - 44px) / 2);
+    z-index: calc(var(--z-sticky-nav, 200) + 1);
+    color: var(--color-foreground);
+    background: var(--tabbar-tint);
+    backdrop-filter: var(--tabbar-filter);
+    border: var(--tabbar-rim);
+    box-shadow: var(--tabbar-shadow);
   }
-  /* #1710 中欄／右欄分隔線：sheet 與分隔線明確釘在第 3 欄，避免自動排位把 sheet 擠到第 2 列。
-   * 分隔線是第 3 欄左緣的 9px 點擊區（置中 1px 線，hover／拖曳／聚焦才變 3px 柔褐）。 */
-  .app-shell[data-layout="3pane"] .app-shell-sheet { grid-column: 3; grid-row: 1; }
+  .tp-sidebar-toggle.tp-sidebar-toggle-float:hover { background: var(--color-hover); }
+  .app-shell:not([data-sidebar="inline"]) .app-shell-main :is(.tp-titlebar, .tp-stack-head) { padding-left: 68px; }
+  .app-shell:not([data-sidebar="inline"]) .app-shell-main .tp-titlebar[data-large-mode] .tp-titlebar-title--inline { left: 124px; right: 124px; }
+
+  /* #1710 主區／右欄分隔線：和右欄同一格，是右欄左緣的 9px 點擊區（置中 1px 線，hover／拖曳／聚焦才變 3px 柔褐）。 */
   .app-shell-divider {
-    grid-column: 3; grid-row: 1;
+    grid-row: 1;
     justify-self: start;
     width: 9px; margin-left: -4px;
     z-index: 5;
@@ -210,51 +209,60 @@ export const APP_SHELL_STYLES = `
   }
   /* DESIGN.md 雙帶焦點環：外環 focus-ring + 內帶頁面底色（3px 線之外再加，不只靠變粗）。 */
   .app-shell-divider:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; box-shadow: 0 0 0 2px var(--color-background); }
-  /* rev2 §10.1（owner 2026-07-19）：桌機 primary nav 改回 macOS sidebar（DesktopSidebar
-   * 頂部 4-tab）→ 桌機**隱藏**底部浮動膠囊。故無需膠囊置中，也無需為膠囊在 main 留
-   * padding-bottom。手機（<720）維持底部膠囊常駐（見下方 max-width:719px 段）。 */
 }
 
-/* 寬版 ≥720px（#1713，比照 App 的 regular 導覽，ADR-0009）：不要底部浮動膠囊。
- * 720–1023 的 root tab 改放頂部 bar（見下方），≥1024 放側欄。 */
-@media (min-width: 720px) {
-  .app-shell-bottom-nav {
-    display: none;
+/* 720 到 1023：側欄收起；叫出來時浮在主區上。沒開操作時主區滿版，不放地圖。 */
+@media (min-width: 720px) and (max-width: 1023px) {
+  .app-shell { grid-template-columns: minmax(0, 1fr); }
+  .app-shell[data-layout="3pane"]:not([data-sheet-idle="true"]) { grid-template-columns: var(--grid-pane-rest, var(--grid-pane-medium)); }
+  .app-shell[data-sheet-idle="true"] > .app-shell-sheet,
+  .app-shell[data-sheet-idle="true"] > .app-shell-divider { display: none; }
+  .app-shell-main { grid-column: 1; grid-row: 1; }
+  .app-shell-sheet, .app-shell-divider { grid-column: 2; grid-row: 1; }
+  .app-shell-sidebar {
+    position: absolute; top: 0; bottom: 0; left: 0;
+    z-index: 901;
+    transition: transform var(--transition-duration-normal, 250ms) var(--transition-timing-function-apple, cubic-bezier(0.2, 0.8, 0.2, 1));
   }
+  .app-shell[data-sidebar="hidden"] > .app-shell-sidebar {
+    visibility: hidden;
+    transform: translateX(-100%);
+    transition: transform var(--transition-duration-normal, 250ms) var(--transition-timing-function-apple, cubic-bezier(0.2, 0.8, 0.2, 1)), visibility 0s linear var(--transition-duration-normal, 250ms);
+  }
+}
+/* 叫出來時點旁邊或 Esc 就收起；側欄裡的鈕只留給鍵盤與報讀 */
+.app-shell[data-sidebar="drawer"] .tp-sidebar .tp-sidebar-toggle:not(:focus-visible) {
+  position: absolute; bottom: 12px; opacity: 0; pointer-events: none;
+}
+.app-shell-scrim {
+  position: absolute; inset: 0; z-index: 900;
+  background: var(--color-overlay);
+  animation: app-shell-scrim-in var(--transition-duration-normal, 250ms) ease-out;
+}
+@keyframes app-shell-scrim-in { from { opacity: 0; } }
+
+/* 1024 以上：側欄固定，沒開操作時右欄放地圖 */
+@media (min-width: 1024px) {
+  .app-shell[data-layout="3pane"] {
+    grid-template-columns: var(--sidebar-width-desktop) var(--grid-pane-rest, var(--grid-pane-desktop));
+  }
+  .app-shell[data-layout="2pane"] {
+    grid-template-columns: var(--sidebar-width-desktop) minmax(0, 1fr);
+  }
+  .app-shell-main { grid-column: 2; grid-row: 1; }
+  .app-shell-sheet, .app-shell-divider { grid-column: 3; grid-row: 1; }
+  /* #1708 手動隱藏側欄：第一欄收成 0，sidebar 以 visibility 退出可見與 Tab 順序 */
+  .app-shell { transition: grid-template-columns 220ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+  /* #1710：3-pane 的欄比例會被分隔線即時改動（拖曳／方向鍵／雙擊），不能被 220ms 過場拖著跑 */
+  .app-shell[data-layout="3pane"] { transition: none; }
+  .app-shell[data-sidebar="hidden"][data-layout="3pane"] { grid-template-columns: 0px var(--grid-pane-rest, var(--grid-pane-medium)); }
+  .app-shell[data-sidebar="hidden"][data-layout="2pane"] { grid-template-columns: 0px minmax(0, 1fr); }
+  .app-shell[data-sidebar="hidden"] > .app-shell-sidebar { visibility: hidden; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .app-shell { transition: none; }
-  .app-shell[data-sidebar-collapsed="true"] > .app-shell-sidebar { transition: none; }
-}
-.tp-sidebar-toggle.tp-sidebar-toggle-float { display: none; }
-@media (min-width: 1024px) { .tp-sidebar-toggle.tp-sidebar-toggle-float { display: grid; } }
-
-
-/* 寬版 720–1023px（#1713，owner 簽核 #1706 變體 A）：頂部全寬 bar（品牌＋4 個 root tab，
- * 由 DesktopSidebar 的 brand／nav 以 absolute 疊上去）＋左欄只放「我的行程」（240px）＋
- * 帳號左下；無右欄。bar 底是 ::before 撐滿整列。 */
-@media (min-width: 720px) and (max-width: 1023px) {
-  .app-shell {
-    position: relative;
-    grid-template-columns: var(--sidebar-width-wide) 1fr;
-    grid-template-rows: var(--topbar-height-wide) 1fr;
-  }
-  .app-shell::before {
-    content: '';
-    grid-column: 1 / -1; grid-row: 1;
-    background: var(--color-background);
-    border-bottom: 1px solid var(--color-border);
-  }
-  .app-shell-sidebar { grid-column: 1; grid-row: 2; }
-  .app-shell-main { grid-column: 2; grid-row: 2; }
-}
-
-/* <1024px 沒有右欄（≥1024 才有 3-pane 的第三欄）。 */
-@media (max-width: 1023px) {
-  .app-shell-sheet {
-    display: none;
-  }
+  .app-shell, .app-shell .app-shell-sidebar { transition: none !important; }
+  .app-shell-scrim { animation: none; }
 }
 
 /* Mobile <720px：單欄 + bottom nav 常駐.
@@ -264,13 +272,12 @@ export const APP_SHELL_STYLES = `
  * stick to the top of main, not get carried away by the document scroll. With
  * min-height the grid grows with content, main isn't constrained, and the
  * window scrolls instead — breaking sticky inside main. */
-@media (max-width: 1023px) {
-  .app-shell-divider {
-    display: none;
-  }
-}
 @media (max-width: 719px) {
-  .app-shell-sidebar {
+  .app-shell-sidebar,
+  .app-shell-sheet,
+  .app-shell-divider,
+  .app-shell-scrim,
+  .tp-sidebar-toggle.tp-sidebar-toggle-float {
     display: none;
   }
   /* rev2 owner 2026-07-20「功能 tab 下方應該是全版該功能頁面」：底部 tab 已改全透明
@@ -294,6 +301,8 @@ body.print-mode .app-shell {
 body.print-mode .app-shell-sidebar,
 body.print-mode .app-shell-sheet,
 body.print-mode .app-shell-divider,
+body.print-mode .app-shell-scrim,
+body.print-mode .tp-sidebar-toggle.tp-sidebar-toggle-float,
 body.print-mode .app-shell-bottom-nav {
   display: none;
 }
@@ -302,14 +311,14 @@ body.print-mode .app-shell-main {
 }
 @media print {
   .app-shell { grid-template-columns: 1fr; grid-template-rows: 1fr; }
-  .app-shell-sidebar, .app-shell-sheet, .app-shell-divider, .app-shell-bottom-nav { display: none; }
+  .app-shell-sidebar, .app-shell-sheet, .app-shell-divider, .app-shell-scrim, .tp-sidebar-toggle.tp-sidebar-toggle-float, .app-shell-bottom-nav { display: none; }
   .app-shell-main { padding-bottom: 0; }
 }
 
 /* rev2 owner 2026-07-18「6 條全接」：操作頁在右欄 sheet 當 bare panel 時，其
  * .tp-page-bottom-bar 預設是整頁 position:fixed(left:240 → right)，會橫跨中欄。
  * 在 sheet 內改 sticky → 收進 panel 寬度、貼 panel 底（panel 本身即 scroll 容器）。 */
-@media (min-width: 1024px) {
+@media (min-width: 720px) {
   .app-shell-sheet .tp-page-bottom-bar {
     position: sticky;
     left: auto;
@@ -331,21 +340,21 @@ export const APP_SHELL_LAYOUT_2PANE = '2pane';
 export type AppShellLayout = typeof APP_SHELL_LAYOUT_3PANE | typeof APP_SHELL_LAYOUT_2PANE;
 
 export interface AppShellProps {
-  /** 桌機左側 sidebar slot（mobile 隱藏） */
+  /** 側欄 slot：1024 以上固定，720 到 1023 收起、可以叫出來，手機隱藏 */
   sidebar: ReactNode;
   /** 主要內容區（必填，所有 viewport 都顯示） */
   main: ReactNode;
-  /** 桌機右側 sheet slot（可選；不傳即 2-pane；mobile 隱藏） */
+  /** 右欄 slot（可選；不傳即 2-pane）。720 以上都和主區並排，手機隱藏 */
   sheet?: ReactNode;
   /**
-   * 桌機右側 sheet 的 React Portal target ID（v2.31.46 #143）。
+   * 沒開操作時的右欄（行程地圖）的 React Portal target ID（v2.31.46 #143）。只有 1024 以上顯示。
    * 設定後即使 `sheet` 為空也 render `<aside id={sheetPortalId}>` 並 layout
    * 用 3-pane，讓 child component（embedded TripPage）可以 createPortal
    * 推內容過來。避開 v2.31.41 callback prop + setState-from-effect 引發的
    * strict mode 雙倍 fire / infinite re-render。
    */
   sheetPortalId?: string;
-  /** 手機底部 nav slot（可選；桌機隱藏） */
+  /** 手機底部 nav slot（可選；720 以上隱藏） */
   bottomNav?: ReactNode;
 }
 
@@ -357,7 +366,9 @@ export default function AppShell({ sidebar, main, sheet, sheetPortalId, bottomNa
   const { inSheet } = useSheetMode();
   const layout: AppShellLayout = (sheet || sheetPortalId) ? APP_SHELL_LAYOUT_3PANE : APP_SHELL_LAYOUT_2PANE;
   const mainRef = useRef<HTMLElement>(null);
-  const sidebarCollapsed = useSidebarCollapsed();
+  const sidebarState = useSidebarState();
+  const drawerOpen = sidebarState === 'drawer';
+  const { panelRef: drawerRef, handlePanelKeyDown } = useSheetBehavior(drawerOpen && !inSheet, closeSidebarDrawer);
   const sheetRef = useRef<HTMLElement>(null);
   const { gridStyle, dividerProps } = usePaneDivider(mainRef, sheetRef);
   // owner 2026-07-20 起要求底部 tab「保持常駐，滾動不隱藏」——
@@ -391,15 +402,23 @@ export default function AppShell({ sidebar, main, sheet, sheetPortalId, bottomNa
         className="app-shell"
         data-layout={layout}
         data-has-bottom-nav={bottomNav ? 'true' : 'false'}
-        data-sidebar-collapsed={sidebarCollapsed ? 'true' : 'false'}
+        data-sidebar={sidebarState}
+        data-sheet-idle={sheetPortalId && !sheet ? 'true' : 'false'}
         data-testid="app-shell"
         style={gridStyle}
       >
-        <aside className="app-shell-sidebar" data-testid="app-shell-sidebar">
+        <aside
+          className="app-shell-sidebar"
+          data-testid="app-shell-sidebar"
+          ref={drawerRef}
+          {...(drawerOpen && { role: 'dialog', 'aria-modal': true, 'aria-label': '側欄', tabIndex: -1, onKeyDown: handlePanelKeyDown })}
+        >
           {sidebar}
         </aside>
-        {sidebarCollapsed && <SidebarToggle float />}
+        {drawerOpen && <div className="app-shell-scrim" data-testid="app-shell-scrim" onClick={closeSidebarDrawer} />}
+        {sidebarState !== 'inline' && <SidebarToggle float inert={drawerOpen} />}
         <main
+          inert={drawerOpen}
           ref={mainRef}
           className="app-shell-main"
           data-testid="app-shell-main"
@@ -435,10 +454,10 @@ export default function AppShell({ sidebar, main, sheet, sheetPortalId, bottomNa
         </main>
         {(sheet || sheetPortalId) && (
           <>
-            <aside className="app-shell-sheet" data-testid="app-shell-sheet" id={sheetPortalId} ref={sheetRef}>
+            <aside className="app-shell-sheet" data-testid="app-shell-sheet" id={sheetPortalId} ref={sheetRef} inert={drawerOpen}>
               {sheet}
             </aside>
-            <div {...dividerProps} />
+            <div {...dividerProps} inert={drawerOpen} />
           </>
         )}
         {bottomNav && (
