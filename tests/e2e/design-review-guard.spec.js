@@ -244,6 +244,9 @@ const OVERLAY_SELECTOR = '[role="menu"], [role="dialog"], [role="listbox"]';
  * 邊距容忍 0.5px（子像素）；視窗取 documentElement.clientWidth（排除捲軸）。
  */
 async function overlaysOutsideViewport(page) {
+  await page.evaluate(() => Promise.all(document.getAnimations()
+    .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+    .map((a) => a.finished.catch(() => null))));
   return page.evaluate((sel) => {
     const vw = document.documentElement.clientWidth;
     const vh = window.innerHeight;

@@ -99,7 +99,7 @@ export default function TitleBar({ id, className, title, back, actions, backLabe
   const { inSheet } = useSheetMode();
   const [confirming, setConfirming] = useState(false);
   const stay = useCallback(() => setConfirming(false), []);
-  const centered = !external && !switcher && !!(back || cancel) && (compact || inSheet);
+  const centered = !external && !switcher && !account && !!(back || cancel) && (compact || inSheet);
 
   const items = flatten(actions);
   const primary = items.filter((c) => isValidElement(c) && c.type === TitleBarPrimaryAction);
