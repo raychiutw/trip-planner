@@ -6,6 +6,14 @@ import { createMemoryRouter, Outlet, RouterProvider } from 'react-router-dom';
 import { SheetStackProvider } from '../../src/contexts/SheetStackContext';
 import { resetToasts } from '../../src/components/shared/Toast';
 
+const qrFailure = vi.hoisted(() => ({ times: 0 }));
+vi.mock('../../src/lib/shareQr', () => ({
+  shareQrDataUrl: async () => {
+    if (qrFailure.times-- > 0) throw new Error('chunk');
+    return 'data:image/png;base64,qr';
+  },
+}));
+
 const api = vi.hoisted(() => ({
   listShares: vi.fn(), createShare: vi.fn(), revokeShare: vi.fn(), rotateShare: vi.fn(), updateShare: vi.fn(), deleteShare: vi.fn(),
 }));
@@ -217,15 +225,30 @@ describe('重新產生、撤銷、刪除都先確認', () => {
     expect(screen.getByText(message)).toBeTruthy();
     expect(api[method]).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId('confirm-modal-confirm'));
-    expect(await screen.findByText(failed)).toBeTruthy();
+    expect(await screen.findByRole('alert')).toHaveTextContent(`「連結1」${failed}`);
     expect(screen.getByTestId('share-row-1')).toBeTruthy();
-    await openMenu('連結1');
-    pick(testId);
-    fireEvent.click(await screen.findByTestId('confirm-modal-confirm'));
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    fireEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: '重試' }));
     expect(await screen.findByText(done)).toBeTruthy();
+    expect(screen.queryByTestId('share-action-error')).toBeNull();
     expect(api[method]).toHaveBeenLastCalledWith('t1', 1);
     if (method === 'rotateShare') expect(await screen.findByDisplayValue(`${window.location.origin}/s/new`)).toBeTruthy();
   });
+});
+
+it('QR code 產生失敗：說明連結仍可用，可以再試一次', async () => {
+  qrFailure.times = 1;
+  api.listShares.mockResolvedValue([row(1)]);
+  api.rotateShare.mockResolvedValue({ url: '/s/new' });
+  mount();
+  await openMenu('連結1');
+  pick('share-rotate-1');
+  fireEvent.click(await screen.findByTestId('confirm-modal-confirm'));
+  expect(await screen.findByTestId('share-qr-error')).toHaveTextContent('QR code 產生失敗，連結仍可使用。');
+  expect(screen.queryByTestId('share-qr-toggle')).toBeNull();
+  fireEvent.click(within(screen.getByTestId('share-qr-error')).getByRole('button', { name: '重試' }));
+  await waitFor(() => expect(screen.getByTestId('share-qr-toggle')).toBeEnabled());
+  expect(screen.queryByTestId('share-qr-error')).toBeNull();
 });
 
 it('QR code 在瀏覽器裡產生，不送到外部服務', () => {

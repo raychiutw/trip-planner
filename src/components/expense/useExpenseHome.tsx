@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import Icon from '../shared/Icon';
 import AlertPanel from '../shared/AlertPanel';
+import ErrorBanner from '../shared/ErrorBanner';
 import ConfirmModal from '../shared/ConfirmModal';
 import ExpenseState from './ExpenseState';
 import StackPanelHeader from '../shell/StackPanelHeader';
@@ -15,7 +16,6 @@ import { CurrencySheet, ExpenseHero, HomeSummary, SettlementView, type RepayHand
 import { ledgerSettlement } from '../../lib/expense/settlementView';
 import { isPaneOp, useExpenseUrlState, type ExpenseOp } from './useExpenseUrlState';
 import { useExpenseShortcuts } from './useExpenseShortcuts';
-import { showToast } from '../../lib/toastBus';
 import { shortcutAttrs, shortcutTitle } from '../../lib/globalShortcuts';
 import { newClientId } from '../../lib/expense/clientId';
 import { draftFromExpense, expenseBody, newExpenseDraft, type DraftEvaluation, type ExpenseDraft } from '../../lib/expense/expenseDraft';
@@ -57,10 +57,11 @@ export interface ExpenseHome {
 
 const NEW_MEMBER = 'new';
 
-type Confirm =
+type Deletion =
   | { kind: 'expense'; expense: LedgerExpense }
-  | { kind: 'member'; member: ExpenseMember }
-  | null;
+  | { kind: 'member'; member: ExpenseMember };
+
+const deletionName = (d: Deletion) => (d.kind === 'expense' ? d.expense.title || UNTITLED_EXPENSE : d.member.name);
 
 function fieldsOf(e: LedgerExpense) {
   return { currency: e.currency, amount: e.amount, payerId: e.payerId, splitMethod: e.splitMethod, splits: e.splits, title: e.title, date: e.date, category: e.category, note: e.note };
@@ -83,7 +84,8 @@ function useOpened<T>(key: string | null, open: () => T | null): T | null {
 export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, pendingIds = [], today, banner, conflicts, saveSettings, currencySection }: ExpenseHomeOptions): ExpenseHome {
   const { params, op, sel, copyId, conflictId, go, close, closeAll } = useExpenseUrlState();
   const [menu, setMenu] = useState<{ id: string | null; x: number; y: number } | null>(null);
-  const [confirm, setConfirm] = useState<Confirm>(null);
+  const [confirm, setConfirm] = useState<Deletion | null>(null);
+  const [failedDeletion, setFailedDeletion] = useState<Deletion | null>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
 
   const expenseById = (id: string | null) => (id ? ledger.expenses.find((e) => e.id === id) ?? null : null);
@@ -92,9 +94,16 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
   const editable = (e: LedgerExpense | null) => canWrite && !!e && e.version > 0;
 
   const save = useCallback((op: LedgerOp) => submit(op).then(() => true, () => false), [submit]);
-  const run = useCallback((op: LedgerOp) => {
-    void save(op).then((saved) => { if (!saved) showToast('沒有存到，你沒有這趟行程分帳的修改權限。', 'error', 5000); });
-  }, [save]);
+  const remove = (d: Deletion) => {
+    setFailedDeletion(null);
+    const { id, version } = d.kind === 'expense' ? d.expense : d.member;
+    void save({ type: d.kind === 'expense' ? 'expense.delete' : 'expenseMember.delete', id, expectedVersion: version })
+      .then((saved) => { if (!saved) setFailedDeletion(d); });
+  };
+  const deletionAlert = (kind: Deletion['kind']) => failedDeletion?.kind === kind && (
+    <ErrorBanner className="tp-xp-save-error" message={`沒有刪除「${deletionName(failedDeletion)}」。請確認你有這趟行程分帳的修改權限，再試一次。`} testId="expense-save-error"
+      action={{ label: '重試', onClick: () => remove(failedDeletion) }} />
+  );
 
   const pageOp: ExpenseOp = (op === 'edit' || op === 'expense') && expenseById(sel) ? 'detail' : op === 'currencies' && params.get('under') === 'settle' ? 'settle' : op;
   const openNew = useCallback(() => { if (canWrite) go({ op: 'expense', copy: null }); }, [canWrite, go]);
@@ -252,7 +261,7 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
     opBack = () => close({ op: null, sel: null });
   } else if (op === 'members') {
     opTitle = '分帳成員';
-    opBody = <MemberList ledger={ledger} onOpen={(id) => go({ sel: id })} missing={!!memberKey && memberKey !== NEW_MEMBER && !editingMember} />;
+    opBody = <MemberList alert={deletionAlert('member')} ledger={ledger} onOpen={(id) => go({ sel: id })} missing={!!memberKey && memberKey !== NEW_MEMBER && !editingMember} />;
     if (canWrite) opAction = (
       <button type="button" className={desktop ? 'tp-form-bar-btn tp-btn tp-btn-circle' : 'tp-titlebar-action tp-titlebar-action--icon-only'} aria-label="新增成員" title="新增成員"
         onClick={() => go({ sel: NEW_MEMBER })} data-testid="expense-member-add"><Icon name="plus" /></button>
@@ -303,6 +312,7 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
       {banner}
       {!ledger.canWrite && <AlertPanel variant="info" title="你是檢視成員，只能看" />}
       {confirmPrompt}
+      {deletionAlert('expense')}
       {empty ? emptyState : (
         <>
           <ExpenseHero ledger={ledger} currencies={currencies ?? []} settlement={settlement} />
@@ -368,18 +378,15 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
       )}
       <ConfirmModal
         open={confirm !== null}
-        title={confirm?.kind === 'expense' ? `刪除「${confirm.expense.title || UNTITLED_EXPENSE}」？` : confirm ? `刪除「${confirm.member.name}」？` : ''}
+        title={confirm ? `刪除「${deletionName(confirm)}」？` : ''}
         message={confirm?.kind === 'member' ? '這位成員會從分帳成員移除，之後不能再選。' : '這筆支出會從帳本永久刪除，結算也會跟著更新。'}
         confirmLabel={confirm?.kind === 'member' ? '刪除成員' : '刪除支出'}
         onCancel={() => setConfirm(null)}
         onConfirm={() => {
-          if (confirm?.kind === 'expense') {
-            run({ type: 'expense.delete', id: confirm.expense.id, expectedVersion: confirm.expense.version });
-            if (op === 'detail' && sel === confirm.expense.id) close({ op: null, sel: null });
-          } else if (confirm?.kind === 'member') {
-            run({ type: 'expenseMember.delete', id: confirm.member.id, expectedVersion: confirm.member.version });
-            close({ sel: null });
-          }
+          if (!confirm) return;
+          remove(confirm);
+          if (confirm.kind === 'member') close({ sel: null });
+          else if (op === 'detail' && sel === confirm.expense.id) close({ op: null, sel: null });
           setConfirm(null);
         }}
       />

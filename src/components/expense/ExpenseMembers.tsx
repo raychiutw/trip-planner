@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import FormSheet from '../form/FormSheet';
 import { FormGroup, FormRow, FormStepperRow, FormSwitchRow, FormTextRow } from '../form/FormRows';
 import { TripSelect } from '../TripSelect';
@@ -32,9 +32,10 @@ export function linkableAccounts(ledger: ExpenseLedger, member: ExpenseMember | 
   return out;
 }
 
-export function MemberList({ ledger, onOpen, missing }: { ledger: ExpenseLedger; onOpen: (id: string) => void; missing: boolean }) {
+export function MemberList({ ledger, onOpen, missing, alert }: { ledger: ExpenseLedger; onOpen: (id: string) => void; missing: boolean; alert?: ReactNode }) {
   return (
     <div className="tp-xp-op" data-testid="expense-members">
+      {alert}
       {missing && <p className="tp-form-status" role="status">找不到這位成員，可能已被刪除。</p>}
       <FormGroup note="行程的擁有者與旅伴會自動加入。沒有帳號的同行者可以只用名字新增。">
         {visibleMembers(ledger).map((m) => (

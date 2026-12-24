@@ -162,6 +162,7 @@ export default function TripNotesPage() {
   } else {
     body = (
       <NoteList
+        key={`${tripId}:${spec.key}`}
         tripId={tripId}
         spec={spec}
         items={items}

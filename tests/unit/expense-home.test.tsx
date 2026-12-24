@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { pickMenu } from './__helpers__/tripSelect';
 import { useExpenseHome, type ExpenseHomeOptions } from '../../src/components/expense/useExpenseHome';
@@ -364,6 +364,28 @@ describe('編輯與刪除', () => {
     expect(first).not.toBe(second);
   });
 
+  it('刪除支出沒有存到：說明留在帳本上方，可以重試', async () => {
+    const { submit } = setup({}, `/trip/t1/expense?op=detail&sel=${E1}`);
+    submit.mockRejectedValueOnce(new Error('403'));
+    fireEvent.click(screen.getByRole('button', { name: '刪除支出' }));
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: '刪除支出' }));
+    const alert = await screen.findByTestId('expense-save-error');
+    expect(alert).toHaveTextContent('沒有刪除「一蘭拉麵」。');
+    fireEvent.click(within(alert).getByRole('button', { name: '重試' }));
+    expect(submit).toHaveBeenCalledTimes(2);
+    expect(submit.mock.calls[1]).toEqual(submit.mock.calls[0]);
+    await waitFor(() => expect(screen.queryByTestId('expense-save-error')).toBeNull());
+  });
+
+  it('刪除成員沒有存到：說明留在成員清單上方', async () => {
+    const { submit } = setup({ ledger: ledger({ expenses: [] }) }, `/trip/t1/expense?op=members&sel=${C}`);
+    submit.mockRejectedValueOnce(new Error('403'));
+    fireEvent.click(screen.getByTestId('expense-member-delete'));
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: '刪除成員' }));
+    expect(await screen.findByTestId('expense-save-error')).toHaveTextContent('沒有刪除「小宇」。');
+    expect(screen.getByRole('button', { name: /小宇/ })).toBeTruthy();
+  });
+
   it('明細的刪除支出先確認，再送 expense.delete', async () => {
     const { submit } = setup({}, `/trip/t1/expense?op=detail&sel=${E1}`);
     fireEvent.click(screen.getByRole('button', { name: '刪除支出' }));
@@ -402,7 +424,7 @@ describe('分帳成員', () => {
   });
 
   it('改名、取消預設包含、改預設份數，送出 expenseMember.patch', async () => {
-    const { submit } = setup({}, `/trip/t1/expense?op=members&sel=${C}`);
+    const { submit } = setup({ ledger: ledger({ expenses: [] }) }, `/trip/t1/expense?op=members&sel=${C}`);
     fireEvent.change(screen.getByRole('textbox', { name: '名字' }), { target: { value: '小宇（小孩）' } });
     fireEvent.click(screen.getByRole('switch', { name: '預設包含' }));
     fireEvent.click(screen.getByRole('button', { name: '預設份數 加 1 份' }));
@@ -412,7 +434,7 @@ describe('分帳成員', () => {
   });
 
   it('只有名字的成員可以對應到旅伴的帳號；已對應的可以取消對應', async () => {
-    const { submit } = setup({}, `/trip/t1/expense?op=members&sel=${C}`);
+    const { submit } = setup({ ledger: ledger({ expenses: [] }) }, `/trip/t1/expense?op=members&sel=${C}`);
     fireEvent.click(screen.getByRole('button', { name: /^對應帳號/ }));
     fireEvent.click(screen.getByRole('option', { name: '阿明' }));
     fireEvent.click(screen.getByRole('button', { name: '儲存' }));

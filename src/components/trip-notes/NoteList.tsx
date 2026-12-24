@@ -1,8 +1,9 @@
+import { useState } from 'react';
 import { DndContext, closestCenter, type DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import Icon from '../shared/Icon';
-import { showToast } from '../shared/Toast';
+import ErrorBanner from '../shared/ErrorBanner';
 import { useDragDrop } from '../../hooks/useDragDrop';
 import { reorderNotes } from '../../lib/noteMutations';
 import { filledLines, isBotManaged, rowName, type NoteRow, type NoteSectionSpec } from '../../lib/noteForms';
@@ -30,6 +31,7 @@ const STYLES = `
 .tp-note-grip:active { cursor: grabbing; }
 .tp-note-row:hover .tp-note-grip, .tp-note-row:focus-within .tp-note-grip { opacity: 1; }
 @media (hover: none) { .tp-note-grip { opacity: 1; } }
+.tp-note-order-error { margin-bottom: 12px; }
 .tp-note-add .svg-icon { width: 18px; height: 18px; }
 ${NOTE_BOT_SOURCE_STYLES}
 `;
@@ -90,24 +92,34 @@ export default function NoteList({ tripId, spec, items, readOnly, onChange, onRe
   onAdd: () => void;
 }) {
   const { sensors } = useDragDrop({ sortable: true });
+  const [failed, setFailed] = useState<{ order: number[]; reason: string } | null>(null);
+  const saveOrder = async (next: NoteRow[]) => {
+    const order = next.map((row) => row.id);
+    setFailed(null);
+    onChange(next);
+    try {
+      await reorderNotes(tripId, spec.key, order);
+      onReordered();
+    } catch (err) {
+      onChange(items);
+      setFailed({ order, reason: err instanceof Error ? err.message : '' });
+    }
+  };
   const handleDragEnd = async ({ active, over }: DragEndEvent) => {
     if (!over || active.id === over.id) return;
     const from = items.findIndex((row) => row.id === active.id);
     const to = items.findIndex((row) => row.id === over.id);
     if (from < 0 || to < 0) return;
-    const next = arrayMove(items, from, to);
-    onChange(next);
-    try {
-      await reorderNotes(tripId, spec.key, next.map((row) => row.id));
-      onReordered();
-    } catch (err) {
-      onChange(items);
-      showToast(`順序沒有存到，已還原。${err instanceof Error ? err.message : ''}`, 'error', 6000);
-    }
+    await saveOrder(arrayMove(items, from, to));
+  };
+  const retry = ({ order }: { order: number[] }) => {
+    const place = (row: NoteRow) => (order.includes(row.id) ? order.indexOf(row.id) : order.length);
+    void saveOrder([...items].sort((a, b) => place(a) - place(b)));
   };
   return (
     <>
       <style>{STYLES}</style>
+      {failed && <ErrorBanner className="tp-note-order-error" message={`順序沒有存到，已還原。${failed.reason}`} testId="note-order-error" action={{ label: '重試', onClick: () => retry(failed) }} />}
       <div className="tp-form-group-card" data-testid="note-list">
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={(e) => void handleDragEnd(e)}>
           <SortableContext items={items.map((row) => row.id)} strategy={verticalListSortingStrategy}>

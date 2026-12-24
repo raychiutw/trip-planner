@@ -182,6 +182,8 @@ export const NOTE_SECTIONS: readonly NoteSectionSpec[] = [
   },
 ];
 
+export const NOTE_SECTION_TITLES = Object.fromEntries(NOTE_SECTIONS.map(({ key, title }) => [key, title])) as Record<NoteSection, string>;
+
 export const rowName = (spec: NoteSectionSpec, row: NoteRow): string => spec.rowTitle(row) || `未命名${spec.title}`;
 
 const fieldsOf = (spec: NoteSectionSpec) => spec.groups.flatMap((group) => group.fields);
