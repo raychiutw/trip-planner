@@ -53,8 +53,12 @@ export function EntryTimeChip({ tripId, entryId, dayNum, start, end, readOnly = 
     savingRef.current = false;
     if (!r.ok) {
       const reason = r.status === 400 ? ORDER_ERROR : r.status === 404 ? '停留點已被刪除，無法儲存時間' : '時間儲存失敗，請稍後再試';
-      if (!mountedRef.current || r.status === 404) {
+      if (r.status === 404) {
         showToast(reason, 'error', 5000);
+        return;
+      }
+      if (!mountedRef.current) {
+        showToast(reason, 'error', 10_000, { label: '重試', onClick: () => void saveRef.current() });
         return;
       }
       setFailure(reason);

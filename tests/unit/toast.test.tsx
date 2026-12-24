@@ -1,5 +1,5 @@
-import { describe, it, expect, afterEach } from 'vitest';
-import { render, act, cleanup } from '@testing-library/react';
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { render, act, cleanup, fireEvent } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import ToastContainer, { showToast, dismissToast, showErrorToast, resetToasts } from '../../src/components/shared/Toast';
@@ -10,6 +10,15 @@ afterEach(() => {
 });
 
 describe('ToastContainer + showToast', () => {
+  it('帶動作的 toast：按下去執行並收起來', () => {
+    const onClick = vi.fn();
+    const { getByRole, queryByText } = render(<ToastContainer />);
+    act(() => { showToast('沒有存到', 'error', 8000, { label: '重試', onClick }); });
+    fireEvent.click(getByRole('button', { name: '重試' }));
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(queryByText('沒有存到')).toBeNull();
+  });
+
   it('showToast 顯示訊息', () => {
     const { getByText } = render(<ToastContainer />);
     act(() => { showToast('測試訊息', 'info'); });

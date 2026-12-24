@@ -58,7 +58,10 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, poiId, note: loadedN
   const leaveRef = useRef<() => void>(() => {});
   leaveRef.current = () => {
     if (!hasUnsaved()) return;
-    void flush().then((saved) => { if (!saved) showToast('備註儲存失敗', 'error', 6000); });
+    const save = () => void flush().then((saved) => {
+      if (!saved) showToast('備註儲存失敗', 'error', 10_000, { label: '重試', onClick: save });
+    });
+    save();
   };
   useEffect(() => () => leaveRef.current(), []);
 
