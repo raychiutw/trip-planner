@@ -181,9 +181,33 @@ for (const width of [390, 320]) {
       expect(m.others[0].right).toBeLessThanOrEqual(m.others[1].left);
       expect(m.others[1].right).toBeLessThanOrEqual(m.barRight);
       await trigger.click();
-      await expect(page.getByRole('menuitemradio').first()).toBeVisible();
+      await expect(page.getByRole('dialog', { name: '切換行程' })).toBeVisible();
     });
   }
+}
+
+for (const width of [390, 320]) {
+  test(`行程頁捲過大標題後，標題列的長名稱以「…」截斷、不被右側按鈕蓋住（${width}px）`, async ({ page }) => {
+    await open(page, 'trip-detail', { width, height: 700 });
+    const trigger = page.getByTestId('trips-trip-title');
+    await trigger.locator('.tp-titlebar-trip-title-text').evaluate((el) => { el.textContent = '2027 圓夢之旅～滑雪藏王樹冰與銀山溫泉八天七夜大冒險'; });
+    await page.evaluate(() => { window.scrollBy(0, 900); document.querySelector('.app-shell-main')?.scrollBy(0, 900); });
+    await expect(trigger).toBeVisible();
+    const m = await trigger.evaluate((el) => {
+      const text = /** @type {HTMLElement} */ (el.querySelector('.tp-titlebar-trip-title-text'));
+      const bar = /** @type {HTMLElement} */ (el.closest('[data-testid="titlebar"]'));
+      const edge = (/** @type {string} */ sel) => /** @type {Element} */ (bar.querySelector(sel)).getBoundingClientRect();
+      return {
+        left: el.getBoundingClientRect().left, right: el.getBoundingClientRect().right,
+        back: edge('.tp-titlebar-back').right, actions: edge('.tp-titlebar-actions').left,
+        truncated: text.scrollWidth > text.clientWidth, ellipsis: getComputedStyle(text).textOverflow, textWidth: text.clientWidth,
+      };
+    });
+    expect(m.left).toBeGreaterThanOrEqual(m.back);
+    expect(m.right).toBeLessThanOrEqual(m.actions);
+    expect([m.truncated, m.ellipsis]).toEqual([true, 'ellipsis']);
+    expect(m.textWidth, '名稱仍看得到').toBeGreaterThan(24);
+  });
 }
 
 test('地圖的行程下拉與分帳同一個玻璃膠囊；收藏沒有行程下拉', async ({ page }) => {

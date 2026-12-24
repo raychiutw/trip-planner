@@ -31,6 +31,6 @@ describe('v2.31.16 EntryActionPage stopCount', () => {
   it('DaysApiRow 含 timeline 欄位（取代 entryCount）', () => {
     const match = SRC.match(/interface DaysApiRow[\s\S]*?\n\}/);
     expect(match).not.toBeNull();
-    expect(match![0]).toMatch(/timeline\?\s*:\s*unknown\[\]/);
+    expect(match![0]).toMatch(/timeline\?\s*:\s*\{[^}]*\}\[\]/);
   });
 });

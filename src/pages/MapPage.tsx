@@ -6,8 +6,7 @@
  *  /trip/:tripId/map?day=all          → overview (all days, per-day dayColor polyline)
  *  /trip/:tripId/stop/:entryId/map    → focus that entry (auto-detects day)
  *
- *  桌機：TitleBar → map viewport (floating day strip) → entry card rail.
- *  手機（#1895）：地圖鋪到標題列與景點卡後方，卡片往上抬，露出地圖最底的 Google 標示。
+ *  地圖鋪到標題列與景點卡後方，卡片往上抬，露出地圖最底的 Google 標示（手機 #1895、所有寬度 #1922）。
  */
 
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from 'react';
@@ -54,15 +53,27 @@ const SCOPED_STYLES = `
   z-index: 0;
 }
 .map-page-body > * { width: 100%; height: 100%; }
-.map-page-body > .tp-map-fabs { bottom: 42px; width: max-content; height: max-content; }
-.map-page-wrap > .tp-titlebar { position: relative; z-index: 3; flex: none; }
+.map-page-body > .tp-map-fabs { top: calc(var(--map-top-h, 116px) + 12px); right: 24px; width: max-content; height: max-content; }
+.map-page-wrap { --map-attribution-h: 30px; }
+.map-page-wrap > .tp-titlebar { position: absolute; z-index: 3; border: 0; background: none; backdrop-filter: var(--glass-reduce-filter, none); pointer-events: none; }
+.map-page-wrap > .tp-titlebar :is(a, button, .tp-titlebar-trip-title-wrap) { pointer-events: auto; }
+.map-page-wrap > .tp-titlebar .tp-titlebar-title { overflow: visible; }
+.map-page-wrap > .tp-titlebar :where(.tp-titlebar-back, .tp-titlebar-trip-title, .tp-titlebar-title:not(:has(.tp-titlebar-trip-title))) {
+  border-radius: var(--radius-full);
+  background: var(--tabbar-tint);
+  backdrop-filter: var(--tabbar-filter);
+  border: var(--tabbar-rim);
+  box-shadow: var(--tabbar-shadow);
+}
+.map-page-wrap > .tp-titlebar .tp-titlebar-trip-title { margin-left: 0; padding: 0 12px 0 16px; font-size: var(--font-size-button); }
+.map-page-wrap > .tp-titlebar .tp-titlebar-title:not(:has(.tp-titlebar-trip-title)) { flex: 0 1 auto; margin-right: auto; padding: 9px 16px; overflow: hidden; }
 
 /* Map-load failure: selected prototype A. Keep Day tabs and entry cards usable. */
 .map-page-body .tp-page-error {
   position: absolute;
-  top: 70px;
+  top: calc(var(--map-top-h, 116px) + 12px);
   left: 12px; right: 12px;
-  max-height: calc(100% - 170px);
+  max-height: calc(100% - var(--map-top-h, 116px) - 24px - var(--map-attribution-h) - var(--map-cards-h, 76px));
   overflow-y: auto;
 }
 .map-page-body .tp-page-error-btn { margin-right: 8px; }
@@ -146,18 +157,20 @@ const SCOPED_STYLES = `
   max-width: calc(100% - 24px);
 }
 .map-page-cards {
-  position: relative;
-  flex: none;
-  margin-top: 10px;
+  position: absolute;
+  left: 0; right: 0;
+  bottom: calc(var(--nav-overlay-h, 0px) + env(safe-area-inset-bottom, 0px) + var(--map-attribution-h) - 12px);
+  pointer-events: none;
   z-index: 5;
   /* 無白帶（原 .tp-map-entry-cards 的 background + border-top 在此清掉）。 */
   background: transparent;
   border-top: none;
   /* POI 從左側起排（owner「夠寬靠左」；對齊已批 mockup），溢出時從左捲。 */
   justify-content: flex-start;
-  padding: 0 12px;
+  padding: 8px 12px 12px;
   -webkit-overflow-scrolling: touch;
 }
+.map-page-cards > * { pointer-events: auto; }
 /* POI 卡改玻璃（浮在地圖上、非白底）：夠不透明 + blur + 邊界 + 陰影，對齊 day tab 玻璃質感。 */
 .map-page-cards .tp-map-entry-card {
   /* recipe：tokens.css 的 .tp-glass（class 掛在 MapEntryCard）。#1445 F6：卡片列一次 N 張（production 38 張），
@@ -173,37 +186,11 @@ const SCOPED_STYLES = `
   font-size: var(--font-size-footnote);
 }
 
+.map-page-card-empty { border-radius: var(--radius-lg); background: var(--tabbar-tint); }
+.map-page-cards .tp-map-entry-card-day { color: color-mix(in srgb, var(--entry-day-color, var(--color-foreground)) 72%, var(--color-foreground)); }
 @media (max-width: 760px) {
-  .map-page-wrap { --map-attribution-h: 30px; }
-  .map-page-wrap > .tp-titlebar { position: absolute; pointer-events: none; }
-  .map-page-wrap > .tp-titlebar :is(a, button, .tp-titlebar-trip-title-wrap) { pointer-events: auto; }
-  .map-page-wrap > .tp-titlebar .tp-titlebar-title:not(:has(.tp-titlebar-trip-title)) {
-    flex: 0 1 auto;
-    margin-right: auto;
-    padding: 9px 16px;
-    border-radius: var(--radius-full);
-    background: var(--tabbar-tint);
-    backdrop-filter: var(--tabbar-filter);
-    border: var(--tabbar-rim);
-    box-shadow: var(--tabbar-shadow);
-  }
-  .map-page-cards {
-    position: absolute;
-    left: 0; right: 0;
-    bottom: calc(var(--nav-overlay-h, 0px) + env(safe-area-inset-bottom, 0px) + var(--map-attribution-h) - 12px);
-    margin-top: 0;
-    padding: 8px 12px 12px;
-    pointer-events: none;
-  }
-  .map-page-cards > * { pointer-events: auto; }
   .map-page-cards .tp-map-entry-card { flex: 0 0 200px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2); }
-  .map-page-cards .tp-map-entry-card-day { color: color-mix(in srgb, var(--entry-day-color, var(--color-foreground)) 72%, var(--color-foreground)); }
-  .map-page-card-empty { border-radius: var(--radius-lg); background: var(--tabbar-tint); }
-  .map-page-body > .tp-map-fabs { bottom: calc(var(--map-attribution-h) + var(--map-cards-h, 76px) + 12px); }
-  .map-page-body .tp-page-error {
-    top: calc(var(--titlebar-h) + env(safe-area-inset-top, 0px) + 70px);
-    max-height: calc(100% - var(--titlebar-h) - env(safe-area-inset-top, 0px) - 82px - var(--map-attribution-h) - var(--map-cards-h, 76px));
-  }
+  .map-page-body > .tp-map-fabs { right: 16px; }
 }
 
 /* Google POI 卡插槽 — 同一插槽（.map-page-cards 的定位）但非橫向捲動 strip，
@@ -453,6 +440,19 @@ export default function MapPage() {
     return () => observer.disconnect();
   }, [selectedGooglePoi]);
 
+  const hasDayTabs = dayTabs.length > 1;
+  useLayoutEffect(() => {
+    const wrap = wrapRef.current;
+    if (!wrap || typeof ResizeObserver === 'undefined') return;
+    const chrome = [...wrap.querySelectorAll(':scope > .tp-titlebar, :scope > .tp-map-day-tabs')];
+    const observer = new ResizeObserver(() => {
+      const bottom = Math.max(...chrome.map((el) => el.getBoundingClientRect().bottom)) - wrap.getBoundingClientRect().top;
+      wrap.style.setProperty('--map-top-h', `${Math.ceil(bottom)}px`);
+    });
+    chrome.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [hasDayTabs]);
+
   /* --- Card click → scroll into view + set active + sync day nav (v2.31.81 #1) --- */
   const handleCardClick = useCallback((entryId: number) => {
     setActiveEntryId((prev) => (prev === entryId ? prev : entryId));
@@ -574,7 +574,7 @@ export default function MapPage() {
         {googleMap && <MapFabs map={googleMap} />}
       </main>
 
-      {dayTabs.length > 1 && (
+      {hasDayTabs && (
         <nav
           className="tp-map-day-tabs"
           aria-label="行程日期"

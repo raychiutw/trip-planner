@@ -18,7 +18,7 @@ import FormSheet from '../components/form/FormSheet';
 import { FormDateRow, FormGroup, FormRow, FormStepperRow, FormTextAreaRow, FormTextRow } from '../components/form/FormRows';
 import ToastContainer, { showToast } from '../components/shared/Toast';
 import { TripSelect } from '../components/TripSelect';
-import TripCountryField from '../components/trip/TripCountryField';
+import TripCountryStep from '../components/trip/TripCountryStep';
 import TripCurrencyStep from '../components/trip/TripCurrencyStep';
 import TripDestinationStep from '../components/trip/TripDestinationStep';
 import { useCurrencies } from '../hooks/useCurrencies';
@@ -57,7 +57,7 @@ function flexDatesFromMonth(monthKey: string, days: number): { start: string; en
 }
 
 type DateMode = 'select' | 'flexible';
-type Step = 'destinations' | 'currencies' | null;
+type Step = 'destinations' | 'countries' | 'currencies' | null;
 
 export default function NewTripPage() {
   const auth = useRequireAuth();
@@ -209,6 +209,20 @@ export default function NewTripPage() {
         />
       ),
     },
+    countries: {
+      title: '國家',
+      onBack: () => setStep(null),
+      content: (
+        <TripCountryStep
+          options={countryOptions}
+          selected={countries}
+          suggested={destinationCountries}
+          hasDestinations
+          onAdd={(code) => setCountryChoices((c) => addCountry(c, code))}
+          onRemove={(code) => setCountryChoices((c) => removeCountry(c, code))}
+        />
+      ),
+    },
     currencies: {
       title: '旅行幣別',
       onBack: () => setStep(null),
@@ -250,15 +264,8 @@ export default function NewTripPage() {
         </FormGroup>
 
         {selectedPois.length > 0 && (
-          <FormGroup title="國家與幣別">
-            <TripCountryField
-              options={countryOptions}
-              selected={countries}
-              suggested={destinationCountries}
-              hasDestinations
-              onAdd={(code) => setCountryChoices((c) => addCountry(c, code))}
-              onRemove={(code) => setCountryChoices((c) => removeCountry(c, code))}
-            />
+          <FormGroup title="國家與幣別" note={countries.length === 0 ? '抓不到目的地所在的國家，請挑一個，用來建議旅行幣別。' : undefined}>
+            <FormRow label="國家" value={countries.map(countryName).join('、') || '選擇'} onPress={() => setStep('countries')} testId="new-trip-countries" />
             {currencies && (
               <FormRow
                 label="旅行幣別"

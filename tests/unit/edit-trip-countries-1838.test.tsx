@@ -1,8 +1,8 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import EditTripPage from '../../src/pages/EditTripPage';
-import { addDestination, removeDestination } from './__helpers__/tripForm';
+import { addDestination, countryStep, openStep, removeCountry, removeDestination, toggleCountries } from './__helpers__/tripForm';
 
 const apiFetchRaw = vi.fn<(path: string, init?: RequestInit) => Promise<Response>>();
 const user = vi.hoisted(() => ({ id: 'u1', email: 'owner@example.com' }));
@@ -47,7 +47,7 @@ function setup(countries: string | null) {
   </Routes></MemoryRouter>);
 }
 
-const field = () => screen.getByTestId('trip-country-field');
+const countries = () => screen.getByTestId('edit-trip-countries');
 
 beforeEach(() => {
   apiFetchRaw.mockReset();
@@ -59,7 +59,7 @@ beforeEach(() => {
 describe('編輯行程的國家（#1838）', () => {
   it('顯示既有國家；沒改國家就不送 countries', async () => {
     setup('JP');
-    expect(await within(await screen.findByTestId('trip-country-field')).findByText('日本')).toBeInTheDocument();
+    expect(await screen.findByTestId('edit-trip-countries')).toHaveTextContent('日本');
     fireEvent.change(screen.getByTestId('edit-trip-title-input'), { target: { value: '改標題' } });
     await waitFor(() => expect(puts.length).toBe(1), { timeout: 3000 });
     expect('countries' in puts[0]!).toBe(false);
@@ -67,47 +67,47 @@ describe('編輯行程的國家（#1838）', () => {
 
   it('既有行程沒有國家：提示從常去國家挑，挑了就存', async () => {
     setup(null);
-    await screen.findByTestId('trip-country-field');
-    expect(within(field()).getByText(/抓不到目的地所在的國家/)).toBeInTheDocument();
-    fireEvent.click(within(field()).getByRole('button', { name: '泰國' }));
+    await screen.findByTestId('edit-trip-countries');
+    expect(countries()).toHaveTextContent('選擇');
+    openStep('edit-trip', 'countries');
+    expect(countryStep().getByText(/抓不到目的地所在的國家/)).toBeInTheDocument();
+    fireEvent.click(countryStep().getByRole('button', { name: '泰國' }));
     await waitFor(() => expect(puts.length).toBe(1), { timeout: 3000 });
     expect(puts[0]!.countries).toBe('TH');
   });
 
   it('新增目的地時重新建議國家，保留使用者手動選的', async () => {
     setup('JP');
-    await screen.findByTestId('trip-country-field');
-    fireEvent.click(within(field()).getByRole('button', { name: '從常去國家挑' }));
-    fireEvent.click(within(field()).getByRole('button', { name: '泰國' }));
+    await screen.findByTestId('edit-trip-countries');
+    toggleCountries('edit-trip', '泰國');
     await addDestination('edit-trip', 'seoul');
     await waitFor(() => expect(puts.at(-1)?.countries).toBe('JP,KR,TH'), { timeout: 3000 });
   });
 
   it('移除目的地時，只由它帶進來的國家跟著拿掉，使用者手動選的保留', async () => {
     setup('JP');
-    await screen.findByTestId('trip-country-field');
+    await screen.findByTestId('edit-trip-countries');
     await addDestination('edit-trip', 'seoul');
     await waitFor(() => expect(puts.at(-1)?.countries).toBe('JP,KR'), { timeout: 3000 });
     removeDestination('edit-trip', '首爾');
     await waitFor(() => expect(puts.at(-1)?.countries).toBe('JP'), { timeout: 3000 });
-    expect(within(field()).queryByTestId('trip-country-row-KR')).toBeNull();
+    expect(countries()).not.toHaveTextContent('韓國');
   });
 
   it('手動選過的國家，之後由目的地帶入又移除目的地，仍然保留', async () => {
     setup('JP');
-    await screen.findByTestId('trip-country-field');
-    fireEvent.click(within(field()).getByRole('button', { name: '從常去國家挑' }));
-    fireEvent.click(within(field()).getByRole('button', { name: '韓國' }));
+    await screen.findByTestId('edit-trip-countries');
+    toggleCountries('edit-trip', '韓國');
     await addDestination('edit-trip', 'seoul');
     removeDestination('edit-trip', '首爾');
     await waitFor(() => expect(puts.at(-1)?.countries).toBe('JP,KR'), { timeout: 3000 });
-    expect(within(field()).getByTestId('trip-country-row-KR')).toBeInTheDocument();
+    expect(countries()).toHaveTextContent('日本、韓國');
   });
 
   it('移除所有國家 → 送空字串清空', async () => {
     setup('JP');
-    await screen.findByTestId('trip-country-field');
-    fireEvent.click(within(field()).getByRole('button', { name: '移除國家：日本' }));
+    await screen.findByTestId('edit-trip-countries');
+    removeCountry('edit-trip', '日本');
     await waitFor(() => expect(puts.length).toBe(1), { timeout: 3000 });
     expect(puts[0]!.countries).toBe('');
   });

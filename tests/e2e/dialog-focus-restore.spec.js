@@ -76,3 +76,47 @@ test('ConfirmModal：關閉後可以直接繼續用鍵盤操作（焦點真的�
     await expect(trigger, `第 ${round} 次關閉後焦點應回到觸發鈕`).toBeFocused();
   }
 });
+
+const TRIP = 'okinawa-trip-2026-Ray';
+for (const [size, viewport] of [['手機', { width: 390, height: 844 }], ['桌機', { width: 1280, height: 800 }]]) {
+  for (const [name, item, path, leave] of [
+    ['共編', `trip-embedded-menu-collab-${TRIP}`, 'collab', /^返回/],
+    ['分享連結', `trip-embedded-menu-share-${TRIP}`, 'share', /^(返回|關閉)/],
+  ]) {
+    test(`${name}用鍵盤開啟，離開後焦點回到行程的「…」：${size}`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.goto(`/trips?selected=${TRIP}`);
+      const trigger = page.getByTestId('trips-embedded-menu-trigger');
+      await trigger.focus();
+      await page.keyboard.press('Enter');
+      await page.getByTestId(item).focus();
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL(new RegExp(`/trip/${TRIP}/${path}$`));
+      await page.getByTestId(path === 'share' ? 'share-links-page' : 'collab-share').waitFor();
+      const bar = path === 'share' ? page.getByTestId('stack-panel-header') : page.getByTestId('titlebar');
+      await bar.getByRole('button', { name: leave }).focus();
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL(new RegExp(`/trips\\?selected=${TRIP}`));
+      await expect(trigger).toBeFocused();
+    });
+  }
+}
+
+test('從共編進分享連結，逐層返回時焦點回到各自的按鈕', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`/trips?selected=${TRIP}`);
+  const trigger = page.getByTestId('trips-embedded-menu-trigger');
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  await page.getByTestId(`trip-embedded-menu-collab-${TRIP}`).focus();
+  await page.keyboard.press('Enter');
+  const row = page.getByTestId('collab-share');
+  await row.focus();
+  await page.keyboard.press('Enter');
+  await page.getByTestId('stack-panel-back').focus();
+  await page.keyboard.press('Enter');
+  await expect(row).toBeFocused();
+  await page.getByTestId('titlebar').getByRole('button', { name: /^返回/ }).focus();
+  await page.keyboard.press('Enter');
+  await expect(trigger).toBeFocused();
+});

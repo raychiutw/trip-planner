@@ -31,6 +31,8 @@ type RawResult = { ok: boolean; status: number; data?: unknown; error?: unknown 
 /** 契約中 POST /days/:num/entries 的 JSON body 型別（source、poi_type 是列舉，打錯字編譯期就擋）。 */
 export type CreateEntryBody = NonNullable<NonNullable<paths['/api/trips/{id}/days/{num}/entries']['post']['requestBody']>['content']['application/json']>;
 
+type BatchUpdate = NonNullable<paths['/api/trips/{id}/entries/batch']['patch']['requestBody']>['content']['application/json']['updates'][number];
+
 function emit(detail: { tripId: string; entryId?: number | string; dayNum?: DayNum }): void {
   const d: Record<string, unknown> = { tripId: detail.tripId };
   if (detail.entryId != null) d.entryId = detail.entryId;
@@ -185,15 +187,16 @@ export function updateEntry<T = Record<string, unknown>>(tripId: string, entryId
     send, after, {} as T);
 }
 
-/** PATCH /trips/:id/entries/:eid { day_id } —— 跨天搬移：來源日與目標日都要重算。 */
-export function moveEntry(tripId: string, entryId: number | string, to: { fromDayNum: DayNum; toDayNum: DayNum; toDayId: number; sortOrder?: number; time?: { start: string; end: string } }): Promise<MutationResult> {
-  const body: { day_id: number; sort_order?: number; start_time?: string; end_time?: string } = { day_id: to.toDayId };
-  if (to.sortOrder !== undefined) body.sort_order = to.sortOrder;
-  if (to.time) {
-    body.start_time = to.time.start;
-    body.end_time = to.time.end;
-  }
-  return call(() => typedApiRaw.patch('/api/trips/{id}/entries/{eid}', { path: { id: tripId, eid: id(entryId) }, body }),
+type TimeRange = { start: string; end: string };
+type Slot = { before: readonly number[]; after: readonly number[] };
+const sendBatch = (tripId: string, updates: BatchUpdate[]) => () => typedApiRaw.patch('/api/trips/{id}/entries/batch', { path: { id: tripId }, body: { updates } });
+const inOrder = ({ before, after }: Slot, moved: Omit<BatchUpdate, 'sort_order'>): BatchUpdate[] =>
+  [...before.map((entryId) => ({ id: entryId })), moved, ...after.map((entryId) => ({ id: entryId }))].map((u, i) => ({ ...u, sort_order: i }));
+
+/** PATCH /trips/:id/entries/batch —— 跨天搬移並排進目標日的位置：來源日與目標日都要重算。 */
+export function moveEntry(tripId: string, entryId: number, to: Slot & { fromDayNum: DayNum; toDayNum: DayNum; toDayId: number; time?: TimeRange }): Promise<MutationResult> {
+  const moved = { id: entryId, day_id: to.toDayId, ...(to.time ? { start_time: to.time.start, end_time: to.time.end } : {}) };
+  return call(sendBatch(tripId, inOrder(to, moved)),
     { tripId, entryId, dayNums: to.fromDayNum === to.toDayNum ? [to.toDayNum] : [to.toDayNum, to.fromDayNum], recompute: true });
 }
 
@@ -235,11 +238,21 @@ export function replaceMasterPoi(tripId: string, entryId: number | string, dayNu
     { tripId, entryId, dayNums: [dayNum], recompute: true });
 }
 
-/** POST /trips/:id/entries/:eid/copy —— 複製到目標天。只重算目標天。 */
-export function copyEntry(tripId: string, entryId: number | string, to: { targetDayId: number; targetDayNum: DayNum; time?: { start: string; end: string } }): Promise<MutationResult<{ id?: number }>> {
+/** POST /trips/:id/entries/:eid/copy —— 複製到目標天，後面還有停留點時再調整順序。只重算目標天一次；`reordered: false` 是已複製但順序沒有更新。 */
+export async function copyEntry(tripId: string, entryId: number | string, to: Slot & { targetDayId: number; targetDayNum: DayNum; time?: TimeRange }): Promise<MutationResult<{ id?: number; reordered: boolean }>> {
   const body = { targetDayId: to.targetDayId, ...(to.time ? { time: `${to.time.start} - ${to.time.end}` } : {}) };
-  return call<{ id?: number }>(() => typedApiRaw.post('/api/trips/{id}/entries/{eid}/copy', { path: { id: tripId, eid: id(entryId) }, body }),
-    { tripId, entryId, dayNums: [to.targetDayNum], recompute: true });
+  const after = { tripId, dayNums: [to.targetDayNum], recompute: false, quiet: true };
+  const copied = await call<{ id?: number } | undefined>(() => typedApiRaw.post('/api/trips/{id}/entries/{eid}/copy', { path: { id: tripId, eid: id(entryId) }, body }), after);
+  if (!copied.ok) {
+    emit({ tripId, entryId, dayNum: to.targetDayNum });
+    return copied;
+  }
+  const newId = copied.data?.id;
+  const reordered = to.after.length === 0
+    || (newId != null && (await call(sendBatch(tripId, inOrder(to, { id: newId })), after)).ok);
+  const rc = recompute(tripId, [to.targetDayNum]);
+  emit({ tripId, entryId: newId ?? entryId, dayNum: to.targetDayNum });
+  return { ok: true, data: { id: newId, reordered }, recompute: rc.initial, retryRecompute: rc.retry };
 }
 
 /** PATCH /trips/:id/entries/batch 帶 day_id —— 跨天拖拉：來源日與目標日各重算一次。 */

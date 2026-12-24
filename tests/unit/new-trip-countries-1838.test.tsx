@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import NewTripPage from '../../src/pages/NewTripPage';
-import { addDestination } from './__helpers__/tripForm';
+import { addDestination, removeCountry, toggleCountries } from './__helpers__/tripForm';
 
 const apiFetchRaw = vi.fn<(path: string, init?: RequestInit) => Promise<Response>>();
 vi.mock('../../src/lib/apiClient', () => ({ apiFetchRaw: (path: string, init?: RequestInit) => apiFetchRaw(path, init) }));
@@ -55,20 +55,21 @@ async function submit() {
   return posted!;
 }
 
-const countryField = () => screen.getByTestId('trip-country-field');
+const countries = () => screen.getByTestId('new-trip-countries');
 
 describe('新增行程的國家（#1838）', () => {
   it('國家從目的地帶入，送出時帶上', async () => {
     mount();
     await addDestination('new-trip', 'osaka');
-    expect(within(countryField()).getByText('日本')).toBeInTheDocument();
+    expect(countries()).toHaveTextContent('日本');
     expect((await submit()).countries).toBe('JP');
   });
 
   it('抓不到國家時提示使用者從常去國家挑，不補 JP', async () => {
     mount();
     await addDestination('new-trip', 'naoshima');
-    expect(within(countryField()).getByText(/抓不到目的地所在的國家/)).toBeInTheDocument();
+    expect(countries()).toHaveTextContent('選擇');
+    expect(screen.getByText('抓不到目的地所在的國家，請挑一個，用來建議旅行幣別。')).toBeInTheDocument();
     const body = await submit();
     expect(body.countries ?? null).toBeNull();
   });
@@ -76,7 +77,7 @@ describe('新增行程的國家（#1838）', () => {
   it('從常去國家挑一個後送出', async () => {
     mount();
     await addDestination('new-trip', 'naoshima');
-    fireEvent.click(within(countryField()).getByRole('button', { name: '日本' }));
+    toggleCountries('new-trip', '日本');
     expect((await submit()).countries).toBe('JP');
   });
 
@@ -84,16 +85,15 @@ describe('新增行程的國家（#1838）', () => {
     mount();
     await addDestination('new-trip', 'osaka');
     await addDestination('new-trip', 'seoul');
-    fireEvent.click(within(countryField()).getByRole('button', { name: '移除國家：日本' }));
-    fireEvent.click(within(countryField()).getByRole('button', { name: '從常去國家挑' }));
-    fireEvent.click(within(countryField()).getByRole('button', { name: '泰國' }));
+    removeCountry('new-trip', '日本');
+    toggleCountries('new-trip', '泰國');
     expect((await submit()).countries).toBe('KR,TH');
   });
 
   it('手動移除的國家，之後再加同國目的地也不會被加回來', async () => {
     mount();
     await addDestination('new-trip', 'osaka');
-    fireEvent.click(within(countryField()).getByRole('button', { name: '移除國家：日本' }));
+    removeCountry('new-trip', '日本');
     await addDestination('new-trip', 'seoul');
     expect((await submit()).countries).toBe('KR');
   });
@@ -104,8 +104,7 @@ describe('新增行程送出目的地的國家（#1891）', () => {
     mount();
     await addDestination('new-trip', 'osaka');
     await addDestination('new-trip', 'naoshima');
-    fireEvent.click(within(countryField()).getByRole('button', { name: '從常去國家挑' }));
-    fireEvent.click(within(countryField()).getByRole('button', { name: '泰國' }));
+    toggleCountries('new-trip', '泰國');
     const body = await submit();
     expect(body.countries).toBe('JP,TH');
     expect(body.destination_countries).toBe('JP');

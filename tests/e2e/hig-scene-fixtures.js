@@ -307,6 +307,18 @@ const stubPoiHealth = ({ viewer = false, fails = false } = {}) => async (page) =
       r.fulfill(json(MOCK_TRIPS_LIST.map((t) => ({ ...t, role: 'viewer', ownerUserId: 'someone-else' })))));
   }
 };
+const HEALTH_FINDINGS = [
+  { severity: 'high', dimension: 'timing', title: 'Day 3 的水族館離下一站只有 30 分', description: '停車與步行可能不夠', suggestion: '把下一站往後移 30 分鐘', actionTarget: { day: 3, entryId: 301 } },
+  { severity: 'medium', dimension: 'meals', title: 'Day 1 沒有安排午餐', description: '11:30–14:30 都在景點', actionTarget: { day: 1 } },
+  { severity: 'low', dimension: 'distance', title: 'Day 4 車程約 31 km', description: '這天的距離最長', actionTarget: { day: 4 } },
+];
+const stubHealthReport = (findings) => async (page) => {
+  await stubPoiHealth()(page);
+  await page.route(new RegExp(`/api/trips/${TRIP}/health-check$`), (r) => r.fulfill(json({ report: {
+    tripId: TRIP, userId: 'u1', status: 'completed', findings, sourceBotName: 'MuseBot',
+    createdAt: '2026-12-10 04:00:00', completedAt: '2026-12-10 04:00:00', generatedAt: '2026-12-10 04:00:00',
+  } })));
+};
 const showPoiHealthLinks = (count, target) => async (page) => {
   const section = page.getByTestId('ai-health-poi');
   await section.scrollIntoViewIfNeeded();
@@ -474,8 +486,16 @@ const typeSearch = (text) => async (page) => {
 const stubManyTrips = (page) =>
   page.route(/\/api\/my-trips$/, (r) => r.fulfill(json([
     ...MOCK_TRIPS_LIST,
-    ...['京都賞楓', '北海道自駕', '首爾美食', '曼谷週末', '台南小旅行', '東京跨年', '福岡家族旅行', '花蓮三日'].map((name, i) => ({ ...MOCK_TRIPS_LIST[0], tripId: `demo-trip-${i}`, name, title: name })),
+    ...['京都賞楓', '北海道自駕', '首爾美食', '曼谷週末', '台南小旅行', '東京跨年', '福岡家族旅行', '花蓮三日'].map((name, i) => ({ ...MOCK_TRIPS_LIST[0], tripId: `demo-trip-${i}`, name, title: name, totalDays: i + 2 })),
   ])));
+const longTripTitle = (page) => page.route(/\/api\/my-trips$/, (r) => r.fulfill(json(
+  MOCK_TRIPS_LIST.map((t, i) => (i === 0 ? { ...t, title: '2027 圓夢之旅～滑雪藏王樹冰與銀山溫泉八天七夜大冒險' } : t)),
+)));
+const collapseTripTitle = async (page) => {
+  await page.evaluate(() => { window.scrollBy(0, 900); document.querySelector('.app-shell-main')?.scrollBy(0, 900); });
+  await page.locator('[data-testid="titlebar"][data-collapsed="true"]').waitFor();
+};
+const openTripSwitcher = (page) => page.getByTestId('map-trip-title').click();
 const searchTripSwitcher = async (page) => {
   await page.getByTestId('map-trip-title').click();
   await page.getByTestId('map-trip-search').hover();
@@ -537,6 +557,16 @@ const discardNewTrip = async (page) => {
   await page.getByTestId('new-trip-page-cancel').click();
 };
 const openTripCurrencies = (page) => page.getByTestId('edit-trip-currencies').click();
+const draftTrip = async (page) => {
+  await page.route(new RegExp(`/api/trips/${TRIP}$`), (r) => (r.request().method() === 'GET'
+    ? r.fulfill(json({ id: TRIP, title: '2026 沖繩自駕五日遊', description: '', countries: 'JP,KR', destinationCountries: 'JP', published: 0, lang: 'zh-TW', destinations: [{ destOrder: 1, name: '那霸', country: 'JP' }] }))
+    : r.fallback()));
+};
+const openTripCountries = async (page) => {
+  await page.getByTestId('edit-trip-countries').click();
+  await page.getByTestId('trip-country-pick').click();
+};
+const confirmPublish = (page) => page.getByTestId('edit-trip-published').click();
 const expandStopStart = (page) => page.getByTestId('edit-entry-start-time').getByRole('button').first().click();
 const openStopPlaceMenu = async (page) => {
   await page.getByTestId('edit-entry-alt-more-201').click();
@@ -951,7 +981,7 @@ const SCENES = [
   { name: 'trip-stop-time-edit', path: `/trip/${TRIP}`, viewports: SHEET, stub: stubFullStop, act: editStopTime, proof: 'timeline-rail-time-edit-101' },
   { name: 'trip-stop-note-failed', path: `/trip/${TRIP}`, viewports: SHEET, stub: stubFullStop, act: failStopNote, proof: 'timeline-rail-note-error-101', intended: '500 /api/trips/' },
   { name: 'trip-map', path: `/trip/${TRIP}/map` },
-  { name: 'trip-map-merged', path: `/trip/${TRIP}/map?day=all`, stub: stubNearbyStops, act: expectMergedMarkers, proof: 'map-fabs' },
+  { name: 'trip-map-merged', path: `/trip/${TRIP}/map?day=all`, viewports: EVERY, stub: stubNearbyStops, act: expectMergedMarkers, proof: 'map-fabs' },
   { name: 'trip-map-merged-split', path: `/trip/${TRIP}/map?day=all`, stub: stubNearbyStops, act: splitMergedMarker, proof: 'map-fabs' },
   { name: 'trip-map-merged-selected', path: `/trip/${TRIP}/map?day=2`, stub: stubNearbyStops, act: expectSameSpotSelectable, proof: 'map-fabs' },
   { name: 'trip-notes', path: `/trip/${TRIP}/notes`, viewports: SHEET, proof: 'trip-notes-tile-emergency', proofText: '沖繩縣警察' },
@@ -969,6 +999,9 @@ const SCENES = [
   { name: 'trip-share-done', ...SHARE_SCENE, act: createShareLink, proof: 'share-url' },
   { name: 'popup-share-link-menu', ...SHARE_SCENE, act: openShareMenu, scope: '[data-testid="share-menu-1"]', proof: 'share-revoke-1' },
   { name: 'trip-health', path: `/trip/${TRIP}/health`, proof: 'ai-health-poi', proofText: '景點狀態看起來正常' },
+  { name: 'trip-health-report', path: `/trip/${TRIP}/health`, stub: stubHealthReport(HEALTH_FINDINGS), proof: 'ai-health-hero', proofText: '3 件事可以調整' },
+  { name: 'trip-health-no-findings', path: `/trip/${TRIP}/health`, stub: stubHealthReport([]), proof: 'ai-health-hero', proofText: '看起來沒有問題' },
+  { name: 'pad-trip-health-report', path: `/trip/${TRIP}/health`, viewports: PAD, stub: stubHealthReport(HEALTH_FINDINGS), proof: 'ai-health-hero', proofText: '3 件事可以調整' },
   { name: 'trip-health-issues', path: `/trip/${TRIP}/health`, stub: stubPoiHealth(), act: showPoiHealthLinks(4, '/edit'), proof: 'ai-health-poi', proofText: '已永久歇業' },
   { name: 'trip-health-issues-viewer', path: `/trip/${TRIP}/health`, stub: stubPoiHealth({ viewer: true }), act: showPoiHealthLinks(4, 'focus='), proof: 'ai-health-poi', proofText: '尚未有健檢報告', proofAbsent: { selector: 'a[href*="/edit"], [data-testid="ai-health-ask-bot"]', why: '檢視成員不該有編輯入口' } },
   { name: 'trip-health-error', path: `/trip/${TRIP}/health`, stub: stubPoiHealth({ fails: true }), act: showPoiHealthLinks(0), proof: 'ai-health-poi', proofText: '無法讀取景點狀態', intended: `500 /api/trips/${TRIP}/health` },
@@ -978,6 +1011,8 @@ const SCENES = [
   { name: 'trip-history-error', path: `/trip/${TRIP}/history`, viewports: SHEET, stub: stubAudit(json(errBody('SYS_INTERNAL'), 500)), proof: 'trip-history-error', proofText: '重試', intended: `500 /api/trips/${TRIP}/audit` },
   { name: 'trip-history-forbidden', path: `/trip/${TRIP}/history`, viewports: SHEET, stub: async (page) => { await asViewer(page); await stubAudit(json(errBody('PERM_DENIED'), 403))(page); }, proof: 'trip-history-forbidden', proofText: '沒有權限查看異動紀錄', intended: `403 /api/trips/${TRIP}/audit` },
   { name: 'trip-edit', path: `/trip/${TRIP}/edit`, viewports: SHEET, scope: EDIT_TRIP, proof: 'edit-trip-done' },
+  { name: 'trip-edit-countries', path: `/trip/${TRIP}/edit`, viewports: SHEET, scope: EDIT_TRIP, stub: draftTrip, act: openTripCountries, proof: 'trip-country-field', proofText: '依目的地帶入' },
+  { name: 'trip-edit-publish', path: `/trip/${TRIP}/edit`, viewports: SHEET, scope: '.tp-confirm-modal', stub: draftTrip, act: confirmPublish, proofText: '公開這個行程？' },
   { name: 'trip-edit-currencies', path: `/trip/${TRIP}/edit`, viewports: SHEET, scope: EDIT_TRIP, act: openTripCurrencies, proof: 'trip-currency-options' },
   { name: 'trip-add-stop', ...ADD_STOP_SCENE, proof: 'add-stop-search-input' },
   { name: 'trip-add-stop-search', ...ADD_STOP_SCENE, act: pickStops, proofText: '新增 2 個停留點' },
@@ -1078,7 +1113,9 @@ const SCENES = [
   { name: 'trips-list-search', path: '/trips', viewports: EVERY, act: typeSearch('釜山'), proof: 'trips-list-card-busan-trip-2026-Demo', proofAbsent: { selector: `[data-testid="trips-list-card-${TRIP}"]`, why: '邊打邊篩，不符合的行程不該還在' } },
   { name: 'favorites-search', path: '/favorites', viewports: SHEET, stub: stubFavorites, act: filterFavorites, proof: 'favorites-filter-summary', proofText: '景點' },
   { name: 'explore-search', path: '/explore', viewports: SHEET, act: async (page) => { await typeSearch('沖繩')(page); await page.keyboard.press('Enter'); }, proof: 'explore-results', proofText: '搜尋結果' },
-  { name: 'trip-switcher-search', path: '/map', stub: stubManyTrips, act: searchTripSwitcher, scope: '.tp-titlebar-trip-dropdown', proof: 'map-trip-pick-demo-trip-5' },
+  { name: 'trip-detail-long-title', path: `/trips?selected=${TRIP}`, stub: longTripTitle, act: collapseTripTitle, viewports: ['mobile'], proof: 'trips-trip-title', proofText: '圓夢之旅' },
+  { name: 'trip-switcher', path: '/map', viewports: EVERY, stub: stubManyTrips, act: openTripSwitcher, scope: '[data-testid="map-trip-picker"]', proofText: '最近的行程' },
+  { name: 'trip-switcher-search', path: '/map', stub: stubManyTrips, act: searchTripSwitcher, scope: '[data-testid="map-trip-picker"]', proof: 'map-trip-pick-demo-trip-5' },
   { name: 'popup-trip-card-menu', path: '/trips', viewports: SHEET, act: openTripCardMenu, scope: `[data-testid="trip-card-menu-${TRIP}"]`, proof: `trip-card-menu-delete-${TRIP}` },
   { name: 'popup-trip-card-hold', path: '/trips', viewports: ['mobile', 'pad-portrait'], act: holdOn(`trips-list-card-${TRIP}`, `[data-testid="trip-card-menu-${TRIP}"]`), scope: `[data-testid="trip-card-menu-${TRIP}"]`, proof: `trip-card-menu-delete-${TRIP}` },
   { name: 'popup-trip-actions-menu', path: `/trip/${TRIP}`, viewports: SHEET, act: openTripActionsMenu, scope: `[data-testid="trip-embedded-menu-${TRIP}"]`, proof: `trip-embedded-menu-edit-${TRIP}` },

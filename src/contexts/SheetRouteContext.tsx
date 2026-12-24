@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { parsePath, useLocation, useNavigate, useNavigationType, type Location } from 'react-router-dom';
 import { MovableSlot, useMovableHost } from '../components/shell/MovableHost';
 import { useMediaQuery } from '../hooks/useMediaQuery';
+import { useTrackOpeners } from '../hooks/useReturnFocus';
 import { MQ_WIDE } from '../lib/breakpoints';
 import { canBeSheetBackground, defaultSheetBackground, isSheetPath, isStopSheetPath } from '../lib/sheetRoutes';
 
@@ -70,6 +71,7 @@ function toLocation(path: string): Location {
 
 export function SheetRouteProvider({ children }: { children: ReactNode }) {
   const location = useLocation();
+  useTrackOpeners();
   const navigationType = useNavigationType();
   const navigate = useNavigate();
   const isWide = useMediaQuery(MQ_WIDE);

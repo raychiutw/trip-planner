@@ -143,8 +143,7 @@ describe('TripHealthCheckPage', () => {
     renderPage();
 
     await screen.findByRole('heading', { name: '請你的 Bot 處理' });
-    await waitFor(() => expect(screen.getByTestId('ai-health-title').textContent).toBe('2026 沖繩七日遊'));
-    expect(screen.getByTestId('ask-bot-command').textContent).toBe('幫我健檢『2026 沖繩七日遊』');
+    await waitFor(() => expect(screen.getByTestId('ask-bot-command').textContent).toBe('幫我健檢『2026 沖繩七日遊』'));
     fireEvent.click(screen.getByRole('button', { name: '複製指令' }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('幫我健檢『2026 沖繩七日遊』'));
     expect(await screen.findByRole('button', { name: '已複製指令' })).toBeTruthy();
@@ -205,7 +204,7 @@ describe('TripHealthCheckPage', () => {
     expect(screen.getByTestId('ai-health-source').textContent).toBe('產生於 2026/12/10');
   });
 
-  it('completed state — render severity groups + counts，沒有重新生成按鈕', async () => {
+  it('上方寫幾件事可以調整與高、中、低數量，沒有重新生成按鈕', async () => {
     mockSequence([
       makeResponse({
         report: {
@@ -229,9 +228,10 @@ describe('TripHealthCheckPage', () => {
     await waitFor(() => {
       expect(screen.getByTestId('ai-health-results')).toBeTruthy();
     });
-    expect(screen.getByTestId('ai-health-group-high')).toBeTruthy();
-    expect(screen.getByTestId('ai-health-group-medium')).toBeTruthy();
-    expect(screen.getByTestId('ai-health-group-low')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: '3 件事可以調整' })).toBeTruthy();
+    expect(within(screen.getByRole('list', { name: '建議數量' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['高優先1', '中等1', '低1']);
+    await waitFor(() => expect(screen.getByTestId('ai-health-hero').textContent).toContain('1 天、3 個停留點'));
+    expect(screen.queryByTestId('ai-health-clean')).toBeNull();
     expect(screen.getByText('Day 3 行程過密')).toBeTruthy();
     expect(screen.queryByTestId('ai-health-start-btn')).toBeNull();
   });
@@ -249,7 +249,8 @@ describe('TripHealthCheckPage', () => {
     renderPage();
 
     await waitFor(() => expect(screen.getByTestId('ai-health-noissues')).toBeTruthy());
-    expect(screen.getByText('看起來沒有問題')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: '看起來沒有問題' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: '沒有問題' }).textContent).toBe('沒有問題時間移動餐飲景點住宿');
   });
 
   it('讀取失敗顯示重試，重試成功後顯示報告', async () => {
@@ -272,7 +273,7 @@ describe('TripHealthCheckPage', () => {
     expect(screen.queryByTestId('ai-health-read-error')).toBeNull();
   });
 
-  it('Phase 2: dimension chip + suggestion 顯示', async () => {
+  it('依面向分組，寫出優先程度與建議；沒有建議的面向列在「沒有問題」', async () => {
     mockSequence([
       makeResponse({
         report: {
@@ -307,11 +308,14 @@ describe('TripHealthCheckPage', () => {
     await waitFor(() => {
       expect(screen.getByTestId('ai-health-results')).toBeTruthy();
     });
-    expect(screen.getByTestId('ai-health-finding-dimension-high-0').textContent).toBe('時間');
-    expect(screen.getByTestId('ai-health-finding-dimension-medium-0').textContent).toBe('餐飲');
-    expect(screen.getByTestId('ai-health-finding-suggestion-high-0')).toBeTruthy();
-    expect(screen.getByText('把末站換成更近的景點')).toBeTruthy();
-    expect(screen.queryByTestId('ai-health-finding-suggestion-medium-0')).toBeNull();
+    const timing = screen.getByRole('group', { name: '時間' });
+    expect(timing.textContent).toContain('高優先 · 17:10 結束');
+    expect(within(timing).getByText('建議：把末站換成更近的景點')).toBeTruthy();
+    const meals = screen.getByRole('group', { name: '餐飲' });
+    expect(meals.textContent).toContain('中等 · 11:30–14:30 連續景點');
+    expect(meals.textContent).not.toContain('建議');
+    expect(within(meals).queryByRole('button')).toBeNull();
+    expect(screen.getByRole('group', { name: '沒有問題' }).textContent).toBe('沒有問題移動景點住宿');
   });
 
   it('Phase 2: action_target.entry_id → 「前往停留點」優先於 day-only button', async () => {
@@ -341,8 +345,7 @@ describe('TripHealthCheckPage', () => {
     await waitFor(() => {
       expect(screen.getByTestId('ai-health-results')).toBeTruthy();
     });
-    const entryBtn = screen.getByTestId('ai-health-finding-goto-entry-high-0');
-    expect(entryBtn.textContent).toBe('前往停留點');
+    const entryBtn = screen.getByRole('button', { name: /前往停留點/ });
     expect(screen.queryByText('前往 Day 2')).toBeNull();
     fireEvent.click(entryBtn);
     expect(navigateMock).toHaveBeenCalledWith('/trip/T1/stop/42/edit');
@@ -370,9 +373,9 @@ describe('TripHealthCheckPage', () => {
     await waitFor(() => {
       expect(screen.getByTestId('ai-health-results')).toBeTruthy();
     });
-    const dayBtn = screen.getByText('前往 Day 3');
+    const dayBtn = screen.getByRole('button', { name: /前往 Day 3/ });
     fireEvent.click(dayBtn);
-    expect(navigateMock).toHaveBeenCalledWith('/trip/T1?day=3');
+    expect(navigateMock).toHaveBeenCalledWith('/trips?selected=T1#day3', { state: { jumpToDay: true } });
   });
 });
 
@@ -488,7 +491,7 @@ describe('TripHealthCheckPage — 景點狀態（#1929）', () => {
     const row = (await within(section).findByText('舊海軍壕')).closest('a')!;
     expect(row.getAttribute('href')).toBe('/trips?selected=T1&focus=201&focusDay=2');
     expect(document.querySelector('a[href*="/edit"]')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: '前往停留點' }));
+    fireEvent.click(screen.getByRole('button', { name: /前往停留點/ }));
     expect(navigateMock).toHaveBeenCalledWith('/trips?selected=T1&focus=201&focusDay=2', { state: { scrollAnchor: 'entry-201' } });
   });
 });

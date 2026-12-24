@@ -1,11 +1,11 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import TripCountryField from '../../src/components/trip/TripCountryField';
+import TripCountryStep from '../../src/components/trip/TripCountryStep';
 
 const OPTIONS = ['TW', 'JP', 'KR', 'HK', 'MO', 'CN', 'TH', 'VN', 'SG', 'IS'];
 
 function mount(selected: string[] = [], options: string[] | null = OPTIONS) {
-  render(<TripCountryField selected={selected} options={options} suggested={[]} hasDestinations onAdd={vi.fn()} onRemove={vi.fn()} />);
+  render(<TripCountryStep selected={selected} options={options} suggested={[]} hasDestinations onAdd={vi.fn()} onRemove={vi.fn()} />);
   return within(screen.getByTestId('trip-country-field'));
 }
 

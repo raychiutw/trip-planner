@@ -13,7 +13,7 @@ import { routes } from '../lib/routes';
 import { typedApi, unwrap } from '../lib/api/typed';
 import { copyEntry, moveEntry } from '../lib/entryMutations';
 import { recomputeFailedMessage } from '../lib/travelRecompute';
-import { ENTRY_ACTION_TIME_SLOTS, dayNumFromId, shortenDateLabel, type EntryActionTimeSlot } from '../lib/entryAction';
+import { ENTRY_ACTION_TIME_SLOTS, dayNumFromId, entrySlot, shortenDateLabel, type EntryActionTimeSlot } from '../lib/entryAction';
 import { getTotalKm } from '../components/trip/DaySection';
 import FormSheet from '../components/form/FormSheet';
 import { FormChoiceRow, FormGroup, FormTimeRow } from '../components/form/FormRows';
@@ -24,13 +24,18 @@ interface DaysApiRow {
   dayNum: number;
   date?: string | null;
   dayOfWeek?: string | null;
-  timeline?: unknown[];
+  timeline?: { id: number; startTime?: string | null }[];
 }
 
 interface EntryApiRow {
   dayId?: number | null;
+  startTime?: string | null;
   master?: { name?: string | null } | null;
 }
+
+// v2.31.16: ?all=1 才會回 timeline，否則沒法算 entryCount。
+const fetchDays = (tripId: string) =>
+  typedApi.get('/api/trips/{id}/days', { path: { id: tripId }, query: { all: '1' } }).then(unwrap) as unknown as Promise<DaysApiRow[]>;
 
 type EntryAction = 'copy' | 'move';
 
@@ -58,6 +63,7 @@ function EntryActionForm({ action }: EntryActionPageProps) {
 
   const [days, setDays] = useState<DaysApiRow[] | null>(null);
   const [currentDayId, setCurrentDayId] = useState<number | null>(null);
+  const [startTime, setStartTime] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -88,13 +94,13 @@ function EntryActionForm({ action }: EntryActionPageProps) {
       setLoadError(null);
       try {
         const [daysData, entryData] = await Promise.all([
-          // v2.31.16: ?all=1 才會回 timeline，否則沒法算 entryCount。
-          typedApi.get('/api/trips/{id}/days', { path: { id: tripId }, query: { all: '1' } }).then(unwrap) as unknown as Promise<DaysApiRow[]>,
+          fetchDays(tripId),
           typedApi.get('/api/trips/{id}/entries/{eid}', { path: { id: tripId, eid: String(entryIdNum) } }).then(unwrap) as unknown as Promise<EntryApiRow>,
         ]);
         if (cancelled) return;
         setDays(daysData ?? []);
         setCurrentDayId(entryData?.dayId ?? null);
+        setStartTime(entryData?.startTime ?? null);
         setName(entryData?.master?.name?.trim() ?? '');
       } catch (err) {
         if (cancelled) return;
@@ -139,11 +145,23 @@ function EntryActionForm({ action }: EntryActionPageProps) {
           return;
         }
         // #1261：複製只重算目標天；移動兩天各一次 —— 都在 module。
+        const others = (days?.find((d) => d.id === selectedDayId)?.timeline ?? []).filter((e) => action === 'copy' || e.id !== entryIdNum);
+        const slotInDay = entrySlot(others, time?.start ?? startTime);
         const r = action === 'copy'
-          ? await copyEntry(tripId, entryIdNum, { targetDayId: selectedDayId, targetDayNum, time })
-          : await moveEntry(tripId, entryIdNum, { fromDayNum: dayNumFromId(dayOptions, currentDayId), toDayNum: targetDayNum, toDayId: selectedDayId, time });
+          ? await copyEntry(tripId, entryIdNum, { targetDayId: selectedDayId, targetDayNum, time, ...slotInDay })
+          : await moveEntry(tripId, entryIdNum, { fromDayNum: dayNumFromId(dayOptions, currentDayId), toDayNum: targetDayNum, toDayId: selectedDayId, time, ...slotInDay });
         if (!openRef.current) return;
-        if (!r.ok) throw new Error(r.message || `${VERB[action]}失敗`);
+        if (!r.ok) {
+          setSubmitError(r.message || `${VERB[action]}失敗`);
+          const latest = await fetchDays(tripId).catch(() => null);
+          if (latest && openRef.current) setDays(latest);
+          return;
+        }
+        if (action === 'copy' && !(r.data as { reordered: boolean }).reordered) {
+          showToast(`已複製到 Day ${targetDayNum}，順序沒有更新，請自行調整`, 'info');
+          close();
+          return;
+        }
         setRetryRecompute(() => r.retryRecompute);
         const updated = await r.recompute;
         if (!openRef.current) return;

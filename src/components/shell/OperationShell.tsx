@@ -19,6 +19,7 @@ import { MovableSlot, useMovableHost } from './MovableHost';
 import DesktopSidebarConnected from './DesktopSidebarConnected';
 import StackPanelHeader from './StackPanelHeader';
 import { useSheetStack } from '../../contexts/SheetStackContext';
+import { useReturnFocus } from '../../hooks/useReturnFocus';
 import { isAnySheetOpen } from '../../hooks/useSheetBehavior';
 
 export interface OperationShellProps {
@@ -75,6 +76,7 @@ export default function OperationShell({
   const location = useLocation();
   const navigate = useNavigate();
   const panelRef = useRef<HTMLDivElement>(null);
+  useReturnFocus();
   const panelHost = useMovableHost();
 
   // rev2 Section 01 堆疊語意（mockup 桌機 .layer.l2/.l3）：

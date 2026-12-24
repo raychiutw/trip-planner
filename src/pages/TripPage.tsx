@@ -107,14 +107,10 @@ const SCOPED_STYLES = `
 }
 
 /* Print mode */
-.print-exit-btn { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: var(--z-print-exit); }
 .print-mode .page-layout { padding-right: 0 !important; }
 .print-mode #tripContent section { background: var(--color-background) !important; }
 .print-mode .day-header { background: var(--color-background); position: relative !important; flex-wrap: wrap; padding: 8px 12px; }
 .print-mode .container { max-width: 210mm; margin: 0 auto; box-shadow: var(--shadow-lg); }
-@media print {
-  .print-exit-btn { display: none !important; }
-}
 `;
 
 /* ===== Static early-return views (#13: hoist to module level) ===== */
@@ -262,7 +258,10 @@ function TripPage({ tripId: propTripId, noShell = false, usePortalMain = false, 
   const scrollAnchorRef = useRef<string | undefined>(undefined);
   const coveredRef = useRef(false);
   coveredRef.current = useCoveredBySheet();
-  scrollAnchorRef.current = (useLocation().state as ScrollAnchorState | null)?.scrollAnchor;
+  const jumpToDayRef = useRef(false);
+  const locationState = useLocation().state as (ScrollAnchorState & { jumpToDay?: boolean }) | null;
+  scrollAnchorRef.current = locationState?.scrollAnchor;
+  jumpToDayRef.current = !!locationState?.jumpToDay;
 
   /* --- Online status + offline/reconnect toasts --- */
   const isOnline = useOnlineStatus();
@@ -309,7 +308,7 @@ function TripPage({ tripId: propTripId, noShell = false, usePortalMain = false, 
   /* --- Dark mode + Print mode (#2: coordinated via shared state) --- */
   const { isDark, setIsDark } = useDarkMode();
 
-  const { isPrintMode, togglePrint } = usePrintMode({ isDark, setIsDark });
+  const { isPrintMode } = usePrintMode({ isDark, setIsDark });
 
   /**
    * v2.31.46 #143：portal target lookup for embedded mode sticky map sheet。
@@ -550,7 +549,7 @@ function TripPage({ tripId: propTripId, noShell = false, usePortalMain = false, 
     // module-map 有值 = 本 session 在 SPA 內導航返回；冷開 / reload 沒值 → 落到下面
     // 的 ?focus / hash / auto-locate 預設行為。?focus 的 entry 展開由 TimelineRail
     // 自行讀 ?focus= 處理，這裡只負責「不捲走」。
-    const savedTop = activeTripId && !scrollAnchorRef.current ? recallScroll(activeTripId) : undefined;
+    const savedTop = activeTripId && !scrollAnchorRef.current && !jumpToDayRef.current ? recallScroll(activeTripId) : undefined;
     if (savedTop != null) {
       const returnParams = new URLSearchParams(window.location.search);
       const fDay = parseInt(returnParams.get('focusDay') ?? '', 10);
@@ -868,16 +867,6 @@ function TripPage({ tripId: propTripId, noShell = false, usePortalMain = false, 
         * Page 自己 fetch days 取 dayLabel + 處理 region selector。AddStop 完成後
         * dispatch tp-entry-updated event，TripPage 既有 listener (line 277) 觸發
         * refetchCurrentDay。 */}
-
-      {isPrintMode && (
-        <button
-          className="print-exit-btn tp-btn"
-          id="printExitBtn"
-          onClick={togglePrint}
-        >
-          退出列印模式
-        </button>
-      )}
     </div>
   );
 

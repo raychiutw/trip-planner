@@ -39,7 +39,7 @@ export function joinMenuGroups(groups: RailMenuItem[][]): RailMenuItem[] {
  * 刻意用原生 Popover API：native 免費拿 top-layer（免 portal / z-index 戰爭）+ light-dismiss（點外面 / Esc 關閉 + 焦點歸還 trigger，免自寫 handler）。top-layer
  * 預設不跟 anchor 走，故開啟時（toggle→open）依 trigger rect 定位。
  */
-export function RailRowMenu({ menuId, menuTestid = menuId, label, items, contextItems, testid, contextTargetRef, onDeleteKey, hideTrigger, triggerLabel, triggerClassName = 'tp-rail-menu-trigger' }: {
+export function RailRowMenu({ menuId, menuTestid = menuId, label, items, contextItems, testid, contextTargetRef, onDeleteKey, hideTrigger, triggerLabel, triggerClassName = 'tp-rail-menu-trigger', triggerIcon = 'ellipsis', triggerDisabled, menuLabel }: {
   menuId: string;
   menuTestid?: string;
   label: string;
@@ -55,6 +55,9 @@ export function RailRowMenu({ menuId, menuTestid = menuId, label, items, context
   hideTrigger?: boolean;
   triggerLabel?: string;
   triggerClassName?: string;
+  triggerIcon?: IconName;
+  triggerDisabled?: boolean;
+  menuLabel?: string;
 }) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -135,6 +138,7 @@ export function RailRowMenu({ menuId, menuTestid = menuId, label, items, context
           type="button"
           className={triggerClassName}
           popoverTarget={menuId}
+          disabled={triggerDisabled}
           aria-haspopup="menu"
           aria-expanded={open}
           aria-label={triggerLabel ?? `更多動作：${label}`}
@@ -146,7 +150,7 @@ export function RailRowMenu({ menuId, menuTestid = menuId, label, items, context
           }}
           data-testid={testid}
         >
-          <Icon name="ellipsis" />
+          <Icon name={triggerIcon} />
         </button>
       )}
       <div
@@ -155,7 +159,7 @@ export function RailRowMenu({ menuId, menuTestid = menuId, label, items, context
         popover="auto"
         role="menu"
         className="tp-rail-menu"
-        aria-label={`${label} 的動作`}
+        aria-label={menuLabel ?? `${label} 的動作`}
         data-testid={view ? menuTestid : undefined}
         onToggle={(e) => {
           const isOpen = e.newState === 'open';

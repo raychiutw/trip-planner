@@ -3,6 +3,7 @@
  */
 import { useNavigate, useParams } from 'react-router-dom';
 import { useEffect, useState } from 'react';
+import { useReturnFocus } from '../hooks/useReturnFocus';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { typedApi, unwrap } from '../lib/api/typed';
 import type { CollabRole } from '../types/api';
@@ -39,6 +40,7 @@ const ABILITY: Record<CollabRole, string> = {
 
 export default function CollabPage() {
   const auth = useRequireAuth();
+  useReturnFocus();
   const { tripId } = useParams<{ tripId: string }>();
   const navigate = useNavigate();
 

@@ -281,7 +281,7 @@ test('a11y: 登入工作階段頁 — 語意色 pill 與說明文字都無對比
 // 票（與下游 #1157）的前提是「選中列同時有背景與文字兩個柔褐 token，只需要換文字那個」。
 // 那個文字 token 早就換掉了 —— css/tokens.css 的
 //   .tp-titlebar-trip-row.is-active { background: --color-accent-subtle; color: --color-accent-text; }
-// 是 PR #1078（fix(a11y): 淺色 HIG 稽核 A 組）改的，早於本批工作。#8A6038 疊 #F4EDE3
+// （#1922 起清單改成「切換行程」視窗）是 PR #1078（fix(a11y): 淺色 HIG 稽核 A 組）改的，早於本批工作。#8A6038 疊 #F4EDE3
 // = 4.74:1，門檻 4.5，通過。checkmark 同樣已是 -text 且 aria-hidden。
 // 所以這支的價值不是「證明現在是紅的」，而是把已經修好的狀態鎖住不再退回去。
 //
@@ -302,17 +302,18 @@ test('a11y: 地圖頁 trip switcher 下拉無 serious/critical 違規（鎖住 #
   await page.waitForLoadState('networkidle');
   // switcher 只在 trips.length > 1 時可展開；mock 給了兩筆。
   await page.getByTestId('map-trip-title').click();
-  await page.locator('.tp-titlebar-trip-row.is-active').waitFor({ state: 'visible' });
-  await expectNoSeriousCritical(page, '地圖頁 trip switcher 下拉', '.tp-titlebar-trip-dropdown');
+  await page.locator('[data-testid="map-trip-picker"] [aria-current="true"]').waitFor({ state: 'visible' });
+  await page.getByTestId('map-trip-picker').evaluate((el) => Promise.all((el.parentElement ?? el).getAnimations({ subtree: true }).map((a) => a.finished)));
+  await expectNoSeriousCritical(page, '地圖頁「切換行程」視窗', '[data-testid="map-trip-picker"]');
 
   // Negative control —— 這是本檔唯一「一開始就是綠」的守衛，沒有這段就沒有任何證據
   // 證明它抓得到東西（縮範圍的 include 打錯、選擇器失效都會靜默全綠）。
   // 把選中列的文字改成對比不足的淡棕 #C9A27A（品牌色收斂為 #8A6038 後，--color-accent 本身已達標，
   // 不能再當壞值），同一支掃描必須立刻紅。
   await page.addStyleTag({
-    content: '.tp-titlebar-trip-row.is-active { color: #C9A27A !important; }',
+    content: '[data-testid="map-trip-picker"] [aria-current="true"] strong { color: #C9A27A !important; }',
   });
-  const injected = await scanSeriousCritical(page, '.tp-titlebar-trip-dropdown');
+  const injected = await scanSeriousCritical(page, '[data-testid="map-trip-picker"]');
   expect(
     injected.some((v) => v.id === 'color-contrast'),
     'negative control 失效：把選中列改成低對比色後掃描仍是綠的，代表這支守衛沒有在守',

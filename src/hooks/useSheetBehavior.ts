@@ -91,10 +91,42 @@ function isTypingOutside(panel: HTMLElement | null): boolean {
 }
 
 /** 開啟者可能被換掉（換版面時重新掛載）：用 id 或 data-testid 找回同一顆按鈕。 */
-function findReplacement(opener: HTMLElement): HTMLElement | null {
+export function findReplacement(opener: HTMLElement): HTMLElement | null {
   const { testid } = opener.dataset;
   if (opener.id) return document.getElementById(opener.id);
   return testid ? document.querySelector<HTMLElement>(`[data-testid=${JSON.stringify(testid)}]`) : null;
+}
+
+/** 焦點回到開啟者；它不在畫面上時找回同一顆，還沒重畫就等它出現。 */
+export function restoreFocus(target: HTMLElement, fallback: HTMLElement | null = null) {
+  if (target.isConnected) {
+    target.focus();
+    return;
+  }
+  const focusFallback = () => {
+    if (fallback?.isConnected && document.activeElement === document.body) {
+      if (!fallback.hasAttribute('tabindex')) fallback.tabIndex = -1;
+      fallback.focus();
+    }
+  };
+  // A route may remove the opener and mount its replacement only after userinfo loads.
+  // Observe a stable ID when one exists; otherwise return to the surviving landmark.
+  const replacement = findReplacement(target);
+  if (replacement) {
+    replacement.focus();
+  } else if (target.id || target.dataset.testid) {
+    const observer = new MutationObserver(() => {
+      const next = findReplacement(target);
+      if (!next) return;
+      observer.disconnect();
+      window.clearTimeout(timeout);
+      if (document.activeElement === document.body) next.focus();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    const timeout = window.setTimeout(() => { observer.disconnect(); focusFallback(); }, 5000);
+  } else {
+    focusFallback();
+  }
 }
 
 /**
@@ -182,35 +214,7 @@ export function useSheetBehavior(
       cancelAnimationFrame(frame);
       // Also runs when a route removes an open sheet without an open=false render.
       const target = (!restorePreviousFocus && connectedTrigger(triggerRef)) || previousFocusRef.current;
-      if (target instanceof HTMLElement && target.isConnected) {
-        target.focus();
-      } else if (target instanceof HTMLElement) {
-        const fallback = fallbackFocusRef.current;
-        const focusFallback = () => {
-          if (fallback?.isConnected && document.activeElement === document.body) {
-            if (!fallback.hasAttribute('tabindex')) fallback.tabIndex = -1;
-            fallback.focus();
-          }
-        };
-        // A route may remove the opener and mount its replacement only after userinfo loads.
-        // Observe a stable ID when one exists; otherwise return to the surviving landmark.
-        const replacement = findReplacement(target);
-        if (replacement) {
-          replacement.focus();
-        } else if (target.id || target.dataset.testid) {
-          const observer = new MutationObserver(() => {
-            const next = findReplacement(target);
-            if (!next) return;
-            observer.disconnect();
-            window.clearTimeout(timeout);
-            if (document.activeElement === document.body) next.focus();
-          });
-          observer.observe(document.body, { childList: true, subtree: true });
-          const timeout = window.setTimeout(() => { observer.disconnect(); focusFallback(); }, 5000);
-        } else {
-          focusFallback();
-        }
-      }
+      if (target instanceof HTMLElement) restoreFocus(target, fallbackFocusRef.current);
       previousFocusRef.current = null;
       fallbackFocusRef.current = null;
     };
