@@ -241,5 +241,5 @@ it('時間軸改交通方式遇到額度用完（503）時顯示共用額度文�
   renderRail();
   fireEvent.click(await screen.findByTestId('travel-pill'));
   fireEvent.click(screen.getByTestId('travel-method-walking'));
-  await waitFor(() => expect(getToasts().some((t) => t.type === 'error' && t.message.includes('本月查詢額度已用完，1 月 1 日恢復'))).toBe(true), { timeout: 2500 });
+  expect(await screen.findByTestId('travel-error', undefined, { timeout: 2500 })).toHaveTextContent('本月查詢額度已用完，1 月 1 日恢復');
 });

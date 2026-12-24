@@ -1,7 +1,7 @@
 /**
  * TravelPillDialog portal（2026-07-09 交通方式遮罩蓋不過 sticky header）
  *
- * `.tp-travel-overlay` 是 `position: fixed; inset: 0; z-index: --z-modal(9000)`，
+ * 舊的 `.tp-travel-overlay` 是 `position: fixed; inset: 0; z-index: --z-modal(9000)`，
  * 理論上蓋全螢幕。但 dialog 原本 inline render 在 timeline 欄內，day-section 動畫的
  * transformed ancestor 會成為 fixed 的 containing block → 遮罩被困在該欄、z-index
  * 也升不過 sticky header（標題列 + DAY tabs，--z-sticky-nav 200）。
@@ -26,10 +26,10 @@ describe('TravelPillDialog — portal 到 body（遮罩蓋過 sticky header）',
         <TravelPillDialog tripId="t1" segmentId={1} currentMode="driving" onClose={() => {}} />
       </div>,
     );
-    const overlay = document.body.querySelector('[data-testid="travel-pill-dialog"]');
+    const overlay = document.body.querySelector('[data-testid="travel-pill-dialog-backdrop"]');
     expect(overlay).toBeTruthy();
     // portal：overlay 不是 caller wrapper 的後代（否則會被 transformed ancestor 困住 → 遮罩蓋不過 header）
-    expect(container.querySelector('[data-testid="travel-pill-dialog"]')).toBeNull();
+    expect(container.querySelector('[data-testid="travel-pill-dialog-backdrop"]')).toBeNull();
     // 直接掛在 body 之下
     expect(overlay?.parentElement).toBe(document.body);
   });

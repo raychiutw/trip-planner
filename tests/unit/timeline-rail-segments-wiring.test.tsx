@@ -48,7 +48,7 @@ describe('TimelineRail × useTripSegments wiring', () => {
     expect(useTripSegmentsMock).toHaveBeenCalledWith('trip-okinawa');
   });
 
-  it('segment + tripId → TravelPill renders as interactive button with ▾', () => {
+  it('segment + tripId → TravelPill renders as interactive button', () => {
     const segMap = new Map([
       ['1-2', {
         id: 99, tripId: 'trip-okinawa', fromEntryId: 1, toEntryId: 2,
@@ -63,7 +63,6 @@ describe('TimelineRail × useTripSegments wiring', () => {
     const pills = screen.getAllByTestId('travel-pill');
     expect(pills).toHaveLength(1);
     expect(pills[0].tagName).toBe('BUTTON');
-    expect(pills[0].textContent).toContain('▾');
     expect(pills[0].textContent).toContain('25 min');
   });
 
@@ -82,7 +81,6 @@ describe('TimelineRail × useTripSegments wiring', () => {
 
     const pill = screen.getByTestId('travel-pill');
     expect(pill.tagName).toBe('BUTTON');
-    expect(pill.textContent).toContain('▾');
     expect(pill.textContent).toContain('30 min');
   });
 

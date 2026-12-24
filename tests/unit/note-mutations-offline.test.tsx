@@ -3,7 +3,7 @@
  * 走真的 noteMutations → 佇列 → 送出。
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createNote, deleteNote, reorderNotes, updateNoteField } from '../../src/lib/noteMutations';
+import { createNote, deleteNote, reorderNotes, updateNote } from '../../src/lib/noteMutations';
 import { getOfflineQueue, getReadCache } from '../../src/lib/offline';
 import { notesKey } from '../../src/lib/offline/tripOfflineOps';
 
@@ -43,23 +43,23 @@ async function goOnlineAndFlush() {
 }
 
 describe('離線時的筆記寫入', () => {
-  it('新增：先回傳暫時的空白列並排入佇列，連線後才 POST', async () => {
+  it('新增：先回傳暫時的列並排入佇列，連線後才 POST', async () => {
     online = false;
-    const row = await createNote<{ id: number; version: number; name: string; phone: string }>('t1', 'lodgings');
+    const row = await createNote<{ id: number; version: number; name: string; phone: string }>('t1', 'lodgings', { name: '民宿' });
 
     expect(row.id).toBeLessThan(0);
-    expect(row).toMatchObject({ version: 0, name: '', phone: '' });
+    expect(row).toMatchObject({ version: 0, name: '民宿', phone: '' });
     expect(getOfflineQueue().getSnapshot().pending).toBe(1);
     expect(calls).toEqual([]);
 
     respond = () => json({ id: 41, version: 0 });
     await goOnlineAndFlush();
-    expect(calls).toEqual([{ method: 'POST', path: '/api/trips/t1/notes/lodgings', body: {} }]);
+    expect(calls).toEqual([{ method: 'POST', path: '/api/trips/t1/notes/lodgings', body: { name: '民宿' } }]);
   });
 
   it('修改既有列：回傳改好的列（version 不變），連線後帶原 expectedVersion PATCH', async () => {
     online = false;
-    const updated = await updateNoteField('t1', 'flights', { id: 3, version: 2, airline: 'JL' } as never, 'flightNo', 'JL96');
+    const updated = await updateNote('t1', 'flights', { id: 3, version: 2, airline: 'JL' } as never, { flightNo: 'JL96' });
 
     expect(updated).toEqual({ id: 3, version: 2, airline: 'JL', flightNo: 'JL96' });
     await goOnlineAndFlush();
@@ -75,9 +75,9 @@ describe('離線時的筆記寫入', () => {
 
   it('離線新增後再改、再刪同一列：同步時都改用伺服器 id，修改帶伺服器回的 version', async () => {
     online = false;
-    const row = await createNote<{ id: number; version: number }>('t1', 'reservations');
-    const edited = await updateNoteField<{ id: number; version: number }>('t1', 'reservations', row, 'title', '晚餐');
-    await updateNoteField('t1', 'reservations', edited, 'phone', '03-1234');
+    const row = await createNote<{ id: number; version: number }>('t1', 'reservations', { title: '午餐' });
+    const edited = await updateNote<{ id: number; version: number }>('t1', 'reservations', row, { title: '晚餐' });
+    await updateNote('t1', 'reservations', edited, { phone: '03-1234' });
     await deleteNote('t1', 'reservations', row.id);
 
     respond = (call) => json(call.method === 'POST' ? { id: 41, version: 0 } : { id: 41, version: 1 });
@@ -85,7 +85,7 @@ describe('離線時的筆記寫入', () => {
 
     expect(result.synced).toBe(4);
     expect(calls).toEqual([
-      { method: 'POST', path: '/api/trips/t1/notes/reservations', body: {} },
+      { method: 'POST', path: '/api/trips/t1/notes/reservations', body: { title: '午餐' } },
       { method: 'PATCH', path: '/api/trips/t1/notes/reservations/41', body: { title: '晚餐', expectedVersion: 0 } },
       { method: 'PATCH', path: '/api/trips/t1/notes/reservations/41', body: { phone: '03-1234', expectedVersion: 1 } },
       { method: 'DELETE', path: '/api/trips/t1/notes/reservations/41', body: undefined },
@@ -94,13 +94,13 @@ describe('離線時的筆記寫入', () => {
 
   it('同步後畫面還拿著暫時 id 的列，之後的修改直接送伺服器 id', async () => {
     online = false;
-    const row = await createNote<{ id: number; version: number }>('t1', 'pretrip');
+    const row = await createNote<{ id: number; version: number }>('t1', 'pretrip', { title: '護照' });
     respond = () => json({ id: 41, version: 0 });
     await goOnlineAndFlush();
     calls = [];
 
     respond = () => json({ id: 41, version: 1, title: '簽證' });
-    expect(await updateNoteField('t1', 'pretrip', row, 'title', '簽證')).toEqual({ id: 41, version: 1, title: '簽證' });
+    expect(await updateNote('t1', 'pretrip', row, { title: '簽證' })).toEqual({ id: 41, version: 1, title: '簽證' });
     expect(calls).toEqual([{ method: 'PATCH', path: '/api/trips/t1/notes/pretrip/41', body: { title: '簽證', expectedVersion: 0 } }]);
   });
 
@@ -122,7 +122,7 @@ describe('離線時的筆記寫入', () => {
 
   it('伺服器拒絕（409）照舊丟錯，不排入佇列', async () => {
     respond = () => json({ error: { code: 'STALE_ENTRY', message: '已被修改' } }, 409);
-    await expect(updateNoteField('t1', 'flights', { id: 3, version: 2 }, 'note', 'x')).rejects.toMatchObject({ status: 409 });
+    await expect(updateNote('t1', 'flights', { id: 3, version: 2 }, { note: 'x' })).rejects.toMatchObject({ status: 409 });
     expect(getOfflineQueue().getSnapshot().pending).toBe(0);
   });
 
@@ -141,8 +141,8 @@ describe('筆記讀取快取疊加離線操作', () => {
     await getReadCache().read(notesKey('t1'), load);
 
     online = false;
-    const created = await createNote<{ id: number }>('t1', 'pretrip');
-    await updateNoteField('t1', 'flights', { id: 1, version: 0 }, 'airline', 'NH');
+    const created = await createNote<{ id: number }>('t1', 'pretrip', { title: '護照' });
+    await updateNote('t1', 'flights', { id: 1, version: 0 }, { airline: 'NH' });
     await deleteNote('t1', 'flights', 2);
 
     const shown = await getReadCache().read<typeof server>(notesKey('t1'), load);

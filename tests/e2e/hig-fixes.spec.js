@@ -151,24 +151,6 @@ test('分享對話框有效期限五個選項同一列：手機', async ({ page 
 
 // ── #1588 審查補強 ────────────────────────────────────────────────────────
 
-// 筆記區塊 chevron：展開、收合兩種狀態點正中央都要切換（展開時 chevron 帶 rotate 建立 stacking context，
-// 曾疊在標題按鈕的 ::after 覆蓋層之上，點到 SVG 本身而不是按鈕）。jsdom 做不了 hit-testing，所以放在 e2e。
-test('筆記區塊 chevron 點正中央可收合也可展開：trip-notes · 桌機', async ({ page }) => {
-  await open(page, 'trip-notes', DESKTOP);
-  const head = page.getByTestId('trip-notes-section-head-flights');
-  const chevron = page.locator('[data-testid="trip-notes-section-flights"] .tp-notes-section-chevron');
-  await expect(head).toHaveAttribute('aria-expanded', 'true');
-  // 用座標點（真實的 hit-testing）：chevron 是 pointer-events:none，locator.click() 會等它「可接收點擊」而逾時。
-  const clickCenter = async () => {
-    const box = await chevron.boundingBox();
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  };
-  await clickCenter();
-  await expect(head, '展開狀態點 chevron 應收合').toHaveAttribute('aria-expanded', 'false');
-  await clickCenter();
-  await expect(head, '收合狀態點 chevron 應展開').toHaveAttribute('aria-expanded', 'true');
-});
-
 // Toast 手機底部位置：在有 ToastContainer 的頁面上，不蓋住常駐的可點擊元素（固定／黏性的操作列、輸入列、FAB 等）。
 // 捲動中的內容（例如時間軸的 chip）本來就會被浮在上面的 Toast 暫時蓋住，不算。
 // 以注入同一個 .tp-toast-region 版型量測（Toast 只停留 2～3 秒，量測期間不能等它自己出現）。

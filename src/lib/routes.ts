@@ -17,7 +17,7 @@ export const routes = {
   tripEdit: (tripId: string) => `/trip/${encodeURIComponent(tripId)}/edit`,
   tripCollab: (tripId: string) => `/trip/${encodeURIComponent(tripId)}/collab`,
   tripHealth: (tripId: string) => `/trip/${encodeURIComponent(tripId)}/health`,
-  tripNotes: (tripId: string) => `/trip/${encodeURIComponent(tripId)}/notes`,
+  tripNotes: (tripId: string, section?: string) => `/trip/${encodeURIComponent(tripId)}/notes${section ? `/${section}` : ''}`,
   tripPrint: (tripId: string) => `/trip/${encodeURIComponent(tripId)}/print`,
   tripMap: (tripId: string) => `/trip/${encodeURIComponent(tripId)}/map`,
   tripAddStop: (tripId: string, open: { day?: string | null; tab?: string | null } = {}) => {
