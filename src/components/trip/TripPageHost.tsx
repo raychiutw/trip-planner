@@ -31,15 +31,14 @@
  * 手機的 /trips?selected=X 也用這一份（#1926），旋轉或縮放跨過 720 時不會重新載入。
  * 手機的操作頁是整頁 drill-down，沒有主區，tripId 為 null，這裡不 render 任何東西。
  */
-import { Suspense, useMemo, useRef, useState, type ForwardRefExoticComponent, type ReactNode, type RefAttributes } from 'react';
+import { Suspense, useMemo, useState, type ReactNode } from 'react';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { MQ_WIDE } from '../../lib/breakpoints';
 import { useBackgroundLocation } from '../../contexts/SheetRouteContext';
-import { TripPageHandleContext } from '../../contexts/TripPageHandleContext';
 import { TripMainPortalContext } from '../../contexts/TripMainPortalContext';
 import { resolveDesktopMiddleColumnTripId } from '../../lib/tripStackRoutes';
 import { lazyWithRetry } from '../../lib/lazyWithRetry';
-import type { TripPageHandle, TripPageProps } from '../../pages/TripPage';
+import type { TripPageProps } from '../../pages/TripPage';
 
 // Lazy-load TripPage's heavy module graph (DndContext, drag-drop, print/export
 // libs …) — TripPageHost itself is always mounted (wraps <Routes> in main.tsx),
@@ -47,14 +46,7 @@ import type { TripPageHandle, TripPageProps } from '../../pages/TripPage';
 // chunk on every page load (chat/map/favorites/…), even when no trip is being
 // viewed. Matching the existing lazy-route convention keeps the dynamic
 // import() from firing until `tripId` actually resolves truthy below.
-//
-// lazyWithRetry's generic signature (`ComponentType<P>`) doesn't preserve the
-// forwardRef `ref` typing that TripPage's real (eager) consumers rely on —
-// React.lazy's own type only models plain function/class components. Cast
-// back to the actual forwardRef shape so `ref={tripPageRef}` below still
-// typechecks against TripPageHandle instead of a bogus Component instance.
-const TripPage = lazyWithRetry<TripPageProps>(() => import('../../pages/TripPage')) as unknown as
-  ForwardRefExoticComponent<TripPageProps & RefAttributes<TripPageHandle>>;
+const TripPage = lazyWithRetry<TripPageProps>(() => import('../../pages/TripPage'));
 
 export interface TripPageHostProps {
   children: ReactNode;
@@ -64,7 +56,6 @@ export default function TripPageHost({ children }: TripPageHostProps) {
   const location = useBackgroundLocation();
   // 手機的操作頁是整頁，沒有主區可放；/trips 不分寬度都由這裡提供時間軸，跨過 720 才不會重新載入。
   const isWide = useMediaQuery(MQ_WIDE);
-  const tripPageRef = useRef<TripPageHandle>(null);
   const [portalNode, setPortalNode] = useState<Element | null>(null);
   // setPortalNode（useState setter）本身在 re-render 之間已保證 identity 穩定，
   // 這裡用 useMemo 讓整個 context value object 也穩定 —— 否則每次 TripPageHost
@@ -77,21 +68,18 @@ export default function TripPageHost({ children }: TripPageHostProps) {
 
   return (
     <TripMainPortalContext.Provider value={portalContextValue}>
-      <TripPageHandleContext.Provider value={tripPageRef}>
-        {children}
-        {tripId && (
-          <Suspense fallback={null}>
-            <TripPage
-              key={tripId}
-              ref={tripPageRef}
-              tripId={tripId}
-              noShell
-              usePortalMain
-              portalNode={portalNode}
-            />
-          </Suspense>
-        )}
-      </TripPageHandleContext.Provider>
+      {children}
+      {tripId && (
+        <Suspense fallback={null}>
+          <TripPage
+            key={tripId}
+            tripId={tripId}
+            noShell
+            usePortalMain
+            portalNode={portalNode}
+          />
+        </Suspense>
+      )}
     </TripMainPortalContext.Provider>
   );
 }

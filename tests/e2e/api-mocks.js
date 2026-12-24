@@ -1017,7 +1017,7 @@ async function setupApiMocks(page, { ledgers: ledgerSeed } = {}) {
       }
     }
 
-    // Pattern: POST /api/trips/:id/entries/:eid/copy → 複製景點
+    // Pattern: POST /api/trips/:id/entries/:eid/copy → 複製停留點
     const entryCopyMatch = path.match(/^\/api\/trips\/([^/]+)\/entries\/(\d+)\/copy$/);
     if (entryCopyMatch && method === 'POST') {
       return route.fulfill({

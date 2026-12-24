@@ -388,7 +388,7 @@ interface SelectedPoi {
 
 function reportTravelResult(recompute: Promise<boolean>) {
   void recompute.then((ok) => {
-    if (!ok) showToast(recomputeFailedMessage('景點已儲存，但車程更新失敗，重新整理後再試'), 'info', 5000);
+    if (!ok) showToast(recomputeFailedMessage('停留點已儲存，但車程更新失敗，重新整理後再試'), 'info', 5000);
   });
 }
 
@@ -424,7 +424,7 @@ export default function ChangePoiPage() {
   const rawTab = searchParams.get('tab');
   const tab: Tab = rawTab === 'favorites' ? 'favorites' : rawTab === 'custom' ? 'custom' : 'search';
   const pageTitle =
-    mode === 'new' ? '新增景點' : mode === 'alternate' ? '加入備選景點' : '置換景點';
+    mode === 'new' ? '新增停留點' : mode === 'alternate' ? '加入備選景點' : '置換景點';
   const submitLabel =
     mode === 'new' ? '加入行程' : mode === 'alternate' ? '加為備選' : '置換景點';
 
@@ -566,7 +566,7 @@ export default function ChangePoiPage() {
         if (mode === 'new') {
         const body = { name: title, lat: customCoord.lat, lng: customCoord.lng, source: 'custom' as const, poi_type: customCategory };
           const r = await createEntry(tripId, newDayNum, body);
-          if (!r.ok) throw new Error(`新增景點失敗 (${r.status}): ${r.message.slice(0, 200)}`);
+          if (!r.ok) throw new Error(`新增停留點失敗 (${r.status}): ${r.message.slice(0, 200)}`);
           reportTravelResult(r.recompute);
           const created = r.data ?? {};
           if (created.id) {
@@ -625,7 +625,7 @@ export default function ChangePoiPage() {
               poi_type: searchCatOverride ?? mapGooglePrimaryTypeToPoiType(selected.category),
             };
         const r = await createEntry(tripId, newDayNum, body);
-        if (!r.ok) throw new Error(`新增景點失敗 (${r.status}): ${r.message.slice(0, 200)}`);
+        if (!r.ok) throw new Error(`新增停留點失敗 (${r.status}): ${r.message.slice(0, 200)}`);
         reportTravelResult(r.recompute);
         const created = r.data ?? {};
         if (created.id) {

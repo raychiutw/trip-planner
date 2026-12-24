@@ -21,7 +21,7 @@ import { parseEntryTime, formatDurationCompact, deriveTypeMeta } from '../../lib
 import { dayNumFromId } from '../../lib/entryAction';
 import { getTimelineEntryDisplayTitle } from '../../lib/stopDisplay';
 import { condenseHours } from '../../lib/poiHours';
-import { RailRowMenu, type RailMenuItem } from './RailRowMenu';
+import { joinMenuGroups, RailRowMenu, type RailMenuAction, type RailMenuItem } from './RailRowMenu';
 import { StopPoiChoiceCard } from './StopPoiChoiceCard';
 import { EntryTimeChip } from './EntryTimeChip';
 
@@ -34,9 +34,9 @@ export interface RailRowProps {
   isNow: boolean;
   isLast: boolean;
   dayId?: number | null;
-  /** rev2 Section 02：排序模式（由 ⋯ menu「重新排序」開啟）— true 時所有 row 顯 grip。 */
+  /** rev2 Section 02：排序模式（由 ⋯ menu「調整順序」開啟）— true 時所有 row 顯 grip。 */
   sortMode: boolean;
-  /** ⋯ menu「重新排序」→ 進排序模式（顯 grip + 底部「完成排序」）。 */
+  /** ⋯ menu「調整順序」→ 進排序模式（整趟行程顯 grip，標題列「完成」退出）。 */
   onEnterSortMode: () => void;
   /** 當日所有停留點共用的連續序號。 */
   stopNumber: number;
@@ -59,7 +59,7 @@ export const RailRow = memo(function RailRow({ entry, index, expanded, onToggle,
   const sortableId = entry.id ?? `idx-${index}`;
   // 2026-07-07 跨天拖拉：data 帶 dayId — TripPage 層 DndContext 據此分流
   // 同日（rail monitor reorder）vs 跨天（TripPage move）。
-  // rev2 Section 02：拖曳只在排序模式（⋯「重新排序」）啟用 — resting 列不可拖（grip 亦 display:none）。
+  // rev2 Section 02：拖曳只在排序模式（⋯「調整順序」）啟用 — resting 列不可拖（grip 亦 display:none）。
   const sortable = useSortable({ id: sortableId, disabled: entry.id == null || !sortMode, data: { dayId } });
   const sortableStyle: React.CSSProperties = {
     transform: CSS.Transform.toString(sortable.transform),
@@ -90,8 +90,9 @@ export const RailRow = memo(function RailRow({ entry, index, expanded, onToggle,
   // Section 4.5 (terracotta-ui-parity-polish): 取代 window.confirm 為 ConfirmModal pattern
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const headRef = useRef<HTMLDivElement>(null);
-  // #1695：沒有編輯權限（viewer / 匿名）不提供刪除；選單項與 Delete 鍵共用這一份判斷。
-  const canDelete = useCanEditEntries() && entryIdNum != null;
+  // #1695：沒有編輯權限（viewer / 匿名）不提供編輯與刪除；選單項與 Delete 鍵共用這一份判斷。
+  const canEdit = useCanEditEntries();
+  const canDelete = canEdit && entryIdNum != null;
   const [deleting, setDeleting] = useState(false);
 
   // v2.33.108: note 改 auto-save — onBlur 立即 flush，Cmd+Enter 仍 flush。
@@ -255,52 +256,31 @@ export const RailRow = memo(function RailRow({ entry, index, expanded, onToggle,
 
   // rev2 Section 02：停留卡動作收進 ⋯ menu，依 Apple 慣例分組（destructive 獨立末組）。
   // 沿用舊 toolbar testid（timeline-rail-edit/-delete/-copy-open/-move-open）→ 只換容器不換語意。
-  const menuGroups: RailMenuItem[][] = [
-    // 第 1 組：在地圖開啟（in-app trip map 聚焦本站）
-    mapLocation && tripId && entryIdNum != null
-      ? [{ kind: 'item', label: '在地圖開啟', icon: 'location-pin', testid: `timeline-rail-menu-map-${entry.id}`,
-          onSelect: () => navigate(`/trip/${encodeURIComponent(tripId)}/stop/${entryIdNum}/map`) }]
-      : [],
-    // 第 2 組：編輯（備註 inline / 換景點 L3 / 編輯景點全頁）
+  const stopPath = tripId && entryIdNum != null ? `/trip/${encodeURIComponent(tripId)}/stop/${entryIdNum}` : null;
+  const goStop = (page: string) => () => { if (stopPath) navigate(`${stopPath}/${page}`); };
+  const canChangeDay = dayId != null && allDays.length > 1;
+  const openMap: RailMenuAction = { kind: 'item', label: '在地圖開啟', icon: 'map', testid: `timeline-rail-menu-map-${entry.id}`, disabled: !mapLocation || !stopPath, onSelect: goStop('map') };
+  const edit: RailMenuAction = { kind: 'item', label: '編輯停留點', icon: 'edit', testid: `timeline-rail-edit-${entry.id}`, onSelect: goStop('edit') };
+  const moveDay: RailMenuAction = { kind: 'item', label: '移到其他天', testid: `timeline-rail-move-open-${entry.id}`, disabled: !canChangeDay, onSelect: () => goCopyOrMove('move') };
+  const remove: RailMenuAction = { kind: 'item', label: '刪除停留點', icon: 'trash', danger: true, testid: `timeline-rail-delete-${entry.id}`, onSelect: () => setShowDeleteConfirm(true) };
+  const menuItems: RailMenuItem[] = joinMenuGroups(canDelete ? [
+    [openMap],
     [
-      ...(canEditNote
-        ? [{ kind: 'item' as const, label: '編輯備註', icon: 'pencil' as const, testid: `timeline-rail-menu-note-${entry.id}`, onSelect: openNoteEditor }]
-        : []),
-      ...(tripId && entryIdNum != null
-        ? [{ kind: 'item' as const, label: '換景點', icon: 'swap-horizontal' as const, testid: `timeline-rail-menu-change-${entry.id}`,
-            onSelect: () => navigate(`/trip/${encodeURIComponent(tripId)}/stop/${entryIdNum}/change-poi`) }]
-        : []),
-      ...(tripId && entryIdNum != null
-        ? [{ kind: 'item' as const, label: '編輯景點', icon: 'edit' as const, testid: `timeline-rail-edit-${entry.id}`,
-            onSelect: () => navigate(`/trip/${encodeURIComponent(tripId)}/stop/${entryIdNum}/edit`) }]
-        : []),
+      edit,
+      { kind: 'item', label: '編輯備註', icon: 'file-text', testid: `timeline-rail-menu-note-${entry.id}`, disabled: !canEditNote, onSelect: openNoteEditor },
+      { kind: 'item', label: '換景點', icon: 'swap-horizontal', testid: `timeline-rail-menu-change-${entry.id}`, onSelect: goStop('change-poi') },
     ],
-    // 第 3 組：安排（重新排序 / 複製 / 移到）
     [
-      { kind: 'item', label: '重新排序', icon: 'grip', testid: `timeline-rail-menu-sort-${entry.id}`, onSelect: onEnterSortMode },
-      // W13：⋯ menu 上移/下移一格 —— 不靠拖曳的鍵盤/VoiceOver 替代排序路徑（首列無上移、末列無下移）。
-      ...(entryIdNum != null && index > 0
-        ? [{ kind: 'item' as const, label: '上移一格', icon: 'chevron-up' as const, testid: `timeline-rail-move-up-${entry.id}`, onSelect: () => onMoveStep?.(entryIdNum, 'up') }]
-        : []),
-      ...(entryIdNum != null && !isLast
-        ? [{ kind: 'item' as const, label: '下移一格', icon: 'chevron-down' as const, testid: `timeline-rail-move-down-${entry.id}`, onSelect: () => onMoveStep?.(entryIdNum, 'down') }]
-        : []),
-      ...(dayId != null && allDays.length > 1 && entryIdNum != null
-        ? [
-            { kind: 'item' as const, label: '複製到其他天', icon: 'copy' as const, testid: `timeline-rail-copy-open-${entry.id}`, onSelect: () => goCopyOrMove('copy') },
-            { kind: 'item' as const, label: '移到其他天', icon: 'folder' as const, testid: `timeline-rail-move-open-${entry.id}`, onSelect: () => goCopyOrMove('move') },
-          ]
-        : []),
+      { kind: 'item', label: '調整順序', testid: `timeline-rail-menu-sort-${entry.id}`, onSelect: onEnterSortMode },
+      // W13：⋯ menu 上移/下移一格 —— 不靠拖曳的鍵盤/VoiceOver 替代排序路徑（首列不能上移、末列不能下移）。
+      { kind: 'item', label: '上移一格', testid: `timeline-rail-move-up-${entry.id}`, disabled: index === 0, onSelect: () => onMoveStep?.(entryIdNum, 'up') },
+      { kind: 'item', label: '下移一格', testid: `timeline-rail-move-down-${entry.id}`, disabled: isLast, onSelect: () => onMoveStep?.(entryIdNum, 'down') },
+      moveDay,
+      { kind: 'item', label: '複製到其他天', testid: `timeline-rail-copy-open-${entry.id}`, disabled: !canChangeDay, onSelect: () => goCopyOrMove('copy') },
     ],
-    // 末組：刪除（destructive 紅，Apple 慣例獨立末組）
-    canDelete
-      ? [{ kind: 'item', label: '刪除景點', icon: 'trash', danger: true, testid: `timeline-rail-delete-${entry.id}`,
-          onSelect: () => setShowDeleteConfirm(true) }]
-      : [],
-  ];
-  const menuItems: RailMenuItem[] = menuGroups
-    .filter((g) => g.length > 0)
-    .flatMap((g, i) => (i === 0 ? g : [{ kind: 'sep' } as RailMenuItem, ...g]));
+    [remove],
+  ] : [[openMap]]);
+  const contextItems = joinMenuGroups(canDelete ? [[openMap], [edit, { ...moveDay, icon: 'folder' }], [remove]] : [[openMap]]);
 
   return (
     <>
@@ -387,13 +367,14 @@ export const RailRow = memo(function RailRow({ entry, index, expanded, onToggle,
             })()}
           </span>
           <div className="tp-rail-head-actions">
-            {menuItems.length > 0 && entry.id != null && (
+            {!sortMode && entry.id != null && (
               <RailRowMenu
                 menuId={`rail-menu-${entry.id}`}
                 label={entryDisplayTitle}
                 items={menuItems}
+                contextItems={contextItems}
                 contextTargetRef={headRef}
-                onDeleteKey={canDelete && !sortMode ? () => setShowDeleteConfirm(true) : undefined}
+                onDeleteKey={canDelete ? () => setShowDeleteConfirm(true) : undefined}
                 testid={`timeline-rail-menu-${entry.id}`}
               />
             )}
@@ -403,7 +384,7 @@ export const RailRow = memo(function RailRow({ entry, index, expanded, onToggle,
               onClick={(e) => { e.stopPropagation(); handleHeadActivate(); }}
               disabled={!canExpand}
               aria-expanded={canExpand ? expanded : undefined}
-              aria-label={`${expanded ? '收合' : '展開'}景點：${entryDisplayTitle}`}
+              aria-label={`${expanded ? '收合' : '展開'}停留點：${entryDisplayTitle}`}
               data-testid={entry.id != null ? `timeline-rail-toggle-${entry.id}` : undefined}
             >
               <span aria-hidden="true">›</span>

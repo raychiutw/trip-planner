@@ -7,9 +7,9 @@ import ChangePoiPage from '../../src/pages/ChangePoiPage';
 /**
  * #1162 · 換景點操作面板切換來源分頁不得重設堆疊層級。
  *
- * 症狀（僅桌機）：從編輯景點頁 push 進「變更景點」面板時帶 `state.depth = 2`，
+ * 症狀（僅桌機）：從編輯停留點頁 push 進「變更景點」面板時帶 `state.depth = 2`，
  * `OperationShell` 據此顯示「‹ 返回上一層」。按「收藏」或「自訂」分頁後，‹ 當場消失，
- * 使用者只剩 ✕（整個關閉），回不到編輯景點頁。
+ * 使用者只剩 ✕（整個關閉），回不到編輯停留點頁。
  *
  * 根因不在我方 code 的顯而易見處，而在 react-router 的 setter 語意：
  * `useSearchParams` 的 setter 只做 `navigate('?' + params, opts)`，而 router 內部
@@ -98,7 +98,7 @@ describe('#1162 — 切換來源分頁不得抹掉 state.depth', () => {
     // depth 落回 1，OperationShell 的 showBack 轉 false，這顆按鈕整個從 DOM 消失。
     expect(
       screen.queryByTestId('stack-panel-back'),
-      '切分頁後「返回上一層」消失了 —— 使用者只剩 ✕，回不到編輯景點頁',
+      '切分頁後「返回上一層」消失了 —— 使用者只剩 ✕，回不到編輯停留點頁',
     ).toBeInTheDocument();
   });
 

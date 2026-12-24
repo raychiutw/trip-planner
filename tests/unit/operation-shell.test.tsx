@@ -42,7 +42,7 @@ function renderStack(ui: React.ReactElement, closeStack = () => {}) {
 describe('OperationShell — 雙形態外殼', () => {
   it('inStack=true（桌機右欄）→ StackPanelHeader + 內容，無自己的 AppShell / TitleBar', () => {
     const { getByTestId, queryByTestId, getByText } = renderStack(
-      <OperationShell shellClassName="tp-op-x" testId="op-x-page" title="加入景點" back={() => {}}>
+      <OperationShell shellClassName="tp-op-x" testId="op-x-page" title="新增停留點" back={() => {}}>
         <div>面板內容</div>
       </OperationShell>,
     );
@@ -59,14 +59,14 @@ describe('OperationShell — 雙形態外殼', () => {
       <OperationShell
         shellClassName="tp-op-x"
         testId="op-x-page"
-        title="加入景點"
+        title="新增停留點"
         back={() => {}}
       >
         <div>面板內容</div>
       </OperationShell>,
     );
     // title 有 render（heading 語意由 StackPanelHeader 提供）
-    expect(getByText('加入景點')).toBeTruthy();
+    expect(getByText('新增停留點')).toBeTruthy();
     // a11y：面板開啟時焦點移進面板容器（非停在中欄觸發鈕）
     expect(document.activeElement).toBe(getByTestId('op-x-page'));
   });
@@ -75,7 +75,7 @@ describe('OperationShell — 雙形態外殼', () => {
     const back = vi.fn();
     const closeStack = vi.fn();
     const { getByTestId, queryByTestId } = renderStack(
-      <OperationShell shellClassName="tp-op-x" title="編輯景點" back={back}>
+      <OperationShell shellClassName="tp-op-x" title="編輯停留點" back={back}>
         <div />
       </OperationShell>,
       closeStack,
@@ -149,7 +149,7 @@ describe('OperationShell — 雙形態外殼', () => {
     const back = vi.fn();
     const { getByTestId } = render(
       <MemoryRouter>
-        <OperationShell shellClassName="tp-op-x" testId="op-x-page" title="加入景點" back={back}>
+        <OperationShell shellClassName="tp-op-x" testId="op-x-page" title="新增停留點" back={back}>
           <div />
         </OperationShell>
       </MemoryRouter>,
@@ -167,7 +167,7 @@ describe('OperationShell — 雙形態外殼', () => {
         <OperationShell
           shellClassName="tp-op-x"
           testId="op-x-page"
-          title="加入景點"
+          title="新增停留點"
           back={() => {}}
         >
           <div>面板內容</div>
@@ -204,7 +204,7 @@ describe('OperationShell — 雙形態外殼', () => {
   it('inStack 桌機面板：Escape = 關最上層（G-S4；L2 無 ‹ → closeStack）', () => {
     const closeStack = vi.fn();
     renderStack(
-      <OperationShell shellClassName="tp-op-x" testId="op-x-page" title="編輯景點" back={() => {}}>
+      <OperationShell shellClassName="tp-op-x" testId="op-x-page" title="編輯停留點" back={() => {}}>
         <div />
       </OperationShell>,
       closeStack,
@@ -216,7 +216,7 @@ describe('OperationShell — 雙形態外殼', () => {
   it('inStack：Escape 事件已被內層處理（defaultPrevented）時不關 panel（#1445 /ship adversarial 發現 1）', () => {
     const closeStack = vi.fn();
     renderStack(
-      <OperationShell shellClassName="tp-op-x" testId="op-x-page" title="編輯景點" back={() => {}}>
+      <OperationShell shellClassName="tp-op-x" testId="op-x-page" title="編輯停留點" back={() => {}}>
         <div />
       </OperationShell>,
       closeStack,
@@ -232,7 +232,7 @@ describe('OperationShell — 雙形態外殼', () => {
     const closeStack = vi.fn();
     const onCancel = vi.fn();
     renderStack(
-      <OperationShell shellClassName="tp-op-x" testId="op-x-page" title="編輯景點" back={() => {}}>
+      <OperationShell shellClassName="tp-op-x" testId="op-x-page" title="編輯停留點" back={() => {}}>
         {/* 從 panel 開的 discard ConfirmModal（走 useSheetBehavior engine，會註冊 registry） */}
         <ConfirmModal open title="捨棄？" message="x" onConfirm={() => {}} onCancel={onCancel} />
       </OperationShell>,
@@ -255,7 +255,7 @@ describe('OperationShell — #1166 定案：不接 sheet 引擎，鎖住自有�
   it('焦點在文字欄位時 Escape 不關面板（引擎沒有這道 guard，掉了＝在輸入框按 Esc 丟資料）', () => {
     const closeStack = vi.fn();
     const { getByTestId } = renderStack(
-      <OperationShell title="編輯景點">
+      <OperationShell title="編輯停留點">
         <input data-testid="a-field" />
       </OperationShell>,
       closeStack,
@@ -275,7 +275,7 @@ describe('OperationShell — #1166 定案：不接 sheet 引擎，鎖住自有�
     // 引擎的 handlePanelKeyDown 會把 Tab 關在 panel 內 —— 那對「非模態」的操作面板是
     // 錯的行為：使用者要能 Tab 到中欄的行程詳情。這裡鎖「panel 沒有攔 Tab」。
     const { getByTestId } = renderStack(
-      <OperationShell title="編輯景點">
+      <OperationShell title="編輯停留點">
         <button type="button" data-testid="only-btn">唯一可聚焦</button>
       </OperationShell>,
     );
@@ -292,7 +292,7 @@ describe('OperationShell — #1166 定案：不接 sheet 引擎，鎖住自有�
   it('面板掛載時不鎖 body scroll（引擎 modal:false 唯一提供的東西，桌機本來就不需要）', () => {
     // 「接引擎能拿到什麼」的答案是「不鎖 body」，而桌機 body 本來就不是 scroller。
     // 這條同時是「零增量」那個理由的證據：現況 body 本來就沒被鎖。
-    renderStack(<OperationShell title="編輯景點"><div>內容</div></OperationShell>);
+    renderStack(<OperationShell title="編輯停留點"><div>內容</div></OperationShell>);
     expect(document.body.style.position, 'body 被 lock 了 —— 面板不該鎖 body').not.toBe('fixed');
     expect(document.body.style.overflow).not.toBe('hidden');
   });
@@ -304,7 +304,7 @@ describe('OperationShell 表單頁 slot（#1559）', () => {
       <OperationShell
         shellClassName="tp-op-x"
         testId="op-x-page"
-        title="加入景點"
+        title="新增停留點"
         back={() => {}}
         primaryAction={<button type="button" data-testid="op-primary">完成</button>}
         summary="已選 1 個"

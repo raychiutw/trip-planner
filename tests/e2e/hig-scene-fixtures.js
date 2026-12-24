@@ -217,6 +217,29 @@ const showPoiHealthLinks = (count, target) => async (page) => {
 };
 const openTripActionsMenu = (page) => page.getByTestId('trips-embedded-menu-trigger').click();
 const openRailRowMenu = (page) => page.locator('[data-testid^="timeline-rail-menu-"]').first().click();
+// 長按：觸控按住不放。放開後選單要留著、也不能打開那一項（#1917）。
+const holdOn = (testId, menu) => async (page) => {
+  const target = page.getByTestId(testId);
+  await target.scrollIntoViewIfNeeded();
+  const box = await target.boundingBox();
+  const touch = { pointerType: 'touch', isPrimary: true, pointerId: 7, clientX: box.x + 60, clientY: box.y + 20 };
+  await target.dispatchEvent('pointerdown', touch);
+  await expect(page.locator(menu)).toBeVisible();
+  const { pathname, search } = new URL(page.url());
+  await target.dispatchEvent('pointerup', touch);
+  await target.dispatchEvent('click');
+  await expect(page.locator(menu)).toBeVisible();
+  expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(pathname + search);
+};
+const asViewer = (page) => page.route(/\/api\/my-trips$/, (r) =>
+  r.fulfill(json(MOCK_TRIPS_LIST.map((t) => ({ ...t, role: 'viewer', ownerUserId: 'someone-else' })))));
+const startSort = async (page) => {
+  await openTripActionsMenu(page);
+  await page.getByRole('menuitem', { name: '調整順序' }).click();
+  await expect(page.locator('.tp-rail-menu:popover-open')).toHaveCount(0);
+  for (const id of [101, 201]) await expect(page.getByTestId(`timeline-rail-grip-${id}`)).toBeVisible();
+  await expect(page.locator('.tp-rail-menu-trigger, [data-testid="travel-pill"]')).toHaveCount(0);
+};
 const openTripSelect = (page) => page.getByTestId('favorites-add-to-trip-trip').locator('button').first().click();
 // 日期面板的格子標籤帶著星期與月份，固定「今天」才能讓違規清單穩定（否則每天都變）。
 const freezeToday = (page) => page.clock.setFixedTime(new Date('2026-11-06T12:00:00Z'));
@@ -610,9 +633,13 @@ const SCENES = [
   { name: 'favorites-search', path: '/favorites', viewports: SHEET, stub: stubFavoriteList, act: filterFavorites, proof: 'favorites-filter-summary', proofText: '景點' },
   { name: 'explore-search', path: '/explore', viewports: SHEET, act: async (page) => { await typeSearch('沖繩')(page); await page.keyboard.press('Enter'); }, proof: 'explore-results', proofText: '搜尋結果' },
   { name: 'trip-switcher-search', path: '/map', stub: stubManyTrips, act: searchTripSwitcher, scope: '.tp-titlebar-trip-dropdown', proof: 'map-trip-pick-demo-trip-5' },
-  { name: 'popup-trip-card-menu', path: '/trips', act: openTripCardMenu, scope: `[data-testid="trip-card-menu-${TRIP}"]`, proof: `trip-card-menu-edit-${TRIP}` },
-  { name: 'popup-trip-actions-menu', path: `/trip/${TRIP}`, act: openTripActionsMenu, scope: `[data-testid="trip-embedded-menu-${TRIP}"]`, proof: `trip-embedded-menu-edit-${TRIP}` },
-  { name: 'popup-rail-row-menu', path: `/trip/${TRIP}`, act: openRailRowMenu, scope: '[role="menu"].tp-rail-menu:popover-open', proofText: '重新排序' },
+  { name: 'popup-trip-card-menu', path: '/trips', viewports: SHEET, act: openTripCardMenu, scope: `[data-testid="trip-card-menu-${TRIP}"]`, proof: `trip-card-menu-delete-${TRIP}` },
+  { name: 'popup-trip-card-hold', path: '/trips', viewports: ['mobile', 'pad-portrait'], act: holdOn(`trips-list-card-${TRIP}`, `[data-testid="trip-card-menu-${TRIP}"]`), scope: `[data-testid="trip-card-menu-${TRIP}"]`, proof: `trip-card-menu-delete-${TRIP}` },
+  { name: 'popup-trip-actions-menu', path: `/trip/${TRIP}`, viewports: SHEET, act: openTripActionsMenu, scope: `[data-testid="trip-embedded-menu-${TRIP}"]`, proof: `trip-embedded-menu-edit-${TRIP}` },
+  { name: 'popup-trip-actions-menu-viewer', path: `/trip/${TRIP}`, stub: asViewer, act: openTripActionsMenu, scope: `[data-testid="trip-embedded-menu-${TRIP}"]`, proof: `trip-embedded-menu-print-${TRIP}`, proofAbsent: { selector: `[data-testid="trip-embedded-menu-edit-${TRIP}"], [data-testid="trip-embedded-menu-share-${TRIP}"], [data-testid="trip-embedded-menu-archive-${TRIP}"]`, why: '檢視成員不能編輯、分享、歸檔' } },
+  { name: 'popup-rail-row-menu', path: `/trip/${TRIP}`, viewports: SHEET, act: openRailRowMenu, scope: '[role="menu"].tp-rail-menu:popover-open', proofText: '調整順序' },
+  { name: 'popup-rail-row-hold', path: `/trip/${TRIP}`, viewports: ['mobile', 'pad-portrait'], act: holdOn('timeline-rail-row-102', '#rail-menu-102'), scope: '[role="menu"].tp-rail-menu:popover-open', proofText: '移到其他天' },
+  { name: 'trip-sort', path: `/trip/${TRIP}`, viewports: SHEET, act: startSort, proof: 'trip-sort-done' },
   { name: 'popup-trip-select', path: DIRECT_ADD_PATH, act: openTripSelect, scope: '.tp-select-list', proofText: '沖繩' },
   { name: 'popup-trip-date-picker', path: `/trip/${TRIP}/print`, stub: async (page) => { await freezeToday(page); await stubShares(page); }, act: openDatePicker, scope: '.tp-date-picker [role="dialog"]', proofText: /\d{4}/ },
   { name: 'popup-trip-time-picker', path: DIRECT_ADD_PATH, act: openTimePicker, scope: '.tp-time-popover', proofText: '23' },

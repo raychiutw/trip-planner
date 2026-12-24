@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * 2026-07-07 AddCustomStopPage day picker（user 要求：新增景點可選加入哪天）
+ * 2026-07-07 AddCustomStopPage day picker（user 要求：新增停留點可選加入哪天）
  *
  * 原本 URL ?day 鎖死不可切（AddStopPage v2.31.99 起有 chips，本頁漏）。
  * source-grep 鎖：chips render + handlePickDay 切天 + allDays 存全列表。

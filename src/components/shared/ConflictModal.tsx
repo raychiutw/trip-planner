@@ -99,7 +99,7 @@ export default function ConflictModal({
   onCancel,
   onReplace,
   onPushAfter,
-  message = '這個時段已經安排了景點。要怎麼處理？',
+  message = '這個時段已經安排了停留點。要怎麼處理？',
   cancelLabel = '取消',
 }: ConflictModalProps) {
   const cancelRef = useRef<HTMLButtonElement>(null);
@@ -135,7 +135,7 @@ export default function ConflictModal({
           onKeyDown={handlePanelKeyDown}
           data-testid="conflict-modal"
         >
-          <h2 className="tp-conflict-title" id="tp-conflict-title">該時段已有景點</h2>
+          <h2 className="tp-conflict-title" id="tp-conflict-title">該時段已有停留點</h2>
           <p className="tp-conflict-message" id="tp-conflict-message">
             {message}
           </p>

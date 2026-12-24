@@ -26,7 +26,7 @@ let pdfInFlight = false;
 
 export async function renderTripPrintPdf(opts: {
   tripId?: string;
-  trip?: Trip | null;
+  trip?: Pick<Trip, 'name'> | null;
   /** Pre-loaded print data (public share page has no tripId / authed loader). */
   data?: TripPrintData;
   /** Filename base when no `trip` is available (share page). */

@@ -325,7 +325,7 @@ export default function ShareLinkModal({ tripId, open, onClose }: { tripId: stri
               </button>
             ))}
           </div>
-          <div className="tp-sharemodal-hint">行程本體（每日景點/交通）一律公開。緊急聯絡與預訂預設關閉（含電話、訂房編號）。</div>
+          <div className="tp-sharemodal-hint">行程本體（每日停留點與交通）一律公開。緊急聯絡與預訂預設關閉（含電話、訂房編號）。</div>
           <div className="tp-sharemodal-seclabel">有效期限</div>
           <div className="tp-sharemodal-seg tp-segment">
             {EXPIRY_PRESETS.map((p) => (

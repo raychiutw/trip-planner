@@ -551,7 +551,7 @@ export default function TripHealthCheckPage() {
                                 onClick={() => goToEntry(f.actionTarget!.entryId!, f.actionTarget!.day)}
                                 data-testid={`ai-health-finding-goto-entry-${sev}-${idx}`}
                               >
-                                前往景點
+                                前往停留點
                               </button>
                             )}
                             {typeof f.actionTarget?.day === 'number'
