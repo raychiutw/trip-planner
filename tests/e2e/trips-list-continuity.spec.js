@@ -33,7 +33,7 @@ test('desktop filter does not remove an accessible trip from the detail picker',
   await page.getByTestId(`sidebar-trip-${tripId}`).click();
   await expect(page.getByTestId('trip-main-portal')).toBeVisible();
   await page.getByTestId('trip-hero-trip-title').click();
-  await expect(page.getByTestId(`trip-hero-trip-pick-${tripId}`)).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByTestId(`trip-hero-trip-pick-${tripId}`)).toHaveAttribute('aria-current', 'true');
   await expect(page.getByTestId('trip-hero-trip-pick-okinawa-trip-2026-Ray')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL(new RegExp(`selected=${tripId}`));

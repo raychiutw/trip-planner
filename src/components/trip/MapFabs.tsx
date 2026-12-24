@@ -1,8 +1,8 @@
 /**
  * MapFabs — Section 4.10 (terracotta-mockup-parity-v2 + v2.23.0 google-maps-migration)
  *
- * MapPage 右下角 FAB stack 兩顆 button：
- *   1. 圖層切換：popover 給 路線圖 / 衛星 / 混合 3 選項，click → google maps setMapTypeId
+ * MapPage 右上角、日期列下方的直式膠囊，兩顆 button（#1922，與 App 相同）：
+ *   1. 地圖樣式：選單給 路線圖 / 衛星 / 混合 3 選項，click → google maps setMapTypeId
  *   2. 我的位置：navigator.geolocation 取座標 → map.panTo + 顯示一顆 user marker
  *
  * v2.23.0: Leaflet → Google Maps JS API。preset 改用 google.maps.MapTypeId。
@@ -10,9 +10,11 @@
  * 收 `map: google.maps.Map | null` prop（由 TpMap 既有 onMapReady 拉出來）。
  * 當 map 為 null（還沒 mount）FAB 被 disable。
  */
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import Icon from '../shared/Icon';
 import { showToast } from '../shared/Toast';
+import { RailRowMenu } from './RailRowMenu';
+import { RAIL_MENU_STYLES } from './TimelineRail.styles';
 
 export type MapTileStyle = 'roadmap' | 'satellite' | 'hybrid';
 
@@ -31,54 +33,28 @@ const TILE_PRESETS: TilePreset[] = [
 
 const SCOPED_STYLES = `
 .tp-map-fabs {
-  /* 2026-04-29:explicit top/left auto + width max-content 防止 box stretch
-   * 全屏。Issue:absolute 在某些 layout context 沒設 left/right 時 default
-   * 取 normal flow position(可能變 0)+ 設 right:16 後 box 從 0 拉到 right:16
-   * 形成全屏 stretch。computed style 量到 top:-16 left:-16 width:viewport,
-   * FAB 跑到左上而非右下。force inset-inline-start: auto 解決。 */
   position: absolute;
-  top: auto; left: auto;
-  right: 16px; bottom: 16px;
+  top: 16px; right: 16px;
   width: max-content; height: max-content;
-  display: flex; flex-direction: column; gap: 10px;
+  display: flex; flex-direction: column;
+  border: var(--tabbar-rim);
+  border-radius: var(--radius-full);
+  background: var(--tabbar-tint);
+  backdrop-filter: var(--tabbar-filter);
+  box-shadow: var(--tabbar-shadow);
   z-index: 400;
 }
 .tp-map-fab {
-  width: 44px; height: 44px;
-  border-radius: 50%;
-  border: 0;
-  background: var(--color-secondary);
-  color: var(--color-foreground);
   display: grid; place-items: center;
+  width: 44px; height: 48px;
+  border: 0; border-radius: var(--radius-full);
+  background: transparent; color: var(--color-foreground);
   cursor: pointer;
-  box-shadow: var(--shadow-md);
-  transition: background 120ms, transform 120ms;
 }
-.tp-map-fab:hover { background: var(--color-hover); transform: translateY(-1px); }
-.tp-map-fab:disabled { opacity: 0.4; cursor: not-allowed; }
-.tp-map-fab.is-active { background: var(--color-accent-fill); color: var(--color-accent-foreground); }
-.tp-map-fab .svg-icon { width: 20px; height: 20px; }
-.tp-map-fab-popover {
-  position: absolute;
-  right: 56px; bottom: 0;
-  background: var(--color-secondary);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-md);
-  padding: 4px;
-  display: flex; flex-direction: column; gap: 2px;
-  min-width: 120px;
-}
-.tp-map-fab-option {
-  border: 0; background: transparent;
-  padding: 8px 12px;
-  border-radius: var(--radius-sm);
-  font: inherit; font-size: var(--font-size-footnote); font-weight: 600;
-  color: var(--color-foreground);
-  cursor: pointer; text-align: left;
-}
-.tp-map-fab-option:hover { background: var(--color-hover); }
-.tp-map-fab-option.is-active { background: var(--color-accent-bg); color: var(--color-accent-text); }
+.tp-map-fab:hover:not(:disabled) { background: var(--color-hover); }
+.tp-map-fab:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: -2px; }
+.tp-map-fab:disabled { color: var(--color-muted); cursor: not-allowed; }
+.tp-map-fab .svg-icon { width: 22px; height: 22px; }
 `;
 
 export interface MapFabsProps {
@@ -89,33 +65,15 @@ export interface MapFabsProps {
 
 export default function MapFabs({ map, initialStyle = 'roadmap' }: MapFabsProps) {
   const [style, setStyle] = useState<MapTileStyle>(initialStyle);
-  const [open, setOpen] = useState(false);
   const [locating, setLocating] = useState(false);
-  const popoverRef = useRef<HTMLDivElement>(null);
   const userMarkerRef = useRef<google.maps.marker.AdvancedMarkerElement | null>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    function onClick(e: MouseEvent) {
-      if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', onClick);
-    return () => document.removeEventListener('mousedown', onClick);
-  }, [open]);
-
   function applyStyle(next: MapTileStyle) {
-    if (!map) return;
-    if (next === style) {
-      setOpen(false);
-      return;
-    }
+    if (!map || next === style) return;
     const preset = TILE_PRESETS.find((p) => p.key === next);
     if (!preset) return;
     map.setMapTypeId(preset.mapTypeId);
     setStyle(next);
-    setOpen(false);
   }
 
   function locateMe() {
@@ -163,47 +121,36 @@ export default function MapFabs({ map, initialStyle = 'roadmap' }: MapFabsProps)
 
   return (
     <div className="tp-map-fabs" data-testid="map-fabs">
+      <style>{RAIL_MENU_STYLES}</style>
       <style>{SCOPED_STYLES}</style>
-      <div ref={popoverRef} style={{ position: 'relative' }}>
-        <button
-          type="button"
-          className={`tp-map-fab ${open ? 'is-active' : ''}`}
-          onClick={() => setOpen((o) => !o)}
-          disabled={!map}
-          aria-label="切換地圖圖層"
-          aria-haspopup="menu"
-          aria-expanded={open}
-          data-testid="map-fab-layers"
-        >
-          <Icon name="layers" />
-        </button>
-        {open && (
-          <div className="tp-map-fab-popover" role="menu" data-testid="map-fab-layers-popover">
-            {TILE_PRESETS.map((p) => (
-              <button
-                key={p.key}
-                type="button"
-                role="menuitemradio"
-                aria-checked={style === p.key}
-                className={`tp-map-fab-option ${style === p.key ? 'is-active' : ''}`}
-                onClick={() => applyStyle(p.key)}
-                data-testid={`map-fab-layers-option-${p.key}`}
-              >
-                {p.label}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
+      <RailRowMenu
+        menuId="map-style-menu"
+        menuTestid="map-fab-layers-popover"
+        label="地圖樣式"
+        menuLabel="地圖樣式"
+        triggerLabel={`地圖樣式，目前為${TILE_PRESETS.find((p) => p.key === style)!.label}`}
+        triggerClassName="tp-map-fab"
+        triggerIcon="layers"
+        triggerDisabled={!map}
+        testid="map-fab-layers"
+        items={TILE_PRESETS.map((p) => ({
+          kind: 'radio',
+          label: p.label,
+          checked: style === p.key,
+          onSelect: () => applyStyle(p.key),
+          testid: `map-fab-layers-option-${p.key}`,
+        }))}
+      />
       <button
         type="button"
-        className={`tp-map-fab ${locating ? 'is-active' : ''}`}
+        className="tp-map-fab"
         onClick={locateMe}
         disabled={!map || locating}
-        aria-label="定位到我的位置"
+        aria-busy={locating || undefined}
+        aria-label="定位目前位置"
         data-testid="map-fab-locate"
       >
-        <Icon name="location-pin" />
+        <Icon name="location-arrow" />
       </button>
     </div>
   );

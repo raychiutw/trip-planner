@@ -91,7 +91,7 @@ function isTypingOutside(panel: HTMLElement | null): boolean {
 }
 
 /** 開啟者可能被換掉（換版面時重新掛載）：用 id 或 data-testid 找回同一顆按鈕。 */
-function findReplacement(opener: HTMLElement): HTMLElement | null {
+export function findReplacement(opener: HTMLElement): HTMLElement | null {
   const { testid } = opener.dataset;
   if (opener.id) return document.getElementById(opener.id);
   return testid ? document.querySelector<HTMLElement>(`[data-testid=${JSON.stringify(testid)}]`) : null;

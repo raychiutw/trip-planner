@@ -80,12 +80,12 @@ const ESC_CASES = [
   {
     name: 'trip-title-switcher',
     trigger: (/** @type {import('@playwright/test').Page} */ page) => page.getByTestId('trip-hero-trip-title'),
-    overlay: (page) => page.getByRole('menu'),
+    overlay: (page) => page.getByRole('dialog', { name: '切換行程' }),
   },
   {
     name: 'titlebar-trip-switcher',
     trigger: (page) => page.getByTestId('trips-trip-title'),
-    overlay: (page) => page.getByRole('menu'),
+    overlay: (page) => page.getByRole('dialog', { name: '切換行程' }),
   },
   {
     name: 'trip-actions-menu',
@@ -166,13 +166,13 @@ const H1_PAGES = [
 /** @type {PageCase[]} */
 const PAGES = [
   {
-    // F13：手機行程下拉出界。行程 hero 標題旁的切換鈕，是手機不用捲動就能切換行程的入口（#1879）。
+    // F13：手機行程切換視窗出界。行程 hero 標題旁的切換鈕，是手機不用捲動就能切換行程的入口（#1879）。
     name: 'trip-title-switcher',
     path: `/trips?selected=${TRIP_ID}`,
     open: async (page) => {
       await expect(page.getByTestId('trip-hero-trip-title')).toBeInViewport();
       await page.getByTestId('trip-hero-trip-title').evaluate((el) => /** @type {HTMLElement} */ (el).click());
-      await page.getByRole('menu').first().waitFor();
+      await page.getByRole('dialog', { name: '切換行程' }).waitFor();
     },
   },
 ];

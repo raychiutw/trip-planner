@@ -183,7 +183,6 @@ export const APP_SHELL_STYLES = `
   }
   .tp-sidebar-toggle.tp-sidebar-toggle-float:hover { background: var(--color-hover); }
   .app-shell:not([data-sidebar="inline"]) .app-shell-main :is(.tp-titlebar, .tp-stack-head) { padding-left: 68px; }
-  .app-shell:not([data-sidebar="inline"]) .app-shell-main .tp-titlebar[data-large-mode] .tp-titlebar-title--inline { left: 124px; right: 124px; }
 
   /* #1710 主區／右欄分隔線：和右欄同一格，是右欄左緣的 9px 點擊區（置中 1px 線，hover／拖曳／聚焦才變 3px 柔褐）。 */
   .app-shell-divider {

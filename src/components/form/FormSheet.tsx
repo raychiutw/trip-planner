@@ -1,7 +1,7 @@
 import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type SyntheticEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { UNSAFE_DataRouterContext as DataRouterContext, useBlocker, type Blocker, type BlockerFunction } from 'react-router-dom';
-import { useSheetBehavior } from '../../hooks/useSheetBehavior';
+import { findReplacement, useSheetBehavior } from '../../hooks/useSheetBehavior';
 import { useSwipeDownToClose } from '../../hooks/useSwipeDownToClose';
 import { SHEET_ATTACHED, useSheetRoute } from '../../contexts/SheetRouteContext';
 import { staysInStopSheet } from '../../lib/sheetRoutes';
@@ -40,6 +40,8 @@ export interface FormSheetProps {
   submit?: { label: string; onSubmit: () => void; disabled?: boolean; busy?: boolean; testId?: string; text?: boolean };
   /** 自動儲存的表單：只有 ✓（讀作「完成」）。 */
   autosave?: FormAutosave & { testId?: string };
+  /** 選了就關閉的清單：左上放 ✕（讀作「關閉」）。 */
+  closeAt?: 'start';
   /** 使用者改過內容：離開前先問是否捨棄。 */
   dirty?: boolean;
   error?: string | null;
@@ -74,7 +76,7 @@ function BackGuard({ shouldBlock, onBack }: { shouldBlock: BlockerFunction; onBa
   return null;
 }
 
-export default function FormSheet({ title, testId, onClose, submit, autosave, dirty = false, error, errorTestId, onRetry, step, routed = false, children }: FormSheetProps) {
+export default function FormSheet({ title, testId, onClose, submit, autosave, closeAt, dirty = false, error, errorTestId, onRetry, step, routed = false, children }: FormSheetProps) {
   const [flushing, setFlushing] = useState(false);
   const [confirming, setConfirming] = useState<Leave | null>(null);
   const leavingRef = useRef(false);
@@ -156,11 +158,21 @@ export default function FormSheet({ title, testId, onClose, submit, autosave, di
   const wasInStepRef = useRef(false);
   const lastTouchedRef = useRef<HTMLElement | null>(null);
   const stepRef = useRef<HTMLDivElement>(null);
+  const stepTrailRef = useRef<{ key: string | undefined; touched: HTMLElement | null }[]>([]);
   const rememberTouched = (e: SyntheticEvent) => {
-    lastTouchedRef.current = (e.target as Element).closest<HTMLElement>('button, a[href], input, textarea');
+    const touched = (e.target as Element).closest<HTMLElement>('button, a[href], input, textarea');
+    const here = inStep ? stepTrailRef.current[stepTrailRef.current.length - 1] : undefined;
+    if (here) here.touched = touched;
+    else lastTouchedRef.current = touched;
   };
   useLayoutEffect(() => {
-    if (inStep && !stepRef.current?.contains(document.activeElement)) stepRef.current?.focus();
+    const trail = stepTrailRef.current;
+    const visited = trail.findIndex((s) => s.key === stepKey);
+    stepTrailRef.current = !inStep ? [] : visited < 0 ? [...trail, { key: stepKey, touched: null }] : trail.slice(0, visited + 1);
+    if (inStep && !stepRef.current?.contains(document.activeElement)) {
+      const opener = visited >= 0 ? trail[visited]!.touched : null;
+      (opener && findReplacement(opener) || stepRef.current)?.focus();
+    }
     if (!inStep && wasInStepRef.current) lastTouchedRef.current?.focus();
     wasInStepRef.current = inStep;
   }, [inStep, stepKey]);
@@ -242,7 +254,9 @@ export default function FormSheet({ title, testId, onClose, submit, autosave, di
           <FormTitleBar
             title={title}
             titleId={titleId}
-            leading={submit && { kind: 'cancel', label: '取消', onPress: close, disabled: busy, testId: `${testId}-cancel` }}
+            leading={submit
+              ? { kind: 'cancel', label: '取消', onPress: close, disabled: busy, testId: `${testId}-cancel` }
+              : closeAt === 'start' ? { kind: 'cancel', label: '關閉', onPress: close, testId: `${testId}-close` } : undefined}
             confirm={submit
               ? { label: submit.label, disabled: submit.disabled, busy, testId: submit.testId, text: submit.text }
               : autosave && { label: '完成', onPress: close, busy, testId: autosave.testId }}
@@ -253,7 +267,7 @@ export default function FormSheet({ title, testId, onClose, submit, autosave, di
           <div className="tp-form-sheet-content">{children}</div>
         </form>
         {step && (
-          <div key={stepKey} ref={stepRef} tabIndex={-1} className={`tp-form-sheet-body is-step${stepKey === firstStepKey ? ' is-first' : ''}`} data-testid={step.testId ?? `${testId}-step`}>
+          <div key={stepKey} ref={stepRef} tabIndex={-1} className={`tp-form-sheet-body is-step${stepKey === firstStepKey ? ' is-first' : ''}`} onFocusCapture={rememberTouched} onClickCapture={rememberTouched} data-testid={step.testId ?? `${testId}-step`}>
             <FormTitleBar
               title={step.title}
               titleId={stepTitleId}

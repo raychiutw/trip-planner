@@ -469,8 +469,16 @@ const typeSearch = (text) => async (page) => {
 const stubManyTrips = (page) =>
   page.route(/\/api\/my-trips$/, (r) => r.fulfill(json([
     ...MOCK_TRIPS_LIST,
-    ...['京都賞楓', '北海道自駕', '首爾美食', '曼谷週末', '台南小旅行', '東京跨年', '福岡家族旅行', '花蓮三日'].map((name, i) => ({ ...MOCK_TRIPS_LIST[0], tripId: `demo-trip-${i}`, name, title: name })),
+    ...['京都賞楓', '北海道自駕', '首爾美食', '曼谷週末', '台南小旅行', '東京跨年', '福岡家族旅行', '花蓮三日'].map((name, i) => ({ ...MOCK_TRIPS_LIST[0], tripId: `demo-trip-${i}`, name, title: name, totalDays: i + 2 })),
   ])));
+const longTripTitle = (page) => page.route(/\/api\/my-trips$/, (r) => r.fulfill(json(
+  MOCK_TRIPS_LIST.map((t, i) => (i === 0 ? { ...t, title: '2027 圓夢之旅～滑雪藏王樹冰與銀山溫泉八天七夜大冒險' } : t)),
+)));
+const collapseTripTitle = async (page) => {
+  await page.evaluate(() => { window.scrollBy(0, 900); document.querySelector('.app-shell-main')?.scrollBy(0, 900); });
+  await page.locator('[data-testid="titlebar"][data-collapsed="true"]').waitFor();
+};
+const openTripSwitcher = (page) => page.getByTestId('map-trip-title').click();
 const searchTripSwitcher = async (page) => {
   await page.getByTestId('map-trip-title').click();
   await page.getByTestId('map-trip-search').hover();
@@ -927,7 +935,7 @@ const SCENES = [
   { name: 'trip-stop-time-edit', path: `/trip/${TRIP}`, viewports: SHEET, stub: stubFullStop, act: editStopTime, proof: 'timeline-rail-time-edit-101' },
   { name: 'trip-stop-note-failed', path: `/trip/${TRIP}`, viewports: SHEET, stub: stubFullStop, act: failStopNote, proof: 'timeline-rail-note-error-101', intended: '500 /api/trips/' },
   { name: 'trip-map', path: `/trip/${TRIP}/map` },
-  { name: 'trip-map-merged', path: `/trip/${TRIP}/map?day=all`, stub: stubNearbyStops, act: expectMergedMarkers, proof: 'map-fabs' },
+  { name: 'trip-map-merged', path: `/trip/${TRIP}/map?day=all`, viewports: EVERY, stub: stubNearbyStops, act: expectMergedMarkers, proof: 'map-fabs' },
   { name: 'trip-map-merged-split', path: `/trip/${TRIP}/map?day=all`, stub: stubNearbyStops, act: splitMergedMarker, proof: 'map-fabs' },
   { name: 'trip-map-merged-selected', path: `/trip/${TRIP}/map?day=2`, stub: stubNearbyStops, act: expectSameSpotSelectable, proof: 'map-fabs' },
   { name: 'trip-notes', path: `/trip/${TRIP}/notes`, viewports: SHEET, proof: 'trip-notes-tile-emergency', proofText: '沖繩縣警察' },
@@ -1049,7 +1057,9 @@ const SCENES = [
   { name: 'trips-list-search', path: '/trips', viewports: EVERY, act: typeSearch('釜山'), proof: 'trips-list-card-busan-trip-2026-Demo', proofAbsent: { selector: `[data-testid="trips-list-card-${TRIP}"]`, why: '邊打邊篩，不符合的行程不該還在' } },
   { name: 'favorites-search', path: '/favorites', viewports: SHEET, stub: stubFavoriteList, act: filterFavorites, proof: 'favorites-filter-summary', proofText: '景點' },
   { name: 'explore-search', path: '/explore', viewports: SHEET, act: async (page) => { await typeSearch('沖繩')(page); await page.keyboard.press('Enter'); }, proof: 'explore-results', proofText: '搜尋結果' },
-  { name: 'trip-switcher-search', path: '/map', stub: stubManyTrips, act: searchTripSwitcher, scope: '.tp-titlebar-trip-dropdown', proof: 'map-trip-pick-demo-trip-5' },
+  { name: 'trip-detail-long-title', path: `/trips?selected=${TRIP}`, stub: longTripTitle, act: collapseTripTitle, viewports: ['mobile'], proof: 'trips-trip-title', proofText: '圓夢之旅' },
+  { name: 'trip-switcher', path: '/map', viewports: EVERY, stub: stubManyTrips, act: openTripSwitcher, scope: '[data-testid="map-trip-picker"]', proofText: '最近的行程' },
+  { name: 'trip-switcher-search', path: '/map', stub: stubManyTrips, act: searchTripSwitcher, scope: '[data-testid="map-trip-picker"]', proof: 'map-trip-pick-demo-trip-5' },
   { name: 'popup-trip-card-menu', path: '/trips', viewports: SHEET, act: openTripCardMenu, scope: `[data-testid="trip-card-menu-${TRIP}"]`, proof: `trip-card-menu-delete-${TRIP}` },
   { name: 'popup-trip-card-hold', path: '/trips', viewports: ['mobile', 'pad-portrait'], act: holdOn(`trips-list-card-${TRIP}`, `[data-testid="trip-card-menu-${TRIP}"]`), scope: `[data-testid="trip-card-menu-${TRIP}"]`, proof: `trip-card-menu-delete-${TRIP}` },
   { name: 'popup-trip-actions-menu', path: `/trip/${TRIP}`, viewports: SHEET, act: openTripActionsMenu, scope: `[data-testid="trip-embedded-menu-${TRIP}"]`, proof: `trip-embedded-menu-edit-${TRIP}` },

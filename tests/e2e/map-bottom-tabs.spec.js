@@ -32,16 +32,13 @@ test.describe('MapPage bottom day tabs', () => {
       return { mapBottom: map.bottom, cardsTop: cards.top, cardsBottom: cards.bottom, navTop: nav?.top, fabsBottom: fabs?.bottom, attributionTop };
     });
 
-    // 手機：景點卡疊在地圖上、抬高露出標示（#1895）；桌機：地圖停在景點卡上方。
-    const expectAttributionClear = (p, width) => {
-      if (width <= 760) expect(p.cardsBottom).toBeLessThanOrEqual(p.attributionTop);
-      else expect(p.mapBottom).toBeLessThanOrEqual(p.cardsTop - 8);
-    };
+    // 景點卡疊在地圖上、抬高露出標示（手機 #1895、所有寬度 #1922）。
+    const expectAttributionClear = (p) => expect(p.cardsBottom).toBeLessThanOrEqual(p.attributionTop);
 
     for (const viewport of [{ width: 375, height: 812 }, { width: 1280, height: 800 }]) {
       await page.setViewportSize(viewport);
       const positions = await measure();
-      expectAttributionClear(positions, viewport.width);
+      expectAttributionClear(positions);
       if (positions.navTop !== undefined) expect(positions.mapBottom).toBeLessThan(positions.navTop);
       if (positions.fabsBottom !== undefined) expect(positions.fabsBottom).toBeLessThan(positions.attributionTop);
     }
@@ -50,7 +47,7 @@ test.describe('MapPage bottom day tabs', () => {
     await page.setViewportSize({ width: 320, height: 568 });
     await page.locator('.tp-map-entry-card').first().evaluate((card) => { card.style.height = '180px'; });
     const withTallCard = await measure();
-    expectAttributionClear(withTallCard, 320);
+    expectAttributionClear(withTallCard);
   });
 
   test('switching a bottom day tab updates URL and resets cards to day-local index', async ({ page }) => {

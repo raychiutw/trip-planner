@@ -125,7 +125,6 @@ export function EntryTimeChip({ tripId, entryId, dayNum, start, end, readOnly = 
       // 別的浮層在最上層時 Esc 讓給它，與 OperationShell 的 nested guard 同一套判斷。
       if (isAnySheetOpen()) return;
       try { if (document.querySelector(':popover-open')) return; } catch { /* jsdom 不支援 :popover-open */ }
-      if (document.querySelector('.tp-titlebar-trip-dropdown')) return;
       if (editorRef.current?.contains(e.target as Node)) return;
       // 標成已處理：桌機右欄（OperationShell）也在 document 上聽 Esc，不標的話會連右欄一起關掉。
       e.preventDefault();

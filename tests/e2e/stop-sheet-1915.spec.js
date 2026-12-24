@@ -65,6 +65,9 @@ for (const size of SIZES) {
       const { menu, top } = await openEditFromTimeline(page);
       await page.getByTestId('edit-entry-manage-places').click();
       await expect(page).toHaveURL(/\/places(#|$)/);
+      await page.getByTestId('edit-entry-change-poi').click();
+      await page.getByTestId('change-poi-step-back').or(page.getByTestId('change-poi-step').getByRole('button', { name: '取消' })).first().click();
+      await expect(page.getByTestId('edit-entry-change-poi'), '第二層返回後焦點回到原按鈕').toBeFocused();
       await page.getByTestId('edit-entry-places-back').click();
       await expect(page).toHaveURL(/\/edit(#|$)/);
       await expect(page.getByTestId('edit-entry-manage-places')).toBeFocused();
