@@ -53,6 +53,17 @@ describe('DesktopSidebar — 項目與行程清單', () => {
     expect(getByTestId('sidebar-trip-kyoto-5')).toBeTruthy();
   });
 
+  it('搜尋國家名稱也找得到，和切換行程視窗同一套規則', () => {
+    const { getByRole, getByTestId, queryByTestId } = renderSidebar({ trips: [
+      { tripId: 'kyoto-5', name: '京都五日行', countries: 'JP' },
+      { tripId: 'seoul', name: '首爾', countries: 'KR' },
+    ] });
+    fireEvent.change(getByRole('searchbox'), { target: { value: '日本' } });
+    expect(getByTestId('sidebar-trip-kyoto-5')).toBeTruthy();
+    expect(queryByTestId('sidebar-trip-seoul')).toBeNull();
+    fireEvent.change(getByRole('searchbox'), { target: { value: '' } });
+  });
+
   it('目前行程在「過去」裡時，預設就展開看得到', () => {
     const past = { tripId: 'old', name: '舊行程', startDate: '2020-01-01', endDate: '2020-01-02' } as MyTrip;
     const { getByTestId } = renderSidebar({ trips: [...TRIPS, past], activeTripId: 'old' });

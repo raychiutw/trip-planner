@@ -10,7 +10,7 @@ import { FormGroup } from '../form/FormRows';
 import Icon from '../shared/Icon';
 import SearchField from '../shared/SearchField';
 import { tripDateRange } from '../../lib/tripDateText';
-import { countryName, tripCountryCodes } from '../../lib/tripCountries';
+import { tripMatchesSearch } from '../../lib/tripSearch';
 
 export interface TripTitleSwitcherItem {
   tripId: string;
@@ -34,23 +34,20 @@ export interface TripTitleSwitcherProps {
   testIdPrefix: string;
 }
 
-const countryNames = (trip: TripTitleSwitcherItem) => tripCountryCodes(trip.countries).map(countryName).join('、');
-
 function tripMeta(trip: TripTitleSwitcherItem): string {
   return [tripDateRange(trip.startDate, trip.endDate), trip.role && (trip.role === 'owner' ? '我的' : '共編')].filter(Boolean).join(' · ');
 }
 
 function TripPickerSheet({ trips, activeTripId, onPick, onClose, testIdPrefix }: Omit<TripTitleSwitcherProps, 'label'> & { onClose: () => void }) {
   const [query, setQuery] = useState('');
-  const q = query.trim().toLowerCase();
   const recent = [...trips].sort((a, b) =>
     Number(b.tripId === activeTripId) - Number(a.tripId === activeTripId) || (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''));
-  const shown = recent.filter((t) => `${t.title ?? ''} ${t.name ?? ''} ${countryNames(t)}`.toLowerCase().includes(q));
+  const shown = recent.filter((t) => tripMatchesSearch(t, query));
   return (
     <FormSheet title="切換行程" testId={`${testIdPrefix}-trip-picker`} onClose={onClose} closeAt="start">
       <SearchField className="tp-trip-pick-search" label="搜尋行程" value={query} onChange={setQuery} data-testid={`${testIdPrefix}-trip-search`} />
       {shown.length === 0 ? <p className="tp-trip-pick-empty" role="status">找不到行程</p> : (
-        <FormGroup title={q ? '搜尋結果' : '最近的行程'}>
+        <FormGroup title={query.trim() ? '搜尋結果' : '最近的行程'}>
           {shown.map((t) => {
             const active = t.tripId === activeTripId;
             const meta = tripMeta(t);

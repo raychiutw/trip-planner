@@ -1,4 +1,5 @@
 /** 選單整份留在畫面內：下方不夠就往上翻，靠邊的觸發鈕不會讓選單超出去。 */
+import { useRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { RailRowMenu } from '../../src/components/trip/RailRowMenu';
@@ -30,5 +31,34 @@ describe('選單位置', () => {
 
   it('觸發鈕靠左：選單不超出左緣', () => {
     expect(openAt({ top: 100, right: 60 })).toEqual({ top: 150, left: 8 });
+  });
+});
+
+describe('長按開啟的選單', () => {
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+
+  function Row() {
+    const row = useRef<HTMLDivElement>(null);
+    return (
+      <div ref={row} data-testid="row">
+        <RailRowMenu menuId="held" label="行程" items={[{ kind: 'item', label: '分享', onSelect: () => {} }]} contextTargetRef={row} hideTrigger />
+      </div>
+    );
+  }
+
+  it('開著時整列被移除，之後按 Esc 不會被攔下', () => {
+    vi.useFakeTimers();
+    HTMLElement.prototype.showPopover ??= () => {};
+    HTMLElement.prototype.hidePopover ??= () => {};
+    const { unmount } = render(<Row />);
+    fireEvent(screen.getByTestId('row'), Object.assign(new Event('pointerdown', { bubbles: true }), { pointerType: 'touch', isPrimary: true, pointerId: 1, clientX: 10, clientY: 10 }));
+    vi.advanceTimersByTime(500);
+    const whileOpen = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true, bubbles: true });
+    document.body.dispatchEvent(whileOpen);
+    expect(whileOpen.defaultPrevented).toBe(true);
+    unmount();
+    const after = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true, bubbles: true });
+    document.body.dispatchEvent(after);
+    expect(after.defaultPrevented).toBe(false);
   });
 });

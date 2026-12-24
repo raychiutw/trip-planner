@@ -1,5 +1,5 @@
 /** ⋯ context menu（#1262 自 TimelineRail 拆出）。樣式在 TimelineRail.styles.ts 的 RAIL_MENU_STYLES。 */
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import clsx from 'clsx';
 import Icon from '../shared/Icon';
@@ -68,6 +68,7 @@ export function RailRowMenu({ menuId, menuTestid = menuId, label, items, context
   const [view, setView] = useState<'full' | 'context' | null>(null);
   const shown = view === null ? [] : view === 'context' ? contextItems ?? items : items;
   const heldRef = useRef<AbortController | null>(null);
+  useEffect(() => () => heldRef.current?.abort(), []);
   // 右鍵 / 鍵盤開啟時的錨點座標；有值就貼座標，沒有就貼 trigger。
   const pointRef = useRef<{ x: number; y: number } | null>(null);
   const positionMenu = () => {

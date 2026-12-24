@@ -60,7 +60,7 @@ const SCOPED_STYLES = `
 
 .tp-sidebar-heading {
   margin: 18px 11px 4px;
-  font-size: 0.8125rem; font-weight: 500; line-height: 1.5;
+  font-size: var(--font-size-footnote); font-weight: 500; line-height: 1.5;
   color: var(--color-muted);
 }
 .tp-sidebar > .tp-search { flex-shrink: 0; margin-bottom: 12px; }
@@ -68,7 +68,7 @@ const SCOPED_STYLES = `
   display: flex; align-items: center; gap: 6px; flex-shrink: 0;
   min-height: 44px; width: 100%; padding: 0 11px;
   border: 0; border-radius: var(--radius-lg); background: transparent; cursor: pointer;
-  font: inherit; font-size: 0.8125rem; font-weight: 500; color: var(--color-muted);
+  font: inherit; font-size: var(--font-size-footnote); font-weight: 500; color: var(--color-muted);
 }
 .tp-sidebar-past-toggle .svg-icon { width: 12px; height: 12px; transition: transform 150ms; }
 .tp-sidebar-past-toggle[aria-expanded="true"] .svg-icon { transform: rotate(90deg); }
