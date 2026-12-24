@@ -8,7 +8,7 @@ import { usePlacePicker } from '../../hooks/usePlacePicker';
 import { useStepBar, type StepPort } from '../../hooks/useStepBar';
 import { addAlternate, replaceMasterPoi } from '../../lib/entryMutations';
 import type { Coord } from '../../lib/locationPicker';
-import { recomputeFailedMessage } from '../../lib/travelRecompute';
+import { noticeRecompute } from '../../lib/recomputeNotice';
 
 export type ChangePlaceMode = 'master' | 'alternate';
 
@@ -62,9 +62,7 @@ export default function ChangePlaceStep({ tripId, entryId, dayNum, mode, initial
     const send = mode === 'alternate' ? addAlternate : replaceMasterPoi;
     const sent = await send(tripId, entryId, dayNum, { ...body, ...(entryPoisVersion != null && { entryPoisVersion }) });
     if (sent.ok) {
-      void sent.recompute.then((ok) => {
-        if (!ok) showToast(recomputeFailedMessage('停留點已儲存，但車程更新失敗，重新整理後再試'), 'info', 5000);
-      });
+      noticeRecompute(sent.recompute);
       showToast(text.done, 'success');
       onDone();
       return;

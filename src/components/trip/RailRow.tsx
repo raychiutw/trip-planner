@@ -5,6 +5,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { useTripId } from '../../contexts/TripIdContext';
 import { useTripDays } from '../../contexts/TripDaysContext';
 import { deleteEntry } from '../../lib/entryMutations';
+import { noticeRecompute, STOP_DELETED_RECOMPUTE_FAILED } from '../../lib/recomputeNotice';
 import { EVENT } from '../../lib/events';
 import { poiCategoryLabel } from '../../lib/poiCategory';
 import Icon from '../shared/Icon';
@@ -103,6 +104,7 @@ export const RailRow = memo(function RailRow({ entry, index, expanded, onToggle,
       // #1260：刪除後新相鄰 pair 缺 segment 的 day-scoped recompute 由 module 保證。
       const r = await deleteEntry(tripId, entryIdNum, dayNumFromId(allDays, dayId));
       if (!r.ok) throw new Error('刪除失敗');
+      noticeRecompute(r.recompute, STOP_DELETED_RECOMPUTE_FAILED);
       setShowDeleteConfirm(false);
     } catch (err) {
       // 顯示錯誤但保留 modal 開啟讓 user 重試
@@ -319,10 +321,10 @@ export const RailRow = memo(function RailRow({ entry, index, expanded, onToggle,
        * 與全站其他刪除 confirm（trip-notes / favorites / trips-list）同 pattern。 */}
       <ConfirmModal
         open={showDeleteConfirm}
-        title="確認刪除？"
-        message={`「${entryDisplayTitle}」將從行程中移除。此操作無法復原。`}
+        title={`刪除「${entryDisplayTitle}」？`}
+        message="這個停留點會從行程中永久刪除，無法復原。"
         warning={deleteError ?? undefined}
-        confirmLabel="確認刪除"
+        confirmLabel="刪除停留點"
         busy={deleting}
         onConfirm={() => void handleDeleteConfirm()}
         // deleting 中不可關（Escape/backdrop 也擋）— DELETE 失敗的 error 要留在

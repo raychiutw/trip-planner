@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { updateEntry } from '../../lib/entryMutations';
-import { recomputeFailedMessage } from '../../lib/travelRecompute';
+import { noticeRecompute } from '../../lib/recomputeNotice';
 import { useJustSaved } from '../../hooks/useJustSaved';
 import { isAnySheetOpen } from '../../hooks/useSheetBehavior';
 import { showToast } from '../shared/Toast';
@@ -64,9 +64,7 @@ export function EntryTimeChip({ tripId, entryId, dayNum, start, end, readOnly = 
     if ('start_time' in body) commitStart(draft.start);
     if ('end_time' in body) commitEnd(draft.end);
     setEdits({});
-    void r.recompute.then((recomputed) => {
-      if (!recomputed) showToast(recomputeFailedMessage('時間已儲存，車程更新失敗，重新整理後再試'), 'info', 5000);
-    });
+    noticeRecompute(r.recompute, '時間已儲存，車程更新失敗，重新整理後再試');
   };
   const saveRef = useRef(save);
   saveRef.current = save;

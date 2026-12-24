@@ -24,6 +24,7 @@ import { StopPoiChoiceCard } from '../../src/components/trip/StopPoiChoiceCard';
 import { RailRow } from '../../src/components/trip/RailRow';
 import { TripIdContext } from '../../src/contexts/TripIdContext';
 import { EntryEditAccessContext } from '../../src/contexts/EntryEditAccessContext';
+import { getToasts, resetToasts } from '../../src/lib/toastBus';
 import type { TimelineEntryData } from '../../src/components/trip/TimelineEvent';
 
 beforeEach(() => { Object.values(mutations).forEach((m) => m.mockClear()); });
@@ -56,6 +57,31 @@ describe('StopPoiChoiceCard（獨立 render）', () => {
     render(<EntryEditAccessContext.Provider value><StopPoiChoiceCard tripId="t1" entryId={42} dayNum={2} poi={{ poiId: 9002, sortOrder: 2, name: '泊港漁市場', type: 'shopping' }} /></EntryEditAccessContext.Provider>);
     fireEvent.click(screen.getByTestId('timeline-rail-set-master-42-9002'));
     await waitFor(() => expect(mutations.setMaster).toHaveBeenCalledWith('t1', 42, 2, 9002));
+  });
+});
+
+describe('車程重算失敗要說明', () => {
+  it('卡片上設為正選', async () => {
+    mutations.setMaster.mockResolvedValueOnce({ ok: true, data: undefined, recompute: Promise.resolve(false) });
+    resetToasts();
+    render(<EntryEditAccessContext.Provider value><StopPoiChoiceCard tripId="t1" entryId={42} dayNum={2} poi={{ poiId: 9002, sortOrder: 2, name: '泊港漁市場', type: 'shopping' }} /></EntryEditAccessContext.Provider>);
+    fireEvent.click(screen.getByTestId('timeline-rail-set-master-42-9002'));
+    await waitFor(() => expect(getToasts().map((toast) => toast.message)).toContain('停留點已儲存，但車程更新失敗，重新整理後再試'));
+  });
+
+  it('時間軸上刪除停留點，確認標題寫出名稱', async () => {
+    mutations.deleteEntry.mockResolvedValueOnce({ ok: true, data: undefined, recompute: Promise.resolve(false) });
+    resetToasts();
+    render(
+      <MemoryRouter><TripIdContext.Provider value="t1"><EntryEditAccessContext.Provider value>
+        <RailRow entry={{ id: 7, title: '首里城', displayTitle: '首里城', stopPois: [{ poiId: 1, sortOrder: 1, name: '首里城' }] }} index={0} expanded={false} onToggle={() => {}} isPast={false} isNow={false} isLast sortMode={false} onEnterSortMode={() => {}} stopNumber={1} />
+      </EntryEditAccessContext.Provider></TripIdContext.Provider></MemoryRouter>,
+    );
+    fireEvent.click(screen.getByTestId('timeline-rail-menu-7'));
+    fireEvent.click(screen.getByTestId('timeline-rail-delete-7'));
+    expect(screen.getByRole('alertdialog', { name: '刪除「首里城」？' })).toBeTruthy();
+    fireEvent.click(screen.getByTestId('confirm-modal-confirm'));
+    await waitFor(() => expect(getToasts().map((toast) => toast.message)).toContain('停留點已刪除，但車程更新失敗，重新整理後再試'));
   });
 });
 

@@ -10,6 +10,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import EditEntryPage from '../../src/pages/EditEntryPage';
+import { __resetTravelRecomputeState } from '../../src/lib/travelRecompute';
+import { getToasts, resetToasts } from '../../src/lib/toastBus';
 import { pickTime } from './__helpers__/tripTimePicker';
 
 const navigateSpy = vi.fn();
@@ -543,6 +545,7 @@ describe('EditEntryPage — v2.27.0 alternates section', () => {
       expect(screen.queryByTestId('confirm-modal')).toBeTruthy();
     });
     const modalText = screen.getByTestId('confirm-modal').textContent ?? '';
+    expect(screen.getByRole('alertdialog', { name: '將「首里そば」設為正選？' })).toBeTruthy();
     expect(modalText).toMatch(/首里そば/);
     expect(modalText).toMatch(/花織そば/);
   });
@@ -582,6 +585,7 @@ describe('EditEntryPage — v2.27.0 alternates section', () => {
       expect(screen.queryByTestId('confirm-modal')).toBeTruthy();
     });
     const modalText = screen.getByTestId('confirm-modal').textContent ?? '';
+    expect(screen.getByRole('alertdialog', { name: '刪除「花織そば」？' })).toBeTruthy();
     expect(modalText).toMatch(/刪除停留點/);
     expect(modalText).toMatch(/花織そば/);
     expect(modalText).toMatch(/2 個備選/);
@@ -869,6 +873,76 @@ describe('EditEntryPage — v2.27.0 alternates section', () => {
 // 「⚠ 新正選距離本日其他點 X km，可能跨區，確定？」。
 // 反向：< 50km 不顯。
 // =========================================================================
+describe('EditEntryPage — 車程重算失敗要說明', () => {
+  beforeEach(() => {
+    resetToasts();
+    __resetTravelRecomputeState();
+    setupAltsMocks();
+    (apiFetchRaw as ReturnType<typeof vi.fn>).mockImplementation((url: string) =>
+      Promise.resolve(new Response('{}', { status: url.includes('recompute-travel') ? 503 : 200 })));
+  });
+  const messages = () => getToasts().map((toast) => toast.message);
+  const recomputes = () => (apiFetchRaw as ReturnType<typeof vi.fn>).mock.calls.filter((c) => String(c[0]).includes('recompute-travel'));
+
+  it('改時間：已儲存，但車程沒更新', async () => {
+    renderPage();
+    await screen.findByTestId('edit-entry-start-time');
+    pickTime('edit-entry-start-time', '11:00');
+    pressDone();
+    await waitFor(() => expect(messages()).toContain('停留點已儲存，但車程更新失敗，重新整理後再試'));
+    expect(recomputes()).toHaveLength(1);
+  });
+
+  it('設為正選：已儲存，但車程沒更新', async () => {
+    renderPage('places');
+    fireEvent.click(await screen.findByTestId('edit-entry-alt-setmaster-201'));
+    fireEvent.click(await screen.findByTestId('confirm-modal-confirm'));
+    await waitFor(() => expect(messages()).toContain('停留點已儲存，但車程更新失敗，重新整理後再試'));
+    expect(recomputes()).toHaveLength(1);
+  });
+
+  it('刪除：已刪除，但車程沒更新', async () => {
+    renderPage();
+    fireEvent.click(await screen.findByTestId('edit-entry-delete-stop'));
+    fireEvent.click(await screen.findByTestId('confirm-modal-confirm'));
+    await waitFor(() => expect(messages()).toContain('停留點已刪除，但車程更新失敗，重新整理後再試'));
+    expect(recomputes()).toHaveLength(1);
+  });
+});
+
+describe('EditEntryPage — 當天資料讀取失敗', () => {
+  const failDay = (broken: (url: string) => boolean) => {
+    setupAltsMocks();
+    const answer = (apiFetch as ReturnType<typeof vi.fn>).getMockImplementation()!;
+    let down = true;
+    (apiFetch as ReturnType<typeof vi.fn>).mockImplementation((url: string) => (down && broken(url) ? Promise.reject(new Error('down')) : answer(url)));
+    return () => { down = false; };
+  };
+
+  it.each([
+    ['當天內容', (url: string) => url.includes('/days/3')],
+    ['日期清單', (url: string) => url.endsWith('/days')],
+  ])('%s讀不到：說明並可重新讀取，時間與說明仍可編輯', async (_name, broken) => {
+    const recover = failDay(broken);
+    renderPage();
+    expect(await screen.findByText('地點資料讀取失敗，備選可能沒有列出。')).toHaveAttribute('role', 'alert');
+    expect(screen.getByTestId('edit-entry-start-time')).toBeTruthy();
+    recover();
+    fireEvent.click(screen.getByRole('button', { name: '重新讀取' }));
+    await waitFor(() => expect(screen.getByTestId('edit-entry-manage-places')).toHaveTextContent('備選 2'));
+    expect(screen.queryByText('地點資料讀取失敗，備選可能沒有列出。')).toBeNull();
+  });
+
+  it('管理地點這一步也說明並可重試', async () => {
+    const recover = failDay((url) => url.includes('/days/3'));
+    renderPage('places');
+    expect(await screen.findByTestId('edit-entry-places-load-error')).toHaveTextContent('地點資料讀取失敗，備選可能沒有列出。');
+    recover();
+    fireEvent.click(screen.getByRole('button', { name: '重試' }));
+    expect(await screen.findByTestId('edit-entry-alt-setmaster-201')).toBeTruthy();
+  });
+});
+
 describe('EditEntryPage — v2.28.1 跨區警告', () => {
   function setupGeoMocks() {
     (apiFetch as ReturnType<typeof vi.fn>).mockImplementation((url: string) => {

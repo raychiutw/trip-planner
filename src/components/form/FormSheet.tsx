@@ -30,6 +30,7 @@ export interface FormSheetStep {
   dirty?: boolean;
   error?: string | null;
   errorTestId?: string;
+  onRetry?: () => void;
 }
 
 export interface FormSheetProps {
@@ -278,7 +279,7 @@ export default function FormSheet({ title, testId, onClose, submit, autosave, cl
             >
               {discardMenu}
             </FormTitleBar>
-            {step.error && <FormErrorBanner message={step.error} testId={step.errorTestId} />}
+            {step.error && <FormErrorBanner message={step.error} testId={step.errorTestId} onRetry={step.onRetry} />}
             <div className="tp-form-sheet-content">{step.content}</div>
           </div>
         )}
