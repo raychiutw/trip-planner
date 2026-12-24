@@ -76,6 +76,7 @@
 | `collab` | CollabPage | 已取證 | 9 | trip-collab |
 | `health` | TripHealthCheckPage | 已取證 | 3 | trip-health（景點正常）、trip-health-issues（列出景點）、trip-health-issues-viewer（檢視成員）、trip-health-error（景點狀態讀取失敗） |
 | `notes` | TripNotesPage | 已取證 | 4 | trip-notes |
+| `history` | TripHistoryPage | 已取證（#1918 異動紀錄） | 1 | trip-history、trip-history-empty（沒有紀錄）、trip-history-loading（載入中）、trip-history-error（載入失敗）、trip-history-forbidden（沒有權限） |
 | `add-custom-stop` | (巢狀 element) | 已取證（只有手機寬；地圖位置區是錯誤態） | 3 | trip-add-custom-stop（手機專用路由，桌機寬會轉址到 `add-stop`，不取桌機圖） |
 | `*` | LegacyRedirect | 已排除（純轉址，不是畫面） | 0 | — |
 

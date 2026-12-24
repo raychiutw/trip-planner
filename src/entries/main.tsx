@@ -130,6 +130,7 @@ const EditEntryPage = lazyWithRetry(() => import('../pages/EditEntryPage'));
 // v2.31.0: AI 健檢全頁 (severity-grouped findings, polling pending state)
 const TripHealthCheckPage = lazyWithRetry(() => import('../pages/TripHealthCheckPage'));
 const TripNotesPage = lazyWithRetry(() => import('../pages/TripNotesPage'));
+const TripHistoryPage = lazyWithRetry(() => import('../pages/TripHistoryPage'));
 const TripPrintPage = lazyWithRetry(() => import('../pages/TripPrintPage'));
 // v2.39.0: 無登入公開分享頁 /s/:token（不呼叫 useRequireAuth）
 const TripSharePage = lazyWithRetry(() => import('../pages/TripSharePage'));
@@ -401,6 +402,7 @@ if (el) {
                   <Route path="health" element={<TripHealthCheckPage />} />
                   {/* v2.34.x 行程筆記 — 5 section accordion + AI gen pretrip/emergency。v2.57.x 遷入 TripStackLayout。 */}
                   <Route path="notes" element={<TripNotesPage />} />
+                  <Route path="history" element={<TripHistoryPage />} />
                 </Route>
                 {/* v2.31.94: mobile-only fullpage 自訂景點（IME occlusion 避讓）— desktop redirect 回 add-stop?tab=custom */}
                 <Route

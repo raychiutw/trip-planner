@@ -338,6 +338,22 @@ const openDatePicker = async (page) => {
 // 新增／編輯行程是疊在行程畫面上的視窗（#1913）：三種寬度的外形不同，都要拍。
 const NEW_TRIP = '[data-testid="new-trip-page"]';
 const EDIT_TRIP = '[data-testid="edit-trip-page"]';
+const AUDIT_ROWS = [
+  { id: 4, tableName: 'trip_entries', action: 'update', changedBy: '小美', createdAt: '2026-11-06T06:20:00Z', diffJson: JSON.stringify({ end_time: { old: '12:30', new: '13:00' }, note: { old: '先看正殿', new: '先看正殿，再走石板路，傍晚前回到停車場' } }) },
+  { id: 3, tableName: 'trip_permissions', action: 'insert', changedBy: 'Ray', createdAt: '2026-11-06T05:05:00Z', diffJson: JSON.stringify({ role: 'member' }) },
+  { id: 2, tableName: 'trip_entries', action: 'delete', changedBy: '阿哲', createdAt: '2026-11-05T09:40:00Z', snapshot: JSON.stringify({ title: '舊海軍壕', day_num: 2, start_time: '15:00' }) },
+  { id: 1, tableName: 'trips', action: 'insert', changedBy: null, createdAt: '2026-11-01T03:00:00Z' },
+].map((r) => ({ tripId: TRIP, recordId: 101, changedByUserId: null, diffJson: null, snapshot: null, companionFailureReason: null, ...r }));
+const AUDIT = new RegExp(`/api/trips/${TRIP}/audit\\?limit=50$`);
+const stubAudit = (reply) => async (page) => {
+  await page.clock.setFixedTime(new Date('2026-11-06T08:00:00Z'));
+  await page.route(AUDIT, (r) => r.fulfill(reply));
+};
+const auditKeepsLoading = async (page) => {
+  await page.route(AUDIT, () => {});
+  await page.getByRole('button', { name: '重試' }).click();
+};
+const NO_ROLLBACK = { selector: '[data-testid="trip-history-page"] :text("還原")', why: '異動紀錄只能檢視，不該有還原' };
 const SHEET = ['mobile', 'pad-portrait', 'desktop'];
 const EVERY = ['mobile', 'pad-portrait', 'pad-landscape', 'desktop'];
 // ── 搜尋欄（#1914）：⌥⌘F 在每個寬度都會聚焦到該畫面的搜尋欄 ──
@@ -678,6 +694,11 @@ const SCENES = [
   { name: 'trip-health-issues', path: `/trip/${TRIP}/health`, stub: stubPoiHealth(), act: showPoiHealthLinks(4, '/edit'), proof: 'ai-health-poi', proofText: '已永久歇業' },
   { name: 'trip-health-issues-viewer', path: `/trip/${TRIP}/health`, stub: stubPoiHealth({ viewer: true }), act: showPoiHealthLinks(4, 'focus='), proof: 'ai-health-poi', proofText: '尚未有健檢報告', proofAbsent: { selector: 'a[href*="/edit"], [data-testid="ai-health-ask-bot"]', why: '檢視成員不該有編輯入口' } },
   { name: 'trip-health-error', path: `/trip/${TRIP}/health`, stub: stubPoiHealth({ fails: true }), act: showPoiHealthLinks(0), proof: 'ai-health-poi', proofText: '無法讀取景點狀態', intended: `500 /api/trips/${TRIP}/health` },
+  { name: 'trip-history', path: `/trip/${TRIP}/history`, viewports: EVERY, stub: stubAudit(json(AUDIT_ROWS)), proof: 'trip-history-row-4', proofText: '結束時間: 12:30 → 13:00', proofAbsent: NO_ROLLBACK },
+  { name: 'trip-history-empty', path: `/trip/${TRIP}/history`, viewports: SHEET, stub: stubAudit(json([])), proof: 'trip-history-empty', proofText: '尚無異動紀錄' },
+  { name: 'trip-history-loading', path: `/trip/${TRIP}/history`, viewports: SHEET, stub: stubAudit(json(errBody('SYS_INTERNAL'), 500)), act: auditKeepsLoading, proof: 'trip-history-loading', intended: `500 /api/trips/${TRIP}/audit` },
+  { name: 'trip-history-error', path: `/trip/${TRIP}/history`, viewports: SHEET, stub: stubAudit(json(errBody('SYS_INTERNAL'), 500)), proof: 'trip-history-error', proofText: '重試', intended: `500 /api/trips/${TRIP}/audit` },
+  { name: 'trip-history-forbidden', path: `/trip/${TRIP}/history`, viewports: SHEET, stub: async (page) => { await asViewer(page); await stubAudit(json(errBody('PERM_DENIED'), 403))(page); }, proof: 'trip-history-forbidden', proofText: '沒有權限查看異動紀錄', intended: `403 /api/trips/${TRIP}/audit` },
   { name: 'trip-edit', path: `/trip/${TRIP}/edit`, viewports: SHEET, scope: EDIT_TRIP, proof: 'edit-trip-done' },
   { name: 'trip-edit-currencies', path: `/trip/${TRIP}/edit`, viewports: SHEET, scope: EDIT_TRIP, act: openTripCurrencies, proof: 'trip-currency-options' },
   { name: 'trip-add-stop', path: `/trip/${TRIP}/add-stop` },
