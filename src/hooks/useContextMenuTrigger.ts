@@ -29,7 +29,7 @@ export function useContextMenuTrigger(
     const keepsNative = (target: EventTarget | null) => {
       // 列內的連結保留瀏覽器原生選單；列本身就是連結（側欄行程列）則照開。
       const link = (target as HTMLElement).closest('a[href]');
-      return isEditableTarget(target) || !!(link && link !== el) || !!(target as HTMLElement).closest('[role="menu"]');
+      return isEditableTarget(target) || !!(link && link !== el) || !!(target as HTMLElement).closest('[role="menu"], [data-no-context-menu]');
     };
     const swallowClick = (e: MouseEvent) => { e.preventDefault(); e.stopPropagation(); };
     const cancelHold = () => { if (hold) clearTimeout(hold.timer); hold = null; };
@@ -66,7 +66,7 @@ export function useContextMenuTrigger(
       } else openRef.current(x, y);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.isComposing || e.repeat || isEditableTarget(e.target)) return;
+      if (e.isComposing || e.repeat || isEditableTarget(e.target) || (e.target as HTMLElement).closest('[data-no-context-menu]')) return;
       if ((e.shiftKey && e.key === 'F10') || e.key === 'ContextMenu') {
         e.preventDefault();
         const r = el.getBoundingClientRect();

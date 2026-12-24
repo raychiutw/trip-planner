@@ -234,12 +234,12 @@ POI 類型 → tone，由 `deriveTypeMeta`／`poiTypeToTone`（`src/lib/timeline
 | `cocoa`（深可可） | 用餐、咖啡；收藏／愛心 |
 | `neutral` | 休息、未分類，外觀同柔褐 |
 
-> **時間軸時間顯示（v2.55.14）**：timeline 卡 sub-line `.tp-rail-sub-time` 顯示**抵達–離開區間**（en-dash「–」，`formatTimeRange(start, end)`）+ 停留時數 `formatDurationCompact`，例「09:00–13:00 · 景點 · 4 hr · ★4.6」。只有抵達（無 end）→ 顯示單一時間不加區間；只有離開（罕見）→ 顯示離開時間。`endTime` 資料早存於 `trip_entries.end_time`、EditEntryPage 可編、用來算停留時數，v2.55.14 才在 timeline sub-line 把**離開時間絕對值**顯示出來（先前只顯示抵達）。列印行程表 `entry.time` 早已是 `start-end` 合成（`mapDay` composedTime，hyphen），故只改互動 timeline。mockup `tp-stop-v-time` 同步加區間（grid time col 60→88px 容納）。
-> **正選細類 label（v2.55.75）**：timeline 卡展開的「景點說明」補上正選（master, `sortOrder=1`）POI 的**細類 label**（`.tp-rail-poi-type`，`poiCategoryLabel(master.category)` → 拉麵/神社/百貨），與 ExplorePage 卡、備選卡同源。**只取細類、不 fallback 粗類 type**：正選已有相鄰的 collapsed row 粗類 badge（`.tp-rail-sub-type` = `deriveTypeMeta`），若再 fallback 粗類會冒出重複回聲；故無 Google `primaryType` 時正選 pill 不顯示（備選卡無相鄰 badge，仍保留 `poi.type` fallback）。**粗類 vs 細類分工**：collapsed row 粗類 badge 驅動卡片三色 tone（景點/用餐，不變），badge 文字本身自 #1882 起一律 `--color-accent-text`（時間軸柔褐，owner 併票確認），不再跟 tone 走 `--tone-deep`；細類只在展開明細＋探索卡顯示，屬純資訊 label、不影響 tone。修正 v2.30.14「master 升格景點說明」時漏掉細類、導致每日行程頁看不到 v2.55.73 新分類的缺口。
+> **時間軸時間顯示**：停留點卡片顯示開始–結束（en-dash「–」，`formatTimeRange`）與停留時長（`formatDurationCompact`）。只有一邊時只顯示那一邊；都沒有時，可編輯的人看到「設定時間」，檢視成員不顯示。
+> **分類標籤（#1933）**：卡片只有一個分類標籤：正選有細類（`poiCategoryLabel(master.category)`，如拉麵、神社）就用細類，沒有才用粗類（`deriveTypeMeta`）。顏色跟著 `data-tone`。展開後不再重複。
 
 > **就地改起訖時間 + 備選升正選 + 依抵達重排（v2.55.51，mockup `docs/design-sessions/2026-07-10-entry-inline-time-promote.html`）**：
-> - **起訖時間 chip（V2）**：sub-line 的時間從唯讀 `.tp-rail-sub-time` 改為可點的 `.tp-rail-time-chip`（柔褐 tonal 膠囊 + pencil；無時間 → 虛線「設定時間」）。點擊 → **portal 浮出**（逃離 `.tp-rail-content` 的 `overflow:hidden` 裁切，`position:fixed` 依 chip rect 定位、z 1000 低於內層 `.tp-time-popover` 1100）小 popup，內含**共用 `TripTimePicker`** 的抵達 / 離開兩欄 + 完成。**存檔於關閉時**（完成 / outside-click）：把 draft 與原值 diff，只送有變欄位、一次 PATCH `/entries/:eid { start_time?, end_time? }`（LWW，同 inline 備註；起訖同批 → 後端只重排一次、不每 pick 一發）。收合狀態亦可改、不必進全編輯頁。**a11y**：sub-line 內含可 focus 的 chip button；若 `.tp-rail-head` 掛 `role="button"`，其子孫依 WAI-ARIA 變 presentational → 吞掉 chip。故 head 保持無語意 `div`（onClick 供滑鼠整列點展），toggle 語意 + `aria-expanded` + 鍵盤 focus 移到獨立 caret `<button>`（`.tp-rail-caret`），chip 為正常曝露的 sibling。popup 為 `role="dialog" aria-modal="true"`；開啟時焦點移入容器（`tabIndex=-1`，否則鍵盤停在 chip、要 tab 過整頁才到 picker），Escape 關閉並存檔、焦點歸還 chip（#1445：用滑鼠點開時焦點留在 chip，popup 自己的 onKeyDown 收不到，另掛 document **capture** 層 Esc——`preventDefault` 讓桌機右欄 panel 的 Esc 不再連帶關閉；IME 組字、長按重複、其他浮層在最上層時讓位；焦點在 popup 內仍由 popup 處理，不會存兩次）。
-> - **備選一鍵升正選**：`.tp-rail-detail` 備選景點卡加「設為正選」鈕（柔褐 tonal，`swap-horizontal` icon，沿用 EditEntryPage `.set-master` 視覺）→ PATCH `/entries/:eid/master { poiId }`（後端 swap sort_order + mark segments stale）。timeline 資料不帶 `entry_pois_version` → **LWW**；需嚴格防丟更新 / 跨區距離提醒走全編輯頁。
+> - **直接改時間（#1933）**：點卡片上的時間（`.tp-rail-time-chip`，點線底線，點擊區 44）就在同一張卡片裡編輯，不必先展開。開始、結束各自可清除；結束不晚於開始時不能完成。關閉就是儲存（完成、再點一次時間、Esc、點到或移到別處、進入排序、離開頁面），只送有變的欄位。存不了時留著輸入，顯示原因、「重試」與「放棄修改」；這時離開頁面會先問是否捨棄。時間沒有版本檢查（LWW）。
+> - **備選一鍵升正選**：`.tp-rail-detail` 備選景點卡加「設為正選」鈕（灰底膠囊，`swap-horizontal` icon；檢視成員沒有）→ PATCH `/entries/:eid/master { poiId }`（後端 swap sort_order + mark segments stale）。timeline 資料不帶 `entry_pois_version` → **LWW**；需嚴格防丟更新 / 跨區距離提醒走全編輯頁。
 > - **依抵達時間重排（後端 `functions/api/_entry_sort.ts::resortDayByArrival`）**：改景點時間（inline 或全編輯頁 PATCH `/entries/:eid`）或**互動新增景點**（POST `/days/:num/entries`、POST `/poi-favorites/:id/add-to-trip`）後，後端依 `start_time` 升冪重排當日 `sort_order`（無時間者殿後、同時間 stable、no-op 早退）。**手動拖曳**（走 `/entries/batch` 顯式 sort_order）與 **bulk 建立**（import / clone / copy）**不觸發**。重排改變相鄰 → 前端 dispatch `entryUpdated` + `requestTravelRecompute` 觸發車程重算。
 
 ### 非-POI 頁的分色
@@ -756,24 +756,24 @@ owner 2026-07-18「6 條全接」+ 2026-07-21「桌機三欄 shell panel 化」�
   - 編輯行程：分帳設定還沒確認（`version` 為 0）時顯示依國家的建議與「確認幣別」灰底按鈕，確認才寫入；確認後每次修改直接寫入分帳設定（需要連線，離線時停用並說明）。被擋（幣別已被使用、要移除的是結算幣別）時顯示原因並回復。viewer 唯讀。
   - 底部註明匯率與合併結算在分帳「⋯」選單的「幣別與匯率」。分帳頁的「幣別與匯率」與舊行程第一次打開分帳的確認，用同一個幣別區塊（`TripCurrencySection`）。
 
-### Stop Card（rev2 route-list · Apple Music track row，v2.55.99）
-
-> **⚠ rev2 owner 2026-07-17（mockup Section 02，`docs/artifacts/2026-07-17-v3-desktop-prototype.html`）：停留卡改 Apple Music track row —— 動作從「展開明細一排 icon 工具列」收進單顆 ⋯ context menu（Apple 列表語彙：不在列上排 icon）。**
+### Stop Card（#1933：每個停留點一張卡片）
 
 - **時間軸上方不放標題列**（#1879）：當天停留點數、距離、時長只在每日色卡顯示，時間軸不再重複「行程 · N 個停留點」。
-- **Grid（`.tp-rail-item`）**：resting = `編號 node(24) | body(1fr)`（桌機手機統一、無常駐 grip 欄 → Apple 乾淨列）；排序模式才插 grip 欄 = `grip(24) | node(24) | body(1fr)`。grip/node/head 皆無顯式 `grid-column`，靠 source order 自動落欄、兩模板通用。類型 icon tile 已退場（v2.55.90），**編號 node 為 route spine 唯一 leading 元素**、類型走 sub-line label；飯店也納入當日連續 stop 編號，不以住宿 icon 取代序號。
-- **Typography**（對齊 mockup `.stop-n:291` / `.stop-s:296`）：標題 `.tp-rail-name` = `--font-size-headline`（17px 桌機 / `--font-size-callout` 16px 手機）/ **weight 500（medium，非 bold；Apple Music track row 質感）** / `letter-spacing: -0.012em`（SF 式緊排）/ nowrap ellipsis；**選中（`[data-expanded]`）→ 600**。副標 `.tp-rail-sub` = `--font-size-subheadline`（15px）/ `letter-spacing: -0.006em` muted，inline 串接 time chip · 類型 · 停留 · ★rating · desc。（先前 15/11px 太小是「不像 Apple」主因；標題此處刻意用 500 medium 而非 card-title 700，為 Apple Music track row 例外。）
-- **內縮分隔線**（mockup `.stop-c::after:278`）：列間 hairline 走 `.tp-rail-item::after`（`left: 44px` 桌機 / `36px` 手機 = padding+node+gap，對齊文字起點）而非全寬 border-bottom；hover / 展開 / 末列隱藏。Apple 列表簽名細節。
-- **動作 = ⋯ context menu（#1917）**：row 右側 `.tp-rail-head-actions` = ⋯ trigger（桌機 hover/focus/menu-open 才顯、觸控恆顯）+ 展開 caret。選單用**原生 Popover API**（top-layer、light-dismiss、鍵盤方向鍵／Home／End），項目在開啟時才 render。分組：**在地圖開啟｜編輯停留點 / 編輯備註 / 換景點｜調整順序 / 上移一格 / 下移一格 / 移到其他天 / 複製到其他天（整組沒有圖示）｜刪除停留點（紅）**。暫時不能用的項目變淡（第一格不能上移、最後一格不能下移、只有一天不能換天、沒有位置不能開地圖）；沒有權限的項目不出現，檢視成員只有「在地圖開啟」。上移／下移是不靠拖曳的替代排序，與拖曳共用 `applyReorder`→`/entries/batch`。展開明細只留**資訊面**（景點說明 / 備註 inline / 備選景點），無 action 工具列。
+- **版面**：左邊圓圈序號（28）與直線，右邊一張卡片（`.tp-rail-card`，`--color-secondary` 底、圓角 20、沒有邊框）。序號對齊名稱那一列；交通段在兩張卡片之間，靠卡片左緣。飯店也納入當日連續編號。
+- **收合**：第一列名稱（17px／600，一行，展開後可換行）與「⋯」；第二列依序是時間、分類、停留時長、評分，放不下才折行。沒有的項目整個不出現，不用分隔點。
+- **展開**：點卡片就地展開，同一天只展開一張。依序是說明、價格與營業時間、備註、地圖鈕、訂位、備選景點，全在同一張卡片裡。收合時沒有地圖鈕。鍵盤與螢幕閱讀器用名稱那顆按鈕（`aria-expanded`）。
+- **直接改備註**：展開後點備註編輯，沒有備註時是「加上備註」。備註是正選地點的備註；備註裡的網址照常開啟。儲存與失敗的規則和時間相同，同時只有一個編輯器。
+- **檢視成員**：可以展開與開地圖；時間、備註、設為正選、交通方式都只能看。
+- **動作 = ⋯ context menu（#1917）**：row 右側 `.tp-rail-head-actions` = 常駐的 ⋯ trigger（排序模式換成把手）。選單用**原生 Popover API**（top-layer、light-dismiss、鍵盤方向鍵／Home／End），項目在開啟時才 render。分組：**在地圖開啟｜編輯停留點 / 編輯備註 / 換景點｜調整順序 / 上移一格 / 下移一格 / 移到其他天 / 複製到其他天（整組沒有圖示）｜刪除停留點（紅）**。暫時不能用的項目變淡（第一格不能上移、最後一格不能下移、只有一天不能換天、沒有位置不能開地圖）；沒有權限的項目不出現，檢視成員只有「在地圖開啟」。上移／下移是不靠拖曳的替代排序，與拖曳共用 `applyReorder`→`/entries/batch`。展開後不放動作工具列。
 - **行程選單（#1917）**：上排快捷〔分享｜共編｜健檢〕，下面〔編輯行程、調整順序、行程筆記〕→〔列印、下載 PDF、匯出 JSON〕→〔歸檔〕→〔刪除行程（紅）〕。刪除行程只在行程卡出現；歸檔與刪除限擁有者；檢視成員只有共編、健檢、行程筆記與輸出那組。內容只有一份：`tripMenuItems`（項目）＋`useTripMenuActions`（權限與動作），標題列、行程卡、側欄共用。
 - **用詞（#1917）**：時間軸上的一格叫「停留點」。「景點」只指地點本身（換景點、備選景點、景點說明、搜尋與分類）。
 - **右鍵 / 長按 / 鍵盤開選單（#1694、#1917）**：`RailRowMenu` 收 `contextTargetRef`，該元素上**右鍵**（游標位置開）、**Shift+F10 / 選單鍵**（元素左側垂直置中開）開出精簡選單，觸控**長按**（480ms，位移超過 10px 取消）相同。精簡選單最多三組，每一項都在 ⋯ 裡：停留點是〔在地圖開啟｜編輯停留點 / 移到其他天｜刪除停留點〕，行程卡是〔分享 / 共編 / 健檢｜編輯行程 / 行程筆記｜刪除行程〕；輸入框、連結、選單內保留瀏覽器原生行為。列內聚焦（非輸入框）按 **Delete** 開「刪除停留點」同一個 ConfirmModal（排序模式停用）。**同一個機制延伸到（#1695）**：行程卡與側欄行程列（`TripCardMenu` 收 `contextTargetRef`；側欄行程列用 `hideTrigger`，不渲染 ⋯，與 `RailRowMenu` 同名；Delete 鍵都走 `onDeleteKey`）、收藏卡（`RailRowMenu` + `hideTrigger`：加入行程｜移除收藏〔紅、末組〕；Delete 對該卡開「移除收藏」確認，卡片已在選取中則沿用整組選取）。三者共用 `useContextMenuTrigger`（`src/hooks/`；右鍵 / Shift+F10 / 選單鍵 / Delete），不另做第二套。**權限一份**：選單項、右鍵、Delete 同一個判斷——刪除行程與歸檔 owner-only（`isTripOwner`，旅伴沒有該選單項、Delete 鍵不動作）；刪除停留點要求非 viewer（`canEditTrip` → `EntryEditAccessContext`，預設 fail-closed；與後端 `hasWritePermission` 的 `role != 'viewer'` 一致，`/api/my-trips` 沒帶 role 時退回 `ownerUserId`）。
 - **排序模式（#1917）**：⋯「調整順序」（行程選單或停留點選單）→ 網址加 `sort=1`（`useStopSort`），**整趟行程每一天**的列都顯把手、可拖（可跨天），隱藏 ⋯ 與交通段；標題列只剩返回與「完成」。沒有編輯權限時不會進入。resting 列不放常駐把手。
-- **卡片底不分類**：`--color-secondary` 底，類型只上在圖示底與標籤（見 Stop Type Color Convention）。`data-now="true"` → 編號 node accent 實心；`data-past="true"` → opacity 0.55。
+- **卡片底不分類**：`--color-secondary` 底，類型只上在分類標籤（見 Stop Type Color Convention）。`data-now="true"` → 編號 node accent 實心；`data-past="true"` → opacity 0.55。
 
 ### Travel Connector
-- Stop 之間的交通段（travel pill）：內容膠囊（高 36、字 15），焦糖文字與圖示。
-- 縮排 34px（對齊 stop 內 icon box 左緣）。
+- Stop 之間的交通段（travel pill）：內容膠囊（高 36、字 15），焦糖淡底、文字與圖示。
+- 縮排 40px，對齊停留點卡片左緣。
 
 #### 同一地點 / 免交通 state（v2.55.46）
 - 使用者可把一段連續同地停靠（如同一機場內兩停靠點：那覇機場 → 牛排屋88 機場店）手動標記為「免交通」→ travel pill **收合成「同一地點」marker**，不顯示自動算出的荒謬車程（直線略過 1km walk/drive gate → 被算成開車 9.4 km／21 分）。
@@ -1036,6 +1036,8 @@ Alert（不可逆）MUST 具備三件事：
 
 v2.57.70 依此修了三處：`AccountSheet`（宣告了但只有一個 window Escape 監聽、沒有 trap）、`DeveloperAppNewPage` 的 secret modal（同上；`canDismiss:false` 因為 secret 是一次性、誤按 Escape 就永久丟失）、`TimelineRail` 的時間 popover（**移除** `aria-modal` —— 它沒有 backdrop、底下時間軸完全可見可互動、點外面會關閉存檔，那個宣告是假的）。
 
+（#1933 起時間改在卡片裡編輯，不再是 popover。）
+
 守衛：`tests/unit/aria-modal-focus-trap.test.ts`（結構性條件，5 個 mutation 驗過）＋ `tests/e2e/a11y-axe.spec.js` 的「帳號 sheet 的焦點真的關在裡面」（真瀏覽器逐次 Tab，jsdom 做不到 —— 它不做 sequential focus navigation，寫在 unit 會恆綠）。
 
 **固定高度 sheet 不放 resize grabber**（AiConsent 已移除裝飾 grip）；可 resize 才放（兩段 detent 的 sheet；原 InfoSheet 已於 #1584 移除）。
@@ -1058,7 +1060,7 @@ v2.57.70 依此修了三處：`AccountSheet`（宣告了但只有一個 window E
 - 巢狀 form section
 - Loading + 主內容並存雙態介面
 - 多步驟的 day picker 流程（多個選擇 + confirm 串接）
-  - **例外**：時間軸列上的 inline 起訖時間編輯（`.tp-rail-time-chip` → portal popup，抵達／離開兩欄 + 完成）**不在此限** —— 它是就地微編輯、非多步驟流程，且已有完整 a11y 配套（見上「起訖時間 chip」段）。〔原本這條寫「time slot select（即使 popover-shaped）必走全頁」，與已上線的 time chip 直接衝突；2026-07-23 owner 裁定規則寫過頭、收窄為「多步驟 day picker 流程」〕
+  - **例外**：停留點卡片裡的起訖時間編輯（`.tp-rail-time-chip` → 卡片內開始／結束兩欄 + 完成）**不在此限** —— 它是就地微編輯、非多步驟流程，且已有完整 a11y 配套（見上「直接改時間」段）。〔原本這條寫「time slot select（即使 popover-shaped）必走全頁」，與已上線的 time chip 直接衝突；2026-07-23 owner 裁定規則寫過頭、收窄為「多步驟 day picker 流程」〕
 
 **Chooser 流程 (selection → 立即 navigate)**
 - 用 anchored popover (跟 region pill / category subtab 同 pattern)

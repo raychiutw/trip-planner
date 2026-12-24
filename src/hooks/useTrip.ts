@@ -67,10 +67,10 @@ export function useTrip(tripId: string | null): UseTripReturn {
 
   /* --- Fetch a single day --- */
   const fetchDay = useCallback(
-    async (dayNum: number): Promise<Day | null> => {
+    async (dayNum: number, { reload = false } = {}): Promise<Day | null> => {
       if (!tripId || scopeRef.current !== scope || !Number.isInteger(dayNum) || dayNum < 1) return null;
       const cached = allDaysRef.current[dayNum];
-      if (cached) return cached;
+      if (cached && !reload) return cached;
       const read = (scope.reads.get(dayNum) ?? 0) + 1;
       scope.reads.set(dayNum, read);
       const isCurrent = () => scopeRef.current === scope && scope.reads.get(dayNum) === read;
@@ -210,8 +210,7 @@ export function useTrip(tripId: string | null): UseTripReturn {
    * 需 update allDays[dayNum] 該 DaySection 才會 re-render)。 */
   const refetchDay = useCallback((dayNum: number) => {
     if (!Number.isInteger(dayNum) || dayNum < 1) return;
-    delete allDaysRef.current[dayNum];
-    fetchDay(dayNum).then((day) => {
+    fetchDay(dayNum, { reload: true }).then((day) => {
       if (day) {
         setAllDays((prev) => ({ ...prev, [dayNum]: day }));
         if (dayNum === currentDayNum) setCurrentDay(day);

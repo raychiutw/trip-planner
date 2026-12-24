@@ -294,6 +294,39 @@ const startSort = async (page) => {
   for (const id of [101, 201]) await expect(page.getByTestId(`timeline-rail-grip-${id}`)).toBeVisible();
   await expect(page.locator('.tp-rail-menu-trigger, [data-testid="travel-pill"]')).toHaveCount(0);
 };
+// 停留點卡片（#1933）：展開後的說明、備註、地圖鈕、訂位與備選都要看得到。
+const stubFullStop = async (page) => {
+  const [first, ...rest] = MOCK_DAY1_OKINAWA.timeline;
+  const [master, ...alternates] = first.stopPois;
+  const location = { name: '首里城', lat: 26.217, lng: 127.7195 };
+  const day1 = { ...MOCK_DAY1_OKINAWA, timeline: [
+    { ...first, startTime: '09:00', endTime: '10:30', stopPois: [{ ...master, hours: '08:30-18:00', price: '¥400', reservation: '線上購票，現場換票', note: '建議早上前往避開人潮', location }, ...alternates] },
+    ...rest,
+  ] };
+  await page.route(new RegExp(`/api/trips/${TRIP}/days\\?all=1$`), (r) => r.fulfill(json([day1])));
+  await page.route(new RegExp(`/api/trips/${TRIP}/days/1$`), (r) => r.fulfill(json(day1)));
+};
+const showStopCard = async (page) => {
+  await page.getByTestId('timeline-rail-toggle-101').click();
+  const card = page.getByTestId('timeline-rail-card-101');
+  await expect(card.getByTestId('timeline-rail-reservation-101')).toBeVisible();
+  await card.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await page.waitForTimeout(400);
+};
+const editStopTime = async (page) => {
+  await page.getByTestId('timeline-rail-time-chip-101').click();
+  await page.getByRole('button', { name: '10:30，結束時間' }).click();
+  await page.getByTestId('timeline-rail-card-101').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await expect(page.locator('.tp-time-cell[data-h="10"]')).toBeInViewport();
+};
+const failStopNote = async (page) => {
+  await page.route(/\/entries\/101\/pois\/\d+$/, (r) => r.fulfill(json(errBody('SYS_INTERNAL'), 500)));
+  await showStopCard(page);
+  await page.getByTestId('timeline-rail-note-value-101').click();
+  await page.getByTestId('timeline-rail-note-input-101').fill('改走小路');
+  await page.getByTestId('timeline-rail-note-close-101').click();
+  await page.waitForTimeout(600); // 存失敗會重讀那一天，等讀完確認錯誤還在
+};
 const openTripSelect = (page) => page.getByTestId('favorites-add-to-trip-trip').locator('button').first().click();
 // 日期面板的格子標籤帶著星期與月份，固定「今天」才能讓違規清單穩定（否則每天都變）。
 const freezeToday = (page) => page.clock.setFixedTime(new Date('2026-11-06T12:00:00Z'));
@@ -649,6 +682,10 @@ const SCENES = [
   { name: 'oauth-consent-unknown-scope', path: `/oauth/consent?${CONSENT_QUERY}&scope=openid%20admin%3Aall`, stub: stubClientInfo, proof: 'consent-scope-admin:all' },
   { name: 'oauth-consent-error', path: '/oauth/consent?scope=openid', proof: 'consent-error' },
   { name: 'trip-detail', path: `/trip/${TRIP}` },
+  { name: 'trip-stop-expanded', path: `/trip/${TRIP}`, viewports: SHEET, stub: stubFullStop, act: showStopCard, proof: 'timeline-rail-set-master-101-201' },
+  { name: 'trip-stop-expanded-viewer', path: `/trip/${TRIP}`, viewports: SHEET, stub: async (page) => { await stubFullStop(page); await asViewer(page); }, act: showStopCard, proof: 'timeline-rail-alternates-101', proofAbsent: { selector: '[data-testid^="timeline-rail-time-chip-"], [data-testid^="timeline-rail-set-master-"], [data-testid^="timeline-rail-note-value-"][role="button"], button[data-testid="travel-pill"]', why: '檢視成員不該有編輯入口' } },
+  { name: 'trip-stop-time-edit', path: `/trip/${TRIP}`, viewports: SHEET, stub: stubFullStop, act: editStopTime, proof: 'timeline-rail-time-edit-101' },
+  { name: 'trip-stop-note-failed', path: `/trip/${TRIP}`, viewports: SHEET, stub: stubFullStop, act: failStopNote, proof: 'timeline-rail-note-error-101', intended: '500 /api/trips/' },
   { name: 'trip-map', path: `/trip/${TRIP}/map` },
   { name: 'trip-map-merged', path: `/trip/${TRIP}/map?day=all`, stub: stubNearbyStops, act: expectMergedMarkers, proof: 'map-fabs' },
   { name: 'trip-map-merged-split', path: `/trip/${TRIP}/map?day=all`, stub: stubNearbyStops, act: splitMergedMarker, proof: 'map-fabs' },

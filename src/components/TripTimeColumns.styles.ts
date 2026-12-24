@@ -21,6 +21,7 @@ export const TRIP_TIME_COLUMNS_STYLES = `
   margin-bottom: 6px;
 }
 .tp-time-col-scroll {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 2px;

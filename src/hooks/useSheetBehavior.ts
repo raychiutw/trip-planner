@@ -86,7 +86,8 @@ function hasOpenPopover(root: ParentNode | null): boolean {
 
 function isTypingOutside(panel: HTMLElement | null): boolean {
   const el = document.activeElement;
-  return !!el && !panel?.contains(el) && el.matches('input, textarea, select, [contenteditable="true"]');
+  const surface = panel?.parentElement?.closest('[role="dialog"]') ?? panel; // 視窗裡的選單：在同一個視窗內輸入不算外面
+  return !!el && !surface?.contains(el) && el.matches('input, textarea, select, [contenteditable="true"]');
 }
 
 /** 開啟者可能被換掉（換版面時重新掛載）：用 id 或 data-testid 找回同一顆按鈕。 */

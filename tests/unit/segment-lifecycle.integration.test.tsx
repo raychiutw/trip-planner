@@ -248,8 +248,8 @@ it('時間儲存成功但車程重算失敗時保留 entry，只提示待更新�
   renderRail([{ ...entry(1), startTime: '09:00', endTime: '10:00' }, entry(2)]);
   await waitFor(() => expect(apiFetchMock).toHaveBeenCalledTimes(1));
   fireEvent.click(screen.getByTestId('timeline-rail-time-chip-1'));
-  fireEvent.click(screen.getByLabelText('抵達時間'));
-  fireEvent.click(document.querySelector('.tp-time-popover [data-h="08"]')!);
+  fireEvent.click(screen.getByRole('button', { name: '09:00，開始時間' }));
+  fireEvent.click(document.querySelector('[data-h="08"]')!);
   fireEvent.click(screen.getByText('完成'));
 
   await waitFor(() => expect(getToasts().some((t) => t.message.includes('時間已儲存，車程更新失敗'))).toBe(true));

@@ -283,7 +283,9 @@ export function useAutosave<T extends object>(
         }
       },
       () => {
+        const wasOffline = !isOnlineRef.current;
         isOnlineRef.current = true;
+        if (!wasOffline) return;
         const scope = activeScopeRef.current;
         if (Object.keys(scope.pending).length > 0) void performSaveRef.current?.(scope);
         else if (scope.state === 'offline') {
