@@ -40,7 +40,7 @@ describe('W7 — scoped 搜尋允許範圍（清單頁 + 加 POI scoped task）'
     'pages/PoiFavoritesPage.tsx',
     'pages/AddStopPage.tsx',
     'pages/ExplorePage.tsx',
-    'pages/ChangePoiPage.tsx',
+    'components/trip/PlacePicker.tsx',
     'pages/EditEntryPage.tsx',
   ];
 

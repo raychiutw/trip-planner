@@ -7,15 +7,12 @@ import { resolve, join } from 'path';
  *
  * ## 為什麼需要「類級」而不只是行為測試
  *
- * `tests/unit/change-poi-tab-preserves-stack-depth.test.tsx` 守的是 ChangePoiPage 這一個
- * 已知的呼叫點。但這個坑是**整類**的：任何用 `OperationShell` 的頁面，只要更新查詢字串
+ * 這個坑是**整類**的：任何用 `OperationShell` 的頁面，只要更新查詢字串
  * 就會把 `location.state` 清成 `null`（react-router 的 setter 只做
  * `navigate('?'+params, opts)`，`createLocation` 的 state 只取 `opts.state`、不合併）
  * → `OperationShell` 讀不到 `state.depth` → 桌機「‹ 返回上一層」消失。
  *
- * **行為測試擋不到還不存在的呼叫點。** 今天 AddStopPage / AddEntryPage 是 latent
- * （它們的入口沒帶 depth），但只要哪天有人 push 進去時帶了 depth，同一個 bug 就復活。
- * 所以這裡鎖「寫法」而不是「行為」—— 一旦有人在面板頁寫裸 setter，這支就紅。
+ * **行為測試擋不到還不存在的呼叫點。** 所以這裡鎖「寫法」而不是「行為」—— 一旦有人在面板頁寫裸 setter，這支就紅。
  *
  * 寫法沿用 repo 慣用的 source-grep 守衛（prior art：
  * tests/unit/silent-savestatus-explicit-back-nav.test.ts 的 scanDir + ALLOWLIST）。
@@ -53,7 +50,7 @@ describe('#1162 — 用 OperationShell 的頁面不得直接用 useSearchParams 
     expect(files.length).toBeGreaterThan(10);
   });
 
-  it('每一個引用 OperationShell 的頁面都走 useStackSearchParams', () => {
+  it('引用 OperationShell 的頁面都沒有直接呼叫 useSearchParams', () => {
     const offenders: string[] = [];
     let panelPageCount = 0;
 
@@ -68,25 +65,14 @@ describe('#1162 — 用 OperationShell 的頁面不得直接用 useSearchParams 
     }
 
     // 先確認真的掃到了面板頁 —— 否則「零違規」只是因為條件沒命中任何檔案。
-    expect(panelPageCount, '沒有掃到任何使用 OperationShell 的頁面 —— 守衛條件失效').toBeGreaterThanOrEqual(3);
+    expect(panelPageCount, '沒有掃到任何使用 OperationShell 的頁面 —— 守衛條件失效').toBeGreaterThanOrEqual(2);
 
     expect(
       offenders,
       `這些操作面板頁直接用了 useSearchParams 的 setter，會把 location.state 清成 null、`
-        + `讓桌機的「‹ 返回上一層」消失（#1162）。改用 src/hooks/useStackSearchParams：`
+        + `讓桌機的「‹ 返回上一層」消失（#1162）。更新查詢字串時要把 location.state 一起帶過去：`
         + offenders.join(', '),
     ).toEqual([]);
-  });
-
-  it('useStackSearchParams 本體確實會把堆疊 state 帶到新 location', () => {
-    // 守衛叫大家用這支 hook，那就得順手鎖住「這支 hook 真的有做那件事」——
-    // 否則所有頁面都乖乖改用它，而它其實什麼都沒做。
-    const hook = stripComments(
-      readFileSync(resolve(__dirname, '../../src/hooks/useStackSearchParams.ts'), 'utf8'),
-    );
-    expect(hook, 'hook 沒有讀 location.state').toMatch(/pickStackState\(location\.state\)/);
-    expect(hook, 'hook 沒有把 state 交給 setter').toMatch(/state:\s*stackState/);
-    expect(hook, 'hook 沒有保留 depth').toMatch(/'depth'/);
   });
 });
 

@@ -131,7 +131,7 @@ describe('OperationShell — 雙形態外殼', () => {
     expect(mockNavigate).toHaveBeenCalledWith(-1);
   });
 
-  it('W1d：depth>1 無 confirmBeforeBack → ‹ 直接 navigate(-1)（ChangePoi 無 dirty、行為不變）', () => {
+  it('W1d：depth>1 無 confirmBeforeBack → ‹ 直接 navigate(-1)', () => {
     const { getByTestId } = render(
       <MemoryRouter initialEntries={[{ pathname: '/x', state: { opStacked: true, depth: 2 } }]}>
         <SheetStackProvider value={{ inStack: true, closeStack: () => {} }}>
@@ -296,40 +296,5 @@ describe('OperationShell — #1166 定案：不接 sheet 引擎，鎖住自有�
     renderStack(<OperationShell title="編輯停留點"><div>內容</div></OperationShell>);
     expect(document.body.style.position, 'body 被 lock 了 —— 面板不該鎖 body').not.toBe('fixed');
     expect(document.body.style.overflow).not.toBe('hidden');
-  });
-});
-
-describe('OperationShell 表單頁 slot（#1559）', () => {
-  it('primaryAction 進 header；summary、errorMessage 依序緊貼 header 之後、先於 children', () => {
-    const { getByTestId, getByRole } = renderStack(
-      <OperationShell
-        shellClassName="tp-op-x"
-        testId="op-x-page"
-        title="新增停留點"
-        back={() => {}}
-        primaryAction={<button type="button" data-testid="op-primary">完成</button>}
-        summary="已選 1 個"
-        errorMessage="送出失敗"
-      >
-        <div data-testid="op-body">面板內容</div>
-      </OperationShell>,
-    );
-    const head = getByTestId('stack-panel-header');
-    expect(head.contains(getByTestId('op-primary'))).toBe(true);
-    const summary = getByTestId('form-summary');
-    expect(summary).toHaveTextContent('已選 1 個');
-    expect(head.nextElementSibling).toBe(summary);
-    expect(summary.nextElementSibling).toBe(getByRole('alert'));
-    expect(getByRole('alert').nextElementSibling).toBe(getByTestId('op-body'));
-  });
-
-  it('沒傳 summary / errorMessage 時不渲染空殼', () => {
-    const { queryByTestId, queryByRole } = renderStack(
-      <OperationShell shellClassName="tp-op-x" testId="op-x-page" title="x" back={() => {}}>
-        <div>內容</div>
-      </OperationShell>,
-    );
-    expect(queryByTestId('form-summary')).toBeNull();
-    expect(queryByRole('alert')).toBeNull();
   });
 });

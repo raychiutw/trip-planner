@@ -32,16 +32,6 @@ describe('原生控制項不可寫死 color-scheme: light', () => {
   });
 });
 
-describe('地圖座標 pill 不可淺底寫死', () => {
-  for (const f of ['src/components/trip/CustomPoiForm.tsx']) {
-    it(`${f} 的 .tp-custom-picker-coord 底色走 token`, () => {
-      const block = read(f).match(/\.tp-custom-picker-coord\s*\{[^}]*\}/)![0];
-      expect(block).not.toMatch(/rgba\(\s*255/);
-      expect(block).toMatch(/background:\s*var\(--color-/);
-    });
-  }
-});
-
 describe('下拉更新失敗 pill 深色對比', () => {
   it('文字色用有深色值的 token，不靠寫死的深紅 fallback', () => {
     const block = read('src/components/shell/AppShell.tsx').match(/\.app-shell-ptr-failed\s*\{[^}]*\}/)![0];

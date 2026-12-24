@@ -1951,27 +1951,7 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
   .tp-titlebar-action-spinner { animation-duration: 2400ms; }
 }
 
-/* #1559：標題列下方的 sticky 摘要列（計數／行程摘要／自動儲存狀態）與 role="alert" 錯誤橫幅。
- * 摘要列貼在標題列下緣（top = 標題列高度），錯誤橫幅緊接其後、隨內容捲動。 */
-.tp-form-summary {
-  position: sticky;
-  top: calc(var(--titlebar-h) + env(safe-area-inset-top, 0px));
-  z-index: 9;
-  padding: 8px 16px;
-  font-size: var(--font-size-footnote);
-  color: var(--color-muted);
-  background: var(--color-background);
-  border-bottom: 1px solid var(--color-border);
-  min-width: 0;
-}
-/* 省略號放內層：外層若 overflow:hidden，在 grid 版面的頁面殼（EditTripPage）裡列高會被壓掉 padding。 */
-.tp-form-summary-text {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.tp-form-summary b, .tp-form-summary strong { color: var(--color-foreground); font-weight: 700; }
+/* #1559：標題列下方的 role="alert" 錯誤橫幅，隨內容捲動。 */
 .tp-form-error-banner {
   margin: 12px 16px 0;
   padding: 10px 12px;
@@ -1982,7 +1962,6 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
   line-height: 1.4;
 }
 @media (min-width: 1024px) {
-  .tp-form-summary { padding-left: 32px; padding-right: 32px; }
   .tp-form-error-banner { margin-left: 32px; margin-right: 32px; }
 }
 

@@ -195,7 +195,7 @@ const TpMap = memo(function TpMap({
     zoomControl: mode === 'overview',
     zoomControlPosition,
     // 只有 caller 給 onPoiClick 才開 Google 原生 POI 圖示點擊（見 useGoogleMap
-    // 註解 — 其他 useGoogleMap 呼叫端如 LocationPickerMap 不受影響）。
+    // 註解 — 其他 useGoogleMap 呼叫端如 LocationPicker 不受影響）。
     clickableIcons: !!onPoiClick,
     onPoiClick,
     onMapClick,

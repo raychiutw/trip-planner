@@ -28,8 +28,6 @@ export interface FormSheetStep {
   action?: FormTitleBarProps['action'];
   /** 這一步有還沒送出的內容：退回前先問是否捨棄。 */
   dirty?: boolean;
-  /** 這一步裡自動儲存的內容：離開這一步前先存完。 */
-  autosave?: FormAutosave;
   error?: string | null;
   errorTestId?: string;
 }
@@ -92,12 +90,11 @@ export default function FormSheet({ title, testId, onClose, submit, autosave, di
   const changed = dirty || stepDirty;
 
   const leave = async (how: Leave) => {
-    const saves = how.stepOnly ? step?.autosave : autosave;
     if (busy) { how.stay?.(); return; }
     if (how.stepOnly ? stepDirty : changed) { setConfirming(how); return; }
-    if (saves?.pending) {
+    if (!how.stepOnly && autosave?.pending) {
       setFlushing(true);
-      const saved = await saves.flush();
+      const saved = await autosave.flush();
       setFlushing(false);
       if (!saved) { setConfirming(how); return; }
     }
@@ -114,7 +111,7 @@ export default function FormSheet({ title, testId, onClose, submit, autosave, di
   const discard = () => {
     leavingRef.current = true;
     setConfirming(null);
-    (confirming?.stepOnly ? step?.autosave : autosave)?.discard?.();
+    if (!confirming?.stepOnly) autosave?.discard?.();
     confirming?.go();
   };
 
@@ -178,7 +175,7 @@ export default function FormSheet({ title, testId, onClose, submit, autosave, di
     const back = historyAction === 'POP';
     if (!routed) return back;
     if (currentLocation.pathname === nextLocation.pathname) return false;
-    if (staysInStopSheet(currentLocation.pathname, nextLocation.pathname)) return busy || stepDirty || !!step?.autosave?.pending;
+    if (staysInStopSheet(currentLocation.pathname, nextLocation.pathname)) return busy || stepDirty;
     return (back || pane) && ((inStep && !step.routed) || busy || hasUnsaved());
   };
   const handleBlocked = (blocker: Blocker) => {
