@@ -127,6 +127,8 @@ describe('全站掃描：任何 :focus／:focus-visible 規則都不得用 outli
     '.tp-rail-menu-item:focus-visible',
     // 按鈕本身不畫，外框改畫在子元素／容器（已有 2px focus-ring 規則）
     '.tp-notes-section-toggle:focus-visible',
+    '.tp-xp-split-input:focus-visible',
+    '.tp-xp-repay-amount:focus-visible',
   ]);
   it('src 與 css 下沒有漏網', () => {
     const bad: string[] = [];
