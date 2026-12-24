@@ -277,7 +277,7 @@ export const RailRow = memo(function RailRow({ entry, index, expanded, onToggle,
                 </div>
               )}
 
-              <EntryNote entryId={entry.id} note={note} canEdit={canEditNote} edit={noteEdit} />
+              <EntryNote entryId={entry.id} canEdit={canEditNote} edit={noteEdit} />
 
               {open && mapLocation && <MapLinks location={mapLocation} inline />}
 

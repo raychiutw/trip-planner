@@ -3,6 +3,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { updateEntry } from '../../lib/entryMutations';
 import { recomputeFailedMessage } from '../../lib/travelRecompute';
+import { useJustSaved } from '../../hooks/useJustSaved';
 import { isAnySheetOpen } from '../../hooks/useSheetBehavior';
 import { showToast } from '../shared/Toast';
 import InlineError from '../shared/InlineError';
@@ -11,6 +12,8 @@ import { formatTimeRange } from '../../lib/timelineUtils';
 import UnsavedEditGuard from './UnsavedEditGuard';
 
 const ORDER_ERROR = '結束時間要晚於開始時間。';
+
+interface Times { start: string; end: string }
 
 export function EntryTimeChip({ tripId, entryId, dayNum, start, end, readOnly = false }: {
   tripId: string | null;
@@ -21,7 +24,11 @@ export function EntryTimeChip({ tripId, entryId, dayNum, start, end, readOnly = 
   readOnly?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState({ start: '', end: '' });
+  const [savedStart, commitStart] = useJustSaved(start ?? '', `${tripId}:${entryId}`);
+  const [savedEnd, commitEnd] = useJustSaved(end ?? '', `${tripId}:${entryId}`);
+  const [edits, setEdits] = useState<Partial<Times>>({});
+  const saved: Times = { start: savedStart, end: savedEnd };
+  const draft: Times = { ...saved, ...edits };
   const [failure, setFailure] = useState<string | null>(null);
   const editorId = useId();
   const chipRef = useRef<HTMLButtonElement>(null);
@@ -30,18 +37,16 @@ export function EntryTimeChip({ tripId, entryId, dayNum, start, end, readOnly = 
   const savingRef = useRef(false);
 
   const invalid = !!draft.start && !!draft.end && draft.start >= draft.end;
-  const change = (part: Partial<typeof draft>) => {
-    setDraft((d) => ({ ...d, ...part }));
+  const change = (field: keyof Times, value: string) => {
+    setEdits(({ [field]: _before, ...rest }) => (value === saved[field] ? rest : { ...rest, [field]: value }));
     setFailure(null);
   };
 
   const save = async () => {
     if (!tripId || entryId == null) return;
-    const nextStart = draft.start || null;
-    const nextEnd = draft.end || null;
     const body: Record<string, string | null> = {};
-    if (nextStart !== (start || null)) body.start_time = nextStart;
-    if (nextEnd !== (end || null)) body.end_time = nextEnd;
+    if (draft.start !== savedStart) body.start_time = draft.start || null;
+    if (draft.end !== savedEnd) body.end_time = draft.end || null;
     if (Object.keys(body).length === 0) return;
     savingRef.current = true;
     const r = await updateEntry(tripId, entryId, dayNum, body, { queueWhenOffline: true });
@@ -56,6 +61,9 @@ export function EntryTimeChip({ tripId, entryId, dayNum, start, end, readOnly = 
       setOpen(true);
       return;
     }
+    if ('start_time' in body) commitStart(draft.start);
+    if ('end_time' in body) commitEnd(draft.end);
+    setEdits({});
     void r.recompute.then((recomputed) => {
       if (!recomputed) showToast(recomputeFailedMessage('時間已儲存，車程更新失敗，重新整理後再試'), 'info', 5000);
     });
@@ -81,7 +89,7 @@ export function EntryTimeChip({ tripId, entryId, dayNum, start, end, readOnly = 
   const toggle = () => {
     if (open) { closeAndSave(); return; }
     if (savingRef.current) return;
-    setDraft({ start: start ?? '', end: end ?? '' });
+    setEdits({});
     setOpen(true);
   };
 
@@ -134,7 +142,7 @@ export function EntryTimeChip({ tripId, entryId, dayNum, start, end, readOnly = 
     return () => document.removeEventListener('keydown', onKey, true);
   }, [open, closeAndSave]);
 
-  const timeText = formatTimeRange(start ?? '', end ?? '');
+  const timeText = formatTimeRange(savedStart, savedEnd);
   if (readOnly) return timeText ? <span className="tp-rail-time">{timeText}</span> : null;
 
   const disabled = entryId == null || tripId == null;
@@ -175,8 +183,8 @@ export function EntryTimeChip({ tripId, entryId, dayNum, start, end, readOnly = 
           }}
         >
           <FormGroup>
-            <FormTimeRow label="開始" ariaLabel="開始時間" value={draft.start} onChange={(v) => change({ start: v })} clearable />
-            <FormTimeRow label="結束" ariaLabel="結束時間" value={draft.end} onChange={(v) => change({ end: v })} clearable />
+            <FormTimeRow label="開始" ariaLabel="開始時間" value={draft.start} onChange={(v) => change('start', v)} clearable />
+            <FormTimeRow label="結束" ariaLabel="結束時間" value={draft.end} onChange={(v) => change('end', v)} clearable />
           </FormGroup>
           {error && <InlineError message={error} className="tp-rail-edit-error" testId={`timeline-rail-time-error-${entryId}`} />}
           <div className="tp-rail-edit-actions">
