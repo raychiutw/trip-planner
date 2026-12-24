@@ -95,7 +95,7 @@ const SCOPED_STYLES = `
     gap: 8px;
     padding: 12px 20px 0;
   }
-  .tp-add-stop-daypicker-chip { flex-direction: column; }
+  .tp-add-stop-daypicker-chip { flex-direction: column; gap: 0; }
   .tp-add-stop-daypicker-chip-num {
     font-size: var(--font-size-caption);
     font-weight: 700;
@@ -517,7 +517,7 @@ export default function AddCustomStopPage() {
                       type="button"
                       role="tab"
                       aria-selected={isActive}
-                      className={`tp-add-stop-daypicker-chip tp-btn tp-btn-inline ${isActive ? 'is-active' : ''}`}
+                      className={`tp-add-stop-daypicker-chip tp-btn ${isActive ? 'is-active' : ''}`}
                       onClick={() => handlePickDay(d.dayNum)}
                       data-testid={`add-custom-stop-daypicker-chip-${d.dayNum}`}
                     >

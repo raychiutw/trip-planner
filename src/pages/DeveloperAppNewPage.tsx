@@ -142,7 +142,7 @@ const SCOPED_STYLES = `
 .tp-secret-icon-circle svg { width: 28px; height: 28px; }
 
 .tp-code-block {
-  background: var(--color-tertiary);
+  background: var(--color-background);
   color: var(--color-foreground);
   font-family: 'SF Mono', ui-monospace, monospace;
   font-size: var(--font-size-caption);

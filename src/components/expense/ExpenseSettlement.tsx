@@ -226,7 +226,7 @@ function ConfirmCurrenciesFirst({ onConfirm }: { onConfirm?: () => void }) {
       <p className="tp-xp-field tp-xp-sub" style={{ margin: 0 }}>這趟行程還沒確認旅行幣別，確認後才能設定結算幣別與匯率。</p>
       {onConfirm && (
         <div className="tp-xp-field" style={{ justifyContent: 'flex-end' }}>
-          <button type="button" className="tp-btn tp-btn-primary" onClick={onConfirm} data-testid="settle-confirm-currencies-open">確認幣別</button>
+          <button type="button" className="tp-btn" onClick={onConfirm} data-testid="settle-confirm-currencies-open">確認幣別</button>
         </div>
       )}
     </div>

@@ -1283,7 +1283,7 @@ body.dark {
 .tp-btn-inline::after, .tp-btn-value::after { content: ''; position: absolute; inset: -4px 0; }
 .tp-btn-circle { width: 44px; padding: 0; }
 .tp-btn-menu { padding: 0; background: transparent; font-weight: 400; }
-.tp-btn-block { display: flex; width: 100%; height: 50px; font-weight: 600; }
+.tp-btn-block { display: flex; width: 100%; height: auto; min-height: 50px; padding-block: 6px; white-space: normal; font-weight: 600; }
 @media (min-width: 720px) {
   .tp-btn-block { max-width: 360px; margin-inline: auto; }
 }
@@ -2212,7 +2212,7 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
   backdrop-filter: var(--glass-reduce-filter, var(--glass-filter, blur(20px)));
 }
 .map-page-wrap {
-  --tabbar-tint: var(--glass-reduce-bg, color-mix(in srgb, var(--color-background) 90%, transparent));
+  --tabbar-tint: var(--glass-reduce-bg, color-mix(in srgb, var(--color-secondary) 90%, transparent));
 }
 
 /* ── tab 膠囊材質的可及性降級 ───────────────────────────────────────
@@ -2278,9 +2278,9 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
 
 /* 降級 token（毛玻璃面 module 的另一半）：降低透明度、提高對比任一成立就全部玻璃面一起降級。
  * 只定義在這一處 —— 一般模式這些 token 未定義，`.tp-glass` 取自己的 fallback。
- * 放在 :root／body.dark（不是 @theme）：動態名的 token 放 @theme 會被 tree-shake。 */
+ * 放在 body（不是 :root）：深色色票定義在 body.dark，寫在 :root 會先解析成淺色值。也不放 @theme，會被 tree-shake。 */
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  :root {
+  body {
     --glass-reduce-filter: none;
     --glass-reduce-bg: var(--color-secondary);
     /* 圖片上的深色 scrim 圓鈕（探索頁愛心）：降級時改不透明深色，白色圖示對比不再取決於底下的圖。 */

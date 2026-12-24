@@ -89,7 +89,7 @@ const STYLE = `
 .tp-sharemodal-x { margin:-8px -10px -8px 0; }
 .tp-sharemodal-sub{font-size:0.8125rem;color:var(--color-muted);line-height:1.5;margin:8px 0 14px;}
 .tp-sharemodal-seclabel{font-size:0.75rem;font-weight:700;color:var(--color-muted);letter-spacing:.04em;margin:13px 0 8px;}
-.tp-sharemodal-createbox{background:var(--color-tertiary);border:1px solid var(--color-border);border-radius:12px;padding:14px;}
+.tp-sharemodal-createbox{background:var(--color-background);border:1px solid var(--color-border);border-radius:12px;padding:14px;}
 .tp-sharemodal-createbox .tp-sharemodal-seclabel:first-child{margin-top:0;}
 .tp-sharemodal-input{width:100%;font-size:var(--font-size-body);font-family:inherit;border:1px solid var(--color-border);border-radius:8px;padding:8px 10px;background:var(--color-secondary);color:var(--color-foreground);}
 .tp-sharemodal-pills{display:flex;flex-wrap:wrap;gap:7px;}

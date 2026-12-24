@@ -162,7 +162,7 @@ const SCOPED_STYLES = `
 .map-page-cards .tp-map-entry-card {
   /* recipe：tokens.css 的 .tp-glass（class 掛在 MapEntryCard）。#1445 F6：卡片列一次 N 張（production 38 張），
    * 每張各一層 backdrop-filter 與「玻璃宜少用」相悖，也是繪製成本；底色維持 90% tint，不再各自模糊（none）。 */
-  --glass-alpha: 90%; --glass-filter: none;
+  --glass-base: var(--color-secondary); --glass-alpha: 90%; --glass-filter: none;
   border: 1px solid color-mix(in srgb, var(--color-foreground) 10%, transparent);
   box-shadow: 0 8px 24px rgba(42, 31, 24, 0.20);
 }
