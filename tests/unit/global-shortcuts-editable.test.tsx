@@ -47,9 +47,9 @@ describe('globalShortcuts 輸入框守衛', () => {
     document.body.insertAdjacentHTML('beforeend', '<aside class="app-shell-sidebar" style="visibility:hidden"><input data-shortcut="search" id="q"/></aside>');
     const q = document.getElementById('q')!;
     const { result } = renderHook(() => { useGlobalShortcuts(); return useSidebarState(); });
-    expect(result.current).toBe('inline');
-    act(() => { press(document.body, { code: 'KeyF', altKey: true, metaKey: true }); });
     expect(result.current).toBe('hidden');
+    act(() => { press(document.body, { code: 'KeyF', altKey: true, metaKey: true }); });
+    expect(result.current).toBe('drawer');
     q.parentElement!.style.visibility = 'visible';
     await waitFor(() => expect(document.activeElement).toBe(q));
   });
