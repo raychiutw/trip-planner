@@ -35,9 +35,10 @@ export interface TripCalendarProps {
   onSelect: (value: string) => void;
   min?: string;
   max?: string;
+  month?: string;
 }
 
-export default function TripCalendar({ value, onSelect, min, max }: TripCalendarProps) {
+export default function TripCalendar({ value, onSelect, min, max, month }: TripCalendarProps) {
   const selected = useMemo(() => parseISO(value), [value]);
   const fromDate = useMemo(() => parseISO(min ?? ''), [min]);
   const toDate = useMemo(() => parseISO(max ?? ''), [max]);
@@ -47,7 +48,7 @@ export default function TripCalendar({ value, onSelect, min, max }: TripCalendar
       <DayPicker
         mode="single"
         selected={selected}
-        defaultMonth={selected ?? fromDate ?? new Date()}
+        defaultMonth={selected ?? parseISO(month ?? '') ?? fromDate ?? new Date()}
         onSelect={(day) => { if (day) onSelect(toISO(day)); }}
         startMonth={fromDate}
         endMonth={toDate}

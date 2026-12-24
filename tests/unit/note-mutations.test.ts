@@ -9,27 +9,30 @@ vi.mock('../../src/lib/apiClient', () => ({
   apiFetch: (path: string, init?: RequestInit) => apiFetch(path, init),
 }));
 
-import { createNote, updateNoteField, deleteNote, reorderNotes, setNoteMaintenance } from '../../src/lib/noteMutations';
+import { createNote, updateNote, deleteNote, reorderNotes, setNoteMaintenance } from '../../src/lib/noteMutations';
 
 beforeEach(() => { apiFetch.mockReset(); });
 
 describe('createNote', () => {
-  it('對該區塊 POST 空內容，回傳新建立的列', async () => {
+  it('一次 POST 填好的欄位（camelCase 轉 snake_case），回傳新建立的列', async () => {
     apiFetch.mockResolvedValue({ id: 7, version: 0 });
-    expect(await createNote('trip-1', 'lodgings')).toEqual({ id: 7, version: 0 });
-    expect(apiFetch).toHaveBeenCalledWith('/trips/trip-1/notes/lodgings', expect.objectContaining({ method: 'POST', body: '{}' }));
+    expect(await createNote('trip-1', 'flights', { airline: '全日空', cabinClass: '經濟艙' })).toEqual({ id: 7, version: 0 });
+    const [path, init] = apiFetch.mock.calls[0]!;
+    expect(path).toBe('/trips/trip-1/notes/flights');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body)).toEqual({ airline: '全日空', cabin_class: '經濟艙' });
   });
 });
 
-describe('updateNoteField', () => {
-  it('PATCH 單一欄位（camelCase 轉 snake_case）並帶 expectedVersion，回傳更新後的列', async () => {
+describe('updateNote', () => {
+  it('PATCH 改過的欄位（camelCase 轉 snake_case）並帶 expectedVersion，回傳更新後的列', async () => {
     apiFetch.mockResolvedValue({ id: 3, version: 2, checkInAt: '2026-07-26T15:00' });
-    const updated = await updateNoteField('trip-1', 'lodgings', { id: 3, version: 1 }, 'checkInAt', '2026-07-26T15:00');
+    const updated = await updateNote('trip-1', 'lodgings', { id: 3, version: 1 }, { checkInAt: '2026-07-26T15:00', phone: '' });
     expect(updated).toEqual({ id: 3, version: 2, checkInAt: '2026-07-26T15:00' });
     const [path, init] = apiFetch.mock.calls[0]!;
     expect(path).toBe('/trips/trip-1/notes/lodgings/3');
     expect(init.method).toBe('PATCH');
-    expect(JSON.parse(init.body)).toEqual({ check_in_at: '2026-07-26T15:00', expectedVersion: 1 });
+    expect(JSON.parse(init.body)).toEqual({ check_in_at: '2026-07-26T15:00', phone: '', expectedVersion: 1 });
   });
 });
 

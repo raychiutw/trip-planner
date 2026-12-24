@@ -338,6 +338,71 @@ const openDatePicker = async (page) => {
 // 新增／編輯行程是疊在行程畫面上的視窗（#1913）：三種寬度的外形不同，都要拍。
 const NEW_TRIP = '[data-testid="new-trip-page"]';
 const EDIT_TRIP = '[data-testid="edit-trip-page"]';
+const HUMAN_NOTE = { origin: 'human', managedBy: 'human', botName: null, botWrittenAt: null, version: 0 };
+const NOTES = {
+  flights: [
+    { id: 1, sortOrder: 0, airline: '全日空', flightNo: 'NH1863', cabinClass: '經濟艙', departAirport: '東京羽田', arriveAirport: '那霸', departAt: '2026-07-01T08:20', arriveAt: '2026-07-01T11:00', note: '第二航廈報到，提早 2 小時到', ...HUMAN_NOTE },
+    { id: 2, sortOrder: 1, airline: '全日空', flightNo: 'NH1864', cabinClass: '', departAirport: '那霸', arriveAirport: '東京羽田', departAt: '2026-07-05T12:00', arriveAt: '2026-07-05T14:30', note: '', ...HUMAN_NOTE },
+  ],
+  lodgings: [{ id: 1, sortOrder: 0, name: '海之家飯店', address: '沖繩縣國頭郡恩納村 1-2-3', checkInAt: '2026-07-01T15:00', checkOutAt: '2026-07-03T11:00', bookingNo: 'BK-7281', phone: '098-000-0000', note: '', ...HUMAN_NOTE }],
+  reservations: [{ id: 1, sortOrder: 0, kind: 'transport', title: '租車取車', reservedAt: '2026-07-01T10:30', partySize: 4, reservationNo: 'R-7788', phone: '', note: '那霸機場店', ...HUMAN_NOTE }],
+  pretripNotes: [
+    { id: 1, sortOrder: 0, section: '證件', title: '帶駕照日文譯本', content: '租車時要出示，正本和影本各一份。', ...HUMAN_NOTE, origin: 'ai', managedBy: 'ai', botName: 'MuseBot', botWrittenAt: '2026-12-10 04:00:00' },
+    { id: 2, sortOrder: 1, section: '', title: '先下載離線地圖', content: '北部山區收訊不好', ...HUMAN_NOTE, origin: 'ai' },
+  ],
+  emergencyContacts: [
+    { id: 1, sortOrder: 0, kind: 'police', name: '沖繩縣警察', relationship: '報案', phone: '110', email: '', ...HUMAN_NOTE },
+    { id: 2, sortOrder: 1, kind: 'personal', name: '小美', relationship: '姊姊', phone: '0912-000-000', email: '', ...HUMAN_NOTE },
+  ],
+};
+const NOTE_SHEET = '[data-testid="note-sheet"]';
+const openNote = (id) => (page) => page.getByTestId(`note-open-${id}`).click();
+const addNote = (page) => page.getByTestId('note-add').click();
+const stubNotesEmpty = (page) => page.route(new RegExp(`/api/trips/${TRIP}/notes$`), (r) =>
+  r.fulfill(json({ flights: [], lodgings: [], reservations: [], pretripNotes: [], emergencyContacts: [] })));
+const openNoteCalendar = async (page) => {
+  await openNote(1)(page);
+  await page.getByTestId('note-field-departAt-date').getByRole('button').first().click();
+};
+const openNoteClock = async (page) => {
+  await openNote(1)(page);
+  await page.getByTestId('note-field-departAt-time').getByRole('button').first().click();
+};
+const discardNote = async (page) => {
+  await openNote(1)(page);
+  await page.getByTestId('note-field-cabinClass').fill('商務艙');
+  await page.getByTestId('note-sheet-cancel').click();
+};
+const deleteNoteAsk = async (page) => {
+  await openNote(1)(page);
+  await page.getByTestId('note-delete').click();
+};
+const failNoteSave = async (page) => {
+  await openNote(1)(page);
+  await page.getByTestId('note-field-cabinClass').fill('商務艙');
+  await page.getByTestId('note-submit').click();
+};
+const TRAVEL_SHEET = '[data-testid="travel-pill-dialog"]';
+const openTravel = (page) => page.getByTestId('travel-pill').first().click();
+const openTravelManual = async (page) => {
+  await openTravel(page);
+  await page.getByTestId('travel-manual').click();
+  await page.getByTestId('travel-min-input').fill('0');
+};
+const openTravelOther = async (page) => {
+  await openTravel(page);
+  await page.getByTestId('travel-method-other').click();
+  await page.getByTestId('travel-other-name').fill('渡輪');
+};
+const discardTravel = async (page) => {
+  await openTravelOther(page);
+  await page.getByTestId('travel-dialog-close').click();
+};
+const failTravel = async (page) => {
+  await openTravel(page);
+  await page.getByTestId('travel-method-walking').click();
+};
+
 const SHEET = ['mobile', 'pad-portrait', 'desktop'];
 const EVERY = ['mobile', 'pad-portrait', 'pad-landscape', 'desktop'];
 // ── 搜尋欄（#1914）：⌥⌘F 在每個寬度都會聚焦到該畫面的搜尋欄 ──
@@ -671,7 +736,12 @@ const SCENES = [
   { name: 'trip-map-merged', path: `/trip/${TRIP}/map?day=all`, stub: stubNearbyStops, act: expectMergedMarkers, proof: 'map-fabs' },
   { name: 'trip-map-merged-split', path: `/trip/${TRIP}/map?day=all`, stub: stubNearbyStops, act: splitMergedMarker, proof: 'map-fabs' },
   { name: 'trip-map-merged-selected', path: `/trip/${TRIP}/map?day=2`, stub: stubNearbyStops, act: expectSameSpotSelectable, proof: 'map-fabs' },
-  { name: 'trip-notes', path: `/trip/${TRIP}/notes` },
+  { name: 'trip-notes', path: `/trip/${TRIP}/notes`, viewports: SHEET, proof: 'trip-notes-tile-emergency', proofText: '沖繩縣警察' },
+  { name: 'trip-notes-viewer', path: `/trip/${TRIP}/notes/reservations`, viewports: SHEET, stub: asViewer, proof: 'note-row-1', proofText: '預約編號：R-7788', proofAbsent: { selector: '[data-testid="note-add"], [data-testid="note-add-row"], [data-testid^="note-open-"], .tp-note-grip', why: '檢視成員不該有編輯入口' } },
+  { name: 'trip-notes-empty', path: `/trip/${TRIP}/notes/lodgings`, viewports: SHEET, stub: stubNotesEmpty, proof: 'trip-notes-empty', proofText: '還沒有資料' },
+  { name: 'trip-notes-flights', path: `/trip/${TRIP}/notes/flights`, viewports: SHEET, proof: 'note-row-1', proofText: '7/1 08:20 出發 · 經濟艙' },
+  { name: 'trip-notes-pretrip', path: `/trip/${TRIP}/notes/pretrip`, viewports: SHEET, proof: 'note-row-1', proofText: '由 MuseBot 產生於 2026/12/10' },
+  { name: 'trip-notes-emergency', path: `/trip/${TRIP}/notes/emergency`, viewports: SHEET, proof: 'note-row-1', proofText: '沖繩縣警察' },
   { name: 'trip-print', path: `/trip/${TRIP}/print` },
   { name: 'trip-collab', path: `/trip/${TRIP}/collab` },
   { name: 'trip-health', path: `/trip/${TRIP}/health`, proof: 'ai-health-poi', proofText: '景點狀態看起來正常' },
@@ -721,7 +791,22 @@ const SCENES = [
   { name: 'popup-confirm-modal', path: '/account/sessions', act: (page) => page.getByTestId('sessions-revoke-all').click(), scope: '[data-testid="confirm-modal"]', proof: 'confirm-modal-confirm' },
   { name: 'popup-conflict-modal', path: '/favorites/8001/add-to-trip', stub: stubFavoriteConflict, act: submitFavoriteToTrip, scope: '[data-testid="conflict-modal"]', proof: 'conflict-modal-summary', intended: '409 /api/poi-favorites' },
   { name: 'popup-input-modal', path: '/explore', act: openRegionInput, scope: '[data-testid="input-modal"]', proof: 'input-modal-field' },
-  { name: 'popup-travel-pill-dialog', path: `/trip/${TRIP}`, act: (page) => page.getByTestId('travel-pill').first().click(), scope: '[data-testid="travel-pill-dialog"]', proof: 'travel-dialog-close' },
+  { name: 'popup-travel-pill-dialog', path: `/trip/${TRIP}`, viewports: SHEET, act: openTravel, scope: TRAVEL_SHEET, proof: 'travel-summary', proofText: '13 分' },
+  { name: 'popup-travel-manual', path: `/trip/${TRIP}`, viewports: SHEET, act: openTravelManual, scope: TRAVEL_SHEET, proofText: '請填 1 到 1440 的整數。' },
+  { name: 'popup-travel-other', path: `/trip/${TRIP}`, viewports: SHEET, act: openTravelOther, scope: TRAVEL_SHEET, proof: 'travel-min-input' },
+  { name: 'popup-travel-discard', path: `/trip/${TRIP}`, viewports: SHEET, act: discardTravel, scope: '.tp-form-discard', proofText: '捨棄變更' },
+  { name: 'popup-travel-error', path: `/trip/${TRIP}`, stub: (page) => page.route(/\/segments\/\d+$/, (r) => r.fulfill(json(errBody('SYS_INTERNAL'), 500))), act: failTravel, scope: TRAVEL_SHEET, proof: 'travel-error', proofText: '交通方式沒有存到', intended: `500 /api/trips/${TRIP}/segments` },
+  { name: 'popup-note-flight', path: `/trip/${TRIP}/notes/flights`, viewports: EVERY, act: openNote(1), scope: NOTE_SHEET, proof: 'note-field-cabinClass', proofText: '編輯航班' },
+  { name: 'popup-note-flight-new', path: `/trip/${TRIP}/notes/flights`, viewports: SHEET, act: addNote, scope: NOTE_SHEET, proof: 'note-submit', proofText: '新增航班', proofAbsent: { selector: '[data-testid="note-delete"]', why: '新增時沒有可刪的東西' } },
+  { name: 'popup-note-date', path: `/trip/${TRIP}/notes/flights`, viewports: SHEET, act: openNoteCalendar, scope: NOTE_SHEET, proofText: '2026 年 7 月' },
+  { name: 'popup-note-time', path: `/trip/${TRIP}/notes/flights`, viewports: SHEET, act: openNoteClock, scope: NOTE_SHEET, proof: 'note-field-departAt-time' },
+  { name: 'popup-note-discard', path: `/trip/${TRIP}/notes/flights`, viewports: SHEET, act: discardNote, scope: '.tp-form-discard', proofText: '捨棄變更' },
+  { name: 'popup-note-delete', path: `/trip/${TRIP}/notes/flights`, viewports: SHEET, act: deleteNoteAsk, scope: '[data-testid="confirm-modal"]', proofText: '「NH1863」會永久刪除，無法復原。' },
+  { name: 'popup-note-error', path: `/trip/${TRIP}/notes/flights`, stub: (page) => page.route(/\/notes\/flights\/1$/, (r) => r.fulfill(json(errBody('SYS_INTERNAL'), 500))), act: failNoteSave, scope: NOTE_SHEET, proof: 'note-sheet-error', proofText: '輸入的內容還在', intended: `500 /api/trips/${TRIP}/notes` },
+  { name: 'popup-note-lodging', path: `/trip/${TRIP}/notes/lodgings`, viewports: SHEET, act: openNote(1), scope: NOTE_SHEET, proof: 'note-field-bookingNo', proofText: '編輯住宿' },
+  { name: 'popup-note-reservation', path: `/trip/${TRIP}/notes/reservations`, viewports: SHEET, act: openNote(1), scope: NOTE_SHEET, proof: 'note-field-kind', proofText: '編輯預訂' },
+  { name: 'popup-note-pretrip', path: `/trip/${TRIP}/notes/pretrip`, viewports: SHEET, act: openNote(2), scope: NOTE_SHEET, proof: 'note-return-to-bot', proofText: '交還 Bot 維護' },
+  { name: 'popup-note-emergency', path: `/trip/${TRIP}/notes/emergency`, viewports: SHEET, act: openNote(1), scope: NOTE_SHEET, proof: 'note-field-relationship', proofText: '編輯緊急聯絡' },
   { name: 'popup-trip-sheet', path: `/trips?selected=${TRIP}&sheet=map`, viewports: ['desktop'], scope: '[data-testid="trip-sheet"]', proof: 'trip-sheet-tab-map' },
   { name: 'popup-error-banner', path: '/account/sessions', stub: stubSessionRevokeFails, act: (page) => page.getByTestId('sessions-revoke-iphone').click(), scope: '[data-testid="sessions-error"]', proofText: '登出此裝置失敗', noTargets: true, intended: '500 /api/account/sessions' },
   { name: 'popup-server-status-banner', path: '/favorites', act: goOffline, scope: '[data-testid="server-status-banner"]', proofText: '目前離線', noTargets: true },
@@ -803,11 +888,7 @@ async function showTripsList(page) {
  * 形狀照 design-review-guard.spec.js 與各 spec 的既有 fixture。 */
 async function setupSceneExtras(page) {
   await page.route(new RegExp(`/api/trips/${TRIP}/notes$`), (r) =>
-    r.fulfill(json({
-      flights: [{ id: 1, sortOrder: 0, airline: '中華航空', flightNo: 'CI 120', cabinClass: '', departAirport: 'TPE', arriveAirport: 'OKA', departAt: '2026-07-26T09:35', arriveAt: '2026-07-26T12:00', note: '', version: 0 }],
-      lodgings: [], reservations: [], pretripNotes: [],
-      emergencyContacts: [{ id: 1, sortOrder: 0, name: '日本警察', relationship: '報案', phone: '110', email: '', kind: 'police', aiGenerated: 0, origin: 'human', managedBy: 'human', semanticKey: null, version: 0 }],
-    })));
+    r.fulfill(json(NOTES)));
   await page.route(new RegExp(`/api/trips/${TRIP}/segments$`), (r) =>
     r.fulfill(json([{ id: 1, tripId: TRIP, fromEntryId: 101, toEntryId: 102, mode: 'driving', submode: null, min: 13, distanceM: 6600, source: 'google', computedAt: 1, updatedAt: 1, noTravel: null }])));
   await page.route(new RegExp(`/api/trips/${TRIP}/health-check$`), (r) => r.fulfill(json({ report: null })));

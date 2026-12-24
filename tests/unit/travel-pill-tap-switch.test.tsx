@@ -3,6 +3,7 @@
  * (v2.24.0 → v2.33.108 auto-save → v2.55.45 多方式擴充)
  *
  * v2.33.108：移除「儲存」button，mode 改動立即 PATCH（auto-save）。
+ * #1919：晶片格 → 有圖示的清單（目前方式打勾），手機由下而上、iPad 與桌機置中。
  * v2.55.45：3 mode → 8 方式晶片格（駕車/步行/單軌/公車/地鐵/火車/高鐵/其他）。
  *   testid：travel-mode-option-X → travel-method-X；travel-transit-min-input → travel-min-input。
  *   自動方式（driving/walking/monorail/bus）可手填覆寫 → source='manual' 鎖定 + 恢復鈕。
@@ -14,16 +15,12 @@
  *   - 手填方式（地鐵）+ min + onBlur → PATCH 帶 mode + submode + min
  *   - 單軌 chip click → PATCH transit + submode=monorail（自動，不帶 min）
  *   - 覆寫的單軌 → 顯恢復鈕，click → PATCH 不帶 min（回自動）
- *   - Esc / overlay click / 「關閉」button → 關 dialog
- *   - PATCH fail → toast error，dialog 仍開
+ *   - Esc / 點視窗外 / ✓「完成」→ 關 dialog
+ *   - PATCH fail → 視窗內紅字，dialog 仍開；再按 ✓ 是重試
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import TravelPill from '../../src/components/trip/TravelPill';
-// v2.33.143 PR18: SaveStatus 拔除後改 toast — 用 toastBus 訂閱攔截 toast 出現
-import { showToast, dismissToast } from '../../src/components/shared/Toast';
-import { resetToasts } from '../../src/lib/toastBus';
-void showToast; void dismissToast;
 
 const apiFetchRawMock = vi.fn<(path: string, init?: RequestInit) => Promise<Response>>();
 vi.mock('../../src/lib/apiClient', () => ({
@@ -76,13 +73,13 @@ describe('TravelPill — interactive auto-save (v2.55.45 多方式)', () => {
     expect(pill.textContent).toContain('▾');
   });
 
-  it('click pill → 開 dialog（8 方式晶片 + driving 預選、無恢復鈕）', () => {
+  it('click pill → 開 dialog（8 種方式的清單 + driving 打勾、無恢復鈕）', () => {
     render(<TravelPill segment={baseSegment} tripId="trip-1" />);
     fireEvent.click(screen.getByTestId('travel-pill'));
     expect(screen.getByTestId('travel-pill-dialog')).toBeInTheDocument();
-    expect(screen.getByTestId('travel-method-driving')).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByTestId('travel-method-walking')).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByTestId('travel-method-monorail')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByTestId('travel-method-driving')).toBeChecked();
+    expect(screen.getByTestId('travel-method-walking')).not.toBeChecked();
+    expect(screen.getByTestId('travel-method-monorail')).not.toBeChecked();
     expect(screen.getByTestId('travel-method-other')).toBeInTheDocument();
     // driving source=google（非 manual）→ 無「恢復自動計算」鈕
     expect(screen.queryByTestId('travel-revert')).toBeNull();
@@ -134,7 +131,7 @@ describe('TravelPill — interactive auto-save (v2.55.45 多方式)', () => {
     });
   });
 
-  it('火車 chip → 立即存後按「關閉」→ dialog 關且已存（回歸：修復無聲丟失）', async () => {
+  it('火車 chip → 立即存後按 ✓→ dialog 關且已存（回歸：修復無聲丟失）', async () => {
     apiFetchRawMock.mockResolvedValue(new Response(JSON.stringify({ id: 42, mode: 'transit', submode: 'train', version: 1 }), { status: 200 }));
     render(<TravelPill segment={baseSegment} tripId="trip-1" />);
     fireEvent.click(screen.getByTestId('travel-pill'));
@@ -149,6 +146,7 @@ describe('TravelPill — interactive auto-save (v2.55.45 多方式)', () => {
     render(<TravelPill segment={baseSegment} tripId="trip-1" />);
     fireEvent.click(screen.getByTestId('travel-pill'));
     fireEvent.click(screen.getByTestId('travel-method-train'));
+    fireEvent.click(screen.getByTestId('travel-manual'));
     const input = screen.getByTestId('travel-min-input');
     fireEvent.change(input, { target: { value: '45' } });
     fireEvent.blur(input);
@@ -208,7 +206,7 @@ describe('TravelPill — interactive auto-save (v2.55.45 多方式)', () => {
     };
     render(<TravelPill segment={overriddenMonorail} tripId="trip-1" />);
     fireEvent.click(screen.getByTestId('travel-pill'));
-    expect(screen.getByTestId('travel-method-monorail')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('travel-method-monorail')).toBeChecked();
     const revert = screen.getByTestId('travel-revert');
     fireEvent.click(revert);
     await waitFor(() => {
@@ -220,7 +218,7 @@ describe('TravelPill — interactive auto-save (v2.55.45 多方式)', () => {
     });
   });
 
-  it('「關閉」button → 關 dialog (async)', async () => {
+  it('✓「完成」→ 關 dialog (async)', async () => {
     render(<TravelPill segment={baseSegment} tripId="trip-1" />);
     fireEvent.click(screen.getByTestId('travel-pill'));
     expect(screen.getByTestId('travel-pill-dialog')).toBeInTheDocument();
@@ -240,9 +238,9 @@ describe('TravelPill — interactive auto-save (v2.55.45 多方式)', () => {
     fireEvent.click(screen.getByTestId('travel-method-walking'));
     await waitFor(() => expect(apiFetchRawMock).toHaveBeenCalledTimes(1));
     fireEvent.click(screen.getByTestId('travel-dialog-close'));
-    await waitFor(() => expect(screen.getByText('重試儲存')).toBeInTheDocument());
+    fireEvent.click(await screen.findByTestId('travel-pill-dialog-discard-scrim'));
     expect(screen.getByTestId('travel-pill-dialog')).toBeInTheDocument();
-    fireEvent.click(screen.getByText('重試儲存'));
+    fireEvent.click(screen.getByTestId('travel-dialog-close'));
     await waitFor(() => expect(screen.queryByTestId('travel-pill-dialog')).not.toBeInTheDocument());
     expect(apiFetchRawMock).toHaveBeenCalledTimes(3);
   });
@@ -259,30 +257,21 @@ describe('TravelPill — interactive auto-save (v2.55.45 多方式)', () => {
   it('overlay click → 關 dialog (async)', async () => {
     render(<TravelPill segment={baseSegment} tripId="trip-1" />);
     fireEvent.click(screen.getByTestId('travel-pill'));
-    const overlay = screen.getByTestId('travel-pill-dialog');
+    const overlay = screen.getByTestId('travel-pill-dialog-backdrop');
     fireEvent.click(overlay);
     await waitFor(() => {
       expect(screen.queryByTestId('travel-pill-dialog')).not.toBeInTheDocument();
     });
   });
 
-  it('PATCH fail → toastBus 收到 error toast，dialog 仍開', async () => {
-    const toasts: Array<{ message: string; type: string }> = [];
-    const { subscribeToasts, getToasts } = await import('../../src/lib/toastBus');
-    resetToasts();
-    const unsub = subscribeToasts(() => {
-      getToasts().forEach((t) => toasts.push({ message: t.message, type: t.type }));
-    });
+  it('PATCH fail → 視窗內顯示原因，dialog 仍開', async () => {
     apiFetchRawMock.mockResolvedValue(new Response(JSON.stringify({ error: { code: 'SYS_INTERNAL', message: 'oops' } }), { status: 500 }));
     render(<TravelPill segment={baseSegment} tripId="trip-1" />);
     fireEvent.click(screen.getByTestId('travel-pill'));
     fireEvent.click(screen.getByTestId('travel-method-walking'));
-    await waitFor(() => {
-      expect(toasts.some((t) => t.type === 'error' && t.message.includes('交通方式儲存失敗'))).toBe(true);
-    });
+    expect(await screen.findByTestId('travel-error')).toHaveTextContent('交通方式沒有存到');
+    expect(screen.getByTestId('travel-summary')).toHaveTextContent('還沒有存到');
     expect(screen.getByTestId('travel-pill-dialog')).toBeInTheDocument();
-    expect(screen.queryByTestId('save-status')).toBeNull();
-    unsub();
   });
 
   it('PATCH success → dispatch tp-segment-updated event + dialog 仍開（auto-save 不 close）', async () => {
@@ -318,13 +307,54 @@ describe('TravelPill — interactive auto-save (v2.55.45 多方式)', () => {
     });
   });
 
-  it('N-dialog-state：noTravel 段開 dialog → 同一地點列 aria-pressed=true + hint 顯示', () => {
+  it('N-dialog-state：noTravel 段開 dialog → 「不需計算路程」打勾，沒有時間欄位', () => {
     render(<TravelPill segment={{ ...baseSegment, noTravel: 1 }} tripId="trip-1" />);
     fireEvent.click(screen.getByTestId('travel-sameplace'));
-    expect(screen.getByTestId('travel-method-sameplace')).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByTestId('travel-sameplace-hint')).toBeInTheDocument();
-    // 交通方式 detail 區被 sameplace hint 取代 → 無 min input
+    expect(screen.getByTestId('travel-method-sameplace')).toBeChecked();
+    expect(screen.getByTestId('travel-summary')).toHaveTextContent('不計算路程');
+    expect(screen.queryByTestId('travel-manual')).not.toBeInTheDocument();
     expect(screen.queryByTestId('travel-min-input')).not.toBeInTheDocument();
+  });
+
+  it('上方顯示起訖、距離與時間，換方式後換成新算的結果', async () => {
+    apiFetchRawMock.mockResolvedValue(new Response(JSON.stringify({ id: 42, mode: 'walking', min: 66, distanceM: 4700, version: 1 }), { status: 200 }));
+    render(<TravelPill segment={baseSegment} tripId="trip-1" fromName="那霸機場" toName="首里城" />);
+    fireEvent.click(screen.getByTestId('travel-pill'));
+    const summary = screen.getByTestId('travel-summary');
+    expect(summary).toHaveTextContent('那霸機場 → 首里城5.3 km · 自動計算 11 分');
+    fireEvent.click(screen.getByTestId('travel-method-walking'));
+    expect(summary).toHaveTextContent('計算中… —');
+    await waitFor(() => expect(summary).toHaveTextContent('4.7 km · 自動計算 66 分'));
+  });
+
+  it('分鐘不合理時說明原因，按 ✓ 不會默默丟掉；捨棄後才關閉且沒有送出', async () => {
+    render(<TravelPill segment={baseSegment} tripId="trip-1" />);
+    fireEvent.click(screen.getByTestId('travel-pill'));
+    fireEvent.click(screen.getByTestId('travel-manual'));
+    fireEvent.change(screen.getByTestId('travel-min-input'), { target: { value: '0' } });
+    expect(screen.getByText('請填 1 到 1440 的整數。')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('travel-dialog-close'));
+    fireEvent.click(await screen.findByTestId('travel-pill-dialog-discard'));
+    await waitFor(() => expect(screen.queryByTestId('travel-pill-dialog')).toBeNull());
+    expect(apiFetchRawMock).not.toHaveBeenCalled();
+  });
+
+  it('選了「其他」又選回原本的方式，不會送出任何變更', async () => {
+    render(<TravelPill segment={{ ...baseSegment, source: 'manual', min: 20 }} tripId="trip-1" />);
+    fireEvent.click(screen.getByTestId('travel-pill'));
+    fireEvent.click(screen.getByTestId('travel-method-other'));
+    fireEvent.click(screen.getByTestId('travel-method-driving'));
+    expect(screen.getByTestId('travel-min-input')).toHaveValue('20');
+    fireEvent.click(screen.getByTestId('travel-dialog-close'));
+    await waitFor(() => expect(screen.queryByTestId('travel-pill-dialog')).toBeNull());
+    expect(apiFetchRawMock).not.toHaveBeenCalled();
+  });
+
+  it('交通段的最後沒有多餘的「·」', () => {
+    render(<TravelPill segment={{ ...baseSegment, description: '走國道' }} />);
+    const pill = screen.getByTestId('travel-pill');
+    expect(pill.textContent).toBe('11 min·5.3 km');
+    expect(screen.getByTestId('travel-desc').textContent).toBe('走國道');
   });
 });
 
@@ -346,6 +376,15 @@ describe('TravelPill — missing segment 可建立（放開「車程計算中」
     render(<TravelPill missing tripId="trip-1" fromEntryId={10} toEntryId={11} />);
     fireEvent.click(screen.getByTestId('travel-pill'));
     expect(screen.getByTestId('travel-pill-dialog')).toBeInTheDocument();
+    expect(screen.queryAllByRole('radio', { checked: true })).toEqual([]);
+  });
+
+  it('create 模式也能選駕車', async () => {
+    apiFetchRawMock.mockResolvedValue(new Response(JSON.stringify({ id: 99, mode: 'driving', version: 0 }), { status: 201 }));
+    render(<TravelPill missing tripId="trip-1" fromEntryId={10} toEntryId={11} />);
+    fireEvent.click(screen.getByTestId('travel-pill'));
+    fireEvent.click(screen.getByTestId('travel-method-driving'));
+    await waitFor(() => expect(JSON.parse(apiFetchRawMock.mock.calls[0]![1]!.body as string).mode).toBe('driving'));
   });
 
   it('create 模式選 walking → POST /segments 帶 from/to + mode', async () => {
