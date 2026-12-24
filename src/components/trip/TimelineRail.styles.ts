@@ -289,7 +289,7 @@ export const TIMELINE_RAIL_STYLES = `
 .tp-rail-grip {
   border: 0; background: transparent;
   display: none; align-items: center; justify-content: center;
-  width: 24px; height: 24px;
+  width: 44px; height: 44px; margin-right: -12px;
   cursor: grab; color: var(--color-accent-text);
   border-radius: var(--radius-sm);
   /* drag-vs-scroll：pan-y 讓垂直快滑仍捲動 timeline，長按走 TouchSensor 認定 reorder。 */
@@ -300,7 +300,7 @@ export const TIMELINE_RAIL_STYLES = `
 .tp-rail-body[data-sort-mode] .tp-rail-caret { display: none; }
 .tp-rail-grip:active { cursor: grabbing; }
 .tp-rail-grip:focus-visible { opacity: 1; outline: 2px solid var(--color-focus-ring); outline-offset: 2px; box-shadow: 0 0 0 2px var(--color-background); }
-.tp-rail-grip .svg-icon { width: 16px; height: 16px; }
+.tp-rail-grip .svg-icon { width: 20px; height: 20px; }
 
 /* 2026-07-07 跨天拖拉：拖曳懸停本日 rail 時淡高亮（drop-target 回饋）。
  * neutral 陰影 + 淡底，不用 tone 框（tone 太淺別當框）。 */

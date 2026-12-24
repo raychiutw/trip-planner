@@ -61,7 +61,7 @@
 | `/invite` | InvitePage | 已取證 | 1 | invite、invite-invalid |
 | `/trips` | TripsListPage | 已取證 | 21 | trips-list、trips-list-empty、trips-list-error |
 | `/trips/new` | NewTripPage | 已取證 | 2 | trips-new、trips-new-filled（大概時間、已選目的地）、trips-new-destinations（選目的地）、trips-new-date（日期展開）、trips-new-discard（捨棄確認）、trips-new-saving（送出中）、trips-new-error（送出失敗） |
-| `/trip/:tripId` | TripLayout | 已取證 | 26 | trip-detail |
+| `/trip/:tripId` | TripLayout | 已取證 | 26 | trip-detail、trip-sort（調整順序） |
 | `map` | MapPage | 已取證（場景限制：地圖被擋，畫面是「地圖暫停服務」，不是真實地圖；標記合併的場景用假 Google 地圖） | 19 | trip-map、trip-map-merged（重疊的標記合併）、trip-map-merged-split（點了放大分開）、trip-map-merged-selected（同一點仍選得到） |
 | `/trip/:tripId/stop/:entryId` | StopDetailRedirect | 已排除（轉址到 `/trips?selected=…&focus=…`，不是畫面） | 9 | — |
 | `stop/:entryId/map` | MapPage | 缺口 | 0 | 無場景：與 `map` 同一元件，Google Maps 的 browser key 限制允許網址，localhost 一律 RefererNotAllowedMapError，場景只能拍到「地圖暫停服務」錯誤態，不是單點地圖的真實畫面；只能以真機或允許的網址取證 |
@@ -93,9 +93,9 @@
 | InfoSheet | 資訊 | 缺口 | 無：同上，唯一掛載點與 CollabSheet 相同，沒有入口；造不出真實狀態 |
 | TravelPillDialog | 交通方式 | 已取證 | `popup-travel-pill-dialog` |
 | TripSheet / TripSheetTabs | 行程 sheet | 已取證（僅桌機寬） | `popup-trip-sheet`（地圖分頁，聊天分頁已退場；手機寬該欄 display:none，所以只取桌機寬。地圖分頁受 Google Maps 被擋的限制，見 review 發現 4） |
-| TripCardMenu | 行程卡「⋯」錨定選單（`TripsListPage`） | 已取證 | `popup-trip-card-menu`（owner-only 的「封存」項在場景中不出現：選單用 `user.id` 比對 `ownerUserId`，mock 登入帳號對不上；見下「已知缺口」） |
-| TripActionsMenu | 行程頁標題列「⋯」錨定選單（`TripStackLayout`、`TripsListPage` 桌機嵌入） | 已取證 | `popup-trip-actions-menu`（同樣沒有「封存」項） |
-| RailRowMenu | 時間軸停留點列的「⋯」錨定選單（popover API） | 已取證 | `popup-rail-row-menu` |
+| TripCardMenu | 行程卡「⋯」選單與長按、右鍵的精簡版（`TripsListPage`） | 已取證 | `popup-trip-card-menu`、`popup-trip-card-hold`（長按） |
+| TripActionsMenu | 行程頁標題列「⋯」選單（`TripStackLayout`、`TripsListPage` 的詳情） | 已取證 | `popup-trip-actions-menu`、`popup-trip-actions-menu-viewer`（檢視成員） |
+| RailRowMenu | 時間軸停留點列的「⋯」選單與長按、右鍵的精簡版（popover API） | 已取證 | `popup-rail-row-menu`、`popup-rail-row-hold`（長按） |
 | TripSelect | 下拉面板（Headless UI Listbox） | 已取證 | `popup-trip-select`（加入行程頁的行程下拉） |
 | TripDatePicker | 日期面板 | 已取證 | `popup-trip-date-picker`（分享連結的自訂期限；spec 固定「今天」為 2026-11-06） |
 | TripTimePicker | 時間面板（時／分兩欄） | 已取證 | `popup-trip-time-picker`（加入行程表單的開始時間） |
@@ -108,7 +108,7 @@
 
 ## 已知缺口
 - `/account/password`、`/oauth/consent`、`/oauth/authorize`、`/auth/callback` 已由 #1565 補場景（見路由表）。
-- #1566 補：錨定選單與下拉面板六個元件已造場景（見彈出層表）；`popup-trip-select` 與時間、日期面板各只取一個呼叫端，其他呼叫端（筆記區塊的日期時間、編輯行程的語言下拉等）同一元件，未逐一取證。`TripCardMenu`／`TripActionsMenu` 的「封存」「還原」項（owner-only）沒有場景：mock 登入帳號與行程 `ownerUserId` 對不上，屬缺口。地圖類場景（`map`、`trip-map` 與 `popup-trip-sheet` 的地圖分頁）受 Google Maps 被擋限制，畫面是「地圖暫停服務」，不是真實地圖。
+- #1566 補：錨定選單與下拉面板六個元件已造場景（見彈出層表）；`popup-trip-select` 與時間、日期面板各只取一個呼叫端，其他呼叫端（筆記區塊的日期時間、編輯行程的語言下拉等）同一元件，未逐一取證。`TripCardMenu`／`TripActionsMenu` 的「取消歸檔」沒有場景（單元測試涵蓋）。地圖類場景（`map`、`trip-map` 與 `popup-trip-sheet` 的地圖分頁）受 Google Maps 被擋限制，畫面是「地圖暫停服務」，不是真實地圖。
 - 彈出層清單由元件檔名比對得出，沒有對應的比對測試；錨定選單（`TripCardMenu`、`TripActionsMenu`、`RailRowMenu`）與下拉面板（`TripDatePicker`、`TripTimePicker`、`TripSelect`）後來已補進上表，目前共 20 列（#1793 刪除兩個 AI 同意元件後）。
 - 路由未取證 1 條（見上表「缺口」列）：`stop/:entryId/map`（Google Maps 被擋，只拍得到錯誤態）。已處理：#1566 補 `/add-to-trip`（`/favorites/:id/add-to-trip` 另有獨立場景）；#1567 補 `/s/:token`、`stop/:entryId/{copy,move,change-poi,edit}`、`add-custom-stop`。
 - 彈出層缺口 3 個：`TripPickerPopover`、`CollabSheet`、`InfoSheet`，都是沒有入口的元件（死碼，已另開 PR #1584 移除；本 PR 不動產品）。

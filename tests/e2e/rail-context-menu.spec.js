@@ -37,7 +37,7 @@ test('Delete 開同一個確認對話框；輸入框內不觸發', async ({ page
   await page.getByTestId('confirm-modal').getByRole('button', { name: /取消/ }).click();
   await expect(page.getByTestId('confirm-modal')).toBeHidden();
   // 輸入框內 Delete 只刪字：經 ⋯ 選單進入備註編輯，textarea 必須真的出現（不用 if 包住，否則恆綠）
-  await page.getByTestId(ROW).click({ button: 'right', position: { x: 40, y: 20 } });
+  await page.getByTestId('timeline-rail-menu-101').click();
   await page.getByTestId('timeline-rail-menu-note-101').click();
   const field = page.getByTestId('timeline-rail-note-input-101');
   await expect(field).toBeVisible();
