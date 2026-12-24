@@ -26,7 +26,7 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, poiId, note }: NoteT
     save: async (body) => {
       if (!tripId || entryId == null || poiId == null) throw new Error('Missing tripId / entryId / masterPoiId');
       const r = await updateEntryPoi(tripId, entryId, dayNum, poiId, body);
-      if (!r.ok) throw new Error(r.status === 404 ? '停留點已被刪除，無法儲存' : r.message || '備註儲存失敗');
+      if (!r.ok) throw new Error(r.status === 404 ? '停留點已被刪除，無法儲存' : r.message || '請稍後再試');
       return r.data;
     },
   });
@@ -106,9 +106,11 @@ export function EntryNote({ entryId, note, canEdit, edit }: { entryId: number; n
         />
         {edit.problem && <InlineError message={edit.problem} className="tp-rail-edit-error" testId={`timeline-rail-note-error-${entryId}`} />}
         <div className="tp-rail-edit-actions">
-          <span className="tp-rail-note-kbd">
-            <kbd>⌘</kbd> + <kbd>↩</kbd> 完成 · <kbd>esc</kbd> 關閉
-          </span>
+          {!edit.problem && (
+            <span className="tp-rail-note-kbd">
+              <kbd>⌘</kbd> + <kbd>↩</kbd> 完成 · <kbd>esc</kbd> 關閉
+            </span>
+          )}
           {edit.problem && (
             <button type="button" className="tp-btn tp-btn-inline tp-btn-destructive" onMouseDown={keepFocus} onClick={edit.discard} data-testid={`timeline-rail-note-discard-${entryId}`}>放棄修改</button>
           )}

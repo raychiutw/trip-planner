@@ -262,8 +262,8 @@ const showStopCard = async (page) => {
 const editStopTime = async (page) => {
   await page.getByTestId('timeline-rail-time-chip-101').click();
   await page.getByRole('button', { name: '10:30，結束時間' }).click();
-  await expect(page.locator('.tp-time-cell[data-h="10"]')).toBeInViewport();
   await page.getByTestId('timeline-rail-card-101').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await expect(page.locator('.tp-time-cell[data-h="10"]')).toBeInViewport();
 };
 const failStopNote = async (page) => {
   await page.route(/\/entries\/101\/pois\/\d+$/, (r) => r.fulfill(json(errBody('SYS_INTERNAL'), 500)));

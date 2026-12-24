@@ -715,6 +715,7 @@ body.dark {
     .tp-rail-row-wrap + .tp-rail-row-wrap { margin-top: 10px; }
 
     .tp-rail-item {
+        scroll-margin-top: var(--anchor-scroll-margin);
         position: relative;
         display: grid;
         grid-template-columns: var(--rail-dot) minmax(0, 1fr);
