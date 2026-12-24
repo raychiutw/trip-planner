@@ -461,7 +461,7 @@ HIG 結論的依據：本輪沒有查 Apple 一手文件；A1（44px）是專案
 
 ## 場景索引
 
-場景總數：**120**（97 個頁面與狀態、23 個彈出層），截圖共 **476** 張。
+場景總數：**124**（101 個頁面與狀態、23 個彈出層），截圖共 **492** 張。
 
 | 場景 | 類型 | 截圖數 | 截圖（手淺／手深／桌淺／桌深） | 對應清單項目 |
 |---|---|---|---|---|
@@ -544,6 +544,10 @@ HIG 結論的依據：本輪沒有查 Apple 一手文件；A1（44px）是專案
 | `trip-health-error` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/trip-health-error.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/trip-health-error.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/trip-health-error.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/trip-health-error.png) | 路由 `health` |
 | `trip-edit` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/trip-edit.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/trip-edit.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/trip-edit.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/trip-edit.png) | 路由 `/trip/:tripId/edit` |
 | `trip-edit-currencies` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/trip-edit-currencies.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/trip-edit-currencies.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/trip-edit-currencies.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/trip-edit-currencies.png) | 路由 `/trip/:tripId/edit`：選旅行幣別 |
+| `trips-list-search` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/trips-list-search.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/trips-list-search.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/trips-list-search.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/trips-list-search.png) | 路由 `/trips`：搜尋中（#1914） |
+| `favorites-search` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/favorites-search.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/favorites-search.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/favorites-search.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/favorites-search.png) | 路由 `/favorites`：篩選與搜尋（#1914） |
+| `explore-search` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/explore-search.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/explore-search.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/explore-search.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/explore-search.png) | 路由 `/explore`：搜尋結果（#1914） |
+| `trip-switcher-search` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/trip-switcher-search.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/trip-switcher-search.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/trip-switcher-search.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/trip-switcher-search.png) | 路由 `/map`：切換行程的搜尋（#1914） |
 | `trip-add-stop` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/trip-add-stop.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/trip-add-stop.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/trip-add-stop.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/trip-add-stop.png) | 路由 `add-stop` |
 | `trip-add-entry` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/trip-add-entry.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/trip-add-entry.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/trip-add-entry.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/trip-add-entry.png) | 路由 `add-entry` |
 | `login-error` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/login-error.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/login-error.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/login-error.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/login-error.png) | 路由 `/login` |
