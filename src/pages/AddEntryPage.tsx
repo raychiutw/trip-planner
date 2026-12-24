@@ -48,7 +48,7 @@ const SCOPED_STYLES = `
  * 3 頁一樣套 tertiary elevation（見 AppShell.tsx .app-shell-sheet 註解 + CollabPage
  * 同型 override）。手機整頁 drill-down 不受影響，仍是上面的 --color-background。 */
 .app-shell-sheet .tp-add-entry-shell {
-  background: var(--color-tertiary);
+  background: var(--color-background);
 }
 .tp-add-entry-body {
   flex: 1;
@@ -93,8 +93,8 @@ const SCOPED_STYLES = `
 }
 .tp-add-entry-poi-placeholder-icon {
   width: 56px; height: 56px;
-  background: var(--color-accent-subtle);
-  color: var(--color-accent);
+  background: var(--color-accent-bg);
+  color: var(--color-accent-text);
   border-radius: var(--radius-md);
   display: inline-flex; align-items: center; justify-content: center;
 }
@@ -124,7 +124,7 @@ const SCOPED_STYLES = `
   min-height: 44px;
   border: 1.5px solid var(--color-accent);
   border-radius: var(--radius-full);
-  background: var(--color-background);
+  background: var(--color-secondary);
   color: var(--color-accent-text);
   font: inherit;
   font-size: var(--font-size-callout);

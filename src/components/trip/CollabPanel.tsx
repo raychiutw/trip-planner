@@ -78,7 +78,7 @@ const SCOPED_STYLES = `
 
 /* ===== Member list — single bordered group with dividers ===== */
 .tp-collab-list {
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   overflow: hidden;
@@ -95,8 +95,8 @@ const SCOPED_STYLES = `
 .tp-collab-row-avatar {
   width: 36px; height: 36px;
   border-radius: 50%;
-  background: var(--color-accent-subtle);
-  color: var(--color-accent-deep);
+  background: var(--color-accent-bg);
+  color: var(--color-accent-text);
   display: grid; place-items: center;
   font-size: var(--font-size-callout);
   font-weight: 700;
@@ -144,8 +144,8 @@ const SCOPED_STYLES = `
   background: var(--color-success);
 }
 .tp-collab-badge-member {
-  background: var(--color-accent-subtle);
-  color: var(--color-accent-deep);
+  background: var(--color-accent-bg);
+  color: var(--color-accent-text);
 }
 .tp-collab-badge-member .tp-collab-badge-dot {
   background: var(--color-accent);
@@ -177,7 +177,7 @@ const SCOPED_STYLES = `
   position: absolute;
   top: calc(100% + 6px);
   right: 0;
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-md);
@@ -198,7 +198,7 @@ const SCOPED_STYLES = `
   color: var(--color-foreground);
 }
 .tp-collab-role-option:hover { background: var(--color-hover); }
-.tp-collab-role-option.is-selected { background: var(--color-accent-subtle); color: var(--color-accent-deep); }
+.tp-collab-role-option.is-selected { background: var(--color-accent-bg); color: var(--color-accent-text); }
 .tp-collab-role-option .svg-icon { width: 16px; height: 16px; flex-shrink: 0; margin-top: 2px; }
 .tp-collab-role-option-body { display: flex; flex-direction: column; gap: 2px; }
 .tp-collab-role-option-title {
@@ -211,31 +211,9 @@ const SCOPED_STYLES = `
 }
 
 .tp-collab-role-wrap { position: relative; }
-
 /* ===== Remove button — destructive ghost ===== */
-.tp-collab-remove {
-  appearance: none;
-  background: transparent;
-  color: var(--color-destructive);
-  border: 1px solid var(--color-destructive);
-  font: inherit;
-  font-size: var(--font-size-footnote);
-  font-weight: 600;
-  padding: 6px 16px;
-  border-radius: var(--radius-full);
-  cursor: pointer;
-  min-height: var(--spacing-tap-min);
-  min-width: 64px;
-  white-space: nowrap;
-  flex-shrink: 0;
-  display: inline-flex; align-items: center; justify-content: center;
-  transition: background 120ms;
-}
-.tp-collab-remove:hover:not(:disabled) {
-  background: var(--color-destructive-bg);
-}
-.tp-collab-remove:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; box-shadow: 0 0 0 2px var(--color-background); }
-.tp-collab-remove:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.tp-collab-remove { flex-shrink: 0; }
 
 /* ===== Add form — input + role pills + CTA ===== */
 .tp-collab-add {
@@ -248,7 +226,7 @@ const SCOPED_STYLES = `
   flex: 1 1 auto; min-width: 0;
   border: 1.5px solid var(--color-border-control);
   border-radius: var(--radius-md);
-  background: var(--color-background);
+  background: var(--color-secondary);
   color: var(--color-foreground);
   font: inherit; font-size: var(--font-size-callout);
   padding: 10px 14px;
@@ -258,29 +236,7 @@ const SCOPED_STYLES = `
 .tp-collab-add-input:focus { border-color: var(--color-accent); }
 .tp-collab-add-input:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
 .tp-collab-add-input::placeholder { color: var(--color-muted); }
-
-.tp-collab-add-btn {
-  appearance: none;
-  border: 1px solid var(--color-accent-fill);
-  background: var(--color-accent-fill);
-  color: var(--color-accent-foreground);
-  cursor: pointer;
-  font: inherit; font-weight: 700; font-size: var(--font-size-callout);
-  border-radius: var(--radius-md);
-  padding: 0 20px;
-  min-height: var(--spacing-tap-min);
-  white-space: nowrap;
-  flex-shrink: 0;
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  transition: background 120ms, border-color 120ms;
-}
-.tp-collab-add-btn:hover:not(:disabled) {
-  background: var(--color-accent-deep);
-  border-color: var(--color-accent-deep);
-}
-.tp-collab-add-btn:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; box-shadow: 0 0 0 2px var(--color-background); }
-.tp-collab-add-btn:disabled { opacity: 0.55; cursor: not-allowed; }
-.tp-collab-add-btn .svg-icon { width: 14px; height: 14px; flex-shrink: 0; }
+.tp-collab-add-btn { flex-shrink: 0; }
 
 /* Role selector (新增 form 內) */
 .tp-collab-add-role-row {
@@ -290,24 +246,6 @@ const SCOPED_STYLES = `
   font-size: var(--font-size-caption2);
   color: var(--color-muted);
   font-weight: 600;
-}
-.tp-collab-add-role-pill {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 6px 12px;
-  border-radius: var(--radius-full);
-  border: 1px solid var(--color-border);
-  background: var(--color-background);
-  color: var(--color-foreground);
-  font: inherit; font-size: var(--font-size-caption);
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 120ms, border-color 120ms;
-}
-.tp-collab-add-role-pill:hover { border-color: var(--color-accent); }
-.tp-collab-add-role-pill.is-selected {
-  border-color: var(--color-accent);
-  background: var(--color-accent-subtle);
-  color: var(--color-accent-deep);
 }
 .tp-collab-add-role-pill .tp-collab-badge-dot {
   width: 6px; height: 6px; border-radius: 50%;
@@ -320,7 +258,6 @@ const SCOPED_STYLES = `
   .tp-collab-row { padding: 12px 14px; gap: 10px; }
   .tp-collab-row-avatar { width: 32px; height: 32px; font-size: var(--font-size-footnote); }
   .tp-collab-add-row { flex-direction: column; }
-  .tp-collab-add-btn { width: 100%; }
 }
 `;
 
@@ -574,7 +511,7 @@ export default function CollabPanel({ tripId }: CollabPanelProps) {
                   {editable && (
                     <button
                       type="button"
-                      className="tp-collab-remove"
+                      className="tp-collab-remove tp-btn tp-btn-inline tp-btn-destructive"
                       aria-label={`移除 ${p.email}`}
                       disabled={removingId === p.id}
                       onClick={() => { setRemoveError(''); setRemoveTarget({ id: p.id, email: p.email }); }}
@@ -620,7 +557,7 @@ export default function CollabPanel({ tripId }: CollabPanelProps) {
                   </div>
                   <button
                     type="button"
-                    className="tp-collab-remove"
+                    className="tp-collab-remove tp-btn tp-btn-inline tp-btn-destructive"
                     aria-label={`撤銷對 ${inv.invitedEmail} 的邀請`}
                     disabled={revokingEmail === inv.invitedEmail}
                     onClick={() => { setRevokeError(''); setRevokeTarget(inv.invitedEmail); }}
@@ -655,7 +592,7 @@ export default function CollabPanel({ tripId }: CollabPanelProps) {
             />
             <button
               type="button"
-              className="tp-collab-add-btn"
+              className="tp-collab-add-btn tp-btn tp-btn-primary"
               disabled={adding || !email.trim()}
               onClick={handleAdd}
               data-testid="collab-add-submit"
@@ -670,7 +607,7 @@ export default function CollabPanel({ tripId }: CollabPanelProps) {
               <button
                 key={role}
                 type="button"
-                className={`tp-collab-add-role-pill ${addRole === role ? 'is-selected' : ''}`}
+                className={`tp-collab-add-role-pill tp-btn tp-btn-inline ${addRole === role ? 'is-selected' : ''}`}
                 onClick={() => setAddRole(role)}
                 data-testid={`collab-add-role-${role}`}
               >

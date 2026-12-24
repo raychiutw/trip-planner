@@ -8,17 +8,17 @@ import { showToast } from '../../lib/toastBus';
 import { tripDestination } from '../shell/navItems';
 
 const STYLES = `
-.tp-conflicts { min-height: 100%; background: var(--color-secondary); }
+.tp-conflicts { min-height: 100%; background: var(--color-background); }
 .tp-conflicts-body { max-width: 760px; margin: 0 auto; padding: 16px 16px calc(24px + var(--nav-overlay-h)); display: flex; flex-direction: column; gap: 12px; }
 .tp-conflicts-intro { margin: 0; color: var(--color-muted); font-size: var(--font-size-footnote); line-height: 1.5; }
-.tp-conflict-card { background: var(--color-background); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: 16px; }
+.tp-conflict-card { background: var(--color-secondary); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: 16px; }
 .tp-conflict-kind { font-size: var(--font-size-caption); color: var(--color-muted); }
 .tp-conflict-kind[data-danger="true"] { color: var(--color-destructive); }
 .tp-conflict-card h3 { margin: 2px 0 10px; font-size: var(--font-size-headline); }
 .tp-conflict-sub { color: var(--color-muted); font-size: var(--font-size-footnote); }
 .tp-conflict-group-label { margin: 0 0 6px; }
 .tp-conflict-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; border: 0; padding: 0; margin: 0; }
-.tp-conflict-choice { display: flex; gap: 8px; align-items: flex-start; padding: 10px; border-radius: var(--radius-md); background: var(--color-secondary); cursor: pointer; min-height: var(--spacing-tap-min); }
+.tp-conflict-choice { display: flex; gap: 8px; align-items: flex-start; padding: 10px; border-radius: var(--radius-md); background: var(--color-tertiary); cursor: pointer; min-height: var(--spacing-tap-min); }
 .tp-conflict-choice:has(input:checked) { outline: 2px solid var(--color-accent); }
 .tp-conflict-choice input { margin-top: 3px; }
 .tp-conflict-values { display: flex; flex-direction: column; }

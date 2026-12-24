@@ -18,6 +18,7 @@ import path from 'node:path';
 const { setupApiMocks } = require('./api-mocks');
 const { SCENES, setupSceneExtras, openScene, proveScene } = require('./hig-scene-fixtures');
 const { KNOWN_TAP_VIOLATIONS, LABEL_MAX, diffViolations } = require('./hig-known-violations');
+const { lookViolations } = require('./hig-look-rules');
 
 // 量測的尺寸與字型度量依瀏覽器引擎而異；已知違規清單只以 chromium 為準，其他 project 不跑，避免棘輪在 webkit 誤紅。
 test.beforeEach(async ({}, testInfo) => {
@@ -61,7 +62,16 @@ async function tapViolations(page, scope) {
         // 行內文字連結（段落內）不適用 44px 規則
         if (el.tagName === 'A' && style.display === 'inline') continue;
         measured++;
-        if (Math.min(r.width, r.height) < min) {
+        // 內容裡的膠囊外形 36 高，點擊區由絕對定位的 ::before／::after 往外擴（#1925），要算進去。
+        let growX = 0;
+        let growY = 0;
+        for (const pseudo of ['::before', '::after']) {
+          const ps = getComputedStyle(el, pseudo);
+          if (ps.content === 'none' || ps.position !== 'absolute' || ps.pointerEvents === 'none') continue;
+          growX = Math.max(growX, -(parseFloat(ps.left) || 0) - (parseFloat(ps.right) || 0));
+          growY = Math.max(growY, -(parseFloat(ps.top) || 0) - (parseFloat(ps.bottom) || 0));
+        }
+        if (Math.min(r.width + growX, r.height + growY) < min) {
           const label = (
             el.getAttribute('aria-label') ||
             el.getAttribute('title') ||
@@ -125,6 +135,10 @@ for (const scene of SCENES) {
         const file = path.join(SHOT_DIR, vp.key, scheme, `${scene.name}.png`);
         fs.mkdirSync(path.dirname(file), { recursive: true });
         await page.screenshot({ path: file, fullPage: false });
+
+        const look = await lookViolations(page);
+        console.log(`HIGLOOK\t${scene.name}\t${vp.key}\t${scheme}\t${JSON.stringify(look)}`);
+        if (!COLLECT) expect.soft(look, `共用外觀規則（#1925）：${scene.name}`).toEqual({ buttons: [], colors: [], shapes: [], reds: [] });
 
         // 量測只在手機寬淺色做一次（尺寸與主題無關）；只有桌機寬的表面（viewports 不含 mobile）改在桌機寬量。
         const measureVp = scene.viewports && !scene.viewports.includes('mobile') ? 'desktop' : 'mobile';

@@ -24,7 +24,7 @@ export const TRIP_ACTIONS_MENU_STYLES = `
 .tp-embedded-menu {
   position: fixed;
   min-width: 200px;
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-lg);

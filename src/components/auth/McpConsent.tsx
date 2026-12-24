@@ -19,9 +19,9 @@ import { ACCESS_SCOPES, INTERSECTION_NOTE, REQUIRED_ACCESS_SCOPE, TRIP_ROLE_LABE
 const MAX_TRIPS = 50; // api 上限
 
 const STYLES = `
-.tp-mcp-card { width: 100%; background: var(--color-background); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: 28px 24px; display: flex; flex-direction: column; gap: 18px; }
+.tp-mcp-card { width: 100%; background: var(--color-secondary); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: 28px 24px; display: flex; flex-direction: column; gap: 18px; }
 .tp-mcp-head { text-align: center; display: flex; flex-direction: column; gap: 6px; align-items: center; }
-.tp-mcp-logo { width: 44px; height: 44px; border-radius: var(--radius-md); background: var(--color-accent-subtle); color: var(--color-accent-text); display: grid; place-items: center; font-weight: 700; flex-shrink: 0; }
+.tp-mcp-logo { width: 44px; height: 44px; border-radius: var(--radius-md); background: var(--color-accent-bg); color: var(--color-accent-text); display: grid; place-items: center; font-weight: 700; flex-shrink: 0; }
 .tp-mcp-eyebrow { font-size: var(--font-size-eyebrow); font-weight: 700; letter-spacing: .22em; color: var(--color-muted); }
 .tp-mcp-title { margin: 0; font-size: var(--font-size-title2); font-weight: 700; letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .tp-mcp-app { color: var(--color-accent-text); }
@@ -42,7 +42,7 @@ const STYLES = `
 .tp-mcp-summary { display: flex; flex-direction: column; gap: 6px; font-size: var(--font-size-footnote); background: var(--color-tertiary); border-radius: var(--radius-md); padding: 12px 14px; overflow-wrap: anywhere; }
 .tp-mcp-summary .muted { color: var(--color-muted); }
 .tp-mcp-actions { display: flex; gap: 12px; }
-.tp-mcp-actions .tp-btn { flex: 1; min-height: 48px; }
+.tp-mcp-actions .tp-btn { flex: 1; }
 .tp-mcp-note { font-size: var(--font-size-footnote); color: var(--color-muted); text-align: center; margin: 0; }
 `;
 

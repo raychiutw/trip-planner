@@ -76,25 +76,18 @@ const SCOPED_STYLES = `
   .tp-favorites-add-to-trip { padding: 12px; gap: 14px; }
 }
 
-/* POI summary block (mockup B1) — bg + border-left 依加收藏 POI 類型上 tone
-   （玩看買=柔褐、住移動=sage、吃=粉）；neutral/未匹配 fallback 回 accent 柔褐 */
-/* v2.55.89 V3 Phase 2：POI summary 改 neutral surface；--tone-subtle→中性 secondary、
-   --tone（左邊框）保留柔褐 accent。顯式設避免被有設 --tone-* 的祖先繼承汙染。 */
-.tp-favorites-add-to-trip .tp-form-poi-summary[data-tone="accent"],
-.tp-favorites-add-to-trip .tp-form-poi-summary[data-tone="sage"],
-.tp-favorites-add-to-trip .tp-form-poi-summary[data-tone="pink"],
-.tp-favorites-add-to-trip .tp-form-poi-summary[data-tone="neutral"] { --tone: var(--color-accent); --tone-deep: var(--color-accent-deep); --tone-subtle: var(--color-secondary); }
+/* POI summary block：卡片底不分類，只有類型文字跟著 tone */
 .tp-favorites-add-to-trip .tp-form-poi-summary {
   display: flex; flex-direction: column; gap: 4px;
   padding: 14px 16px;
-  background: var(--tone-subtle, var(--color-accent-subtle));
-  border-left: 3px solid var(--tone, var(--color-accent));
+  background: var(--color-secondary);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
 }
 .tp-favorites-add-to-trip .tp-form-poi-summary-eyebrow {
   font-size: var(--font-size-eyebrow); font-weight: 700;
   letter-spacing: 0.16em; text-transform: uppercase;
-  color: var(--tone-deep, var(--color-accent-deep));
+  color: var(--tone-text);
 }
 .tp-favorites-add-to-trip .tp-form-poi-summary-title {
   font-size: var(--font-size-callout); font-weight: 700;
@@ -148,22 +141,7 @@ const SCOPED_STYLES = `
   margin-top: 8px;
   display: flex; justify-content: center;
 }
-.tp-favorites-add-to-trip .tp-action-btn {
-  font: inherit; font-weight: 700; font-size: var(--font-size-subheadline);
-  padding: 12px 28px; border-radius: var(--radius-full);
-  background: var(--color-accent-fill); color: var(--color-accent-foreground);
-  border: 1px solid var(--color-accent-fill);
-  cursor: pointer; min-height: var(--spacing-tap-min);
-  min-width: 200px;
-}
-.tp-favorites-add-to-trip .tp-action-btn:hover:not(:disabled) {
-  filter: brightness(0.95);
-}
-.tp-favorites-add-to-trip .tp-action-btn:disabled {
-  opacity: 0.55; cursor: not-allowed;
-}
 @media (max-width: 760px) {
-  .tp-favorites-add-to-trip .tp-action-btn { width: 100%; }
 }
 
 /* Day skeleton */
@@ -193,20 +171,13 @@ const SCOPED_STYLES = `
  * 這塊渲染在 .tp-favorites-add-to-trip 容器外，原本的 root class tp-error 沒有對應樣式，
  * 顯示成裸文字加瀏覽器預設按鈕。樣式與 .favorites-error 同一套（置中卡片、膠囊按鈕）。 */
 .tp-favorites-load-error {
-  padding: 32px 24px; background: var(--color-background);
+  padding: 32px 24px; background: var(--color-secondary);
   border: 1px solid var(--color-border); border-radius: var(--radius-md);
   text-align: center;
   display: flex; flex-direction: column; align-items: center; gap: 12px;
 }
 .tp-favorites-load-error-title { margin: 0; font-weight: 700; color: var(--color-foreground); }
 .tp-favorites-load-error-desc { margin: 0; color: var(--color-muted); font-size: var(--font-size-footnote); }
-.tp-favorites-load-error-btn {
-  font: inherit; font-weight: 600; padding: 8px 18px;
-  border-radius: var(--radius-full); border: 1px solid var(--color-border);
-  background: var(--color-secondary); color: var(--color-foreground);
-  min-height: var(--spacing-tap-min); cursor: pointer;
-}
-.tp-favorites-load-error-btn:hover { background: var(--color-hover); }
 
 /* Submit error */
 .tp-favorites-add-to-trip .tp-error {
@@ -546,7 +517,7 @@ export default function AddPoiFavoriteToTripPage() {
           <div className="tp-form-actions">
             <button
               type="submit"
-              className="tp-action-btn"
+              className="tp-action-btn tp-btn"
               disabled={!canSubmit}
               data-testid="favorites-add-to-trip-submit"
             >

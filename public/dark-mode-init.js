@@ -45,7 +45,7 @@
         });
       }
       var meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) meta.setAttribute('content', '#1C1C1E');
+      if (meta) meta.setAttribute('content', '#1E1712');
     }
   } catch (_) {
     /* fail silently — useDarkMode hook 仍會 mount 後 catch up */

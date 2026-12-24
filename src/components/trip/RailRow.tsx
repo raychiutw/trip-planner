@@ -493,7 +493,7 @@ export const RailRow = memo(function RailRow({ entry, index, expanded, onToggle,
                       走 toast (見 noteAutosave 旁 useEffect)。 */}
                   <button
                     type="button"
-                    className="tp-rail-note-cancel"
+                    className="tp-rail-note-cancel tp-btn tp-btn-inline"
                     onClick={(e) => { e.stopPropagation(); void closeEditNote(); }}
                     data-testid={`timeline-rail-note-close-${entry.id}`}
                   >

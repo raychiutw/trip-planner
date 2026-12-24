@@ -81,64 +81,50 @@ const STYLE = `
  * —— 那是 W11 範圍）。fill 態（建立/pill.on/copy）用 --color-accent-fill + --color-accent-foreground
  * （純 --color-accent 白字對比 3.77 未過 AA，owner 2026-07-20 已裁決）；tonal 態（seg.on/badge/new）
  * 用 --color-accent-subtle + --color-accent-text；backdrop/shadow 的 rgba 屬 overlay/陰影、雙態通用保留。 */
-.tp-sharemodal{background:var(--color-background);color:var(--color-foreground);width:100%;max-width:460px;border-radius:14px;box-shadow:0 16px 48px rgba(42,31,24,.3);padding:20px;font-family:inherit;margin:auto;}
+.tp-sharemodal{background:var(--color-secondary);color:var(--color-foreground);width:100%;max-width:460px;border-radius:14px;box-shadow:0 16px 48px rgba(42,31,24,.3);padding:20px;font-family:inherit;margin:auto;}
 /* 觸控目標 ≥ 44（#1587 20）：一條規則涵蓋所有可點元素，新增按鈕時加進這個選擇器。 */
-.tp-sharemodal-x,.tp-sharemodal-input,.tp-sharemodal-pill,.tp-sharemodal-seg button,.tp-sharemodal-anon,.tp-sharemodal-create,.tp-sharemodal-act,.tp-sharemodal-copy,.tp-sharemodal-newrow2 button{min-height:var(--spacing-tap-min);}
+
+.tp-sharemodal-input,.tp-sharemodal-anon {min-height:var(--spacing-tap-min);}
 .tp-sharemodal-head{display:flex;align-items:center;gap:8px;}
 .tp-sharemodal-head h2{font-size:1.125rem;font-weight:700;margin:0;margin-right:auto;}
-.tp-sharemodal-x{min-width:var(--spacing-tap-min);/* ✕ 撐到 44px 比原本約 27px 高出 17px：上下負 margin 各 8px 抵銷，標題列高度不變；右側 -10px 讓字形視覺右緣仍對齊對話框內距 */margin:-8px -10px -8px 0;border:none;background:transparent;font-size:1.125rem;color:var(--color-muted);cursor:pointer;line-height:1;padding:4px;}
+.tp-sharemodal-x { margin:-8px -10px -8px 0; }
 .tp-sharemodal-sub{font-size:0.8125rem;color:var(--color-muted);line-height:1.5;margin:8px 0 14px;}
 .tp-sharemodal-seclabel{font-size:0.75rem;font-weight:700;color:var(--color-muted);letter-spacing:.04em;margin:13px 0 8px;}
-.tp-sharemodal-createbox{background:var(--color-secondary);border:1px solid var(--color-border);border-radius:12px;padding:14px;}
+.tp-sharemodal-createbox{background:var(--color-tertiary);border:1px solid var(--color-border);border-radius:12px;padding:14px;}
 .tp-sharemodal-createbox .tp-sharemodal-seclabel:first-child{margin-top:0;}
-.tp-sharemodal-input{width:100%;font-size:var(--font-size-body);font-family:inherit;border:1px solid var(--color-border);border-radius:8px;padding:8px 10px;background:var(--color-background);color:var(--color-foreground);}
+.tp-sharemodal-input{width:100%;font-size:var(--font-size-body);font-family:inherit;border:1px solid var(--color-border);border-radius:8px;padding:8px 10px;background:var(--color-secondary);color:var(--color-foreground);}
 .tp-sharemodal-pills{display:flex;flex-wrap:wrap;gap:7px;}
-.tp-sharemodal-pill{font-size:0.8125rem;font-weight:600;padding:6px 12px;border-radius:9999px;border:1px solid var(--color-border);background:var(--color-background);color:var(--color-muted);cursor:pointer;font-family:inherit;}
-.tp-sharemodal-pill.on{background:var(--color-accent-fill);border-color:var(--color-accent-fill);color:var(--color-accent-foreground);}
 .tp-sharemodal-hint{font-size:0.75rem;color:var(--color-muted);margin-top:7px;line-height:1.5;}
-/* 單列、等寬分配；窄螢幕放不下時橫向捲動，不再折成只剩「自訂」的孤列（#1587 19） */
-.tp-sharemodal-seg{display:flex;flex-wrap:nowrap;border:1px solid var(--color-border);border-radius:8px;overflow-x:auto;max-width:100%;}
-.tp-sharemodal-seg button{flex:1 0 auto;white-space:nowrap;font-size:0.8125rem;font-family:inherit;padding:7px 10px;border:none;background:var(--color-background);color:var(--color-muted);cursor:pointer;border-right:1px solid var(--color-border);}
-.tp-sharemodal-seg button:last-child{border-right:none;}
-.tp-sharemodal-seg button.on{background:var(--color-accent-subtle);color:var(--color-accent-text);font-weight:700;}
+.tp-sharemodal-seg button { padding: 0 4px; }
 .tp-sharemodal-datefield{margin-top:8px;}
 .tp-sharemodal-anon{display:flex;align-items:center;gap:8px;font-size:0.8125rem;margin-top:13px;cursor:pointer;}
 .tp-sharemodal-anon input{width:17px;height:17px;accent-color:var(--color-accent-fill);}
-.tp-sharemodal-create{width:100%;margin-top:13px;border:none;border-radius:9px;background:var(--color-accent-fill);color:var(--color-accent-foreground);font-weight:700;font-size:0.875rem;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;}
-.tp-sharemodal-create:disabled{opacity:.55;cursor:default;}
-.tp-sharemodal-create svg{width:16px;height:16px;}
-.tp-sharemodal-new{background:var(--color-accent-subtle);border:1px solid var(--color-accent-bg);border-radius:10px;padding:12px;margin-top:14px;}
+.tp-sharemodal-create { margin-top:13px; }
+.tp-sharemodal-new{background:var(--color-accent-bg);border:1px solid var(--color-accent-bg);border-radius:10px;padding:12px;margin-top:14px;}
 .tp-sharemodal-new-lbl{font-size:0.75rem;font-weight:600;color:var(--color-accent-text);margin-bottom:8px;}
 .tp-sharemodal-urlrow{display:flex;gap:8px;}
-.tp-sharemodal-url{flex:1;min-width:0;font-size:0.8125rem;font-family:inherit;border:1px solid var(--color-border);border-radius:8px;padding:8px 10px;background:var(--color-background);color:var(--color-foreground);}
-.tp-sharemodal-copy{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;border:none;border-radius:8px;background:var(--color-accent-fill);color:var(--color-accent-foreground);font-weight:600;font-size:0.8125rem;font-family:inherit;padding:0 12px;cursor:pointer;}
-.tp-sharemodal-copy svg{width:15px;height:15px;}
+.tp-sharemodal-url{flex:1;min-width:0;font-size:0.8125rem;font-family:inherit;border:1px solid var(--color-border);border-radius:8px;padding:8px 10px;background:var(--color-secondary);color:var(--color-foreground);}
+.tp-sharemodal-copy { flex:0 0 auto; }
 .tp-sharemodal-newrow2{display:flex;gap:8px;margin-top:8px;}
-.tp-sharemodal-newrow2 button{flex:1;border:1px solid var(--color-accent-bg);border-radius:8px;background:var(--color-background);color:var(--color-accent-text);font-weight:600;font-size:0.8125rem;font-family:inherit;padding:8px;display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;}
-.tp-sharemodal-newrow2 svg{width:15px;height:15px;}
-.tp-sharemodal-qr{margin-top:10px;text-align:center;}
-.tp-sharemodal-qr img{width:180px;height:180px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-background);}
+.tp-sharemodal-qr { margin-top:10px; }
+.tp-sharemodal-qr img{width:180px;height:180px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-secondary);}
 .tp-sharemodal-error{font-size:0.8125rem;color:var(--color-destructive);margin-top:10px;}
-.tp-sharemodal-card{border:1px solid var(--color-border);border-radius:11px;padding:13px;margin-top:10px;background:var(--color-background);}
-.tp-sharemodal-card.editing{border-color:var(--color-accent);box-shadow:0 0 0 2px var(--color-accent-subtle);}
-.tp-sharemodal-card.revoked{opacity:.65;background:var(--color-secondary);}
+.tp-sharemodal-card{border:1px solid var(--color-border);border-radius:11px;padding:13px;margin-top:10px;background:var(--color-secondary);}
+.tp-sharemodal-card.editing{border-color:var(--color-accent);box-shadow:0 0 0 2px var(--color-accent-bg);}
+.tp-sharemodal-card.revoked{opacity:.65;background:var(--color-tertiary);}
 .tp-sharemodal-cardtop{display:flex;align-items:center;gap:8px;font-size:0.8125rem;}
 .tp-sharemodal-cardname{font-weight:700;}
 .tp-sharemodal-cardmeta{color:var(--color-muted);}
 .tp-sharemodal-views{margin-left:auto;font-weight:600;color:var(--color-foreground);}
-.tp-sharemodal-badge{font-size:0.75rem;font-weight:600;padding:2px 8px;border-radius:9999px;background:var(--color-accent-subtle);color:var(--color-accent-text);}
+.tp-sharemodal-badge{font-size:0.75rem;font-weight:600;padding:2px 8px;border-radius:9999px;background:var(--color-accent-bg);color:var(--color-accent-text);}
 .tp-sharemodal-badge.expired{background:var(--color-tertiary);color:var(--color-muted);}
-.tp-sharemodal-badge.anon{background:var(--color-accent-subtle);color:var(--color-accent-text);}
+.tp-sharemodal-badge.anon{background:var(--color-accent-bg);color:var(--color-accent-text);}
 .tp-sharemodal-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:9px;}
-.tp-sharemodal-chip{font-size:0.75rem;padding:3px 9px;border-radius:9999px;background:var(--color-secondary);color:var(--color-muted);border:1px solid var(--color-border);}
+.tp-sharemodal-chip{font-size:0.75rem;padding:3px 9px;border-radius:9999px;background:var(--color-tertiary);color:var(--color-muted);border:1px solid var(--color-border);}
 .tp-sharemodal-exp{font-size:0.75rem;color:var(--color-muted);margin-top:8px;display:flex;align-items:center;gap:5px;}
 .tp-sharemodal-exp svg{width:13px;height:13px;}
 .tp-sharemodal-acts{display:flex;gap:8px;margin-top:11px;padding-top:11px;border-top:1px solid var(--color-border);flex-wrap:wrap;}
-.tp-sharemodal-act{font-size:0.8125rem;font-family:inherit;padding:6px 10px;border-radius:7px;border:1px solid var(--color-border);background:var(--color-background);color:var(--color-muted);cursor:pointer;display:inline-flex;align-items:center;gap:4px;}
-.tp-sharemodal-act:disabled{opacity:.55;cursor:default;}
-.tp-sharemodal-act svg{width:14px;height:14px;}
-.tp-sharemodal-act.rotate{color:var(--color-accent-text);border-color:var(--color-accent-bg);}
-.tp-sharemodal-act.del{margin-left:auto;color:var(--color-destructive);border-color:var(--color-destructive);}
+.tp-sharemodal-act.tp-btn-destructive { margin-left:auto; }
 .tp-sharemodal-editbox{margin-top:10px;padding-top:10px;border-top:1px dashed var(--color-border);}
 .tp-sharemodal-editbox .tp-sharemodal-seclabel:first-child{margin-top:0;}
 .tp-sharemodal-revhead{display:flex;align-items:center;gap:6px;width:100%;font-size:0.75rem;font-weight:700;color:var(--color-muted);letter-spacing:.04em;margin:18px 0 8px;cursor:pointer;background:none;border:none;font-family:inherit;padding:0;text-align:left;}
@@ -325,7 +311,7 @@ export default function ShareLinkModal({ tripId, open, onClose }: { tripId: stri
       >
         <div className="tp-sharemodal-head">
           <h2 id="tp-sharemodal-title">分享這個行程</h2>
-          <button type="button" className="tp-sharemodal-x" onClick={onClose} aria-label="關閉對話框">✕</button>
+          <button type="button" className="tp-sharemodal-x tp-btn tp-btn-circle" onClick={onClose} aria-label="關閉對話框">✕</button>
         </div>
         <p className="tp-sharemodal-sub">建立公開連結，對方不用登入就能看（唯讀）。可開多個連結，各自設定。</p>
 
@@ -335,16 +321,16 @@ export default function ShareLinkModal({ tripId, open, onClose }: { tripId: stri
           <div className="tp-sharemodal-seclabel">要公開哪些區塊？</div>
           <div className="tp-sharemodal-pills">
             {SECTION_ORDER.map((s) => (
-              <button key={s} type="button" className={`tp-sharemodal-pill${sections.has(s) ? ' on' : ''}`} aria-pressed={sections.has(s)} onClick={() => setSections((p) => toggle(p, s))} data-testid={`share-section-${s}`}>
+              <button key={s} type="button" className={`tp-sharemodal-pill tp-btn tp-btn-inline`} aria-pressed={sections.has(s)} onClick={() => setSections((p) => toggle(p, s))} data-testid={`share-section-${s}`}>
                 {SECTION_LABELS[s]}
               </button>
             ))}
           </div>
           <div className="tp-sharemodal-hint">行程本體（每日景點/交通）一律公開。緊急聯絡與預訂預設關閉（含電話、訂房編號）。</div>
           <div className="tp-sharemodal-seclabel">有效期限</div>
-          <div className="tp-sharemodal-seg">
+          <div className="tp-sharemodal-seg tp-segment">
             {EXPIRY_PRESETS.map((p) => (
-              <button key={p.k} type="button" className={expiryKey === p.k ? 'on' : ''} aria-pressed={expiryKey === p.k} onClick={() => setExpiryKey(p.k)} data-testid={`share-expiry-${p.k}`}>
+              <button key={p.k} type="button" className={expiryKey === p.k ? 'is-active' : ''} aria-pressed={expiryKey === p.k} onClick={() => setExpiryKey(p.k)} data-testid={`share-expiry-${p.k}`}>
                 {p.label}
               </button>
             ))}
@@ -357,7 +343,7 @@ export default function ShareLinkModal({ tripId, open, onClose }: { tripId: stri
           <label className="tp-sharemodal-anon">
             <input type="checkbox" checked={anon} onChange={(e) => setAnon(e.target.checked)} data-testid="share-anon" /> 匿名分享（不顯示我的名字）
           </label>
-          <button type="button" className="tp-sharemodal-create" onClick={onCreate} disabled={busy} data-testid="share-create">
+          <button type="button" className="tp-sharemodal-create tp-btn tp-btn-primary tp-btn-block" onClick={onCreate} disabled={busy} data-testid="share-create">
             <Icon name="plus" /> 建立分享連結
           </button>
         </div>
@@ -367,16 +353,16 @@ export default function ShareLinkModal({ tripId, open, onClose }: { tripId: stri
             <div className="tp-sharemodal-new-lbl">新連結（只會顯示這一次，請立即複製或存 QR）</div>
             <div className="tp-sharemodal-urlrow">
               <input className="tp-sharemodal-url" readOnly value={absUrl} onFocus={(e) => e.currentTarget.select()} data-testid="share-url" />
-              <button type="button" className="tp-sharemodal-copy" onClick={onCopy} data-testid="share-copy-url">
+              <button type="button" className="tp-sharemodal-copy tp-btn tp-btn-primary" onClick={onCopy} data-testid="share-copy-url">
                 <Icon name={copied ? 'check' : 'copy'} /> {copied ? '已複製' : '複製'}
               </button>
             </div>
             <div className="tp-sharemodal-newrow2">
-              <button type="button" onClick={() => setQrOpen((v) => !v)} data-testid="share-qr-toggle">
+              <button type="button" className="tp-btn tp-btn-inline" onClick={() => setQrOpen((v) => !v)} data-testid="share-qr-toggle">
                 <Icon name="maximize" /> {qrOpen ? '隱藏 QR' : '顯示 QR'}
               </button>
               {typeof navigator !== 'undefined' && 'share' in navigator && (
-                <button type="button" onClick={onShareNative} data-testid="share-native">
+                <button type="button" className="tp-btn tp-btn-inline" onClick={onShareNative} data-testid="share-native">
                   <Icon name="send" /> 分享…
                 </button>
               )}
@@ -413,15 +399,15 @@ export default function ShareLinkModal({ tripId, open, onClose }: { tripId: stri
                   <div className="tp-sharemodal-seclabel">公開區塊（同一網址，不必重新產生）</div>
                   <div className="tp-sharemodal-pills">
                     {SECTION_ORDER.map((s) => (
-                      <button key={s} type="button" className={`tp-sharemodal-pill${edit.sections.has(s) ? ' on' : ''}`} aria-pressed={edit.sections.has(s)} onClick={() => setEdit({ ...edit, sections: toggle(edit.sections, s) })}>
+                      <button key={s} type="button" className={`tp-sharemodal-pill tp-btn tp-btn-inline`} aria-pressed={edit.sections.has(s)} onClick={() => setEdit({ ...edit, sections: toggle(edit.sections, s) })}>
                         {SECTION_LABELS[s]}
                       </button>
                     ))}
                   </div>
                   <div className="tp-sharemodal-seclabel">有效期限</div>
-                  <div className="tp-sharemodal-seg">
+                  <div className="tp-sharemodal-seg tp-segment">
                     {EXPIRY_PRESETS.map((p) => (
-                      <button key={p.k} type="button" className={edit.expiryKey === p.k ? 'on' : ''} aria-pressed={edit.expiryKey === p.k} onClick={() => setEdit({ ...edit, expiryKey: p.k })}>
+                      <button key={p.k} type="button" className={edit.expiryKey === p.k ? 'is-active' : ''} aria-pressed={edit.expiryKey === p.k} onClick={() => setEdit({ ...edit, expiryKey: p.k })}>
                         {p.label}
                       </button>
                     ))}
@@ -435,8 +421,8 @@ export default function ShareLinkModal({ tripId, open, onClose }: { tripId: stri
                     <input type="checkbox" checked={edit.anon} onChange={(e) => setEdit({ ...edit, anon: e.target.checked })} /> 匿名分享
                   </label>
                   <div className="tp-sharemodal-acts" style={{ borderTop: 'none', paddingTop: 6 }}>
-                    <button type="button" className="tp-sharemodal-act rotate" disabled={busy} onClick={saveEdit} data-testid={`share-save-${l.id}`}>儲存</button>
-                    <button type="button" className="tp-sharemodal-act" onClick={() => { setEditingId(null); setEdit(null); }}>取消</button>
+                    <button type="button" className="tp-sharemodal-act tp-btn tp-btn-inline" disabled={busy} onClick={saveEdit} data-testid={`share-save-${l.id}`}>儲存</button>
+                    <button type="button" className="tp-sharemodal-act tp-btn tp-btn-inline" onClick={() => { setEditingId(null); setEdit(null); }}>取消</button>
                   </div>
                 </div>
               ) : (
@@ -449,19 +435,19 @@ export default function ShareLinkModal({ tripId, open, onClose }: { tripId: stri
                   <div className="tp-sharemodal-exp"><Icon name="clock" /> {exp.text}</div>
                   <div className="tp-sharemodal-acts">
                     {isActive && (
-                      <button type="button" className="tp-sharemodal-act" disabled={busy} onClick={() => startEdit(l)} data-testid={`share-edit-btn-${l.id}`}>
+                      <button type="button" className="tp-sharemodal-act tp-btn tp-btn-inline" disabled={busy} onClick={() => startEdit(l)} data-testid={`share-edit-btn-${l.id}`}>
                         <Icon name="pencil" /> 編輯
                       </button>
                     )}
                     {isActive && (
-                      <button type="button" className="tp-sharemodal-act rotate" disabled={busy} onClick={() => mutate(() => rotateShare(tripId, l.id), (r) => { const rr = r as { token: string; url: string }; setCreated({ token: rr.token, url: rr.url }); setQrOpen(false); setCopied(false); })} data-testid={`share-rotate-${l.id}`}>
+                      <button type="button" className="tp-sharemodal-act tp-btn tp-btn-inline" disabled={busy} onClick={() => mutate(() => rotateShare(tripId, l.id), (r) => { const rr = r as { token: string; url: string }; setCreated({ token: rr.token, url: rr.url }); setQrOpen(false); setCopied(false); })} data-testid={`share-rotate-${l.id}`}>
                         <Icon name="refresh-cw" /> 重新產生
                       </button>
                     )}
                     {isActive && (
-                      <button type="button" className="tp-sharemodal-act" disabled={busy} onClick={() => mutate(() => revokeShare(tripId, l.id))} data-testid={`share-revoke-${l.id}`}>關閉連結</button>
+                      <button type="button" className="tp-sharemodal-act tp-btn tp-btn-inline" disabled={busy} onClick={() => mutate(() => revokeShare(tripId, l.id))} data-testid={`share-revoke-${l.id}`}>關閉連結</button>
                     )}
-                    <button type="button" className="tp-sharemodal-act del" disabled={busy} onClick={() => mutate(() => deleteShare(tripId, l.id))} data-testid={`share-delete-${l.id}`}>
+                    <button type="button" className="tp-sharemodal-act tp-btn tp-btn-inline tp-btn-destructive" disabled={busy} onClick={() => mutate(() => deleteShare(tripId, l.id))} data-testid={`share-delete-${l.id}`}>
                       <Icon name="trash" /> 刪除
                     </button>
                   </div>
@@ -485,7 +471,7 @@ export default function ShareLinkModal({ tripId, open, onClose }: { tripId: stri
                   </div>
                   <div className="tp-sharemodal-acts">
                     <span className="tp-sharemodal-exp" style={{ margin: 0 }}>保留瀏覽統計</span>
-                    <button type="button" className="tp-sharemodal-act del" disabled={busy} onClick={() => mutate(() => deleteShare(tripId, l.id))} data-testid={`share-delete-${l.id}`}>
+                    <button type="button" className="tp-sharemodal-act tp-btn tp-btn-inline tp-btn-destructive" disabled={busy} onClick={() => mutate(() => deleteShare(tripId, l.id))} data-testid={`share-delete-${l.id}`}>
                       <Icon name="trash" /> 刪除
                     </button>
                   </div>

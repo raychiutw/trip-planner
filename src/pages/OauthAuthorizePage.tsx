@@ -26,27 +26,23 @@ const SCOPED_STYLES = `
 .tp-authz-shell { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; padding: 32px 20px; background: var(--color-background); color: var(--color-foreground); }
 .tp-authz-wrap { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 20px; }
 .tp-authz-wrap-wide { max-width: 480px; }
-.tp-authz-shell:has(.tp-authz-wrap-wide) { background: var(--color-secondary); }
+.tp-authz-shell:has(.tp-authz-wrap-wide) { background: var(--color-background); }
 .tp-authz-brand { font-size: var(--font-size-eyebrow); font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase; color: var(--color-muted); text-align: center; }
 .tp-authz-title { font-size: var(--font-size-title2); font-weight: 700; letter-spacing: -0.01em; text-align: center; margin: 0; }
-.tp-authz-card { border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-background); padding: 22px 20px; display: flex; flex-direction: column; gap: 16px; }
+.tp-authz-card { border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-secondary); padding: 22px 20px; display: flex; flex-direction: column; gap: 16px; }
 .tp-authz-field { display: flex; flex-direction: column; gap: 6px; }
 .tp-authz-label { font-size: var(--font-size-footnote); font-weight: 600; }
-.tp-authz-input { font: inherit; font-size: var(--font-size-callout); padding: 12px 14px; min-height: var(--spacing-tap-min); border-radius: var(--radius-md); border: 1px solid var(--color-border); background: var(--color-background); color: var(--color-foreground); }
-.tp-authz-input:focus-visible, .tp-authz-btn:focus-visible, .tp-authz-link:focus-visible, .tp-authz-disc summary:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
-.tp-authz-scopes { background: var(--color-accent-subtle); border-radius: var(--radius-md); padding: 14px; margin: 0 12px 12px; display: flex; flex-direction: column; gap: 10px; }
+.tp-authz-input { font: inherit; font-size: var(--font-size-callout); padding: 12px 14px; min-height: var(--spacing-tap-min); border-radius: var(--radius-md); border: 1px solid var(--color-border); background: var(--color-secondary); color: var(--color-foreground); }
+.tp-authz-input:focus-visible, .tp-authz-link:focus-visible, .tp-authz-disc summary:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+.tp-authz-scopes { background: var(--color-accent-bg); border-radius: var(--radius-md); padding: 14px; margin: 0 12px 12px; display: flex; flex-direction: column; gap: 10px; }
 .tp-authz-scope { display: flex; gap: 8px; font-size: var(--font-size-footnote); align-items: flex-start; }
-.tp-authz-scope svg { width: 18px; height: 18px; flex-shrink: 0; color: var(--color-accent); margin-top: 1px; }
-.tp-authz-btn { font: inherit; font-size: var(--font-size-callout); font-weight: 600; min-height: var(--spacing-tap-min); padding: 12px 20px; border-radius: var(--radius-md); cursor: pointer; border: 1px solid var(--color-accent-fill); background: var(--color-accent-fill); color: var(--color-accent-foreground); }
-.tp-authz-btn-out { background: transparent; color: var(--color-accent-text); border-color: var(--color-accent-text); display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; }
-.tp-authz-btn-out svg { width: 22px; height: 22px; flex: none; }
+.tp-authz-scope svg { width: 18px; height: 18px; flex-shrink: 0; color: var(--color-accent-text); margin-top: 1px; }
 .tp-authz-or { display: flex; align-items: center; gap: 12px; color: var(--color-muted); font-size: var(--font-size-footnote); }
 .tp-authz-or::before, .tp-authz-or::after { content: ""; flex: 1; height: 1px; background: var(--color-border); }
-.tp-authz-btn[disabled] { opacity: 0.6; cursor: default; }
 .tp-authz-link { background: none; border: 0; font: inherit; font-size: var(--font-size-footnote); color: var(--color-accent-text); text-decoration: underline; cursor: pointer; padding: 8px; min-height: var(--spacing-tap-min); }
 .tp-authz-note { font-size: var(--font-size-footnote); color: var(--color-muted); text-align: center; margin: 0; }
 .tp-authz-chip { display: flex; align-items: center; gap: 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: 12px 14px; }
-.tp-authz-avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--color-accent-bg); color: var(--color-accent-text-on-tonal); display: grid; place-items: center; font-weight: 700; flex-shrink: 0; }
+.tp-authz-avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--color-accent-bg); color: var(--color-accent-text); display: grid; place-items: center; font-weight: 700; flex-shrink: 0; }
 .tp-authz-chip-main { flex: 1; min-width: 0; }
 .tp-authz-chip-main strong { display: block; font-size: var(--font-size-callout); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tp-authz-chip-main span { font-size: var(--font-size-footnote); color: var(--color-muted); display: block; }
@@ -144,11 +140,11 @@ export default function OauthAuthorizePage() {
                   onChange={(e) => setPassword(e.target.value)} data-testid="authz-password"
                   aria-invalid={credentialInvalid || undefined} aria-describedby={describedBy} /></label>
               <PasswordToggle {...pw.toggleProps} testId="authz-password-toggle" />
-              <button className="tp-authz-btn" type="submit" disabled={busy} data-testid="authz-login-submit">登入</button>
+              <button className="tp-authz-btn tp-btn tp-btn-primary tp-btn-block" type="submit" disabled={busy} data-testid="authz-login-submit">登入</button>
               {bio && (
                 <>
                   <div className="tp-authz-or" aria-hidden="true">或</div>
-                  <button className="tp-authz-btn tp-authz-btn-out" type="button" onClick={onBioLogin} disabled={busy} data-testid="authz-bio-login">
+                  <button className="tp-authz-btn tp-btn tp-btn-block" type="button" onClick={onBioLogin} disabled={busy} data-testid="authz-bio-login">
                     <BioIcon faceId={bio.faceId} /><span>{bio.text}</span>
                   </button>
                   {bioMissing && <ErrorBanner message="請先輸入電子郵件與密碼，再用此方式登入。" testId="authz-bio-required" />}
@@ -187,7 +183,7 @@ export default function OauthAuthorizePage() {
                   })}
                 </div>
               </details>
-              <button className="tp-authz-btn" type="button" onClick={onContinue} disabled={busy} data-testid="authz-continue">繼續</button>
+              <button className="tp-authz-btn tp-btn tp-btn-primary tp-btn-block" type="button" onClick={onContinue} disabled={busy} data-testid="authz-continue">繼續</button>
               <button className="tp-authz-link" type="button" onClick={onSwitchAccount} data-testid="authz-switch-account">使用其他帳號</button>
             </div>
           </>

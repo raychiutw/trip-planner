@@ -26,15 +26,6 @@ const PLACEHOLDER_STYLES = `
   font-size: var(--font-size-callout); color: var(--color-muted);
   max-width: 480px; margin-bottom: 28px;
 }
-.tp-placeholder .ph-cta {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 12px 20px; border-radius: var(--radius-full);
-  background: var(--color-accent-fill); color: var(--color-accent-foreground);
-  text-decoration: none;
-  font: inherit; font-size: var(--font-size-footnote); font-weight: 600;
-  min-height: var(--spacing-tap-min);
-}
-.tp-placeholder .ph-cta:hover { filter: brightness(var(--hover-brightness)); }
 `;
 
 export interface PlaceholderProps {
@@ -66,7 +57,7 @@ export default function Placeholder({
       <div className="ph-eyebrow">{eyebrow}</div>
       <h1>{title}</h1>
       <p className="ph-sub">{body}</p>
-      <Link to={ctaHref} className="ph-cta">{ctaLabel}</Link>
+      <Link to={ctaHref} className="ph-cta tp-btn tp-btn-primary">{ctaLabel}</Link>
     </div>
   );
 }

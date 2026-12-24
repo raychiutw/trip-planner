@@ -8,30 +8,7 @@
 import { useDarkMode } from '../../hooks/useDarkMode';
 
 const SCOPED_STYLES = `
-.tp-theme-toggle {
-  display: grid; grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
-  padding: 4px;
-  background: var(--color-secondary);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-full);
-}
-.tp-theme-toggle-btn {
-  border: none; background: transparent;
-  font: inherit; font-size: var(--font-size-caption2); font-weight: 600;
-  padding: 12px 8px; border-radius: var(--radius-full);
-  cursor: pointer; color: var(--color-muted);
-  transition: background 120ms, color 120ms;
-  min-height: 44px;
-}
-.tp-theme-toggle-btn:hover:not([aria-pressed="true"]) { color: var(--color-foreground); }
-.tp-theme-toggle-btn[aria-pressed="true"] {
-  /* QA 2026-04-26 BUG-006：跟 NewTripModal segmented 一致 — accent border +
-   * shadow-md，active 一眼看得出。原 shadow-sm 對比度不足。 */
-  background: var(--color-background);
-  color: var(--color-accent-deep);
-  box-shadow: var(--shadow-md), inset 0 0 0 1.5px var(--color-accent);
-}
+.tp-theme-toggle { align-self: stretch; }
 `;
 
 const OPTIONS: Array<{ key: 'light' | 'auto' | 'dark'; label: string }> = [
@@ -50,7 +27,7 @@ export default function ThemeToggle({ testId = 'theme' }: ThemeToggleProps = {})
   return (
     <>
       <style>{SCOPED_STYLES}</style>
-      <div className="tp-theme-toggle" role="group" aria-label="深淺模式" data-testid={`${testId}-toggle`}>
+      <div className="tp-theme-toggle tp-segment" role="group" aria-label="深淺模式" data-testid={`${testId}-toggle`}>
         {OPTIONS.map((o) => (
           <button
             key={o.key}

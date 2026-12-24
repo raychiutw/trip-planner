@@ -20,7 +20,7 @@ export const TRIP_TIME_PICKER_STYLES = `
   min-height: var(--spacing-tap-min, 44px);
   border: 1.5px solid var(--color-border);
   border-radius: var(--radius-md);
-  background-color: var(--color-background);
+  background-color: var(--color-secondary);
   color: var(--color-foreground);
   font: inherit;
   font-size: 1.375rem;
@@ -40,7 +40,7 @@ export const TRIP_TIME_PICKER_STYLES = `
   border-color: var(--color-accent);
 }
 .tp-time-trigger[data-open] {
-  box-shadow: 0 0 0 3px var(--color-accent-subtle);
+  box-shadow: 0 0 0 3px var(--color-accent-bg);
 }
 .tp-time-trigger:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
 .tp-time-trigger:disabled {
@@ -65,7 +65,7 @@ export const TRIP_TIME_PICKER_STYLES = `
 
 /* === Popover === */
 .tp-time-popover {
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1.5px solid var(--color-border);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-lg);
@@ -137,8 +137,8 @@ export const TRIP_TIME_PICKER_STYLES = `
   text-align: center;
 }
 .tp-time-cell:hover {
-  background: var(--color-accent-subtle);
-  color: var(--color-accent-deep);
+  background: var(--color-accent-bg);
+  color: var(--color-accent-text);
 }
 .tp-time-cell.is-selected {
   background: var(--color-accent-fill);
@@ -164,7 +164,7 @@ export const TRIP_TIME_PICKER_STYLES = `
   padding: 0 18px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-full);
-  background: var(--color-background);
+  background: var(--color-tertiary);
   color: var(--color-muted);
   font: inherit;
   font-size: var(--font-size-footnote);

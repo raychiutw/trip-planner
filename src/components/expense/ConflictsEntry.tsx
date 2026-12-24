@@ -4,7 +4,7 @@ import { parseConflictPath } from '../../lib/expenseConflictView';
 import type { ConflictInbox } from '../../lib/offline/conflictInbox';
 
 const STYLES = `
-.tp-conflicts-entry { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; padding: 12px 16px; min-height: var(--spacing-tap-min); border-radius: var(--radius-lg); background: var(--color-background); border: 1px solid var(--color-border); color: var(--color-destructive); font-weight: 600; text-decoration: none; }
+.tp-conflicts-entry { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; padding: 12px 16px; min-height: var(--spacing-tap-min); border-radius: var(--radius-lg); background: var(--color-secondary); border: 1px solid var(--color-border); color: var(--color-destructive); font-weight: 600; text-decoration: none; }
 .tp-conflicts-entry:hover { filter: brightness(var(--hover-brightness)); }
 `;
 

@@ -16,7 +16,7 @@ import Icon from '../components/shared/Icon';
 const SCOPED_STYLES = `
 .tp-notif-shell {
   min-height: 100%;
-  background: var(--color-secondary);
+  background: var(--color-background);
   overflow-y: auto;
 }
 .tp-notif-inner {
@@ -28,7 +28,7 @@ const SCOPED_STYLES = `
   .tp-notif-inner { padding: 40px 24px 80px; gap: 24px; }
 }
 .tp-notif-stub {
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   padding: 32px 20px;
@@ -37,8 +37,8 @@ const SCOPED_STYLES = `
 }
 .tp-notif-stub-icon {
   width: 56px; height: 56px; border-radius: 50%;
-  background: var(--color-accent-subtle);
-  color: var(--color-accent);
+  background: var(--color-accent-bg);
+  color: var(--color-accent-text);
   display: grid; place-items: center;
 }
 .tp-notif-stub-icon .svg-icon { width: 28px; height: 28px; }
@@ -53,7 +53,7 @@ const SCOPED_STYLES = `
   max-width: 360px;
 }
 .tp-notif-list {
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   overflow: hidden;
@@ -66,7 +66,7 @@ const SCOPED_STYLES = `
 .tp-notif-row:last-child { border-bottom: none; }
 .tp-notif-row-icon {
   width: 36px; height: 36px; border-radius: var(--radius-md);
-  background: var(--color-secondary);
+  background: var(--color-tertiary);
   color: var(--color-muted);
   display: grid; place-items: center;
   flex-shrink: 0;

@@ -57,7 +57,7 @@ export const APP_SHELL_STYLES = `
  * 畫了不透明背景會覆蓋這層，需各自對齊（見 CollabPage/TripHealthCheckPage/
  * TripNotesPage 的 .app-shell-sheet .tp-*-shell override）。 */
 .app-shell-sheet {
-  background: var(--color-tertiary);
+  background: var(--color-background);
 }
 /* 深色下 sheet（tertiary）內的 muted／destructive 文字局部提亮：定義在 css/tokens.css
  * 的 body.dark .app-shell-sheet 規則（#1423；色值一律以 tokens.css 為準）。 */
@@ -71,7 +71,7 @@ export const APP_SHELL_STYLES = `
   display: flex; align-items: center; justify-content: center;
   width: 40px; height: 40px;
   border-radius: 50%;
-  background: var(--color-background);
+  background: var(--color-secondary);
   box-shadow: 0 2px 8px rgba(0,0,0,0.1);
   pointer-events: none;
   opacity: calc(var(--ptr-pull-px, 0px) / 80);
@@ -251,7 +251,7 @@ export const APP_SHELL_STYLES = `
   .app-shell::before {
     content: '';
     grid-column: 1 / -1; grid-row: 1;
-    background: var(--color-secondary);
+    background: var(--color-background);
     border-bottom: 1px solid var(--color-border);
   }
   .app-shell-sidebar { grid-column: 1; grid-row: 2; }

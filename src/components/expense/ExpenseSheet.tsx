@@ -103,7 +103,7 @@ export function ExpenseForm({ draft, onChange, ledger, currencies, evaluation }:
       </div>
       {error && <p className="tp-xp-error" role="alert">{error}</p>}
 
-      <div className="tp-xp-seg" role="radiogroup" aria-label="分攤方式">
+      <div className="tp-xp-seg tp-segment" role="radiogroup" aria-label="分攤方式">
         {SPLIT_METHODS.map((m) => (
           <button key={m.value} type="button" role="radio" aria-checked={draft.splitMethod === m.value}
             onClick={() => onChange({ ...draft, splitMethod: m.value as SplitMethod })} data-testid={`expense-split-${m.value}`}>{m.label}</button>
@@ -181,9 +181,9 @@ export default function ExpenseSheet({ mode, initialDraft, ledger, currencies, d
               <h2 id="tp-xp-sheet-title" className="tp-xp-sheet-title">{title}</h2>
             ) : (
               <div className="tp-xp-sheet-head">
-                <button type="button" className="tp-xp-headbtn" onClick={requestClose}>取消</button>
+                <button type="button" className="tp-xp-headbtn tp-btn" onClick={requestClose}>取消</button>
                 <h2 id="tp-xp-sheet-title">{title}</h2>
-                <button type="submit" className={submitLabel === '完成' ? 'tp-xp-headbtn tp-xp-headbtn--icon' : 'tp-xp-headbtn'} disabled={!canSubmit} aria-label={submitLabel === '完成' ? '完成' : undefined} data-testid="expense-submit">
+                <button type="submit" className={submitLabel === '完成' ? 'tp-xp-headbtn tp-btn tp-btn-primary tp-btn-circle' : 'tp-xp-headbtn tp-btn tp-btn-primary'} disabled={!canSubmit} aria-label={submitLabel === '完成' ? '完成' : undefined} data-testid="expense-submit">
                   {submitLabel === '完成' ? <Icon name="check" /> : submitLabel}
                 </button>
               </div>

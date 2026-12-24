@@ -62,7 +62,7 @@ export default function ExpenseDetail({ expense, ledger, currencies, pending, on
       )}
       {onDelete && (
         <div className="tp-xp-group">
-          <button type="button" className="tp-xp-destructive" onClick={onDelete} data-testid="expense-delete">刪除支出</button>
+          <button type="button" className="tp-xp-destructive tp-btn tp-btn-destructive tp-btn-block" onClick={onDelete} data-testid="expense-delete">刪除支出</button>
         </div>
       )}
     </div>

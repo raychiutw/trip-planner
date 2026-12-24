@@ -13,7 +13,7 @@ export const CHECK_ROW_STYLES = `
 .tp-check + .tp-check { border-top: 1px solid var(--color-border); }
 .tp-check:first-child { border-top-left-radius: var(--radius-lg); border-top-right-radius: var(--radius-lg); }
 .tp-check:last-child { border-bottom-left-radius: var(--radius-lg); border-bottom-right-radius: var(--radius-lg); }
-.tp-check:focus-within { z-index: 1; background: var(--color-accent-subtle); outline: 2px solid var(--color-focus-ring); outline-offset: 2px; box-shadow: 0 0 0 2px var(--color-background); }
+.tp-check:focus-within { z-index: 1; background: var(--color-accent-bg); outline: 2px solid var(--color-focus-ring); outline-offset: 2px; box-shadow: 0 0 0 2px var(--color-background); }
 .tp-check input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .tp-check input:disabled { cursor: not-allowed; }
 .tp-check-box { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-top: 1px; border: 2px solid var(--color-muted); border-radius: 6px; color: var(--color-accent-foreground); box-sizing: border-box; }

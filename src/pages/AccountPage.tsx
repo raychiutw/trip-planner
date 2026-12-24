@@ -38,7 +38,7 @@ interface AccountStats {
 const SCOPED_STYLES = `
 .tp-account-shell {
   min-height: 100%;
-  background: var(--color-secondary);
+  background: var(--color-background);
   overflow-y: auto;
 }
 /* 版本頁尾 —— 低調、不搶眼，但要選得起來（客服會請使用者念這串）。
@@ -100,7 +100,7 @@ const SCOPED_STYLES = `
   cursor: text;
 }
 .tp-account-hero-name:hover {
-  color: var(--color-accent);
+  color: var(--color-accent-text);
 }
 /* v2.33.122: name + edit pencil icon flex row (置中對齊 avatar 軸) */
 .tp-account-hero-name-row {
@@ -179,7 +179,7 @@ const SCOPED_STYLES = `
   padding: 0 4px;
 }
 .tp-account-rows {
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-grouped);
   overflow: hidden;
@@ -203,20 +203,15 @@ const SCOPED_STYLES = `
 .tp-account-row-static:hover { background: transparent; }
 .tp-account-row-icon {
   width: 36px; height: 36px; border-radius: var(--radius-full);
-  background: var(--color-accent-subtle);
-  color: var(--color-accent);
+  background: var(--color-accent-bg);
+  color: var(--color-accent-text);
   display: grid; place-items: center;
   flex-shrink: 0;
 }
-/* v2.54.10 依設定分區三色（mockup V1）：row icon chip 底用該分區的 --tone-bg、glyph 用
-   --color-foreground（~11–12:1，light/dark 皆安全；不用 vivid sage/粉 當 glyph/底色 —
-   太淺對比不足）。:not(.is-danger) 讓登出 row 的紅 icon（下方 .is-danger 覆寫）不被蓋。 */
-.tp-account-rows[data-tone="accent"] { --t-bg: var(--color-accent-bg); }
-.tp-account-rows[data-tone="sage"]   { --t-bg: var(--color-accent-2-bg); }
-.tp-account-rows[data-tone="pink"]   { --t-bg: var(--color-accent-3-bg); }
+/* row icon 底跟分區的 tone；:not(.is-danger) 讓登出 row 的紅 icon 不被蓋。 */
 .tp-account-rows[data-tone] .tp-account-row:not(.is-danger) .tp-account-row-icon {
-  background: var(--t-bg);
-  color: var(--color-foreground);
+  background: var(--tone-bg);
+  color: var(--tone-text);
 }
 .tp-account-row-icon .svg-icon { width: 18px; height: 18px; }
 .tp-account-row-body {
@@ -241,9 +236,7 @@ const SCOPED_STYLES = `
  * .tp-account-row-title/.tp-account-row-helper 有 explicit color 不繼承）。 */
 .tp-account-row.is-danger { color: var(--color-priority-high-dot); }
 .tp-account-row.is-danger .tp-account-row-title { color: var(--color-priority-high-dot); }
-/* W15 a11y：原 opacity:0.78 把 #C13515 混成 #cf6146 → 在 #FFFBF5 上僅 3.73:1（<4.5，
- * axe serious）。移除 opacity → 全 #C13515 ≈ 5.3:1 達標；視覺層級靠字級（caption2 較小）
- * 與 title 較粗維持，不再靠調淡。 */
+/* W15 a11y：不用 opacity 調淡（會掉到 4.5 以下），層級靠字級與粗細。 */
 .tp-account-row.is-danger .tp-account-row-helper { color: var(--color-priority-high-dot); }
 .tp-account-row.is-danger .tp-account-row-icon {
   background: var(--color-priority-high-bg);
@@ -254,11 +247,9 @@ const SCOPED_STYLES = `
 .tp-account-skeleton {
   display: inline-block; width: 2.2ch; height: 18px; vertical-align: middle;
   border-radius: var(--radius-full);
-  background: linear-gradient(90deg, var(--color-tertiary), var(--color-hover), var(--color-tertiary));
-  background-size: 200% 100%;
-  animation: tp-account-shimmer 1.2s linear infinite;
+  background: var(--color-tertiary);
+  animation: tp-skel-pulse 1.4s ease-in-out infinite alternate;
 }
-@keyframes tp-account-shimmer { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .tp-account-skeleton { animation: none; } }
 .tp-account-stats-error {
   grid-column: 1 / -1;
@@ -485,7 +476,7 @@ export default function AccountPage() {
   // v2.54.10「依設定分區三色」(mockup V1)：每組設定一色，由 group.tone 驅動 row icon chip。
   // 語意延伸：應用程式=accent 柔褐（你的偏好）、共編&整合=sage、帳號=pink（user 拍板，
   // 與初版 mockup 的 sage↔pink 對調）。登出維持紅（.is-danger 覆寫，不混三色）。
-  const groups: { key: string; label: string; tone: 'accent' | 'sage' | 'pink'; rows: SettingsRow[] }[] = [
+  const groups: { key: string; label: string; tone: 'accent' | 'caramel' | 'cocoa'; rows: SettingsRow[] }[] = [
     {
       key: 'application',
       label: '應用程式',
@@ -498,7 +489,7 @@ export default function AccountPage() {
     {
       key: 'collab',
       label: '共編 & 整合',
-      tone: 'sage',
+      tone: 'caramel',
       rows: [
         { key: 'developer', icon: 'code', title: '開發者選項', helper: 'OAuth 應用程式註冊', to: '/developer/apps' },
       ],
@@ -506,7 +497,7 @@ export default function AccountPage() {
     {
       key: 'account',
       label: '帳號',
-      tone: 'pink',
+      tone: 'cocoa',
       rows: [
         ...(hasPassword ? [{ key: 'change-password', icon: 'gear', title: '變更密碼', helper: '變更後其他裝置會登出', to: '/account/password' }] : []),
         { key: 'sessions', icon: 'group', title: '已登入裝置', helper: '管理所有登入中的裝置', to: '/settings/sessions' },
@@ -617,7 +608,7 @@ export default function AccountPage() {
                   <div className="tp-account-row-body">
                     <div className="tp-account-row-helper">無法確認是否可變更密碼</div>
                   </div>
-                  <button type="button" className="tp-btn tp-btn-ghost" onClick={() => void accountPreview.reload()}
+                  <button type="button" className="tp-btn" onClick={() => void accountPreview.reload()}
                     data-testid="account-preview-retry">重試</button>
                 </div>
               )}

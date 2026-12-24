@@ -47,7 +47,7 @@ const SCOPED_STYLES = `
   width: 44px; height: 44px;
   border-radius: 50%;
   border: 0;
-  background: var(--color-background);
+  background: var(--color-secondary);
   color: var(--color-foreground);
   display: grid; place-items: center;
   cursor: pointer;
@@ -61,7 +61,7 @@ const SCOPED_STYLES = `
 .tp-map-fab-popover {
   position: absolute;
   right: 56px; bottom: 0;
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-md);
@@ -78,7 +78,7 @@ const SCOPED_STYLES = `
   cursor: pointer; text-align: left;
 }
 .tp-map-fab-option:hover { background: var(--color-hover); }
-.tp-map-fab-option.is-active { background: var(--color-accent-subtle); color: var(--color-accent-deep); }
+.tp-map-fab-option.is-active { background: var(--color-accent-bg); color: var(--color-accent-text); }
 `;
 
 export interface MapFabsProps {
@@ -143,7 +143,7 @@ export default function MapFabs({ map, initialStyle = 'roadmap' }: MapFabsProps)
           height: 16px;
           border-radius: 50%;
           background: rgba(184, 95, 42, 0.85);
-          border: 3px solid #B85F2A;
+          border: 3px solid var(--color-accent);
         `;
         userMarkerRef.current = new google.maps.marker.AdvancedMarkerElement({
           map,

@@ -63,7 +63,7 @@ const SCOPED_STYLES = `
   transition: background 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .tp-notes-emergency-row:last-child { border-bottom: none; }
-.tp-notes-emergency-row:hover { background: var(--color-background); }
+.tp-notes-emergency-row:hover { background: var(--color-hover); }
 .tp-notes-emergency-row.is-dragging { background: var(--color-tertiary); opacity: 0.7; }
 .tp-notes-emergency-grip {
   width: 24px; height: 24px;
@@ -89,7 +89,7 @@ const SCOPED_STYLES = `
   flex-shrink: 0;
 }
 .tp-notes-emergency-kind-icon.is-urgent { background: var(--color-priority-high-bg); color: var(--color-destructive); }
-.tp-notes-emergency-kind-icon.is-embassy { background: var(--color-accent-subtle); color: var(--color-accent-deep); }
+.tp-notes-emergency-kind-icon.is-embassy { background: var(--color-accent-bg); color: var(--color-accent-text); }
 .tp-notes-emergency-kind-icon.is-hotel { background: rgba(6, 167, 125, 0.12); color: var(--color-success); }
 .tp-notes-emergency-kind-icon .svg-icon { width: 18px; height: 18px; }
 
@@ -102,38 +102,16 @@ const SCOPED_STYLES = `
   display: inline-flex; align-items: center; gap: 4px;
   padding: 2px 8px;
   border-radius: var(--radius-full);
-  background: var(--color-accent-subtle);
-  color: var(--color-accent-deep);
+  background: var(--color-accent-bg);
+  color: var(--color-accent-text);
   font-size: var(--font-size-caption2); font-weight: 600;
 }
 .tp-notes-emergency-ai-chip .svg-icon { width: 10px; height: 10px; }
 .tp-notes-emergency-detail { font-size: var(--font-size-footnote); color: var(--color-muted); margin-top: 2px; }
-
-.tp-notes-emergency-phone-btn {
-  display: inline-flex; align-items: center; gap: 4px;
-  padding: 8px 12px;
-  border-radius: var(--radius-md);
-  background: var(--color-accent-subtle);
-  color: var(--color-accent-deep);
-  font-size: var(--font-size-footnote); font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  min-height: 36px;
-  white-space: nowrap;
-  text-decoration: none;
-  transition: background 150ms;
-}
-.tp-notes-emergency-phone-btn:hover { background: var(--color-accent-bg); }
-.tp-notes-emergency-phone-btn.is-urgent {
-  /* #1445 F12：原 --color-priority-high-bg 是半透明紅，實際底色隨父層而變（淺色疊米色 4.24:1、
-   * 深色疊 sheet／頁面 3.45–3.95:1）。改用不透明的 destructive-bg，與 destructive 文字成對（淺 4.85、深 4.78+）。 */
-  background: var(--color-destructive-bg);
-  color: var(--color-destructive);
-}
-.tp-notes-emergency-phone-btn.is-urgent:hover { filter: brightness(0.95); }
-.tp-notes-emergency-phone-btn .svg-icon { width: 14px; height: 14px; }
+.tp-notes-emergency-phone-btn { font-variant-numeric: tabular-nums; }
 
 .tp-notes-emergency-row.is-editing {
-  background: var(--color-background);
+  background: var(--color-secondary);
   box-shadow: 0 0 0 2px var(--color-accent);
   border-radius: var(--radius-md);
   margin: 6px 8px;
@@ -172,7 +150,7 @@ const SCOPED_STYLES = `
 }
 /* v2.34.44 PR44 user feedback: ghost style */
 .tp-notes-emergency-icon-btn { opacity: 0.7; }
-.tp-notes-emergency-icon-btn:hover { opacity: 1; color: var(--color-accent-deep); }
+.tp-notes-emergency-icon-btn:hover { opacity: 1; color: var(--color-accent-text); }
 .tp-notes-emergency-icon-btn.is-danger:hover { opacity: 1; color: var(--color-destructive); }
 .tp-notes-emergency-icon-btn .svg-icon { width: 16px; height: 16px; }
 `;
@@ -277,11 +255,11 @@ function SortableEmergencyRow({
         </div>
         <div className="tp-notes-emergency-edit-actions">
           {contact.origin === 'ai' && contact.managedBy === 'human' && (
-            <button type="button" className="tp-btn tp-btn-ghost" onClick={onReturnToAi}>
+            <button type="button" className="tp-btn" onClick={onReturnToAi}>
               交還 Bot 維護
             </button>
           )}
-          <button type="button" className="tp-btn tp-btn-ghost" onClick={onClose} data-testid={`emergency-close-${contact.id}`}>
+          <button type="button" className="tp-btn" onClick={onClose} data-testid={`emergency-close-${contact.id}`}>
             關閉
           </button>
           <button type="button" className="tp-btn tp-btn-destructive" onClick={onDelete} data-testid={`emergency-delete-${contact.id}`}>
@@ -322,7 +300,7 @@ function SortableEmergencyRow({
         <NoteBotSource botName={contact.botName} botWrittenAt={contact.botWrittenAt} />
       </div>
       {phoneHref ? (
-        <a className={`tp-notes-emergency-phone-btn${isUrgentKind(contact.kind) ? ' is-urgent' : ''}`} href={phoneHref}>
+        <a className={`tp-notes-emergency-phone-btn tp-btn tp-btn-inline${isUrgentKind(contact.kind) ? ' is-urgent' : ''}`} href={phoneHref}>
           <Icon name="phone" />
           {contact.phone}
         </a>

@@ -135,7 +135,7 @@ export function EntryTimeChip({ tripId, entryId, dayNum, start, end }: {
       <button
         ref={chipRef}
         type="button"
-        className={clsx('tp-rail-time-chip', !hasTime && 'is-empty')}
+        className={clsx('tp-rail-time-chip tp-btn tp-btn-inline', !hasTime && 'is-empty')}
         onClick={(e) => { e.stopPropagation(); if (disabled) return; if (open) closeAndSave(); else setOpen(true); }}
         disabled={disabled}
         aria-expanded={open}
@@ -172,7 +172,7 @@ export function EntryTimeChip({ tripId, entryId, dayNum, start, end }: {
             <span className="tp-rail-time-pop-label">離開</span>
             <TripTimePicker value={endDraft} onChange={setEndDraft} clearable ariaLabel="離開時間" />
           </div>
-          <button type="button" className="tp-rail-time-pop-done" onClick={closeAndSave}>完成</button>
+          <button type="button" className="tp-rail-time-pop-done tp-btn tp-btn-inline tp-btn-primary" onClick={closeAndSave}>完成</button>
         </div>,
         document.body,
       )}

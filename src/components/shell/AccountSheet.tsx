@@ -24,7 +24,7 @@ export const ACCOUNT_SHEET_STYLES = `
 .account-sheet-panel {
   position: absolute; top: 0; bottom: 0; right: 0;
   width: min(480px, 100vw); max-width: 100vw;
-  background: var(--color-background); color: var(--color-foreground);
+  background: var(--color-secondary); color: var(--color-foreground);
   box-shadow: var(--shadow-lg);
   display: flex; flex-direction: column;
   overflow-y: auto; overscroll-behavior: contain;
@@ -44,16 +44,7 @@ export const ACCOUNT_SHEET_STYLES = `
     animation: account-sheet-pop var(--transition-duration-normal, 250ms) var(--transition-timing-function-apple, cubic-bezier(0.2,0.8,0.2,1));
   }
 }
-.account-sheet-close {
-  /* AccountPage's sticky TitleBar overlaps the button at both viewport sizes. */
-  position: absolute; top: calc(8px + env(safe-area-inset-top, 0px)); right: 12px;
-  z-index: calc(var(--z-sticky-nav, 200) + 10);
-  width: 44px; height: 44px; display: grid; place-items: center;
-  background: transparent; border: none; cursor: pointer;
-  color: var(--color-muted); font-size: 1.25rem; line-height: 1; border-radius: var(--radius-full);
-}
-.account-sheet-close:hover { background: var(--color-hover); color: var(--color-foreground); }
-.account-sheet-close:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; box-shadow: 0 0 0 2px var(--color-background); }
+.account-sheet-close { position: absolute; top: calc(8px + env(safe-area-inset-top, 0px)); right: 12px; z-index: calc(var(--z-sticky-nav, 200) + 10); }
 .account-sheet-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 @keyframes account-sheet-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes account-sheet-pop { from { transform: scale(0.97); opacity: 0; } to { transform: scale(1); opacity: 1; } }
@@ -98,7 +89,7 @@ export default function AccountSheet({ children }: { children: ReactNode }) {
           className="account-sheet-panel"
           onKeyDown={handlePanelKeyDown}
         >
-          <button type="button" className="account-sheet-close" aria-label="關閉" onClick={close}>✕</button>
+          <button type="button" className="account-sheet-close tp-btn tp-btn-circle" aria-label="關閉" onClick={close}>✕</button>
           <div className="account-sheet-body">{children}</div>
         </div>
       </div>

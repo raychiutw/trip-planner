@@ -243,7 +243,7 @@ const PRIVACY_STYLES = `
 }
 .tp-pp-key {
   border-radius: var(--radius-lg);
-  background: var(--color-secondary);
+  background: var(--color-tertiary);
   padding: 18px 20px;
   margin: 0 0 26px;
 }

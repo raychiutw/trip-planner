@@ -16,81 +16,57 @@ body:not(.dark) { color-scheme: light; }
 @import "tailwindcss/utilities" layer(utilities);
 
 /* ===== @theme: design token source of truth (V2 Terracotta light) =====
- * Source: docs/design-sessions/mockup-trip-v2.html (V2 Terracotta Final).
- * Values mirror the canonical mockup palette so design ↔ implementation stay
- * in lock-step. UI chrome primary is 柔褐 accent (`#8A6038`，淺色全站唯一品牌色，#1572); the 10-color
- * day palette (Tailwind -500) is the documented exception per DESIGN.md
- * Data Visualization. */
+ * App 與 Web 共用一套（ADR-0022），值抄自 DESIGN.md「對齊 Apple 內建 App（iOS 27）」的色票，
+ * 守門在 tests/unit/shared-look-palette.test.ts。頁面用 background、卡片與浮層用 secondary、
+ * 灰底（搜尋、分段、一般按鈕）用 tertiary；分類三階用 [data-tone]（見下方）。10 色
+ * day palette (Tailwind -500) is the documented exception per DESIGN.md Data Visualization.
+ */
 @theme {
     /* Colors — generate bg-*, text-*, border-* utilities */
     --color-accent: #8A6038;
-    --color-accent-subtle: #F6EFE6;
-    --color-accent-bg: #F1E8DE;
-    --color-accent-deep: #8A6038;
-    /* 焦點框自己的角色 —— HIG Color 的 macOS 動態系統色表把 `Keyboard focus indicator
-     * color` 與 `Control accent` 列為兩個分開的條目。值目前與 accent-deep 相同，但角色
-     * 分開了，之後要單獨調不必動 accent。對頁面底色 5.35:1（WCAG 1.4.11 門檻 3:1）。 */
-    --color-focus-ring: #8A6038;
-    /* #1572 品牌色收斂：淺色的 accent／-deep／-text／-text-on-tonal／-fill／focus-ring 與
-     * accent-2／-3 全部解析成同一個 #8A6038（與 App 單一 tint 同值）。角色名稱暫留，
-     * 逐處改呼叫端、刪多餘 token 是之後的清理。
-     * 淡底由品牌色衍生（疊在頁面底 #FFFBF5 上：subtle 約 8%、bg 約 12%），
-     * 而不是沿用舊值 —— 舊 bg 對 #8A6038 文字只有 4.05，12% 這階是對比 ≥ 4.5 的上限。
-     *   文字 #8A6038 → on bg 5.35 / secondary 5.04 / accent-subtle 4.9 / accent-bg 4.55 ✅
-     * 前景專用（HIG 淺色稽核 2026-07-20）：文字／連結／選中標籤仍用 -text 變體（語意不變）。 */
-    --color-accent-text: #8A6038;
-    --color-accent-text-on-tonal: #8A6038;
-    /* 填色面專用：「實心填色 + accent-foreground 白字」（主要按鈕、側欄 active、底部 tab
-     * 選中膠囊…），白字 5.51 ✅。深色維持 #D0A576（深字 7.56 已通過；2026-11-14 #1702 起對齊 App 單一值）。 */
+    --color-accent-bg: #EBDDCB;
+    /* 前景與實心按鈕 hover 共用同一階深柔褐：對頁面 7.04、卡片 7.79、選中底 6.13。 */
+    --color-accent-deep: #6A4826;
+    --color-accent-text: #6A4826;
+    --color-selected-fg: #6A4826;
     --color-accent-fill: #8A6038;
-    /* #1707（owner 2026-11-14 簽核 #1703 B）：「選中」前景（root tab／Day tab／側欄選中的 icon 與 label）。
-     * 底是 --color-accent-bg 淡柔褐（不再實心 accent-fill + 白字）；#8A6038 疊在 accent-bg 只有 4.55，
-     * 11px label 太緊，所以前景改這個更深的值：on accent-bg 6.31／頁面底 7.42。#8A6038 只當底色。 */
-    --color-selected-fg: #6F4C2C;
-    /* v2.55.88 V3 三色退場：語意分類色（sage 交通 / 粉 收藏活動）收斂成單一柔褐 accent。
-     * 消費者（data-tone / --tone-*）不變，只是 accent-2/-3 的值統一成 accent，全站不再彩虹。
-     * 卡片改 neutral surface 是 Phase 2（此版仍走柔褐 tint，先退掉多色）。design.md §2.3。 */
-    --color-accent-2: #8A6038;
-    --color-accent-2-deep: #8A6038;
-    --color-accent-2-subtle: #F6EFE6;
-    --color-accent-2-bg: #F1E8DE;
-    --color-accent-3: #8A6038;
-    --color-accent-3-deep: #8A6038;
-    --color-accent-3-subtle: #F6EFE6;
-    --color-accent-3-bg: #F1E8DE;
-    --color-background: #FFFBF5;
-    --color-secondary: #FAF4EA;
-    --color-tertiary: #F2EAD9;
-    --color-hover: #F9EDE0;
+    --color-accent-foreground: #FDF9F2;
+    /* 焦點框自己的角色 —— HIG Color 的 macOS 動態系統色表把 `Keyboard focus indicator
+     * color` 與 `Control accent` 列為兩個分開的條目。對頁面底色 4.74:1（WCAG 1.4.11 門檻 3:1）。 */
+    --color-focus-ring: #8A6038;
+    --color-caramel: #C99A63;
+    --color-caramel-bg: #F7E8D3;
+    --color-caramel-text: #7D5226;
+    --color-caramel-foreground: #2A1A0C;
+    --color-cocoa: #5A3A22;
+    --color-cocoa-bg: #E8D8C7;
+    --color-cocoa-text: #4F3119;
+    --color-cocoa-foreground: #FDF9F2;
+    --color-background: #F4EDE3;
+    --color-secondary: #FDF9F2;
+    --color-tertiary: #E8DECF;
+    --color-hover: #EADFD0;
+    --color-hero: #E9D8C1;
     --color-foreground: #2A1F18;
-    --color-muted: #6F5A47;
-    --color-accent-foreground: #FFFFFF;
-    --color-switch-thumb: #FFFFFF;
-    --color-border: #EADFCF;
+    --color-muted: #655241;
+    --color-switch-thumb: #FDF9F2;
+    --color-segment-on: #FDF9F2;
+    --color-border: #DCCFBD;
     --color-line-strong: #C8B89F;
-    /* 互動控制項邊界（owner 2026-07-20 拍板）：輸入框 / outline 按鈕的背景與頁面同為奶油色，
-     * 邊框是它們唯一的「可輸入 / 可按」視覺線索，但 --color-border 對底只有 1.28，
-     * 未達 WCAG 1.4.11 非文字對比 3.0。#94795E → 頁面 3.95 / 卡片 3.72 / 深一階底 3.40，
-     * 三種表面都過（同一 terracotta 色相僅壓明度，背景一律不動、保留奶油底身分）。
-     * **純裝飾分隔線維持 --color-border 不動**（那類豁免於 1.4.11）。 */
-    --color-border-control: #94795E;
-    --color-destructive: #C13515;
-    --color-destructive-bg: #FDECEC;
+    /* 輸入框的邊界是它「可輸入」的唯一線索，要過 WCAG 1.4.11 的 3:1：頁面 3.88／卡片 4.29／灰底 3.38。
+     * 純裝飾分隔線用 --color-border。 */
+    --color-border-control: #8C7258;
+    --color-destructive: #B3261E;
+    --color-destructive-bg: #FBE3DE;
     --color-success: #06A77D;
-    /* ⚠ 不透明，不要改回 rgba() —— 半透明底會跟父層合成，同一顆 pill 在頁面底／卡片底／
-     * accent-subtle 列上得到三種不同的合成色，對比也就三種（#1176 實測 4.60／4.36／4.12，
-     * 只有第一種過 4.5）。不透明底讓「文字對比」變成一個可以在 tokens.css 算死的數字。
-     * 值＝原本的半透明色合成在頁面底色上的結果，所以最常見的那個外觀不變。 */
+    /* ⚠ 不透明，不要改回 rgba() —— 半透明底會跟父層合成，同一顆 pill 疊在不同底上得到不同對比（#1176）。 */
     --color-success-bg: #E1F1E7;
     --color-warning: #F48C06;
     --color-warning-bg: #FEEED8;
-    /* 語意色前景變體（HIG 淺色稽核 2026-07-20）：base 值當**文字**皆不可讀 —
-     * success 純底 2.98 / 淡底 2.62、warning 純底 2.37 / 淡底 2.14（AlertPanel 甚至已私下
-     * 用 color-mix 手動壓暗，仍只有 4.11）。規則：**淡底上的文字用 -deep，實心填色與圓點用 base**。
-     *   -success-deep #07795C → on bg 5.22 / on success-bg 4.60 ✅
-     *   -warning-deep #A35A00 → on bg 5.07 / on warning-bg 4.59 ✅（維持琥珀色相） */
-    --color-success-deep: #07795C;
-    --color-warning-deep: #A35A00;
+    /* 語意色前景變體：文字用 -deep，實心填色與圓點用 base。
+     *   -success-deep → 頁面 4.75／success-bg 4.73；-warning-deep → 頁面 4.79／warning-bg 4.81 */
+    --color-success-deep: #077659;
+    --color-warning-deep: #9C5600;
     /* ⚠ Day palette「文字用」深階（--day-text-1..10）**不能放在 @theme**，已移到本檔下方的
      * plain :root 區塊。原因見那裡的註解（Tailwind 4 會 tree-shake @theme 裡沒被掃描到的
      * 變數，而它們的名字是 JS 動態組出來的）。這行留著當路標，不要把它們搬回來。 */
@@ -100,29 +76,15 @@ body:not(.dark) { color-scheme: light; }
     --color-info-bg: #E6EEF6;
     --color-disabled: #B8AC9B;
     --color-overlay: rgba(42, 31, 24, 0.35);
-    --color-priority-high-bg: rgba(193, 53, 21, 0.12);
-    --color-priority-high-dot: #C13515;
+    --color-priority-high-bg: rgba(179, 38, 30, 0.12);
+    --color-priority-high-dot: #B3261E;
     --color-priority-medium-bg: rgba(244, 140, 6, 0.12);
     --color-priority-medium-dot: #F48C06;
     --color-priority-low-bg: rgba(6, 167, 125, 0.10);
     --color-priority-low-dot: #06A77D;
 
-    /* Sidebar dark accent — DesktopSidebar 永遠深棕底（DESIGN.md H6 exception，
-     * 兩 mode 都 fixed deep-cocoa surface 對齊 mockup line 5126）。dark mode 改更深。
-     * v2.34.30 PR30：從 DesktopSidebar.tsx hardcoded #2A1F18/#0F0B08/#FFFBF5 抽出。 */
-    --color-sidebar-fg-skel-secondary: rgba(255, 251, 245, 0.09); /* skel 次要 line */
-    --color-sidebar-fg-skel-faint: rgba(255, 251, 245, 0.14);     /* skel 主要 line */
-
-    /* (v2.54.8: 移除 --color-cover-* 國家別 cover 漸層 token — TripsListPage 改「依目的地
-     * 三色」後 cover 用 --color-accent/-2/-3 漸層，這組 jp/kr/tw/other 已無人引用。) */
-    --color-poi-card-tone-cool-from: #DCE7E0;
-    --color-poi-card-tone-cool-to: #C8DCE0;
-    --color-poi-card-tone-tp-from: #C7DBE5;
-    --color-poi-card-tone-tp-to: #A6C5D2;
-    --color-poi-card-tone-amber-from: #F2DCB0;
-    --color-poi-card-tone-amber-to: #E0C089;
-    --color-poi-card-tone-icon: rgba(255, 255, 255, 0.78);
-    --color-poi-card-tone-icon-shadow: rgba(0, 0, 0, 0.18);
+    --color-sidebar-fg-skel-secondary: rgba(253, 249, 242, 0.09); /* skel 次要 line */
+    --color-sidebar-fg-skel-faint: rgba(253, 249, 242, 0.14);     /* skel 主要 line */
 
     /* Radius — Airbnb-inspired 8px primary */
     --radius-xs: 4px;
@@ -250,15 +212,11 @@ body:not(.dark) { color-scheme: light; }
 
 /* ===== Day palette「文字用」深階（#1168；淺色值。深色值在 body.dark） =====
  *
- * DAY_PALETTE 是 Tailwind -500，本來就是給填色／描邊的飽和色。當淺底上的文字時
- * **10 色全部不達標**（實測疊 --color-background #FFFBF5：lime 1.92、amber 2.08、
- * teal 2.41、cyan 2.35、emerald 2.46、sky 2.69、orange 2.72、fuchsia 3.35、
- * rose 3.56、violet 4.11，門檻 4.5）。這裡各補一顆深變體專供**文字**用，關係同
- * --color-accent-text 之於 --color-accent；polyline 與 entry card num 圓框仍用原飽和色。
+ * DAY_PALETTE 是 Tailwind -500，本來就是給填色／描邊的飽和色，當淺底上的文字 10 色全部不達標。
+ * 這裡各補一顆深變體專供**文字**用；polyline 與 entry card num 圓框仍用原飽和色。
  *
- * 取值口徑：降亮度到「疊 --color-background(#FFFBF5) 與 print 底(#FFFFFF) 兩者的較差值
- * ≥5.0」。**刻意不是剛好 4.5** —— 貼線的值在底色微調時會靜默掉下去，比照既有
- * accent-text（5.35）／accent-text-on-tonal（5.76）的餘裕。各行註記 light / print 實測值。
+ * 取值口徑：降亮度到疊頁面底 ≥5.0（卡片底與列印白底更亮，自然更高）。**刻意不是剛好 4.5** ——
+ * 貼線的值在底色微調時會靜默掉下去。
  *
  * 🔴 **這組刻意放在 plain :root 而不是 @theme，不要搬回去。**
  * Tailwind 4 會掃描原始檔決定 @theme 裡哪些變數要保留，掃不到的直接 tree-shake 掉。
@@ -273,16 +231,16 @@ body:not(.dark) { color-scheme: light; }
  * 凡是「名字由 JS 動態組出來」的 CSS 變數都不要放進 @theme。守衛見同檔測試的「不得在 @theme」那條。
  */
 :root {
-    --day-text-1: #0A73A3;   /* sky     5.10 / 5.26 */
-    --day-text-2: #0D796E;   /* teal    5.12 / 5.28 */
-    --day-text-3: #956007;   /* amber   5.15 / 5.31 */
-    --day-text-4: #C8344D;   /* rose    5.02 / 5.18 */
-    --day-text-5: #7A51D8;   /* violet  5.10 / 5.26 */
-    --day-text-6: #4E780D;   /* lime    5.07 / 5.23 */
-    --day-text-7: #AE500F;   /* orange  5.15 / 5.31 */
-    --day-text-8: #04788C;   /* cyan    5.00 / 5.16 */
-    --day-text-9: #AB37BD;   /* fuchsia 5.08 / 5.23 */
-    --day-text-10: #0B7C56;  /* emerald 5.05 / 5.21 */
+    --day-text-1: #096B98;  /* sky */
+    --day-text-2: #0C7167;  /* teal */
+    --day-text-3: #8C5A07;  /* amber */
+    --day-text-4: #B93047;  /* rose */
+    --day-text-5: #724CCA;  /* violet */
+    --day-text-6: #486F0C;  /* lime */
+    --day-text-7: #A44B0E;  /* orange */
+    --day-text-8: #046F82;  /* cyan */
+    --day-text-9: #9F33B0;  /* fuchsia */
+    --day-text-10: #0A7350;  /* emerald */
 }
 
 /* 聊天「協作者」：比照 App（chat_screen.dart 的 collaboratorAccent = systemIndigo）。
@@ -294,9 +252,7 @@ body:not(.dark) { color-scheme: light; }
     --color-collaborator: #5856D6;
     --color-collaborator-text: #4F4DC9;
     --collab-bubble-mix: 10%;
-    /* 聊天 AI 氣泡底：淺色用比聊天底（--color-secondary）更亮的 --color-background，才和自己的 accent 淡染氣泡
-     * （--color-accent-bg，與 --color-tertiary 只差 ≈5/765）分得開；深色用 --color-tertiary（比聊天底亮一階）。 */
-    --color-chat-ai-bubble: var(--color-background);
+    --color-chat-ai-bubble: var(--color-secondary);
 }
 
 /* ===== Sheet animation tokens ===== */
@@ -308,6 +264,9 @@ body:not(.dark) { color-scheme: light; }
     --duration-nav-fade: 200ms;
 }
 
+/* 按鈕字級：兩種 root 字級（桌機 16、手機 17）下都是 17／15 px，仍隨使用者的字級縮放。 */
+:root { --font-size-button: 1.0625rem; --font-size-button-inline: 0.9375rem; }
+
 /* ===== Mobile type scale (≤760px) — DESIGN.md Type Scale (Mobile ≤760px) ===== */
 /* #1140 item 6（owner 2026-07-24「手機版字體太小，全局調大」）：把 root font-size 從瀏覽器預設
  * 16px 提到 17px（iOS HIG body 標準）。所有 rem-based 字級（--font-size-body/headline/footnote/
@@ -315,6 +274,8 @@ body:not(.dark) { color-scheme: light; }
  * 輸入框仍 ≥16px（下方 max(16px,1em) 以 1em=17px 計 → 17px），不會觸發 iOS 聚焦縮放。 */
 @media (max-width: 760px) {
     :root {
+        --font-size-button: 1rem;
+        --font-size-button-inline: 0.8824rem;
         font-size: 106.25%;                    /* 16px → 17px；rem 字級全局等比放大 */
         --mobile-font-size-body: 1rem;         /* = 17px */
     }
@@ -324,25 +285,13 @@ body:not(.dark) { color-scheme: light; }
 /* ===== Composite tokens on body (let .dark overrides take effect) ===== */
 body {
     --color-glass-nav: color-mix(in srgb, var(--color-background) 92%, transparent);
-    --gradient-brand: linear-gradient(160deg, var(--color-accent-bg), var(--color-accent-subtle));
 
-    /* 底部 tab 膠囊材質（2026-07-21）。
-     *
-     * 這個地方來回三次，參數是關鍵，不是「要不要玻璃」：
-     *   92% 奶油（原本）→ 像實心白條；transparent（v2.56.6）→ 沒有材質；
-     *   80% 白（提案）→ 換個顏色重演白條。
-     *
-     * iOS HIG 的玻璃感來自「低 tint + 強模糊 + 提高飽和度」——
-     * 底下的內容真的透出來並被放大彩度，才讀作玻璃。tint 一高，
-     * backdrop-filter 就沒有表現空間。
-     *
-     * 用中性白而非 color-mix(--color-background)：後者是奶油疊奶油，
-     * 正是第一次被反映的問題。中性白在低 alpha 下會被底下的內容染色，
-     * 自然融進頁面而不自帶顏色。 */
-    --tabbar-tint: rgba(255, 255, 255, 0.42);
-    --tabbar-filter: blur(28px) saturate(190%);
-    --tabbar-rim: 1px solid rgba(255, 255, 255, 0.55);
-    --tabbar-shadow: 0 8px 28px rgba(42, 31, 24, 0.16), 0 2px 6px rgba(42, 31, 24, 0.10);
+    /* 玻璃材質：底部 tab、標題列按鈕、Day tab、地圖控制項共用。偏不透明，讓上面的字不受底下內容影響；
+     * 用卡片色而非中性白，深淺色都跟著色票走。 */
+    --tabbar-tint: rgba(253, 249, 242, 0.9);
+    --tabbar-filter: blur(28px) saturate(150%);
+    --tabbar-rim: 1px solid rgba(42, 31, 24, 0.08);
+    --tabbar-shadow: 0 3px 14px rgba(42, 31, 24, 0.12);
     --color-glass-toast: color-mix(in srgb, var(--color-secondary) 92%, transparent);
     /* Map marker active state — DESIGN.md exception (multi-layer rgba inline allowed for map markers) */
 }
@@ -367,11 +316,9 @@ input, select, textarea {
     font-size: max(16px, 1em);
 }
 body.dark {
-    /* 深色下改用深底低 alpha —— 白 tint 在深色頁上會變成霧面亮條。 */
-    --tabbar-tint: rgba(28, 28, 30, 0.52);
-    --tabbar-rim: 1px solid rgba(255, 255, 255, 0.12);
-    --tabbar-shadow: 0 8px 28px rgba(0, 0, 0, 0.44), 0 2px 6px rgba(0, 0, 0, 0.30);
-    /* Sidebar dark accent — 更深 cocoa surface（DESIGN.md H6 exception line 5126）。 */
+    --tabbar-tint: rgba(55, 44, 35, 0.93);
+    --tabbar-rim: 1px solid rgba(243, 233, 220, 0.14);
+    --tabbar-shadow: 0 3px 14px rgba(18, 12, 8, 0.4);
 }
 
 /* ===== Non-utility tokens ===== */
@@ -435,7 +382,7 @@ body.dark {
     }
     .tp-input-long:focus {
         border-color: var(--color-accent);
-        background-color: var(--color-background);
+        background-color: var(--color-secondary);
     }
     /* 焦點外框統一用 :focus-visible 畫 2px 全域 focus ring（#1595／#1628 範本）；舊 accent-subtle 外圈對比僅 1.11:1 已移除 */
     .tp-input-long:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
@@ -443,7 +390,7 @@ body.dark {
     select.tp-input-long {
         cursor: pointer;
         padding-right: 40px;
-        background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B85F2A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");
+        background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238A6038' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");
         background-repeat: no-repeat;
         background-position: right 14px center;
         background-size: 16px 16px;
@@ -454,7 +401,7 @@ body.dark {
      * 或 nested span > label。 */
     .tp-input-short {
         display: flex; flex-direction: column; gap: 2px;
-        background: var(--color-background);
+        background: var(--color-secondary);
         border: 1.5px solid var(--color-border-control);
         border-radius: var(--radius-md);
         padding: 10px 14px;
@@ -501,7 +448,7 @@ body.dark {
         padding: 12px 14px;
         border: 1.5px solid var(--color-border-control);
         border-radius: var(--radius-md);
-        background-color: var(--color-background);
+        background-color: var(--color-secondary);
         color: var(--color-foreground);
         font: inherit;
         font-size: 22px;
@@ -559,7 +506,7 @@ body.dark {
         select
     ):focus {
         border-color: var(--color-accent);
-        background-color: var(--color-background);
+        background-color: var(--color-secondary);
     }
     /* 全域 baseline 的焦點外框。注意 :where() 只把括號內降為 0，`:focus-visible` 本身仍計 (0,1,0)，
      * 贏過上面 specificity 0 的 `outline: none`；頁面自訂的 `outline: none`（如 .explore-search input，
@@ -594,7 +541,7 @@ body.dark {
     input[type="week"] {
         -webkit-appearance: none;
         appearance: none;
-        background-color: var(--color-background);
+        background-color: var(--color-secondary);
         color: var(--color-foreground);
         font-variant-numeric: tabular-nums;
     }
@@ -614,14 +561,14 @@ body.dark {
     /* Day header — Terracotta primary hero */
     .day-header {
         background: var(--color-accent-fill);
-        color: #ffffff;
+        color: var(--color-accent-foreground);
         border-radius: var(--radius-xl);
         padding: 20px 24px;
         margin: 12px var(--spacing-padding-h) 16px;
     }
-    .day-header h2 { color: #ffffff; }
+    .day-header h2 { color: inherit; }
     .day-header .day-header-eyebrow { font-size: var(--font-size-eyebrow); font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; opacity: 0.75; }
-    .day-header .day-header-date { color: rgba(255,255,255,0.75) !important; }
+    .day-header .day-header-date { color: inherit !important; }
     body.dark .day-header { background: var(--color-accent-bg); color: var(--color-foreground); }
     body.dark .day-header h2 { color: var(--color-foreground); }
     body.dark .day-header .day-header-date { color: var(--color-muted) !important; }
@@ -630,14 +577,12 @@ body.dark {
     }
 
     /* Skeleton shimmer */
-    @keyframes shimmer {
-        0% { background-position: -200% 0; }
-        100% { background-position: 200% 0; }
+    @keyframes tp-skel-pulse {
+        to { opacity: 0.45; }
     }
     .skeleton-bone {
-        background: linear-gradient(90deg, var(--color-tertiary) 25%, var(--color-secondary) 50%, var(--color-tertiary) 75%);
-        background-size: 200% 100%;
-        animation: shimmer 1.5s infinite;
+        background: var(--color-tertiary);
+        animation: tp-skel-pulse 1.4s ease-in-out infinite alternate;
         border-radius: var(--radius-sm);
     }
 
@@ -646,35 +591,6 @@ body.dark {
         from { transform: rotate(0deg); }
         to { transform: rotate(360deg); }
     }
-
-    /* Timeline card — no glass (editorial clean direction) */
-    [data-tl-card] {
-        background: var(--color-background);
-    }
-    body.dark [data-tl-card] {
-        background: color-mix(in srgb, var(--color-tertiary) 90%, transparent);
-        box-shadow: 0 1px 0 rgba(255,255,255,0.04);
-    }
-    body.dark [data-tl-segment] { border-left-color: rgba(255,255,255,0.12); }
-
-    /* ManagePage reply content (chat bubbles) */
-    [data-reply-content] { font-size: var(--font-size-body); color: inherit; line-height: var(--line-height-normal); overflow-wrap: break-word; word-break: break-word; }
-    [data-reply-content] a { color: var(--color-accent-text); text-decoration: none; }
-    [data-reply-content] a:hover { text-decoration: underline; }
-    [data-reply-content] h2, [data-reply-content] h3 { font-size: var(--font-size-title3); margin: 12px 0 8px; color: inherit; }
-    [data-reply-content] h2:first-child, [data-reply-content] h3:first-child { margin-top: 0; }
-    [data-reply-content] p { margin: 4px 0; }
-    [data-reply-content] strong { font-weight: 600; }
-    [data-reply-content] ul, [data-reply-content] ol { padding-left: 20px; margin: 4px 0; }
-    [data-reply-content] hr { border: none; border-top: 1px solid currentColor; opacity: 0.2; margin: 12px 0; }
-    [data-reply-content] .table-wrap { overflow-x: auto; margin: 8px 0; }
-    [data-reply-content] table { width: 100%; border-collapse: collapse; margin: 0; }
-    [data-reply-content] th, [data-reply-content] td { border: 1px solid var(--color-border); padding: 8px 12px; text-align: left; }
-    [data-reply-content] th { background: var(--color-tertiary); font-weight: 600; white-space: nowrap; }
-    [data-reply-content] blockquote { margin: 8px 0; padding: 8px 12px; border-left: 3px solid var(--color-accent); background: var(--color-accent-subtle); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
-    [data-reply-content] code { background: var(--color-tertiary); padding: 2px 4px; border-radius: var(--radius-xs); font-size: var(--font-size-callout); }
-    [data-reply-content] pre { background: var(--color-tertiary); padding: 12px; border-radius: var(--radius-sm); overflow-x: auto; margin: 8px 0; }
-    [data-reply-content] pre code { background: none; padding: 0; }
 
     /* tripContent section cards + link styles。
      * Exclude tp-day — Terracotta design wrapper 不該有 wrapper bg；hero / rows 自帶
@@ -712,7 +628,7 @@ body.dark {
         position: relative; overflow: hidden; isolation: isolate;
         margin: 8px 0 0; padding: 20px;
         border-radius: var(--radius-hero);
-        background: var(--gradient-brand);
+        background: var(--color-hero);
         color: var(--color-foreground);
     }
     .tp-brand-hero-art {
@@ -738,9 +654,8 @@ body.dark {
         flex: 1 1 0; min-width: 0;
         display: flex; flex-direction: column;
         padding: 10px 12px; border-radius: var(--radius-hero-stat);
-        background: var(--color-background); color: var(--color-foreground);
+        background: var(--color-secondary); color: var(--color-foreground);
     }
-    body.dark .tp-brand-hero-stat:not([data-solid]) { background: var(--color-secondary); }
     .tp-brand-hero-stat-label { font-size: var(--font-size-caption2); color: var(--color-muted); }
     .tp-brand-hero-stat-value {
         font-size: var(--font-size-title3); font-weight: 700;
@@ -756,7 +671,7 @@ body.dark {
         display: flex; align-items: center; gap: 14px;
         margin: 16px 0 0; padding: 14px 16px;
         border-radius: 24px;
-        background: var(--gradient-brand);
+        background: var(--color-hero);
         color: var(--color-foreground);
         scroll-margin-top: var(--anchor-scroll-margin);
     }
@@ -774,7 +689,7 @@ body.dark {
     .tp-day-card-date {
         margin: 0;
         font-size: var(--font-size-footnote); font-weight: 600;
-        color: var(--color-accent-text-on-tonal);
+        color: var(--color-accent-text);
         font-variant-numeric: tabular-nums;
     }
     .tp-day-card-title {
@@ -787,14 +702,6 @@ body.dark {
         margin: 1px 0 0;
         font-size: var(--font-size-footnote); color: var(--color-muted);
         font-variant-numeric: tabular-nums;
-    }
-
-    /* Flight card (mockup FlightInfo) */
-    .tp-flight-card {
-        background: var(--color-background);
-        border: 1px solid var(--color-border);
-        border-radius: var(--radius-md);
-        padding: 16px 18px;
     }
 
     /* Mobile compact rail (設計稿 design_mobile.jsx) */
@@ -852,7 +759,7 @@ body.dark {
     .tp-rail-item:hover { background: var(--color-hover, var(--color-secondary)); }
     .tp-rail-item[data-past="true"] { opacity: 0.55; }
     .tp-rail-item[data-now="true"] {
-        background: var(--color-accent-subtle);
+        background: var(--color-accent-bg);
         border-bottom-color: transparent;
     }
     /* head button 跨 col（body | actions），row click target。
@@ -884,19 +791,6 @@ body.dark {
         font-variant-numeric: tabular-nums;
         line-height: 1;
         z-index: 1;
-    }
-    /* 柔褐三色 tone（2026-06）：每 tone 設一組 --tone-* 供 card/icon/dot/label 取用；
-       neutral 不設 → var() fallback 回原中性樣式。tier token 在此被引用 → Tailwind 不 tree-shake。 */
-    /* --tone-* 同時套到 rail item 與展開明細 .tp-rail-detail（detail 是 item 的 sibling，
-       自帶 data-tone 才拿得到變數）*/
-    /* v2.55.89 V3 Phase 2：卡片改 neutral system surface（design.md §2.3「所有卡同一 surface」）。
-       --tone-subtle/-bg 指向中性 secondary/tertiary（非柔褐 tint）；--tone/-deep 保留柔褐供
-       dot/數字/icon glyph 承載 accent。三個 data-tone 值統一（Phase 1 已收斂，此處只是去 tint）。 */
-    .tp-rail-item[data-tone="accent"], .tp-rail-detail[data-tone="accent"],
-    .tp-rail-item[data-tone="sage"], .tp-rail-detail[data-tone="sage"],
-    .tp-rail-item[data-tone="pink"], .tp-rail-detail[data-tone="pink"] {
-        --tone: var(--color-accent); --tone-deep: var(--color-accent-deep);
-        --tone-subtle: var(--color-secondary); --tone-bg: var(--color-tertiary);
     }
     /* v2.55.90 rev2：item flush（透明底 + hairline + 中性 route spine），不依 tone 上底色；
        hollow node 維持中性（accent 只在 now/selected，見下方 [data-now] 規則），故不套 tone 著色。
@@ -957,31 +851,6 @@ body.dark {
     }
     .tp-rail-item:hover .tp-rail-caret { color: var(--tone, var(--color-accent)); }
     .tp-rail-item[data-expanded="true"] .tp-rail-caret { transform: rotate(90deg); color: var(--tone, var(--color-accent)); }
-
-    .tp-rail-expand {
-        grid-area: expand;
-        display: block;
-        margin: 10px 0 4px 32px;
-        padding-left: 12px;
-        border-left: 2px solid var(--color-border);
-        font-size: 14px; line-height: 1.6;
-    }
-    .tp-rail-item[data-tone] .tp-rail-expand { border-left-color: var(--tone, var(--color-border)); }
-    .tp-rail-expand p { margin: 0 0 6px; }
-    .tp-rail-expand p:last-child { margin-bottom: 0; }
-
-    /* SideCard */
-    .tp-side-card {
-        background: var(--color-background); border-radius: var(--radius-lg);
-        border: 1px solid var(--color-border);
-        padding: 18px 20px;
-    }
-    .tp-side-card-header {
-        display: flex; justify-content: space-between; align-items: center;
-        margin-bottom: 14px; padding-bottom: 10px;
-        border-bottom: 1px solid var(--color-border);
-    }
-    .tp-side-card-title { font-size: var(--font-size-caption2); font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--color-muted); }
 
     /* Day section wrapper.
      * scroll-margin-top 統一在 .tp-day-card 主規則用 --anchor-scroll-margin，127px desktop /
@@ -1061,7 +930,7 @@ body.dark {
     /* Overflow "更多" menu — portalled to body, positioned via JS (position: fixed) */
     .tp-overflow-menu {
         position: fixed;
-        background: var(--color-background);
+        background: var(--color-secondary);
         border: 1px solid var(--color-border);
         border-radius: var(--radius-md);
         box-shadow: var(--shadow-lg);
@@ -1091,118 +960,95 @@ body.dark {
 @layer base {
     body.dark {
         --color-accent: #D0A576;
-        --color-accent-subtle: #2A2418;
-        --color-accent-bg: #3A3020;
-        --color-accent-deep: #E5C39F;
-        /* 深色刻意不用 accent(#D0A576) —— 它與 --color-accent-fill 同值，焦點框疊在
-         * 實心鈕上會變成 1.00:1。#E5C39F 對頁面底 10.24:1、對 accent-fill 1.36:1
-         * （後者靠雙帶的內圈隔開，見 DESIGN.md §Focus Indicator）。 */
-        --color-focus-ring: #E5C39F;
-        /* 深色的前景變體必須是**淺**值（深底上要亮字）—— 不能繼承淺色的 #8A6038，
-         * 否則深底疊深字破版。深色 accent 當文字本就 7.56 通過，這裡對齊 accent-deep 更寬裕。
-         * #E5C39F on #1C1C1E = 10.24 ✅ */
-        --color-accent-text: #E5C39F;
-        --color-accent-text-on-tonal: #E5C39F;
-        /* 深色填色鈕維持 #D0A576（深字 #1C1C1E 疊其上 = 7.56 ✅，本就通過，不需壓深）。 */
+        --color-accent-bg: #4A3A2A;
+        --color-accent-deep: #E8CAA6;
+        --color-accent-text: #E8CAA6;
+        --color-selected-fg: #E8CAA6;
         --color-accent-fill: #D0A576;
-        /* #1707：深色選中前景 #D0A576 on accent-bg #3A3020 = 5.74。 */
-        --color-selected-fg: #D0A576;
-        /* v2.55.88 V3 三色退場：accent-2/-3 收斂成柔褐 accent（dark 版）。 */
-        --color-accent-2: #D0A576;
-        --color-accent-2-deep: #E5C39F;
-        --color-accent-2-subtle: #2A2418;
-        --color-accent-2-bg: #3A3020;
-        --color-accent-3: #D0A576;
-        --color-accent-3-deep: #E5C39F;
-        --color-accent-3-subtle: #2A2418;
-        --color-accent-3-bg: #3A3020;
-        /* 聊天協作者（見 plain :root 的說明）：深色基色用 App 的 systemIndigo dark，標籤字提亮到 5.51:1。 */
+        /* 深色刻意不用 accent(#D0A576) —— 它與 --color-accent-fill 同值，焦點框疊在
+         * 實心鈕上會變成 1.00:1（見 DESIGN.md §Focus Indicator）。 */
+        --color-focus-ring: #E8CAA6;
+        --color-caramel: #E9C897;
+        --color-caramel-bg: #4D3D27;
+        --color-caramel-text: #F2DBB4;
+        --color-caramel-foreground: #2A1A0C;
+        --color-cocoa: #B07D4B;
+        --color-cocoa-bg: #3D2A1A;
+        --color-cocoa-text: #E3BD92;
+        --color-cocoa-foreground: #21170F;
+        /* 聊天協作者（見 plain :root 的說明）：深色基色用 App 的 systemIndigo dark，標籤字另給提亮值。 */
         --color-collaborator: #5E5CE6;
         --color-collaborator-text: #9A98FF;
         --collab-bubble-mix: 18%;
-        --color-chat-ai-bubble: var(--color-tertiary);
-        /* 中性深底 — iOS HIG dark grays（owner 2026-07-19「全黑太多、tab 也黑，參考 HIG」）。
-         * 舊 base #121214 幾乎純黑、secondary #1C1C1E 只亮一階 → nav 玻璃（secondary 62%）
-         * 疊近黑底也糊成黑。改：整條灰階往上抬一階 iOS system gray（base 脫離近黑、elevated
-         * surface / nav / card 明顯浮起）。foreground #F5F5F7 對比仍 >14:1。
-         *   background  #1C1C1E（iOS secondarySystemBackground — dark 但非黑的 base）
-         *   secondary   #2C2C2E（elevated surface / nav 玻璃 / card）
-         *   tertiary    #3A3A3C · hover #48484A（systemGray4/3） */
-        --color-background: #1C1C1E;
-        --color-secondary: #2C2C2E;
-        --color-tertiary: #3A3A3C;
-        --color-hover: #48484A;
-        --color-foreground: #F5F5F7;
-        --color-muted: #A1A1A6;
-        --color-accent-foreground: #1C1C1E;
-        --color-border: #48484A;
-        /* 深色控件邊界：#48484A 對底僅 1.86 / 對 surface 1.53，同樣未達 1.4.11 的 3.0。
-         * #7C7C80 → 對 #1C1C1E 4.09、對 surface #2C2C2E 3.35 ✅ 兩種表面都過。 */
-        --color-border-control: #7C7C80;
-        --color-line-strong: #545458;
-        /* G11: #E8A0A0 太淡偏粉、dark 底上不夠「危險」可辨識。改暖紅（延續 light #C13515
-         * 的 red-orange hue family、非跳冷 iOS 紅），#FF6B52 on #1C1C1E ≈ 6.06:1 ✅。 */
-        --color-destructive: #FF6B52;
-        --color-destructive-bg: #402926;
+        --color-background: #1E1712;
+        --color-secondary: #2D231B;
+        --color-tertiary: #40342A;
+        --color-hover: #43362B;
+        --color-hero: #3F2F20;
+        --color-segment-on: #6B5847;
+        --color-foreground: #F3E9DC;
+        --color-muted: #C3B19E;
+        --color-accent-foreground: #21170F;
+        --color-border: #4A3C30;
+        /* 控制項邊界：頁面 5.06／卡片 4.39／灰底 3.44，都過 WCAG 1.4.11 的 3:1。 */
+        --color-border-control: #9C8570;
+        --color-line-strong: #6B5847;
+        --color-destructive: #FF8A7A;
+        --color-destructive-bg: #4C2A24;
         --color-success: #7EC89A;
-        --color-success-bg: #2B3631;
-        /* 深色語意前景變體：同樣需淺值（#7EC89A on #1C1C1E = 8.60 ✅）。 */
+        --color-success-bg: #2B3627;
         --color-success-deep: #7EC89A;
         /* v2.33.60 round 14: warning 維持 orange (#F48C06) hue 系列，不要切 yellow
            — 之前 light/dark 跨 hue 會讓 brand 感不一致 (orange ↔ yellow 跳)。
            Dark mode 用較亮 orange (#FAA94B) 提高對比，仍同 hue family。 */
         --color-warning: #FAA94B;
         --color-warning-bg: #443526;
-        /* 深色語意前景變體：需淺值（#FAA94B on #1C1C1E = 8.78 ✅）。 */
         --color-warning-deep: #FAA94B;
-        /* Day palette「文字用」階（#1168）—— 深色底方向相反，要更**淺**不是更深。
-         * 實測原飽和色疊 --color-background(#1C1C1E)：**10 色裡 9 個本來就達標**
-         * （lime 8.61、amber 7.92、cyan 7.01、teal 6.84、emerald 6.71、sky 6.14、
-         * orange 6.07、fuchsia 4.92、rose 4.63），只有 violet 4.02 不足。
-         * 所以這裡多數維持原值不動（保住與 polyline 同色的一致性），只把貼線的三顆
-         * 往白插值到 ≥5.0 的餘裕 —— 同淺色那組的口徑，不抓剛好 4.5。 */
-        --day-text-1: #0EA5E9;   /* sky     6.14 原色不動 */
-        --day-text-2: #14B8A6;   /* teal    6.84 原色不動 */
-        --day-text-3: #F59E0B;   /* amber   7.92 原色不動 */
-        --day-text-4: #F54E6B;   /* rose    4.63 → 5.01（往白 8%） */
-        --day-text-5: #9B73F7;   /* violet  4.02 → 5.01（往白 14%，唯一原本真不達標的） */
-        --day-text-6: #84CC16;   /* lime    8.61 原色不動 */
-        --day-text-7: #F97316;   /* orange  6.07 原色不動 */
-        --day-text-8: #06B6D4;   /* cyan    7.01 原色不動 */
-        --day-text-9: #DA4AEF;   /* fuchsia 4.92 → 5.03（往白 2%） */
-        --day-text-10: #10B981;  /* emerald 6.71 原色不動 */
+        /* Day palette「文字用」階（#1168）：深色底要更淺。多數沿用原飽和色保住與 polyline 的一致性，
+         * 只把 rose／violet／fuchsia 往白調到疊卡片底 ≥5.0。 */
+        --day-text-1: #0EA5E9;   /* sky */
+        --day-text-2: #14B8A6;   /* teal */
+        --day-text-3: #F59E0B;   /* amber */
+        --day-text-4: #F6607A;   /* rose */
+        --day-text-5: #A27EF8;   /* violet */
+        --day-text-6: #84CC16;   /* lime */
+        --day-text-7: #F97316;   /* orange */
+        --day-text-8: #06B6D4;   /* cyan */
+        --day-text-9: #DE5BF1;   /* fuchsia */
+        --day-text-10: #10B981;   /* emerald */
         /* G14: dark info = iOS systemBlue dark #0A84FF（獨立於 accent 柔褐）。 */
         --color-info: #0A84FF;
         --color-info-bg: #192F46;
-        --shadow-sm: 0 1px 2px rgba(0,0,0,0.30);
-        --shadow-md: 0 6px 16px rgba(0,0,0,0.42);
-        --shadow-lg: 0 10px 28px rgba(0,0,0,0.55);
-        --color-priority-high-bg: rgba(232, 160, 160, 0.18);
-        --color-priority-high-dot: #E8A0A0;
+        --shadow-sm: 0 1px 2px rgba(18, 12, 8, 0.30);
+        --shadow-md: 0 6px 16px rgba(18, 12, 8, 0.42);
+        --shadow-lg: 0 10px 28px rgba(18, 12, 8, 0.55);
+        --color-priority-high-bg: rgba(255, 138, 122, 0.18);
+        --color-priority-high-dot: #FF8A7A;
         --color-priority-medium-bg: rgba(240, 208, 96, 0.18);
         --color-priority-medium-dot: #F0D060;
         --color-priority-low-bg: rgba(126, 200, 154, 0.12);
         --color-priority-low-dot: #7EC89A;
         --scrollbar-thumb: #5A4634;
         --scrollbar-thumb-hover: #7A604A;
-        --color-overlay: rgba(0,0,0,0.65);
+        --color-overlay: rgba(18, 12, 8, 0.65);
         --color-disabled: #5A4634;
-        /* (v2.54.8: 移除 dark 的 --color-cover-* — 見 light @theme 同名說明。) */
-        --color-poi-card-tone-cool-from: #20302C;
-        --color-poi-card-tone-cool-to: #2E423E;
-        --color-poi-card-tone-tp-from: #203342;
-        --color-poi-card-tone-tp-to: #2D4A5F;
-        --color-poi-card-tone-amber-from: #4A351E;
-        --color-poi-card-tone-amber-to: #5A4220;
-        --color-poi-card-tone-icon: rgba(255, 255, 255, 0.74);
-        --color-poi-card-tone-icon-shadow: rgba(0, 0, 0, 0.28);
     }
 
     /* Print mode — flat white + hairline for printing */
     body.theme-print {
         --color-accent: #8B8580;
-        --color-accent-subtle: #F0EDEA;
         --color-accent-bg: #E8E4E0;
+        --color-accent-deep: #4A4642;
+        --color-accent-text: #4A4642;
+        --color-selected-fg: #4A4642;
+        --color-accent-fill: #6B6560;
+        --color-caramel: #8B8580;
+        --color-caramel-bg: #E8E4E0;
+        --color-caramel-text: #4A4642;
+        --color-cocoa: #8B8580;
+        --color-cocoa-bg: #E8E4E0;
+        --color-cocoa-text: #4A4642;
+        --color-hero: #F5F3F0;
         --color-background: #FFFFFF;
         --color-secondary: #FFFFFF;
         --color-tertiary: #F5F3F0;
@@ -1251,6 +1097,23 @@ body.dark {
     * { -webkit-tap-highlight-color: transparent; }
 }
 
+/* ===== 分類色階（ADR-0022）：柔褐／焦糖／深可可，同一色相只分深淺 =====
+ * 元素標 data-tone（poiTypeToTone 決定），樣式只引用 --tone-*：
+ *   --tone 圖示底、--tone-fg 圖示底上的字、--tone-bg 淡底、--tone-text 文字。
+ * 分類另外一定要有圖示或文字，不能只靠顏色。 */
+[data-tone] {
+  --tone: var(--color-accent); --tone-fg: var(--color-accent-foreground);
+  --tone-bg: var(--color-accent-bg); --tone-text: var(--color-accent-text);
+}
+[data-tone="caramel"] {
+  --tone: var(--color-caramel); --tone-fg: var(--color-caramel-foreground);
+  --tone-bg: var(--color-caramel-bg); --tone-text: var(--color-caramel-text);
+}
+[data-tone="cocoa"] {
+  --tone: var(--color-cocoa); --tone-fg: var(--color-cocoa-foreground);
+  --tone-bg: var(--color-cocoa-bg); --tone-text: var(--color-cocoa-text);
+}
+
 /* ===== Toast (v2.31.38 V1 redesign — aligned with terracotta-preview-v2.html .tp-status-toast) =====
  * 白底 + 8px coloured dot + coloured border。Container 用 flex items-center 置中（Toast.tsx），
  * keyframes 不再自帶 translateX 避免雙重置中疊加。pointer-events:auto 讓 toast 可 hover (parent
@@ -1282,7 +1145,7 @@ body.dark {
     padding: 12px 16px 12px 14px;
     border-radius: var(--radius-lg);
     border: 1px solid var(--color-info-border, rgba(138, 96, 56, 0.34));
-    background: var(--color-background);
+    background: var(--color-secondary);
     box-shadow: var(--shadow-md);
     color: var(--color-foreground);
     font-size: 14px;
@@ -1309,10 +1172,6 @@ body.dark {
 .tp-toast--info { border-color: color-mix(in srgb, var(--color-info) 34%, transparent); }
 .tp-toast--info::before { background: var(--color-info); }
 
-/* G12: toast elevated surface 綁 body.dark（app theme SoT）而非 OS media —— 之前 explicit
- * 'dark'（OS light）toast 不浮起、explicit 'light'（OS dark）反被 OS 誤觸。body.dark 由
- * useDarkMode 對 light/auto/dark 三態統一 resolve，是 dark 的唯一來源。 */
-body.dark .tp-toast { background: var(--color-secondary); }
 
 /* ===== Keyframes ===== */
 /* v2.31.38: keyframes 拔 translateX(-50%)，container 已用 flex items-center 置中 */
@@ -1370,100 +1229,104 @@ body.dark .tp-toast { background: var(--color-secondary); }
 }
 .tp-page-error-title { margin: 0 0 5px; font-weight: 700; }
 .tp-page-error-desc { margin: 0 0 12px; }
-.tp-page-error-btn {
-  display: inline-flex; align-items: center; justify-content: center;
-  min-height: var(--spacing-tap-min);
-  padding: 9px 14px;
-  border-radius: 8px;
-  font: inherit; font-weight: 700;
-  border: 1px solid var(--color-destructive);
-  background: var(--color-destructive);
-  color: var(--color-accent-foreground);
-  cursor: pointer;
-}
 
-/* ===== .tp-btn family — page content button (settings / auth / forms 共用) =====
- * 對齊 mockup `terracotta-preview-v2.html` Section 09「Buttons & Tabs」 spec。
- * 不同於 `.tp-titlebar-action` (chrome action, full radius pill)，`.tp-btn` 是
- * page content 內 button，用 radius-md (8px) 中性圓角。
+/* ===== 按鈕家族（DESIGN.md「對齊 Apple 內建 App（iOS 27）」的六種尺寸）=====
+ * 全站頁面、卡片、對話框裡的按鈕都用這一組，頁面自己的 class 只寫位置（margin、flex）。
  *
- * Variants:
- *   .tp-btn (default outline) | .tp-btn-primary (accent filled) |
- *   .tp-btn-secondary (alias of default) | .tp-btn-destructive (destructive red) |
- *   .tp-btn-ghost (transparent, no border) | .tp-btn-block (width 100%) |
- *   .tp-btn-lg (height 48, larger padding for auth / form bottom bar)
+ * 尺寸：
+ *   .tp-btn                 獨立膠囊 高 44、字 17
+ *   .tp-btn-inline          內容裡的膠囊 高 36、字 15，點擊區 44
+ *   .tp-btn-circle          圓鈕 44×44
+ *   .tp-btn-value           日期與時間 高 36、字 17、灰底，點擊區 44
+ *   .tp-btn-menu            選單欄位 字 17、不加底、上下箭頭
+ *   .tp-btn-block           整寬 高 50、字 17；≥720 最寬 360 並置中
+ * 樣式：
+ *   預設灰底｜.tp-btn-primary 柔褐實底（每側最多一顆）｜.tp-btn-destructive 只有紅字
+ *   選中：.is-active／.is-selected／aria-pressed="true"
  *
- * 過去 LoginPage / SessionsPage / ConnectedAppsPage / DeveloperAppsPage /
- * DeveloperAppNewPage / EmailVerifyPendingPage / ForgotPasswordPage /
- * ResetPasswordPage 各自重複定義 (radius sm/md mixed, padding/min-height 不一)，
- * 統一進此 single source of truth。 */
+ * 新增按鈕先從這裡選，不要在頁面另外寫尺寸、圓角與底色；
+ * tests/e2e/hig-look-rules.js 會量每個場景的按鈕。標題列按鈕是 .tp-titlebar-*。 */
 .tp-btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: var(--spacing-tap-min);
-  padding: 10px 20px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border-control);
-  background: var(--color-background);
+  gap: 6px;
+  height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-tertiary);
   color: var(--color-foreground);
   font: inherit;
-  font-size: var(--font-size-callout);
-  font-weight: 600;
-  cursor: pointer;
+  font-size: var(--font-size-button);
+  font-weight: 500;
+  line-height: 1.2;
   text-decoration: none;
-  transition: background-color 150ms, border-color 150ms, color 150ms;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background-color 150ms, color 150ms, filter 150ms;
 }
-.tp-btn:hover:not(:disabled) { background: var(--color-hover); }
+.tp-btn .svg-icon, .tp-btn > svg { width: 18px; height: 18px; flex-shrink: 0; }
+.tp-btn:hover:not(:disabled) { filter: brightness(var(--hover-brightness)); }
 .tp-btn:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; box-shadow: 0 0 0 2px var(--color-background); }
-.tp-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.tp-btn-inline {
+  height: 36px;
+  padding: 0 14px;
+  font-size: var(--font-size-button-inline);
+  font-weight: 600;
+}
+.tp-btn-inline .svg-icon, .tp-btn-inline > svg { width: 16px; height: 16px; }
+.tp-btn-value { height: 36px; padding: 0 14px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.tp-btn-inline::after, .tp-btn-value::after { content: ''; position: absolute; inset: -4px 0; }
+.tp-btn-circle { width: 44px; padding: 0; }
+.tp-btn-menu { padding: 0; background: transparent; font-weight: 400; }
+.tp-btn-block { display: flex; width: 100%; height: 50px; font-weight: 600; }
+@media (min-width: 720px) {
+  .tp-btn-block { max-width: 360px; margin-inline: auto; }
+}
+
+.tp-btn-primary { background: var(--color-accent-fill); color: var(--color-accent-foreground); font-weight: 600; }
+.tp-btn-destructive { color: var(--color-destructive); }
+.tp-btn.is-active, .tp-btn.is-selected, .tp-btn[aria-pressed="true"] { background: var(--color-accent-bg); color: var(--color-selected-fg); }
+.tp-btn:disabled, .tp-btn[aria-disabled="true"] { background: var(--color-tertiary); color: var(--color-muted); cursor: not-allowed; }
+
+/* 分段切換：外框高 36、每格 32，每格點擊區 44。選中看 .is-active／aria-pressed／aria-checked。 */
+.tp-segment {
+  display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+  padding: 2px;
+  border-radius: var(--radius-full);
+  background: var(--color-tertiary);
+}
+.tp-segment > button {
+  position: relative;
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-foreground);
+  font: inherit;
+  font-size: var(--font-size-button-inline);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tp-segment > button::after { content: ''; position: absolute; inset: -6px 0; }
+.tp-segment > button:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+.tp-segment > button.is-active, .tp-segment > button[aria-pressed="true"], .tp-segment > button[aria-checked="true"] {
+  background: var(--color-segment-on);
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+}
+.tp-segment > button:disabled { color: var(--color-muted); cursor: not-allowed; }
 
 /* 密碼欄位的「顯示密碼」切換（PasswordToggle）：觸控目標 44×44 */
 .tp-pw-toggle { align-self: flex-end; min-width: 44px; min-height: 44px; padding: 0 4px; background: none; border: 0; font: inherit; font-size: var(--font-size-footnote); color: var(--color-accent-text); cursor: pointer; }
 .tp-pw-toggle:hover { text-decoration: underline; }
 .tp-pw-toggle:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; box-shadow: 0 0 0 2px var(--color-background); }
-
-.tp-btn-primary {
-  background: var(--color-accent-fill);
-  color: var(--color-accent-foreground);
-  border-color: var(--color-accent-fill);
-}
-.tp-btn-primary:hover:not(:disabled) {
-  background: var(--color-accent-deep);
-  border-color: var(--color-accent-deep);
-  filter: brightness(0.95);
-}
-
-.tp-btn-secondary {
-  /* alias of default outline */
-  background: var(--color-background);
-}
-
-.tp-btn-destructive {
-  color: var(--color-destructive);
-  border-color: var(--color-destructive);
-}
-.tp-btn-destructive:hover:not(:disabled) {
-  background: var(--color-destructive-bg);
-}
-.tp-btn-destructive.is-filled,
-.tp-btn-primary.tp-btn-destructive {
-  background: var(--color-destructive);
-  color: var(--color-accent-foreground);
-}
-
-.tp-btn-ghost {
-  background: transparent;
-  border-color: transparent;
-}
-.tp-btn-ghost:hover:not(:disabled) { background: var(--color-hover); }
-
-.tp-btn-block { width: 100%; }
-.tp-btn-lg {
-  min-height: 48px;
-  padding: 12px 20px;
-}
 
 /* ===== .tp-page-bottom-bar — sticky bottom action bar (form 全頁共用) =====
  * 4 form pages 共享 sticky bottom bar pattern (取消 + 確認 / 完成 / 儲存):
@@ -1502,43 +1365,6 @@ body.dark .tp-toast { background: var(--color-secondary); }
 }
 
 
-/* ===== .tp-action-btn — universal action button family =====
- * Pill-shaped action button (filled accent default + ghost / destructive
- * variants)。整合 PoiFavoritesPage 既有 favorites-toolbar-btn 系列 + ExplorePage 沿用
- * 同樣 pattern 的重複定義（poi-favorites-rename §13），新頁應用此 class，舊頁
- * 隨 redesign PR 漸進 migrate。
- *
- * 與 `.tp-page-bottom-bar` button 不同：bottom-bar 是 sticky chrome layout，
- * 此 class 是 button 本身 visual treatment（toolbar / inline action 都通用）。 */
-.tp-action-btn {
-  font: inherit;
-  font-size: var(--font-size-footnote);
-  font-weight: 600;
-  padding: 8px 14px;
-  border-radius: var(--radius-full);
-  background: var(--color-accent-fill);
-  color: var(--color-accent-foreground);
-  border: 1px solid var(--color-accent-fill);
-  cursor: pointer;
-  min-height: var(--spacing-tap-min); /* G-H6b：44pt HIG 觸控區（universal action button） */
-}
-.tp-action-btn:hover:not(:disabled) { filter: brightness(var(--hover-brightness)); }
-.tp-action-btn:disabled { opacity: 0.6; cursor: not-allowed; }
-
-.tp-action-btn--ghost {
-  background: transparent;
-  color: var(--color-foreground);
-  border-color: var(--color-line-strong);
-}
-.tp-action-btn--destructive {
-  background: transparent;
-  color: var(--color-destructive);
-  border-color: var(--color-destructive);
-}
-.tp-action-btn--destructive:hover:not(:disabled) {
-  background: var(--color-destructive-bg);
-  filter: none;
-}
 
 
 /* ===== .tp-form / .tp-form-row — vertical form scaffold (auth + dev forms 共用) =====
@@ -1561,7 +1387,7 @@ body.dark .tp-toast { background: var(--color-secondary); }
   padding: var(--tp-form-input-pad-y, 10px) var(--tp-form-input-pad-x, 12px);
   border: 1px solid var(--color-border-control);
   border-radius: var(--radius-md);
-  background: var(--color-background);
+  background: var(--color-secondary);
   color: var(--color-foreground);
   min-height: var(--tp-form-input-min-h, auto);
 }
@@ -1639,8 +1465,7 @@ body.dark .tp-toast { background: var(--color-secondary); }
   border: 1px solid color-mix(in srgb, var(--color-foreground) 14%, transparent);
   box-shadow:
     0 14px 34px rgba(42, 31, 24, 0.22),
-    0 3px 10px rgba(42, 31, 24, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    0 3px 10px rgba(42, 31, 24, 0.12);
   border-radius: var(--radius-full);
 }
 .tp-map-day-tabs-scroll {
@@ -1648,7 +1473,7 @@ body.dark .tp-toast { background: var(--color-secondary); }
   gap: 3px;
   overflow-x: auto;
   scrollbar-width: none;
-  padding: 5px 4px; /* 上下 5px：讓 tab 的不可見點擊區（見 .tp-map-day-tab::before）不被 overflow 裁掉，合計 ≥44px */
+  padding: 4px; /* 上下 4px：讓 tab 的不可見點擊區（見 .tp-map-day-tab::before）不被 overflow 裁掉，合計 ≥44px */
   border-radius: inherit;
 }
 .tp-map-day-tabs-scroll::-webkit-scrollbar { display: none; }
@@ -1666,11 +1491,11 @@ body.dark .tp-toast { background: var(--color-secondary); }
 .tp-map-day-tabs-scroll:has(.tp-map-day-tab:focus-visible) { -webkit-mask-image: none; mask-image: none; }
 .tp-map-day-tabs-scroll[data-fade-end="true"] { --day-fade-r: 28px; }
 /* #1445 F4：tab 視覺高 34px，點擊區用不可見 pseudo 擴成 44px（HIG／專案 tap-min）。 */
-.tp-map-day-tab::before { content: ''; position: absolute; inset: -5px 0; }
+.tp-map-day-tab::before { content: ''; position: absolute; inset: -4px 0; }
 .tp-map-day-tab {
   position: relative;
   flex: 0 0 auto;
-  padding: 5px 15px;
+  padding: 0 14px;
   border: none;
   border-radius: var(--radius-full);
   background: transparent;
@@ -1680,7 +1505,8 @@ body.dark .tp-toast { background: var(--color-secondary); }
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 34px;
+  height: 36px;
+  font-size: var(--font-size-button-inline);
   white-space: nowrap;
   transition: color 150ms, background 150ms;
 }
@@ -1768,7 +1594,7 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
  * 這裡把 secondary 上到整個中欄，與 TripPage 的 .tp-trip-page-shell 同階（同色疊同色
  * 是 no-op，不會多一層）。min-height:100% 讓內容短時下方也不露 base。 */
 .tp-stack-mid {
-  background: var(--color-secondary);
+  background: var(--color-background);
   min-height: 100%;
 }
 
@@ -1785,7 +1611,7 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
   gap: 10px;
   overflow-x: auto;
   padding: 12px 16px;
-  background: var(--color-background);
+  background: var(--color-secondary);
   border-top: 1px solid var(--color-border);
   scrollbar-width: none;
 }
@@ -1795,7 +1621,7 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
   padding: 10px 12px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  background: var(--color-background);
+  background: var(--color-secondary);
   color: var(--color-foreground);
   cursor: pointer;
   font: inherit;
@@ -1875,7 +1701,7 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.tp-map-entry-card.is-active .tp-map-entry-card-icon { color: var(--color-accent); }
+.tp-map-entry-card.is-active .tp-map-entry-card-icon { color: var(--color-accent-text); }
 .tp-map-entry-card-title {
   font-size: 0.875rem; /* 14px @16px root */
   font-weight: 700;
@@ -1966,7 +1792,7 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
 .tp-titlebar-back {
   width: var(--spacing-tap-min);
   height: var(--spacing-tap-min);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-full);
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -1984,8 +1810,8 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
  * 但一 hover 就被這條的 --color-accent 蓋掉，掉到 light 3.27:1 / dark 3.82:1 —— 真違規。
  * 所以這條要跟 .tp-titlebar-action:hover 一起改。改後 light 5.81:1 / dark 5.11:1，
  * icon-only 變體同樣受益（只是 hover 時的棕色略深，與 labeled 變體的 base 色更一致）。 */
-.tp-titlebar-back:hover:not(:disabled) { background: var(--color-hover); color: var(--color-accent-text-on-tonal); }
-.tp-titlebar-back:disabled { opacity: 0.5; cursor: not-allowed; }
+.tp-titlebar-back:hover:not(:disabled) { background: var(--color-hover); color: var(--color-accent-text); }
+.tp-titlebar-back:disabled { color: var(--color-muted); cursor: not-allowed; }
 .tp-titlebar-back:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; box-shadow: 0 0 0 2px var(--color-background); }
 .tp-titlebar-back .svg-icon { width: 18px; height: 18px; }
 
@@ -1998,8 +1824,8 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
   padding: 0 12px 0 6px;
   display: inline-flex;
   align-items: center;
-  color: var(--color-accent-deep);
-  font-size: var(--font-size-callout);
+  color: var(--color-accent-text);
+  font-size: var(--font-size-button);
   font-weight: 600;
 }
 .tp-titlebar-back--labeled .svg-icon { width: 20px; height: 20px; }
@@ -2082,12 +1908,12 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
   gap: 6px;
   height: var(--spacing-tap-min);
   padding: 0 14px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-full);
   border: none;
   background: transparent;
   color: var(--color-foreground);
   font: inherit;
-  font-size: var(--font-size-footnote);
+  font-size: var(--font-size-button);
   font-weight: 600;
   cursor: pointer;
   flex-shrink: 0;
@@ -2101,7 +1927,7 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
    *
    * 這是**共用 chrome** —— .tp-titlebar-action 出現在每個有動作按鈕的 TitleBar 上。既有
    * e2e axe 守衛對 /trips、/favorites、/account 全綠，只是因為沒有任何一支測試去 hover 它。 */
-  color: var(--color-accent-text-on-tonal);
+  color: var(--color-accent-text);
 }
 .tp-titlebar-action.is-active { color: var(--color-selected-fg); }
 .tp-titlebar-action:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; box-shadow: 0 0 0 2px var(--color-background); }
@@ -2140,7 +1966,8 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
   filter: brightness(0.95);
 }
 .tp-titlebar-action:disabled {
-  opacity: 0.5;
+  background: var(--color-tertiary);
+  color: var(--color-muted);
   cursor: not-allowed;
 }
 /* #1559：表單頁主要動作手機也顯示文字（建立／完成／儲存）。放在 ≤760px 規則之後，同 specificity 以順序覆蓋。 */
@@ -2219,7 +2046,7 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
 .tp-titlebar-icon-btn {
   width: var(--spacing-tap-min);
   height: var(--spacing-tap-min);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-full);
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -2229,7 +2056,7 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
   color: var(--color-foreground);
   transition: background-color 150ms, color 150ms;
 }
-.tp-titlebar-icon-btn:hover { background: var(--color-hover); color: var(--color-accent); }
+.tp-titlebar-icon-btn:hover { background: var(--color-hover); color: var(--color-accent-text); }
 .tp-titlebar-icon-btn:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; box-shadow: 0 0 0 2px var(--color-background); }
 .tp-titlebar-icon-btn .svg-icon { width: 20px; height: 20px; }
 
@@ -2248,7 +2075,7 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
   min-width: 0; min-height: 44px; /* HIG 最小觸控目標 */
   padding: 0 6px; margin-left: -6px; /* 負 margin 抵銷 padding，視覺仍與原標題切齊 */
   border: none; background: none; cursor: pointer;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-full);
   /* 繼承 TitleBar 標題的字體設定，換成按鈕後外觀不該改變 */
   font: inherit; color: inherit; letter-spacing: inherit;
 }
@@ -2286,7 +2113,7 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
 }
 .tp-titlebar-trip-picker:hover {
   background: var(--color-hover);
-  color: var(--color-accent);
+  color: var(--color-accent-text);
 }
 .tp-titlebar-trip-picker:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; box-shadow: 0 0 0 2px var(--color-background); }
 .tp-titlebar-trip-picker .svg-icon { width: 18px; height: 18px; flex-shrink: 0; }
@@ -2316,7 +2143,7 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
   /* 定位由 JS portal 以 inline `position: fixed; top; right` 提供（逃離 titlebar 的
    * overflow:hidden 裁切）；這裡保留視覺。z 要壓過 fixed 玻璃 titlebar/nav。 */
   position: fixed;
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-md);
@@ -2336,7 +2163,7 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
   color: var(--color-foreground);
 }
 .tp-titlebar-trip-row:hover { background: var(--color-hover); }
-.tp-titlebar-trip-row.is-active { background: var(--color-accent-subtle); color: var(--color-accent-text); }
+.tp-titlebar-trip-row.is-active { background: var(--color-accent-bg); color: var(--color-accent-text); }
 .tp-titlebar-trip-row-title { font-weight: 700; font-size: var(--font-size-callout); }
 .tp-titlebar-trip-row-meta { font-size: var(--font-size-caption2); color: var(--color-muted); }
 /* W6：目前行程 checkmark —— 絕對定位右側，不動既有 title/meta 直排；reserve padding-right 讓
@@ -2354,7 +2181,7 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
   width: 100%; box-sizing: border-box; margin: 0 0 6px;
   padding: 7px 10px; font: inherit; font-size: var(--font-size-body); /* ≥16px：iOS 聚焦不放大（#1633） */
   border: 1px solid var(--color-border); border-radius: var(--radius-sm);
-  background: var(--color-background); color: var(--color-foreground);
+  background: var(--color-secondary); color: var(--color-foreground);
 }
 .tp-titlebar-trip-search:focus-visible { border-color: var(--color-accent); outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
 .tp-titlebar-trip-empty {
@@ -2407,43 +2234,42 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
    * 子元素繼承的是離它最近的 body 的值；只覆寫 :root 會被 body 自己的宣告蓋住 —— 這個降級
    * 因此從 W5 起一直是死碼。 */
   body {
-    --tabbar-tint: var(--color-background); --tabbar-filter: none;
+    --tabbar-tint: var(--color-secondary); --tabbar-filter: none;
     --color-glass-nav: var(--color-background);
     --color-glass-toast: var(--color-secondary);
   }
-  body.dark { --tabbar-tint: var(--color-secondary); }
-  .tp-bottom-nav, .tp-page-bottom-bar { background: var(--color-background); }
-  body.dark .tp-bottom-nav, body.dark .tp-page-bottom-bar { background: var(--color-secondary); }
+  .tp-bottom-nav, .tp-page-bottom-bar { background: var(--color-secondary); }
 }
 
 /* 「提高對比」時同樣不該讓背景干擾 tab 文字 —— 同 G15 全玻璃面降級。 */
 @media (prefers-contrast: more) {
   :root {
     /* HIG Color：「supply light and dark variants, and an increased contrast option
-     * for each variant」。焦點色加強到對頁面底 13.73:1（一般階是 5.35）。 */
+     * for each variant」。焦點色加強到對頁面底 12.2:1（一般階是 4.74）；次要文字與分隔線也一起加深。 */
     --color-focus-ring: #3D2610;
+    --color-muted: #3F3126;
+    --color-border: #8C7258;
     /* 語意色的加強階（#1176）。--color-success / --color-warning 都是**自訂色**（Apple 系統色
-     * 是 #34C759 / #FF8D28），所以同樣落在上面那條 HIG 要求裡。對各自的不透明底，
-     * 從一般階的 4.6–4.9 拉到 8 上下。 */
-    --color-success-deep: #04503D;   /* on #E1F1E7 → 8.08（一般階 4.60） */
-    --color-warning-deep: #6B3B00;   /* on #FEEED8 → 8.19（一般階 4.59） */
-    --color-destructive: #87240E;    /* on #FDECEC → 8.03（一般階 4.85） */
+     * 是 #34C759 / #FF8D28），所以同樣落在上面那條 HIG 要求裡。對各自的不透明底都拉到 8 上下。 */
+    --color-success-deep: #04503D;
+    --color-warning-deep: #6B3B00;
+    --color-destructive: #7F1610;
     --blur-glass: 0px;
   }
   body {                             /* 同上：必須與定義同層（body），:root 會被 body 遮蔽 */
-    --tabbar-tint: var(--color-background); --tabbar-filter: none;
+    --tabbar-tint: var(--color-secondary); --tabbar-filter: none;
     --color-glass-nav: var(--color-background);
     --color-glass-toast: var(--color-secondary);
   }
   body.dark {
     --color-focus-ring: #FFE8C8;
-    --color-success-deep: #A8E0BE;   /* on #2B3631 → 8.40（一般階 6.34） */
-    --color-warning-deep: #FFD9A6;   /* on #443526 → 8.82（一般階 6.08） */
-    --color-destructive: #FFB9AB;    /* on #402926 → 8.18（一般階 4.78） */
-    --tabbar-tint: var(--color-secondary);
+    --color-success-deep: #A8E0BE;
+    --color-warning-deep: #FFD9A6;
+    --color-destructive: #FFC4BA;
+    --color-muted: #E6D8C8;
+    --color-border: #9C8570;
   }
-  .tp-bottom-nav, .tp-page-bottom-bar { background: var(--color-background); }
-  body.dark .tp-bottom-nav, body.dark .tp-page-bottom-bar { background: var(--color-secondary); }
+  .tp-bottom-nav, .tp-page-bottom-bar { background: var(--color-secondary); }
 }
 
 @media (prefers-contrast: more) {
@@ -2457,30 +2283,16 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   :root {
     --glass-reduce-filter: none;
-    --glass-reduce-bg: var(--color-background);
+    --glass-reduce-bg: var(--color-secondary);
     /* 圖片上的深色 scrim 圓鈕（探索頁愛心）：降級時改不透明深色，白色圖示對比不再取決於底下的圖。 */
-    --glass-reduce-scrim: #2C2C2E; --glass-reduce-scrim-hover: #1C1C1E;
+    --glass-reduce-scrim: #2D231B; --glass-reduce-scrim-hover: #1E1712;
   }
-  body.dark { --glass-reduce-bg: var(--color-secondary); }
   .tp-titlebar::before { background: var(--glass-reduce-bg); -webkit-mask-image: none; mask-image: none; }
-}
-
-/* 第三欄 sheet（.app-shell-sheet，背景 = --color-tertiary，owner 刻意的「再高一階」表面）。
- * #1423：深色下 --color-muted(#A1A1A6) 疊 tertiary 只有 4.41、--color-destructive(#FF6B52) 4.04，
- * 差一點到 AA 4.5。只在**這個表面內**局部提亮，不動全站 token（muted 疊 background／secondary
- * 已過，全站調亮只會改到不需要改的地方）。sheet 內所有 muted／destructive 文字自動繼承。 */
-body.dark .app-shell-sheet { --color-muted: #ABABB0; --color-destructive: #FF806A; }
-/* 「提高對比」時 destructive 已有更高的加強階（#FFB9AB，上方 prefers-contrast 區塊）。上面那條
- * 局部覆寫離子孫更近，會把它蓋回 #FF806A —— 使用者要求提高對比時反而降低對比（code review 抓到）。
- * 必須排在上一條之後、同特異性，所以放在它正下方。 */
-@media (prefers-contrast: more) {
-  body.dark .app-shell-sheet { --color-destructive: #FFB9AB; }
 }
 
 /* 不支援 backdrop-filter 的瀏覽器：低 alpha tint 沒有模糊撐著會糊成一片。 */
 @supports not (backdrop-filter: blur(1px)) {
-  body { --tabbar-tint: var(--color-background); }
-  body.dark { --tabbar-tint: var(--color-secondary); }
+  body { --tabbar-tint: var(--color-secondary); }
   .tp-titlebar::before { background: var(--tabbar-tint); -webkit-mask-image: none; mask-image: none; }
 }
 

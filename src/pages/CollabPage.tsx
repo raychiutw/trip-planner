@@ -30,7 +30,7 @@ import PageErrorState from '../components/shared/PageErrorState';
 const SCOPED_STYLES = `
 .tp-collab-shell {
   min-height: 100%;
-  background: var(--color-secondary);
+  background: var(--color-background);
   height: 100%;
   overflow-y: auto;
   /* #1445 F14：手機整頁模式保留浮動 GlobalBottomNav，底部有「新增成員」表單與角色選項，
@@ -43,7 +43,7 @@ const SCOPED_STYLES = `
  * --color-tertiary，否則覆蓋掉那層 base（見 AppShell.tsx 註解）。手機整頁模式
  * （面板在 .app-shell-main 內）不受此 override 影響，維持原本 --color-secondary。 */
 .app-shell-sheet .tp-collab-shell {
-  background: var(--color-tertiary);
+  background: var(--color-background);
 }
 .tp-collab-page-title {
   /* page-title under TitleBar — DESIGN.md page-title token (28/36/700) */
@@ -74,21 +74,6 @@ const SCOPED_STYLES = `
 }
 .tp-collab-page-error-title { margin: 0 0 8px; font-weight: 700; }
 .tp-collab-page-error-desc { margin: 0 0 16px; line-height: 1.55; }
-.tp-collab-page-error-btn {
-  min-height: var(--spacing-tap-min);
-  padding: 0 16px;
-  border: 1px solid var(--color-destructive);
-  border-radius: var(--radius-full);
-  background: var(--color-background);
-  color: var(--color-destructive);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-.tp-collab-page-error-btn:focus-visible {
-  outline: 2px solid var(--color-focus-ring);
-  outline-offset: 2px;
-}
 @media (min-width: 768px) {
   .tp-collab-page-title { font-size: var(--font-size-title); padding: 32px 24px 0; }
   .tp-collab-page-error { margin: 24px auto; }

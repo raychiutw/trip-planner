@@ -34,7 +34,7 @@ const SCOPED_STYLES = `
   padding: 14px 16px;
   border-radius: var(--radius-lg);
   border: 1px solid var(--color-border);
-  background: var(--color-background);
+  background: var(--color-secondary);
   margin: 12px 0;
 }
 .tp-alert-panel-icon {
@@ -44,7 +44,7 @@ const SCOPED_STYLES = `
      panel typography metrics，不適用 44px tap-target 規則。 */
   width: 32px; height: 32px; border-radius: 50%;
   display: grid; place-items: center;
-  background: var(--color-secondary);
+  background: var(--color-tertiary);
   color: var(--color-foreground);
 }
 .tp-alert-panel-icon .svg-icon { width: 18px; height: 18px; }
@@ -66,16 +66,6 @@ const SCOPED_STYLES = `
   display: flex; gap: 8px; align-items: center;
   flex-shrink: 0;
 }
-.tp-alert-panel-action {
-  font: inherit; font-size: var(--font-size-footnote); font-weight: 700;
-  padding: 8px 14px; border-radius: var(--radius-full);
-  border: 1px solid currentColor;
-  background: transparent;
-  cursor: pointer;
-  min-height: var(--spacing-tap-min);
-  color: inherit;
-}
-.tp-alert-panel-action:hover { filter: brightness(0.95); }
 .tp-alert-panel-dismiss {
   font: inherit;
   width: 32px; height: 32px;
@@ -97,7 +87,6 @@ const SCOPED_STYLES = `
   color: var(--color-foreground);
 }
 .tp-alert-panel.is-error .tp-alert-panel-message { color: var(--color-foreground); }
-.tp-alert-panel.is-error .tp-alert-panel-action { border-color: var(--color-priority-high-dot); }
 .tp-alert-panel.is-error .tp-alert-panel-icon {
   background: var(--color-priority-high-dot);
   color: var(--color-accent-foreground);
@@ -120,15 +109,15 @@ const SCOPED_STYLES = `
 
 /* Info variant — accent (default) */
 .tp-alert-panel.is-info {
-  background: var(--color-accent-subtle);
+  background: var(--color-accent-bg);
   border-color: var(--color-accent-bg);
-  color: var(--color-accent-deep);
+  color: var(--color-accent-text);
 }
 .tp-alert-panel.is-info .tp-alert-panel-icon {
   background: var(--color-accent-fill);
   color: var(--color-accent-foreground);
 }
-.tp-alert-panel.is-info .tp-alert-panel-title { color: var(--color-accent-deep); }
+.tp-alert-panel.is-info .tp-alert-panel-title { color: var(--color-accent-text); }
 `;
 
 const DEFAULT_ICONS: Record<AlertPanelVariant, string> = {
@@ -161,7 +150,7 @@ export default function AlertPanel({
         {actionLabel && onAction && (
           <button
             type="button"
-            className="tp-alert-panel-action"
+            className="tp-alert-panel-action tp-btn tp-btn-inline"
             onClick={onAction}
             data-testid="alert-panel-action"
           >

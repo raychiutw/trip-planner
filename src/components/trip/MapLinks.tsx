@@ -23,9 +23,9 @@ const SCOPED_STYLES = `
   gap: 5px;
   padding: 6px 11px;
   border-radius: var(--radius-full);
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border);
-  color: var(--color-accent-deep);
+  color: var(--color-accent-text);
   font-size: var(--font-size-footnote);
   font-weight: 600;
   text-decoration: none;

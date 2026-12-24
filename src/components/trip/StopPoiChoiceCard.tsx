@@ -79,7 +79,7 @@ export const StopPoiChoiceCard = memo(function StopPoiChoiceCard({
         <div className="tp-rail-poi-actions">
           <button
             type="button"
-            className="tp-rail-set-master"
+            className="tp-rail-set-master tp-btn tp-btn-inline"
             onClick={handleSetMaster}
             disabled={promoting}
             data-testid={`timeline-rail-set-master-${entryId}-${poi.poiId}`}

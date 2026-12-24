@@ -105,7 +105,7 @@ function pushRecentDest(name: string) {
 const SCOPED_STYLES = `
 .tp-new-page-shell {
   min-height: 100%;
-  background: var(--color-secondary);
+  background: var(--color-background);
   height: 100%;
   overflow-y: auto;
 }
@@ -155,7 +155,7 @@ const SCOPED_STYLES = `
   padding: 12px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  background: var(--color-secondary);
+  background: var(--color-tertiary);
   display: flex; flex-direction: column; gap: 10px;
 }
 .tp-new-quota-header {
@@ -181,17 +181,6 @@ const SCOPED_STYLES = `
 }
 .tp-new-quota-name { font-weight: 600; color: var(--color-foreground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tp-new-quota-stepper { display: inline-flex; align-items: center; gap: 6px; }
-.tp-new-quota-step-btn {
-  width: 28px; height: 28px;
-  border: 1px solid var(--color-border);
-  background: var(--color-background);
-  color: var(--color-foreground);
-  border-radius: var(--radius-md);
-  font: inherit; font-weight: 700;
-  cursor: pointer;
-}
-.tp-new-quota-step-btn:hover { border-color: var(--color-accent); color: var(--color-accent); }
-.tp-new-quota-step-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .tp-new-quota-value {
   min-width: 32px; text-align: center;
   font-weight: 700; font-variant-numeric: tabular-nums;
@@ -211,20 +200,6 @@ const SCOPED_STYLES = `
 .tp-new-dest-chip-group-list {
   display: flex; flex-wrap: wrap; gap: 6px;
 }
-.tp-new-dest-chip-quick {
-  border: 1px solid var(--color-border);
-  background: var(--color-background);
-  padding: 6px 12px;
-  border-radius: var(--radius-full);
-  font: inherit; font-size: var(--font-size-footnote);
-  color: var(--color-foreground); cursor: pointer;
-  min-height: var(--spacing-tap-min);
-}
-.tp-new-dest-chip-quick:hover {
-  background: var(--color-accent-subtle);
-  color: var(--color-accent-deep);
-  border-color: var(--color-accent);
-}
 
 .tp-new-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .tp-new-modal-error {
@@ -240,21 +215,6 @@ const SCOPED_STYLES = `
   background: var(--color-secondary); border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
 }
-.tp-new-flex-step {
-  width: 44px; height: 44px;
-  border-radius: var(--radius-full);
-  border: 1.5px solid var(--color-border);
-  background: var(--color-background);
-  cursor: pointer;
-  display: grid; place-items: center;
-  font-size: var(--font-size-title2); color: var(--color-foreground);
-}
-.tp-new-flex-step:hover:not(:disabled) {
-  background: var(--color-accent-subtle);
-  border-color: var(--color-accent);
-  color: var(--color-accent-deep);
-}
-.tp-new-flex-step:disabled { opacity: 0.4; cursor: not-allowed; }
 .tp-new-flex-num {
   font-size: var(--font-size-large-title, 2.125rem); font-weight: 800;
   color: var(--color-foreground); min-width: 64px; text-align: center;
@@ -278,28 +238,7 @@ const SCOPED_STYLES = `
 }
 .tp-new-flex-months::-webkit-scrollbar { height: 4px; }
 .tp-new-flex-months::-webkit-scrollbar-thumb { background: var(--color-line-strong); border-radius: var(--radius-full); }
-.tp-new-flex-month {
-  flex: 0 0 auto; min-width: 80px;
-  font: inherit;
-  background: var(--color-secondary);
-  border: 1.5px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: 10px 8px;
-  text-align: center;
-  cursor: pointer;
-  min-height: var(--spacing-tap-min, 44px);
-  display: flex; flex-direction: column; align-items: center; gap: 2px;
-  color: var(--color-foreground);
-}
-.tp-new-flex-month:hover:not(.is-active) {
-  border-color: var(--color-accent-bg);
-  background: var(--color-accent-subtle);
-}
-.tp-new-flex-month.is-active {
-  background: var(--color-accent-fill);
-  color: var(--color-accent-foreground, #fff);
-  border-color: var(--color-accent-fill);
-}
+.tp-new-flex-month { flex: 0 0 auto; flex-direction: column; }
 .tp-new-flex-month .m { font-size: var(--font-size-callout); font-weight: 700; }
 .tp-new-flex-month .y { font-size: var(--font-size-caption); opacity: 0.75; }
 `;
@@ -700,7 +639,7 @@ export default function NewTripPage() {
                             <div className="tp-new-quota-stepper">
                               <button
                                 type="button"
-                                className="tp-new-quota-step-btn"
+                                className="tp-new-quota-step-btn tp-btn tp-btn-inline"
                                 onClick={() => bumpDestDays(p.place_id, -1)}
                                 disabled={(destDays[p.place_id] ?? 0) <= 0}
                                 aria-label={`${p.name} 減 1 天`}
@@ -713,7 +652,7 @@ export default function NewTripPage() {
                               </span>
                               <button
                                 type="button"
-                                className="tp-new-quota-step-btn"
+                                className="tp-new-quota-step-btn tp-btn tp-btn-inline"
                                 onClick={() => bumpDestDays(p.place_id, +1)}
                                 aria-label={`${p.name} 加 1 天`}
                                 data-testid={`new-trip-quota-plus-${p.place_id}`}
@@ -747,7 +686,7 @@ export default function NewTripPage() {
                       {poiSearch.status === 'loading' && <div className="tp-new-dest-status" role="status">搜尋中⋯</div>}
                       {poiSearch.status === 'error' && <div className="tp-new-dest-status" role="alert">
                         {poiSearch.error?.message ?? (poiSearch.error?.kind === 'http-error' ? '搜尋失敗，請稍後再試' : '網路連線失敗')}
-                        <button type="button" className="tp-dest-retry" onClick={retryPoiSearch}>重試搜尋</button>
+                        <button type="button" className="tp-dest-retry tp-btn tp-btn-inline" onClick={retryPoiSearch}>重試搜尋</button>
                       </div>}
                       {poiSearch.status === 'success' && poiSearch.results.length === 0 && (
                         <div className="tp-new-dest-status">沒找到結果，試試別的關鍵字</div>
@@ -779,7 +718,7 @@ export default function NewTripPage() {
                           <button
                             key={d.key}
                             type="button"
-                            className="tp-new-dest-chip-quick"
+                            className="tp-new-dest-chip-quick tp-btn tp-btn-inline"
                             onClick={() => setDestQuery(d.label)}
                             data-testid={`new-trip-popular-dest-${d.key}`}
                           >
@@ -796,7 +735,7 @@ export default function NewTripPage() {
                             <button
                               key={name}
                               type="button"
-                              className="tp-new-dest-chip-quick"
+                              className="tp-new-dest-chip-quick tp-btn tp-btn-inline"
                               onClick={() => setDestQuery(name)}
                               data-testid={`new-trip-recent-dest-${name}`}
                             >
@@ -835,7 +774,7 @@ export default function NewTripPage() {
               <div className="tp-new-form-row">
                 <label>日期</label>
                 <div
-                  className="tp-new-segmented"
+                  className="tp-new-segmented tp-segment"
                   role="tablist"
                   aria-label="日期模式"
                 >
@@ -891,7 +830,7 @@ export default function NewTripPage() {
                   <div className="tp-new-flex-stepper" data-testid="new-trip-flex-stepper">
                     <button
                       type="button"
-                      className="tp-new-flex-step"
+                      className="tp-new-flex-step tp-btn tp-btn-inline"
                       onClick={() => adjustFlexDays(-1)}
                       disabled={flexDays <= MIN_FLEX_DAYS}
                       aria-label="減少一天"
@@ -903,7 +842,7 @@ export default function NewTripPage() {
                     <span className="tp-new-flex-unit">天</span>
                     <button
                       type="button"
-                      className="tp-new-flex-step"
+                      className="tp-new-flex-step tp-btn tp-btn-inline"
                       onClick={() => adjustFlexDays(+1)}
                       disabled={flexDays >= MAX_FLEX_DAYS}
                       aria-label="增加一天"
@@ -922,7 +861,7 @@ export default function NewTripPage() {
                         role="radio"
                         aria-pressed={flexMonth === m.key}
                         aria-checked={flexMonth === m.key}
-                        className={`tp-new-flex-month${flexMonth === m.key ? ' is-active' : ''}`}
+                        className={`tp-new-flex-month tp-btn tp-btn-inline${flexMonth === m.key ? ' is-active' : ''}`}
                         onClick={() => setFlexMonth(m.key)}
                         data-testid={`new-trip-flex-month-${m.key}`}
                       >

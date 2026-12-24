@@ -20,27 +20,7 @@ const STYLES = `
 }
 .tp-trip-country-remove:hover { color: var(--color-destructive); }
 .tp-trip-country-note { margin: 0 0 8px; font-size: var(--font-size-footnote); color: var(--color-muted); }
-.tp-trip-country-pick {
-  border: none; background: transparent; padding: 0; font: inherit;
-  font-size: var(--font-size-footnote); color: var(--color-accent-deep);
-  min-height: var(--spacing-tap-min); cursor: pointer;
-}
 .tp-trip-country-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.tp-trip-country-chip {
-  border: 1px solid var(--color-border);
-  background: var(--color-background);
-  padding: 6px 12px;
-  border-radius: var(--radius-full);
-  font: inherit; font-size: var(--font-size-footnote);
-  color: var(--color-foreground); cursor: pointer;
-  min-height: var(--spacing-tap-min);
-}
-.tp-trip-country-chip:hover,
-.tp-trip-country-chip[aria-pressed="true"] {
-  background: var(--color-accent-subtle);
-  color: var(--color-accent-deep);
-  border-color: var(--color-accent);
-}
 `;
 
 const COLLAPSED_COUNT = 8;
@@ -94,7 +74,7 @@ export default function TripCountryField({ selected, options, suggested, hasDest
       {!empty && (
         <button
           type="button"
-          className="tp-trip-country-pick"
+          className="tp-trip-country-pick tp-btn tp-btn-inline"
           aria-expanded={picking}
           onClick={() => setPicking((p) => !p)}
         >
@@ -112,7 +92,7 @@ export default function TripCountryField({ selected, options, suggested, hasDest
               <button
                 key={code}
                 type="button"
-                className="tp-trip-country-chip"
+                className="tp-trip-country-chip tp-btn tp-btn-inline"
                 aria-pressed={on}
                 onClick={() => (on ? onRemove(code) : onAdd(code))}
                 data-testid={`trip-country-chip-${code}`}
@@ -122,7 +102,7 @@ export default function TripCountryField({ selected, options, suggested, hasDest
             );
           })}
           {!showAll && options.length > COLLAPSED_COUNT && (
-            <button type="button" className="tp-trip-country-pick" onClick={() => setShowAll(true)}>
+            <button type="button" className="tp-trip-country-pick tp-btn tp-btn-inline" onClick={() => setShowAll(true)}>
               更多國家
             </button>
           )}

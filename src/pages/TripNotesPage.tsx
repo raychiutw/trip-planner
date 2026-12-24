@@ -85,7 +85,7 @@ const SCOPED_STYLES = `
  * 內比中欄內容再高一階 — 面板自己不透明背景需對齊 .app-shell-sheet 的
  * --color-tertiary，否則覆蓋掉那層 base（見 AppShell.tsx 註解）。手機整頁模式
  * （面板在 .app-shell-main 內）不受此 override 影響，維持原本 --color-background。 */
-.app-shell-sheet .tp-notes-shell { background: var(--color-tertiary); }
+.app-shell-sheet .tp-notes-shell { background: var(--color-background); }
 /* 底部為浮動 tab 膠囊讓位。
  *
  * v2.56.6 讓功能頁「全版鋪到底」的前提是 tab **全透明** —— 內容從 tab 之間透出。
@@ -115,8 +115,8 @@ const SCOPED_STYLES = `
   width: 56px; height: 56px; margin: 0 auto 12px;
   display: inline-flex; align-items: center; justify-content: center;
   border-radius: 50%;
-  background: var(--color-background);
-  color: var(--color-accent-deep);
+  background: var(--color-tertiary);
+  color: var(--color-accent-text);
   border: 1px solid var(--color-border);
 }
 .tp-notes-empty-hero-eyebrow { font-size: var(--font-size-caption2); font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-muted); margin-bottom: 4px; }
@@ -174,22 +174,22 @@ const SCOPED_STYLES = `
   width: 36px; height: 36px;
   display: inline-flex; align-items: center; justify-content: center;
   border-radius: var(--radius-md);
-  background: var(--color-background);
+  background: var(--color-tertiary);
   border: 1px solid var(--color-border);
   flex-shrink: 0;
   color: var(--color-foreground);
 }
 .tp-notes-section-icon.is-accent {
-  background: var(--color-accent-subtle);
+  background: var(--color-accent-bg);
   border-color: var(--color-accent-bg);
-  color: var(--color-accent-deep);
+  color: var(--color-accent-text);
 }
 .tp-notes-section-icon .svg-icon { width: 18px; height: 18px; }
 
 .tp-notes-section-titles { flex: 1; min-width: 0; display: block; }
 .tp-notes-section-title { display: block; font-size: var(--font-size-headline); font-weight: 700; line-height: 1.2; }
 .tp-notes-section-meta { display: block; margin-top: 2px; font-size: var(--font-size-caption); color: var(--color-muted); }
-.tp-notes-section-meta.is-warn { color: var(--color-accent-deep); font-weight: 600; }
+.tp-notes-section-meta.is-warn { color: var(--color-accent-text); font-weight: 600; }
 /* #1445：hover 底色是 --color-tertiary，深色下 muted 疊它只有 4.41:1；hover 時 meta 改用前景色。 */
 .tp-notes-section-head:hover .tp-notes-section-meta:not(.is-warn) { color: var(--color-foreground); }
 
@@ -220,15 +220,10 @@ const SCOPED_STYLES = `
 /* Skeleton (loading state) */
 .tp-notes-skel {
   height: 78px;
-  background: linear-gradient(90deg, var(--color-secondary) 0%, var(--color-tertiary) 50%, var(--color-secondary) 100%);
-  background-size: 200% 100%;
-  animation: tp-notes-shimmer 1.6s ease-in-out infinite;
+  background: var(--color-tertiary);
+  animation: tp-skel-pulse 1.4s ease-in-out infinite alternate;
   border-radius: var(--radius-lg);
   margin-bottom: 12px;
-}
-@keyframes tp-notes-shimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .tp-notes-skel { animation: none; }

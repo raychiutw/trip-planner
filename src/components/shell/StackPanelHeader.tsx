@@ -45,17 +45,6 @@ export const STACK_PANEL_HEADER_STYLES = `
   position: sticky; top: 0; z-index: 10;
   --glass-alpha: 88%; --glass-filter: blur(14px);   /* 毛玻璃面 recipe 在 tokens.css 的 .tp-glass */
 }
-.tp-stack-head-btn {
-  /* G-H6a：44pt HIG 最小觸控區（全 6 操作頁共用 ‹/✕），舊值低於 tap-min */
-  width: var(--spacing-tap-min); height: var(--spacing-tap-min); border-radius: var(--radius-full);
-  display: grid; place-items: center; border: none; cursor: pointer;
-  background: transparent; color: var(--color-foreground);
-  transition: background 150ms var(--transition-timing-function-apple);
-}
-.tp-stack-head-btn:hover:not(:disabled) { background: var(--color-hover); }
-.tp-stack-head-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.tp-stack-head-btn:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; box-shadow: 0 0 0 2px var(--color-background); }
-.tp-stack-head-btn .svg-icon { width: 20px; height: 20px; }
 .tp-stack-head-title {
   flex: 1; min-width: 0; text-align: center;
   font-size: var(--font-size-callout); font-weight: 700;
@@ -73,7 +62,7 @@ export default function StackPanelHeader({ title, onBack, onClose, headingLevel 
         {onBack ? (
           <button
             type="button"
-            className="tp-stack-head-btn"
+            className="tp-stack-head-btn tp-btn tp-btn-circle"
             aria-label="返回上一層"
             onClick={onBack}
             disabled={busy}
@@ -92,7 +81,7 @@ export default function StackPanelHeader({ title, onBack, onClose, headingLevel 
         {primaryAction}
         <button
           type="button"
-          className="tp-stack-head-btn"
+          className="tp-stack-head-btn tp-btn tp-btn-circle"
           aria-label="關閉"
           onClick={onClose}
           disabled={busy}

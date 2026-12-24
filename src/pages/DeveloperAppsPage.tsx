@@ -34,7 +34,7 @@ import PageErrorState from '../components/shared/PageErrorState';
 const SCOPED_STYLES = `
 .tp-dev-shell {
   min-height: 100dvh; padding: 32px 16px 64px;
-  background: var(--color-secondary);
+  background: var(--color-background);
 }
 .tp-dev-inner { max-width: 920px; margin: 0 auto; }
 
@@ -47,7 +47,7 @@ const SCOPED_STYLES = `
 }
 .tp-app-card {
   min-width: 0; padding: 16px;
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
 }
@@ -81,7 +81,7 @@ const SCOPED_STYLES = `
 
 .tp-empty {
   padding: 64px 24px; text-align: center;
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
 }
@@ -105,20 +105,13 @@ const SCOPED_STYLES = `
 .tp-error-banner { color: var(--color-destructive); }
 .tp-dev-permission-banner { max-width: 920px; margin: 16px auto 0; }
 .tp-dev-page-error {
-  padding: 32px 24px; background: var(--color-background);
+  padding: 32px 24px; background: var(--color-secondary);
   border: 1px solid var(--color-border); border-radius: var(--radius-md);
   text-align: center;
 }
 .tp-dev-page-error-title { margin: 0 0 12px; font-weight: 700; color: var(--color-foreground); }
 .tp-dev-page-error-desc { margin: 0 0 12px; color: var(--color-muted); font-size: var(--font-size-footnote); }
 .tp-dev-page-error-actions { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
-.tp-dev-page-error-btn {
-  min-height: var(--spacing-tap-min); padding: 8px 16px;
-  border: 1px solid var(--color-border); border-radius: var(--radius-full);
-  background: var(--color-secondary); color: var(--color-foreground);
-  font: inherit; font-weight: 600; cursor: pointer;
-}
-.tp-dev-page-error-btn:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
 `;
 
 interface ClientApp {
@@ -251,7 +244,7 @@ export default function DeveloperAppsPage() {
           testId="dev-apps-error"
         >
           <div className="tp-dev-page-error-actions">
-            <button type="button" className="tp-btn tp-btn-secondary" onClick={() => navigate('/account')}>返回帳號</button>
+            <button type="button" className="tp-btn" onClick={() => navigate('/account')}>返回帳號</button>
           </div>
         </PageErrorState>}
 
@@ -264,7 +257,7 @@ export default function DeveloperAppsPage() {
             <h3>尚未建立任何應用</h3>
             <p>建立第一個 OAuth client 來接入「Sign in with Tripline」。</p>
             <button
-              className="tp-btn tp-btn-primary tp-btn-lg"
+              className="tp-btn tp-btn-primary"
               onClick={() => navigate('/developer/apps/new')}
               data-testid="dev-apps-empty-cta"
             >
@@ -291,7 +284,7 @@ export default function DeveloperAppsPage() {
                       const key = `${app.client_id}:${index}`;
                       return <div className="tp-app-uri" key={key}>
                         <code>{uri}</code>
-                        <button type="button" className="tp-btn tp-btn-secondary" onClick={() => void copyUri(key, uri)} aria-label={`${copyState?.key === key ? (copyState.success ? '已複製' : '複製失敗') : '複製重新導向 URI'} ${index + 1}，${app.app_name}（${app.client_id}）`} aria-live="polite">
+                        <button type="button" className="tp-btn" onClick={() => void copyUri(key, uri)} aria-label={`${copyState?.key === key ? (copyState.success ? '已複製' : '複製失敗') : '複製重新導向 URI'} ${index + 1}，${app.app_name}（${app.client_id}）`} aria-live="polite">
                           {copyState?.key === key ? (copyState.success ? '已複製' : '複製失敗') : '複製 URI'}
                         </button>
                       </div>;
