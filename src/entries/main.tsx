@@ -305,7 +305,7 @@ if (el) {
           <LargeTitleProvider>
           {/* owner 2026-07-21 回報 #2「開關第三欄面板會刷新第二欄」修復：TripPageHost
               必須是整個 route table 的祖先（不是子路由），路由在 /trips?selected=X ↔
-              /trip/:id/{edit|...} 之間切換時它才不會被牽連著 unmount —— 見
+              /trip/:id/{notes|...} 之間切換時它才不會被牽連著 unmount —— 見
               src/components/trip/TripPageHost.tsx 檔頭註解。 */}
           <SheetBackground>
           <TripPageHost>

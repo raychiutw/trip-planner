@@ -32,7 +32,6 @@ import type { PoiSearchResult } from '../types/poi';
 
 interface DestinationRow {
   place_id: string;
-
   name: string;
   lat?: number | null;
   lng?: number | null;
@@ -462,7 +461,7 @@ export default function EditTripPage() {
   const inFlightRef = useRef<Promise<boolean> | null>(null);
 
   const save = useCallback(async (): Promise<boolean> => {
-    await inFlightRef.current;
+    while (inFlightRef.current) await inFlightRef.current;
     const now = formRef.current;
     if (!savedRef.current || !tripId) return true;
     const body = changedFields(now, savedRef.current);

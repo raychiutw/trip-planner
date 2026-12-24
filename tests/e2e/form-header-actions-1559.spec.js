@@ -103,7 +103,7 @@ test.describe('新增行程的視窗', () => {
     await page.getByTestId('new-trip-title-input').fill('家庭旅行');
     await page.getByTestId('new-trip-page-cancel').click();
     await expect(discard(page)).toBeVisible();
-    await page.getByTestId('new-trip-page-discard-scrim').click({ position: { x: 5, y: 5 }, force: true });
+    await page.getByTestId('new-trip-page-discard-scrim').click({ position: { x: 5, y: 5 } });
     await expect(discard(page)).toHaveCount(0);
     await page.goBack();
     await expect(discard(page)).toBeVisible();
@@ -168,7 +168,7 @@ test.describe('觸控', () => {
     await page.getByTestId('new-trip-title-input').fill('家庭旅行');
     await swipeDown();
     await expect(discard(page)).toBeVisible();
-    await page.getByTestId('new-trip-page-discard-scrim').click({ position: { x: 5, y: 800 }, force: true });
+    await page.getByTestId('new-trip-page-discard-scrim').click({ position: { x: 5, y: 800 } });
     await page.getByTestId('new-trip-title-input').fill('');
     await swipeDown();
     await expect(page.getByTestId('new-trip-page')).toHaveCount(0);
