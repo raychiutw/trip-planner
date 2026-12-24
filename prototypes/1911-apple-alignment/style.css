@@ -115,3 +115,6 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stro
 :is(#dev,.dv)[data-t] .hero.fil{--hero:#8a6038;color:#fdf9f2;--acfg:#fdf9f2}:is(#dev,.dv)[data-t=dark] .hero.fil{--hero:#7a5430}
 :is(#dev,.dv) .hero.fil small,:is(#dev,.dv) .hero.fil .stt div{color:#fdf9f2}
 .crd .sp>div.b{box-shadow:none}.rail::before{background:var(--ln)}
+#gap{margin:0 20px 14px;max-width:1660px;background:var(--sp);border-radius:16px}#gap summary{cursor:pointer;padding:13px 18px;font-weight:600;font-size:16px}#gap>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:8px 28px;padding:0 18px 16px}#gap h2{font-size:18px;margin:4px 0 0}#gap h3{font-size:14px;color:var(--sm);margin:12px 0 2px;font-weight:600}#gap button{display:flex;gap:12px;justify-content:space-between;align-items:center;width:100%;min-height:44px;border:0;border-top:1px solid var(--sl);background:none;text-align:left;font-size:15px;padding:6px 2px}#gap button span{color:var(--sa);white-space:nowrap;font-size:14px}#gap button:hover{background:light-dark(#0000000a,#ffffff0d)}
+@media(min-width:1700px){#gap{margin-inline:auto}}
+.acs{margin:0;padding:0 14px 14px}.acs div{background:var(--acbg)}
