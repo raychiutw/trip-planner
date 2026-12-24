@@ -89,6 +89,7 @@ for (const [size, viewport] of [['手機', { width: 390, height: 844 }], ['桌�
       const trigger = page.getByTestId('trips-embedded-menu-trigger');
       await trigger.focus();
       await page.keyboard.press('Enter');
+      await expect(page.getByRole('menuitem').first()).toBeFocused();
       await page.getByTestId(item).focus();
       await page.keyboard.press('Enter');
       await expect(page).toHaveURL(new RegExp(`/trip/${TRIP}/${path}$`));
@@ -108,11 +109,16 @@ test('從共編進分享連結，逐層返回時焦點回到各自的按鈕', as
   const trigger = page.getByTestId('trips-embedded-menu-trigger');
   await trigger.focus();
   await page.keyboard.press('Enter');
+  await expect(page.getByRole('menuitem').first()).toBeFocused();
   await page.getByTestId(`trip-embedded-menu-collab-${TRIP}`).focus();
   await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`/trip/${TRIP}/collab$`));
   const row = page.getByTestId('collab-share');
   await row.focus();
+  await expect(row).toBeFocused();
   await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`/trip/${TRIP}/share$`));
+  await page.getByTestId('share-links-page').waitFor();
   await page.getByTestId('stack-panel-back').focus();
   await page.keyboard.press('Enter');
   await expect(row).toBeFocused();
