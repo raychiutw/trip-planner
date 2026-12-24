@@ -89,7 +89,7 @@ describe('不得有 :focus 規則用 outline:none 蓋掉外框', () => {
   const FILES = [...new Set(TARGETS.map(([f]) => f))];
   // 程式聚焦的容器（tabIndex=-1，非使用者可聚焦控制項），有意不顯外框
   // typeahead 候選項以整列底色表示焦點（非表單欄位本身）
-  const ALLOW = ['.app-shell-sheet > [tabindex="-1"]:focus', '.tp-custom-poi-typeahead-item:focus-visible',
+  const ALLOW = ['.app-shell-sheet .tp-movable-host > [tabindex="-1"]:focus', '.tp-custom-poi-typeahead-item:focus-visible',
     // 選單項目以整列底色表示焦點（非表單欄位）
     '.tp-rail-menu-item:focus-visible'];
   for (const file of FILES) {
@@ -122,10 +122,10 @@ describe('全站掃描：任何 :focus／:focus-visible 規則都不得用 outli
   }
   // 程式聚焦容器／選單項目底色／typeahead 候選項底色，皆非表單欄位本身，有意不畫外框
   const ALLOW = new Set([
-    '.app-shell-sheet > [tabindex="-1"]:focus',
+    '.app-shell-sheet .tp-movable-host > [tabindex="-1"]:focus',
     // 叫出來的側欄容器（#1926，tabIndex=-1，沒有可聚焦項目時才會被程式聚焦）
     '.app-shell-sidebar:focus',
-    '.app-shell-sheet > [tabindex="-1"]:focus-visible',
+    '.app-shell-sheet .tp-movable-host > [tabindex="-1"]:focus-visible',
     '.tp-custom-poi-typeahead-item:focus-visible',
     '.tp-custom-stop-typeahead-item:focus',
     '.tp-rail-menu-item:focus-visible',

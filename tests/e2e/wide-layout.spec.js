@@ -111,6 +111,7 @@ for (const width of [720, 834, 1023]) {
     const m = await box(main);
     const s = await box(sheet);
     expect(m.x).toBe(0);
+    await expect(sheet.locator('[tabindex="-1"]').first()).toHaveCSS('outline-style', 'none');
     expect(Math.abs(m.width - s.x)).toBeLessThanOrEqual(1);
     expect(Math.abs(s.x + s.width - width)).toBeLessThanOrEqual(1);
     expect(s.width).toBeGreaterThanOrEqual(359.5);

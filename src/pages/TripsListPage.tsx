@@ -316,8 +316,9 @@ const SCOPED_STYLES = `
 .tp-trips-search.is-persistent {
   flex: 1 1 220px; min-width: 220px; max-width: 360px;
   width: auto; justify-content: flex-start;
-  padding: 4px 12px; color: var(--color-muted);
+  padding: 0 12px; color: var(--color-muted);
 }
+.tp-trips-search.is-persistent input { min-height: var(--spacing-tap-min); }
 /* 快捷鍵提示只給有實體鍵盤／指標裝置的人；觸控裝置隱藏 */
 .tp-trips-toolbar:has(.is-persistent) .tp-trips-tabs { margin-left: auto; }
 .tp-trips-search-hint {
