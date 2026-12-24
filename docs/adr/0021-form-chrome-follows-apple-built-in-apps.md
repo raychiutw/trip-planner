@@ -1,6 +1,6 @@
 # ADR-0021：表單標題列、搜尋與選單對齊 Apple 內建 App
 
-- **Status**：Accepted（2026-12-24，owner 看過對照後決定）。取代 #1559、#1877 中「儲存、加入、建立維持文字」的部分；「完成用打勾」不變。
+- **Status**：Accepted（2026-12-24，owner 看過對照後決定）。取代 #1559、#1877 中「儲存、加入、建立維持文字」的部分；「完成用打勾」不變。頁面底色、桌機文字膠囊與 iPad 編輯停留點的開啟方式，由 [ADR-0022](0022-app-and-web-share-one-look.md) 取代。
 - **來源**：#1908（Web 與 App 同一份規格）、raychiutw/trip-planner.flutter#752。
 - **依據**：[Apple 內建 App 研究](../research/2026-12-24-apple-app-conventions-iphone-ipad.md)。
 
