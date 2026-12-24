@@ -245,7 +245,7 @@ export function useSheetBehavior(
     if (!panel.contains(e.target as Node)) return;
     const wrapTarget = e.shiftKey ? last : first;
     window.setTimeout(() => {
-      if (panel.isConnected && !panel.contains(document.activeElement)) wrapTarget?.focus();
+      if (isTopSheet(idRef.current) && panel.isConnected && !panel.contains(document.activeElement)) wrapTarget?.focus();
     }, 0);
   }, []);
 

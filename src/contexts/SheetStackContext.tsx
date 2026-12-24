@@ -1,7 +1,7 @@
 /**
  * SheetStackContext — rev2 桌機右欄操作堆疊（owner 2026-07-18「一次到位：6 條全接」）。
  *
- * 由 TripStackLayout 在桌機（≥1024）提供。操作頁（加景點/換景點/編輯 entry/複製移動/
+ * 由 TripStackLayout 在 720 以上提供。操作頁（加景點/換景點/編輯 entry/複製移動/
  * 新增/編輯行程）透過 <OperationShell> 讀本 context 決定 render 形態：
  *   - inStack=true（桌機，TripStackLayout 當 host）→ 只 render StackPanelHeader + 內容，
  *     以 bare panel 塞進右欄 sheet，中欄仍顯行程詳情（context 保留）。

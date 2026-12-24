@@ -1,9 +1,6 @@
 /**
- * AccountCircle — rev2 手機統一 header 右上帳號圓圈（owner 2026-07-17 mockup `.ph-avatar`）。
- *
- * 手機四個根 tab 頁（聊天/行程/地圖/收藏）的 header 右上顯示帳號圓圈（人像圖示，比照 App；#1701）→ /account；
- * 匿名 → 登入 icon → /login。桌機帳號入口是 sidebar 左下 chip → 本元件 CSS 桌機隱藏
- * （≥1024）。搭配底部 nav 由 5-tab 降 4-tab（帳號移出 tab slot）。
+ * AccountCircle — 標題列右上的帳號圓鈕（人像圖示，比照 App；#1701）→ /account；匿名 → /login。
+ * 每個寬度都在同一個位置；側欄不另外放帳號（#1926，照 #1911 原型）。
  */
 import { Link, useLocation } from 'react-router-dom';
 import Icon from '../shared/Icon';
@@ -13,7 +10,7 @@ import { useAccountSheet } from '../../contexts/AccountSheetContext';
 export const ACCOUNT_CIRCLE_STYLES = `
 .tp-account-circle {
   width: 44px; height: 44px; border-radius: var(--radius-full);
-  display: none; place-items: center; flex-shrink: 0;
+  display: grid; place-items: center; flex-shrink: 0;
   text-decoration: none; cursor: pointer;
   color: var(--color-foreground);
 }
@@ -24,9 +21,13 @@ export const ACCOUNT_CIRCLE_STYLES = `
 }
 .tp-account-circle .svg-icon { width: 14px; height: 14px; }
 .tp-account-circle:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; box-shadow: 0 0 0 2px var(--color-background); }
-/* 桌機帳號在 sidebar 左下 chip → header 圓圈只手機顯示。 */
-@media (max-width: 719px) {
-  .tp-account-circle { display: grid; }
+@media (min-width: 761px) {
+  .tp-account-circle {
+    background: var(--tabbar-tint);
+    backdrop-filter: var(--tabbar-filter);
+    border: var(--tabbar-rim);
+    box-shadow: var(--tabbar-shadow);
+  }
 }
 `;
 
@@ -59,7 +60,7 @@ export default function AccountCircle() {
       <style>{ACCOUNT_CIRCLE_STYLES}</style>
       <Link
         to="/account"
-        id="account-sheet-open-mobile"
+        id="account-sheet-open"
         className="tp-account-circle"
         aria-label="帳號"
         data-testid="titlebar-account"

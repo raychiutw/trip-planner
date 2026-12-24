@@ -11,7 +11,9 @@ export const EXPENSE_STYLES = `
 .tp-xp-inner > .tp-xp-currency { margin-bottom: 16px; }
 .tp-xp-currency-row { display: flex; flex-direction: column; gap: 8px; }
 .tp-xp-currency-row > label { font-size: var(--font-size-footnote); font-weight: 700; color: var(--color-foreground); }
-.tp-xp-home[data-split="true"] { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; align-items: start; }
+.tp-xp-home[data-split="true"] { display: flex; flex-wrap: wrap; column-gap: 24px; align-items: flex-start; }
+.tp-xp-home[data-split="true"] > .tp-xp-ledger { flex: 999 1 640px; min-width: 0; }
+.tp-xp-home[data-split="true"] > :not(.tp-xp-ledger) { flex: 1 1 300px; min-width: 0; }
 .tp-xp-list { list-style: none; margin: 0; padding: 0; }
 .tp-xp-amt[data-sign="pos"] { color: var(--color-success-text, var(--color-foreground)); }
 .tp-xp-settle-card { display: flex; flex-direction: column; }
@@ -49,6 +51,9 @@ export const EXPENSE_STYLES = `
 .tp-xp-table td:first-child { border-radius: 6px 0 0 6px; }
 .tp-xp-table td:last-child { border-radius: 0 6px 6px 0; }
 .tp-xp-narrow .tp-xp-opt { display: none; }
+.tp-xp-narrow .tp-xp-table th, .tp-xp-narrow .tp-xp-table td { padding-left: 6px; padding-right: 6px; }
+.tp-xp-narrow .tp-xp-table td.t { min-width: 5em; }
+.tp-xp-narrow .tp-xp-table td:last-child { white-space: normal; }
 
 .tp-xp-menu { position: fixed; z-index: var(--z-modal, 60); min-width: 200px; padding: 4px; border-radius: var(--radius-md); background: var(--color-secondary); border: 1px solid var(--color-border); box-shadow: var(--shadow-lg); display: flex; flex-direction: column; gap: 1px; }
 .tp-xp-menu button { display: flex; justify-content: space-between; gap: 24px; align-items: center; min-height: var(--spacing-tap-min); padding: 8px 12px; border: 0; border-radius: var(--radius-sm); background: transparent; font: inherit; font-size: var(--font-size-callout); color: var(--color-foreground); text-align: left; cursor: pointer; }

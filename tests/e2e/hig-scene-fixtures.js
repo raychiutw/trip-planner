@@ -121,7 +121,7 @@ const stubTripsError = (page) =>
 
 // ── 彈出層場景（#1565～#1568）：每個都從使用者實際走得到的操作打開彈出層 ──
 const openAccountSheet = (page) =>
-  page.locator('[data-testid=titlebar-account], [data-testid=sidebar-account-card]').filter({ visible: true }).first().click();
+  page.getByTestId('titlebar-account').filter({ visible: true }).first().click();
 const SHARE_ROW = { id: 1, label: '給爸媽', visibleSections: '["flights","lodgings"]', expiresAt: null, viewCount: 3, anonymous: 0, createdBy: 'ray@example.com', createdAt: '2026-10-20T08:00:00Z', revokedAt: null };
 const stubShares = (page) =>
   page.route(new RegExp(`/api/trips/${TRIP}/shares$`), (r) =>
@@ -229,6 +229,7 @@ const openDatePicker = async (page) => {
 const NEW_TRIP = '[data-testid="new-trip-page"]';
 const EDIT_TRIP = '[data-testid="edit-trip-page"]';
 const SHEET = ['mobile', 'pad-portrait', 'desktop'];
+const PAD = ['pad-portrait', 'pad-landscape'];
 const pickDestination = async (page) => {
   await page.getByTestId('new-trip-destinations').click();
   await page.getByTestId('destination-search-input').fill('沖繩');
@@ -585,6 +586,16 @@ const SCENES = [
   { name: 'popup-trip-select', path: DIRECT_ADD_PATH, act: openTripSelect, scope: '.tp-select-list', proofText: '沖繩' },
   { name: 'popup-trip-date-picker', path: `/trip/${TRIP}/print`, stub: async (page) => { await freezeToday(page); await stubShares(page); }, act: openDatePicker, scope: '.tp-date-picker [role="dialog"]', proofText: /\d{4}/ },
   { name: 'popup-trip-time-picker', path: DIRECT_ADD_PATH, act: openTimePicker, scope: '.tp-time-popover', proofText: '23' },
+  // iPad 寬度（#1926）：834×1194 側欄收起、1194×834 側欄固定。
+  { name: 'pad-trips-list', path: '/trips', viewports: PAD, act: showTripsList, proof: 'trips-list-page' },
+  { name: 'pad-timeline', path: `/trips?selected=${TRIP}`, viewports: PAD, proof: 'trip-hero-trip-title' },
+  { name: 'pad-pane-edit', path: `/trip/${TRIP}/stop/101/edit`, viewports: PAD, scope: '[data-testid="app-shell-sheet"]', proof: 'edit-entry-poi-summary' },
+  { name: 'pad-pane-move', path: `/trip/${TRIP}/stop/101/move`, viewports: PAD, scope: '[data-testid="app-shell-sheet"]', proof: 'entry-action-confirm' },
+  { name: 'pad-sidebar', path: `/trips?selected=${TRIP}`, viewports: PAD, act: openSidebar, scope: '[data-testid="app-shell-sidebar"]', proof: `sidebar-trip-${TRIP}` },
+  { name: 'pad-map', path: `/trip/${TRIP}/map`, stub: stubNearbyStops, viewports: PAD, proofText: '全部' },
+  { name: 'pad-explore', path: '/explore', viewports: PAD, proof: 'explore-search-input' },
+  { name: 'pad-expense', path: EXPENSE_PATH, stub: stubLedgerWithExpenses, viewports: PAD, proofText: '海鮮丼' },
+  { name: 'pad-expense-detail', path: `${EXPENSE_PATH}?op=detail&sel=${EXPENSE_ID}`, stub: stubLedgerWithExpenses, viewports: PAD, scope: '[data-testid="app-shell-sheet"]', proof: 'expense-detail', proofText: '海鮮丼' },
 ];
 
 /**
@@ -616,6 +627,16 @@ async function openScene(page, scene) {
   if (scene.act) await scene.act(page);
   // 彈出層有 150～260ms 的進場動畫（淡入、上滑）；不等它跑完會拍到半透明的過場畫面（Toast 只停留 2～3 秒，所以只等一小段）。
   if (scene.scope) await page.waitForTimeout(600);
+}
+
+async function openSidebar(page) {
+  const open = page.getByTestId('sidebar-toggle-float');
+  if (await open.count()) await open.click();
+}
+async function showTripsList(page) {
+  await page.goto(`/trips?selected=${TRIP}`);
+  await page.getByRole('button', { name: '返回行程列表' }).click();
+  await page.waitForTimeout(400);
 }
 
 /** 預設 api-mocks 沒涵蓋、但場景頁面會打的端點。沒有它們頁面會落到錯誤態，取證的就不是想看的那一頁。
