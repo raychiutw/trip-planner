@@ -39,7 +39,7 @@ module.exports = {
     "bot": [],
     "map": [],
     "account": [],
-    "developer-apps-new": ["dev-app-new-name 292x42", "dev-app-new-scope-email 13x13", "dev-app-new-scope-offlin 13x13", "dev-app-new-scope-openid 13x13", "dev-app-new-scope-profil 13x13", "dev-app-new-type-confide 13x13", "dev-app-new-type-public 13x13"],
+    "developer-apps-new": [],
     // 景點列的「展開停留點」「更多動作」已於 #1638 放大到 44x44（hig-fixes.spec.js 直接量每一顆；hig-scenes 量測也不再只算視窗內）。
     "trip-detail": [],
     "trip-map": [],

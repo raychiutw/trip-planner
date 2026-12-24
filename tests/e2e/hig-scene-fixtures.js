@@ -65,8 +65,8 @@ const connectThrough = (until, { mode = 'token' } = {}) => async (page) => {
 };
 const leaveConnect = async (page) => {
   await connectThrough('scopes-write')(page);
-  await page.getByRole('button', { name: '返回' }).click();
-  await page.getByRole('button', { name: '返回' }).click();
+  await page.getByRole('button', { name: '返回上一步' }).click();
+  await page.getByRole('button', { name: '取消' }).click();
 };
 const CLAUDE_BOT_PATH = `/bot/oauth/${encodeURIComponent('https://claude.ai/oauth/mcp-client-metadata')}`;
 

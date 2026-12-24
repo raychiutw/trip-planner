@@ -154,7 +154,7 @@ for (const scene of ['trips-list', 'favorites', 'trip-detail', 'expense-ledger',
   });
 }
 
-for (const scene of ['trip-detail', 'explore', 'expense-detail', 'bot-token-detail', 'account-appearance', 'account-sessions', 'developer-apps', 'trip-map', 'bot-connect-mode']) {
+for (const scene of ['trip-detail', 'explore', 'expense-detail', 'bot-token-detail', 'account-appearance', 'account-sessions', 'developer-apps', 'trip-map', 'bot-oauth-detail']) {
   test(`返回只用 chevron、沒有文字，aria-label 寫明去哪：${scene}`, async ({ page }) => {
     await open(page, scene);
     const back = page.getByTestId('titlebar').first().getByRole('button', { name: /^返回/ }).first();

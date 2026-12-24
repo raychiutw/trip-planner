@@ -6,7 +6,7 @@ test.beforeEach(async ({ page }) => {
   await setupApiMocks(page);
 });
 
-test('320px GET failure keeps the list frame and keyboard retry restores local dates', async ({ page }) => {
+test('320px GET failure keeps the list frame and keyboard retry restores the list', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await page.clock.install({ time: new Date('2026-04-27T08:00:00Z') });
   let loads = 0;
@@ -30,7 +30,7 @@ test('320px GET failure keeps the list frame and keyboard retry restores local d
   await page.keyboard.press('Enter');
   const current = page.getByTestId('sessions-row-current');
   await expect(current).toContainText('目前裝置');
-  await expect(current).toContainText(/\d{4}\/\d{1,2}\/\d{1,2} \d{2}:\d{2}/);
+  await expect(current).toContainText('最近活動：剛剛');
   await expect(page.getByTestId('sessions-load-error')).toHaveCount(0);
   await expect(page.getByTestId('titlebar').getByRole('button', { name: /^返回/ })).toBeFocused();
   expect(loads).toBe(2);

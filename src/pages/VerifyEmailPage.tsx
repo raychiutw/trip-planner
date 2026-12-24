@@ -81,7 +81,7 @@ function VerifyEmailFlow({ token }: { token: string }) {
         alignItems: 'center',
         justifyContent: 'center',
         padding: 24,
-        background: 'var(--color-secondary)',
+        background: 'var(--color-background)',
       }}
     >
       <AuthTitleBar title="驗證信箱" leading={{ kind: 'close', href: '/', label: '回 Tripline 首頁' }} />
@@ -90,7 +90,7 @@ function VerifyEmailFlow({ token }: { token: string }) {
           maxWidth: 420,
           width: '100%',
           padding: 32,
-          background: 'var(--color-background)',
+          background: 'var(--color-secondary)',
           border: '1px solid var(--color-border)',
           borderRadius: 14,
           textAlign: 'center',
