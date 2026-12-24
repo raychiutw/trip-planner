@@ -39,8 +39,8 @@ export const EXPENSE_STYLES = `
 .tp-xp-hero-amount { font-size: var(--font-size-title1, 28px); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--color-foreground); overflow-wrap: anywhere; }
 .tp-xp-pending { color: var(--color-muted); font-size: var(--font-size-caption); }
 
-.tp-xp-table-wrap { overflow-x: auto; border-radius: var(--radius-grouped); background: var(--color-secondary); }
-.tp-xp-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--font-size-callout); }
+.tp-xp-table-wrap { overflow-x: auto; margin: -4px; padding: 4px; }
+.tp-xp-table { border-radius: var(--radius-grouped); background: var(--color-secondary); width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--font-size-callout); }
 .tp-xp-table th { white-space: nowrap; text-align: left; font-weight: 600; font-size: var(--font-size-footnote); color: var(--color-selected-fg); background: var(--color-accent-bg); padding: 10px 12px; }
 .tp-xp-table th.r, .tp-xp-table td.r { text-align: right; }
 .tp-xp-table td { padding: 14px 12px; border-top: 1px solid var(--color-border); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -49,7 +49,11 @@ export const EXPENSE_STYLES = `
 .tp-xp-table tbody tr:hover td { background: var(--color-hover); }
 .tp-xp-table tbody tr[aria-selected="true"] td { background: var(--color-accent-bg); color: var(--color-selected-fg); }
 .tp-xp-table tbody tr[aria-selected="true"] .tp-xp-sub { color: var(--color-selected-fg); }
-.tp-xp-table tbody tr:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: -2px; }
+.tp-xp-table tbody tr:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+.tp-xp-table th:first-child, .tp-xp-narrow .tp-xp-table th:nth-child(2) { border-top-left-radius: var(--radius-grouped); }
+.tp-xp-table th:last-child { border-top-right-radius: var(--radius-grouped); }
+.tp-xp-table tr:last-child td:first-child, .tp-xp-narrow .tp-xp-table tr:last-child td:nth-child(2) { border-bottom-left-radius: var(--radius-grouped); }
+.tp-xp-table tr:last-child td:last-child { border-bottom-right-radius: var(--radius-grouped); }
 .tp-xp-narrow .tp-xp-opt { display: none; }
 .tp-xp-narrow .tp-xp-table th, .tp-xp-narrow .tp-xp-table td { padding-left: 6px; padding-right: 6px; }
 .tp-xp-narrow .tp-xp-table :is(th, td):nth-child(2) { padding-left: 14px; }
@@ -109,5 +113,5 @@ export const EXPENSE_STYLES = `
 .tp-xp-repay-amount { flex: 1 1 50%; }
 .tp-xp-split-input::placeholder, .tp-xp-repay-amount::placeholder { color: var(--color-muted); opacity: 1; }
 .tp-xp-amount:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
-.tp-xp-split-input:focus-visible, .tp-xp-repay-amount:focus-visible { outline: 0; }
+.tp-xp-split-input:focus-visible, .tp-xp-repay-amount:focus-visible { outline: none; }
 `;
