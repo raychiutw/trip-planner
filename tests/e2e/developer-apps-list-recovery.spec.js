@@ -125,7 +125,7 @@ test('200 回應混合有效與異常舊 URI 資料時，其他應用仍可讀�
   await page.goto('/developer/apps');
   await expect(page.getByTestId('dev-apps-row-tp_valid')).toContainText(validUri);
   await expect(page.getByTestId('dev-apps-row-tp_legacy')).toContainText('尚未設定');
-  await page.getByTestId('dev-apps-row-tp_valid').getByRole('button').focus();
+  await page.getByTestId('dev-apps-row-tp_valid').getByRole('button', { name: /複製/ }).focus();
   await page.keyboard.press('Enter');
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(validUri);
 });

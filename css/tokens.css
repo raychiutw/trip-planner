@@ -2114,6 +2114,7 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
 .tp-form-group { margin: 0 0 22px; }
 .tp-form-group-title { margin: 0 16px 8px; font-size: var(--font-size-footnote); font-weight: 600; line-height: 1.4; color: var(--color-accent-text); }
 .tp-form-group-note { margin: 8px 16px 0; font-size: var(--font-size-footnote); line-height: 1.5; color: var(--color-muted); }
+.tp-form-field-error { margin: 0; padding: 8px 16px 12px; font-size: var(--font-size-footnote); line-height: 1.5; color: var(--color-destructive); }
 .tp-form-group-note.is-error { color: var(--color-destructive); }
 .tp-form-group-card { border-radius: var(--radius-grouped); background: var(--color-secondary); }
 .tp-form-group-card > * { position: relative; }

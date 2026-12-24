@@ -18,12 +18,13 @@
  */
 
 /**
- * TripStackLayout 底下「操作面板」的 7 條相對路徑（相對於 /trip/:tripId/）。
+ * TripStackLayout 底下「操作面板」的 8 條相對路徑（相對於 /trip/:tripId/）。
  * 對應 src/entries/main.tsx 的 `<Route element={<TripStackLayout />}>` 區塊。
  */
 export const TRIP_STACK_OPERATION_PATTERNS: readonly RegExp[] = [
   /^collab$/,
   /^health$/,
+  /^history$/,
   /^stop\/[^/]+\/copy$/,
   /^stop\/[^/]+\/move$/,
   /^stop\/[^/]+\/change-poi$/,

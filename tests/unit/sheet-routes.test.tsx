@@ -119,11 +119,13 @@ describe('哪些網址是視窗', () => {
     ['/trips/new', true], ['/trip/a/edit', true], ['/trip/a/add-stop', true], ['/trip/a/expense/conflicts', true], ['/trip/a/expense', false], ['/trips', false],
     ['/trip/a/stop/1/edit', true], ['/trip/a/stop/1/places', true], ['/trip/a/stop/1/move', true], ['/trip/a/stop/1/copy', true], ['/trip/a/stop/1/change-poi', true],
     ['/trip/a/stop/0/change-poi', false], ['/trip/a/stop/1/map', false], ['/trip/a/stop/1', false],
+    ['/developer/apps/tp_a/edit', true], ['/developer/apps/new', false], ['/developer/apps', false],
   ])('%s → %s', (path, expected) => expect(isSheetPath(path)).toBe(expected));
 
   it.each([
     ['/trips', true], ['/trip/a/notes', true], ['/map', true], ['/login', false], ['/account', false], ['/trip/a/print', false], ['/trips/new', false],
     ['/trip/a/add-stop', false], ['/trip/a/add-entry', false], ['/trip/a/add-custom-stop', false], ['/trip/a/stop/0/change-poi', false], ['/trip/a/stop/10/change-poi', false],
+    ['/developer/apps', true], ['/developer/apps/new', false],
   ])('%s 可以留在下面：%s', (path, expected) => expect(canBeSheetBackground(path)).toBe(expected));
 
   it('預設畫面', () => {
@@ -131,6 +133,7 @@ describe('哪些網址是視窗', () => {
     expect(defaultSheetBackground('/trip/a%20b/edit')).toBe('/trips?selected=a%20b');
     expect(defaultSheetBackground('/trip/a%20b/add-stop')).toBe('/trips?selected=a%20b');
     expect(defaultSheetBackground('/trip/a%20b/expense/conflicts')).toBe('/trip/a%20b/expense');
+    expect(defaultSheetBackground('/developer/apps/tp_a/edit')).toBe('/developer/apps');
     expect(defaultSheetBackground('/trip/a/stop/1/move')).toBe('/trips?selected=a');
   });
 });

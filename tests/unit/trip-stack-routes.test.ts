@@ -23,12 +23,13 @@ describe('resolveDesktopMiddleColumnTripId', () => {
   it.each([
     ['/trip/t1/collab', 't1'],
     ['/trip/t1/health', 't1'],
+    ['/trip/t1/history', 't1'],
     ['/trip/t1/stop/42/copy', 't1'],
     ['/trip/t1/stop/42/move', 't1'],
     ['/trip/t1/stop/42/change-poi', 't1'],
     ['/trip/t1/stop/42/places', 't1'],
     ['/trip/t1/stop/42/edit', 't1'],
-  ])('%s → %s（7 條操作路由都要中欄顯示 TripPage）', (pathname, expected) => {
+  ])('%s → %s（8 條操作路由都要中欄顯示 TripPage）', (pathname, expected) => {
     expect(resolveDesktopMiddleColumnTripId(pathname, '')).toBe(expected);
   });
 
@@ -58,7 +59,7 @@ describe('resolveDesktopMiddleColumnTripId', () => {
 describe('TRIP_STACK_OPERATION_PATTERNS cross-check against main.tsx route 表', () => {
   const MAIN = readFileSync(join(__dirname, '../../src/entries/main.tsx'), 'utf8');
 
-  it('main.tsx 的 <Route element={<TripStackLayout />}> 區塊剛好有 7 條操作路由', () => {
+  it('main.tsx 的 <Route element={<TripStackLayout />}> 區塊剛好有 8 條操作路由', () => {
     const block = MAIN.match(/<Route element=\{<TripStackLayout \/>\}>([\s\S]*?)<\/Route>/);
     expect(block).toBeTruthy();
     const paths = [...(block?.[1] ?? '').matchAll(/path="([^"]+)"/g)].map((m) => m[1]);
@@ -66,6 +67,7 @@ describe('TRIP_STACK_OPERATION_PATTERNS cross-check against main.tsx route 表',
       [
         'collab',
         'health',
+        'history',
         'stop/:entryId/copy',
         'stop/:entryId/move',
         'stop/:entryId/change-poi',
@@ -77,7 +79,7 @@ describe('TRIP_STACK_OPERATION_PATTERNS cross-check against main.tsx route 表',
 
   it('新增停留點、編輯行程與新增行程由 SheetRoutes 畫成視窗，不在主路由表', () => {
     const block = MAIN.match(/function SheetRoutes\(\)([\s\S]*?)\n}/)?.[1] ?? '';
-    expect([...block.matchAll(/path="([^"]+)"/g)].map((m) => m[1])).toEqual(['/trips/new', '/trip/:tripId/edit', '/trip/:tripId/add-stop', '/trip/:tripId/stop/:entryId/:action', '/trip/:tripId/expense/conflicts']);
+    expect([...block.matchAll(/path="([^"]+)"/g)].map((m) => m[1])).toEqual(['/trips/new', '/trip/:tripId/edit', '/trip/:tripId/add-stop', '/trip/:tripId/stop/:entryId/:action', '/trip/:tripId/expense/conflicts', '/developer/apps/:clientId/edit']);
     expect(MAIN.match(/<EditTripPage \/>/g)).toHaveLength(1);
     expect(MAIN.match(/<NewTripPage \/>/g)).toHaveLength(1);
     expect(MAIN.match(/<AddStopPage \/>/g)).toHaveLength(1);

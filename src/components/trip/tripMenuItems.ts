@@ -11,6 +11,7 @@ export interface TripMenuActions {
   onNotes?: (tripId: string) => void;
   onPrint?: (tripId: string) => void;
   onDownload?: (tripId: string, format: TripDownloadFormat) => void;
+  onHistory?: (tripId: string) => void;
   onArchive?: (tripId: string) => void;
   archived?: boolean;
   /** 只有行程卡提供刪除。 */
@@ -44,6 +45,7 @@ export function tripMenuItems(tripId: string, a: TripMenuActions, testIdPrefix: 
         ...item('列印', 'printer', 'print', a.onPrint),
         ...item('下載 PDF', 'download', 'pdf', download('pdf')),
         ...item('匯出 JSON', 'code', 'json', download('json')),
+        ...item('異動紀錄', 'clock', 'history', a.onHistory),
       ],
       item(a.archived ? '取消歸檔' : '歸檔', 'archive', 'archive', a.onArchive),
       remove,
