@@ -415,7 +415,7 @@ const ALL_PAGES_AUTHED = [
   `/trip/${ALL_TRIP}/map?day=all`, `/trip/${ALL_TRIP}/print`, `/trip/${ALL_TRIP}/edit`,
   `/trip/${ALL_TRIP}/stop/${ALL_ENTRY}/edit`, `/trip/${ALL_TRIP}/stop/${ALL_ENTRY}/copy`,
   `/trip/${ALL_TRIP}/stop/${ALL_ENTRY}/move`, `/trip/${ALL_TRIP}/stop/${ALL_ENTRY}/change-poi`,
-  `/trip/${ALL_TRIP}/add-stop`, `/trip/${ALL_TRIP}/add-entry`, `/trip/${ALL_TRIP}/collab`,
+  `/trip/${ALL_TRIP}/add-stop`, `/trip/${ALL_TRIP}/add-stop?tab=custom`, `/trip/${ALL_TRIP}/collab`,
   `/trip/${ALL_TRIP}/health`, `/trip/${ALL_TRIP}/notes`,
   // 行程頁本身（手機會轉到 /trips?selected=…，渲染時間軸；時間 chip 的 target-size 在這裡才量得到）。
   `/trip/${ALL_TRIP}`,

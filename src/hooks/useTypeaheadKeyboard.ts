@@ -1,8 +1,7 @@
 /**
  * useTypeaheadKeyboard — ARIA combobox keyboard navigation for typeahead UI.
  *
- * v2.31.94. Shared by AddCustomStopPage (mobile fullpage) and AddStopPage
- * 自訂 tab (desktop inline) — same a11y semantics, two callers.
+ * v2.31.94. Used by CustomPoiForm (ChangePoiPage 自訂 tab).
  *
  * Implements WCAG 2.1 Level A "combobox / listbox" pattern:
  *   - Arrow Down: focus next option (wraps to first)

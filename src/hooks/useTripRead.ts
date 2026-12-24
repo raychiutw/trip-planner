@@ -9,7 +9,7 @@
  * （目的地退回 []、行程名稱就省略…），由 caller 依 status 決定。
  * 寫入（新增天、平移日期…）不在這裡；那是 tripMutations 的事。
  */
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { typedApi, unwrap } from '../lib/api/typed';
 import { getReadCache } from '../lib/offline';
 import { daysKey, tripMetaKey } from '../lib/offline/tripOfflineOps';
@@ -25,8 +25,8 @@ export interface TripMeta {
 }
 
 /** 結果綁定它是為哪個 path 抓的，換 path 的當下才不會把上一個行程的資料當成這一個的。 */
-function useTripResource<T>(path: string | null, expectArray: boolean, load: () => Promise<unknown>): TripRead<T> {
-  const [result, setResult] = useState<{ path: string; data: T | null; ok: boolean } | null>(null);
+function useTripResource<T>(path: string | null, expectArray: boolean, load: () => Promise<unknown>, attempt = 0): TripRead<T> {
+  const [result, setResult] = useState<{ path: string; attempt: number; data: T | null; ok: boolean } | null>(null);
   // path 只當「這份資料是為誰抓的」的 key；實際請求走 load（typedApi），用 ref 讓 effect 不必依賴每次 render 新建的函式
   const loadRef = useRef(load);
   loadRef.current = load;
@@ -39,16 +39,16 @@ function useTripResource<T>(path: string | null, expectArray: boolean, load: () 
       .then((data) => {
         if (cancelled) return;
         if (expectArray && !Array.isArray(data)) throw new Error('Invalid response');
-        setResult({ path, data: data as T, ok: true });
+        setResult({ path, attempt, data: data as T, ok: true });
       })
       .catch(() => {
-        if (!cancelled) setResult({ path, data: null, ok: false });
+        if (!cancelled) setResult({ path, attempt, data: null, ok: false });
       });
     return () => { cancelled = true; };
-  }, [path, expectArray]);
+  }, [path, expectArray, attempt]);
 
   if (!path) return { data: null, status: 'idle' };
-  if (result?.path !== path) return { data: null, status: 'loading' };
+  if (result?.path !== path || result.attempt !== attempt) return { data: null, status: 'loading' };
   return result.ok ? { data: result.data, status: 'ready' } : { data: null, status: 'error' };
 }
 
@@ -65,13 +65,16 @@ export function useTripMeta<T = TripMeta>(tripId: string | undefined, enabled = 
 export function useTripDays<T = { id: number; dayNum: number }>(
   tripId: string | undefined,
   opts: { all?: boolean; enabled?: boolean } = {},
-): TripRead<T[]> {
+): TripRead<T[]> & { retry: () => void } {
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
   const path = tripId && opts.enabled !== false
     ? `/trips/${encodeURIComponent(tripId)}/days${opts.all ? '?all=1' : ''}`
     : null;
-  return useTripResource<T[]>(path, true, () =>
+  const read = useTripResource<T[]>(path, true, () =>
     getReadCache().read(daysKey(tripId!, !!opts.all), () =>
-      typedApi.get('/api/trips/{id}/days', { path: { id: tripId! }, ...(opts.all ? { query: { all: '1' } } : {}) }).then(unwrap)));
+      typedApi.get('/api/trips/{id}/days', { path: { id: tripId! }, ...(opts.all ? { query: { all: '1' } } : {}) }).then(unwrap)), attempt);
+  return { ...read, retry };
 }
 
 /** 穩定的空陣列：每次 render 新建 [] 會讓依賴它的 useMemo 每次失效。凍結，避免某個 caller 就地 sort／push 後汙染所有頁面。 */

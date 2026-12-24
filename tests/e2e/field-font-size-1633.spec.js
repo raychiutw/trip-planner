@@ -22,7 +22,7 @@ test.beforeEach(async ({}, testInfo) => {
  */
 const PAGES = [
   { name: 'AddStop', url: `/trip/${TRIP}/add-stop?day=1` },
-  { name: 'AddCustomStop', url: `/trip/${TRIP}/add-custom-stop?day=1` },
+  { name: 'AddCustomStop', url: `/trip/${TRIP}/add-stop?day=1&tab=custom` },
   { name: 'ChangePoi', url: `/trip/${TRIP}/stop/101/change-poi` },
   { name: 'ChangePoi 自訂', url: `/trip/${TRIP}/stop/101/change-poi?tab=custom` },
   { name: 'EditEntry', url: `/trip/${TRIP}/stop/101/edit` },

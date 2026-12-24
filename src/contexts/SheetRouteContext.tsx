@@ -3,7 +3,7 @@ import { parsePath, useLocation, useNavigate, useNavigationType, type Location }
 import { MovableSlot, useMovableHost } from '../components/shell/MovableHost';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { MQ_WIDE } from '../lib/breakpoints';
-import { canBeSheetBackground, canBeStopSheetBackground, defaultSheetBackground, isSheetPath, isStopSheetPath } from '../lib/sheetRoutes';
+import { canBeSheetBackground, defaultSheetBackground, isSheetPath, isStopSheetPath } from '../lib/sheetRoutes';
 
 interface SheetRouteValue {
   /** 主畫面的位置；視窗開著時是它下面那一頁。 */
@@ -84,9 +84,8 @@ export function SheetRouteProvider({ children }: { children: ReactNode }) {
 
   if (!sheetOpen && canBeSheetBackground(location.pathname) && lastPage !== location) setLastPage(location);
   if (!sheetOpen && opened) setOpened(null);
-  const page = lastPage && (!stopSheet || canBeStopSheetBackground(lastPage.pathname)) ? lastPage : null;
   if (sheetOpen && opened?.key !== location.key) {
-    const below = opened ? opened.steps : navigationType === 'PUSH' && page ? 0 : null;
+    const below = opened ? opened.steps : navigationType === 'PUSH' && lastPage ? 0 : null;
     const steps = navigationType === 'POP'
       ? visited.get(location.key) ?? null
       : below === null || navigationType === 'REPLACE' ? below : below + 1;
@@ -95,7 +94,7 @@ export function SheetRouteProvider({ children }: { children: ReactNode }) {
   }
 
   const fallback = useMemo(() => toLocation(defaultSheetBackground(location.pathname)), [location.pathname]);
-  const below = page ?? fallback;
+  const below = lastPage ?? fallback;
   const steps = opened?.steps ?? null;
   const opener = opened?.opener ?? null;
   const close = useCallback(() => {

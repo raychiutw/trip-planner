@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useEffect } from 'react';
-import { createMemoryRouter, Link, Route, RouterProvider, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { createMemoryRouter, Link, Navigate, Route, RouterProvider, Routes, useLocation, useNavigate } from 'react-router-dom';
 import FormSheet from '../../src/components/form/FormSheet';
 import { SheetBackground, SheetRouteProvider, useBackgroundLocation, SheetPane, useCloseSheet, useSheetRoute, useSheetStepBack } from '../../src/contexts/SheetRouteContext';
-import { canBeSheetBackground, defaultSheetBackground, isSheetPath } from '../../src/lib/sheetRoutes';
+import { canBeSheetBackground, defaultSheetBackground, isSheetPath, legacyAddStopTarget } from '../../src/lib/sheetRoutes';
 import { useRequireAuth } from '../../src/hooks/useRequireAuth';
 
 const currentUser = vi.hoisted(() => ({ user: { id: 'u1' } as { id: string } | null }));
@@ -116,18 +116,20 @@ it('被視窗蓋住的頁面不自己轉去登入（視窗的程式可能比它�
 
 describe('哪些網址是視窗', () => {
   it.each([
-    ['/trips/new', true], ['/trip/a/edit', true], ['/trip/a/expense/conflicts', true], ['/trip/a/expense', false], ['/trips', false],
+    ['/trips/new', true], ['/trip/a/edit', true], ['/trip/a/add-stop', true], ['/trip/a/expense/conflicts', true], ['/trip/a/expense', false], ['/trips', false],
     ['/trip/a/stop/1/edit', true], ['/trip/a/stop/1/places', true], ['/trip/a/stop/1/move', true], ['/trip/a/stop/1/copy', true], ['/trip/a/stop/1/change-poi', true],
     ['/trip/a/stop/0/change-poi', false], ['/trip/a/stop/1/map', false], ['/trip/a/stop/1', false],
   ])('%s → %s', (path, expected) => expect(isSheetPath(path)).toBe(expected));
 
   it.each([
     ['/trips', true], ['/trip/a/notes', true], ['/map', true], ['/login', false], ['/account', false], ['/trip/a/print', false], ['/trips/new', false],
+    ['/trip/a/add-stop', false], ['/trip/a/add-entry', false], ['/trip/a/add-custom-stop', false], ['/trip/a/stop/0/change-poi', false], ['/trip/a/stop/10/change-poi', false],
   ])('%s 可以留在下面：%s', (path, expected) => expect(canBeSheetBackground(path)).toBe(expected));
 
   it('預設畫面', () => {
     expect(defaultSheetBackground('/trips/new')).toBe('/trips');
     expect(defaultSheetBackground('/trip/a%20b/edit')).toBe('/trips?selected=a%20b');
+    expect(defaultSheetBackground('/trip/a%20b/add-stop')).toBe('/trips?selected=a%20b');
     expect(defaultSheetBackground('/trip/a%20b/expense/conflicts')).toBe('/trip/a%20b/expense');
     expect(defaultSheetBackground('/trip/a/stop/1/move')).toBe('/trips?selected=a');
   });
@@ -238,5 +240,34 @@ describe('停留點的操作：手機疊在前一頁上，720 以上在右欄', 
     expect(screen.getByText(/主畫面 \/trips\?selected=t1/)).toBeInTheDocument();
     await press('完成');
     expect(at()).toBe('/trips?selected=t1');
+  });
+});
+
+describe('舊的新增停留點網址', () => {
+  it.each([
+    ['/trip/a%20b/add-entry', '?day=3', '/trip/a%20b/add-stop?day=3'],
+    ['/trip/a/add-entry', '', '/trip/a/add-stop'],
+    ['/trip/a/add-custom-stop', '?day=2', '/trip/a/add-stop?day=2&tab=custom'],
+    ['/trip/a/stop/0/change-poi', '?mode=new&day=4&tab=favorites', '/trip/a/add-stop?day=4&tab=favorites'],
+    ['/trip/a/stop/7/change-poi', '?day=4', null],
+    ['/trip/a/add-stop', '?day=4', null],
+  ])('%s%s → %s', (path, search, expected) => expect(legacyAddStopTarget(path, search)).toBe(expected));
+
+  it('轉到新視窗後，關閉不會又回到舊網址', async () => {
+    function Page() {
+      const { pathname, search } = useLocation();
+      const target = legacyAddStopTarget(pathname, search);
+      return target ? <Navigate to={target} replace /> : <p>{`背景 ${pathname}${search}`}</p>;
+    }
+    function App() {
+      return <><SheetBackground><Routes location={useBackgroundLocation()}><Route path="*" element={<Page />} /></Routes></SheetBackground><Overlay dirty={false} /></>;
+    }
+    const router = createMemoryRouter([{ path: '*', element: <SheetRouteProvider><App /></SheetRouteProvider> }], { initialEntries: ['/trip/a/add-entry?day=3'] });
+    render(<RouterProvider router={router} />);
+    await act(async () => {});
+    expect(router.state.location.pathname + router.state.location.search).toBe('/trip/a/add-stop?day=3');
+    expect(screen.getByText('背景 /trips?selected=a')).toBeInTheDocument();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: '取消' })); });
+    expect(router.state.location.pathname + router.state.location.search).toBe('/trips?selected=a');
   });
 });

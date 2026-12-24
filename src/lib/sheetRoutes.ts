@@ -1,10 +1,11 @@
 import { routes } from './routes';
 
 const CONFLICTS = /^\/trip\/([^/]+)\/expense\/conflicts\/?$/;
-const PAGE_SHEETS: readonly RegExp[] = [/^\/trips\/new\/?$/, /^\/trip\/([^/]+)\/edit\/?$/, CONFLICTS];
+const OVER_TRIP = /^\/trip\/([^/]+)\/(?:edit|add-stop)\/?$/;
+const LEGACY_ADD_STOP = /^\/trip\/([^/]+)\/(add-entry|add-custom-stop|stop\/0\/change-poi)\/?$/;
+const PAGE_SHEETS: readonly RegExp[] = [/^\/trips\/new\/?$/, OVER_TRIP, CONFLICTS];
 const STOP_SHEET = /^\/trip\/([^/]+)\/stop\/(?!0\/)([^/]+)\/(edit|places|change-poi|move|copy)\/?$/;
 const BACKGROUND_PATHS = /^\/(trips|map|expense|favorites|explore|bot|add-to-trip|trip)(\/|$)/;
-const ADDING_STOP = /^\/trip\/[^/]+\/(add-entry|add-stop|add-custom-stop|stop\/0\/)/;
 
 /** 編輯、移動、複製停留點：手機是視窗，720 以上在右欄。 */
 export function isStopSheetPath(pathname: string): boolean {
@@ -26,17 +27,22 @@ export function staysInStopSheet(from: string, to: string): boolean {
 
 /** 視窗開著時，能留在下面的畫面（登入、帳號、列印等不行）。 */
 export function canBeSheetBackground(pathname: string): boolean {
-  return BACKGROUND_PATHS.test(pathname) && !isSheetPath(pathname) && !/\/print\/?$/.test(pathname);
-}
-
-/** 剛新增完停留點就接著編輯時，新增頁不留在下面。 */
-export function canBeStopSheetBackground(pathname: string): boolean {
-  return canBeSheetBackground(pathname) && !ADDING_STOP.test(pathname);
+  return BACKGROUND_PATHS.test(pathname) && !isSheetPath(pathname) && !LEGACY_ADD_STOP.test(pathname) && !/\/print\/?$/.test(pathname);
 }
 
 /** 直接打開視窗網址時，下面要放的畫面。 */
 export function defaultSheetBackground(pathname: string): string {
   if (CONFLICTS.test(pathname)) return pathname.replace(/\/conflicts\/?$/, '');
-  const tripId = /^\/trip\/([^/]+)\/(?:edit\/?$|stop\/)/.exec(pathname)?.[1];
+  const tripId = (OVER_TRIP.exec(pathname) ?? STOP_SHEET.exec(pathname))?.[1];
   return tripId ? routes.tripsSelected(decodeURIComponent(tripId)) : routes.trips();
+}
+
+export function legacyAddStopTarget(pathname: string, search: string): string | null {
+  const [, tripId, page] = LEGACY_ADD_STOP.exec(pathname) ?? [];
+  if (!tripId) return null;
+  const query = new URLSearchParams(search);
+  return routes.tripAddStop(decodeURIComponent(tripId), {
+    day: query.get('day'),
+    tab: page === 'add-custom-stop' ? 'custom' : query.get('tab'),
+  });
 }

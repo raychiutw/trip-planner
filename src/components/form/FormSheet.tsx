@@ -46,6 +46,7 @@ export interface FormSheetProps {
   dirty?: boolean;
   error?: string | null;
   errorTestId?: string;
+  onRetry?: () => void;
   /** 在同一個視窗推入的下一步。 */
   step?: FormSheetStep | null;
   /** 這個視窗有自己的網址（由 SheetRoutes 畫出）。 */
@@ -75,7 +76,7 @@ function BackGuard({ shouldBlock, onBack }: { shouldBlock: BlockerFunction; onBa
   return null;
 }
 
-export default function FormSheet({ title, testId, onClose, submit, autosave, dirty = false, error, errorTestId, step, routed = false, children }: FormSheetProps) {
+export default function FormSheet({ title, testId, onClose, submit, autosave, dirty = false, error, errorTestId, onRetry, step, routed = false, children }: FormSheetProps) {
   const [flushing, setFlushing] = useState(false);
   const [confirming, setConfirming] = useState<Leave | null>(null);
   const leavingRef = useRef(false);
@@ -251,7 +252,7 @@ export default function FormSheet({ title, testId, onClose, submit, autosave, di
           >
             {!inStep && discardMenu}
           </FormTitleBar>
-          {error && <FormErrorBanner message={error} testId={errorTestId} />}
+          {error && <FormErrorBanner message={error} testId={errorTestId} onRetry={onRetry} />}
           <div className="tp-form-sheet-content">{children}</div>
         </form>
         {step && (

@@ -2,7 +2,6 @@
  * untested-pages-smoke-batch-2.test.tsx — Round 23 (v2.33.73)
  *
  * 補剩 7 個 untested page (Round 22 follow-up):
- *   AddCustomStopPage / AddEntryPage / AddStopPage (新增停留點 wizard 系列)
  *   EditTripPage / EntryActionPage / NewTripPage (action page)
  *   MapPage (geo)
  *
@@ -88,58 +87,6 @@ describe('Round 23 — EntryActionPage smoke', () => {
           </NewTripProvider>
         </ActiveTripProvider>
       </MemoryRouter>,
-    );
-    expect(container).toBeTruthy();
-  });
-});
-
-describe('Round 23 — AddStopPage smoke', () => {
-  it('mount on /trip/:id/add-stop', async () => {
-    const { default: AddStopPage } = await import('../../src/pages/AddStopPage');
-    const { container } = render(
-      <MemoryRouter initialEntries={['/trip/test/add-stop']}>
-        <ActiveTripProvider>
-          <NewTripProvider>
-            <Routes>
-              <Route path="/trip/:tripId/add-stop" element={<AddStopPage />} />
-            </Routes>
-          </NewTripProvider>
-        </ActiveTripProvider>
-      </MemoryRouter>,
-    );
-    expect(container).toBeTruthy();
-  });
-});
-
-describe('Round 23 — AddEntryPage smoke', () => {
-  it('mount on /trip/:id/add-entry', async () => {
-    const { default: AddEntryPage } = await import('../../src/pages/AddEntryPage');
-    const { container } = render(
-      <MemoryRouter initialEntries={['/trip/test/add-entry']}>
-        <ActiveTripProvider>
-          <NewTripProvider>
-            <Routes>
-              <Route path="/trip/:tripId/add-entry" element={<AddEntryPage />} />
-            </Routes>
-          </NewTripProvider>
-        </ActiveTripProvider>
-      </MemoryRouter>,
-    );
-    expect(container).toBeTruthy();
-  });
-});
-
-describe('Round 23 — AddCustomStopPage smoke', () => {
-  it('mount on /trip/:id/add-custom-stop (mobile-only route, just smoke)', async () => {
-    const { default: AddCustomStopPage } = await import('../../src/pages/AddCustomStopPage');
-    const router = createMemoryRouter([
-      {
-        path: '/trip/:tripId/add-custom-stop',
-        element: <ActiveTripProvider><NewTripProvider><AddCustomStopPage /></NewTripProvider></ActiveTripProvider>,
-      },
-    ], { initialEntries: ['/trip/test/add-custom-stop'] });
-    const { container } = render(
-      <RouterProvider router={router} />,
     );
     expect(container).toBeTruthy();
   });

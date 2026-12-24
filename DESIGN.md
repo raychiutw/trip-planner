@@ -679,7 +679,7 @@ owner 2026-07-18「6 條全接」+ 2026-07-21「桌機三欄 shell panel 化」�
 **Routes**
 - `/trips/new` — 建新行程（表單視窗）
 - `/trip/:id/edit` — 編輯行程（表單視窗）
-- `/trip/:id/add-stop?day=N` — 加景點
+- `/trip/:id/add-stop?day=N&tab=search|favorites|custom` — 新增停留點（視窗）；舊網址 `add-entry`、`add-custom-stop`、`stop/0/change-poi` 都轉到這裡
 - `/trip/:id/stop/:eid/(edit|places|change-poi)` — 編輯停留點、管理地點、換景點（同一個視窗，下一步推入）
 - `/trip/:id/stop/:eid/(copy|move)` — 複製、移動停留點
 - `/developer/apps/new` — 建 OAuth client

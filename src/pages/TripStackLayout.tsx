@@ -3,11 +3,11 @@
  * 2026-07-21 補中欄 TitleBar，2026-07-21 第二輪補中欄 actions）。
  *
  * pathless layout route，掛在 TripLayout（TripContext provider）底下、包住操作路由
- * （加景點/新增/複製移動/換景點/編輯 entry + v2.57.x 遷入的共編設定/AI 健檢/行程筆記）。
+ * （複製移動/換景點/編輯 entry + v2.57.x 遷入的共編設定/AI 健檢/行程筆記）。
  *
  * 720 以上：render 帶右欄的 shell（1024 以上側欄固定，以下側欄收起） —— sidebar ｜ 中欄（TitleBar + <TripPage noShell>）｜
  *   右欄 sheet = <Outlet/>（操作頁經 OperationShell 以 bare panel 塞入）。
- *   操作間切換（加景點→換景點）本 layout 不 unmount → 中欄詳情保留、只右欄換。
+ *   操作間切換（換景點→編輯）本 layout 不 unmount → 中欄詳情保留、只右欄換。
  * 手機（<720）：直接 <Outlet/> → 操作頁 render 自己整頁（inStack 預設 false）。
  *
  * ✕「整個關閉」= navigate 回 /trips?selected=:id（行程詳情）。
@@ -30,7 +30,7 @@
  *
  * 中欄 <TripPage>（v2.57.x 第三輪，owner 回報 #2「開關第三欄面板會刷新第二欄」）：
  * 不再由這裡 inline render —— 那正是路由在 /trips?selected=X ↔
- * /trip/:id/{add-stop|...} 之間切換時造成 TripPage unmount/remount（=中欄刷新）的
+ * /trip/:id/{collab|...} 之間切換時造成 TripPage unmount/remount（=中欄刷新）的
  * root cause 之一。改留一個 portal placeholder（callback ref 交給
  * TripMainPortalContext），main.tsx 的 TripPageHost（唯一持續存在、掛在
  * <Routes> 之上的 <TripPage> 實例）會把內容 portal 進來。
@@ -48,7 +48,7 @@ import { useTripMenuActions } from '../hooks/useTripMenuActions';
 import { useTripLifecycleConfirm } from '../hooks/useTripLifecycleConfirm';
 import { useTripMainPortal } from '../contexts/TripMainPortalContext';
 import { TRIP_MAIN_PORTAL_ID } from '../lib/tripStackRoutes';
-import { routes } from '../lib/routes';
+import { routes, viewedDay } from '../lib/routes';
 import { MovableSlot, useMovableHost } from '../components/shell/MovableHost';
 import AppShell from '../components/shell/AppShell';
 import DesktopSidebarConnected from '../components/shell/DesktopSidebarConnected';
@@ -110,7 +110,7 @@ export default function TripStackLayout() {
                     <button
                       type="button"
                       className="tp-titlebar-action tp-titlebar-action--icon-only"
-                      onClick={() => navigate(`/trip/${encodeURIComponent(valid)}/add-entry`)}
+                      onClick={() => navigate(routes.tripAddStop(valid, { day: viewedDay() }))}
                       aria-label="新增停留點"
                       title="新增停留點"
                       data-testid="trip-add-stop-trigger"

@@ -3,7 +3,7 @@
  * root-cause 修復。
  *
  * Root cause：`/trips?selected=X`（TripsListPage embedded 詳情，2-pane）與
- * `/trip/:tripId/{add-stop|add-entry|...}`（TripStackLayout 中欄，3-pane）是兩個
+ * `/trip/:tripId/{collab|health|...}`（TripStackLayout 中欄，3-pane）是兩個
  * 完全獨立的頂層 Route element，過去各自 inline render 自己的 <TripPage>。
  * 路由在這兩者之間切換時，React 必然 unmount 一份、mount 另一份 —— TripPage
  * 內部沒有跨 mount 的 cache（無 react-query/SWR），重新 mount = 重新打 API，

@@ -597,6 +597,70 @@ const stubNearbyStops = async (page) => {
   });
   await page.route(/maps\.googleapis\.com\/maps\/api\/js/, (r) => r.fulfill({ contentType: 'text/javascript', body: FAKE_GOOGLE_MAPS_SCRIPT }));
 };
+// ── 新增停留點（#1916）──
+const ADD_STOP = '[data-testid="add-stop-page"]';
+const STOP_PLACES = [
+  { place_id: 'p1', name: '淺草寺', address: '東京都台東區淺草 2-3-1', lat: 35.7148, lng: 139.7967, category: 'buddhist_temple' },
+  { place_id: 'p2', name: '一蘭拉麵 新宿店', address: '東京都新宿區新宿 3-34-11', lat: 35.6917, lng: 139.7022, category: 'ramen_restaurant' },
+];
+const STOP_FAVORITES = [
+  { id: 9, poiId: 321, poiName: '首里城', poiAddress: '那霸市首里金城町 1-2', poiLat: 26.217, poiLng: 127.719, poiType: 'attraction' },
+  { id: 10, poiId: 322, poiName: '暖暮拉麵 那霸牧志店', poiAddress: '那霸市牧志 2-16-10', poiLat: 26.2155, poiLng: 127.6897, poiType: 'restaurant' },
+];
+const stubAddStop = async (page) => {
+  await page.route(/\/api\/poi-search/, (r) => r.fulfill(json({ results: STOP_PLACES })));
+  await page.route(/\/api\/poi-favorites$/, (r) => r.fulfill(json(STOP_FAVORITES)));
+  await page.route(/\/api\/places\/autocomplete$/, (r) => r.fulfill(json({ predictions: [
+    { placeId: 'a1', primaryText: '首里城公園', secondaryText: '那霸市首里金城町 1-2' },
+    { placeId: 'a2', primaryText: '首里站', secondaryText: '那霸市首里汀良町 3 丁目' },
+  ] })));
+  await page.route(/\/api\/places\/resolve/, (r) => r.fulfill(json({ lat: 26.217, lng: 127.719 })));
+  await page.route(/\/recompute-travel/, (r) => r.fulfill(json({})));
+  await page.route(/maps\.googleapis\.com\/maps\/api\/js/, (r) => r.fulfill({ contentType: 'text/javascript', body: FAKE_GOOGLE_MAPS_SCRIPT }));
+};
+const ADD_STOP_SCENE = { path: `/trip/${TRIP}/add-stop?day=1`, viewports: SHEET, scope: ADD_STOP, stub: stubAddStop };
+const pickStops = async (page) => {
+  await page.getByTestId('add-stop-search-input').fill('東京');
+  for (const { name } of STOP_PLACES) await page.getByRole('checkbox', { name }).check();
+};
+const pickFavoriteStop = async (page) => {
+  await page.getByTestId('add-stop-tab-favorites').click();
+  await page.getByRole('checkbox', { name: '首里城' }).waitFor();
+};
+const findAddress = async (page) => {
+  await page.getByTestId('add-stop-tab-custom').click();
+  await page.getByTestId('add-stop-custom-name').fill('集合點');
+  await page.getByTestId('add-stop-custom-address').fill('首里');
+  await page.keyboard.press('Enter');
+  await page.getByTestId('add-stop-address-candidates').waitFor();
+  await page.locator('.tp-location-frame .gm-style').waitFor();
+};
+const fillCustomStop = async (page) => {
+  await findAddress(page);
+  await page.getByRole('button', { name: /首里城公園/ }).click();
+  await expect(page.getByText(/已選定：首里城公園/)).toBeVisible();
+};
+const addCustomAndPlaces = async (page) => {
+  await fillCustomStop(page);
+  await page.getByTestId('add-stop-tab-search').click();
+  await pickStops(page);
+};
+const failSecondStop = async (page) => {
+  await page.route(/\/days\/1\/entries$/, (r) => (r.request().postDataJSON().name === STOP_PLACES[1].name ? r.fulfill(json(errBody('SYS_INTERNAL'), 500)) : r.fallback()));
+  await pickStops(page);
+  await page.getByTestId('add-stop-confirm').click();
+  await page.getByTestId('add-stop-error').waitFor();
+};
+const leaveCustomIncomplete = async (page) => {
+  await page.getByTestId('add-stop-tab-custom').click();
+  await page.getByTestId('add-stop-custom-name').fill('集合點');
+  await page.getByTestId('add-stop-tab-search').click();
+  await pickStops(page);
+};
+const discardStops = async (page) => {
+  await pickStops(page);
+  await page.getByRole('button', { name: '取消' }).click();
+};
 const marker = (page, name) => page.locator('.gm-style').getByRole('button', { name, exact: true });
 const expectNoOverlap = async (page) => {
   const overlaps = await page.locator('.gm-style [role=button]').evaluateAll((els) => {
@@ -769,8 +833,15 @@ const SCENES = [
   { name: 'trip-health-error', path: `/trip/${TRIP}/health`, stub: stubPoiHealth({ fails: true }), act: showPoiHealthLinks(0), proof: 'ai-health-poi', proofText: '無法讀取景點狀態', intended: `500 /api/trips/${TRIP}/health` },
   { name: 'trip-edit', path: `/trip/${TRIP}/edit`, viewports: SHEET, scope: EDIT_TRIP, proof: 'edit-trip-done' },
   { name: 'trip-edit-currencies', path: `/trip/${TRIP}/edit`, viewports: SHEET, scope: EDIT_TRIP, act: openTripCurrencies, proof: 'trip-currency-options' },
-  { name: 'trip-add-stop', path: `/trip/${TRIP}/add-stop` },
-  { name: 'trip-add-entry', path: `/trip/${TRIP}/add-entry` },
+  { name: 'trip-add-stop', ...ADD_STOP_SCENE, proof: 'add-stop-search-input' },
+  { name: 'trip-add-stop-search', ...ADD_STOP_SCENE, act: pickStops, proofText: '新增 2 個停留點' },
+  { name: 'trip-add-stop-favorites', ...ADD_STOP_SCENE, act: pickFavoriteStop, proofText: '收藏的地點' },
+  { name: 'trip-add-stop-with-custom', ...ADD_STOP_SCENE, act: addCustomAndPlaces, proofText: '也會一起加入' },
+  { name: 'trip-add-stop-partly-failed', ...ADD_STOP_SCENE, act: failSecondStop, proofText: '沒有加入。', intended: '500 /api/trips/' },
+  { name: 'trip-add-stop-custom', ...ADD_STOP_SCENE, act: fillCustomStop, proofText: '北緯 26.21700' },
+  { name: 'trip-add-stop-address', ...ADD_STOP_SCENE, act: findAddress, proof: 'add-stop-address-candidates' },
+  { name: 'trip-add-stop-incomplete', ...ADD_STOP_SCENE, act: leaveCustomIncomplete, proofText: '還沒填完' },
+  { name: 'popup-add-stop-discard', ...ADD_STOP_SCENE, act: discardStops, scope: '.tp-form-discard', proofText: '捨棄變更' },
   // ── 認證流程的各狀態、邀請與清單的空／錯誤態（取證補強）──
   { name: 'login-error', path: '/login', newApi: true, loggedIn: false, stub: stubLogin(401, 'LOGIN_INVALID'), act: submitLogin, proofText: '電子郵件或密碼錯誤', intended: '401 /api/oauth/login' },
   { name: 'login-rate-limited', path: '/login', newApi: true, loggedIn: false, stub: stubLogin(429, 'LOGIN_RATE_LIMITED', { 'Retry-After': '900' }), act: submitLogin, proof: 'login-page-locked', intended: '429 /api/oauth/login' },
@@ -793,8 +864,6 @@ const SCENES = [
   { name: 'trip-stop-edit-discard', path: `${STOP}/edit`, viewports: SHEET, scope: EDIT_STOP, stub: failStopSave, act: discardStopChanges, proof: 'edit-entry-page-discard', intended: `500 /api/trips/${TRIP}/entries/101` },
   { name: 'trip-stop-places', path: `${STOP}/places`, viewports: SHEET, scope: EDIT_STOP, proof: 'edit-entry-alt-row-202' },
   { name: 'popup-stop-place-menu', path: `${STOP}/places`, viewports: SHEET, act: openStopPlaceMenu, scope: '[role="menu"].tp-rail-menu:popover-open', proofText: '移除備選' },
-  // add-custom-stop 是手機專用路由（MobileOnlyRoute），桌機寬會轉址到 add-stop，所以只取手機寬。
-  { name: 'trip-add-custom-stop', path: `/trip/${TRIP}/add-custom-stop?day=1`, viewports: ['mobile'], proof: 'add-custom-stop-page' },
   // ── 彈出層（Sheet／Modal／Dialog／Banner／Toast）──
   { name: 'popup-account-sheet', path: '/trips', act: openAccountSheet, scope: '[role="dialog"][aria-label="帳號"]', proof: 'account-page' },
   { name: 'popup-share-link-modal', path: `/trip/${TRIP}/print`, stub: stubShares, act: (page) => page.getByTestId('trip-print-share').click(), scope: '[data-testid="share-modal"]', proof: 'share-link-row' },

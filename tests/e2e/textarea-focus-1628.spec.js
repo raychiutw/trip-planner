@@ -1,8 +1,7 @@
 // @ts-check
 /**
- * AddCustomStopPage 備註 textarea 焦點（trip-planner#1628）：鍵盤 Tab 進 textarea 要有可見焦點外框，
+ * 新增停留點「自訂」的備註 textarea 焦點（trip-planner#1628）：鍵盤 Tab 進 textarea 要有可見焦點外框，
  * 對比 ≥3:1，字級 ≥16px（iOS Safari 聚焦不自動放大）。jsdom 不計算 CSS，所以用真瀏覽器量。
- * 此路由只在 ≤719px 渲染（MobileOnlyRoute），故用 390 寬。
  * 執行：npx playwright test tests/e2e/textarea-focus-1628.spec.js --project=chromium
  */
 import { test, expect } from '@playwright/test';
@@ -17,11 +16,11 @@ for (const scheme of ['light', 'dark']) {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ colorScheme: /** @type {'light'|'dark'} */ (scheme) });
     await setupApiMocks(page);
-    await page.goto('/trip/okinawa-trip-2026-Ray/add-custom-stop?day=1');
-    const note = page.getByTestId('add-custom-stop-note');
+    await page.goto('/trip/okinawa-trip-2026-Ray/add-stop?day=1&tab=custom');
+    const note = page.getByTestId('add-stop-custom-note');
     await expect(note).toBeVisible();
     // 從 textarea 前一個可聚焦元素逐步 Tab 到它（真鍵盤路徑，:focus-visible 才成立）
-    await page.getByTestId('add-custom-stop-title').focus();
+    await page.getByTestId('add-stop-custom-name').focus();
     for (let i = 0; i < 30 && !(await note.evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press('Tab');
     await expect(note).toBeFocused();
     const m = await note.evaluate((el) => {

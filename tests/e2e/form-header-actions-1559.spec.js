@@ -128,14 +128,6 @@ test.describe('新增行程的視窗', () => {
 });
 
 test.describe('操作頁', () => {
-  test('AddStopPage：完成在標題列、計數在摘要列、無取消鈕', async ({ page }) => {
-    await page.goto(`/trip/${TRIP}/add-stop?day=1`);
-    await expect(page.getByTestId('add-stop-page')).toBeVisible();
-    await expectHeaderAction(page, 'add-stop-confirm', '完成');
-    await expect(page.getByTestId('add-stop-cancel')).toHaveCount(0);
-    await expect(page.locator('.tp-form-summary').getByTestId('add-stop-counter')).toContainText('已選');
-  });
-
   test('換景點（#1915）：左 ✕ 右 ✓，沒選地點不能按', async ({ page }) => {
     await page.goto(`/trip/${TRIP}/stop/101/change-poi?mode=master`);
     const step = page.getByTestId('change-poi-step');

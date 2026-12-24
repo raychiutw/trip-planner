@@ -31,7 +31,7 @@ const TRIP = 'okinawa-trip-2026-Ray';
 const PAGES = [
   '/trips', '/bot', '/explore', '/favorites', '/privacy',
   '/account', '/account/appearance', '/account/notifications', '/account/sessions', '/bot/token/at-1',
-  `/trip/${TRIP}/map?day=all`, `/trip/${TRIP}/add-entry`, `/trip/${TRIP}/add-stop`, `/trip/${TRIP}/edit`,
+  `/trip/${TRIP}/map?day=all`, `/trip/${TRIP}/add-stop`, `/trip/${TRIP}/edit`,
   `/trip/${TRIP}/collab`, `/trip/${TRIP}/health`, `/trip/${TRIP}/notes`,
   `/trip/${TRIP}/stop/101/edit`, `/trip/${TRIP}/stop/101/places`, `/trip/${TRIP}/stop/101/copy`, `/trip/${TRIP}/stop/101/move`, `/trip/${TRIP}/stop/101/change-poi`,
 ].map((p) => ({ p, anon: false, expectGlass: true }));

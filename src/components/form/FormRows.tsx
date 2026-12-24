@@ -215,12 +215,13 @@ export function FormSwitchRow({ label, detail, checked, onChange, disabled, test
   );
 }
 
-export function FormCheckRow({ label, detail, checked, onChange, disabled, testId }: ToggleRowProps) {
+export function FormCheckRow({ label, detail, checked, onChange, disabled, testId, accessory }: ToggleRowProps & { accessory?: ReactNode }) {
   return (
     <label className="tp-form-line">
       <input type="checkbox" className="tp-form-check" aria-label={label} checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} data-testid={testId} />
       <span className="tp-form-check-mark" aria-hidden="true"><Icon name="check" /></span>
       <span className="tp-form-line-label">{label}{detail && <small>{detail}</small>}</span>
+      {accessory}
     </label>
   );
 }

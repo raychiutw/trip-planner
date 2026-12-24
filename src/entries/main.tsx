@@ -39,6 +39,7 @@ import { RefreshProvider } from '../contexts/RefreshContext';
 import { SheetPane, SheetBackground, SheetRouteProvider, useBackgroundLocation, useSheetRoute } from '../contexts/SheetRouteContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { activeNavItem } from '../components/shell/navItems';
+import { legacyAddStopTarget } from '../lib/sheetRoutes';
 import { rememberBranchLocation } from '../lib/branchMemory';
 import { Suspense, StrictMode, useEffect, useRef, type ReactNode } from 'react';
 import { useDarkMode } from '../hooks/useDarkMode';
@@ -116,15 +117,8 @@ const LandingPage = lazyWithRetry(() => import('../pages/LandingPage'));
 const PrivacyPage = lazyWithRetry(() => import('../pages/PrivacyPage'));
 const EntryActionPage = lazyWithRetry(() => import('../pages/EntryActionPage'));
 const AddStopPage = lazyWithRetry(() => import('../pages/AddStopPage'));
-const AddCustomStopPage = lazyWithRetry(() => import('../pages/AddCustomStopPage'));
-// v2.32.0: 「新增景點」EditEntryPage 形狀的 wizard page，day 下拉 + 3 個 picker buttons。
-const AddEntryPage = lazyWithRetry(() => import('../pages/AddEntryPage'));
-// v2.31.94: mobile-only route guard
-import { MobileOnlyRoute } from '../components/MobileOnlyRoute';
 // poi-favorites-rename: poi_favorites universal pool → 加入行程 fast-path page
 const AddPoiFavoriteToTripPage = lazyWithRetry(() => import('../pages/AddPoiFavoriteToTripPage'));
-// v2.23.8: 變更 POI 全頁 form
-const ChangePoiPage = lazyWithRetry(() => import('../pages/ChangePoiPage'));
 // v2.26.0: 編輯 entry 全頁 form (起訖時間 + 從上一站移動方式 + 備註)
 const EditEntryPage = lazyWithRetry(() => import('../pages/EditEntryPage'));
 // v2.31.0: AI 健檢全頁 (severity-grouped findings, polling pending state)
@@ -179,6 +173,11 @@ function StopDetailRedirect() {
   params.set('selected', tripId ?? '');
   if (entryId) params.set('focus', entryId);
   return <Navigate to={`/trips?${params.toString()}`} replace />;
+}
+
+function LegacyAddStopRedirect() {
+  const { pathname, search } = useLocation();
+  return <Navigate to={legacyAddStopTarget(pathname, search) ?? '/trips'} replace />;
 }
 
 /**
@@ -282,6 +281,7 @@ function SheetRoutes() {
       <Routes location={sheet}>
         <Route path="/trips/new" element={<NewTripPage />} />
         <Route path="/trip/:tripId/edit" element={<EditTripPage />} />
+        <Route path="/trip/:tripId/add-stop" element={<AddStopPage />} />
         <Route path="/trip/:tripId/stop/:entryId/:action" element={<StopSheet />} />
         <Route path="/trip/:tripId/expense/conflicts" element={<ExpenseConflictsPage />} />
       </Routes>
@@ -374,9 +374,12 @@ if (el) {
               <Route path="/oauth/authorize" element={<OauthAuthorizePage />} />
               <Route path="/invite" element={<InvitePage />} />
               <Route path="/trips" element={<TripsListPage />} />
-              {/* 只做轉址的兩條放在 TripLayout 外：放裡面會先抓一次行程，轉到 /trips 後 TripPage 又抓一次。 */}
+              {/* 只做轉址的放在 TripLayout 外：放裡面會先抓一次行程，轉到 /trips 後 TripPage 又抓一次。 */}
               <Route path="/trip/:tripId" element={<TripIndexRedirect />} />
               <Route path="/trip/:tripId/stop/:entryId" element={<StopDetailRedirect />} />
+              <Route path="/trip/:tripId/add-entry" element={<LegacyAddStopRedirect />} />
+              <Route path="/trip/:tripId/add-custom-stop" element={<LegacyAddStopRedirect />} />
+              <Route path="/trip/:tripId/stop/0/change-poi" element={<LegacyAddStopRedirect />} />
               <Route path="/trip/:tripId/expense" element={<ExpensePage />} />
               <Route path="/trip/:tripId" element={<TripLayout />}>
                 <Route path="map" element={<MapPage />} />
@@ -398,25 +401,10 @@ if (el) {
                   <Route path="stop/:entryId/change-poi" element={<SheetPane />} />
                   <Route path="stop/:entryId/places" element={<SheetPane />} />
                   <Route path="stop/:entryId/edit" element={<SheetPane />} />
-                  {/* 新增停留點流程的選地點頁，還沒有停留點可以編輯 */}
-                  <Route path="stop/0/change-poi" element={<ChangePoiPage />} />
-                  {/* 2026-05-03 modal-to-fullpage migration: AddStopModal → /add-stop?day=N */}
-                  <Route path="add-stop" element={<AddStopPage />} />
-                  {/* v2.32.0: 新增景點 wizard — EditEntryPage 形狀 + day 下拉 + picker buttons → ChangePoiPage mode=new */}
-                  <Route path="add-entry" element={<AddEntryPage />} />
                   {/* v2.18.0:共編設定(取代 ?sheet=collab bottom-sheet)。v2.57.x 遷入 TripStackLayout。 */}
                   <Route path="collab" element={<CollabPage />} />
                   <Route path="health" element={<TripHealthCheckPage />} />
                 </Route>
-                {/* v2.31.94: mobile-only fullpage 自訂景點（IME occlusion 避讓）— desktop redirect 回 add-stop?tab=custom */}
-                <Route
-                  path="add-custom-stop"
-                  element={
-                    <MobileOnlyRoute fallbackPath="/trips">
-                      <AddCustomStopPage />
-                    </MobileOnlyRoute>
-                  }
-                />
               </Route>
               <Route path="*" element={<LegacyRedirect />} />
             </Routes>

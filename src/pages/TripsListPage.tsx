@@ -57,6 +57,7 @@ import ToastContainer from '../components/shared/Toast';
 import PageErrorState from '../components/shared/PageErrorState';
 import { useTripMainPortal } from '../contexts/TripMainPortalContext';
 import { TRIP_MAIN_PORTAL_ID } from '../lib/tripStackRoutes';
+import { routes, viewedDay } from '../lib/routes';
 import { shortcutAttrs, shortcutTitle } from '../lib/globalShortcuts';
 import { useTripSelection, refreshMyTrips, isTripOwner, canEditTrip, type MyTrip } from '../hooks/useMyTrips';
 
@@ -984,15 +985,12 @@ export default function TripsListPage() {
           <TitleBarPrimaryAction label="完成" onClick={stopSort.finish} testId="trip-sort-done" />
         ) : effectiveSelectedId && (
           <>
-            {/* v2.32.0：「新增景點」入口改 navigate /add-entry（EditEntryPage 形狀 +
-                day 下拉），取代 v2.31.99 直接進 /add-stop。/add-stop 仍是 backward-
-                compat 直連 URL（bulk add 用），但新 entry-creation 主流程走 /add-entry。 */}
             {/* §9.5：trip detail 在窄中欄，「新增景點」+ 切換 + ⋯ 三控會擠壓長標題。
                 改 icon-only（aria-label/title 保留語意），讓標題有空間可讀。 */}
             <button
               type="button"
               className="tp-titlebar-action tp-titlebar-action--icon-only"
-              onClick={() => navigate(`/trip/${encodeURIComponent(effectiveSelectedId)}/add-entry`)}
+              onClick={() => navigate(routes.tripAddStop(effectiveSelectedId, { day: viewedDay() }))}
               aria-label="新增停留點"
               title={shortcutTitle('新增停留點', 'new')}
               data-testid="trip-add-stop-trigger"
