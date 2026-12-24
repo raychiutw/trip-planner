@@ -93,7 +93,7 @@ for (const [size, viewport] of [['手機', { width: 390, height: 844 }], ['桌�
       await expect(page.getByRole('menuitem').first()).toBeFocused();
       await page.getByTestId(item).focus();
       await page.keyboard.press('Enter');
-      await expect(page).toHaveURL(new RegExp(`/trip/${TRIP}/${path}$`));
+      await expect(page).toHaveURL(new RegExp(`/trip/${TRIP}/${path}(#day\\d+)?$`));
       await page.getByTestId({ collab: 'collab-share', share: 'share-links-page', history: 'trip-history-page' }[path]).waitFor();
       const bar = page.getByTestId(path === 'collab' ? 'titlebar' : 'stack-panel-header');
       await bar.getByRole('button', { name: leave }).focus();
