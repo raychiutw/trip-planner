@@ -136,7 +136,7 @@ export default function TripCurrencyField({ rowClassName, currencies, value, sug
       </div>
       {footnote && <p className="tp-trip-currency-note" style={{ marginTop: 8 }}>{footnote}</p>}
       {onConfirm && (
-        <button type="button" className="tp-trip-currency-confirm tp-btn tp-btn-primary" onClick={onConfirm} disabled={disabled}>
+        <button type="button" className="tp-trip-currency-confirm tp-btn" onClick={onConfirm} disabled={disabled}>
           確認幣別
         </button>
       )}
