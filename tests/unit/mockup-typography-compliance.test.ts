@@ -63,16 +63,16 @@ describe('mockup-parity-qa-fixes typography compliance', () => {
     expect(tokens).toMatch(/\.tp-form-bar-title\s*\{[^}]*font-size:\s*var\(--font-size-/);
   });
 
-  it('OperationShell 用共用 StackPanelHeader 處理 page heading (font-weight 700 token 治理)', () => {
+  it('OperationShell 用共用 StackPanelHeader 處理 page heading (font-weight token 治理)', () => {
     // 2026-05-03 modal-to-fullpage：page heading 由 chrome 統一 render，font-weight token 化。
     // rev2「6 條全接 → 手機也做」（2026-07-18）：操作頁走 <OperationShell title=...>，
     // 兩形態（桌機 panel + 手機 drill-down）都用共用 StackPanelHeader（非 TitleBar）。
     // 驗 OperationShell → StackPanelHeader 這條鏈 + heading weight 700 token 化。
     expect(opShell).toMatch(/import StackPanelHeader from/);
     expect(opShell).toMatch(/<StackPanelHeader\s/);
-    // StackPanelHeader 標題 weight 700（操作頁 heading 治理）
+    // StackPanelHeader 標題 weight 600，和表單視窗的標題相同（操作頁 heading 治理）
     const stackHeader = readFile('src/components/shell/StackPanelHeader.tsx');
-    expect(stackHeader).toMatch(/tp-stack-head-title[\s\S]*?font-weight:\s*700/);
+    expect(stackHeader).toMatch(/tp-stack-head-title[\s\S]*?font-weight:\s*600/);
     // .tp-titlebar-title 700 仍在（走 TitleBar 的根頁/詳情用）
     expect(tokens).toMatch(/\.tp-titlebar-title\s*\{[\s\S]*?font-weight:\s*700/);
   });

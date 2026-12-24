@@ -214,12 +214,10 @@ test('a11y: titlebar action hover 態（共用 chrome）無 serious/critical 違
   const vp = page.viewportSize();
   test.skip(!vp || vp.width <= 760, 'label 在 ≤760px 隱藏，hover 文字對比只在桌機成立');
 
-  // 用 /settings/sessions 的「登出其他所有裝置」action 當樣本：它是 .tp-titlebar-action 且帶
-  // 可見 label。要 render 出來需要 mock 裡有「非目前」的工作階段 —— api-mocks 的
-  // MOCK_SESSIONS 已有 sid 'iphone'，不必新增 mock。
-  await page.goto('/settings/sessions');
+  // 用 /trips 的「新增行程」當樣本：它是 .tp-titlebar-action 且帶可見 label。
+  await page.goto('/trips');
   await page.waitForLoadState('networkidle');
-  const action = page.getByTestId('sessions-revoke-all');
+  const action = page.getByTestId('trips-list-new-trip-titlebar');
   await action.waitFor({ state: 'visible' });
   // 真滑鼠移入才會觸發 :hover 偽類，加 class 模擬不算。
   await action.hover();
@@ -227,33 +225,34 @@ test('a11y: titlebar action hover 態（共用 chrome）無 serious/critical 違
   // getComputedStyle 回的是插值，對比會落在起訖值之間 —— 太早取樣，回歸（改回
   // --color-accent）會量到假綠。等超過 150ms 再掃，同 #1156 在 hover 卡那支學到的。
   await page.waitForTimeout(200);
-  // 掃描範圍縮到 titlebar 子樹：本頁其餘部分還有一個「目前」pill 的語意色違規（2.35:1，
-  // 追蹤於 #1176），整頁掃會為了別的原因紅、把這支守衛的訊號蓋掉。同一頁的那個違規已由
-  // 下面「登入工作階段頁」那支的指紋斷言負責鎖住，不會因為這裡縮範圍而失去守備。
   await expectNoSeriousCritical(page, 'titlebar action hover 態', '.tp-titlebar');
 });
 
-test('a11y: titlebar 帶文字返回鈕 hover 態無 serious/critical 違規', async ({ page }) => {
-  // #1169 的票說「不要順手改 .tp-titlebar-back:hover，它沒有可見文字、非文字門檻 3:1 已達標」
-  // —— 那個前提只對 icon-only 變體成立。.tp-titlebar-back--labeled 會顯示可見的
-  // 「‹ <label>」文字（TitleBar.tsx 依 backLabelVisible 掛上，用於 /privacy 與 /explore），
-  // callout(16px) + 600 屬一般文字、門檻 4.5。它非 hover 時是 --color-accent-deep（4.78:1
-  // 達標），一 hover 就被 .tp-titlebar-back:hover 的色蓋掉 → 原本 light 3.27 / dark 3.82。
-  //
-  // 所以那條規則也改了，這支就是它的守衛 —— 不然這是一個沒有任何測試覆蓋的修正。
-  const vp = page.viewportSize();
-  test.skip(!vp || vp.width <= 760, 'label 在 ≤760px 隱藏，hover 文字對比只在桌機成立');
-
-  // /privacy 是靜態頁（不需要登入或 API mock），是最便宜的 labeled 返回鈕樣本。
+test('a11y: titlebar 返回鈕 hover 態的圖示對比達 3:1', async ({ page }) => {
   await page.goto('/privacy');
   await page.waitForLoadState('networkidle');
-  await page.getByTestId('privacy-page').waitFor({ state: 'visible' });
-  const back = page.locator('.tp-titlebar-back--labeled');
-  await expect(back, 'labeled 返回鈕不存在 —— 這支守的東西沒 render，別讓它靜默通過').toHaveCount(1);
+  const back = page.locator('.tp-titlebar-back');
+  await expect(back).toHaveCount(1);
   await back.hover();
-  // 同 action 那支：transition 150ms，等超過再掃，否則量到插值假綠。
   await page.waitForTimeout(200);
-  await expectNoSeriousCritical(page, 'titlebar labeled 返回鈕 hover 態', '.tp-titlebar');
+  const ratio = await back.evaluate((el) => {
+    const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    const over = (colors) => {
+      ctx.clearRect(0, 0, 1, 1);
+      for (const c of colors) { ctx.fillStyle = c; ctx.fillRect(0, 0, 1, 1); }
+      return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3);
+    };
+    const lum = (rgb) => {
+      const [r, g, b] = rgb.map((v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const page_ = getComputedStyle(document.body).backgroundColor;
+    const style = getComputedStyle(el);
+    const bg = [page_, style.backgroundColor];
+    const [a, b] = [lum(over(bg)), lum(over([...bg, style.color]))].sort((x, y) => y - x);
+    return (a + 0.05) / (b + 0.05);
+  });
+  expect(ratio).toBeGreaterThanOrEqual(3);
 });
 
 test('a11y: 登入工作階段頁 — 語意色 pill 與說明文字都無對比違規', async ({ page }) => {
@@ -416,7 +415,7 @@ const ALL_PAGES_AUTHED = [
   `/trip/${ALL_TRIP}/stop/${ALL_ENTRY}/edit`, `/trip/${ALL_TRIP}/stop/${ALL_ENTRY}/copy`,
   `/trip/${ALL_TRIP}/stop/${ALL_ENTRY}/places`, `/trip/${ALL_TRIP}/stop/${ALL_ENTRY}/place-info?poi=101`,
   `/trip/${ALL_TRIP}/stop/${ALL_ENTRY}/move`, `/trip/${ALL_TRIP}/stop/${ALL_ENTRY}/change-poi`,
-  `/trip/${ALL_TRIP}/add-stop`, `/trip/${ALL_TRIP}/add-stop?tab=custom`, `/trip/${ALL_TRIP}/collab`,
+  `/trip/${ALL_TRIP}/add-stop`, `/trip/${ALL_TRIP}/add-stop?tab=custom`, `/trip/${ALL_TRIP}/collab`, `/trip/${ALL_TRIP}/share`,
   `/trip/${ALL_TRIP}/health`, `/trip/${ALL_TRIP}/notes`,
   // 行程頁本身（手機會轉到 /trips?selected=…，渲染時間軸；時間 chip 的 target-size 在這裡才量得到）。
   `/trip/${ALL_TRIP}`,
@@ -548,7 +547,7 @@ test('a11y: 深色 sheet 內 destructive — 一般取全站值、提高對比�
     const el = document.querySelector('.app-shell-sheet');
     return el ? getComputedStyle(el).getPropertyValue('--color-destructive').trim().toLowerCase() : null;
   });
-  await page.goto(`/trip/${ALL_TRIP}/collab`);
+  await page.goto(`/trip/${ALL_TRIP}/history`);
   await expect(page.locator('.app-shell-sheet')).toBeVisible();
   expect(await read(), '一般深色：sheet 內 destructive 應為全站值').toBe('#ff8a7a');
   const cdp = await page.context().newCDPSession(page);

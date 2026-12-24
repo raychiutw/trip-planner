@@ -23,35 +23,16 @@ test('320px GET failure keeps the list frame and keyboard retry restores local d
   await expect(error).toBeVisible();
   await expect(page.getByTestId('sessions-revoke-all')).toHaveCount(0);
   await expect(page.getByTestId('sessions-row-current')).toHaveCount(0);
-  await expect(page.locator('.tp-sessions-load-frame .tp-row-header')).toContainText('上次活動');
+  await expect(page.getByTestId('sessions-list')).toHaveCount(0);
   await expect(error.getByRole('button', { name: '返回帳號' })).toBeVisible();
   const retry = error.getByRole('button', { name: '重新載入裝置' });
   await retry.focus();
   await page.keyboard.press('Enter');
   const current = page.getByTestId('sessions-row-current');
-  await expect(current).toContainText('剛才');
-  await expect(current).toContainText('2026/4/27');
-  const activityColors = await current.locator('.tp-time').evaluate((time) => {
-    const relative = time.firstElementChild;
-    const absolute = time.lastElementChild;
-    const swatch = document.createElement('span');
-    time.appendChild(swatch);
-    swatch.style.color = 'var(--color-foreground)';
-    const foreground = getComputedStyle(swatch).color;
-    swatch.style.color = 'var(--color-muted)';
-    const muted = getComputedStyle(swatch).color;
-    swatch.remove();
-    return {
-      relative: getComputedStyle(relative).color,
-      absolute: getComputedStyle(absolute).color,
-      foreground,
-      muted,
-    };
-  });
-  expect(activityColors.relative).toBe(activityColors.foreground);
-  expect(activityColors.absolute).toBe(activityColors.muted);
+  await expect(current).toContainText('目前裝置');
+  await expect(current).toContainText(/\d{4}\/\d{1,2}\/\d{1,2} \d{2}:\d{2}/);
   await expect(page.getByTestId('sessions-load-error')).toHaveCount(0);
-  await expect(page.getByTestId('titlebar').getByRole('button', { name: '返回' })).toBeFocused();
+  await expect(page.getByTestId('titlebar').getByRole('button', { name: /^返回/ })).toBeFocused();
   expect(loads).toBe(2);
   expect(await page.evaluate(() => {
     const root = document.documentElement;

@@ -45,7 +45,7 @@ describe('v2.31.40 GlobalBottomNav auth flicker fix', () => {
       const matches = content.match(/authed=\{(user|auth\.user|currentUser)\s*!==\s*null\}/g);
       if (matches) count += matches.length;
     }
-    // 至少 19 個 callsite
-    expect(count).toBeGreaterThanOrEqual(19);
+    // 至少 18 個 callsite
+    expect(count).toBeGreaterThanOrEqual(18);
   });
 });

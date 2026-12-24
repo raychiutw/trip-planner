@@ -43,7 +43,7 @@ const RING = /outline:\s*2px solid var\(--color-focus-ring\)/;
 
 /** 目標：file + 欄位選擇器片段（選擇器要「包含」該片段且含 :focus-visible）。 */
 const TARGETS: Array<[file: string, fragment: string]> = [
-  ['src/components/trip/CollabPanel.tsx', '.tp-collab-add-input'],
+  ['css/tokens.css', '.tp-form-input'],
   ['src/components/shared/InputModal.tsx', '.tp-input-field'],
   ['css/tokens.css', '.tp-input-long'],
   ['css/tokens.css', '.tp-input-short:has('],

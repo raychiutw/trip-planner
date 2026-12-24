@@ -25,7 +25,7 @@ export const EXPENSE_STYLES = `
 .tp-xp-row-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tp-xp-row .svg-icon { width: 16px; height: 16px; color: var(--color-muted); flex: none; }
 .tp-xp-row .tp-xp-cat .svg-icon { width: 20px; height: 20px; color: inherit; }
-.tp-xp-cat { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--tone-bg); color: var(--tone-text); }
+.tp-xp-cat { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--tone-bg); color: var(--tone-text); }
 .tp-xp-tag { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 10px; background: var(--tone-bg); color: var(--tone-text); font-size: var(--font-size-footnote); font-weight: 600; white-space: nowrap; }
 .tp-xp-strong, .tp-xp-row-title { font-weight: 600; }
 .tp-xp-muted { color: var(--color-muted); }

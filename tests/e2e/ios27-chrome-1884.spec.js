@@ -166,9 +166,9 @@ for (const scene of ['trip-detail', 'explore', 'expense-detail', 'bot-token-deta
   });
 }
 
-for (const { scene, row } of [
+for (const { scene, row, iconRadius } of [
   { scene: 'account', row: (page) => page.getByText('外觀設定', { exact: true }) },
-  { scene: 'expense-ledger', row: (page) => page.getByText('海鮮丼', { exact: true }) },
+  { scene: 'expense-ledger', row: (page) => page.getByText('海鮮丼', { exact: true }), iconRadius: 12 },
   { scene: 'bot', row: (page) => page.getByTestId('my-bot-token-at-2') },
 ]) {
   test(`列表是 inset grouped：圓角加大、左右內縮、列高 ≥60：${scene}`, async ({ page }) => {
@@ -191,7 +191,8 @@ for (const { scene, row } of [
     expect(m.radius, '群組圓角').toBeGreaterThanOrEqual(24);
     expect(m.left, '左內縮').toBeGreaterThanOrEqual(12);
     expect(m.right, '右內縮').toBeGreaterThanOrEqual(12);
-    if (m.icon) expect(m.icon.radius, '類型圖示是圓底').toBeGreaterThanOrEqual(m.icon.w / 2 - 0.5);
+    if (iconRadius) expect(m.icon?.radius, '帳本類型圖示是圓角方塊，和 App 相同').toBe(iconRadius);
+    else if (m.icon) expect(m.icon.radius, '類型圖示是圓底').toBeGreaterThanOrEqual(m.icon.w / 2 - 0.5);
   });
 }
 

@@ -36,7 +36,7 @@ export interface FormSheetProps {
   title: string;
   testId: string;
   onClose: () => void;
-  /** 按 ✓ 才送出的表單：左 ✕ 右 ✓。submit 與 autosave 都沒給＝只供檢視，只有一顆 ✕。 */
+  /** 按 ✓ 才送出的表單：左 ✕ 右 ✓。submit 與 autosave 都沒給＝只供檢視，只有右上一顆 ✕。 */
   submit?: { label: string; onSubmit: () => void; disabled?: boolean; busy?: boolean; testId?: string; text?: boolean };
   /** 自動儲存的表單：只有 ✓（讀作「完成」）。 */
   autosave?: FormAutosave & { testId?: string };
@@ -242,7 +242,8 @@ export default function FormSheet({ title, testId, onClose, submit, autosave, di
           <FormTitleBar
             title={title}
             titleId={titleId}
-            leading={submit ? { kind: 'cancel', label: '取消', onPress: close, disabled: busy, testId: `${testId}-cancel` } : autosave ? undefined : { kind: 'cancel', label: '關閉', onPress: close, testId: `${testId}-close` }}
+            leading={submit ? { kind: 'cancel', label: '取消', onPress: close, disabled: busy, testId: `${testId}-cancel` } : undefined}
+            action={submit || autosave ? undefined : { icon: 'x-mark', label: '關閉', onPress: close, testId: `${testId}-close` }}
             confirm={submit
               ? { label: submit.label, disabled: submit.disabled, busy, testId: submit.testId, text: submit.text }
               : autosave && { label: '完成', onPress: close, busy, testId: autosave.testId }}

@@ -21,6 +21,7 @@ const SCOPED_STYLES = `
 .tp-collab-inner { max-width: 640px; margin: 0 auto; padding: 16px 16px calc(24px + var(--nav-overlay-h, 0px)); }
 .tp-collab-trip { margin: 0 16px 4px; font-size: var(--font-size-headline); font-weight: 600; color: var(--color-foreground); overflow-wrap: anywhere; }
 .tp-collab-ability { margin: 0 16px 22px; font-size: var(--font-size-footnote); line-height: 1.5; color: var(--color-muted); }
+.tp-collab-inner .tp-select--menu { flex-shrink: 0; }
 `;
 
 interface TripMeta {

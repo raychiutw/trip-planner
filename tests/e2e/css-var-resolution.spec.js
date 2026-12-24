@@ -61,7 +61,7 @@ test('逐頁掃描：樣式裡引用的 CSS 變數都有定義（build 產物）
   expect.soft(await undefinedVars(page), 'Bot 頁（含 AppShell）').toEqual([]);
 
   await page.goto(`/trip/${tripId}/collab`);
-  await page.locator('.tp-collab-page-title').waitFor();
+  await page.getByTestId('collab-share').waitFor();
   expect.soft(await undefinedVars(page), '協作頁').toEqual([]);
 
   await page.goto(`/trip/${tripId}/stop/101/places`);
