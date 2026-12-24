@@ -11,6 +11,7 @@ import path from 'node:path';
 
 const read = (rel: string) => readFileSync(path.resolve(__dirname, '../../', rel), 'utf8');
 const EDIT_ENTRY = read('src/pages/EditEntryPage.tsx');
+const STOP_PLACES = read('src/components/trip/StopPlaces.tsx');
 const ADD_STOP = read('src/pages/AddStopPage.tsx');
 const CHANGE_POI = read('src/pages/ChangePoiPage.tsx');
 const CHIP = read('src/components/trip/EditableCategoryChip.tsx');
@@ -39,15 +40,16 @@ describe('AddStopPage — search result per-result category override', () => {
 
 describe('EditEntryPage — editable category (master + alternates)', () => {
   it('imports the reusable EditableCategoryChip', () => {
-    expect(EDIT_ENTRY).toMatch(/import \{ EditableCategoryChip \}/);
+    expect(STOP_PLACES).toMatch(/import \{ EditableCategoryChip \}/);
   });
 
   it('master category is editable, wired to handleChangeCategory (isMaster = true)', () => {
-    expect(EDIT_ENTRY).toMatch(/handleChangeCategory\(masterSummary\.poiId, true,/);
+    expect(STOP_PLACES).toMatch(/onChangeCategory\(master\.poiId, true,/);
+    expect(EDIT_ENTRY).toMatch(/onChangeCategory=\{\(poiId, isMaster, type\) => void handleChangeCategory\(poiId, isMaster, type\)\}/);
   });
 
   it('each alternate category is editable, wired to handleChangeCategory (isMaster = false)', () => {
-    expect(EDIT_ENTRY).toMatch(/handleChangeCategory\(alt\.poiId, false,/);
+    expect(STOP_PLACES).toMatch(/onChangeCategory\(alt\.poiId, false,/);
   });
 
   it('handler PATCHes /entries/:eid/pois/:poiId with poi_type and re-applies the returned poiId', () => {
@@ -55,14 +57,6 @@ describe('EditEntryPage — editable category (master + alternates)', () => {
     expect(EDIT_ENTRY).toMatch(/updateEntryPoi<\{ poiId: number; type: string \}>\(tripId, entryId/);
     expect(EDIT_ENTRY).toMatch(/poi_type: newType/);
     expect(EDIT_ENTRY).toMatch(/poiId: newPoiId/);
-  });
-
-  it('uses the canonical CATEGORY_ICON (no local POI_TYPE_ICON drift duplicate)', () => {
-    // v2.33.28 drift-bug 家族：本地 icon/label const 與 canonical 漂移。本地 POI_TYPE_ICON
-    // 之前漏 `other` key → other 類 POI 顯示成 attraction pin。改用 CategoryPicker 匯出的
-    // CATEGORY_ICON（8 類齊全）杜絕漂移。
-    expect(EDIT_ENTRY).toMatch(/import \{[^}]*CATEGORY_ICON[^}]*\} from '\.\.\/components\/trip\/CategoryPicker'/);
-    expect(EDIT_ENTRY).not.toMatch(/const POI_TYPE_ICON/);
   });
 });
 

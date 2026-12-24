@@ -36,7 +36,7 @@ import TripPageHost from '../components/trip/TripPageHost';
 import AccountSheet from '../components/shell/AccountSheet';
 import { AccountSheetProvider, useAccountSheet } from '../contexts/AccountSheetContext';
 import { RefreshProvider } from '../contexts/RefreshContext';
-import { SheetBackground, SheetRouteProvider, useBackgroundLocation, useSheetRoute } from '../contexts/SheetRouteContext';
+import { SheetPane, SheetBackground, SheetRouteProvider, useBackgroundLocation, useSheetRoute } from '../contexts/SheetRouteContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { activeNavItem } from '../components/shell/navItems';
 import { rememberBranchLocation } from '../lib/branchMemory';
@@ -268,6 +268,11 @@ function DocumentTitleTracker() {
   return null;
 }
 
+function StopSheet() {
+  const { action } = useParams<{ action: string }>();
+  return action === 'move' || action === 'copy' ? <EntryActionPage action={action} /> : <EditEntryPage />;
+}
+
 /** 有網址的表單視窗：畫在前一個畫面上方（#1913）。網址清單在 lib/sheetRoutes.ts。 */
 function SheetRoutes() {
   const sheet = useSheetRoute()?.sheet;
@@ -277,6 +282,7 @@ function SheetRoutes() {
       <Routes location={sheet}>
         <Route path="/trips/new" element={<NewTripPage />} />
         <Route path="/trip/:tripId/edit" element={<EditTripPage />} />
+        <Route path="/trip/:tripId/stop/:entryId/:action" element={<StopSheet />} />
         <Route path="/trip/:tripId/expense/conflicts" element={<ExpenseConflictsPage />} />
       </Routes>
     </Suspense>
@@ -386,13 +392,14 @@ if (el) {
                   * AppShell，導覽過去會讓中欄（含 header）整個被換掉；遷入後改用 OperationShell
                   * bare panel，中欄行程詳情（含新補的 TitleBar）保留。 */}
                 <Route element={<TripStackLayout />}>
-                  {/* 2026-05-03 modal-to-fullpage migration: EntryActionPopover → /stop/:eid/(copy|move) */}
-                  <Route path="stop/:entryId/copy" element={<EntryActionPage action="copy" />} />
-                  <Route path="stop/:entryId/move" element={<EntryActionPage action="move" />} />
-                  {/* v2.23.8 變更 POI — :tripId + :entryId from parent route */}
-                  <Route path="stop/:entryId/change-poi" element={<ChangePoiPage />} />
-                  {/* v2.26.0 編輯景點（起訖時間 + 從上一站移動方式 + 備註） */}
-                  <Route path="stop/:entryId/edit" element={<EditEntryPage />} />
+                  {/* 停留點的編輯、管理地點、換景點、移動、複製由 SheetRoutes 畫，這裡只留右欄的位置（#1915） */}
+                  <Route path="stop/:entryId/copy" element={<SheetPane />} />
+                  <Route path="stop/:entryId/move" element={<SheetPane />} />
+                  <Route path="stop/:entryId/change-poi" element={<SheetPane />} />
+                  <Route path="stop/:entryId/places" element={<SheetPane />} />
+                  <Route path="stop/:entryId/edit" element={<SheetPane />} />
+                  {/* 新增停留點流程的選地點頁，還沒有停留點可以編輯 */}
+                  <Route path="stop/0/change-poi" element={<ChangePoiPage />} />
                   {/* 2026-05-03 modal-to-fullpage migration: AddStopModal → /add-stop?day=N */}
                   <Route path="add-stop" element={<AddStopPage />} />
                   {/* v2.32.0: 新增景點 wizard — EditEntryPage 形狀 + day 下拉 + picker buttons → ChangePoiPage mode=new */}

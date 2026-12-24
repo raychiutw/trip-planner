@@ -16,6 +16,8 @@ interface UseSheetBehaviorOptions {
    * 「還原 activeElement」。有些觸發元件關閉後會重繪，指名 ref 比記快照可靠。
    */
   triggerRef?: React.RefObject<HTMLElement | null>;
+  /** 開啟者在視窗掛上前就被換掉時（換路由），由呼叫方先記下；關閉時找回同一顆按鈕。 */
+  opener?: Element | null;
   /** Extra callback to run when Escape is pressed (before setIsOpen(false)). */
   onEscape?: () => void;
   /**
@@ -74,12 +76,25 @@ function connectedTrigger(ref?: React.RefObject<HTMLElement | null>): HTMLElemen
   return ref?.current?.isConnected ? ref.current : null;
 }
 
-function hasOpenPopover(panel: HTMLElement | null): boolean {
+function hasOpenPopover(root: ParentNode | null): boolean {
   try {
-    return !!panel?.querySelector(':popover-open');
+    return !!root?.querySelector(':popover-open');
   } catch {
     return false; // 環境不支援 :popover-open
   }
+}
+
+function isTypingOutside(panel: HTMLElement | null): boolean {
+  const el = document.activeElement;
+  const surface = panel?.parentElement?.closest('[role="dialog"]') ?? panel; // 視窗裡的選單：在同一個視窗內輸入不算外面
+  return !!el && !surface?.contains(el) && el.matches('input, textarea, select, [contenteditable="true"]');
+}
+
+/** 開啟者可能被換掉（換版面時重新掛載）：用 id 或 data-testid 找回同一顆按鈕。 */
+function findReplacement(opener: HTMLElement): HTMLElement | null {
+  const { testid } = opener.dataset;
+  if (opener.id) return document.getElementById(opener.id);
+  return testid ? document.querySelector<HTMLElement>(`[data-testid=${JSON.stringify(testid)}]`) : null;
 }
 
 /**
@@ -110,6 +125,7 @@ export function useSheetBehavior(
   const {
     restorePreviousFocus = false,
     triggerRef,
+    opener = null,
     onEscape,
     preventAllBackdropScroll = false,
     initialFocusRef,
@@ -121,6 +137,8 @@ export function useSheetBehavior(
   const backdropRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<Element | null>(null);
   const fallbackFocusRef = useRef<HTMLElement | null>(null);
+  const openerRef = useRef(opener);
+  openerRef.current = opener;
   const idRef = useRef<symbol>(Symbol('sheet'));
 
   /* 1. Open-sheet registry (top-most tracking for nested Escape) */
@@ -153,7 +171,7 @@ export function useSheetBehavior(
    */
   useEffect(() => {
     if (!isOpen) return;
-    previousFocusRef.current = document.activeElement;
+    previousFocusRef.current = openerRef.current ?? document.activeElement;
     fallbackFocusRef.current = previousFocusRef.current instanceof HTMLElement
       ? previousFocusRef.current.closest<HTMLElement>('main, [role="main"], aside, [role="complementary"], [role="dialog"]')
       : null;
@@ -176,14 +194,13 @@ export function useSheetBehavior(
         };
         // A route may remove the opener and mount its replacement only after userinfo loads.
         // Observe a stable ID when one exists; otherwise return to the surviving landmark.
-        const id = target.id;
-        const replacement = id ? document.getElementById(id) : null;
-        if (replacement instanceof HTMLElement) {
+        const replacement = findReplacement(target);
+        if (replacement) {
           replacement.focus();
-        } else if (id) {
+        } else if (target.id || target.dataset.testid) {
           const observer = new MutationObserver(() => {
-            const next = document.getElementById(id);
-            if (!(next instanceof HTMLElement)) return;
+            const next = findReplacement(target);
+            if (!next) return;
             observer.disconnect();
             window.clearTimeout(timeout);
             if (document.activeElement === document.body) next.focus();
@@ -205,7 +222,8 @@ export function useSheetBehavior(
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       if (e.defaultPrevented) return;
-      if (hasOpenPopover(panelRef.current)) return; // 內層選單先關，瀏覽器會處理
+      if (hasOpenPopover(modal ? panelRef.current : document)) return; // 內層選單先關，瀏覽器會處理
+      if (!modal && isTypingOutside(panelRef.current)) return;
       if (e.isComposing) return; // IME 組字中的 Escape 交給輸入法取消 composition，不關 sheet
       if (!isTopSheet(idRef.current)) return; // 巢狀時只有最上層回應
       if (!canDismiss) return; // busy（送出中）鎖住
@@ -218,7 +236,7 @@ export function useSheetBehavior(
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose, onEscape, restorePreviousFocus, triggerRef, canDismiss]);
+  }, [isOpen, onClose, onEscape, restorePreviousFocus, triggerRef, canDismiss, modal]);
 
   /* 5. Focus trap on Tab key */
   const handlePanelKeyDown = useCallback((e: React.KeyboardEvent) => {

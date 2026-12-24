@@ -24,6 +24,8 @@ export const routes = {
     `/trip/${encodeURIComponent(tripId)}/add-stop?day=${dayNum}`,
   tripStopAction: (tripId: string, entryId: number, action: 'copy' | 'move') =>
     `/trip/${encodeURIComponent(tripId)}/stop/${entryId}/${action}`,
+  tripStopSheet: (tripId: string, entryId: number, page: 'edit' | 'places' | 'change-poi') =>
+    `/trip/${encodeURIComponent(tripId)}/stop/${entryId}/${page}`,
 
   // Auth
   login: () => '/login',

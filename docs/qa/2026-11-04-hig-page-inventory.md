@@ -68,9 +68,12 @@
 | `print` | TripPrintPage | 已取證 | 1 | trip-print |
 | `/trip/:tripId/edit` | EditTripPage | 已取證 | 9 | trip-edit、trip-edit-currencies（選旅行幣別） |
 | `stop/:entryId/copy` | EntryActionPage | 已取證 | 0 | trip-stop-copy |
-| `stop/:entryId/move` | EntryActionPage | 已取證 | 0 | trip-stop-move、pad-pane-move |
-| `stop/:entryId/change-poi` | ChangePoiPage | 已取證（只有初始空搜尋態） | 0 | trip-stop-change-poi |
-| `stop/:entryId/edit` | EditEntryPage | 已取證 | 0 | trip-stop-edit、pad-pane-edit |
+| `stop/:entryId/move` | EntryActionPage | 已取證 | 0 | trip-stop-move、trip-stop-move-custom-time（自訂時間展開）、pad-pane-move |
+| `stop/:entryId/change-poi` | ChangePoiPage（停留點視窗的下一步） | 已取證（只有初始空搜尋態） | 0 | trip-stop-change-poi |
+| `stop/0/change-poi` | ChangePoiPage（新增停留點的選地點） | 已排除（與 `stop/:entryId/change-poi` 同一份內容） | 0 | — |
+| `stop/:entryId/places` | StopPlaces（停留點視窗的下一步） | 已取證 | 0 | trip-stop-places |
+| `/trip/:tripId/stop/:entryId/:action` | EditEntryPage／EntryActionPage | 已排除（上面幾條停留點操作的內容來源，不是另一個畫面） | 0 | — |
+| `stop/:entryId/edit` | EditEntryPage | 已取證 | 0 | trip-stop-edit、trip-stop-edit-time（時間展開）、trip-stop-edit-discard（捨棄確認）、pad-pane-edit |
 | `add-stop` | AddStopPage | 已取證 | 5 | trip-add-stop |
 | `add-entry` | AddEntryPage | 已取證 | 2 | trip-add-entry |
 | `collab` | CollabPage | 已取證 | 9 | trip-collab |
@@ -95,7 +98,7 @@
 | TripSheet / TripSheetTabs | 行程 sheet | 已取證（僅桌機寬） | `popup-trip-sheet`（地圖分頁，聊天分頁已退場；手機寬該欄 display:none，所以只取桌機寬。地圖分頁受 Google Maps 被擋的限制，見 review 發現 4） |
 | TripCardMenu | 行程卡「⋯」選單與長按、右鍵的精簡版（`TripsListPage`） | 已取證 | `popup-trip-card-menu`、`popup-trip-card-hold`（長按） |
 | TripActionsMenu | 行程頁標題列「⋯」選單（`TripStackLayout`、`TripsListPage` 的詳情） | 已取證 | `popup-trip-actions-menu`、`popup-trip-actions-menu-viewer`（檢視成員） |
-| RailRowMenu | 時間軸停留點列的「⋯」選單與長按、右鍵的精簡版（popover API） | 已取證 | `popup-rail-row-menu`、`popup-rail-row-hold`（長按） |
+| RailRowMenu | 時間軸停留點列的「⋯」選單與長按、右鍵的精簡版（popover API） | 已取證 | `popup-rail-row-menu`、`popup-rail-row-hold`（長按）、`popup-stop-place-menu`（管理地點的備選） |
 | TripSelect | 下拉面板（Headless UI Listbox） | 已取證 | `popup-trip-select`（加入行程頁的行程下拉） |
 | TripDatePicker | 日期面板 | 已取證 | `popup-trip-date-picker`（分享連結的自訂期限；spec 固定「今天」為 2026-11-06） |
 | TripTimePicker | 時間面板（時／分兩欄） | 已取證 | `popup-trip-time-picker`（加入行程表單的開始時間） |

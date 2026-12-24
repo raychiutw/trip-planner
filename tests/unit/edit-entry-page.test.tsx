@@ -1,14 +1,10 @@
 /**
- * EditEntryPage — fullpage entry edit (起訖時間 + 說明 + POI + 從上一站移動方式)
- *
- * Mockup: docs/design-sessions/2026-05-11-entry-time-segment-mode-edit.html
+ * EditEntryPage — 編輯停留點（時間、說明、地點摘要、刪除）與推入的「管理地點」。
  *
  * 驗：
- *   - Initial render：時間 picker / 說明 textarea / POI 卡 / mode segmented 都呈現 entry 既有值
- *   - 時間驗證：start_time >= end_time / 格式錯誤 → validation error 顯示 + 儲存 disabled
- *   - Dirty-check：未變更 → 儲存 disabled；改任一 field → 啟用
- *   - 儲存：dirty.entry → PATCH entries / dirty.segment → PATCH segments（並行）
- *   - 取消：dirty 跳 ConfirmModal
+ *   - 欄位順序與既有值；停留時間自動算出；交通方式不在這裡（由時間軸的交通段處理）
+ *   - 停下 800ms 自動儲存；按 ✓ 立刻存完再關；失敗時留在原處，明確捨棄才離開
+ *   - 管理地點：正選、備選的排序／移除／設為正選，分類、訂位、備註逐列自動儲存
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
@@ -16,9 +12,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import EditEntryPage from '../../src/pages/EditEntryPage';
 import { pickTime } from './__helpers__/tripTimePicker';
 
-// Mocks
 const navigateSpy = vi.fn();
-const navigationMode = vi.hoisted(() => ({ real: false }));
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom');
   return {
@@ -27,7 +21,7 @@ vi.mock('react-router-dom', async () => {
       const navigate = actual.useNavigate();
       return ((...args: Parameters<typeof navigate>) => {
         navigateSpy(...args);
-        if (navigationMode.real) return navigate(...args);
+        return navigate(...args);
       }) as typeof navigate;
     },
   };
@@ -37,29 +31,10 @@ vi.mock('../../src/hooks/useCurrentUser', () => ({
   useCurrentUser: () => ({ user: { email: 'user@test.com' }, loading: false }),
 }));
 
-// v2.55.x：EditEntryPage 已改用 goBackFocused（await flush 備註 → navigate 帶 ?focus=），
-// 不再 import useNavigateBack；原本的 mock 已無對應 import，移除。
-
-vi.mock('../../src/components/shell/AppShell', () => ({
-  default: ({ main }: { main: React.ReactNode }) => <>{main}</>,
-}));
-vi.mock('../../src/components/shell/DesktopSidebarConnected', () => ({
-  default: () => null,
-}));
-vi.mock('../../src/components/shell/GlobalBottomNav', () => ({
-  default: () => null,
-}));
-
 // Stub apiFetch / apiFetchRaw
 vi.mock('../../src/lib/apiClient', () => ({
   apiFetch: vi.fn(),
   apiFetchRaw: vi.fn(),
-}));
-
-// segments
-const mockSegmentMap = new Map();
-vi.mock('../../src/hooks/useTripSegments', () => ({
-  useTripSegments: () => ({ segments: [], segmentMap: mockSegmentMap, loading: false }),
 }));
 
 import { apiFetch, apiFetchRaw } from '../../src/lib/apiClient';
@@ -198,32 +173,36 @@ const DAY_DATA_NO_ALTS = {
   ],
 };
 
-const TRIP_META = { title: '沖縄自駕五日遊', name: null };
-
 function setupApiMocks() {
   (apiFetch as ReturnType<typeof vi.fn>).mockImplementation((url: string) => {
     if (url.includes('/entries/42')) return Promise.resolve(ENTRY);
     if (url.endsWith('/days')) return Promise.resolve(DAYS);
     if (url.includes('/days/3')) return Promise.resolve(DAY_DATA);
-    // v2.26.4: trip meta fetch for TitleBar 行程名稱
-    if (url.match(/\/trips\/[^/]+$/)) return Promise.resolve(TRIP_META);
     return Promise.resolve(null);
   });
   (apiFetchRaw as ReturnType<typeof vi.fn>).mockImplementation(() => Promise.resolve(new Response('', { status: 200 })));
 }
 
-function renderPage() {
+function renderPage(step: 'edit' | 'places' = 'edit') {
   const router = createMemoryRouter([
-    { path: '/trip/:tripId/stop/:entryId/edit', element: <EditEntryPage /> },
-  ], { initialEntries: ['/trip/okinawa-2026/stop/42/edit'] });
-  return render(<RouterProvider router={router} />);
+    { path: '/trip/:tripId/stop/:entryId/:action', element: <EditEntryPage /> },
+    { path: '/trips', element: <div>行程頁</div> },
+    { path: '/map', element: <div>地圖頁</div> },
+  ], { initialEntries: ['/trips?selected=old', `/trip/okinawa-2026/stop/42/${step}`], initialIndex: 1 });
+  render(<RouterProvider router={router} />);
+  return router;
 }
 
+const EDIT_PATH = '/trip/okinawa-2026/stop/42/edit';
+const PLACES_PATH = '/trip/okinawa-2026/stop/42/places';
+const pressDone = () => fireEvent.click(screen.getByTestId('edit-entry-done'));
+const pressBack = () => fireEvent.click(screen.getByTestId('edit-entry-places-back'));
+const discardButton = () => screen.queryByTestId('edit-entry-page-discard');
+const openMenu = (poiId: number) => fireEvent.click(screen.getByTestId(`edit-entry-alt-more-${poiId}`));
+
 beforeEach(() => {
-  navigationMode.real = false;
   vi.clearAllMocks();
   navigateSpy.mockClear();
-  mockSegmentMap.clear();
   setupApiMocks();
 });
 
@@ -245,60 +224,50 @@ describe('EditEntryPage — 載入 + 初始呈現', () => {
     setupAltsMocks();
     renderPage();
     await waitFor(() => {
-      expect(screen.queryByTestId('edit-entry-alternates')).toBeTruthy();
+      expect(screen.queryByTestId('edit-entry-place')).toBeTruthy();
     });
     expect(screen.queryByTestId('edit-entry-note-section')).toBeNull();
     expect(screen.queryByTestId('edit-entry-note')).toBeNull();
     expect(screen.queryByTestId('edit-entry-note-counter')).toBeNull();
   });
 
-  // v2.26.4 — V1 mockup sign-off：TitleBar inline trip name + POI 卡 swap button
-  it('TitleBar 顯示「編輯停留點 · {trip name}」', async () => {
+  it('標題只有「編輯停留點」，不帶行程名稱', async () => {
     renderPage();
-    await waitFor(() => {
-      expect(screen.queryByText(/沖縄自駕五日遊/)).toBeTruthy();
-    });
-    // TitleBar 同行包含「編輯停留點」+ trip name（中間以 · 分隔）
-    const titleEl = screen.getByText(/編輯停留點/);
-    expect(titleEl.textContent).toContain('編輯停留點');
-    expect(titleEl.textContent).toContain('沖縄自駕五日遊');
+    await screen.findByTestId('edit-entry-start-time');
+    expect(screen.getByRole('dialog', { name: '編輯停留點' })).toBeTruthy();
+    expect((apiFetch as ReturnType<typeof vi.fn>).mock.calls.some((c) => /\/trips\/[^/]+$/.test(String(c[0])))).toBe(false);
   });
 
-  it('trip meta 還沒載入 → TitleBar 仍顯示「編輯停留點」（fallback）', async () => {
-    // 讓 trip meta endpoint pending 不解析
-    (apiFetch as ReturnType<typeof vi.fn>).mockImplementation((url: string) => {
-      if (url.includes('/entries/42')) return Promise.resolve(ENTRY);
-      if (url.endsWith('/days')) return Promise.resolve(DAYS);
-      if (url.includes('/days/3')) return Promise.resolve(DAY_DATA);
-      if (url.match(/\/trips\/[^/]+$/)) return new Promise(() => {}); // never resolves
-      return Promise.resolve(null);
-    });
-    renderPage();
-    await waitFor(() => {
-      expect(screen.queryByTestId('edit-entry-start-time')).toBeTruthy();
-    });
-    // TitleBar 不該卡 — 只顯示「編輯停留點」
-    expect(screen.getByText(/編輯停留點/).textContent).toContain('編輯停留點');
+  it('地點摘要只有正選，備選與換景點都在推入的「管理地點」', async () => {
+    setupAltsMocks();
+    const router = renderPage();
+    const manage = await screen.findByTestId('edit-entry-manage-places');
+    await waitFor(() => expect(manage).toHaveTextContent('備選 2'));
+    expect(screen.getByTestId('edit-entry-place')).toHaveTextContent('花織そば');
+    expect(screen.queryByTestId('edit-entry-alternates')).toBeNull();
+    fireEvent.click(manage);
+    expect(await screen.findByTestId('edit-entry-alternates')).toBeTruthy();
+    expect(router.state.location.pathname).toBe(PLACES_PATH);
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(screen.getByRole('dialog', { name: '管理地點' })).toBeTruthy();
+    pressBack();
+    await waitFor(() => expect(router.state.location.pathname).toBe(EDIT_PATH));
   });
 
-  it('POI 卡右側顯示「置換景點」icon button + click navigate 到 change-poi route', async () => {
-    renderPage();
-    await waitFor(() => {
-      expect(screen.queryByTestId('edit-entry-change-poi')).toBeTruthy();
-    });
-    const btn = screen.getByTestId('edit-entry-change-poi') as HTMLButtonElement;
-    expect(btn.getAttribute('aria-label')).toContain('置換景點');
-    fireEvent.click(btn);
-    // rev2 F9：從 edit 進 change-poi 是 L3 push → 帶 state.opStacked=true 讓 OperationShell 顯「‹」回前頁。
-    expect(navigateSpy).toHaveBeenCalledWith('/trip/okinawa-2026/stop/42/change-poi', { state: { opStacked: true, depth: 2 } });
+  it('管理地點 → 換成別的地點，在同一個視窗推入 change-poi', async () => {
+    setupAltsMocks();
+    const router = renderPage('places');
+    fireEvent.click(await screen.findByTestId('edit-entry-change-poi'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/trip/okinawa-2026/stop/42/change-poi'));
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(screen.getByRole('dialog', { name: '換景點' })).toBeTruthy();
   });
 
-  it('停留時間 chip 顯示「停留 90 分鐘」', async () => {
+  it('停留時間由開始與結束自動算出', async () => {
     renderPage();
-    await waitFor(() => {
-      expect(screen.queryByTestId('edit-entry-duration')).toBeTruthy();
-    });
-    expect(screen.getByTestId('edit-entry-duration').textContent).toMatch(/90/);
+    expect(await screen.findByTestId('edit-entry-duration')).toHaveTextContent('1 小時 30 分');
+    pickTime('edit-entry-end-time', '14:00');
+    expect(screen.getByTestId('edit-entry-duration')).toHaveTextContent('2 小時');
   });
 
   // v2.27.0 regression test：POI 卡名稱必須 reflect master.name，不能被 entry.title 蓋掉。
@@ -322,10 +291,9 @@ describe('EditEntryPage — 載入 + 初始呈現', () => {
           },
         ],
       });
-      if (url.match(/\/trips\/[^/]+$/)) return Promise.resolve(TRIP_META);
       return Promise.resolve(null);
     });
-    renderPage();
+    renderPage('places');
     await waitFor(() => {
       expect(screen.queryByTestId('edit-entry-poi-summary')).toBeTruthy();
     });
@@ -335,42 +303,27 @@ describe('EditEntryPage — 載入 + 初始呈現', () => {
     expect(poiCard.textContent).not.toContain('Old Stale Title');
     // type label：master.type='hotel' → '飯店' (v2.33.28 改 canonical POI_TYPE_LABELS)
     expect(poiCard.textContent).toContain('飯店');
-    // v2.54.6 三色：master POI 卡依 master.type 上 tone — hotel → sage（住/移動=caramel）。
-    expect(poiCard.getAttribute('data-tone')).toBe('caramel');
   });
 
-  it('Day 1 第一個 entry（無 prev）→ mode section 不渲染', async () => {
-    // 重新 mock：entry 42 是 timeline[0]
-    (apiFetch as ReturnType<typeof vi.fn>).mockImplementation((url: string) => {
-      if (url.includes('/entries/42')) return Promise.resolve(ENTRY);
-      if (url.endsWith('/days')) return Promise.resolve(DAYS);
-      if (url.includes('/days/3')) return Promise.resolve({
-        id: 7, dayNum: 3,
-        timeline: [
-          { id: 42, title: '花織そば', poiType: 'restaurant' }, // <-- index 0
-          { id: 99, title: '海中道路', poiType: 'attraction' },
-        ],
-      });
-      return Promise.resolve(null);
-    });
+  it('交通方式不在這裡，改由時間軸的交通段處理', async () => {
     renderPage();
-    await waitFor(() => {
-      expect(screen.queryByTestId('edit-entry-time-section')).toBeTruthy();
-    });
-    expect(screen.queryByTestId('edit-entry-mode-section')).toBeNull();
+    await screen.findByTestId('edit-entry-time-section');
+    await waitFor(() => expect(screen.getByTestId('edit-entry-heading')).toHaveTextContent('Day 3'));
+    expect(document.querySelector('[data-testid^="edit-entry-mode"]')).toBeNull();
+    expect(screen.queryByText('大眾運輸')).toBeNull();
   });
 });
 
 describe('EditEntryPage — 驗證 (v2.33.108)', () => {
-  it('start_time >= end_time → validation error 顯示 (auto-save skipped)', async () => {
-    renderPage();
-    await waitFor(() => {
-      expect(screen.queryByTestId('edit-entry-start-time')).toBeTruthy();
-    });
+  it('結束早於開始 → 欄位下方說明原因，不儲存；✓ 留在原處', async () => {
+    const router = renderPage();
+    await screen.findByTestId('edit-entry-start-time');
     pickTime('edit-entry-start-time', '14:00');
-    expect(screen.queryByTestId('edit-entry-validation')).toBeTruthy();
-    // v2.33.108: 「儲存」button 移除，改 SaveStatus indicator (saved/pending/error)
-    // validation error 時 effect skip auto-save — 不會 PATCH。
+    expect(screen.getByTestId('edit-entry-time-section')).toHaveTextContent('結束時間要晚於開始時間。');
+    pressDone();
+    await waitFor(() => expect(discardButton()).toBeTruthy());
+    expect(router.state.location.pathname).toBe(EDIT_PATH);
+    expect(apiFetchRaw).not.toHaveBeenCalled();
   });
 });
 
@@ -402,352 +355,150 @@ describe('EditEntryPage — auto-save (v2.33.108)', () => {
   // 見 describe('EditEntryPage — v2.34.0 per-POI 備註')。
 });
 
-// v2.55.x: segment 不存在時也能手動設移動方式（POST /segments 建立），不必等 recompute。
-describe('EditEntryPage — segment 不存在時手動建立 (v2.55.x)', () => {
-  it('no-segment（segmentMap empty）→ 移動區塊顯示可編輯 segmented control（非 placeholder）', async () => {
-    // beforeEach 已 mockSegmentMap.clear() → segment 不存在
-    renderPage();
-    await waitFor(() => {
-      expect(screen.queryByTestId('edit-entry-mode-section')).toBeTruthy();
-    });
-    // control 三個 mode button 都顯示（之前 no-segment 只顯示「尚未有移動段資料」placeholder）
-    expect(screen.queryByTestId('edit-entry-mode-driving')).toBeTruthy();
-    expect(screen.queryByTestId('edit-entry-mode-walking')).toBeTruthy();
-    expect(screen.queryByTestId('edit-entry-mode-transit')).toBeTruthy();
-    expect(screen.queryByText(/尚未有移動段資料/)).toBeNull();
+describe('EditEntryPage — 離開', () => {
+  const ok = () => new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
+  const rawMock = (fn: (url: string) => Promise<Response> | undefined) =>
+    (apiFetchRaw as ReturnType<typeof vi.fn>).mockImplementation((url: string) => fn(url) ?? Promise.resolve(ok()));
+  const noteCalls = () => (apiFetchRaw as ReturnType<typeof vi.fn>).mock.calls.filter((c: unknown[]) => String(c[0]).includes('/pois/100'));
+  const typeNote = async (value: string) => {
+    fireEvent.click(await screen.findByTestId('edit-entry-poi-note-read-100'));
+    fireEvent.change(screen.getByTestId('edit-entry-poi-note-input-100'), { target: { value } });
+  };
+
+  it('沒改東西按 ✓ → 直接關閉回到行程', async () => {
+    const router = renderPage();
+    await screen.findByTestId('edit-entry-start-time');
+    pressDone();
+    await waitFor(() => expect(router.state.location.pathname).toBe('/trips'));
+    expect(router.state.location.search).toBe('?selected=okinawa-2026');
+    expect(apiFetchRaw).not.toHaveBeenCalled();
   });
 
-  it('no-segment + 選開車 → debounce 後 POST /segments 建立（from=prev 41, to=current 42）', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    renderPage();
-    await waitFor(() => {
-      expect(screen.queryByTestId('edit-entry-mode-driving')).toBeTruthy();
-    });
-    fireEvent.click(screen.getByTestId('edit-entry-mode-driving'));
-    await vi.advanceTimersByTimeAsync(900);
-    await waitFor(() => {
-      const calls = (apiFetchRaw as ReturnType<typeof vi.fn>).mock.calls;
-      const postCall = calls.find((c: unknown[]) => {
-        const opts = c[1] as { method?: string };
-        return opts?.method === 'POST' && String(c[0]).endsWith('/segments');
-      });
-      expect(postCall).toBeTruthy();
-      const body = JSON.parse((postCall![1] as { body: string }).body);
-      expect(body.mode).toBe('driving');
-      expect(body.from_entry_id).toBe(41); // 首里城（prev entry）
-      expect(body.to_entry_id).toBe(42);   // 花織そば（current entry）
-    });
-    vi.useRealTimers();
-  });
-
-  it('分鐘超出範圍 → 分鐘欄標為無效並指向錯誤元素；改正後移除；時間順序錯誤不怪到分鐘欄 (#1561)', async () => {
-    renderPage();
-    await waitFor(() => expect(screen.queryByTestId('edit-entry-mode-transit')).toBeTruthy());
-    fireEvent.click(screen.getByTestId('edit-entry-mode-transit'));
-    const min = await screen.findByTestId('edit-entry-transit-min');
-    expect(min.hasAttribute('aria-invalid')).toBe(false);
-    expect(min.hasAttribute('aria-describedby')).toBe(false);
-    fireEvent.change(min, { target: { value: '0' } });
-    expect(min.getAttribute('aria-invalid')).toBe('true');
-    const target = document.getElementById(min.getAttribute('aria-describedby')!);
-    expect(target?.textContent).toContain('分鐘需為 1–1440');
-    expect(target?.closest('[role="alert"]')).toBeTruthy();
-    fireEvent.change(min, { target: { value: '35' } });
-    expect(min.hasAttribute('aria-invalid')).toBe(false);
-    expect(min.hasAttribute('aria-describedby')).toBe(false);
-    pickTime('edit-entry-start-time', '22:00');
-    pickTime('edit-entry-end-time', '21:00');
-    expect(screen.getByTestId('edit-entry-validation').textContent).toContain('抵達時間需早於離開時間');
-    expect(min.hasAttribute('aria-invalid')).toBe(false);
-  });
-
-  it('no-segment + 選大眾運輸 + 填分鐘 → POST /segments 帶 mode=transit + min', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    renderPage();
-    await waitFor(() => {
-      expect(screen.queryByTestId('edit-entry-mode-transit')).toBeTruthy();
-    });
-    fireEvent.click(screen.getByTestId('edit-entry-mode-transit'));
-    await waitFor(() => {
-      expect(screen.queryByTestId('edit-entry-transit-min')).toBeTruthy();
-    });
-    fireEvent.change(screen.getByTestId('edit-entry-transit-min'), { target: { value: '35' } });
-    await vi.advanceTimersByTimeAsync(900);
-    await waitFor(() => {
-      const calls = (apiFetchRaw as ReturnType<typeof vi.fn>).mock.calls;
-      const postCall = calls.find((c: unknown[]) => {
-        const opts = c[1] as { method?: string };
-        return opts?.method === 'POST' && String(c[0]).endsWith('/segments');
-      });
-      expect(postCall).toBeTruthy();
-      const body = JSON.parse((postCall![1] as { body: string }).body);
-      expect(body.mode).toBe('transit');
-      expect(body.min).toBe(35);
-    });
-    vi.useRealTimers();
-  });
-
-  it('no-segment + 選大眾運輸（不填分鐘）→ POST /segments 帶 mode=transit、不帶 min（自動 DRIVE 估，v2.55.72）', async () => {
-    // v2.55.72：大眾運輸不再強制手填分鐘 — 選了即存、預設用駕車估。對齊 TravelPillDialog。
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    renderPage();
-    await waitFor(() => {
-      expect(screen.queryByTestId('edit-entry-mode-transit')).toBeTruthy();
-    });
-    fireEvent.click(screen.getByTestId('edit-entry-mode-transit'));
-    await vi.advanceTimersByTimeAsync(900);
-    await waitFor(() => {
-      const calls = (apiFetchRaw as ReturnType<typeof vi.fn>).mock.calls;
-      const postCall = calls.find((c: unknown[]) => {
-        const opts = c[1] as { method?: string };
-        return opts?.method === 'POST' && String(c[0]).endsWith('/segments');
-      });
-      expect(postCall).toBeTruthy();
-      const body = JSON.parse((postCall![1] as { body: string }).body);
-      expect(body.mode).toBe('transit');
-      expect('min' in body).toBe(false); // 不填分鐘＝走自動 DRIVE 估
-    });
-    vi.useRealTimers();
-  });
-
-  it('選 driving 建立後不重複 POST（originalRef reset 防 re-save loop）', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    renderPage();
-    await waitFor(() => {
-      expect(screen.queryByTestId('edit-entry-mode-driving')).toBeTruthy();
-    });
-    fireEvent.click(screen.getByTestId('edit-entry-mode-driving'));
-    await vi.advanceTimersByTimeAsync(900);
-    // 第一次 POST 後再 advance 一個 debounce 窗，無新變化 → 不該有第二次 POST
-    await vi.advanceTimersByTimeAsync(900);
-    const postCalls = (apiFetchRaw as ReturnType<typeof vi.fn>).mock.calls.filter((c: unknown[]) => {
-      const opts = c[1] as { method?: string };
-      return opts?.method === 'POST' && String(c[0]).endsWith('/segments');
-    });
-    expect(postCalls.length).toBe(1);
-    vi.useRealTimers();
-  });
-});
-
-describe('EditEntryPage — 返回 (v2.33.108: 移除 cancel confirm — auto-save 已 commit)', () => {
-  it('點返回 → 直接 navigate (無 ConfirmModal)', async () => {
-    renderPage();
-    await waitFor(() => {
-      expect(screen.queryByTestId('edit-entry-start-time')).toBeTruthy();
-    });
-    const back = screen.getByLabelText('返回上一層');
-    fireEvent.click(back);
-    // v2.55.x：goBackFocused 先 await flush 備註再 navigate（async）→ 帶 ?focus=<entryId>
-    // 讓 TripPage 回前頁還原「當下景點展開」。仍無 ConfirmModal。
-    await waitFor(() => expect(navigateSpy).toHaveBeenCalledWith(expect.stringContaining('focus=42')));
-    expect(screen.queryByTestId('confirm-modal')).toBeNull();
-  });
-
-  it('改值後返回 → 仍直接 navigate (auto-save 已寫，無需 confirm)', async () => {
-    renderPage();
-    await waitFor(() => {
-      expect(screen.queryByTestId('edit-entry-start-time')).toBeTruthy();
-    });
-    // v2.34.0: note textarea 已移除，改用時間 picker 製造 dirty 狀態。
+  it('改值後馬上按 ✓ → 先存完再關，不問捨棄', async () => {
+    const router = renderPage();
+    await screen.findByTestId('edit-entry-start-time');
     pickTime('edit-entry-start-time', '11:30');
-    fireEvent.click(screen.getByLabelText('返回上一層'));
-    await waitFor(() => expect(navigateSpy).toHaveBeenCalled());
-    expect(screen.queryByTestId('confirm-modal')).toBeNull();
+    pressDone();
+    await waitFor(() => expect(router.state.location.pathname).toBe('/trips'));
+    const patch = (apiFetchRaw as ReturnType<typeof vi.fn>).mock.calls.find((c) => (c[1] as RequestInit)?.method === 'PATCH');
+    expect(JSON.parse((patch![1] as RequestInit).body as string)).toEqual({ start_time: '11:30' });
+    expect(discardButton()).toBeNull();
   });
 
-  it('編輯 per-POI 備註 → blur 啟動 PATCH → 點返回：navigate 等 PATCH resolve 才發生（stale-race barrier）', async () => {
-    // 備註 PATCH 用可控閘門：resolve 前 hang。blur 先啟動 in-flight PATCH，返回時 goBackFocused
-    // 的 flush 撞 in-flight → useAutosave flush barrier 必須 await 它，navigate 才不會搶在 commit 前。
+  it('備註還在儲存時返回：等 PATCH 完成才回編輯停留點（stale-race barrier）', async () => {
     let resolvePatch!: () => void;
     const patchGate = new Promise<void>((r) => { resolvePatch = r; });
-    setupAltsMocks(); // 先設 alts（含 apiFetchRaw resolved 預設）
-    // 再覆蓋 apiFetchRaw：備註 PATCH 走可控閘門，其餘照常 resolved
-    (apiFetchRaw as ReturnType<typeof vi.fn>).mockImplementation((url: string) => {
-      const okResp = () => new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
-      if (url.includes('/pois/100')) return patchGate.then(okResp);
-      return Promise.resolve(okResp());
-    });
-    renderPage();
-    await waitFor(() => expect(screen.queryByTestId('edit-entry-alternates')).toBeTruthy());
-
-    // master 備註（poiId=100）：開編輯 → 打字 → blur（模擬點按鈕前 textarea 先失焦 → 送出 PATCH）
-    fireEvent.click(screen.getByTestId('edit-entry-poi-note-read-100'));
-    fireEvent.change(screen.getByTestId('edit-entry-poi-note-input-100'), { target: { value: '新備註內容' } });
+    setupAltsMocks();
+    rawMock((url) => (url.includes('/pois/100') ? patchGate.then(ok) : undefined));
+    const router = renderPage('places');
+    await typeNote('新備註內容');
     fireEvent.blur(screen.getByTestId('edit-entry-poi-note-input-100'));
-    fireEvent.click(screen.getByLabelText('返回上一層'));
-
-    // barrier：PATCH 未 resolve → navigate 不該發生（修復前 flush 撞空 body 即 return → 這裡會紅）
+    pressBack();
     await new Promise((r) => setTimeout(r, 0));
-    expect(navigateSpy).not.toHaveBeenCalled();
-
-    // PATCH commit → flush 放行 → navigate 帶 ?focus=42
+    expect(router.state.location.pathname).toBe(PLACES_PATH);
     resolvePatch();
-    await waitFor(() => expect(navigateSpy).toHaveBeenCalledWith(expect.stringContaining('focus=42')));
-    const patchCall = (apiFetchRaw as ReturnType<typeof vi.fn>).mock.calls.find(
-      (c: unknown[]) => typeof c[0] === 'string' && (c[0] as string).includes('/pois/100'),
-    );
-    expect(JSON.parse((patchCall![1] as { body: string }).body).note).toBe('新備註內容');
+    await waitFor(() => expect(router.state.location.pathname).toBe(EDIT_PATH));
+    expect(noteCalls()).toHaveLength(1);
+    expect(JSON.parse((noteCalls()[0]![1] as { body: string }).body).note).toBe('新備註內容');
   });
 
-  it('備註離線儲存失敗時留在編輯頁，可重試後離開', async () => {
+  it('備註儲存失敗時留在管理地點，再按一次返回會重試', async () => {
     setupAltsMocks();
     let attempts = 0;
-    (apiFetchRaw as ReturnType<typeof vi.fn>).mockImplementation((url: string) => {
-      if (url.includes('/pois/100')) {
-        attempts++;
-        if (attempts === 1) return Promise.reject(new TypeError('Failed to fetch'));
-      }
-      return Promise.resolve(new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } }));
-    });
-    renderPage();
-    await waitFor(() => expect(screen.queryByTestId('edit-entry-alternates')).toBeTruthy());
-    fireEvent.click(screen.getByTestId('edit-entry-poi-note-read-100'));
-    fireEvent.change(screen.getByTestId('edit-entry-poi-note-input-100'), { target: { value: '待保存' } });
-    fireEvent.click(screen.getByLabelText('返回上一層'));
-    await waitFor(() => expect(screen.getByText('重試儲存')).toBeTruthy());
-    expect(navigateSpy).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByText('重試儲存'));
-    await waitFor(() => expect(attempts).toBe(2));
-    await waitFor(() => expect(navigateSpy).toHaveBeenCalledWith(expect.stringContaining('focus=42')));
+    rawMock((url) => (url.includes('/pois/100') && ++attempts === 1 ? Promise.reject(new TypeError('Failed to fetch')) : undefined));
+    const router = renderPage('places');
+    await typeNote('待保存');
+    pressBack();
+    await waitFor(() => expect(discardButton()).toBeTruthy());
+    expect(router.state.location.pathname).toBe(PLACES_PATH);
+    fireEvent.click(screen.getByTestId('edit-entry-page-discard-scrim'));
+    pressBack();
+    await waitFor(() => expect(router.state.location.pathname).toBe(EDIT_PATH));
     expect(attempts).toBe(2);
   });
 
-  it('備註 PATCH 超過等待上限時可留在原處，晚到成功不會自行導覽或重送', async () => {
+  it('備註 PATCH 超過等待上限時留在原處，晚到成功不會自行導覽或重送', async () => {
     let resolvePatch!: () => void;
     const gate = new Promise<void>((resolve) => { resolvePatch = resolve; });
     setupAltsMocks();
-    (apiFetchRaw as ReturnType<typeof vi.fn>).mockImplementation((url: string) => {
-      const response = () => new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
-      return url.includes('/pois/100') ? gate.then(response) : Promise.resolve(response());
-    });
-    renderPage();
-    await waitFor(() => expect(screen.queryByTestId('edit-entry-alternates')).toBeTruthy());
-    fireEvent.click(screen.getByTestId('edit-entry-poi-note-read-100'));
-    fireEvent.change(screen.getByTestId('edit-entry-poi-note-input-100'), { target: { value: '慢網保留內容' } });
-    fireEvent.click(screen.getByLabelText('返回上一層'));
-    await waitFor(() => expect(screen.getByText('重試儲存')).toBeTruthy(), { timeout: 1800 });
-    expect(navigateSpy).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByText('繼續編輯'));
+    rawMock((url) => (url.includes('/pois/100') ? gate.then(ok) : undefined));
+    const router = renderPage('places');
+    await typeNote('慢網保留內容');
+    pressBack();
+    await waitFor(() => expect(discardButton()).toBeTruthy(), { timeout: 1800 });
+    fireEvent.click(screen.getByTestId('edit-entry-page-discard-scrim'));
     resolvePatch();
-    await waitFor(() => expect(screen.queryByTestId('confirm-modal')).toBeNull());
-    expect(navigateSpy).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByLabelText('返回上一層'));
-    await waitFor(() => expect(navigateSpy).toHaveBeenCalledWith(expect.stringContaining('focus=42')));
-    expect((apiFetchRaw as ReturnType<typeof vi.fn>).mock.calls.filter((call: unknown[]) => String(call[0]).includes('/pois/100'))).toHaveLength(1);
+    await waitFor(() => expect(discardButton()).toBeNull());
+    expect(router.state.location.pathname).toBe(PLACES_PATH);
+    pressBack();
+    await waitFor(() => expect(router.state.location.pathname).toBe(EDIT_PATH));
+    expect(noteCalls()).toHaveLength(1);
   });
 
-  it('明確放棄後才離開失敗的備註編輯', async () => {
+  it('明確捨棄後才離開失敗的備註，且不再重送', async () => {
     setupAltsMocks();
-    (apiFetchRaw as ReturnType<typeof vi.fn>).mockImplementation((url: string) => Promise.resolve(
-      url.includes('/pois/100')
-        ? new Response('無法儲存', { status: 503 })
-        : new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } }),
-    ));
-    renderPage();
-    await waitFor(() => expect(screen.queryByTestId('edit-entry-alternates')).toBeTruthy());
-    fireEvent.click(screen.getByTestId('edit-entry-poi-note-read-100'));
-    fireEvent.change(screen.getByTestId('edit-entry-poi-note-input-100'), { target: { value: '放棄內容' } });
-    fireEvent.click(screen.getByLabelText('關閉'));
-    await waitFor(() => expect(screen.getByText('放棄變更')).toBeTruthy());
-    expect(navigateSpy).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByText('放棄變更'));
-    await waitFor(() => expect(navigateSpy).toHaveBeenCalled());
+    rawMock((url) => (url.includes('/pois/100') ? Promise.resolve(new Response('無法儲存', { status: 503 })) : undefined));
+    const router = renderPage('places');
+    await typeNote('放棄內容');
+    pressBack();
+    await waitFor(() => expect(discardButton()).toBeTruthy());
+    expect(router.state.location.pathname).toBe(PLACES_PATH);
+    const sent = noteCalls().length;
+    fireEvent.click(discardButton()!);
+    await waitFor(() => expect(router.state.location.pathname).toBe(EDIT_PATH));
+    expect(noteCalls()).toHaveLength(sent);
   });
 
-  it('站內換行程與瀏覽器返回都等備註保存，失敗時保留原位置', async () => {
-    navigationMode.real = true;
+  it('瀏覽器上一頁也等備註保存，失敗時保留原位置', async () => {
     setupAltsMocks();
     let attempts = 0;
-    (apiFetchRaw as ReturnType<typeof vi.fn>).mockImplementation((url: string) => {
-      if (url.includes('/pois/100') && ++attempts === 1) {
-        return Promise.resolve(new Response('無法儲存', { status: 503 }));
-      }
-      return Promise.resolve(new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } }));
-    });
-    const router = createMemoryRouter([
-      { path: '/trip/:tripId/stop/:entryId/edit', element: <EditEntryPage /> },
-      { path: '/trips', element: <div>其他行程</div> },
-    ], { initialEntries: ['/trips?selected=old', '/trip/okinawa-2026/stop/42/edit'], initialIndex: 1 });
-    render(<RouterProvider router={router} />);
-    await waitFor(() => expect(screen.queryByTestId('edit-entry-alternates')).toBeTruthy());
-    fireEvent.click(screen.getByTestId('edit-entry-poi-note-read-100'));
-    fireEvent.change(screen.getByTestId('edit-entry-poi-note-input-100'), { target: { value: '換行程前的筆記' } });
-    await router.navigate('/trips?selected=other');
-    await waitFor(() => expect(screen.getByText('重試儲存')).toBeTruthy());
-    expect(router.state.location.pathname).toBe('/trip/okinawa-2026/stop/42/edit');
-    fireEvent.click(screen.getByText('繼續編輯'));
+    rawMock((url) => (url.includes('/pois/100') && ++attempts === 1 ? Promise.resolve(new Response('無法儲存', { status: 503 })) : undefined));
+    const router = renderPage('places');
+    await typeNote('上一頁前的筆記');
+    await router.navigate(-1);
+    await waitFor(() => expect(discardButton()).toBeTruthy());
+    expect(router.state.location.pathname).toBe(PLACES_PATH);
+    fireEvent.click(screen.getByTestId('edit-entry-page-discard-scrim'));
+    await waitFor(() => expect(discardButton()).toBeNull());
     await router.navigate(-1);
     await waitFor(() => expect(router.state.location.pathname).toBe('/trips'));
     expect(router.state.location.search).toBe('?selected=old');
     expect(attempts).toBe(2);
   });
 
-  it('活動說明儲存失敗時關閉留在原頁，重試只送尚未成功的欄位', async () => {
+  it('說明儲存失敗時留在原頁，不自動重送；再按 ✓ 重試', async () => {
     let attempts = 0;
-    (apiFetchRaw as ReturnType<typeof vi.fn>).mockImplementation((url: string) => {
-      if (url.includes('/entries/42') && ++attempts === 1) {
-        return Promise.resolve(new Response('無法儲存', { status: 503 }));
-      }
-      return Promise.resolve(new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } }));
-    });
-    renderPage();
-    await waitFor(() => expect(screen.queryByTestId('edit-entry-description-input')).toBeTruthy());
-    fireEvent.change(screen.getByTestId('edit-entry-description-input'), { target: { value: '仍在本頁的說明' } });
-    fireEvent.click(screen.getByLabelText('關閉'));
-    await waitFor(() => expect(screen.getByText('重試儲存')).toBeTruthy());
-    expect(navigateSpy).not.toHaveBeenCalled();
-    expect((screen.getByTestId('edit-entry-description-input') as HTMLTextAreaElement).value).toBe('仍在本頁的說明');
+    rawMock((url) => (url.includes('/entries/42') && ++attempts === 1 ? Promise.resolve(new Response('無法儲存', { status: 503 })) : undefined));
+    const router = renderPage();
+    const input = await screen.findByTestId('edit-entry-description-input') as HTMLTextAreaElement;
+    fireEvent.change(input, { target: { value: '仍在本頁的說明' } });
+    pressDone();
+    await waitFor(() => expect(discardButton()).toBeTruthy());
+    expect(screen.getByTestId('edit-entry-error')).toBeTruthy();
+    expect(router.state.location.pathname).toBe(EDIT_PATH);
+    expect(input.value).toBe('仍在本頁的說明');
     await new Promise((resolve) => setTimeout(resolve, 950));
     expect(attempts).toBe(1);
-    fireEvent.click(screen.getByText('重試儲存'));
-    await waitFor(() => expect(navigateSpy).toHaveBeenCalled());
+    fireEvent.click(screen.getByTestId('edit-entry-page-discard-scrim'));
+    pressDone();
+    await waitFor(() => expect(router.state.location.pathname).toBe('/trips'));
     expect(attempts).toBe(2);
   });
 
-  it('說明已保存但移動方式失敗時，重試不重送已成功的說明', async () => {
-    let segmentAttempts = 0;
-    (apiFetchRaw as ReturnType<typeof vi.fn>).mockImplementation((url: string) => {
-      if (url.endsWith('/segments') && ++segmentAttempts === 1) {
-        return Promise.resolve(new Response('無法儲存', { status: 503 }));
-      }
-      return Promise.resolve(new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } }));
-    });
-    renderPage();
-    await waitFor(() => expect(screen.queryByTestId('edit-entry-description-input')).toBeTruthy());
-    fireEvent.change(screen.getByTestId('edit-entry-description-input'), { target: { value: '已保存的說明' } });
-    fireEvent.click(screen.getByTestId('edit-entry-mode-walking'));
-    fireEvent.click(screen.getByLabelText('關閉'));
-    await waitFor(() => expect(screen.getByText('重試儲存')).toBeTruthy());
-    expect(screen.getByTestId('confirm-modal').textContent).toContain('移動方式');
-    expect(screen.getByTestId('confirm-modal').textContent).not.toContain('時間／活動說明');
-    fireEvent.click(screen.getByText('重試儲存'));
-    await waitFor(() => expect(navigateSpy).toHaveBeenCalled());
-    const paths = (apiFetchRaw as ReturnType<typeof vi.fn>).mock.calls.map((call: unknown[]) => String(call[0]));
-    expect(paths.filter((path) => path.endsWith('/entries/42'))).toHaveLength(1);
-    expect(segmentAttempts).toBe(2);
-  });
-
-  it('root tab 導覽在未保存時被擋住，明確放棄後才切換', async () => {
-    navigationMode.real = true;
-    (apiFetchRaw as ReturnType<typeof vi.fn>).mockImplementation(() => Promise.resolve(new Response('暫時無法儲存', { status: 503 })));
-    const router = createMemoryRouter([
-      { path: '/trip/:tripId/stop/:entryId/edit', element: <EditEntryPage /> },
-      { path: '/map', element: <div>地圖頁</div> },
-    ], { initialEntries: ['/trip/okinawa-2026/stop/42/edit'] });
-    render(<RouterProvider router={router} />);
-    await waitFor(() => expect(screen.queryByTestId('edit-entry-description-input')).toBeTruthy());
-    fireEvent.change(screen.getByTestId('edit-entry-description-input'), { target: { value: '未存的說明' } });
-    await router.navigate('/map');
-    await waitFor(() => expect(screen.getByText('放棄變更')).toBeTruthy());
-    expect(router.state.location.pathname).toBe('/trip/okinawa-2026/stop/42/edit');
-    fireEvent.click(screen.getByText('放棄變更'));
-    await waitFor(() => expect(router.state.location.pathname).toBe('/map'));
+  it('上一頁在未保存時被擋住，明確捨棄後才離開', async () => {
+    rawMock(() => Promise.resolve(new Response('暫時無法儲存', { status: 503 })));
+    const router = renderPage();
+    fireEvent.change(await screen.findByTestId('edit-entry-description-input'), { target: { value: '未存的說明' } });
+    await router.navigate(-1);
+    await waitFor(() => expect(discardButton()).toBeTruthy());
+    expect(router.state.location.pathname).toBe(EDIT_PATH);
+    fireEvent.click(discardButton()!);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/trips'));
   });
 
   it('整頁卸載時對未存表單請求瀏覽器原生提示', async () => {
     renderPage();
-    await waitFor(() => expect(screen.queryByTestId('edit-entry-description-input')).toBeTruthy());
-    fireEvent.change(screen.getByTestId('edit-entry-description-input'), { target: { value: '尚未送出的內容' } });
+    fireEvent.change(await screen.findByTestId('edit-entry-description-input'), { target: { value: '尚未送出的內容' } });
     const event = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(true);
@@ -764,7 +515,6 @@ function setupAltsMocks(dayDataOverride?: typeof DAY_DATA_WITH_ALTS) {
     if (url.includes('/entries/42')) return Promise.resolve(ENTRY);
     if (url.endsWith('/days')) return Promise.resolve(DAYS);
     if (url.includes('/days/3')) return Promise.resolve(dayData);
-    if (url.match(/\/trips\/[^/]+$/)) return Promise.resolve(TRIP_META);
     if (url.includes('/master')) return Promise.resolve({ masterPoiId: 201 });
     if (url.includes('/alternates/reorder')) return Promise.resolve({ order: [] });
     return Promise.resolve(null);
@@ -773,57 +523,42 @@ function setupAltsMocks(dayDataOverride?: typeof DAY_DATA_WITH_ALTS) {
 }
 
 describe('EditEntryPage — v2.27.0 alternates section', () => {
-  it('alternates 有 2 個 → section 渲染 + count chip "2 個"', async () => {
+  it('alternates 有 2 個 → 列出每一個', async () => {
     setupAltsMocks();
-    renderPage();
+    renderPage('places');
     await waitFor(() => {
       expect(screen.queryByTestId('edit-entry-alternates')).toBeTruthy();
     });
-    const section = screen.getByTestId('edit-entry-alternates');
-    expect(section.textContent).toMatch(/2 個/);
     expect(screen.getByTestId('edit-entry-alt-row-201')).toBeTruthy();
     expect(screen.getByTestId('edit-entry-alt-row-202')).toBeTruthy();
   });
 
   it('alternates 為 0 → section 仍渲染 + 可進同一個加入備選畫面', async () => {
     setupAltsMocks(DAY_DATA_NO_ALTS);
-    renderPage();
+    renderPage('places');
     await waitFor(() => {
       expect(screen.queryByTestId('edit-entry-alternates')).toBeTruthy();
     });
     expect(screen.queryByTestId('edit-entry-alt-empty')).toBeTruthy();
-    expect(screen.getByTestId('edit-entry-alt-add-search').textContent).toContain('搜尋加入備選');
-    expect(screen.getByTestId('edit-entry-alt-add-favorites').textContent).toContain('收藏加入備選');
+    expect(screen.getByTestId('edit-entry-alt-add').getAttribute('aria-label')).toBe('新增備選');
   });
 
-  it('每 row 含 ↑↓ / 設為正選 / × 四個 button', async () => {
+  it('每列有「設為正選」，上移、下移、移除收在「…」；頭尾不能用的方向變淡', async () => {
     setupAltsMocks();
-    renderPage();
-    await waitFor(() => {
-      expect(screen.queryByTestId('edit-entry-alt-row-201')).toBeTruthy();
-    });
-    expect(screen.getByTestId('edit-entry-alt-up-201')).toBeTruthy();
-    expect(screen.getByTestId('edit-entry-alt-down-201')).toBeTruthy();
-    expect(screen.getByTestId('edit-entry-alt-setmaster-201')).toBeTruthy();
+    renderPage('places');
+    expect(await screen.findByTestId('edit-entry-alt-setmaster-201')).toBeTruthy();
+    openMenu(201);
+    expect(screen.getByTestId('edit-entry-alt-down-201')).toBeEnabled();
     expect(screen.getByTestId('edit-entry-alt-delete-201')).toBeTruthy();
-  });
-
-  it('第一個 row 的 ↑ 按鈕 disabled，最後一個 row 的 ↓ 按鈕 disabled', async () => {
-    setupAltsMocks();
-    renderPage();
-    await waitFor(() => {
-      expect(screen.queryByTestId('edit-entry-alt-up-201')).toBeTruthy();
-    });
-    expect((screen.getByTestId('edit-entry-alt-up-201') as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByTestId('edit-entry-alt-down-202') as HTMLButtonElement).disabled).toBe(true);
-    // 中間操作可用
-    expect((screen.getByTestId('edit-entry-alt-down-201') as HTMLButtonElement).disabled).toBe(false);
-    expect((screen.getByTestId('edit-entry-alt-up-202') as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByTestId('edit-entry-alt-up-201')).toBeDisabled();
+    openMenu(202);
+    expect(screen.getByTestId('edit-entry-alt-up-202')).toBeTruthy();
+    expect(screen.getByTestId('edit-entry-alt-down-202')).toBeDisabled();
   });
 
   it('Tap 設為正選 → 開 confirm modal 含原正選與目標 POI 名稱', async () => {
     setupAltsMocks();
-    renderPage();
+    renderPage('places');
     await waitFor(() => {
       expect(screen.queryByTestId('edit-entry-alt-setmaster-201')).toBeTruthy();
     });
@@ -838,7 +573,7 @@ describe('EditEntryPage — v2.27.0 alternates section', () => {
 
   it('Confirm 設為正選 → 呼叫 PATCH /master with poiId + entryPoisVersion', async () => {
     setupAltsMocks();
-    renderPage();
+    renderPage('places');
     await waitFor(() => {
       expect(screen.queryByTestId('edit-entry-alt-setmaster-201')).toBeTruthy();
     });
@@ -871,7 +606,7 @@ describe('EditEntryPage — v2.27.0 alternates section', () => {
       expect(screen.queryByTestId('confirm-modal')).toBeTruthy();
     });
     const modalText = screen.getByTestId('confirm-modal').textContent ?? '';
-    expect(modalText).toMatch(/刪除整個停留點/);
+    expect(modalText).toMatch(/刪除停留點/);
     expect(modalText).toMatch(/花織そば/);
     expect(modalText).toMatch(/2 個備選/);
   });
@@ -903,11 +638,11 @@ describe('EditEntryPage — v2.27.0 alternates section', () => {
   describe('alternates row surface restaurant fields (v2.28.0)', () => {
     it('alternate type=restaurant 含 price/hours chips + reservation 可編 row', async () => {
       setupAltsMocks();
-      renderPage();
+      renderPage('places');
       await waitFor(() => {
-        expect(screen.queryByTestId('edit-entry-alt-extra-201')).toBeTruthy();
+        expect(screen.queryByTestId('edit-entry-alt-row-201')).toBeTruthy();
       });
-      const extra = screen.getByTestId('edit-entry-alt-extra-201');
+      const extra = screen.getByTestId('edit-entry-alt-row-201');
       expect(extra.textContent).toMatch(/\$/);          // price chip
       expect(extra.textContent).toMatch(/11:00-18:00/);  // hours chip
       // v2.55：reservation 從唯讀 chip 改成 PerPoiNoteRow 可編 row（不再在 extra chip 排）。
@@ -917,7 +652,7 @@ describe('EditEntryPage — v2.27.0 alternates section', () => {
 
     it('reservationUrl 存在 → reservation row 右側顯外連 link（escUrl + noopener）', async () => {
       setupAltsMocks();
-      renderPage();
+      renderPage('places');
       // alt 202 無 price/hours → extra chip 排不 render；reservation row 一定 render。
       await waitFor(() => {
         expect(screen.queryByTestId('edit-entry-poi-reservation-read-202')).toBeTruthy();
@@ -932,7 +667,7 @@ describe('EditEntryPage — v2.27.0 alternates section', () => {
 
     it('rating 存在 → 渲染 star + 數字', async () => {
       setupAltsMocks();
-      renderPage();
+      renderPage('places');
       await waitFor(() => {
         expect(screen.queryByTestId('edit-entry-alt-row-201')).toBeTruthy();
       });
@@ -943,8 +678,9 @@ describe('EditEntryPage — v2.27.0 alternates section', () => {
 
   it('移除備選 → confirm → DELETE /entries/42/alternates/201?entryPoisVersion=…（走 entry 變更 module）', async () => {
     setupAltsMocks();
-    renderPage();
-    await waitFor(() => expect(screen.queryByTestId('edit-entry-alt-delete-201')).toBeTruthy());
+    renderPage('places');
+    await waitFor(() => expect(screen.queryByTestId('edit-entry-alt-more-201')).toBeTruthy());
+    openMenu(201);
     fireEvent.click(screen.getByTestId('edit-entry-alt-delete-201'));
     await waitFor(() => expect(screen.queryByTestId('confirm-modal-confirm')).toBeTruthy());
     fireEvent.click(screen.getByTestId('confirm-modal-confirm'));
@@ -959,8 +695,9 @@ describe('EditEntryPage — v2.27.0 alternates section', () => {
 
   it('備選下移一格 → PATCH /alternates/reorder { order, entryPoisVersion }（走 entry 變更 module）', async () => {
     setupAltsMocks();
-    renderPage();
-    await waitFor(() => expect(screen.queryByTestId('edit-entry-alt-down-201')).toBeTruthy());
+    renderPage('places');
+    await waitFor(() => expect(screen.queryByTestId('edit-entry-alt-more-201')).toBeTruthy());
+    openMenu(201);
     fireEvent.click(screen.getByTestId('edit-entry-alt-down-201'));
     await waitFor(() => {
       const calls = (apiFetchRaw as ReturnType<typeof vi.fn>).mock.calls;
@@ -1008,7 +745,6 @@ describe('EditEntryPage — v2.27.0 alternates section', () => {
             ],
           });
         }
-        if (url.match(/\/trips\/[^/]+$/)) return Promise.resolve(TRIP_META);
         return Promise.resolve(null);
       });
       return sentVersions;
@@ -1016,12 +752,14 @@ describe('EditEntryPage — v2.27.0 alternates section', () => {
 
     it('排序 409 → 下一次排序帶重抓後的新 entryPoisVersion', async () => {
       const sent = setupStaleMocks((url, opts) => url.endsWith('/alternates/reorder') && opts?.method === 'PATCH');
-      renderPage();
-      await waitFor(() => expect(screen.queryByTestId('edit-entry-alt-down-201')).toBeTruthy());
+      renderPage('places');
+      await waitFor(() => expect(screen.queryByTestId('edit-entry-alt-more-201')).toBeTruthy());
+      openMenu(201);
       fireEvent.click(screen.getByTestId('edit-entry-alt-down-201'));
       await waitFor(() => expect(sent).toHaveLength(1));
       await waitFor(() => expect(screen.queryByText('備選清單已在別處更新，已重新載入，請再試一次')).toBeTruthy());
-      await waitFor(() => expect((screen.getByTestId('edit-entry-alt-down-201') as HTMLButtonElement).disabled).toBe(false));
+      await waitFor(() => expect((screen.getByTestId('edit-entry-alt-setmaster-201') as HTMLButtonElement).disabled).toBe(false));
+      openMenu(201);
       fireEvent.click(screen.getByTestId('edit-entry-alt-down-201'));
       await waitFor(() => expect(sent).toHaveLength(2));
       expect(sent).toEqual(['2026-05-11T12:00:00', FRESH_VERSION]);
@@ -1029,14 +767,15 @@ describe('EditEntryPage — v2.27.0 alternates section', () => {
 
     it('移除 409 → 下一次移除帶重抓後的新 entryPoisVersion', async () => {
       const sent = setupStaleMocks((url, opts) => url.includes('/alternates/201') && opts?.method === 'DELETE');
-      renderPage();
+      renderPage('places');
       const removeOnce = async () => {
-        await waitFor(() => expect((screen.getByTestId('edit-entry-alt-delete-201') as HTMLButtonElement).disabled).toBe(false));
+        await waitFor(() => expect((screen.getByTestId('edit-entry-alt-setmaster-201') as HTMLButtonElement).disabled).toBe(false));
+        openMenu(201);
         fireEvent.click(screen.getByTestId('edit-entry-alt-delete-201'));
         await waitFor(() => expect(screen.queryByTestId('confirm-modal-confirm')).toBeTruthy());
         fireEvent.click(screen.getByTestId('confirm-modal-confirm'));
       };
-      await waitFor(() => expect(screen.queryByTestId('edit-entry-alt-delete-201')).toBeTruthy());
+      await waitFor(() => expect(screen.queryByTestId('edit-entry-alt-more-201')).toBeTruthy());
       await removeOnce();
       await waitFor(() => expect(sent).toHaveLength(1));
       await waitFor(() => expect(screen.queryByText('備選清單已在別處更新，已重新載入，請再試一次')).toBeTruthy());
@@ -1052,38 +791,27 @@ describe('EditEntryPage — v2.27.0 alternates section', () => {
         if (sent.length > 0 && url.includes('/days/3')) return Promise.reject(new Error('network down'));
         return base(url);
       });
-      renderPage();
-      await waitFor(() => expect(screen.queryByTestId('edit-entry-alt-down-201')).toBeTruthy());
+      renderPage('places');
+      await waitFor(() => expect(screen.queryByTestId('edit-entry-alt-more-201')).toBeTruthy());
+      openMenu(201);
       fireEvent.click(screen.getByTestId('edit-entry-alt-down-201'));
       await waitFor(() => expect(screen.queryByText('備選清單已在別處更新，請重新整理頁面後再試')).toBeTruthy());
       expect(screen.queryByText(/已重新載入/)).toBeNull();
     });
   });
 
-  it('「搜尋加入備選」按鈕 → navigate 到 change-poi alternate search tab', async () => {
+  it('右上角 ＋ → 在同一個視窗推入加入備選', async () => {
     setupAltsMocks();
-    renderPage();
-    await waitFor(() => {
-      expect(screen.queryByTestId('edit-entry-alt-add-search')).toBeTruthy();
-    });
-    fireEvent.click(screen.getByTestId('edit-entry-alt-add-search'));
+    const router = renderPage('places');
+    fireEvent.click(await screen.findByTestId('edit-entry-alt-add'));
     expect(navigateSpy).toHaveBeenCalledWith('/trip/okinawa-2026/stop/42/change-poi?mode=alternate&tab=search', { state: { opStacked: true, depth: 2 } });
-  });
-
-  it('「收藏加入備選」按鈕 → navigate 到 change-poi alternate favorites tab', async () => {
-    setupAltsMocks();
-    renderPage();
-    await waitFor(() => {
-      expect(screen.queryByTestId('edit-entry-alt-add-favorites')).toBeTruthy();
-    });
-    fireEvent.click(screen.getByTestId('edit-entry-alt-add-favorites'));
-    expect(navigateSpy).toHaveBeenCalledWith('/trip/okinawa-2026/stop/42/change-poi?mode=alternate&tab=favorites', { state: { opStacked: true, depth: 2 } });
+    await waitFor(() => expect(router.state.location.pathname).toBe('/trip/okinawa-2026/stop/42/change-poi'));
+    expect(screen.getByRole('dialog', { name: '加入備選' })).toBeTruthy();
   });
 
   // Round 9 — 409 STALE_ENTRY 處理 (cross-tab safety + auto-retry on benign race)
   describe('handleSetAsMaster — 409 STALE_ENTRY 處理', () => {
     it('一次 PATCH /master 409 + refresh 後 master 不變 → 自動 retry 成功', async () => {
-      const { ApiError } = await import('../../src/lib/errors');
       setupAltsMocks();
       // 第一次 PATCH 409 STALE_ENTRY，第二次成功；DAY_DATA refresh 仍回原 master
       let patchCallCount = 0;
@@ -1101,10 +829,9 @@ describe('EditEntryPage — v2.27.0 alternates section', () => {
         if (url.includes('/entries/42')) return Promise.resolve({ ...ENTRY, entryPoisVersion: '999' });
         if (url.endsWith('/days')) return Promise.resolve(DAYS);
         if (url.includes('/days/3')) return Promise.resolve(DAY_DATA_WITH_ALTS);
-        if (url.match(/\/trips\/[^/]+$/)) return Promise.resolve(TRIP_META);
         return Promise.resolve(null);
       });
-      renderPage();
+      renderPage('places');
       await waitFor(() => {
         expect(screen.queryByTestId('edit-entry-alt-setmaster-201')).toBeTruthy();
       });
@@ -1119,7 +846,6 @@ describe('EditEntryPage — v2.27.0 alternates section', () => {
     });
 
     it('一次 PATCH /master 409 + refresh 後 master 已被其他 tab 改過 → abort retry + 顯示警示', async () => {
-      const { ApiError } = await import('../../src/lib/errors');
       // refresh 後 day data 回新 master poiId 999 (不是原 100) — 模擬 cross-tab swap
       const DAY_DATA_AFTER_OTHER_TAB_SWAP = {
         ...DAY_DATA_WITH_ALTS,
@@ -1150,10 +876,9 @@ describe('EditEntryPage — v2.27.0 alternates section', () => {
         }
         if (url.includes('/entries/42')) return Promise.resolve({ ...ENTRY, entryPoisVersion: '999' });
         if (url.endsWith('/days')) return Promise.resolve(DAYS);
-        if (url.match(/\/trips\/[^/]+$/)) return Promise.resolve(TRIP_META);
         return Promise.resolve(null);
       });
-      renderPage();
+      renderPage('places');
       await waitFor(() => {
         expect(screen.queryByTestId('edit-entry-alt-setmaster-201')).toBeTruthy();
       });
@@ -1172,7 +897,6 @@ describe('EditEntryPage — v2.27.0 alternates section', () => {
     });
 
     it('PATCH /master 非 STALE_ENTRY 錯誤 → 不 retry，直接 surface error', async () => {
-      const { ApiError } = await import('../../src/lib/errors');
       let patchCallCount = 0;
       (apiFetchRaw as ReturnType<typeof vi.fn>).mockImplementation((url: string, opts?: RequestInit) => {
         if (typeof url === 'string' && url.includes('/master') && opts?.method === 'PATCH') {
@@ -1185,10 +909,9 @@ describe('EditEntryPage — v2.27.0 alternates section', () => {
         if (url.includes('/entries/42')) return Promise.resolve(ENTRY);
         if (url.endsWith('/days')) return Promise.resolve(DAYS);
         if (url.includes('/days/3')) return Promise.resolve(DAY_DATA_WITH_ALTS);
-        if (url.match(/\/trips\/[^/]+$/)) return Promise.resolve(TRIP_META);
         return Promise.resolve(null);
       });
-      renderPage();
+      renderPage('places');
       await waitFor(() => {
         expect(screen.queryByTestId('edit-entry-alt-setmaster-201')).toBeTruthy();
       });
@@ -1218,7 +941,6 @@ describe('EditEntryPage — v2.28.1 跨區警告', () => {
       if (url.includes('/entries/42')) return Promise.resolve(ENTRY);
       if (url.endsWith('/days')) return Promise.resolve(DAYS);
       if (url.includes('/days/3')) return Promise.resolve(DAY_DATA_WITH_GEO);
-      if (url.match(/\/trips\/[^/]+$/)) return Promise.resolve(TRIP_META);
       return Promise.resolve(null);
     });
     (apiFetchRaw as ReturnType<typeof vi.fn>).mockImplementation(() => Promise.resolve(new Response('', { status: 200 })));
@@ -1226,7 +948,7 @@ describe('EditEntryPage — v2.28.1 跨區警告', () => {
 
   it('Tap 設為正選（跨區 alternate, > 50km）→ confirm modal 顯跨區警告', async () => {
     setupGeoMocks();
-    renderPage();
+    renderPage('places');
     await waitFor(() => {
       expect(screen.queryByTestId('edit-entry-alt-setmaster-303')).toBeTruthy();
     });
@@ -1244,7 +966,7 @@ describe('EditEntryPage — v2.28.1 跨區警告', () => {
 
   it('Tap 設為正選（同區 alternate, < 50km）→ confirm modal 不顯跨區警告', async () => {
     setupGeoMocks();
-    renderPage();
+    renderPage('places');
     await waitFor(() => {
       expect(screen.queryByTestId('edit-entry-alt-setmaster-302')).toBeTruthy();
     });
@@ -1267,7 +989,7 @@ describe('EditEntryPage — v2.28.1 跨區警告', () => {
 describe('EditEntryPage — v2.34.0 per-POI 備註', () => {
   it('master 摘要卡顯示正選 note（read state）', async () => {
     setupAltsMocks();
-    renderPage();
+    renderPage('places');
     await waitFor(() => {
       expect(screen.queryByTestId('edit-entry-poi-note-read-100')).toBeTruthy();
     });
@@ -1277,7 +999,7 @@ describe('EditEntryPage — v2.34.0 per-POI 備註', () => {
 
   it('有 note 的 alternate row 顯示該 note；空 note 的 row 顯示「+ 加備註」', async () => {
     setupAltsMocks();
-    renderPage();
+    renderPage('places');
     await waitFor(() => {
       expect(screen.queryByTestId('edit-entry-poi-note-read-201')).toBeTruthy();
     });
@@ -1291,7 +1013,7 @@ describe('EditEntryPage — v2.34.0 per-POI 備註', () => {
 
   it('點擊 master note read row → 就地展開 textarea（edit state）', async () => {
     setupAltsMocks();
-    renderPage();
+    renderPage('places');
     await waitFor(() => {
       expect(screen.queryByTestId('edit-entry-poi-note-read-100')).toBeTruthy();
     });
@@ -1305,7 +1027,7 @@ describe('EditEntryPage — v2.34.0 per-POI 備註', () => {
 
   it('Space 鍵在 master note read row → 開啟編輯（role="button" a11y，需支援 Enter+Space）', async () => {
     setupAltsMocks();
-    renderPage();
+    renderPage('places');
     await waitFor(() => {
       expect(screen.queryByTestId('edit-entry-poi-note-read-100')).toBeTruthy();
     });
@@ -1317,7 +1039,7 @@ describe('EditEntryPage — v2.34.0 per-POI 備註', () => {
 
   it('點擊空 note 的 alternate「+ 加備註」→ 展開空 textarea', async () => {
     setupAltsMocks();
-    renderPage();
+    renderPage('places');
     await waitFor(() => {
       expect(screen.queryByTestId('edit-entry-poi-note-read-202')).toBeTruthy();
     });
@@ -1331,7 +1053,7 @@ describe('EditEntryPage — v2.34.0 per-POI 備註', () => {
   it('編輯 master note → debounce 後 PATCH /entries/42/pois/100 with { note }，不帶 entryPoisVersion', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     setupAltsMocks();
-    renderPage();
+    renderPage('places');
     await waitFor(() => {
       expect(screen.queryByTestId('edit-entry-poi-note-read-100')).toBeTruthy();
     });
@@ -1361,7 +1083,7 @@ describe('EditEntryPage — v2.34.0 per-POI 備註', () => {
   it('編輯 alternate note → debounce 後 PATCH /entries/42/pois/201 with { note }', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     setupAltsMocks();
-    renderPage();
+    renderPage('places');
     await waitFor(() => {
       expect(screen.queryByTestId('edit-entry-poi-note-read-201')).toBeTruthy();
     });
@@ -1389,7 +1111,7 @@ describe('EditEntryPage — v2.34.0 per-POI 備註', () => {
   it('清空 note → PATCH body note 為空字串（端點轉 null 清除）', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     setupAltsMocks();
-    renderPage();
+    renderPage('places');
     await waitFor(() => {
       expect(screen.queryByTestId('edit-entry-poi-note-read-201')).toBeTruthy();
     });
@@ -1416,7 +1138,7 @@ describe('EditEntryPage — v2.34.0 per-POI 備註', () => {
 
   it('點「完成」按鈕 → flush + 回 read state', async () => {
     setupAltsMocks();
-    renderPage();
+    renderPage('places');
     await waitFor(() => {
       expect(screen.queryByTestId('edit-entry-poi-note-read-100')).toBeTruthy();
     });
@@ -1434,7 +1156,7 @@ describe('EditEntryPage — v2.34.0 per-POI 備註', () => {
 
   it('textarea esc → flush + 關閉回 read state', async () => {
     setupAltsMocks();
-    renderPage();
+    renderPage('places');
     await waitFor(() => {
       expect(screen.queryByTestId('edit-entry-poi-note-read-201')).toBeTruthy();
     });
@@ -1463,20 +1185,17 @@ describe('EditEntryPage — entry.description 說明欄（v2.55.x）', () => {
       .toBe('放好行李休息一下，準備晚餐出門');
   });
 
-  it('欄位順序：起訖時間 → 說明 → POI 卡', async () => {
+  it('欄位順序：時間 → 說明 → 地點 → 刪除', async () => {
     renderPage();
-    await waitFor(() => {
-      expect(screen.queryByTestId('edit-entry-time-section')).toBeTruthy();
-      expect(screen.queryByTestId('edit-entry-description-section')).toBeTruthy();
-      expect(screen.queryByTestId('edit-entry-poi-summary')).toBeTruthy();
+    const order = [
+      await screen.findByTestId('edit-entry-time-section'),
+      screen.getByTestId('edit-entry-description-input'),
+      screen.getByTestId('edit-entry-place'),
+      screen.getByTestId('edit-entry-delete-stop'),
+    ];
+    order.slice(1).forEach((el, i) => {
+      expect(order[i]!.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
-    const time = screen.getByTestId('edit-entry-time-section');
-    const desc = screen.getByTestId('edit-entry-description-section');
-    const poi = screen.getByTestId('edit-entry-poi-summary');
-    const FOLLOWING = Node.DOCUMENT_POSITION_FOLLOWING;
-    // time 在 desc 之前、desc 在 poi 之前（說明緊接時間下方）。
-    expect(time.compareDocumentPosition(desc) & FOLLOWING).toBeTruthy();
-    expect(desc.compareDocumentPosition(poi) & FOLLOWING).toBeTruthy();
   });
 
   it('改說明 → debounce 後 PATCH /entries/42 含 description', async () => {
@@ -1517,17 +1236,14 @@ describe('EditEntryPage — entry.description 說明欄（v2.55.x）', () => {
     vi.useRealTimers();
   });
 
-  it('時間 picker clearable → popover 顯「清除時間」→ 點擊後 PATCH start_time null', async () => {
+  it('展開的時間可以清除→ 點擊後 PATCH start_time null', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     renderPage();
     await waitFor(() => {
       expect(screen.queryByTestId('edit-entry-start-time')).toBeTruthy();
     });
     fireEvent.click(screen.getByTestId('edit-entry-start-time').querySelector('button')!);
-    await waitFor(() => {
-      expect(document.querySelector('[data-testid="tp-time-clear"]')).toBeTruthy();
-    });
-    fireEvent.click(document.querySelector('[data-testid="tp-time-clear"]') as HTMLElement);
+    fireEvent.click(screen.getByRole('button', { name: '清除時間' }));
     await vi.advanceTimersByTimeAsync(900);
     await waitFor(() => {
       const patchCall = (apiFetchRaw as ReturnType<typeof vi.fn>).mock.calls.find((c: unknown[]) => {
