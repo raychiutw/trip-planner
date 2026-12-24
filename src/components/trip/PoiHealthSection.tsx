@@ -17,8 +17,9 @@ const STYLES = `
   background: var(--color-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  overflow: hidden;
 }
+.tp-ai-health-poi-list > li:first-child > :first-child { border-top-left-radius: var(--radius-lg); border-top-right-radius: var(--radius-lg); }
+.tp-ai-health-poi-list > li:last-child > :last-child { border-bottom-left-radius: var(--radius-lg); border-bottom-right-radius: var(--radius-lg); }
 .tp-ai-health-poi-list > li + li { border-top: 1px solid var(--color-border); }
 .tp-ai-health-poi-row {
   display: flex; align-items: center; gap: 12px;
@@ -32,7 +33,7 @@ const STYLES = `
   font-size: var(--font-size-footnote); line-height: 20px;
 }
 a.tp-ai-health-poi-row:hover { background: var(--color-hover); }
-a.tp-ai-health-poi-row:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: -2px; }
+a.tp-ai-health-poi-row:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
 .tp-ai-health-poi-text { flex: 1; min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
 .tp-ai-health-poi-text b { font-size: var(--font-size-callout); line-height: 22px; font-weight: 600; }
 .tp-ai-health-poi-text small { font-size: var(--font-size-footnote); line-height: 20px; color: var(--color-muted); }
