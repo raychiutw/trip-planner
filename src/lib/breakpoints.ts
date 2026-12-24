@@ -7,5 +7,6 @@ export const BP_DESKTOP = 1024; // 桌機：≥1024 起側欄固定、沒開操�
 
 export const MQ_WIDE = `(min-width: ${BP_WIDE}px)`;
 export const MQ_DESKTOP = `(min-width: ${BP_DESKTOP}px)`;
+export const MQ_BELOW_WIDE = `(max-width: ${BP_WIDE - 1}px)`;
 export const BP_COMPACT_MAX = 760;
 export const MQ_COMPACT = `(max-width: ${BP_COMPACT_MAX}px)`;

@@ -31,6 +31,7 @@ vi.mock('react-router-dom', async () => {
   return { ...actual, useNavigate: () => navigateMock };
 });
 
+import { chooseFavorite } from './__helpers__/favorites';
 import PoiFavoritesPage from '../../src/pages/PoiFavoritesPage';
 
 const SAMPLE_ROW = {
@@ -137,12 +138,12 @@ describe('PoiFavoritesPage — 8-state matrix', () => {
     expect(screen.getByTestId('favorites-error-retry')).toBeTruthy();
   });
 
-  it('state=data: grid + per-card add-to-trip link 永遠存在', async () => {
+  it('state=data: 每一列都有「…」', async () => {
     apiFetchMock.mockResolvedValue([makeRow(1), makeRow(2)]);
     renderPage();
     await waitFor(() => expect(screen.getByTestId('favorites-card-1')).toBeTruthy());
-    expect(screen.getByTestId('favorites-add-to-trip-1')).toBeTruthy();
-    expect(screen.getByTestId('favorites-add-to-trip-2')).toBeTruthy();
+    expect(screen.getByTestId('favorites-more-1')).toBeTruthy();
+    expect(screen.getByTestId('favorites-more-2')).toBeTruthy();
   });
 
   it('state=optimistic-delete: deleting card 加 aria-live="polite"', async () => {
@@ -154,7 +155,7 @@ describe('PoiFavoritesPage — 8-state matrix', () => {
     renderPage();
     await waitFor(() => expect(screen.getByTestId('favorites-card-1')).toBeTruthy());
     // select + delete
-    fireEvent.click(screen.getByTestId('favorites-check-1'));
+    chooseFavorite(1);
     fireEvent.click(screen.getByTestId('favorites-delete-selected'));
     // confirm modal
     await waitFor(() => expect(screen.getByTestId('confirm-modal-confirm')).toBeTruthy());
@@ -174,7 +175,7 @@ describe('PoiFavoritesPage — 8-state matrix', () => {
     });
     renderPage();
     await waitFor(() => expect(screen.getByTestId('favorites-card-1')).toBeTruthy());
-    fireEvent.click(screen.getByTestId('favorites-check-1'));
+    chooseFavorite(1);
     fireEvent.click(screen.getByTestId('favorites-check-2'));
     const toolbar = screen.getByTestId('favorites-toolbar');
     expect(toolbar.getAttribute('role')).toBe('region');
