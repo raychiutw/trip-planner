@@ -6,7 +6,7 @@
  *
  * One component serves both entry points:
  *   - mode='detail'   → single focus pin, 280px tall
- *   - mode='overview' → all pins + polyline (no clustering)
+ *   - mode='overview' → all pins + polyline (overlapping pins merge)
  *
  * Numbered accent-color pin (matches rail dot). Polylines fetch via
  * /api/route proxy (Google Routes). On any Google failure → 503 from
@@ -264,6 +264,7 @@ const TpMap = memo(function TpMap({
     isPastPin,
     pinIdToDayColor,
     onMarkerClick,
+    flyTo,
   });
 
   useMapViewport({

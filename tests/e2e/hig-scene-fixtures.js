@@ -5,6 +5,7 @@
  */
 const { expect } = require('@playwright/test');
 const { MOCK_TRIPS_LIST, MOCK_TRIP_META_OKINAWA, MOCK_DAY1_OKINAWA, stubAccessTokens, mockEmptyLedger, MOCK_LEDGER_MEMBERS } = require('./api-mocks');
+const { FAKE_GOOGLE_MAPS_SCRIPT } = require('./fake-google-maps');
 
 const TRIP = MOCK_TRIPS_LIST[0].tripId;
 
@@ -294,6 +295,64 @@ const stubClientInfo = (page) =>
     r.fulfill(json({ app_name: 'Travel Planner Mobile', app_description: null, app_logo_url: null, homepage_url: null })));
 const CONSENT_QUERY = 'client_id=tp_app&redirect_uri=https%3A%2F%2Fapp.example.com%2Fcb&state=demo&response_type=code&code_challenge=abc&code_challenge_method=S256';
 
+const NEARBY_DAYS = [
+  [['那霸機場', 26.2065, 127.6465], ['國際通', 26.2155, 127.6855], ['第一牧志公設市場', 26.2146, 127.6884], ['首里城公園', 26.217, 127.7195]],
+  [['美國村', 26.316, 127.757], ['美國村拉麵', 26.316, 127.757], ['日落海灘', 26.3135, 127.7545], ['北谷飯店', 26.316, 127.757], ['宮城海岸', 26.3185, 127.7535]],
+  [['沖繩美麗海水族館', 26.694, 127.878], ['備瀨福木林道', 26.701, 127.879]],
+  [['萬座毛', 26.505, 127.85]],
+  [['那霸機場', 26.2065, 127.6465]],
+].map((stops, d) => ({
+  ...MOCK_DAY1_OKINAWA,
+  id: d + 1, dayNum: d + 1, date: `2026-07-0${d + 1}`,
+  timeline: stops.map(([name, lat, lng], i) => ({
+    ...MOCK_DAY1_OKINAWA.timeline[0],
+    id: (d + 1) * 100 + i, dayId: d + 1, sortOrder: i, title: name, travel: null,
+    stopPois: [{ poiId: (d + 1) * 1000 + i, sortOrder: 1, type: 'attraction', name, lat, lng }],
+  })),
+}));
+const stubNearbyStops = async (page) => {
+  await page.route(new RegExp(`/api/trips/${TRIP}/days(/\\d+)?(\\?.*)?$`), (r) => {
+    const num = /days\/(\d+)/.exec(r.request().url())?.[1];
+    return r.fulfill(json(num ? NEARBY_DAYS[Number(num) - 1] : NEARBY_DAYS));
+  });
+  await page.route('**/api/route?**', (r) => {
+    const q = new URL(r.request().url()).searchParams;
+    const at = (key) => q.get(key).split(',').map(Number).reverse();
+    return r.fulfill(json({ polyline: [at('from'), at('to')], duration: 600, distance: 5000 }));
+  });
+  await page.route(/maps\.googleapis\.com\/maps\/api\/js/, (r) => r.fulfill({ contentType: 'text/javascript', body: FAKE_GOOGLE_MAPS_SCRIPT }));
+};
+const marker = (page, name) => page.locator('.gm-style').getByRole('button', { name, exact: true });
+const expectNoOverlap = async (page) => {
+  const overlaps = await page.locator('.gm-style [role=button]').evaluateAll((els) => {
+    const c = els.map((el) => {
+      const r = el.getBoundingClientRect();
+      return { name: el.getAttribute('aria-label'), x: r.x + r.width / 2, y: r.y + r.height / 2, r: r.width / 2 };
+    });
+    return c.flatMap((a, i) => c.slice(i + 1).filter((b) => Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r - 1).map((b) => `${a.name}×${b.name}`));
+  });
+  expect(overlaps, '地圖標記疊在一起').toEqual([]);
+};
+const expectMergedMarkers = async (page) => {
+  await expect(marker(page, '5 個停留點')).toHaveText('5');
+  await expect(page.locator('.gm-style polyline')).toHaveCount(8);
+  await expectNoOverlap(page);
+};
+const splitMergedMarker = async (page) => {
+  await marker(page, '5 個停留點').click();
+  await expect(marker(page, '第 3 站：日落海灘')).toBeVisible();
+  await marker(page, '3 個停留點').click();
+  for (const name of ['第 1 站：美國村', '第 2 站：美國村拉麵', '第 4 站：北谷飯店']) await expect(marker(page, name)).toBeVisible();
+  await expectNoOverlap(page);
+};
+const expectSameSpotSelectable = async (page) => {
+  await expect(marker(page, '第 1 站：美國村')).toBeVisible();
+  await marker(page, '第 4 站：北谷飯店').click();
+  await expect(marker(page, '第 4 站：北谷飯店').locator('.tp-marker')).toHaveCSS('background-color', 'rgb(138, 96, 56)');
+  await expect(marker(page, '第 2 站：美國村拉麵')).toBeVisible();
+  await expectNoOverlap(page);
+};
+
 /**
  * @typedef {{ name: string, path: string, loggedIn?: boolean, proof?: string, proofText?: string | RegExp, stub?: (page: any) => Promise<void>, act?: (page: any) => Promise<void>, scope?: string, noTargets?: boolean, viewports?: ('mobile' | 'desktop')[], newApi?: boolean, intended?: string, proofAbsent?: { selector: string, why: string }, proofPath?: string }} Scene
  * proof：頁面渲染完成時一定存在的 data-testid；proofText 是畫面上一定要出現的文字（錯誤態、空狀態用，
@@ -374,6 +433,9 @@ const SCENES = [
   { name: 'oauth-consent-error', path: '/oauth/consent?scope=openid', proof: 'consent-error' },
   { name: 'trip-detail', path: `/trip/${TRIP}` },
   { name: 'trip-map', path: `/trip/${TRIP}/map` },
+  { name: 'trip-map-merged', path: `/trip/${TRIP}/map?day=all`, stub: stubNearbyStops, act: expectMergedMarkers, proof: 'map-fabs' },
+  { name: 'trip-map-merged-split', path: `/trip/${TRIP}/map?day=all`, stub: stubNearbyStops, act: splitMergedMarker, proof: 'map-fabs' },
+  { name: 'trip-map-merged-selected', path: `/trip/${TRIP}/map?day=2`, stub: stubNearbyStops, act: expectSameSpotSelectable, proof: 'map-fabs' },
   { name: 'trip-notes', path: `/trip/${TRIP}/notes` },
   { name: 'trip-print', path: `/trip/${TRIP}/print` },
   { name: 'trip-collab', path: `/trip/${TRIP}/collab` },
@@ -479,6 +541,7 @@ async function setupSceneExtras(page) {
   });
   // 擋外部地圖服務，避免畫面隨外部狀態飄；路線 API 回空。
   await page.route(/maps\.googleapis\.com/, (r) => r.abort());
+  await page.route('**/api/maps/load', (r) => r.fulfill(json({ allowed: true })));
   await page.route('**/api/route**', (r) => r.fulfill(json({ polyline: [], duration: null, distance: 0, approx: true })));
 }
 
