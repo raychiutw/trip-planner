@@ -64,13 +64,6 @@ const SCOPED_STYLES = `
   font-size: var(--font-size-footnote); color: var(--color-muted);
   text-align: center; max-width: 380px;
 }
-.tp-consent-error {
-  padding: 12px 16px; border-radius: var(--radius-md);
-  /* v2.31.58 fix：原本 hardcoded 寫死的紅 不跟 dark mode token，
-     用 destructive token 對應 light/dark 自動切換。 */
-  background: var(--color-destructive-bg); color: var(--color-destructive);
-  font-size: var(--font-size-callout);
-}
 `;
 
 const SCOPE_DETAILS: Record<string, { name: string; description: string }> = {

@@ -297,7 +297,6 @@ POI 類型 → tone，由 `deriveTypeMeta`／`poiTypeToTone`（`src/lib/timeline
 | day-chip-w | 160px | Day chip 寬度（desktop）、140/130 遞減 |
 | stop-time-col | 68px | stop card 時間欄寬 |
 | stop-icon-box | 48px | stop card icon 方塊（desktop） |
-| fab-size | 56px | QuickPanel FAB |
 
 ## Layout
 
@@ -309,7 +308,7 @@ POI 類型 → tone，由 `deriveTypeMeta`／`poiTypeToTone`（`src/lib/timeline
 - **iPad 與桌機的版面（#1926，照 #1911 原型）:** 1024 以上三欄：側欄 230（圓角浮起，左、上、下留 12）｜主區｜右欄。沒開操作時右欄放地圖。720 到 1023 收起側欄，留主區與右欄。右欄佔主區＋右欄的 45%，最窄 360、最寬 420（`--grid-pane-desktop`／`--grid-pane-medium`）。720 以上沒有底部膠囊。 **側欄點行程（#1693）**：留在目前的 root tab——地圖→該行程地圖、分帳→該行程分帳、其他→行程詳情；判斷集中在 `navItems.ts` 的 `tripDestination`，與地圖頁 trip switcher 共用。
 - **中欄／右欄分隔線（#1710，owner 2026-11-14 簽核原型 #1704 變體 A）:** 720 以上開著右欄時，右欄左緣有 `role="separator"`（`aria-label="調整中欄與右欄寬度"`、`tabindex=0`、`aria-valuenow`＝中欄百分比）。平時 1px `--color-border`，hover／拖曳／鍵盤聚焦變 3px `--color-accent`；拖曳（Pointer Events）、方向鍵 ±2%、雙擊回預設寬度；最小寬 中欄 400／右欄 360。寬度只存在 React state（不持久化）；手機（<720）與列印隱藏。
 - **子頁 toolbar 返回（rev2 §10.5）:** collab / explore 等從某頁進入的子頁，`TitleBar` 左上只放 `‹` 圖示鈕（44×44），去哪裡寫在 `aria-label`（「返回分帳」）。填表頁用 `cancel` 與 `confirm`：左 `✕` 右 `✓`；有改過內容按 `✕` 先展開「捨棄變更」（`DiscardPrompt`）（#1922）。
-- **表單頁桌機版面（§10.4，帳號頁於 2026-11-13 改版；原 2026-07-19「hero 收窄置中、設定兩欄」作廢）:** account 桌機採**版面 A**——單欄；個人卡橫式（頭像、姓名信箱、三項統計）與各設定分區（含「帳號」群組）垂直堆疊、**同一個容器寬度**；容器 `max-width: 1040px`（Content Width，不新增 token）並填滿，視窗 ≥1440 不再攤開、<1440 隨視窗縮，手機仍直式單欄。統計區三態：載入中＝骨架（`aria-busy`、視覺隱藏「統計載入中」）、失敗＝統計區內的警示列＋「重試」、成功＝數字；統計與「我的行程」清單請求有 15 秒逾時（逾時轉失敗態）。new-trip 桌機加寬（線性表單不 full-bleed）。
+- **表單頁桌機版面（§10.4，帳號頁於 2026-11-13 改版；原 2026-07-19「hero 收窄置中、設定兩欄」作廢）:** account 桌機採**版面 A**——單欄；個人卡橫式（頭像、姓名信箱、三項統計）與設定分組（偏好、安全性、隱私與帳號、登出；列用 `FormRow`，名稱與順序和 App 相同，#1923）垂直堆疊、**同一個容器寬度**；容器 `max-width: 1040px`（Content Width，不新增 token）並填滿，視窗 ≥1440 不再攤開、<1440 隨視窗縮，手機仍直式單欄。統計區三態：載入中＝骨架（`aria-busy`、視覺隱藏「統計載入中」）、失敗＝統計區內的警示列＋「重試」、成功＝數字；統計與「我的行程」清單請求有 15 秒逾時（逾時轉失敗態）。new-trip 桌機加寬（線性表單不 full-bleed）。
   - **帳號 sheet 形態（#1711，owner 2026-11-14 簽核 #1705 變體 A）:** 桌機（視窗 ≥720）帳號開成**置中實心卡片** 560×720（視窗矮時縮到 100vh-48、超出在卡內捲動；圓角 20、backdrop 壓暗、✕ 在右上），比照 App regular form sheet；<720 維持全螢幕。focus trap／Esc／backdrop 關閉沿用 `useSheetBehavior`；帳號入口在標題列右上。**卡片內個人卡一律直式** —— 上述版面 A 的橫式規則只在「不在 sheet 內」（直接開 `/account` 全頁）時套用（`.tp-account-shell.is-sheet` 排除），因為卡片寬與視窗寬無關。
 - **Compact shell:** sticky page titlebar + right-side hamburger menu + bottom nav。**底部 tab 常駐，捲動不隱藏**（owner 2026-07-20 / 07-21 兩次要求；捲動隱藏的 scroll-direction 邏輯已於 2026-07-21 整個移除，見 `AppShell.tsx:232`）。**唯一例外：手機軟鍵盤彈出時收起 root tab**（Apple HIG，v2.57.41）——`useKeyboardInset`（app root 全站掛一次）偵測 visualViewport inset > 120px（過濾 Safari URL bar 顯隱）→ documentElement 掛 `data-kb-open` → CSS 把浮動膠囊往下滑出畫面；鍵盤收起沿 transition 滑回。**底部互動元件讓位**：地圖 POI 卡用 `--nav-overlay-h`（80px = 膠囊 footprint 72 + 8px 呼吸間距）+ safe-area 讓位，與膠囊間距一致 8px（v2.57.41 從 88px 收緊）。**凡是手機整頁、底部有可互動內容的頁面都要讓出這段高度**（#1445：共編設定的「角色」選項、行程列表最後一張卡、收藏頁最後一張卡原本被蓋住）；膠囊本身 `max-width: 100vw − 16px` 且五個分頁可縮，手機 200% 縮放（195px）不再切掉頭尾分頁。
 - **Compact header trailing（v2.57.42）:** 主功能頁與行程明細 header 右側順序＝**新增（＋）· ⋯ 或篩選 · 帳號圓圈**，前兩顆同一顆玻璃膠囊（#1892）（HIG trailing；`TitleBar` 的 `account` slot 排在 `actions` 之後即最右；每個寬度都相同，#1926）。
@@ -317,8 +316,8 @@ POI 類型 → tone，由 `deriveTypeMeta`／`poiTypeToTone`（`src/lib/timeline
 - **Map exception:** 地圖頁可 full bleed，仍保留統一 sidebar / titlebar / bottom nav 行為。所有寬度（手機 #1895、iPad 與桌機 #1922）地圖都鋪到標題列與底部景點卡後方；標題列沒有底色與分隔線，返回、行程膠囊、帳號鈕各自浮在地圖上，其下是 Day 列。地圖樣式與定位是一顆直式膠囊（`MapFabs`），在右上、Day 列下方，右緣和帳號鈕對齊；樣式是選單（路線圖／衛星／混合）。景點卡抬高 `--map-attribution-h`（30px），露出地圖最底的 Google 標誌與版權列，不搬動也不遮住它。自動縮放與聚焦用 `getInsets` 扣掉上下疊層，標記落在沒被蓋住的範圍。行程下拉、景點卡、浮在地圖上的 Day 列共用同一種加深的玻璃底（`--color-background` 90%，降低透明度或提高對比時不透明；#1892，與 App 同一規則）。選中的景點名稱維持 `--color-foreground`，不用柔褐；Day 標把 `--day-text-N` 往前景色混 28%，`tests/e2e/root-toolbar-1892.spec.js` 用截圖像素守 ≥4.5:1。
 - **Trip detail DayNav:** sticky 在 titlebar 下方，**常駐不隨捲動隱藏**（與 bottom nav 同 2026-07-21 決策）。
 - **Trip detail source:** 行程明細頁 desktop / compact 必須共用同一個內容結構與狀態來源；只允許外層 layout responsive，避免兩套明細頁造成行為與 UI 漂移。
-- **Operation stacking（rev2，v2.55.96）:** 加景點、新增停留點等操作流程（編輯行程自 #1913、停留點的編輯／移動／複製／換景點自 #1915 起是視窗，見「表單視窗」；停留點操作在 720 以上放進同一個右欄）在**720 以上以右欄堆疊面板**呈現、**不是整頁**：`TripStackLayout`（pathless layout route，包操作路由）render 帶右欄的 host（側欄，1024 以下收起｜`<TripPage noShell>` 中欄行程詳情｜右欄 sheet = 操作面板），操作面板走 `OperationShell` bare 形態（`StackPanelHeader`），中欄詳情 context 全程保留。**堆疊層級語意（rev2 F9，mockup `layer.l2/l3`）**：桌機**第一層**（從 timeline / ⋯ menu 進的操作，L2 modal）**左上只給「✕」**；**從另一操作 push 進來**（L3+）左上換成「‹」回前頁，不同時出現「✕」（#1922）。操作是 route-swap（`SheetStackContext` 只有 `inStack` boolean、無真 component stack），故靠 `navigate` 帶 `state.depth`（L3 push 時 +1）標記層級；`OperationShell` 的 `showBack = !inStack || depth>1`（手機全頁下鑽一律只有 ‹）。**‹ 的 Back 語意（G-S1「Back moves one level」）**：`depth>1` → `navigate(-1)` 退回上一操作頁（委派瀏覽器 history，與 back/forward 同步）；`depth≤1`（手機 L2 / deep-link 冷啟）→ 頁自帶 explicit `back`（回 trip，**不** navigate(-1) → 不踢出 app；depth gate 避開 v2.33.139 移除 blanket navigate(-1) 的 footgun）。`✕`=closeStack 回 trip。**`StackPanelHeader` ‹/✕ 皆有 44 CSS px hit area**（專案目標，見 Web 驗收表）。旋轉或縮放跨過 720 時，`MovableHost` 只搬 DOM、不重新掛載，輸入到一半的內容都還在（#1926）。**手機（<720）維持整頁 drill-down**（`OperationShell` render `AppShell + TitleBar`）。URL 不變（`/trip/:id/*`），deep-link 不破。
-  - **手機的堆疊層級語意（2026-07-23 補齊；原本此段只規範桌機）**：手機不像桌機能「第一層只給 ✕」—— 因為整頁下鑽時使用者需要一個明確的返回。現況是 `showBack` 在手機恆真（‹ 與 ✕ 都顯），但**10/11 條操作路由的 ‹ 與 ✕ 落在同一個目的地**（都回 `/trips?selected=:id`，只差 push/replace），兩顆鈕語意無法區分。**判定為落差**（wayfinder map #1110，P0-5）：手機第一層應收斂為單一返回鍵（回行程詳情），只有從另一操作 push 進來（depth>1）才同時給「‹ 回上一操作」與「✕ 回行程」。**本輪只立規範，收斂實作屬後續變更**（會牽動 `OperationShell` 的 `showBack` 與各頁 explicit `back`）。**例外：分帳頁**（#1828 owner 決定，見 §分帳頁）新增／編輯支出用 sheet、明細與分帳成員才開右欄。新操作頁一律用 `OperationShell` 取代 hardcode `<AppShell>+<TitleBar>`，並把路由掛進 `TripStackLayout` group 才會有右欄堆疊行為。`.tp-page-bottom-bar` 在 sheet 內須 `sticky`（非整頁 `fixed`）以收進 panel 寬度。
+- **Operation stacking（rev2，v2.55.96）:** 加景點、新增停留點等操作流程（編輯行程自 #1913、停留點的編輯／移動／複製／換景點自 #1915 起是視窗，見「表單視窗」；停留點操作在 720 以上放進同一個右欄）在**720 以上以右欄堆疊面板**呈現、**不是整頁**：`TripStackLayout`（pathless layout route，包操作路由）render 帶右欄的 host（側欄，1024 以下收起｜`<TripPage noShell>` 中欄行程詳情｜右欄 sheet = 操作面板），操作面板走 `OperationShell` bare 形態（`StackPanelHeader`），中欄詳情 context 全程保留。**堆疊層級語意（rev2 F9，mockup `layer.l2/l3`）**：桌機**第一層**（從 timeline / ⋯ menu 進的操作，L2 modal）**左上只給「✕」**；**從另一操作 push 進來**（L3+）左上換成「‹」回前頁，不同時出現「✕」（#1922）。操作是 route-swap（`SheetStackContext` 只有 `inStack` boolean、無真 component stack），故靠 `navigate` 帶 `state.depth`（L3 push 時 +1）標記層級；`OperationShell` 的 `showBack = !inStack || depth>1`（手機全頁下鑽一律只有 ‹）。**‹ 的 Back 語意（G-S1「Back moves one level」）**：`depth>1` → `navigate(-1)` 退回上一操作頁（委派瀏覽器 history，與 back/forward 同步）；`depth≤1`（手機 L2 / deep-link 冷啟）→ 頁自帶 explicit `back`（回 trip，**不** navigate(-1) → 不踢出 app；depth gate 避開 v2.33.139 移除 blanket navigate(-1) 的 footgun）。`✕`=closeStack 回 trip。**`StackPanelHeader` ‹/✕ 皆有 44 CSS px hit area**（專案目標，見 Web 驗收表）。旋轉或縮放跨過 720 時，`MovableHost` 只搬 DOM、不重新掛載，輸入到一半的內容都還在（#1926）。**手機（<720）維持整頁 drill-down**（`OperationShell` render `AppShell + StackPanelHeader`）。URL 不變（`/trip/:id/*`），deep-link 不破。
+  - **手機的堆疊層級語意（#1922）**：手機整頁左上只有一顆 `‹`，第一層回行程詳情，更深一層退回上一操作。**例外：分帳頁**（#1828 owner 決定，見 §分帳頁）新增／編輯支出用視窗、明細與分帳成員才開右欄。新操作頁一律用 `OperationShell`，並把路由掛進 `TripStackLayout` group 才會有右欄堆疊行為。
 
 ### Content Width
 - **Standard pages:** content wrapper `max-width: 1040px; margin-inline: auto; padding-inline: 24px` on desktop。
@@ -347,8 +346,8 @@ POI 類型 → tone，由 `deriveTypeMeta`／`poiTypeToTone`（`src/lib/timeline
 | sm | 6px | 小 icon box |
 | md | 8px | 卡片（stop card、side card）、day chip |
 | lg | 12px | hero、sidebar card |
-| xl | 16px | 大型 panel（day-header fallback） |
-| full | 9999px | 按鈕、FAB、pill |
+| xl | 16px | 大型 panel |
+| full | 9999px | 按鈕、pill |
 
 ## Material & Effects
 
@@ -388,7 +387,7 @@ POI 類型 → tone，由 `deriveTypeMeta`／`poiTypeToTone`（`src/lib/timeline
 
 ### 對齊 Apple 內建 App（iOS 27）（[ADR-0021](docs/adr/0021-form-chrome-follows-apple-built-in-apps.md)、[ADR-0022](docs/adr/0022-app-and-web-share-one-look.md)）
 
-> **隨 #1908 實作。** 色彩與按鈕已由 #1925 實作；標題列、iPad 版面已由 #1926 實作；搜尋由 #1914 實作；表單由後續票實作。與本文件其他段落衝突時以本段為準。參考畫面與尺寸見[研究](docs/research/2026-12-24-apple-app-conventions-iphone-ipad.md)。App 版的同一套規則在 trip-planner.flutter 的 `DESIGN.md` §4.3。
+> #1908 實作完成。與本文件其他段落衝突時以本段為準。參考畫面與尺寸見[研究](docs/research/2026-12-24-apple-app-conventions-iphone-ipad.md)。App 版的同一套規則在 trip-planner.flutter 的 `DESIGN.md` §4.3。
 
 **色彩（App 與 Web 相同）**
 
@@ -433,7 +432,7 @@ POI 類型 → tone，由 `deriveTypeMeta`／`poiTypeToTone`（`src/lib/timeline
 - 主要按鈕一律柔褐實底，不跟著次要色變；每側最多一顆。
 - 刪除、撤銷、登出、停用只用紅字，不做成主要按鈕。
 - 同一組按鈕大小相同，只用樣式分主次。停用時原位變灰。
-- 實作是 `css/tokens.css` 的 `.tp-btn` 家族（`-inline`、`-circle`、`-value`、`-menu`、`-block`＋`-primary`、`-destructive`），分段切換是 `.tp-segment`（外框 36、每格 32）。頁面 class 只寫位置，不另寫尺寸、圓角與底色。`tests/e2e/hig-look-rules.js` 在每個 HIG 場景量測。
+- 實作是 `css/tokens.css` 的 `.tp-btn` 家族（`-inline`、`-circle`、`-value`、`-block`＋`-primary`、`-destructive`），選單欄位是 `TripSelect`，分段切換是 `.tp-segment`（外框 36、每格 32）。頁面 class 只寫位置，不另寫尺寸、圓角與底色。`tests/e2e/hig-look-rules.js` 在每個 HIG 場景量測，標題列與搜尋欄由 `tests/e2e/hig-chrome-rules.js` 量測；兩者都包含提高對比、降低透明度與最大字級。
 
 **版面**
 
@@ -506,9 +505,9 @@ POI 類型 → tone，由 `deriveTypeMeta`／`poiTypeToTone`（`src/lib/timeline
 唯一 page chrome primitive。所有 page（主功能 / settings 子頁 / form 全頁）皆用 `<TitleBar>`。
 
 **幾何**
-- Desktop ≥761px: height 64px / padding 0 24px / title 20px / 700
-- Compact ≤760px: height 56px / padding 0 16px / title 18px / 700
-- Sticky top 0 + glass blur 14px + 1px bottom hairline border
+- ≥761px：高 64、左右 24、標題 20／700
+- ≤760px：高 56、左右 16；子頁標題置中 17／600
+- Sticky top 0，透明、沒有分隔線；捲動後才出現頂部遮蔽（`.tp-titlebar::before`）
 - Title ellipsis (`white-space: nowrap; overflow: hidden; text-overflow: ellipsis`)
 
 **結構**
@@ -530,25 +529,12 @@ POI 類型 → tone，由 `deriveTypeMeta`／`poiTypeToTone`（`src/lib/timeline
   - 右側: 填表頁的 `✓`，或一個動作
   - ⚠️ **操作面板（加景點 / 換景點…）已不走這套** —— 它們改用 `StackPanelHeader`（左上一顆 `✕` 或 `‹`，44 CSS px hit area），見上「Operation stacking / Operation drill-down」段。此處「第二層 = form 全頁」的舊描述僅適用**未納入 `TripStackLayout` group 的獨立子頁**；納入 group 的操作以 Operation stacking 段為準（2026-07-23 標註分界）。
 
-**Action button (`.tp-titlebar-action`)**
-- 唯一合法 class，禁止自製 ad-hoc class
-- **Ghost icon button family**：無 border、透明底、hover 出 `--color-hover` + `--color-accent-text` 文字（**不是 `--color-accent`** —— 它疊 `--color-hover` 只有 3.27:1，見 §Color Approach 通則）。對齊 Apple HIG / iOS toolbar 慣例，跟 `.tp-titlebar-back` 同 family。既有的 `.tp-titlebar-back` / `.tp-titlebar-action` call-site 收斂於 #1169。
-- 兩 variant: default ghost / `.is-primary` accent filled (CTA 強調用，Tracerocta 實心)
-- 桌機: rounded rect (radius-md 8px) + icon + 文字 label
-- 手機: square 44×44 + radius-md + icon-only (label hidden via `.tp-titlebar-action-label` @media)
-- 44×44 min tap target
-- 多 action 水平排列, `.tp-titlebar-actions` wrapper, gap 6px
-
-**Button family radius 統一規則**
-所有 TitleBar button (含返回 / icon trigger / action) **一律 radius-md (8px)** — 不用 radius-full pill。
-**例外（#1879／#1884，iOS 27 標題列）**：手機（≤760px）的返回鈕玻璃 `.tp-titlebar-back` 與按鈕組玻璃 `.tp-titlebar-group`（含組內按鈕）用 `--radius-full` 膠囊 —— iOS 26 起按鈕預設膠囊形、返回鍵與自訂按鈕各自分組浮在 Liquid Glass 上（研究文件第 3.2、4.2 節），方角會與底部 tab bar 的膠囊玻璃不成一套。桌機只有兩顆以上按鈕的按鈕組用膠囊（#1892），其餘仍是 radius-md。
-
-**全 TitleBar button class** (都 ghost、無 border、44×44 min tap)
-- `.tp-titlebar-back` — 左側返回 button, 44×44 ghost icon
-- `.tp-titlebar-action` — 右側 action (icon + 文字 / mobile icon-only)，可加 `.is-primary` 變實心 accent CTA
-- `.tp-titlebar-icon-btn` — OverflowMenu kebab trigger, 44×44 icon-only ghost
-- **`TripTitleSwitcher`（標題即切換器，owner 2026-07-21）** — 地圖、行程（手機）、分帳標題列與行程頁 hero 標題共用（#1879：hero 標題內不截斷、可換行）；標題文字本身是 button、後掛 SVG chevron（`.tp-titlebar-trip-title` + `.tp-titlebar-trip-title-chevron`），取代舊的 `.tp-titlebar-trip-picker`（右側獨立 `⇄ ▾` icon pill，已移除）。點標題打開「切換行程」視窗（#1922，`FormSheet`：手機是接近全高的底部視窗，720 以上置中，不蓋側欄）：左 ✕、搜尋欄「搜尋行程」（比對名稱與國家中文名稱）、「最近的行程」一組列，每列是行李箱圖示、名稱、「國家中文名稱 · N 天」；目前行程 `aria-current="true"` 並打勾，找不到時顯示「找不到行程」。單一行程 → 純文字不給可點假象。
-- 漢堡選單 (TripsListPage embedded EmbeddedActionMenu) 直接複用 `.tp-titlebar-action`，不再有獨立 `.tp-embedded-menu-trigger` class
+**標題列按鈕的 class**
+- `.tp-titlebar-back` — 左側 `‹` 或 `✕`，44 圓鈕
+- `.tp-titlebar-action` — 右側動作。桌機是圖示加文字，手機只有圖示；沒有清楚符號的「編輯」加 `--labeled`，手機也顯示文字；只有圖示的加 `--icon-only`。兩顆以上圈成一顆玻璃膠囊（`.tp-titlebar-group`）
+- 主要動作 — `TitleBar` 的 `confirm`：✓ 圓鈕，沒有清楚符號的動作（下一步）用 `text` 顯示文字膠囊。頁面不另寫
+- 每顆至少 44，外形一律膠囊或圓形
+- **`TripTitleSwitcher`（標題即切換器）** — 地圖、行程（手機）、分帳標題列與行程頁 hero 標題共用（#1879：hero 標題內不截斷、可換行）；標題文字本身是 button、後掛 SVG chevron（`.tp-titlebar-trip-title` + `.tp-titlebar-trip-title-chevron`）。點標題打開「切換行程」視窗（#1922，`FormSheet`：手機是接近全高的底部視窗，720 以上置中，不蓋側欄）：左 ✕、搜尋欄「搜尋行程」（比對名稱與國家中文名稱）、「最近的行程」一組列，每列是行李箱圖示、名稱、「日期 · 我的」或「日期 · 共編」；目前行程排第一、`aria-current="true"` 並打勾，其餘依最近更新；搜尋時小標是「搜尋結果」，找不到時顯示「找不到行程」。單一行程 → 純文字不給可點假象。
 
 **Sub-content 規則 (TitleBar 下方)**
 - eyebrow + meta: 用 `.tp-page-eyebrow` + `.tp-page-meta` inline 在 TitleBar 下方第一行 (settings/list page 資訊密度需求)
@@ -712,26 +698,20 @@ owner 2026-07-18「6 條全接」+ 2026-07-21「桌機三欄 shell panel 化」�
 - **欄位**（`FormRows`）：依主題分組成圓角卡片，名稱在左、目前值在右；日期與時間在那一列下方展開，同一組同時只展開一列。
 - **錯誤**：標題列下方的 `role="alert"` 橫幅，輸入全部保留。
 
-### 表單頁主要動作（owner 2026-11-08 定案，#1559；取代舊「完成鈕走底部列」「標題列加底部列對稱」兩種說法）
+### 表單頁主要動作（#1559、#1922）
 
-> 按鈕用文字或圖示、左側用 ‹ 或 ✕，改以「對齊 Apple 內建 App（iOS 27）」為準（ADR-0021）。本段的位置、狀態、錯誤與次要資訊規則仍有效；下方寫「儲存／加入維持文字」「✕ 留在主要動作右邊」的句子隨 #1908 實作時退役。新增行程與編輯行程已改用上面的「表單視窗」，本段只管還沒改版的全頁與操作面板。
+> 按鈕的符號與左右位置見「對齊 Apple 內建 App（iOS 27）」的標題列按鈕表；本段是全頁與操作面板共用的狀態規則，視窗見上面的「表單視窗」。
 
-**單一規則：所有表單頁（新增／編輯／選擇／確認類全頁）的主要動作（完成／儲存／建立／送出／確認）一律放標題列右側（`TitleBar` 用 `TitleBarPrimaryAction`；操作頁用 `OperationShell` 的 `primaryAction`，由 `StackPanelHeader` 的右側 primary action slot 渲染）；左側為返回（＝取消，含未儲存守門）。`.tp-page-bottom-bar` 對表單頁退役，不再新增使用。**
-
-- 左側：44×44 返回鈕。返回即取消；有未儲存內容時走既有「捨棄未儲存？」守門，不另放「取消」鈕。
-- 中間：單行標題，過長以 ellipsis 截斷（`min-width:0` + `text-overflow:ellipsis`），完整文字放 `title` attribute。
-- 右側：恰好一顆主要動作（`.tp-titlebar-action.is-primary`），高度 44，寬度至少 44。**表單頁手機也顯示文字 label**（建立／儲存），靠 `.tp-titlebar-action--labeled` 蓋過 ≤760px icon-only 規則；**「完成」例外（#1877，owner 2026-12-21 推翻 #1559 當時「完成顯示文字」的決定）：手機（≤760px）改主色打勾圖示鈕（`.tp-titlebar-action--done`，`aria-label="完成"`、44×44、停用語意不變），桌機維持文字；有通用符號的動作用符號，「建立／儲存／加入」這類無通用符號者維持文字，鍵盤上方工具列的「完成」（收鍵盤）也維持文字**；只有非表單頁的 chrome action（新增、選單）維持 icon-only。
-- 狀態：
-  - 停用（必填未齊）：`disabled` + opacity 0.5（沿用 `.tp-titlebar-action:disabled`），不隱藏；停用原因由內容區欄位／摘要列說明。
-  - 送出中：label 換成 busy label（「建立中⋯」），前置 spinner，`disabled`、`aria-busy="true"`；返回鈕（操作頁的 `✕`）同時停用避免中途離開（`TitleBar` 的 `backDisabled`、`StackPanelHeader` / `OperationShell` 的 `busy`）。
-  - 錯誤：不放在標題列。錯誤訊息是標題列正下方的 `role="alert"` 橫幅（`FormErrorBanner`，`.tp-form-error-banner`；`OperationShell` 的 `errorMessage`），出現時先 `scrollIntoView`；主要動作回復可點以便重試。
-- 次要資訊與次要動作搬回內容區：
-  - 計數／摘要（已選 N 個、行程摘要、自動儲存狀態）→ 標題列下方的 sticky 摘要列 `.tp-form-summary`（`FormSummaryBar`；`OperationShell` 的 `summary`）。
+- 主要動作一律在標題列右側，恰好一顆：`TitleBar` 用 `confirm`，視窗用 `FormTitleBar` 的 `confirm`，操作面板右側只放一個動作（`OperationShell` 的 `primaryAction`）。沒有底部動作列。
+- 中間：單行標題，過長以 ellipsis 截斷，完整文字放 `title` attribute。
+- 停用（必填未齊）：留在原位並變灰，不隱藏；停用原因由內容區欄位說明。
+- 送出中：換成進度圈，`disabled`、`aria-busy="true"`；左上按鈕同時停用。
+- 錯誤：標題列正下方的 `role="alert"` 橫幅（`FormErrorBanner`），出現時先 `scrollIntoView`；主要動作回復可點以便重試。
+- 次要資訊與次要動作放內容區：
   - 與表單欄位同性質的控制（發布狀態、分類）→ 內容區內的欄位列或卡片（分類是欄位列右側的選單）。
   - 破壞性動作（刪除）→ 內容區最底部自成一組的紅字列（`FormRow` 的 `action danger`），仍以確認對話框二次確認；不放標題列。
-- 鍵盤（手機）：標題列 sticky 於頂端，鍵盤彈出時位置不變，主要動作隨時可點（不再有底部列被鍵盤頂起或遮住的問題）。
-- 安全區域：標題列頂端 `padding-top: env(safe-area-inset-top)`；不再為底部列預留高度。
-- 例外：`DeveloperAppNewPage` 尚未搬（#1559 範圍是 NewTrip／EditTrip／AddStop／ChangePoi／EntryAction 五頁），暫時仍用 `.tp-page-bottom-bar`（兩者並用）；它搬完後刪除 `.tp-page-bottom-bar` 的 CSS 與 AppShell 內的對應覆寫。非表單頁（列表、詳情、對話框內的確認）不適用本規則，對話框維持 dialog 內部按鈕列。
+- 鍵盤（手機）：標題列 sticky 於頂端，鍵盤彈出時主要動作仍可點。
+- 安全區域：標題列頂端 `padding-top: env(safe-area-inset-top)`。
 
 **編輯停留點（`EditEntryPage`，#1915）**
 - 手機是接近全高的底部視窗，720 以上在右欄；自動儲存，只放 ✓。
@@ -803,14 +783,14 @@ owner 2026-07-18「6 條全接」+ 2026-07-21「桌機三欄 shell panel 化」�
 
 行程健檢全頁。Route `/trip/:tripId/health`。入口：TripsListPage 卡片 ⋯ menu「行程健檢」+ TripPage ⋯ menu「行程健檢」。頁面只讀取並顯示最新一份報告；報告由使用者的 Bot 透過公開 MCP 寫入（ADR-0015），頁面不觸發健檢、不輪詢。
 
-**命名注意**：避開 v2.23.0 既有 `<TripHealthBanner>` 與 `.tp-trip-health-banner-*`（POI lifecycle health：closed / missing）。健檢頁 component 用 `tp-ai-health-*` 前綴與專屬 testid `ai-health-*`，**禁** 重用 `tp-trip-health-*` 或 `<TripHealthBanner>` 容器。
+**命名注意**：健檢頁 component 用 `tp-ai-health-*` 前綴與專屬 testid `ai-health-*`。
 
 | State | UI |
 |-------|----|
 | loading | skeleton（`ai-health-skeleton`） |
 | empty (`report === null`) | `tp-ai-health-empty` block + sparkle bubble；可寫入的成員看到「尚未健檢過此行程」並引導請 Bot 處理，檢視成員（viewer）只看到「尚未有健檢報告」 |
 | 有 findings | severity-grouped findings（高/中/低），hero meta 標示「由 〈Bot〉 產生於 〈日期〉」與建議數 |
-| completed 且 `findings.length===0` | success bubble +「看起來沒有問題」 |
+| completed 且 `findings.length===0` | 標題「看起來沒有問題」；有景點要處理時是「N 個景點要留意」，景點狀態讀取中或失敗時是「行程安排沒有建議」（#1923） |
 | 讀取失敗 | `ai-health-read-error` 提示 +「重試讀取健檢報告」；有上次報告時保留顯示 |
 
 **景點狀態（`tp-ai-health-poi*`）**：報告下方固定有一段，列出已歇業與缺少資料的景點，和報告分開讀取，沒有報告也看得到。
@@ -1214,12 +1194,7 @@ Toast 只用於環境狀態與低風險通知，例如離線、恢復連線、�
 
 - `FieldError`
 - `FormErrorBanner`
-- `PersistentAlert`
-- `GlobalStatusBanner`
 - `PageErrorState`
-- `MapErrorPanel`
-- `StatusToast`
-- `ErrorBoundaryFallback`
 
 ## Icons
 - **Approach:** Inline SVG 元件系統（`src/components/shared/Icon.tsx`）

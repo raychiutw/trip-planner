@@ -44,7 +44,6 @@ import TitleBar from '../components/shell/TitleBar';
 import AccountCircle from '../components/shell/AccountCircle';
 import TripCardMenu from '../components/trip/TripCardMenu';
 import TripActionsMenu from '../components/trip/TripActionsMenu';
-import TitleBarPrimaryAction from '../components/shell/TitleBarPrimaryAction';
 import { useTripMenuActions } from '../hooks/useTripMenuActions';
 import { useStopSort } from '../hooks/useStopSort';
 // v2.18.0:CollabSheet → CollabPage(獨立路由),InfoSheet wrapper 移除
@@ -169,11 +168,6 @@ const SCOPED_STYLES = `
   border-radius: var(--radius-full);
   background: var(--color-accent);
   box-shadow: 0 0 0 3px var(--color-accent-bg);
-}
-.tp-trip-card-cover {
-  height: 88px;
-  background: var(--color-tertiary);
-  flex-shrink: 0;
 }
 .tp-trip-card-body {
   display: flex;
@@ -354,9 +348,6 @@ const SCOPED_STYLES = `
   .tp-trips-grid {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
-  }
-  .tp-trip-card-cover {
-    height: 64px;
   }
   .tp-trip-card-new {
     min-height: var(--list-row-min-h);
@@ -979,9 +970,8 @@ export default function TripsListPage() {
         // 某行程）先前只有 ＋/⋯、缺帳號圓圈。補上 —— 與聊天/地圖/行程列表 header 一致（HIG trailing
         // 順序：主要動作 · ⋯ · 帳號，TitleBar 把 account 排在 actions 之後即最右）。桌機由 CSS 隱藏。
         account={<AccountCircle />}
-        actions={stopSort.sorting ? (
-          <TitleBarPrimaryAction label="完成" onClick={stopSort.finish} testId="trip-sort-done" />
-        ) : effectiveSelectedId && (
+        confirm={stopSort.sorting ? { label: '完成', onPress: stopSort.finish, testId: 'trip-sort-done' } : undefined}
+        actions={!stopSort.sorting && effectiveSelectedId && (
           <>
             {/* §9.5：trip detail 在窄中欄，「新增景點」+ 切換 + ⋯ 三控會擠壓長標題。
                 改 icon-only（aria-label/title 保留語意），讓標題有空間可讀。 */}

@@ -18,15 +18,13 @@ export interface FormTitleBarProps {
   confirm?: FormTitleBarButton & { busy?: boolean; text?: boolean };
   /** 沒有 ✓ 的頁面，右上角放一個動作（例如 ＋）。 */
   action?: FormTitleBarButton & { icon: string };
-  /** 寬版整頁標題靠左；視窗與手機子頁置中（預設）。 */
-  align?: 'center' | 'start';
   /** 掛在標題列下的小選單（捨棄確認）。 */
   children?: ReactNode;
 }
 
-export default function FormTitleBar({ title, titleId, headingLevel: Heading = 'h2', leading, confirm, action, align = 'center', children }: FormTitleBarProps) {
+export default function FormTitleBar({ title, titleId, headingLevel: Heading = 'h2', leading, confirm, action, children }: FormTitleBarProps) {
   return (
-    <div className={`tp-form-bar${align === 'start' ? ' is-start' : ''}`} data-testid="form-title-bar">
+    <div className="tp-form-bar" data-testid="form-title-bar">
       <span className="tp-form-bar-shade tp-glass" aria-hidden="true" />
       <span className="tp-form-bar-side">
         {leading && (

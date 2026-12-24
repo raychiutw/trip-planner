@@ -8,8 +8,8 @@ import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useOfflineToast } from '../hooks/useOfflineToast';
 import { useDragDrop } from '../hooks/useDragDrop';
 import { TP_DRAG_ACCESSIBILITY } from '../lib/drag-announcements';
-import { buildCrossDayMoves, railItemsFirstCollision } from '../lib/crossDayMove';
-import { moveEntriesBatch } from '../lib/entryMutations';
+import { dropSlot, railCollision } from '../lib/crossDayMove';
+import { moveEntry } from '../lib/entryMutations';
 import { restoreDragScroll, rememberScroll, recallScroll, restoreScrollTo, scrollToStop } from '../lib/preserveScroll';
 import { writeTripView } from '../lib/tripViewState';
 import { EVENT } from '../lib/events';
@@ -107,9 +107,7 @@ const SCOPED_STYLES = `
 }
 
 /* Print mode */
-.print-mode .page-layout { padding-right: 0 !important; }
 .print-mode #tripContent section { background: var(--color-background) !important; }
-.print-mode .day-header { background: var(--color-background); position: relative !important; flex-wrap: wrap; padding: 8px 12px; }
 .print-mode .container { max-width: 210mm; margin: 0 auto; box-shadow: var(--shadow-lg); }
 `;
 
@@ -479,10 +477,12 @@ function TripPage({ tripId: propTripId, noShell = false, usePortalMain = false, 
       .map((t) => (t as { id?: number | null }).id)
       .filter((id): id is number => typeof id === 'number');
     const overEntryId = overData?.railContainer ? null : (typeof over.id === 'number' ? over.id : null);
-    const updates = buildCrossDayMoves(active.id, targetDayId, targetIds, overEntryId);
     try {
       // #1261：跨天 batch + 兩天重算 + 兩天各一個 emit（detail.dayNum → refetchDay）在 module。
-      const r = await moveEntriesBatch(activeTripId, updates, { fromDayNum: sourceOpt?.dayNum ?? null, toDayNum: targetOpt.dayNum });
+      const r = await moveEntry(activeTripId, active.id, {
+        ...dropSlot(active.id, targetIds, overEntryId),
+        fromDayNum: sourceOpt?.dayNum ?? null, toDayNum: targetOpt.dayNum, toDayId: targetDayId,
+      });
       if (operationGeneration.current !== generation) return;
       if (!r.ok) throw new Error(`batch ${r.status}`);
       showToast(`已移到 Day ${targetOpt.dayNum}`, 'success');
@@ -835,7 +835,7 @@ function TripPage({ tripId: propTripId, noShell = false, usePortalMain = false, 
             <DndContext
               sensors={crossDaySensors}
               accessibility={TP_DRAG_ACCESSIBILITY}
-              collisionDetection={(args) => railItemsFirstCollision(closestCenter, args)}
+              collisionDetection={(args) => railCollision(closestCenter, args)}
               onDragEnd={(e) => void handleCrossDayDragEnd(e)}
               onDragCancel={restoreDragScroll}
             >

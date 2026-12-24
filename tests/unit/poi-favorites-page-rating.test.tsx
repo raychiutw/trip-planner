@@ -22,7 +22,7 @@ describe('收藏列的評分、地址與備註', () => {
     expect(first.querySelector('.poi-address')?.textContent).toBe('沖繩');
     const second = screen.getByTestId('favorites-card-2');
     expect(second.querySelector('.poi-rating, .poi-address, .poi-note')).toBeNull();
-    expect(second.querySelector('.poi-category')?.textContent).toBe('飯店');
+    expect(second.querySelector('.poi-category')?.textContent).toBe('住宿');
     expect(screen.getByTestId('favorites-card-3').querySelector('.poi-note')?.textContent).toBe('要先訂位');
   });
 });

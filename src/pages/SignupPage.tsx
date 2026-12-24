@@ -41,10 +41,12 @@ ${AUTH_LAYOUT_STYLES}
   cursor: pointer;
 }
 .tp-signup-consent label {
-  min-height: 44px; display: flex; align-items: center; flex-wrap: wrap;
+  position: relative; min-height: 44px; display: flex; align-items: center; flex-wrap: wrap;
   line-height: 1.6; cursor: pointer;
 }
-.tp-signup-consent a { color: var(--color-accent-text); }
+.tp-signup-consent label::before { content: ''; position: absolute; inset: 0 0 0 -30px; }
+.tp-signup-consent a { position: relative; color: var(--color-accent-text); }
+.tp-signup-consent a::after { content: ''; position: absolute; inset: -12px 0; }
 .tp-signup-consent-hint {
   margin: -10px 0 0;
   font-size: var(--font-size-caption2);

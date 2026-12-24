@@ -109,10 +109,9 @@ export const APP_SHELL_STYLES = `
  *
  * will-change: transform 只在 data-pulling="true" 時 enable。全時 enable 會讓
  * main 永遠變 stacking context + containing block for position: fixed descendants,
- * 導致 sibling .app-shell-bottom-nav (z=200) 整個蓋過 main (z auto), 而 main 內
- * .tp-page-bottom-bar (z=210) 被 scope 到 main 內部 stacking context → mobile
- * 上 form confirm button 被 bottom-nav 攔截 pointer events (22+ master CI runs
- * e2e flake root cause)。Pulling 期間才提示瀏覽器把 main 升 GPU layer。 */
+ * 導致 sibling .app-shell-bottom-nav (z=200) 整個蓋過 main (z auto), main 內
+ * 的浮動按鈕被 scope 到 main 內部 stacking context → mobile 上被 bottom-nav 攔截
+ * pointer events (22+ master CI runs e2e flake root cause)。Pulling 期間才提示瀏覽器把 main 升 GPU layer。 */
 .app-shell-main {
   position: relative;
   transition: transform var(--transition-duration-normal) ease-out;
@@ -313,17 +312,6 @@ body.print-mode .app-shell-main {
   .app-shell { grid-template-columns: 1fr; grid-template-rows: 1fr; }
   .app-shell-sidebar, .app-shell-sheet, .app-shell-divider, .app-shell-scrim, .tp-sidebar-toggle.tp-sidebar-toggle-float, .app-shell-bottom-nav { display: none; }
   .app-shell-main { padding-bottom: 0; }
-}
-
-/* rev2 owner 2026-07-18「6 條全接」：操作頁在右欄 sheet 當 bare panel 時，其
- * .tp-page-bottom-bar 預設是整頁 position:fixed(left:240 → right)，會橫跨中欄。
- * 在 sheet 內改 sticky → 收進 panel 寬度、貼 panel 底（panel 本身即 scroll 容器）。 */
-@media (min-width: 720px) {
-  .app-shell-sheet .tp-page-bottom-bar {
-    position: sticky;
-    left: auto;
-    right: auto;
-  }
 }
 
 /* rev2：操作面板容器 tabIndex=-1 是「開啟時把焦點移進面板」的 a11y 目標（程式聚焦、

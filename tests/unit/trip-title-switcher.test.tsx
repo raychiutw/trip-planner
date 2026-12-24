@@ -102,16 +102,29 @@ describe('TripTitleSwitcher', () => {
     expect(other.querySelector('.tp-trip-pick-check')).toBeNull();
   });
 
-  it('小字是國家的中文名稱與天數，不顯示代碼', () => {
+  it('小字寫「日期 · 我的／共編」，沒有日期時只寫後者', () => {
     renderSwitcher({ trips: [
-      { ...TRIPS[0], countries: 'JP,KR', totalDays: 5 },
-      { ...TRIPS[1], countries: '["KR"]', totalDays: 3 },
-      { tripId: 'plain', name: '還沒選國家', countries: null },
+      { ...TRIPS[0], startDate: '2026-07-01', endDate: '2026-07-05', role: 'owner' },
+      { ...TRIPS[1], startDate: '2026-08-10', endDate: '2026-08-10', role: 'member' },
+      { tripId: 'viewer', name: '檢視的行程', role: 'viewer' },
+      { tripId: 'plain', name: '沒有資料' },
     ] });
     fireEvent.click(screen.getByTestId('chat-trip-title'));
-    expect(screen.getByTestId('chat-trip-pick-okinawa')).toHaveTextContent('沖繩之旅日本、韓國 · 5 天');
-    expect(screen.getByTestId('chat-trip-pick-seoul')).toHaveTextContent('首爾美食行韓國 · 3 天');
-    expect(screen.getByTestId('chat-trip-pick-plain').textContent).toBe('還沒選國家');
+    const meta = (id: string) => screen.getByTestId(`chat-trip-pick-${id}`).querySelector('small')?.textContent;
+    expect(meta('okinawa')).toBe('7/1（三）– 7/5（日） · 我的');
+    expect(meta('seoul')).toBe('8/10（一） · 共編');
+    expect(meta('viewer')).toBe('共編');
+    expect(meta('plain')).toBeUndefined();
+  });
+
+  it('目前的行程排第一，其他依最近更新；搜尋時分組標題是「搜尋結果」', () => {
+    renderSwitcher({ activeTripId: 'b', trips: [
+      { tripId: 'a', name: '甲', updatedAt: '2026-01-01' }, { tripId: 'b', name: '乙', updatedAt: '2026-01-02' }, { tripId: 'c', name: '丙', updatedAt: '2026-01-03' },
+    ] });
+    fireEvent.click(screen.getByTestId('chat-trip-title'));
+    expect(within(screen.getByRole('group', { name: '最近的行程' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['乙', '丙', '甲']);
+    fireEvent.change(screen.getByRole('searchbox', { name: '搜尋行程' }), { target: { value: '甲' } });
+    expect(within(screen.getByRole('group', { name: '搜尋結果' })).getAllByRole('button')).toHaveLength(1);
   });
 
   it('搜尋行程名稱或國家；都不符合時說「找不到行程」', () => {

@@ -1,6 +1,7 @@
 // @ts-check
 import { test, expect } from '@playwright/test';
 const { setupApiMocks, MOCK_TRIPS_LIST } = require('./api-mocks');
+const { openByActivation } = require('./open-by-activation');
 
 const TRIP_ID = 'okinawa-trip-2026-Ray';
 
@@ -119,12 +120,12 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 834, height: 1194 
     await expect(page).toHaveURL(/#day3$/);
   });
 
-  test(`從健檢編輯停留點，完成後回到健檢並把焦點放回那一項（${viewport.width}）`, async ({ page }) => {
+  test(`從健檢編輯停留點，完成後回到健檢並把焦點放回那一項（${viewport.width}）`, async ({ page, browserName }) => {
     await page.setViewportSize(viewport);
     await stubReport(page, [{ ...ALL_DAYS[0], actionTarget: { day: 1, entryId: 101 } }]);
     await openHealth(page);
     const finding = page.getByRole('button', { name: /前往停留點/ });
-    await finding.click();
+    await openByActivation(finding, page, browserName);
     await expect(page).toHaveURL(/\/stop\/101\/edit/);
     await page.getByRole('button', { name: '完成' }).click();
     await expect(page).toHaveURL(/\/health$/);

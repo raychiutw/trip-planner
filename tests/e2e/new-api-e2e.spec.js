@@ -342,7 +342,7 @@ test.describe('我的 Bot 與接上新的 Bot', () => {
     await expect(page.getByTestId('access-token-scope-trips:write')).toBeChecked();
     await page.goBack();
     await expect(page.getByTestId('connect-bot-mode-token')).toBeChecked();
-    await page.getByRole('button', { name: '返回' }).click();
+    await page.getByRole('button', { name: '取消' }).click();
     await expect(page.getByText('放棄這次設定？')).toBeVisible();
     await page.getByTestId('confirm-modal-cancel').click();
     await expect(page).toHaveURL(/\/bot\/connect$/);

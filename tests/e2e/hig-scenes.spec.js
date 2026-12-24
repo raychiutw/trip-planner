@@ -3,10 +3,12 @@
  * HIG 取證場景（flutter#531 / trip-planner#1563）。
  *
  * 用既有的 api-mocks 把每個頁面開出來（不碰 prod、不需真實登入），在
- * 手機寬（390×844）與桌機寬（1280×800）、iPad 場景再加 834×1194 與 1194×834，淺色與深色各截一張圖，並量測可點擊元素尺寸。
+ * 手機（390×844）、iPad 直向（834×1194）與桌機（1280×800），部分場景再加 iPad 橫向（1194×834），淺色與深色各截一張圖。
+ * 每張都量共用外觀（hig-look-rules.js）、標題列與搜尋欄（hig-chrome-rules.js），再套提高對比、降低透明度與 200% 字級各量一次。
  *
  * 執行：
  *   HIG_SHOT_DIR=/path npx playwright test -c playwright.hig.config.js hig-scenes --project=chromium
+ *   HIG_SHOT_SETTINGS=1 …   三種顯示設定也各截一張圖
  *   HIG_COLLECT=1 …   只印出各場景的違規（HIGWEB 行），不下斷言，用來更新 KNOWN_TAP_VIOLATIONS
  *
  * 量測只做「手機寬下可點擊元素最短邊 ≥ 44px」（檢查表 A1）；桌機寬不量（指標裝置不適用 44pt）。
@@ -19,6 +21,7 @@ const { setupApiMocks } = require('./api-mocks');
 const { SCENES, setupSceneExtras, openScene, proveScene } = require('./hig-scene-fixtures');
 const { KNOWN_TAP_VIOLATIONS, LABEL_MAX, diffViolations } = require('./hig-known-violations');
 const { lookViolations } = require('./hig-look-rules');
+const { chromeViolations, displaySettingViolations } = require('./hig-chrome-rules');
 
 // 量測的尺寸與字型度量依瀏覽器引擎而異；已知違規清單只以 chromium 為準，其他 project 不跑，避免棘輪在 webkit 誤紅。
 test.beforeEach(async ({}, testInfo) => {
@@ -56,9 +59,6 @@ async function tapViolations(page, scope) {
         const style = getComputedStyle(el);
         if (style.visibility === 'hidden' || style.display === 'none' || style.pointerEvents === 'none') continue;
         if (el.closest('[aria-hidden="true"], [hidden], [inert]')) continue;
-        if (el instanceof HTMLInputElement && ['checkbox', 'radio'].includes(el.type)) {
-          // 原生勾選框常被自訂樣式隱藏，改量它的 label／父層
-        }
         const r = el.getBoundingClientRect();
         if (r.width === 0 || r.height === 0) continue;
         // 行內文字連結（段落內）不適用 44px 規則
@@ -77,6 +77,16 @@ async function tapViolations(page, scope) {
         if (markerTap) {
           growX = Math.max(growX, markerTap.width - r.width);
           growY = Math.max(growY, markerTap.height - r.height);
+        }
+        // 勾選框的 label 也能點，連同它往外擴的點擊區一起算；label 要真的蓋住勾選框。
+        for (const label of el instanceof HTMLInputElement && ['checkbox', 'radio'].includes(el.type) ? el.labels ?? [] : []) {
+          const l = label.getBoundingClientRect();
+          const ps = getComputedStyle(label, '::before');
+          const grow = (side) => (ps.content !== 'none' && ps.position === 'absolute' ? Math.max(0, -parseFloat(ps[side]) || 0) : 0);
+          if (l.left - grow('left') <= r.left && l.right + grow('right') >= r.right && l.top - grow('top') <= r.top && l.bottom + grow('bottom') >= r.bottom) {
+            growX = Math.max(growX, l.width + grow('left') + grow('right') - r.width);
+            growY = Math.max(growY, l.height + grow('top') + grow('bottom') - r.height);
+          }
         }
         if (Math.min(r.width + growX, r.height + growY) < min) {
           const label = (
@@ -99,8 +109,18 @@ async function tapViolations(page, scope) {
   );
 }
 
+async function checkTapTargets(page, scene) {
+  const { found, measured } = await tapViolations(page, scene.scope);
+  console.log(`HIGWEB\t${scene.name}\t${JSON.stringify(found)}`);
+  if (scene.scope && !scene.noTargets) expect(measured, `${scene.name}：量測沒有涵蓋彈出層內的任何可點擊元素`).toBeGreaterThan(0);
+  if (COLLECT) return;
+  const { fresh, fixed } = diffViolations(found, KNOWN_TAP_VIOLATIONS[scene.name] ?? []);
+  expect(fresh, `新增的觸控目標違規（HIG 檢查表 A1）：${scene.name}`).toEqual([]);
+  expect(fixed, `已知違規已被修好，請從 hig-known-violations.js 移除：${scene.name}`).toEqual([]);
+}
+
 for (const scene of SCENES) {
-  for (const vp of VIEWPORTS.filter((v) => (scene.viewports ?? ['mobile', 'desktop']).includes(v.key))) {
+  for (const vp of VIEWPORTS.filter((v) => (scene.viewports ?? ['mobile', 'pad-portrait', 'desktop']).includes(v.key))) {
     for (const scheme of SCHEMES) {
       test(`${scene.name} · ${vp.key} · ${scheme}`, async ({ page }) => {
         await page.emulateMedia({ colorScheme: /** @type {'light'|'dark'} */ (scheme) });
@@ -146,17 +166,19 @@ for (const scene of SCENES) {
         const look = await lookViolations(page);
         console.log(`HIGLOOK\t${scene.name}\t${vp.key}\t${scheme}\t${JSON.stringify(look)}`);
         if (!COLLECT) expect.soft(look, `共用外觀規則（#1925）：${scene.name}`).toEqual({ buttons: [], colors: [], shapes: [], reds: [] });
+        const chrome = await chromeViolations(page);
+        console.log(`HIGCHROME\t${scene.name}\t${vp.key}\t${scheme}\t${JSON.stringify(chrome)}`);
+        if (!COLLECT) expect.soft(chrome, `標題列與搜尋欄（#1923）：${scene.name}`).toEqual([]);
 
         // 量測只在手機寬淺色做一次（尺寸與主題無關）；只有桌機寬的表面（viewports 不含 mobile）改在它的第一種寬度量。
         const measureVp = scene.viewports && !scene.viewports.includes('mobile') ? scene.viewports[0] : 'mobile';
-        if (vp.key !== measureVp || scheme !== 'light') return;
-        const { found, measured } = await tapViolations(page, scene.scope);
-        console.log(`HIGWEB\t${scene.name}\t${JSON.stringify(found)}`);
-        if (scene.scope && !scene.noTargets) expect(measured, `${scene.name}：量測沒有涵蓋彈出層內的任何可點擊元素`).toBeGreaterThan(0);
-        if (COLLECT) return;
-        const { fresh, fixed } = diffViolations(found, KNOWN_TAP_VIOLATIONS[scene.name] ?? []);
-        expect(fresh, `新增的觸控目標違規（HIG 檢查表 A1）：${scene.name}`).toEqual([]);
-        expect(fixed, `已知違規已被修好，請從 hig-known-violations.js 移除：${scene.name}`).toEqual([]);
+        if (vp.key === measureVp && scheme === 'light') await checkTapTargets(page, scene);
+
+        const settings = await displaySettingViolations(page, process.env.HIG_SHOT_SETTINGS
+          ? { shot: (key) => page.screenshot({ path: path.join(SHOT_DIR, vp.key, `${scheme}-${key}`, `${scene.name}.png`) }) }
+          : {});
+        console.log(`HIGSET\t${scene.name}\t${vp.key}\t${scheme}\t${JSON.stringify(settings)}`);
+        if (!COLLECT) expect(settings, `顯示設定（#1923）：${scene.name}`).toEqual({});
       });
     }
   }

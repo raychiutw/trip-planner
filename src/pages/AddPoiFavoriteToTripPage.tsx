@@ -13,7 +13,7 @@
  * Hits fast-path POST /api/poi-favorites/:id/add-to-trip — travel_* 由背景 tp-request 之後算。
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import TitleBar from '../components/shell/TitleBar';
 import AppShell from '../components/shell/AppShell';
 import DesktopSidebarConnected from '../components/shell/DesktopSidebarConnected';
@@ -23,7 +23,6 @@ import PageErrorState from '../components/shared/PageErrorState';
 import EmptyState from '../components/shared/EmptyState';
 import { TripSelect } from '../components/TripSelect';
 import { TripTimePicker } from '../components/TripTimePicker';
-import { useNavigateBack } from '../hooks/useNavigateBack';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useAddToTripTarget } from '../hooks/useAddToTripTarget';
 import { typedApi, unwrap } from '../lib/api/typed';
@@ -198,7 +197,11 @@ export default function AddPoiFavoriteToTripPage() {
   const isDirectMode = !idParam;
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const goBack = useNavigateBack(isDirectMode ? '/explore' : '/favorites');
+  const { state } = useLocation();
+  const goBack = useCallback(
+    () => (isDirectMode ? navigate('/explore', { state }) : navigate('/favorites')),
+    [isDirectMode, navigate, state],
+  );
 
   // Loading / data states
   const [favorite, setFavorite] = useState<PoiFavorite | null>(null);

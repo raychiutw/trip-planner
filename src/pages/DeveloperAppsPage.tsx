@@ -100,11 +100,10 @@ const SCOPED_STYLES = `
  * tp-secret* / tp-code-block* CSS 已搬到 src/pages/DeveloperAppNewPage.tsx
  * (form 全頁化 + secret reveal modal block 跟著走)。 */
 
-.tp-loading, .tp-error-banner {
+.tp-loading {
   padding: 32px; text-align: center;
   color: var(--color-muted);
 }
-.tp-error-banner { color: var(--color-destructive); }
 .tp-dev-permission-banner { max-width: 920px; margin: 16px auto 0; }
 .tp-dev-page-error {
   padding: 32px 24px; background: var(--color-secondary);
@@ -208,7 +207,7 @@ export default function DeveloperAppsPage() {
       <ToastContainer />
       <div className="tp-dev-shell" data-testid="developer-apps-page">
       <TitleBar
-        title="應用"
+        title="開發者應用"
         back={() => navigate('/account')}
         backLabel="帳號"
         actions={error !== 'forbidden' ? (

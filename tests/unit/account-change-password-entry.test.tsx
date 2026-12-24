@@ -95,12 +95,4 @@ describe('AccountPage 的變更密碼入口', () => {
     expect(row()).not.toBeNull();
     expect(screen.queryByTestId('account-preview-retry')).toBeNull();
   });
-
-  it('靜態重試列的 hover 覆寫排在一般列 hover 之後（同 specificity，後者才贏）', async () => {
-    const src = (await import('../../src/pages/AccountPage?raw')).default as string;
-    const normal = src.indexOf('.tp-account-row:hover');
-    const stat = src.indexOf('.tp-account-row-static:hover');
-    expect(normal).toBeGreaterThan(-1);
-    expect(stat).toBeGreaterThan(normal);
-  });
 });

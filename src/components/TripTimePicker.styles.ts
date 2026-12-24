@@ -1,7 +1,7 @@
 /**
  * TripTimePicker scoped styles.
  *
- * Trigger reuses tp-input-short solo visual (22px bold center, 44px).
+ * Trigger: 22px bold center, 44px.
  * Popover: 2-column scrolling lists (hour + minute).
  */
 export const TRIP_TIME_PICKER_STYLES = `

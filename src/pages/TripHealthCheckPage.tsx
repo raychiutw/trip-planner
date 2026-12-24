@@ -204,7 +204,12 @@ export default function TripHealthCheckPage() {
   const reportTime = visibleReport?.generatedAt || visibleReport?.completedAt || visibleReport?.createdAt;
   const source = hasReport ? formatBotAttribution(visibleReport?.sourceBotName, reportTime) : null;
 
-  const poiCounts = poiHealth.status === 'ready' && poiHealth.data.closed + poiHealth.data.missing > 0 && (
+  const poiAttention = poiHealth.status === 'ready' ? poiHealth.data.closed + poiHealth.data.missing : null;
+  let resultTitle = '看起來沒有問題';
+  if (hasResults) resultTitle = `${findings.length} 件事可以調整`;
+  else if (poiAttention === null) resultTitle = '行程安排沒有建議';
+  else if (poiAttention > 0) resultTitle = `${poiAttention} 個景點要留意`;
+  const poiCounts = poiHealth.status === 'ready' && poiAttention !== 0 && (
     <div className="tp-ai-health-poi-counts" data-testid="ai-health-poi-counts">
       {(['closed', 'missing'] as const).map((status) => poiHealth.data[status] > 0 && (
         <span key={status} className="tp-ai-health-poi-tag">{POI_HEALTH_LABEL[status]} {poiHealth.data[status]}</span>
@@ -255,7 +260,7 @@ export default function TripHealthCheckPage() {
             testId="ai-health-hero"
             eyebrow="檢查結果"
             eyebrowIcon="pulse"
-            title={hasResults ? `${findings.length} 件事可以調整` : '看起來沒有問題'}
+            title={resultTitle}
             subtitle={(
               <>
                 {source && <span data-testid="ai-health-source">{source}</span>}

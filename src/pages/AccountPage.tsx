@@ -6,9 +6,10 @@
  * rows，整合既有分散的 /settings/* page 為 entry hub。
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useAccountPreview } from '../hooks/useAccountPreview';
+import { COLOR_MODE_LABEL, useDarkMode } from '../hooks/useDarkMode';
 import { useCurrentUser, type CurrentUser } from '../hooks/useCurrentUser';
 import { typedApi, unwrap } from '../lib/api/typed';
 import { logoutSession } from '../lib/logout';
@@ -21,6 +22,7 @@ import DesktopSidebarConnected from '../components/shell/DesktopSidebarConnected
 import GlobalBottomNav from '../components/shell/GlobalBottomNav';
 import TitleBar from '../components/shell/TitleBar';
 import { useSheetMode } from '../contexts/SheetModeContext';
+import { FormGroup, FormRow } from '../components/form/FormRows';
 import Icon from '../components/shared/Icon';
 import { BrandHeroArt } from '../components/shared/BrandHero';
 import ConfirmModal from '../components/shared/ConfirmModal';
@@ -170,79 +172,12 @@ const SCOPED_STYLES = `
   display: block;
 }
 
-/* Settings group + rows (mockup line 7450-7515) */
-.tp-account-group { display: flex; flex-direction: column; gap: 8px; }
-.tp-account-group-label {
-  font-size: var(--font-size-eyebrow); font-weight: 700;
-  letter-spacing: 0.16em; text-transform: uppercase;
-  color: var(--color-muted);
-  padding: 0 4px;
-}
-.tp-account-rows {
-  background: var(--color-secondary);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-grouped);
-  overflow: hidden;
-}
-.tp-account-row {
-  display: flex; align-items: center; gap: 14px;
-  padding: 14px 16px;
-  border: none;
-  background: transparent;
-  width: 100%; text-align: left;
-  font: inherit;
-  cursor: pointer;
-  color: var(--color-foreground);
-  text-decoration: none;
-  border-bottom: 1px solid var(--color-border);
-  min-height: var(--list-row-min-h);
-  transition: background 120ms;
-}
-.tp-account-row:last-child { border-bottom: none; }
-.tp-account-row:hover { background: var(--color-hover); }
-.tp-account-row-static:hover { background: transparent; }
-.tp-account-row-icon {
-  width: 36px; height: 36px; border-radius: var(--radius-full);
-  background: var(--color-accent-bg);
-  color: var(--color-accent-text);
-  display: grid; place-items: center;
-  flex-shrink: 0;
-}
-/* row icon 底跟分區的 tone；:not(.is-danger) 讓登出 row 的紅 icon 不被蓋。 */
-.tp-account-rows[data-tone] .tp-account-row:not(.is-danger) .tp-account-row-icon {
-  background: var(--tone-bg);
-  color: var(--tone-text);
-}
-.tp-account-row-icon .svg-icon { width: 18px; height: 18px; }
-.tp-account-row-body {
-  flex: 1; min-width: 0;
-  display: flex; flex-direction: column; gap: 2px;
-}
-.tp-account-row-title {
-  font-size: var(--font-size-callout); font-weight: 600;
-  color: var(--color-foreground);
-}
-.tp-account-row-helper {
-  font-size: var(--font-size-caption2);
-  color: var(--color-muted);
-}
-.tp-account-row-chevron {
-  color: var(--color-muted);
-  flex-shrink: 0;
-}
-.tp-account-row-chevron .svg-icon { width: 14px; height: 14px; }
-
-/* destructive variant — title + helper 都覆寫成紅字（不能只設 row color，
- * .tp-account-row-title/.tp-account-row-helper 有 explicit color 不繼承）。 */
-.tp-account-row.is-danger { color: var(--color-priority-high-dot); }
-.tp-account-row.is-danger .tp-account-row-title { color: var(--color-priority-high-dot); }
-/* W15 a11y：不用 opacity 調淡（會掉到 4.5 以下），層級靠字級與粗細。 */
-.tp-account-row.is-danger .tp-account-row-helper { color: var(--color-priority-high-dot); }
-.tp-account-row.is-danger .tp-account-row-icon {
-  background: var(--color-priority-high-bg);
-  color: var(--color-priority-high-dot);
-}
-.tp-account-row.is-danger:hover { background: var(--color-priority-high-bg); }
+/* 設定列和 App 相同：列高 60、分組標題 13、右側的值與小字 15。 */
+.tp-account-groups .tp-form-group { margin: 0; }
+.tp-account-groups .tp-form-group-title { font-size: 0.8125rem; color: var(--color-muted); }
+.tp-account-groups .tp-form-line { min-height: var(--list-row-min-h); }
+.tp-account-groups .tp-form-line-value, .tp-account-groups .tp-form-line-label small { font-size: var(--font-size-subheadline); }
+.tp-account-groups .tp-form-line.is-danger .tp-form-line-icon { color: inherit; }
 
 .tp-account-skeleton {
   display: inline-block; width: 2.2ch; height: 18px; vertical-align: middle;
@@ -283,16 +218,6 @@ const SCOPED_STYLES = `
 }
 `;
 
-interface SettingsRow {
-  key: string;
-  icon: string;
-  title: string;
-  helper: string;
-  to?: string;
-  onClick?: () => void;
-  danger?: boolean;
-}
-
 const DELETE_PASSWORD_INVALID = '密碼不正確，帳號未刪除';
 const NO_PASSWORD_DELETE_BLOCKED = '此帳號沒有設定密碼，無法在此刪除帳號。請聯絡客服協助。';
 
@@ -301,6 +226,7 @@ export default function AccountPage() {
   const { inSheet, close } = useSheetMode();
   const { user, reload: reloadUser } = useCurrentUser();
   const navigate = useNavigate();
+  const { colorMode } = useDarkMode();
 
   const [stats, setStats] = useState<AccountStats | null>(null);
   const [statsError, setStatsError] = useState<string | null>(null);
@@ -473,41 +399,7 @@ export default function AccountPage() {
   const displayName = user ? currentName || user.email.split('@')[0] || user.email : '';
   const initial = displayName.charAt(0).toUpperCase();
 
-  // v2.54.10「依設定分區分色」(mockup V1)：每組設定一色，由 group.tone 驅動 row icon chip。
-  // 語意延伸：應用程式=accent 柔褐（你的偏好）、共編&整合=caramel 焦糖、
-  // 帳號=cocoa 深可可。登出維持紅（.is-danger 覆寫，不跟 tone）。
-  const groups: { key: string; label: string; tone: 'accent' | 'caramel' | 'cocoa'; rows: SettingsRow[] }[] = [
-    {
-      key: 'application',
-      label: '應用程式',
-      tone: 'accent',
-      rows: [
-        { key: 'appearance', icon: 'palette', title: '外觀設定', helper: '跟隨系統、淺色、深色', to: '/account/appearance' },
-        { key: 'notifications', icon: 'lightbulb', title: '通知設定', helper: '尚未開放', to: '/account/notifications' },
-      ],
-    },
-    {
-      key: 'collab',
-      label: '共編 & 整合',
-      tone: 'caramel',
-      rows: [
-        { key: 'developer', icon: 'code', title: '開發者選項', helper: 'OAuth 應用程式註冊', to: '/developer/apps' },
-      ],
-    },
-    {
-      key: 'account',
-      label: '帳號',
-      tone: 'cocoa',
-      rows: [
-        ...(hasPassword ? [{ key: 'change-password', icon: 'gear', title: '變更密碼', helper: '變更後其他裝置會登出', to: '/account/password' }] : []),
-        { key: 'sessions', icon: 'group', title: '已登入裝置', helper: '管理所有登入中的裝置', to: '/settings/sessions' },
-        // Google Play 要求 app 內可直接取得隱私權政策，不能只放在網站頁尾。
-        { key: 'privacy', icon: 'document', title: '隱私權政策', helper: '我們收集什麼資料、如何使用', to: '/privacy' },
-        { key: 'logout', icon: 'x-mark', title: '登出', helper: '清除目前裝置的登入狀態', onClick: () => setShowLogoutModal(true), danger: true },
-        { key: 'delete-account', icon: 'trash', title: '刪除帳號', helper: '永久刪除帳號與所有行程，無法復原', onClick: openDeleteModal, danger: true },
-      ],
-    },
-  ];
+  const icon = (name: string) => <span className="tp-form-line-icon" aria-hidden="true"><Icon name={name} /></span>;
 
   const sidebar = <DesktopSidebarConnected />;
   const main = (
@@ -599,47 +491,28 @@ export default function AccountPage() {
 
         {/* 還原前整塊 inert：骨架期間不可操作（登出、刪除帳號等） */}
         <div className="tp-account-groups" inert={!loaded}>
-        {groups.map((group) => (
-          <section key={group.key} className="tp-account-group">
-            <div className="tp-account-group-label" data-testid={`account-group-label-${group.key}`}>{group.label}</div>
-            <div className="tp-account-rows" data-tone={group.tone} data-testid={`account-rows-${group.key}`}>
-              {group.key === 'account' && previewFailed && (
-                <div className="tp-account-row tp-account-row-static" role="alert">
-                  <div className="tp-account-row-body">
-                    <div className="tp-account-row-helper">無法確認是否可變更密碼</div>
-                  </div>
-                  <button type="button" className="tp-btn" onClick={() => void accountPreview.reload()}
-                    data-testid="account-preview-retry">重試</button>
-                </div>
-              )}
-              {group.rows.map((row) => {
-                const className = `tp-account-row${row.danger ? ' is-danger' : ''}`;
-                const inner = (
-                  <>
-                    <div className="tp-account-row-icon" aria-hidden="true"><Icon name={row.icon} /></div>
-                    <div className="tp-account-row-body">
-                      <div className="tp-account-row-title">{row.title}</div>
-                      <div className="tp-account-row-helper">{row.helper}</div>
-                    </div>
-                    <span className="tp-account-row-chevron" aria-hidden="true"><Icon name="chevron-right" /></span>
-                  </>
-                );
-                if (row.to) {
-                  return (
-                    <Link key={row.key} to={row.to} className={className} data-testid={`account-row-${row.key}`}>
-                      {inner}
-                    </Link>
-                  );
-                }
-                return (
-                  <button key={row.key} type="button" className={className} onClick={row.onClick} data-testid={`account-row-${row.key}`}>
-                    {inner}
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-        ))}
+          <FormGroup title="偏好" testId="account-group-preferences">
+            <FormRow label="外觀" value={COLOR_MODE_LABEL[colorMode]} leading={icon('palette')} to="/account/appearance" testId="account-row-appearance" />
+            <FormRow label="通知" value="尚未開放" leading={icon('bell')} to="/account/notifications" testId="account-row-notifications" />
+          </FormGroup>
+          <FormGroup title="安全性" testId="account-group-security">
+            {previewFailed && (
+              <div className="tp-form-line" role="alert">
+                <span className="tp-form-line-label">無法確認是否可變更密碼</span>
+                <button type="button" className="tp-btn tp-btn-inline" onClick={() => void accountPreview.reload()} data-testid="account-preview-retry">重試</button>
+              </div>
+            )}
+            {hasPassword && <FormRow label="變更密碼" leading={icon('lock')} to="/account/password" testId="account-row-change-password" />}
+            <FormRow label="登入裝置" leading={icon('device')} to="/settings/sessions" testId="account-row-sessions" />
+            <FormRow label="開發者應用" leading={icon('code')} to="/developer/apps" testId="account-row-developer" />
+          </FormGroup>
+          <FormGroup title="隱私與帳號" testId="account-group-privacy">
+            <FormRow label="隱私權政策" leading={icon('shield')} to="/privacy" testId="account-row-privacy" />
+            <FormRow label="刪除帳號" detail="永久刪除帳號與擁有的行程" leading={icon('trash')} action danger onPress={openDeleteModal} testId="account-row-delete-account" />
+          </FormGroup>
+          <FormGroup testId="account-group-logout">
+            <FormRow label="登出" leading={icon('sign-out')} action danger onPress={() => setShowLogoutModal(true)} testId="account-row-logout" />
+          </FormGroup>
         </div>
         {/* 版本頁尾 —— 使用者回報問題時第一個要問的就是「你用哪一版」。
             值由 vite define 注入，與 Sentry release tag 同源（vite.config.ts），

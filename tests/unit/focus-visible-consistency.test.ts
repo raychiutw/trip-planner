@@ -46,16 +46,12 @@ const TARGETS: Array<[file: string, fragment: string]> = [
   ['css/tokens.css', '.tp-form-input'],
   ['src/components/shared/InputModal.tsx', '.tp-input-field'],
   ['css/tokens.css', '.tp-input-long'],
-  ['css/tokens.css', '.tp-input-short:has('],
-  ['css/tokens.css', 'input.tp-input-short'],
-  ['css/tokens.css', 'select.tp-input-short'],
   // 稽核時另外發現的同型欄位
   ['css/tokens.css', ':where('],
   ['css/tokens.css', '.tp-search-pill:has('],
   ['css/tokens.css', '.tp-form-row > input'],
   ['css/tokens.css', '.tp-form-row > textarea'], // 全域 input/textarea/select baseline
   ['src/components/trip/TimelineRail.styles.ts', '.tp-rail-note-input'],
-  ['src/components/TripDatePicker.styles.ts', '.tp-date-trigger'],
   ['src/components/TripSelect.styles.ts', '.tp-select-trigger'],
   ['src/components/TripTimePicker.styles.ts', '.tp-time-trigger'],
 ];

@@ -1,4 +1,5 @@
 import { createContext, useContext, useId, useMemo, useRef, useState, type InputHTMLAttributes, type KeyboardEvent, type ReactNode, type TextareaHTMLAttributes } from 'react';
+import { Link } from 'react-router-dom';
 import Icon from '../shared/Icon';
 import TripCalendar from '../TripCalendar';
 import TripTimeColumns from '../TripTimeColumns';
@@ -47,6 +48,8 @@ export interface FormRowProps {
   leading?: ReactNode;
   /** 給了就是整列可按，右側有 ›。 */
   onPress?: () => void;
+  /** 和 onPress 相同，但整列是連結。 */
+  to?: string;
   /** 整列是動作（例如「加到最後」）：柔褐字、沒有 ›。 */
   action?: boolean;
   /** 和 action 一起用：刪除等無法復原的動作，紅字。 */
@@ -55,16 +58,17 @@ export interface FormRowProps {
   testId?: string;
 }
 
-export function FormRow({ label, detail, value, accessory, leading, onPress, action = false, danger = false, disabled, testId }: FormRowProps) {
+export function FormRow({ label, detail, value, accessory, leading, onPress, to, action = false, danger = false, disabled, testId }: FormRowProps) {
   const content = (
     <>
       {leading}
       <span className="tp-form-line-label">{label}{detail && <small>{detail}</small>}</span>
       {value != null && <>{' '}<span className="tp-form-line-value">{value}</span></>}
       {accessory}
-      {onPress && !action && <span className="tp-form-line-chevron" aria-hidden="true"><Icon name="chevron-right" /></span>}
+      {(to || onPress) && !action && <span className="tp-form-line-chevron" aria-hidden="true"><Icon name="chevron-right" /></span>}
     </>
   );
+  if (to) return <Link to={to} className="tp-form-line" data-testid={testId}>{content}</Link>;
   if (!onPress) return <div className="tp-form-line" data-testid={testId}>{content}</div>;
   return (
     <button type="button" className={`tp-form-line${action ? ' is-action' : ''}${danger ? ' is-danger' : ''}`} onClick={onPress} disabled={disabled} data-testid={testId}>

@@ -12,7 +12,6 @@
  */
 import type { paths } from '../api/schema';
 import { typedApiRaw } from './api/typed';
-import type { CrossDayMoveUpdate } from './crossDayMove';
 import { requestTravelRecompute } from './travelRecompute';
 import { EVENT } from './events';
 import { resolveTempId, sendOrQueue } from './offline/sendOrQueue';
@@ -253,12 +252,6 @@ export async function copyEntry(tripId: string, entryId: number | string, to: Sl
   const rc = recompute(tripId, [to.targetDayNum]);
   emit({ tripId, entryId: newId ?? entryId, dayNum: to.targetDayNum });
   return { ok: true, data: { id: newId, reordered }, recompute: rc.initial, retryRecompute: rc.retry };
-}
-
-/** PATCH /trips/:id/entries/batch 帶 day_id —— 跨天拖拉：來源日與目標日各重算一次。 */
-export function moveEntriesBatch(tripId: string, updates: readonly CrossDayMoveUpdate[], days: { fromDayNum: DayNum; toDayNum: DayNum }): Promise<MutationResult> {
-  return call(() => typedApiRaw.patch('/api/trips/{id}/entries/batch', { path: { id: tripId }, body: { updates: [...updates] } }),
-    { tripId, dayNums: days.fromDayNum == null || days.fromDayNum === days.toDayNum ? [days.toDayNum] : [days.toDayNum, days.fromDayNum], recompute: true });
 }
 
 /** POST /poi-favorites/:id/add-to-trip —— 收藏加入行程 fast-path（後端建 entry），同樣要重算該日。startTime／endTime 後端必填。 */

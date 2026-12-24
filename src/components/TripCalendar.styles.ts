@@ -12,6 +12,7 @@ export const TRIP_CALENDAR_STYLES = `
   --rdp-day_button-height: 44px;
   --rdp-day_button-width: 44px;
   --rdp-day_button-border-radius: var(--radius-md);
+  --rdp-nav-height: 44px;
   --rdp-weekday-text-transform: none;
   --rdp-weekday-padding: 0 0 8px 0;
   font-family: inherit;

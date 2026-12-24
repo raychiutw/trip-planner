@@ -136,7 +136,7 @@ describe('換景點', () => {
     fireEvent.click(await screen.findByRole('button', { name: /首里城公園/ }));
     await waitFor(() => expect(submit()).toBeEnabled());
     expect(lookups()).toHaveLength(2);
-    pickMenu(screen.getByTestId('change-poi-step'), /分類/, '飯店');
+    pickMenu(screen.getByTestId('change-poi-step'), /分類/, '住宿');
     fireEvent.click(submit());
     await left();
     expect(sent()[0]!.body).toEqual({ name: '集合點', lat: 26.217, lng: 127.719, type: 'hotel', source: 'custom', entryPoisVersion: '5' });

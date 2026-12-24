@@ -194,10 +194,3 @@ export function RailRowMenu({ menuId, menuTestid = menuId, label, items, context
     </>
   );
 }
-
-// v2.33.28: dedupe — 改 import POI_TYPE_LABELS canonical (poiCategory.ts)。
-// hotel canonical = '飯店'（之前本地 '住宿' 屬 drift bug 家族 v2.31.23 root cause）。
-
-// v2.33.45 round 6b: wrap memo — 之前 alternate POI 列表每筆 row 都會在
-// RailRow re-render 時跟著 re-render，trips 含 hotel + ~10 alternates 時
-// 浪費 render。poi prop 來自 entry.stopPois.filter(sort_order>1)，引用穩定。

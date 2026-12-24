@@ -1,7 +1,7 @@
 /**
  * TripTimePicker — terracotta-themed time picker (replaces native type="time").
  *
- * Variant: tp-input-short solo trigger (22px bold center, 44px tap target).
+ * Trigger: 22px bold center, 44px tap target.
  * Popover: two-column scrolling lists (hour 00-23 + minute 00/05/10/.../55).
  * Wraps `@headlessui/react` Popover for portal positioning + outside-click + a11y.
  *

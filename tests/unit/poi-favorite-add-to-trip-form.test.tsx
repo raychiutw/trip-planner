@@ -212,7 +212,7 @@ describe('AddPoiFavoriteToTripPage — primary button placement (mockup B1)', ()
     await waitFor(() => expect(screen.getByTestId('favorites-add-to-trip-submit')).toBeTruthy());
     const titlebar = document.querySelector('[data-testid="page-titlebar"], .tp-titlebar');
     if (titlebar) {
-      expect(titlebar.querySelector('.tp-titlebar-action.is-primary')).toBeNull();
+      expect(titlebar.querySelector('.tp-btn-primary')).toBeNull();
       // 也不該含 submit testid
       expect(titlebar.querySelector('[data-testid="favorites-add-to-trip-submit"]')).toBeNull();
     }

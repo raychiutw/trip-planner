@@ -28,7 +28,7 @@ export const POI_TYPE_LABELS: Record<PoiType, string> = {
   restaurant: '餐廳',
   attraction: '景點',
   shopping: '購物',
-  hotel: '飯店',
+  hotel: '住宿',
   parking: '停車',
   transport: '交通',
   activity: '活動',
@@ -100,7 +100,7 @@ const GOOGLE_PRIMARY_TYPE_LABELS: Record<string, string> = {
   cosmetics_store: '美妝店', sporting_goods_store: '運動用品', discount_store: '折扣店', store: '商店',
   wholesaler: '批發',
   // 住宿（住 → 焦糖）
-  lodging: '飯店', motel: '汽車旅館', hostel: '青年旅館', guest_house: '民宿', bed_and_breakfast: '民宿',
+  lodging: '住宿', motel: '汽車旅館', hostel: '青年旅館', guest_house: '民宿', bed_and_breakfast: '民宿',
   resort_hotel: '度假飯店', campground: '露營地', rv_park: '露營車場', cottage: '小屋', inn: '旅館',
   extended_stay_hotel: '長租旅館',
   // 交通（移動 → 焦糖）
