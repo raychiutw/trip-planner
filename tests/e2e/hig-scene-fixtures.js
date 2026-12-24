@@ -174,7 +174,7 @@ const searchFails = async (page) => {
 };
 
 // ── 認證與帳號類（#1565）：這幾頁要真的 auth client（還原登入、token 端點），走不套穿透版的另一份建置（埠 3001，見 playwright.hig-servers.js）──
-const NEWAPI_ORIGIN = 'http://localhost:3001';
+const NEWAPI_ORIGIN = process.env.HIG_NEWAPI_ORIGIN || 'http://localhost:3001';
 /** 場景的完整網址：newApi 場景改走真 auth 的那份建置。 */
 const sceneUrl = (scene) => (scene.newApi ? NEWAPI_ORIGIN : '') + scene.path;
 
