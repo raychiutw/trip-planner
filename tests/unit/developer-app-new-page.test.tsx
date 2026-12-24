@@ -48,7 +48,7 @@ function renderPage() {
 }
 
 describe('DeveloperAppNewPage', () => {
-  it('render page shell + form fields + 底部取消／送出（標題列不再重複送出）', () => {
+  it('render page shell + form fields + 標題列 ✕ 與 ✓，底部沒有按鈕（#1922）', () => {
     renderPage();
     expect(screen.getByTestId('dev-app-new-page')).toBeTruthy();
     expect(screen.getByTestId('dev-app-new-name')).toBeTruthy();
@@ -56,19 +56,18 @@ describe('DeveloperAppNewPage', () => {
     expect(screen.getByTestId('dev-app-new-type-public')).toBeTruthy();
     expect(screen.getByTestId('dev-app-new-type-confidential')).toBeTruthy();
     expect(screen.getByTestId('dev-app-new-scope-openid')).toBeTruthy();
-    expect(screen.queryByTestId('dev-app-new-titlebar-submit')).toBeNull();
-    expect(screen.getByTestId('dev-app-new-submit')).toBeTruthy();
-    expect(screen.getByTestId('dev-app-new-cancel')).toBeTruthy();
+    expect(within(screen.getByTestId('titlebar')).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['取消', '建立']);
+    expect(document.querySelector('.tp-page-bottom-bar')).toBeNull();
   });
 
   it('offers only self-service scopes, with offline access optional', () => {
     renderPage();
-    const choices = within(screen.getByRole('group', { name: '申請的 scopes' })).getAllByRole('checkbox');
-    expect(choices.map((choice) => choice.parentElement?.textContent)).toEqual([
-      'openid — OIDC 識別',
-      'profile — 名稱/頭像',
-      'email — Email 地址',
-      'offline_access — 離線存取',
+    const choices = within(screen.getByRole('group', { name: '申請的權限' })).getAllByRole('checkbox');
+    expect(choices.map((choice) => choice.closest('label')?.textContent)).toEqual([
+      'openidOIDC 識別',
+      'profile名稱與頭像',
+      'email電子郵件地址',
+      'offline_access離線存取',
     ]);
     const openid = screen.getByTestId('dev-app-new-scope-openid') as HTMLInputElement;
     const offlineAccess = screen.getByTestId('dev-app-new-scope-offline_access') as HTMLInputElement;
@@ -78,8 +77,8 @@ describe('DeveloperAppNewPage', () => {
 
   it('client type 與 scope 選項各有可理解的群組名稱', () => {
     renderPage();
-    expect(screen.getByRole('radiogroup', { name: '類型' }).tagName).toBe('FIELDSET');
-    expect(screen.getByRole('group', { name: '申請的 scopes' }).tagName).toBe('FIELDSET');
+    expect(within(screen.getByRole('group', { name: '類型' })).getAllByRole('radio')).toHaveLength(2);
+    expect(within(screen.getByRole('group', { name: '申請的權限' })).getAllByRole('checkbox')).toHaveLength(4);
   });
 
   it('Submit valid form (confidential) → POST + show secret modal with client_secret', async () => {
@@ -255,7 +254,7 @@ describe('DeveloperAppNewPage', () => {
 
   it('Cancel → navigate back to /developer/apps (history fallback)', async () => {
     renderPage();
-    fireEvent.click(screen.getByTestId('dev-app-new-cancel'));
+    fireEvent.click(screen.getByRole('button', { name: '取消' }));
     await waitFor(() => expect(screen.queryByTestId('apps-list-stub')).toBeTruthy());
   });
 

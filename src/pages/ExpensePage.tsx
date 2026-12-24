@@ -179,7 +179,7 @@ function ReadyExpensePage({ tripId, state, handle, ledger, switcher, authed, cou
       canWrite={state.canWrite}
       authed={authed}
       titleBar={home.opTitle !== null
-        ? <TitleBar title={home.opTitle} back={home.back ?? undefined} backLabel="分帳" backLabelVisible actions={home.actions} account={<AccountCircle />} />
+        ? <TitleBar title={home.opTitle} back={home.back ?? undefined} backLabel="分帳" actions={home.actions} account={<AccountCircle />} />
         : <TitleBar title="分帳" rootTab switcher={switcher} actions={home.actions} account={<AccountCircle />} />}
       main={home.main}
       pane={home.pane}

@@ -89,7 +89,7 @@ describe('異動紀錄', () => {
     const page = within(await screen.findByTestId('trip-history-page'));
     await rowOf(1);
     expect(page.queryByText(/還原|復原/)).toBeNull();
-    expect(page.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['返回上一層', '關閉']);
+    expect(page.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['返回上一層']);
   });
 
   it('載入中有讀屏說明，讀到之後才換成清單', async () => {

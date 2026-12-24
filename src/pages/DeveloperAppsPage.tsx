@@ -215,7 +215,7 @@ export default function DeveloperAppsPage() {
           <button
             type="button"
             ref={titlebarActionRef}
-            className="tp-titlebar-action"
+            className="tp-titlebar-action tp-titlebar-action--icon-only"
             onClick={handleTitleBarAction}
             aria-label={actionLabel}
             aria-disabled={retrying}
@@ -227,7 +227,6 @@ export default function DeveloperAppsPage() {
               {(error === 'failed' || retrying) && <path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5" />}
               {!error && !retrying && <><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></>}
             </svg>
-            <span className="tp-titlebar-action-label">{actionLabel}</span>
           </button>
         ) : undefined}
       />

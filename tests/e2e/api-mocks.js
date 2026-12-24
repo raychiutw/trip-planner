@@ -44,7 +44,7 @@ const MOCK_TRIPS_LIST = [
 
 const MOCK_USER = {
   id: 'user-ray',
-  email: 'lean.lean@gmail.com',
+  email: 'demo@example.com',
   emailVerified: true,
   displayName: 'Ray',
   avatarUrl: null,

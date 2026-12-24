@@ -25,8 +25,8 @@ describe('name fallback chain sample logic (alignment with AccountPage / ChatPag
 
   it.each([
     // [displayName, email, expected]
-    ['Ray', 'lean.lean@gmail.com', 'Ray'],
-    [null, 'rayschiu@fetci.com', 'rayschiu'],
+    ['Ray', 'demo@example.com', 'Ray'],
+    [null, 'traveler@example.com', 'traveler'],
     [null, 'foo@bar.com', 'foo'],
     [null, '', ''], // edge: empty email → '' (?? falls through, || would too)
   ])('displayName=%s email=%s → %s', (dn, email, expected) => {

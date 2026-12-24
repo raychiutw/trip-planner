@@ -11,81 +11,12 @@ import AppShell from '../components/shell/AppShell';
 import DesktopSidebarConnected from '../components/shell/DesktopSidebarConnected';
 import GlobalBottomNav from '../components/shell/GlobalBottomNav';
 import TitleBar from '../components/shell/TitleBar';
+import { FormGroup, FormRow } from '../components/form/FormRows';
 import Icon from '../components/shared/Icon';
 
 const SCOPED_STYLES = `
-.tp-notif-shell {
-  min-height: 100%;
-  background: var(--color-background);
-  overflow-y: auto;
-}
-.tp-notif-inner {
-  max-width: 720px; margin: 0 auto;
-  padding: 24px 16px 64px;
-  display: flex; flex-direction: column; gap: 16px;
-}
-@media (min-width: 768px) {
-  .tp-notif-inner { padding: 40px 24px 80px; gap: 24px; }
-}
-.tp-notif-stub {
-  background: var(--color-secondary);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: 32px 20px;
-  text-align: center;
-  display: flex; flex-direction: column; align-items: center; gap: 12px;
-}
-.tp-notif-stub-icon {
-  width: 56px; height: 56px; border-radius: 50%;
-  background: var(--color-accent-bg);
-  color: var(--color-accent-text);
-  display: grid; place-items: center;
-}
-.tp-notif-stub-icon .svg-icon { width: 28px; height: 28px; }
-.tp-notif-stub-title {
-  font-size: var(--font-size-title3); font-weight: 800;
-  color: var(--color-foreground);
-  margin: 0;
-}
-.tp-notif-stub-copy {
-  font-size: var(--font-size-callout);
-  color: var(--color-muted);
-  max-width: 360px;
-}
-.tp-notif-list {
-  background: var(--color-secondary);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-}
-.tp-notif-row {
-  display: flex; align-items: center; gap: 14px;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--color-border);
-}
-.tp-notif-row:last-child { border-bottom: none; }
-.tp-notif-row-icon {
-  width: 36px; height: 36px; border-radius: var(--radius-md);
-  background: var(--color-tertiary);
-  color: var(--color-muted);
-  display: grid; place-items: center;
-  flex-shrink: 0;
-}
-.tp-notif-row-icon .svg-icon { width: 18px; height: 18px; }
-.tp-notif-row-body { flex: 1; min-width: 0; }
-.tp-notif-row-title {
-  font-size: var(--font-size-callout); font-weight: 600;
-  color: var(--color-foreground);
-}
-.tp-notif-row-helper {
-  font-size: var(--font-size-caption2);
-  color: var(--color-muted);
-}
-.tp-notif-row-status {
-  font-size: var(--font-size-caption2); font-weight: 700;
-  color: var(--color-muted);
-  letter-spacing: 0.1em; text-transform: uppercase;
-}
+.tp-notif-shell { min-height: 100%; background: var(--color-background); overflow-y: auto; }
+.tp-notif-inner { max-width: 560px; margin: 0 auto; padding: 16px 16px 64px; }
 `;
 
 const PLANNED_TYPES = [
@@ -103,26 +34,11 @@ export default function NotificationsSettingsPage() {
     <div className="tp-notif-shell" data-testid="notifications-page">
       <TitleBar title="通知設定" back={() => navigate('/account')} backLabel="帳號" />
       <div className="tp-notif-inner">
-        <section className="tp-notif-stub">
-          <div className="tp-notif-stub-icon" aria-hidden="true"><Icon name="lightbulb" /></div>
-          <h2 className="tp-notif-stub-title">通知功能尚未開放</h2>
-          <p className="tp-notif-stub-copy">
-            以下是規劃中的通知類型，目前無法設定或接收通知。
-          </p>
-        </section>
-
-        <section className="tp-notif-list" role="list" aria-label="規劃中的通知類型">
+        <FormGroup title="規劃中的通知類型" note="通知功能尚未開放，目前無法設定或接收通知。">
           {PLANNED_TYPES.map((t) => (
-            <div key={t.key} className="tp-notif-row" role="listitem" data-testid={`notif-row-${t.key}`}>
-              <div className="tp-notif-row-icon" aria-hidden="true"><Icon name={t.icon} /></div>
-              <div className="tp-notif-row-body">
-                <div className="tp-notif-row-title">{t.title}</div>
-                <div className="tp-notif-row-helper">{t.helper}</div>
-              </div>
-              <div className="tp-notif-row-status">規劃中</div>
-            </div>
+            <FormRow key={t.key} leading={<span className="tp-form-line-icon" aria-hidden="true"><Icon name={t.icon} /></span>} label={t.title} detail={t.helper} value="規劃中" testId={`notif-row-${t.key}`} />
           ))}
-        </section>
+        </FormGroup>
       </div>
     </div>
   );

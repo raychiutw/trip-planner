@@ -21,7 +21,6 @@ import AppShell from '../components/shell/AppShell';
 import DesktopSidebarConnected from '../components/shell/DesktopSidebarConnected';
 import GlobalBottomNav from '../components/shell/GlobalBottomNav';
 import TitleBar from '../components/shell/TitleBar';
-import TitleBarPrimaryAction from '../components/shell/TitleBarPrimaryAction';
 import CheckRow, { CHECK_ROW_STYLES } from '../components/shared/CheckRow';
 
 const SCOPED_STYLES = `
@@ -113,18 +112,9 @@ export default function ChangePasswordPage() {
     <div className="tp-chgpw-shell" data-testid="change-password-page">
       <TitleBar
         title="變更密碼"
-        back={() => navigate('/account')}
-        backLabel="帳號"
-        actions={(
-          <TitleBarPrimaryAction
-            label="變更"
-            busyLabel="處理中…"
-            busy={busy}
-            disabled={!current || !next}
-            onClick={() => void submit()}
-            testId="change-password-submit"
-          />
-        )}
+        cancel={() => navigate('/account')}
+        dirty={!!current || !!next || revokeTokens}
+        confirm={{ label: '儲存', onPress: () => void submit(), disabled: !current || !next, busy, testId: 'change-password-submit' }}
       />
       <div className="tp-chgpw-inner">
         <form onSubmit={(e: FormEvent) => { e.preventDefault(); void submit(); }} noValidate>

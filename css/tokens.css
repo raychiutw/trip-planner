@@ -1698,13 +1698,6 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    border-bottom: 1px solid var(--color-border);
-    /* 2026-07-21（owner：「header 與 day tab 要用 function tab 相同 liquid glass 效果」）：
-       改用與底部 tab 同一組 --tabbar-* token。先前是 `--color-background 80%` +
-       blur(14px) —— 奶油底疊奶油頁、模糊只有底部 tab 的一半，同一個畫面出現兩種玻璃。
-       中性 tint(0.42) + blur(28px) + saturate(190%)，三處材質才是一套。 */
-    background: var(--tabbar-tint);
-    backdrop-filter: var(--tabbar-filter);
   }
   .tp-titlebar-title {
     /* mockup-parity-qa-fixes: mockup .tp-page-titlebar-title:4060 規範 desktop 20/28/700 (was 24px) */
@@ -1767,34 +1760,10 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
   color: var(--color-foreground);
   transition: background-color 150ms, color 150ms;
 }
-/* ⚠ #1169 的票說「不要順手改這條，它是只有 aria-label 的 SVG、沒有可見文字，非文字門檻
- * 3:1 已達標」—— **那個前提只對 icon-only 變體成立**。下面的 .tp-titlebar-back--labeled
- * 是同一個元素的 modifier，會顯示可見的「‹ <label>」文字（TitleBar.tsx:48 依
- * backLabelVisible 掛上，label 在 .tp-titlebar-back-label），font-size: callout(16px)
- * + weight 600 → 一般文字、門檻 4.5。它非 hover 時是 --color-accent-deep（4.78:1 達標），
- * 但一 hover 就被這條的 --color-accent 蓋掉，掉到 light 3.27:1 / dark 3.82:1 —— 真違規。
- * 所以這條要跟 .tp-titlebar-action:hover 一起改。改後 light 5.81:1 / dark 5.11:1，
- * icon-only 變體同樣受益（只是 hover 時的棕色略深，與 labeled 變體的 base 色更一致）。 */
 .tp-titlebar-back:hover:not(:disabled) { background: var(--color-hover); color: var(--color-accent-text); }
 .tp-titlebar-back:disabled { color: var(--color-muted); cursor: not-allowed; }
 .tp-titlebar-back:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; box-shadow: 0 0 0 2px var(--color-background); }
-.tp-titlebar-back .svg-icon { width: 18px; height: 18px; }
-
-/* §10.5（owner 2026-07-19）：macOS toolbar 式返回 — 子頁（collab/explore）顯示可見
- * 「‹ <label>」文字（chevron + 文字），非行程詳情的 icon-only 44×44。auto 寬、pill 觸控區。 */
-.tp-titlebar-back--labeled {
-  width: auto;
-  min-height: var(--spacing-tap-min);
-  gap: 2px;
-  padding: 0 12px 0 6px;
-  display: inline-flex;
-  align-items: center;
-  color: var(--color-accent-text);
-  font-size: var(--font-size-button);
-  font-weight: 600;
-}
-.tp-titlebar-back--labeled .svg-icon { width: 20px; height: 20px; }
-.tp-titlebar-back-label { white-space: nowrap; }
+.tp-titlebar-back .svg-icon { width: 20px; height: 20px; }
 
 .tp-titlebar-group { display: contents; }
 .tp-titlebar-group:has(> button ~ button) {
@@ -1807,21 +1776,36 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
   box-shadow: var(--tabbar-shadow);
 }
 .tp-titlebar-group:has(> button ~ button) > button { border-radius: var(--radius-full); }
+.tp-titlebar::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 -20px;
+  z-index: -1;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--color-background) 72%, transparent);
+  backdrop-filter: var(--tabbar-filter);
+  mask-image: linear-gradient(#000 55%, transparent);
+  opacity: 0;
+  transition: opacity 200ms;
+}
+.tp-titlebar[data-scrolled="true"]::before { opacity: 1; }
+.tp-titlebar-back {
+  background: var(--tabbar-tint);
+  backdrop-filter: var(--tabbar-filter);
+  border: var(--tabbar-rim);
+  box-shadow: var(--tabbar-shadow);
+}
+.tp-titlebar[data-centered] {
+  display: grid;
+  grid-template-columns: minmax(44px, 1fr) minmax(0, auto) minmax(44px, 1fr);
+}
+.tp-titlebar[data-centered] .tp-titlebar-title {
+  font-size: var(--font-size-headline);
+  font-weight: 600;
+  text-align: center;
+}
+.tp-titlebar[data-centered] .tp-titlebar-actions { justify-self: end; }
 @media (max-width: 760px) {
-  .tp-titlebar::before {
-    content: '';
-    position: absolute;
-    inset: 0 0 -20px;
-    z-index: -1;
-    pointer-events: none;
-    background: color-mix(in srgb, var(--color-background) 72%, transparent);
-    backdrop-filter: var(--tabbar-filter);
-    mask-image: linear-gradient(#000 55%, transparent);
-    opacity: 0;
-    transition: opacity 200ms;
-  }
-  .tp-titlebar[data-scrolled="true"]::before { opacity: 1; }
-  .tp-titlebar-back,
   .tp-account-circle,
   .tp-titlebar:not([data-large-mode]) .tp-titlebar-trip-title,
   .tp-titlebar-group {
@@ -1834,8 +1818,6 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
   .tp-titlebar-group { display: flex; align-items: center; }
   .tp-titlebar-group .tp-titlebar-action,
   .tp-titlebar-group .tp-titlebar-icon-btn { border-radius: var(--radius-full); }
-  .tp-titlebar-back--labeled { width: var(--spacing-tap-min); padding: 0; justify-content: center; }
-  .tp-titlebar-back--labeled .tp-titlebar-back-label { display: none; }
   .tp-titlebar:not([data-large-mode]) .tp-titlebar-title:has(.tp-titlebar-trip-title) { overflow: visible; }
   .tp-titlebar:not([data-large-mode]) .tp-titlebar-trip-title { margin-left: 0; padding: 0 12px 0 16px; font-size: var(--font-size-button); }
   .tp-titlebar[data-large-mode] .tp-titlebar-actions { margin-left: auto; }
@@ -1856,7 +1838,7 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
   }
   .tp-titlebar[data-large-mode][data-collapsed="true"] .tp-titlebar-title--inline { opacity: 1; visibility: visible; }
 }
-@media (max-width: 760px) and (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: reduce) {
   .tp-titlebar::before,
   .tp-titlebar[data-large-mode] .tp-titlebar-title--inline { transition: none; }
 }

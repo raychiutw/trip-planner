@@ -298,7 +298,7 @@ const NO_PASSWORD_DELETE_BLOCKED = '此帳號沒有設定密碼，無法在此�
 
 export default function AccountPage() {
   const auth = useRequireAuth();
-  const { inSheet } = useSheetMode();
+  const { inSheet, close } = useSheetMode();
   const { user, reload: reloadUser } = useCurrentUser();
   const navigate = useNavigate();
 
@@ -512,7 +512,7 @@ export default function AccountPage() {
   const sidebar = <DesktopSidebarConnected />;
   const main = (
     <div className={`tp-account-shell${inSheet ? ' is-sheet' : ''}`} data-testid="account-page">
-      <TitleBar title="帳號" />
+      <TitleBar title="帳號" cancel={close} cancelLabel="關閉" />
       <div className="tp-account-inner">
         <section className="tp-brand-hero tp-account-hero" data-testid="account-hero" aria-busy={!loaded || undefined}>
           <BrandHeroArt />

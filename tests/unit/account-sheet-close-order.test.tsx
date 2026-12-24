@@ -16,12 +16,23 @@ vi.mock('../../src/contexts/AccountSheetContext', () => ({
 }));
 
 import AccountSheet from '../../src/components/shell/AccountSheet';
+import TitleBar from '../../src/components/shell/TitleBar';
+import { useSheetMode } from '../../src/contexts/SheetModeContext';
+
+function Root() {
+  return <TitleBar title="帳號" cancel={useSheetMode().close} cancelLabel="關閉" />;
+}
 
 describe('AccountSheet 關閉順序', () => {
   it('只 navigate 回背景，不直接 closeSheet', () => {
     calls.length = 0;
-    render(<MemoryRouter><AccountSheet><div>內容</div></AccountSheet></MemoryRouter>);
+    render(<MemoryRouter><AccountSheet><Root /></AccountSheet></MemoryRouter>);
     fireEvent.click(screen.getByRole('button', { name: '關閉' }));
     expect(calls).toEqual(['navigate:/trips']);
+  });
+
+  it('視窗不自己畫 ✕：推進下一頁時只有那一頁的 ‹（#1922）', () => {
+    render(<MemoryRouter><AccountSheet><TitleBar title="登入裝置" back={() => {}} /></AccountSheet></MemoryRouter>);
+    expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['返回']);
   });
 });

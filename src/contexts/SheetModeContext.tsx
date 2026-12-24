@@ -10,18 +10,21 @@
  * `<SheetModeProvider>` 就能讓**所有** account 頁 shell-less，零 per-page 改動。
  * deep-link（直接打 /account，無 provider）→ inSheet=false → 全頁 fallback。
  */
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, type ReactNode } from 'react';
 
 interface SheetModeValue {
   /** 當前 subtree 是否在 sheet overlay 內（true → AppShell 抑制全站 chrome）。 */
   inSheet: boolean;
+  /** 關閉整個 sheet；只有第一頁用。 */
+  close?: () => void;
 }
 
 const SheetModeContext = createContext<SheetModeValue>({ inSheet: false });
 
 /** 包住要以 sheet 形態呈現的 subtree（其內的 AppShell 只 render main）。 */
-export function SheetModeProvider({ children }: { children: ReactNode }) {
-  return <SheetModeContext.Provider value={{ inSheet: true }}>{children}</SheetModeContext.Provider>;
+export function SheetModeProvider({ close, children }: { close?: () => void; children: ReactNode }) {
+  const value = useMemo(() => ({ inSheet: true, close }), [close]);
+  return <SheetModeContext.Provider value={value}>{children}</SheetModeContext.Provider>;
 }
 
 /** AppShell（與任何需要知道自己在不在 sheet 內的元件）用。 */

@@ -3,7 +3,7 @@
  *
  * 取代操作頁（加景點/換景點/編輯 entry/複製移動/新增/編輯行程）各自 hardcode 的
  * `<AppShell> + <TitleBar>` 外殼。**兩形態都用共用 drill-down header**（`StackPanelHeader`
- * = `‹` 前一頁 / `✕` 整個關閉，mockup `.layer-h`/`.dd-top` 同一套）：
+ * 左上只有一顆：右欄第一層 `✕`，更深一層與手機 `‹`）：
  *
  *   - 720 以上（inStack）：bare panel 塞右欄 sheet，中欄仍顯行程詳情。
  *   - 手機（!inStack）：整頁 `<AppShell>` 包同一 panel（drill-down 全頁下鑽）。
@@ -88,8 +88,8 @@ export default function OperationShell({
   const panelHost = useMovableHost();
 
   // rev2 Section 01 堆疊語意（mockup 桌機 .layer.l2/.l3）：
-  //   桌機第一層（從 timeline 進的操作，如 ⋯「編輯景點」）= L2 → depth 1 → 右上「✕」only、不給「‹」。
-  //   從另一操作 push 進來（如 編輯景點 →「變更景點」）= L3+ → push 時帶 state.depth=+1 →「‹」+「✕」。
+  //   桌機第一層（從 timeline 進的操作，如 ⋯「編輯景點」）= L2 → depth 1 → 只有「✕」。
+  //   從另一操作 push 進來（如 編輯景點 →「變更景點」）= L3+ → push 時帶 state.depth=+1 → 只有「‹」。
   //   手機全頁下鑽（!inStack，mockup Section 03 .dd-top）一律顯「‹」，但 L2 的 ‹ 走 explicit back（回 trip）。
   //
   // G-S1（Back moves one level）：depth 由 push 端存 location.state（route-swap 無真 component stack）。
@@ -150,7 +150,7 @@ export default function OperationShell({
     return () => document.removeEventListener('keydown', onKey);
   }, [inStack, showBack, handleBack, close, closeStack]);
 
-  // 共用 drill-down panel（‹ 前一頁 / ✕ 整個關閉）— 桌機右欄 + 手機全頁同一套。
+  // 共用 drill-down panel — 桌機右欄 + 手機全頁同一套。
   const panel = (
     <div className={shellClassName} data-testid={testId} ref={panelRef} tabIndex={-1}>
       {scopedStyles && <style>{scopedStyles}</style>}

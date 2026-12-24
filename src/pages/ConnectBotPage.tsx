@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { useBlocker, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import type { components } from '../api/schema';
 import { useRequireAuth } from '../hooks/useRequireAuth';
@@ -392,14 +392,11 @@ function ConnectFlow({ source, notFound }: { source: TokenBot | undefined; notFo
     trips: reachable.details,
   };
 
-  let action: ReactNode;
-  if (step === 'oauth' || step === 'done') {
-    action = <TitleBarPrimaryAction label="完成" onClick={finish} testId="connect-bot-finish" />;
-  } else if (step === 'details') {
-    action = <TitleBarPrimaryAction label="建立" icon="plus" busyLabel="建立中…" busy={busy} disabled={trimmedName === ''} onClick={() => void submit()} testId="connect-bot-create" />;
-  } else {
-    action = <TitleBarPrimaryAction label="下一步" icon="chevron-right" disabled={!nextEnabled[step]} onClick={() => next[step]?.()} testId="connect-bot-next" />;
-  }
+  const confirm = step === 'oauth' || step === 'done'
+    ? { label: '完成', onPress: finish, testId: 'connect-bot-finish' }
+    : step === 'details'
+      ? { label: '建立', onPress: () => void submit(), busy, disabled: trimmedName === '', testId: 'connect-bot-create' }
+      : undefined;
 
   const heading: Partial<Record<ConnectStep, string>> = {
     mode: '選擇連線方式',
@@ -413,10 +410,11 @@ function ConnectFlow({ source, notFound }: { source: TokenBot | undefined; notFo
     <div className="tp-at-shell" data-testid="connect-bot-page" data-step={step}>
       <TitleBar
         title={pageTitle(step, recreate)}
-        back={step === 'done' ? undefined : goBack}
-        backLabel={step === initialStep ? 'Bot' : '上一步'}
-        backDisabled={busy}
-        actions={action}
+        back={step === 'done' || step === initialStep ? undefined : goBack}
+        backLabel="上一步"
+        cancel={step === initialStep ? goBack : undefined}
+        confirm={confirm}
+        actions={!confirm && <TitleBarPrimaryAction label="下一步" icon="chevron-right" disabled={!nextEnabled[step]} onClick={() => next[step]?.()} testId="connect-bot-next" />}
       />
       {error && <FormErrorBanner message={error} testId="connect-bot-error" />}
       <form className="tp-at-inner is-form tp-bc-step" onSubmit={(e: FormEvent) => { e.preventDefault(); if (step === 'details') void submit(); else if (nextEnabled[step]) next[step]?.(); }} noValidate>

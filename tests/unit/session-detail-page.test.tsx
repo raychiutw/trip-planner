@@ -82,6 +82,16 @@ describe('裝置詳情', () => {
     expect(at()).toBe('/settings/sessions');
   });
 
+  it('日期時間用 24 小時制（#1922）', async () => {
+    const at15 = new Date(2026, 3, 20, 15, 5).toISOString();
+    sessions = [session('pm', { created_at: at15, last_seen_at: new Date(2026, 3, 25, 0, 7).toISOString() })];
+    open('/settings/sessions/pm');
+    const card = await screen.findByTestId('session-detail-card');
+    expect(card).toHaveTextContent('2026/4/20 15:05');
+    expect(card).toHaveTextContent('2026/4/25 00:07');
+    expect(card).not.toHaveTextContent(/上午|下午/);
+  });
+
   it('目前這台：有標示，沒有登出這台裝置的動作', async () => {
     open('/settings/sessions/me');
     expect(await screen.findByTestId('session-detail-card')).toHaveTextContent('目前裝置');

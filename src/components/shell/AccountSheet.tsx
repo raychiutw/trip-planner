@@ -5,7 +5,7 @@
  * （由 `AccountModalRoutes` 傳入的 `<Routes>`）。包 `<SheetModeProvider>` → 內部 account
  * 頁的 `AppShell` 只 render 主內容（無 sidebar / 底部 nav / grid）。
  *
- * 關閉（✕ / backdrop / Esc）→ closeSheet + navigate 回背景 location（背景全程 mounted，
+ * 關閉（第一頁的 ✕ / backdrop / Esc）→ closeSheet + navigate 回背景 location（背景全程 mounted，
  * 即時回到原狀態）。
  */
 import { useCallback, type ReactNode } from 'react';
@@ -44,7 +44,6 @@ export const ACCOUNT_SHEET_STYLES = `
     animation: account-sheet-pop var(--transition-duration-normal, 250ms) var(--transition-timing-function-apple, cubic-bezier(0.2,0.8,0.2,1));
   }
 }
-.account-sheet-close { position: absolute; top: calc(8px + env(safe-area-inset-top, 0px)); right: 12px; z-index: calc(var(--z-sticky-nav, 200) + 10); }
 .account-sheet-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 @keyframes account-sheet-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes account-sheet-pop { from { transform: scale(0.97); opacity: 0; } to { transform: scale(1); opacity: 1; } }
@@ -79,7 +78,7 @@ export default function AccountSheet({ children }: { children: ReactNode }) {
   const { panelRef, backdropRef, handlePanelKeyDown } = useSheetBehavior(true, close);
 
   return (
-    <SheetModeProvider>
+    <SheetModeProvider close={close}>
       <style>{ACCOUNT_SHEET_STYLES}</style>
       <div className="account-sheet-root" role="dialog" aria-modal="true" aria-label="帳號">
         <div ref={backdropRef} className="account-sheet-backdrop" onClick={close} />
@@ -89,7 +88,6 @@ export default function AccountSheet({ children }: { children: ReactNode }) {
           className="account-sheet-panel"
           onKeyDown={handlePanelKeyDown}
         >
-          <button type="button" className="account-sheet-close tp-btn tp-btn-circle" aria-label="關閉" onClick={close}>✕</button>
           <div className="account-sheet-body">{children}</div>
         </div>
       </div>

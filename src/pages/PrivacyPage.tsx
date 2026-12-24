@@ -73,7 +73,6 @@ export default function PrivacyPage() {
         className="tp-pp-titlebar"
         title="隱私權政策"
         back={handleBack}
-        backLabelVisible
       />
 
       <main className="tp-pp" data-testid="privacy-page">

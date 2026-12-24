@@ -104,10 +104,10 @@ describe('SessionsPage', () => {
     // ua_summary === null → "未知裝置"
     expect(screen.getByText('未知裝置')).toBeTruthy();
     // current pill
-    expect(screen.getByText('目前')).toBeTruthy();
+    expect(within(screen.getByTestId('sessions-row-sess_current')).getByText('目前裝置')).toBeTruthy();
   });
 
-  it('keeps relative activity prominent with a local calendar date beside each session', async () => {
+  it('每列兩行時間，寫法和 App 相同：七天內用相對時間，更早只寫日期（#1922）', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
       new Response(JSON.stringify({ sessions: SAMPLE_SESSIONS }), { status: 200 }),
     ));
@@ -116,9 +116,26 @@ describe('SessionsPage', () => {
 
     render(<MemoryRouter><SessionsPage /></MemoryRouter>);
     const current = await screen.findByTestId('sessions-row-sess_current');
-    expect(within(current).getByText('剛才')).toBeTruthy();
-    expect(within(current).getAllByText(/2026/)).toHaveLength(2);
-    expect(within(screen.getByTestId('sessions-row-sess_phone')).getByText('3 小時前')).toBeTruthy();
+    expect(current).toHaveTextContent('最近活動：剛剛');
+    expect(current).toHaveTextContent('首次登入：2 小時前');
+    expect(screen.getByTestId('sessions-row-sess_phone')).toHaveTextContent('最近活動：3 小時前');
+    const old = screen.getByTestId('sessions-row-sess_old');
+    expect(old).toHaveTextContent('最近活動：5 天前');
+    expect(old).toHaveTextContent('首次登入：2026/4/18');
+    expect(screen.queryByText(/a1b2c3|d4e5f6|裝置 ID/)).toBeNull();
+  });
+
+  it('「登出其他所有裝置」是清單下方的一列，不放在標題列；頁面沒有深淺模式（#1922）', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ sessions: SAMPLE_SESSIONS }), { status: 200 }),
+    ));
+    vi.useRealTimers();
+    render(<MemoryRouter><SessionsPage /></MemoryRouter>);
+    const row = await screen.findByRole('button', { name: '登出其他所有裝置' });
+    expect(screen.getByTestId('titlebar').contains(row)).toBe(false);
+    expect(row.className).toContain('is-danger');
+    expect(screen.queryByRole('group', { name: '深淺模式' })).toBeNull();
+    expect(screen.queryByText('深淺模式')).toBeNull();
   });
 
   it('每一台都連到裝置詳情；清單上不能直接登出單一裝置', async () => {
@@ -150,7 +167,7 @@ describe('SessionsPage', () => {
     vi.useRealTimers();
 
     render(<MemoryRouter><SessionsPage /></MemoryRouter>);
-    const link = await screen.findByRole('link', { name: '我的 Bot' });
+    const link = await screen.findByRole('link', { name: '前往我的 Bot' });
     expect(link.getAttribute('href')).toBe('/bot');
   });
 
@@ -200,16 +217,13 @@ describe('SessionsPage', () => {
     expect(fetchMock.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === 'DELETE')).toEqual([]);
   });
 
-  it('GET fail → existing list frame contains a page error with retry and back', async () => {
+  it('GET fail → page error with retry and back', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('net')));
     vi.useRealTimers();
 
     render(<MemoryRouter><SessionsPage /></MemoryRouter>);
     const error = await screen.findByTestId('sessions-load-error');
     expect(error.getAttribute('role')).toBe('alert');
-    expect(error.closest('.tp-list')).toBeTruthy();
-    expect(screen.getByText('裝置')).toBeTruthy();
-    expect(screen.getByText('上次活動')).toBeTruthy();
     expect(within(error).getByRole('button', { name: '重新載入裝置' })).toBeTruthy();
     expect(within(error).getByRole('button', { name: '返回帳號' })).toBeTruthy();
     expect(screen.queryByTestId('sessions-revoke-all')).toBeNull();

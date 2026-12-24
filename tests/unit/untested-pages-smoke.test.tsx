@@ -71,7 +71,7 @@ describe('Round 22 — AppearanceSettingsPage smoke', () => {
     const { default: AppearanceSettingsPage } = await import('../../src/pages/AppearanceSettingsPage');
     const { container } = wrap(<AppearanceSettingsPage />, '/account/appearance');
     expect(container).toBeTruthy();
-    // Section label 「外觀」或對應 ThemeToggle 應 render
+    // Section label 「外觀」或三個外觀選項應 render
     expect(container.textContent ?? '').toMatch(/外觀|主題|淺|深|自動/);
   });
 });

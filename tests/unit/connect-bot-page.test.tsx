@@ -148,6 +148,25 @@ describe('接上新的 Bot：選擇連線方式', () => {
   });
 });
 
+const bar = () => within(screen.getByTestId('titlebar')).getAllByRole('button').map((b) => b.getAttribute('aria-label'));
+
+describe('接上新的 Bot：標題列（#1922）', () => {
+  it('第一步是 ✕，之後是 ‹；最後填完用 ✓，結果頁只有 ✓', async () => {
+    fakeApi();
+    renderPage();
+    fireEvent.click(await screen.findByTestId('connect-bot-mode-token'));
+    expect(bar()).toEqual(['取消', '下一步']);
+    next();
+    expect(bar()).toEqual(['返回上一步', '下一步']);
+    next(); next();
+    expect(bar()).toEqual(['返回上一步', '建立']);
+    fireEvent.change(screen.getByTestId('access-token-name'), { target: { value: 'MuseBot' } });
+    fireEvent.click(screen.getByTestId('connect-bot-create'));
+    await screen.findByTestId('connect-bot-done');
+    expect(bar()).toEqual(['完成']);
+  });
+});
+
 describe('接上新的 Bot：用存取權杖', () => {
   it('存取範圍預設只勾查看行程、行程範圍預設全部行程；有進度指示，上一頁回到上一步且保留選擇', async () => {
     fakeApi();

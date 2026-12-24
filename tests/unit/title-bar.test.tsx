@@ -8,8 +8,9 @@
  * 視覺對應: docs/design-sessions/terracotta-preview-v2.html Section 23 + sections 13-20
  */
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { render } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 import TitleBar from '../../src/components/shell/TitleBar';
+import { SheetModeProvider } from '../../src/contexts/SheetModeContext';
 
 describe('TitleBar — 基本渲染', () => {
   it('傳 title string：渲染 <h1> 含 title 文字', () => {
@@ -130,5 +131,68 @@ describe('TitleBar — 主分頁（#1892）', () => {
     const { getByRole } = render(<TitleBar title="分帳" rootTab switcher={<button type="button">沖繩</button>} />);
     expect(getByRole('heading', { level: 1 }).textContent).toBe('分帳');
     expect(getByRole('button', { name: '沖繩' }).closest('h1')).toBeNull();
+  });
+});
+
+describe('TitleBar — 子頁與填表頁（#1922）', () => {
+  function mockCompact(compact: boolean) {
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+      matches: compact && query === '(max-width: 760px)', media: query, onchange: null,
+      addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false,
+    }) as MediaQueryList);
+  }
+  afterEach(() => vi.restoreAllMocks());
+
+  it('返回鈕只有 ‹，不寫出目的地；目的地留給讀屏與提示', () => {
+    const { getByRole } = render(<TitleBar title="探索" back={() => {}} backLabel="收藏" />);
+    const back = getByRole('button', { name: '返回收藏' });
+    expect(back.textContent).toBe('');
+    expect(back).toHaveAttribute('title', '返回收藏');
+  });
+
+  it('填表頁是 ✕ 與 ✓，沒有 ‹，兩顆都有提示', () => {
+    const cancel = vi.fn();
+    const save = vi.fn();
+    const { getByRole, getAllByRole } = render(<TitleBar title="變更密碼" cancel={cancel} confirm={{ label: '儲存', onPress: save }} />);
+    expect(getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['取消', '儲存']);
+    getByRole('button', { name: '取消' }).click();
+    getByRole('button', { name: '儲存' }).click();
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(save).toHaveBeenCalledOnce();
+    expect(getByRole('button', { name: '儲存' })).toHaveAttribute('title', '儲存');
+    expect(getByRole('button', { name: '儲存' }).textContent).toBe('');
+  });
+
+  it('送出中 ✓ 與 ✕ 都停用', () => {
+    const { getByRole } = render(<TitleBar title="變更密碼" cancel={() => {}} confirm={{ label: '儲存', onPress: () => {}, busy: true }} />);
+    expect(getByRole('button', { name: '取消' })).toBeDisabled();
+    expect(getByRole('button', { name: '儲存' })).toBeDisabled();
+    expect(getByRole('button', { name: '儲存' })).toHaveAttribute('aria-busy', 'true');
+  });
+
+  it('子頁標題在手機與視窗置中，寬版整頁靠左', () => {
+    mockCompact(true);
+    const phone = render(<TitleBar title="共編" back={() => {}} />);
+    expect(phone.getByTestId('titlebar')).toHaveAttribute('data-centered', 'true');
+    phone.unmount();
+    mockCompact(false);
+    const wide = render(<TitleBar title="共編" back={() => {}} />);
+    expect(wide.getByTestId('titlebar')).not.toHaveAttribute('data-centered');
+    wide.unmount();
+    const sheet = render(<SheetModeProvider><TitleBar title="登入裝置" back={() => {}} /></SheetModeProvider>);
+    expect(sheet.getByTestId('titlebar')).toHaveAttribute('data-centered', 'true');
+  });
+
+  it('有未存內容時按 ✕：從按鈕位置展開「捨棄變更」，選了才離開', () => {
+    const cancel = vi.fn();
+    const { getByRole, queryByRole } = render(<TitleBar title="變更密碼" cancel={cancel} dirty confirm={{ label: '儲存', onPress: () => {} }} />);
+    fireEvent.click(getByRole('button', { name: '取消' }));
+    expect(cancel).not.toHaveBeenCalled();
+    const menu = getByRole('dialog', { name: '還有沒儲存的變更' });
+    fireEvent.keyDown(menu, { key: 'Escape' });
+    expect(queryByRole('dialog')).toBeNull();
+    fireEvent.click(getByRole('button', { name: '取消' }));
+    fireEvent.click(getByRole('button', { name: '捨棄變更' }));
+    expect(cancel).toHaveBeenCalledOnce();
   });
 });
