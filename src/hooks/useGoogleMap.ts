@@ -25,6 +25,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { setOptions, importLibrary } from '@googlemaps/js-api-loader';
 import { classifyMapClick, clearOfOverlay, type GooglePoiClick, type MapInsets } from '../lib/mapHelpers';
+import { MAP_MAX_ZOOM } from '../lib/mapClusters';
 import { registerMapLoad } from '../lib/maps/mapLoad';
 
 declare global {
@@ -103,7 +104,7 @@ export function useGoogleMap(opts: UseGoogleMapOptions = {}): UseGoogleMap {
     center = { lat: 26.2124, lng: 127.6792 },
     zoom = 13, // owner 2026-07-19：預設 zoom 13（原 12；marker 點擊才 16）
     minZoom = 3,
-    maxZoom = 19,
+    maxZoom = MAP_MAX_ZOOM,
     zoomControl = false,
     zoomControlPosition = 'TOP_LEFT',
     mapTypeId = 'roadmap',

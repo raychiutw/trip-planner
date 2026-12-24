@@ -48,6 +48,14 @@ export interface MarkerStyle {
   zIndex?: number;
 }
 
+// 編號文字不能用 day 飽和色（-500 疊白底 2.77–4.11:1，#1445 F2），改取同色系的白底深階；
+// 描邊維持飽和色以和 polyline 對應。不在 DAY_PALETTE 內的顏色（例如呼叫端傳別的色）原樣使用。
+function dayTint(dayCol?: string): { stroke: string; text: string } {
+  if (!dayCol) return STATE_COLORS.idle;
+  const dayIdx = (DAY_PALETTE as readonly string[]).indexOf(dayCol);
+  return { stroke: dayCol, text: dayIdx >= 0 ? DAY_TEXT_ON_WHITE[dayIdx]! : dayCol };
+}
+
 /**
  * markerStyle — derive marker visual props (colors, sizes) per state.
  * Exported for unit tests; the pure-data shape lets us assert visual contract
@@ -65,13 +73,7 @@ export function markerStyle(
   const state: MarkerState = isFocused ? 'focused' : isPast ? 'past' : 'idle';
   const base = STATE_COLORS[state];
   // dayCol overrides idle stroke + text only — focused/past keep their tokens.
-  const stroke = state === 'idle' && dayCol ? dayCol : base.stroke;
-  // 編號文字不能用 day 飽和色（-500 疊白底 2.77–4.11:1，#1445 F2），改取同色系的白底深階；
-  // 描邊維持飽和色以和 polyline 對應。不在 DAY_PALETTE 內的顏色（例如呼叫端傳別的色）原樣使用。
-  const dayIdx = dayCol ? (DAY_PALETTE as readonly string[]).indexOf(dayCol) : -1;
-  const text = state === 'idle' && dayCol
-    ? (dayIdx >= 0 ? DAY_TEXT_ON_WHITE[dayIdx]! : dayCol)
-    : base.text;
+  const { stroke, text } = state === 'idle' ? dayTint(dayCol) : base;
 
   return {
     fill: base.fill,
@@ -83,6 +85,19 @@ export function markerStyle(
     fontSize: isFocused ? 'var(--marker-font-size-focused, 0.8125rem)' : 'var(--marker-font-size, 0.75rem)',
     label: String(pin.index),
     zIndex: isFocused ? 1000 : undefined,
+  };
+}
+
+export function clusterStyle(count: number, dayCol?: string): MarkerStyle {
+  const { stroke, text } = dayTint(dayCol);
+  return {
+    fill: IDLE_BG,
+    stroke,
+    text,
+    size: 32,
+    borderWidth: 3,
+    fontSize: 'var(--marker-font-size-focused, 0.8125rem)',
+    label: String(count),
   };
 }
 
