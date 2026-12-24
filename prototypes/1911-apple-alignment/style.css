@@ -118,3 +118,25 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stro
 #gap{margin:0 20px 14px;max-width:1660px;background:var(--sp);border-radius:16px}#gap summary{cursor:pointer;padding:13px 18px;font-weight:600;font-size:16px}#gap>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:8px 28px;padding:0 18px 16px}#gap h2{font-size:18px;margin:4px 0 0}#gap h3{font-size:14px;color:var(--sm);margin:12px 0 2px;font-weight:600}#gap button{display:flex;gap:12px;justify-content:space-between;align-items:center;width:100%;min-height:44px;border:0;border-top:1px solid var(--sl);background:none;text-align:left;font-size:15px;padding:6px 2px}#gap button span{color:var(--sa);white-space:nowrap;font-size:14px}#gap button:hover{background:light-dark(#0000000a,#ffffff0d)}
 @media(min-width:1700px){#gap{margin-inline:auto}}
 .acs{margin:0;padding:0 14px 14px}.acs div{background:var(--acbg)}
+/* 按鈕：對照 iOS 小／中／大。圓鈕 44、獨立膠囊 44、內容裡 36（點擊區 44）、整寬 50 */
+:is(#dev,.dv){--b1:#8a6038;--b1on:#fdf9f2}:is(#dev,.dv)[data-t=dark]{--b1:#d0a576;--b1on:#21170f}
+:is(#dev,.dv) .tb{height:44px;min-height:44px;border-radius:22px;padding:0 16px!important;font-size:17px!important;font-weight:500}:is(#dev,.dv) .tb.pri{font-weight:600}
+:is(#dev,.dv) .bd .tb:not(.pri){background:var(--fill)!important;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+:is(#dev,.dv) .bd .hd .tb:not(.pri){background:var(--gl)!important;box-shadow:var(--gs)}
+:is(#dev,.dv) .tb.wd{height:50px;min-height:50px;border-radius:25px;font-weight:600}
+:is(#dev,.dv).desk .bd .tb.wd{max-width:360px;margin-inline:auto}
+:is(#dev,.dv) :is(.dc,.bn button,.pills button,.cps button,.tv){position:relative;height:36px;min-height:36px;border-radius:18px;padding:0 14px!important;font-size:15px!important;font-weight:600;display:inline-flex!important;align-items:center;gap:5px;flex:none}
+:is(#dev,.dv) :is(.dc,.bn button,.pills button,.cps button,.tv)::after{content:"";position:absolute;inset:-4px 0}
+:is(#dev,.dv) :is(.pills button,.cps button:not(.on)){background:var(--fill)!important}
+:is(#dev,.dv) .cps{padding-block:4px;margin-block:-4px 10px}:is(#dev,.dv) .tv{margin:4px 0 10px!important}
+:is(#dev,.dv) .dc.dv1{font-size:17px!important;font-weight:400}
+:is(#dev,.dv) .pk{min-height:44px;display:inline-flex;align-items:center;gap:5px;font-size:17px;color:var(--acfg)}
+:is(#dev,.dv) .stp button{width:44px;height:36px;font-size:20px!important;font-weight:500}
+:is(#dev,.dv) .tl button{width:44px;height:44px}:is(#dev,.dv) .tl{border-radius:22px}
+:is(#dev,.dv) .seg{border-radius:18px;padding:2px}:is(#dev,.dv) .seg button{position:relative;height:32px;border-radius:16px;font-size:15px!important;font-weight:500}:is(#dev,.dv) .seg button::after{content:"";position:absolute;inset:-6px 0}:is(#dev,.dv) .seg .on{font-weight:600}
+:is(#dev,.dv) .days button{font-size:15px!important}
+:is(#dev,.dv) :is(.ib,.tb).pri:not([aria-disabled=true]),:is(#dev,.dv) .bn button{background:var(--b1)!important;color:var(--b1on)!important;box-shadow:none}
+:is(#dev,.dv) button svg.i:not(.s){width:22px;height:22px}:is(#dev,.dv) :is(.tb,.pills button,.tv,.dc,.pk) svg{width:17px;height:17px}
+@media(hover:hover){:is(#dev,.dv) :is(.ib,.tb,.dc,.pills button,.cps button,.tv,.more):hover{filter:brightness(.95)}:is(#dev,.dv)[data-t=dark] :is(.ib,.tb,.dc,.pills button,.cps button,.tv,.more):hover{filter:brightness(1.15)}}
+:is(#dev,.dv) :is(.ib,.tb,.dc,.pills button,.cps button,.tv,.bn button):active{transform:scale(.97)}
+.bl{display:flex;align-items:center;gap:12px;padding:12px 16px;min-height:68px;border-top:1px solid var(--ln)}.bl:first-child{border:0}.bl>span:first-child{flex:1}.bl small{display:block;color:var(--mu);font-size:14px}.bl>span:last-child{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:62%}
