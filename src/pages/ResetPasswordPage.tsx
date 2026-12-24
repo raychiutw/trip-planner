@@ -14,6 +14,7 @@
  */
 import { useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import AuthTitleBar from '../components/auth/AuthTitleBar';
 import AuthBrandHero, { AUTH_LAYOUT_STYLES } from '../components/auth/AuthBrandHero';
 import { typedApiRaw } from '../lib/api/typed';
 import InlineError from '../components/shared/InlineError';
@@ -25,7 +26,7 @@ const MIN_PASSWORD_LEN = 8;
 const SCOPED_STYLES = `
 .tp-auth-shell {
   display: flex; align-items: center; justify-content: center;
-  min-height: 100dvh; padding: 48px 24px;
+  min-height: 100dvh; padding: calc(var(--titlebar-h) + env(safe-area-inset-top, 0px) + 16px) 24px 48px;
   background: var(--color-background);
 }
 ${AUTH_LAYOUT_STYLES}
@@ -44,7 +45,7 @@ ${AUTH_LAYOUT_STYLES}
 }
 .tp-auth-brand-dot { color: var(--color-accent-text); }
 .tp-auth-headline { text-align: center; margin-bottom: 28px; }
-.tp-auth-headline h1 {
+.tp-auth-headline h2 {
   font-size: var(--font-size-title2); font-weight: 800;
   letter-spacing: -0.01em; margin: 0 0 6px;
 }
@@ -219,10 +220,11 @@ export default function ResetPasswordPage() {
     return (
       <main
         className="tp-auth-shell"
-        style={{ display: 'flex', gridTemplateColumns: 'unset', padding: '48px 24px' }}
+        style={{ display: 'flex', gridTemplateColumns: 'unset', padding: 'calc(var(--titlebar-h) + env(safe-area-inset-top, 0px) + 16px) 24px 48px' }}
         data-testid="reset-password-page"
       >
         <style>{SCOPED_STYLES}</style>
+        <AuthTitleBar title="設定新密碼" leading={{ kind: 'close', href: '/login', label: '回登入' }} />
         <div className="tp-auth-card">
           <div className="tp-auth-brand">
             <span className="tp-auth-brand-dot" aria-hidden="true">●</span>
@@ -236,7 +238,7 @@ export default function ResetPasswordPage() {
             </svg>
           </div>
           <div className="tp-auth-headline">
-            <h1>這個連結無法使用了</h1>
+            <h2>這個連結無法使用了</h2>
             <p>重設連結已失效或已被使用過。為了安全，連結只在 1 小時內有效，且只能使用一次。</p>
           </div>
           <a href="/login/forgot" className="tp-btn tp-btn-primary tp-btn-block" data-testid="reset-retry">重新申請重設密碼</a>
@@ -252,10 +254,11 @@ export default function ResetPasswordPage() {
     return (
       <main
         className="tp-auth-shell"
-        style={{ display: 'flex', gridTemplateColumns: 'unset', padding: '48px 24px' }}
+        style={{ display: 'flex', gridTemplateColumns: 'unset', padding: 'calc(var(--titlebar-h) + env(safe-area-inset-top, 0px) + 16px) 24px 48px' }}
         data-testid="reset-password-page"
       >
         <style>{SCOPED_STYLES}</style>
+        <AuthTitleBar title="設定新密碼" leading={{ kind: 'close', href: '/login', label: '回登入' }} />
         <div className="tp-auth-card">
           <div className="tp-auth-brand">
             <span className="tp-auth-brand-dot" aria-hidden="true">●</span>
@@ -267,7 +270,7 @@ export default function ResetPasswordPage() {
             </svg>
           </div>
           <div className="tp-auth-headline">
-            <h1>密碼已更新</h1>
+            <h2>密碼已更新</h2>
             <p>為了安全，您所有裝置上的登入已自動登出。</p>
           </div>
           <a href="/login" className="tp-btn tp-btn-primary tp-btn-block" data-testid="reset-go-login">前往登入</a>
@@ -279,6 +282,7 @@ export default function ResetPasswordPage() {
   return (
     <main className="tp-auth-shell" data-testid="reset-password-page">
       <style>{SCOPED_STYLES}</style>
+      <AuthTitleBar title="設定新密碼" leading={{ kind: 'close', href: '/login', label: '回登入' }} split />
       <div className="tp-auth-form-side">
         <div className="tp-auth-card">
         <div className="tp-auth-brand">
@@ -286,7 +290,6 @@ export default function ResetPasswordPage() {
           <span>Tripline</span>
         </div>
         <div className="tp-auth-headline">
-          <h1>設定新密碼</h1>
           <p>建立一組至少 {MIN_PASSWORD_LEN} 字元的新密碼。</p>
         </div>
 

@@ -119,7 +119,7 @@ export default function McpConsent({ appName, email, mcp, busy, approveError, on
       <div className="tp-mcp-head">
         <div className="tp-mcp-logo" aria-hidden="true">{Array.from(appName)[0]?.toUpperCase()}</div>
         <div className="tp-mcp-eyebrow">步驟 {step}／2</div>
-        <h1 className="tp-mcp-title" data-testid="authz-title"><span className="tp-mcp-app" data-testid="authz-app-name">{appName}</span> 想要存取你的 Tripline</h1>
+        <h2 className="tp-mcp-title" data-testid="authz-title"><span className="tp-mcp-app" data-testid="authz-app-name">{appName}</span> 想要存取你的 Tripline</h2>
         <div className="tp-mcp-who" data-testid="authz-account">
           以 {email || '此帳號'} 登入・<button type="button" onClick={onSwitchAccount} data-testid="authz-switch-account">不是你？</button>
         </div>

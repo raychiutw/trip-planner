@@ -25,6 +25,7 @@
  */
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import AuthTitleBar from '../components/auth/AuthTitleBar';
 import { typedApiRaw } from '../lib/api/typed';
 
 type Status = 'idle' | 'verifying' | 'success' | 'error';
@@ -83,6 +84,7 @@ function VerifyEmailFlow({ token }: { token: string }) {
         background: 'var(--color-secondary)',
       }}
     >
+      <AuthTitleBar title="驗證信箱" leading={{ kind: 'close', href: '/', label: '回 Tripline 首頁' }} />
       <div
         style={{
           maxWidth: 420,
@@ -95,10 +97,6 @@ function VerifyEmailFlow({ token }: { token: string }) {
         }}
         data-testid="verify-email-page"
       >
-        <h1 style={{ fontSize: 22, fontWeight: 800, margin: '0 0 16px' }}>
-          Email 驗證
-        </h1>
-
         {status === 'idle' ? (
           <>
             <p

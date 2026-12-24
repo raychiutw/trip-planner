@@ -34,7 +34,7 @@ describe('ForgotPasswordPage', () => {
     fireEvent.click(screen.getByTestId('forgot-submit'));
 
     await waitFor(() => expect(screen.queryByTestId('forgot-email')).toBeNull());
-    expect(screen.getByText(/查看你的信箱/)).toBeTruthy();
+    expect(screen.getByText('查看信箱')).toBeTruthy();
     expect(screen.getByText(/u@x\.com/)).toBeTruthy();
   });
 
@@ -66,7 +66,7 @@ describe('ForgotPasswordPage', () => {
     await waitFor(() => expect(screen.queryByTestId('forgot-banner-warning')).toBeTruthy());
     expect(screen.getByTestId('forgot-banner-warning').textContent).toContain('網路');
     expect(screen.getByTestId('forgot-email')).toBeTruthy();
-    expect(screen.queryByText(/查看你的信箱/)).toBeNull();
+    expect(screen.queryByText('查看信箱')).toBeNull();
   });
 
   it('trims email before POST', async () => {
@@ -96,6 +96,6 @@ describe('ForgotPasswordPage', () => {
     fireEvent.submit(screen.getByTestId('forgot-submit').closest('form')!);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     resolve(new Response(JSON.stringify({ ok: true }), { status: 200 }));
-    await waitFor(() => expect(screen.getByText(/查看你的信箱/)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('查看信箱')).toBeTruthy());
   });
 });

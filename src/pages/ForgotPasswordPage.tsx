@@ -10,13 +10,14 @@
  * Rate limit (V2-P6): 429 FORGOT_PASSWORD_RATE_LIMITED → 顯示 retry-after。
  */
 import { useRef, useState } from 'react';
+import AuthTitleBar from '../components/auth/AuthTitleBar';
 import AuthBrandHero, { AUTH_LAYOUT_STYLES } from '../components/auth/AuthBrandHero';
 import { typedApiRaw } from '../lib/api/typed';
 
 const SCOPED_STYLES = `
 .tp-auth-shell {
   display: flex; align-items: center; justify-content: center;
-  min-height: 100dvh; padding: 48px 24px;
+  min-height: 100dvh; padding: calc(var(--titlebar-h) + env(safe-area-inset-top, 0px) + 16px) 24px 48px;
   background: var(--color-background);
 }
 ${AUTH_LAYOUT_STYLES}
@@ -35,10 +36,6 @@ ${AUTH_LAYOUT_STYLES}
 }
 .tp-auth-brand-dot { color: var(--color-accent-text); }
 .tp-auth-headline { text-align: center; margin-bottom: 28px; }
-.tp-auth-headline h1 {
-  font-size: var(--font-size-title2); font-weight: 800;
-  letter-spacing: -0.01em; margin: 0 0 6px;
-}
 .tp-auth-headline p {
   color: var(--color-muted); font-size: var(--font-size-subheadline);
   margin: 0; line-height: 1.5;
@@ -124,6 +121,7 @@ export default function ForgotPasswordPage() {
   return (
     <main className="tp-auth-shell" data-testid="forgot-password-page">
       <style>{SCOPED_STYLES}</style>
+      <AuthTitleBar title={submitted ? '查看信箱' : '重設密碼'} leading={{ kind: 'back', href: '/login', label: '返回登入' }} split />
       <div className="tp-auth-form-side">
         <div className="tp-auth-card">
         <div className="tp-auth-brand">
@@ -139,7 +137,6 @@ export default function ForgotPasswordPage() {
               </svg>
             </div>
             <div className="tp-auth-headline">
-              <h1>查看你的信箱</h1>
               <p>若 <strong>{email.trim()}</strong> 已註冊，重設連結已寄出。<br />連結 1 小時內有效。</p>
             </div>
             <div className="tp-auth-footer">
@@ -149,7 +146,6 @@ export default function ForgotPasswordPage() {
         ) : (
           <>
             <div className="tp-auth-headline">
-              <h1>忘記密碼</h1>
               <p>輸入您註冊的電子郵件，我們會寄重設連結給您。</p>
             </div>
 
