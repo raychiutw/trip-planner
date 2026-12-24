@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 
 interface PrintModeOptions {
   isDark: boolean;
@@ -39,26 +39,6 @@ export function usePrintMode({ isDark, setIsDark }: PrintModeOptions) {
     if (prevThemeRef.current) body.classList.add(prevThemeRef.current);
   }
 
-  /** Toggle print mode on/off. */
-  const togglePrint = useCallback(() => {
-    setIsPrintMode((prev) => {
-      const entering = !prev;
-
-      if (entering) {
-        wasDarkRef.current = isDarkRef.current;
-        if (isDarkRef.current) setIsDark(false);
-        enterPrintTheme();
-        document.body.classList.add('print-mode');
-      } else {
-        document.body.classList.remove('print-mode');
-        exitPrintTheme();
-        if (wasDarkRef.current) setIsDark(true);
-      }
-
-      return entering;
-    });
-  }, [setIsDark]);
-
   /** Listen for native browser print events. */
   useEffect(() => {
     function onBeforePrint() {
@@ -85,5 +65,5 @@ export function usePrintMode({ isDark, setIsDark }: PrintModeOptions) {
     };
   }, [setIsDark]);
 
-  return { isPrintMode, togglePrint };
+  return { isPrintMode };
 }

@@ -107,14 +107,10 @@ const SCOPED_STYLES = `
 }
 
 /* Print mode */
-.print-exit-btn { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: var(--z-print-exit); }
 .print-mode .page-layout { padding-right: 0 !important; }
 .print-mode #tripContent section { background: var(--color-background) !important; }
 .print-mode .day-header { background: var(--color-background); position: relative !important; flex-wrap: wrap; padding: 8px 12px; }
 .print-mode .container { max-width: 210mm; margin: 0 auto; box-shadow: var(--shadow-lg); }
-@media print {
-  .print-exit-btn { display: none !important; }
-}
 `;
 
 /* ===== Static early-return views (#13: hoist to module level) ===== */
@@ -312,7 +308,7 @@ function TripPage({ tripId: propTripId, noShell = false, usePortalMain = false, 
   /* --- Dark mode + Print mode (#2: coordinated via shared state) --- */
   const { isDark, setIsDark } = useDarkMode();
 
-  const { isPrintMode, togglePrint } = usePrintMode({ isDark, setIsDark });
+  const { isPrintMode } = usePrintMode({ isDark, setIsDark });
 
   /**
    * v2.31.46 #143：portal target lookup for embedded mode sticky map sheet。
@@ -871,16 +867,6 @@ function TripPage({ tripId: propTripId, noShell = false, usePortalMain = false, 
         * Page 自己 fetch days 取 dayLabel + 處理 region selector。AddStop 完成後
         * dispatch tp-entry-updated event，TripPage 既有 listener (line 277) 觸發
         * refetchCurrentDay。 */}
-
-      {isPrintMode && (
-        <button
-          className="print-exit-btn tp-btn"
-          id="printExitBtn"
-          onClick={togglePrint}
-        >
-          退出列印模式
-        </button>
-      )}
     </div>
   );
 

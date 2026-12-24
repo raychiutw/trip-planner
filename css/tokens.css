@@ -327,9 +327,6 @@ body.dark {
     --list-row-min-h: 60px;
     --scrollbar-thumb: #C8B89F;
     --scrollbar-thumb-hover: #A89978;
-    /* TripPage 列印模式的「離開」鈕用 Tailwind 任意值（class 裡直接寫變數名）引用，不是 var() ——
-     * v2.31.71 清「沒人用的 token」時因此被誤刪，z-index 失效兩季（2026-09-24 補回）。 */
-    --z-print-exit: 9999;
 }
 
 /* ===== Global reset ===== */

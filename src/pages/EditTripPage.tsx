@@ -19,7 +19,7 @@ import ToastContainer, { showToast } from '../components/shared/Toast';
 import { TripSelect } from '../components/TripSelect';
 import { RailRowMenu } from '../components/trip/RailRowMenu';
 import { RAIL_MENU_STYLES } from '../components/trip/TimelineRail.styles';
-import TripCountryField from '../components/trip/TripCountryField';
+import TripCountryStep from '../components/trip/TripCountryStep';
 import TripCurrencyStep from '../components/trip/TripCurrencyStep';
 import TripDestinationStep from '../components/trip/TripDestinationStep';
 import { currencyFieldProps, useTripCurrencySettings } from '../components/trip/TripCurrencySection';
@@ -208,7 +208,9 @@ const LANGUAGES: Array<{ value: Lang; label: string }> = [
   { value: 'ja', label: '日本語' },
 ];
 
-type Step = 'destinations' | 'currencies' | null;
+type Step = 'destinations' | 'countries' | 'currencies' | null;
+
+const PUBLIC_NOTE = '任何知道網址的人都能看到完整行程，包含訂位資訊、備註與緊急聯絡人。';
 
 export default function EditTripPage() {
   const auth = useRequireAuth();
@@ -227,6 +229,7 @@ export default function EditTripPage() {
   const [description, setDescription] = useState('');
   const [lang, setLang] = useState<Lang>('zh-TW');
   const [published, setPublished] = useState(0);
+  const [confirmingPublish, setConfirmingPublish] = useState(false);
   const [baseCountries, setBaseCountries] = useState<string[]>([]);
   const [baseFromDestinations, setBaseFromDestinations] = useState<string[]>([]);
   const [countryChoices, setCountryChoices] = useState(NO_COUNTRY_CHOICES);
@@ -550,6 +553,20 @@ export default function EditTripPage() {
         />
       ),
     },
+    countries: {
+      title: '國家',
+      onBack: () => setStep(null),
+      content: (
+        <TripCountryStep
+          options={countryOptions}
+          selected={countries}
+          suggested={[...fromDestinations, ...destinationCountries]}
+          hasDestinations={destinations.length > 0}
+          onAdd={(code) => setCountryChoices((c) => addCountry(c, code))}
+          onRemove={(code) => setCountryChoices((c) => removeCountry(c, code))}
+        />
+      ),
+    },
     currencies: { title: '旅行幣別', onBack: () => setStep(null), content: currencyStep && <TripCurrencyStep {...currencyStep} /> },
   };
 
@@ -588,14 +605,7 @@ export default function EditTripPage() {
                 </div>
               )}
               <FormRow label="目的地" value={destinations.map((d) => d.name).join('、') || '選擇'} onPress={() => setStep('destinations')} testId="edit-trip-destinations" />
-              <TripCountryField
-                options={countryOptions}
-                selected={countries}
-                suggested={[...fromDestinations, ...destinationCountries]}
-                hasDestinations={destinations.length > 0}
-                onAdd={(code) => setCountryChoices((c) => addCountry(c, code))}
-                onRemove={(code) => setCountryChoices((c) => removeCountry(c, code))}
-              />
+              <FormRow label="國家" value={countries.map(countryName).join('、') || '選擇'} onPress={() => setStep('countries')} testId="edit-trip-countries" />
             </FormGroup>
 
             {days === null && (
@@ -634,10 +644,10 @@ export default function EditTripPage() {
             <FormGroup
               title="發布"
               note={published
-                ? '任何知道網址的人都能看到完整行程，包含訂位資訊、備註與緊急聯絡人。'
-                : '目前只有旅伴看得到。公開後，任何知道網址的人都能看到完整行程，包含訂位資訊、備註與緊急聯絡人。'}
+                ? PUBLIC_NOTE
+                : `目前只有旅伴看得到。公開後，${PUBLIC_NOTE}`}
             >
-              <FormSwitchRow label="公開行程" checked={published === 1} onChange={(on) => setPublished(on ? 1 : 0)} testId="edit-trip-published" />
+              <FormSwitchRow label="公開行程" checked={published === 1} onChange={(on) => (on ? setConfirmingPublish(true) : setPublished(0))} testId="edit-trip-published" />
             </FormGroup>
 
             <FormGroup title="描述">
@@ -658,6 +668,15 @@ export default function EditTripPage() {
           </>
         )}
       </FormSheet>
+      <ConfirmModal
+        open={confirmingPublish}
+        title="公開這個行程？"
+        message={`上線後，${PUBLIC_NOTE}`}
+        confirmLabel="公開"
+        confirmTone="primary"
+        onConfirm={() => { setPublished(1); setConfirmingPublish(false); }}
+        onCancel={() => setConfirmingPublish(false)}
+      />
       <ConfirmModal
         open={!!pendingDelete}
         title={pendingDelete ? `刪除 Day ${pendingDelete.dayNum}？` : ''}

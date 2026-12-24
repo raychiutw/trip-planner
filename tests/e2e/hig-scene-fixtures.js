@@ -505,6 +505,16 @@ const discardNewTrip = async (page) => {
   await page.getByTestId('new-trip-page-cancel').click();
 };
 const openTripCurrencies = (page) => page.getByTestId('edit-trip-currencies').click();
+const draftTrip = async (page) => {
+  await page.route(new RegExp(`/api/trips/${TRIP}$`), (r) => (r.request().method() === 'GET'
+    ? r.fulfill(json({ id: TRIP, title: '2026 沖繩自駕五日遊', description: '', countries: 'JP,KR', destinationCountries: 'JP', published: 0, lang: 'zh-TW', destinations: [{ destOrder: 1, name: '那霸', country: 'JP' }] }))
+    : r.fallback()));
+};
+const openTripCountries = async (page) => {
+  await page.getByTestId('edit-trip-countries').click();
+  await page.getByTestId('trip-country-pick').click();
+};
+const confirmPublish = (page) => page.getByTestId('edit-trip-published').click();
 const expandStopStart = (page) => page.getByTestId('edit-entry-start-time').getByRole('button').first().click();
 const openStopPlaceMenu = async (page) => {
   await page.getByTestId('edit-entry-alt-more-201').click();
@@ -941,6 +951,8 @@ const SCENES = [
   { name: 'trip-history-error', path: `/trip/${TRIP}/history`, viewports: SHEET, stub: stubAudit(json(errBody('SYS_INTERNAL'), 500)), proof: 'trip-history-error', proofText: '重試', intended: `500 /api/trips/${TRIP}/audit` },
   { name: 'trip-history-forbidden', path: `/trip/${TRIP}/history`, viewports: SHEET, stub: async (page) => { await asViewer(page); await stubAudit(json(errBody('PERM_DENIED'), 403))(page); }, proof: 'trip-history-forbidden', proofText: '沒有權限查看異動紀錄', intended: `403 /api/trips/${TRIP}/audit` },
   { name: 'trip-edit', path: `/trip/${TRIP}/edit`, viewports: SHEET, scope: EDIT_TRIP, proof: 'edit-trip-done' },
+  { name: 'trip-edit-countries', path: `/trip/${TRIP}/edit`, viewports: SHEET, scope: EDIT_TRIP, stub: draftTrip, act: openTripCountries, proof: 'trip-country-field', proofText: '依目的地帶入' },
+  { name: 'trip-edit-publish', path: `/trip/${TRIP}/edit`, viewports: SHEET, scope: '.tp-confirm-modal', stub: draftTrip, act: confirmPublish, proofText: '公開這個行程？' },
   { name: 'trip-edit-currencies', path: `/trip/${TRIP}/edit`, viewports: SHEET, scope: EDIT_TRIP, act: openTripCurrencies, proof: 'trip-currency-options' },
   { name: 'trip-add-stop', ...ADD_STOP_SCENE, proof: 'add-stop-search-input' },
   { name: 'trip-add-stop-search', ...ADD_STOP_SCENE, act: pickStops, proofText: '新增 2 個停留點' },
