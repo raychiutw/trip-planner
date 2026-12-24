@@ -19,14 +19,14 @@ for (const [vpName, vp] of [['手機', { width: 390, height: 844 }], ['桌機', 
     const h1 = page.getByTestId('trip-hero').getByRole('heading', { level: 1, name: TITLE });
     const trigger = h1.getByRole('button', { name: TITLE });
     await expect(trigger).toBeInViewport();
-    await expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
+    await expect(trigger).toHaveAttribute('aria-haspopup', 'dialog');
     const box = await trigger.boundingBox();
     expect(box && box.height).toBeGreaterThanOrEqual(44);
     await trigger.click();
     await expect(trigger).toHaveAttribute('aria-expanded', 'true');
-    const menu = page.getByRole('menu');
-    await expect(menu.getByRole('menuitemradio', { name: new RegExp(TITLE) })).toHaveAttribute('aria-checked', 'true');
-    await menu.getByRole('menuitemradio', { name: new RegExp(OTHER_TITLE) }).click();
+    const picker = page.getByRole('dialog', { name: '切換行程' });
+    await expect(picker.getByRole('button', { name: new RegExp(TITLE) })).toHaveAttribute('aria-current', 'true');
+    await picker.getByRole('button', { name: new RegExp(OTHER_TITLE) }).click();
     await expect(page).toHaveURL(new RegExp(`selected=${OTHER}`));
     await expect(page.getByTestId('trip-hero').getByRole('heading', { level: 1, name: OTHER_TITLE })).toBeVisible();
   });
@@ -83,6 +83,6 @@ test('手機捲過 hero 後，標題列的切換行程仍可用', async ({ page 
   const trigger = page.getByTestId('titlebar').getByTestId('trips-trip-title');
   await expect(trigger).toBeVisible();
   await trigger.click();
-  await page.getByRole('menu').getByRole('menuitemradio', { name: new RegExp(OTHER_TITLE) }).click();
+  await page.getByRole('dialog', { name: '切換行程' }).getByRole('button', { name: new RegExp(OTHER_TITLE) }).click();
   await expect(page).toHaveURL(new RegExp(`selected=${OTHER}`));
 });
