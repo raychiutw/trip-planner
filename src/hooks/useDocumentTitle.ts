@@ -19,6 +19,7 @@ const PAGES_BEFORE_TABS: ReadonlyArray<[RegExp, string, boolean]> = [
   [/^\/trip\/[^/]+\/stop\/[^/]+\/change-poi/, '換景點', true],
   [/^\/trip\/[^/]+\/stop\/[^/]+\/edit/, '編輯停留點', true],
   [/^\/trip\/[^/]+\/stop\/[^/]+\/places/, '管理地點', true],
+  [/^\/trip\/[^/]+\/stop\/[^/]+\/place-info/, '編輯地點資訊', true],
   [/^\/trip\/[^/]+\/edit/, '編輯行程', true],
   [/^\/trip\/[^/]+\/add-stop/, '新增停留點', true],
   [/^\/trip\/[^/]+\/collab/, '共編', true],

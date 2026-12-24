@@ -55,7 +55,7 @@ export interface UseGoogleMapOptions {
   /** 2026-07-21 owner「地圖點選 Google POI」：enable Google's native POI icon
    *  clicks (business/attraction markers baked into the map tiles). Default
    *  **false** — only callers that pass onPoiClick opt in; other useGoogleMap
-   *  callers (e.g. LocationPickerMap) keep today's behaviour unchanged. */
+   *  callers (e.g. LocationPicker) keep today's behaviour unchanged. */
   clickableIcons?: boolean;
   /** Fired when a Google-native POI icon is tapped (only reachable when
    *  clickableIcons=true). See classifyMapClick (lib/mapHelpers.ts) for the
@@ -189,7 +189,7 @@ export function useGoogleMap(opts: UseGoogleMapOptions = {}): UseGoogleMap {
             position: google.maps.ControlPosition[zoomControlPosition],
           },
           gestureHandling: 'greedy', // mobile single-finger pan
-          // 2026-07-21：預設仍關閉（現有行為不變，如 LocationPickerMap）；地圖頁
+          // 2026-07-21：預設仍關閉（現有行為不變，如 LocationPicker）；地圖頁
           // 傳 onPoiClick 時才開，讓 user 點 Google 原生 POI 圖示。
           clickableIcons,
           // v2.31.75: AdvancedMarkerElement requires a mapId to render.

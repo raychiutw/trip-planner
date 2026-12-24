@@ -27,8 +27,9 @@ describe('resolveDesktopMiddleColumnTripId', () => {
     ['/trip/t1/stop/42/move', 't1'],
     ['/trip/t1/stop/42/change-poi', 't1'],
     ['/trip/t1/stop/42/places', 't1'],
+    ['/trip/t1/stop/42/place-info', 't1'],
     ['/trip/t1/stop/42/edit', 't1'],
-  ])('%s → %s（7 條操作路由都要中欄顯示 TripPage）', (pathname, expected) => {
+  ])('%s → %s（8 條操作路由都要中欄顯示 TripPage）', (pathname, expected) => {
     expect(resolveDesktopMiddleColumnTripId(pathname, '')).toBe(expected);
   });
 
@@ -58,7 +59,7 @@ describe('resolveDesktopMiddleColumnTripId', () => {
 describe('TRIP_STACK_OPERATION_PATTERNS cross-check against main.tsx route 表', () => {
   const MAIN = readFileSync(join(__dirname, '../../src/entries/main.tsx'), 'utf8');
 
-  it('main.tsx 的 <Route element={<TripStackLayout />}> 區塊剛好有 7 條操作路由', () => {
+  it('main.tsx 的 <Route element={<TripStackLayout />}> 區塊剛好有 8 條操作路由', () => {
     const block = MAIN.match(/<Route element=\{<TripStackLayout \/>\}>([\s\S]*?)<\/Route>/);
     expect(block).toBeTruthy();
     const paths = [...(block?.[1] ?? '').matchAll(/path="([^"]+)"/g)].map((m) => m[1]);
@@ -70,6 +71,7 @@ describe('TRIP_STACK_OPERATION_PATTERNS cross-check against main.tsx route 表',
         'stop/:entryId/move',
         'stop/:entryId/change-poi',
         'stop/:entryId/places',
+        'stop/:entryId/place-info',
         'stop/:entryId/edit',
       ].sort(),
     );
