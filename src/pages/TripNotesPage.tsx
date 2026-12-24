@@ -5,7 +5,7 @@
  * 新增與編輯在視窗裡（NoteSheet），五類的欄位與清單文字在 lib/noteForms.ts。
  */
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import AppShell from '../components/shell/AppShell';
 import DesktopSidebarConnected from '../components/shell/DesktopSidebarConnected';
 import GlobalBottomNav from '../components/shell/GlobalBottomNav';
@@ -67,7 +67,6 @@ export default function TripNotesPage() {
   const { user } = useCurrentUser();
   const { tripId = '', section } = useParams<{ tripId: string; section: string }>();
   const navigate = useNavigate();
-  const location = useLocation();
   const { trips: myTrips } = useMyTrips(user?.id);
   const myTrip = myTrips?.find((t) => t.tripId === tripId);
   const canEdit = canEditTrip(myTrip, user?.id);
@@ -100,10 +99,7 @@ export default function TripNotesPage() {
 
   const spec = NOTE_SECTIONS.find((s) => s.key === section);
   const backToTrip = useNavigateBack(tripId ? routes.tripsSelected(tripId) : routes.trips());
-  const backToOverview = () => {
-    if ((location.state as { fromNotes?: boolean } | null)?.fromNotes) navigate(-1);
-    else navigate(routes.tripNotes(tripId), { replace: true });
-  };
+  const backToOverview = () => navigate(routes.tripNotes(tripId), { replace: true });
   if (section && !spec) return <Navigate to={routes.tripNotes(tripId)} replace />;
 
   const items = data && spec ? rowsOf(data, spec) : [];
@@ -135,7 +131,7 @@ export default function TripNotesPage() {
                 type="button"
                 className="tp-notes-tile"
                 data-tone={s.tone}
-                onClick={() => navigate(routes.tripNotes(tripId, s.key), { state: { fromNotes: true } })}
+                onClick={() => navigate(routes.tripNotes(tripId, s.key))}
                 aria-label={`${s.title}，${rows.length} 筆`}
                 data-testid={`trip-notes-tile-${s.key}`}
               >
