@@ -39,7 +39,7 @@ export function currencyLabel(code: string, currencies: readonly CurrencyInfo[])
   return name ? `${name} ${code}` : code;
 }
 
-interface TripCurrencyFieldProps {
+export interface TripCurrencyFieldProps {
   rowClassName: string;
   currencies: readonly CurrencyInfo[];
   value: CurrencyDraft;

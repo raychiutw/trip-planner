@@ -19,7 +19,6 @@ describe('第三欄底色', () => {
     ['pages/CollabPage.tsx', '.tp-collab-shell'],
     ['pages/TripHealthCheckPage.tsx', '.tp-ai-health-shell'],
     ['pages/TripNotesPage.tsx', '.tp-notes-shell'],
-    ['pages/EditTripPage.tsx', '.tp-edit-page-shell'],
     ['pages/AddStopPage.tsx', '.tp-add-stop-page-shell'],
     ['pages/AddEntryPage.tsx', '.tp-add-entry-shell'],
     ['pages/EntryActionPage.tsx', '.tp-entry-action-shell'],

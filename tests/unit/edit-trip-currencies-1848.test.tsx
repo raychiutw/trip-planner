@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import EditTripPage from '../../src/pages/EditTripPage';
-import { pickFromTripSelect } from './__helpers__/tripSelect';
+import { openStep } from './__helpers__/tripForm';
 
 const apiFetchRaw = vi.fn<(path: string, init?: RequestInit) => Promise<Response>>();
 const user = vi.hoisted(() => ({ id: 'u1', email: 'owner@example.com' }));
@@ -14,9 +14,6 @@ vi.mock('../../src/hooks/useMyTrips', async (importActual) => ({
   ...(await importActual<typeof import('../../src/hooks/useMyTrips')>()),
   useMyTrips: () => ({ status: 'ready', trips: [{ tripId: 't1', role: myRole.value, ownerUserId: 'someone' }] }),
 }));
-vi.mock('../../src/components/shell/OperationShell', () => ({ default: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
-vi.mock('../../src/components/shell/DesktopSidebarConnected', () => ({ default: () => null }));
-vi.mock('../../src/components/shell/GlobalBottomNav', () => ({ default: () => null }));
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const CURRENCIES = [
@@ -65,8 +62,13 @@ function setup({ countries = 'JP', initial = settings() }: { countries?: string 
 }
 
 const field = () => screen.getByTestId('trip-currency-field');
-const travelList = () => within(field()).getByRole('list', { name: '旅行幣別' });
-const travelCodes = () => within(travelList()).getAllByRole('listitem').map((li) => li.getAttribute('data-code'));
+const travelRows = () => within(screen.getByTestId('trip-currency-travel')).queryAllByTestId(/^trip-currency-travel-/);
+const travelCodes = () => travelRows().map((row) => row.dataset.testid!.slice(-3));
+const option = (name: string) => within(field()).getByRole('checkbox', { name });
+async function openCurrencies() {
+  await screen.findByTestId('edit-trip-currencies');
+  openStep('edit-trip', 'currencies');
+}
 
 beforeEach(() => {
   apiFetchRaw.mockReset();
@@ -84,18 +86,17 @@ afterEach(() => {
 describe('編輯行程的幣別區塊（#1848）', () => {
   it('依順序列出旅行幣別，第一個標成預設，並顯示本國幣別', async () => {
     setup();
-    await within(await screen.findByTestId('trip-currency-field')).findByText(/日圓/);
+    await openCurrencies();
     expect(travelCodes()).toEqual(['JPY', 'EUR']);
-    expect(within(travelList()).getAllByRole('listitem')[0]).toHaveTextContent('預設');
+    expect(within(travelRows()[0]!).getByRole('img', { name: '預設' })).toBeInTheDocument();
+    expect(within(travelRows()[1]!).queryByRole('img', { name: '預設' })).toBeNull();
     expect(within(field()).getByTestId('trip-currency-home')).toHaveTextContent('新台幣');
   });
 
-  it('平常不能排序或移除；按「編輯」後調順序就帶 version 存', async () => {
+  it('把另一個幣別設為預設，就帶 version 存', async () => {
     setup();
-    await within(await screen.findByTestId('trip-currency-field')).findByText(/日圓/);
-    expect(within(field()).queryByRole('button', { name: /移除幣別/ })).toBeNull();
-    fireEvent.click(within(field()).getByRole('button', { name: '編輯' }));
-    fireEvent.click(within(field()).getByRole('button', { name: '下移：日圓 JPY' }));
+    await openCurrencies();
+    fireEvent.click(within(field()).getByRole('button', { name: '設為預設：歐元 EUR' }));
     await waitFor(() => expect(patches).toEqual([{ expectedVersion: 2, travelCurrencies: ['EUR', 'JPY'] }]));
     await waitFor(() => expect(travelCodes()).toEqual(['EUR', 'JPY']));
   });
@@ -103,9 +104,8 @@ describe('編輯行程的幣別區塊（#1848）', () => {
   it('移除已有支出使用的幣別：顯示是哪個幣別，清單回復', async () => {
     patchResponder = () => json({ error: { code: 'EXPENSE_CURRENCY_IN_USE', currencies: ['EUR'], message: '幣別使用中' } }, 409);
     setup();
-    await within(await screen.findByTestId('trip-currency-field')).findByText(/日圓/);
-    fireEvent.click(within(field()).getByRole('button', { name: '編輯' }));
-    fireEvent.click(within(field()).getByRole('button', { name: '移除幣別：歐元 EUR' }));
+    await openCurrencies();
+    fireEvent.click(option('歐元 EUR'));
     expect(await within(field()).findByRole('alert')).toHaveTextContent('歐元 EUR 已有支出或還款使用，不能移除');
     expect(travelCodes()).toEqual(['JPY', 'EUR']);
     expect(patches).toHaveLength(1);
@@ -117,9 +117,8 @@ describe('編輯行程的幣別區塊（#1848）', () => {
       return json({ error: { code: 'STALE_ENTRY', message: 'stale' } }, 409);
     };
     setup();
-    await within(await screen.findByTestId('trip-currency-field')).findByText(/日圓/);
-    fireEvent.click(within(field()).getByRole('button', { name: '編輯' }));
-    fireEvent.click(within(field()).getByRole('button', { name: '移除幣別：歐元 EUR' }));
+    await openCurrencies();
+    fireEvent.click(option('歐元 EUR'));
     expect(await within(field()).findByRole('alert')).toHaveTextContent('幣別設定已被其他人更新');
     await waitFor(() => expect(travelCodes()).toEqual(['KRW']));
   });
@@ -127,9 +126,8 @@ describe('編輯行程的幣別區塊（#1848）', () => {
   it('其他錯誤：顯示原因、回復，不自動重試', async () => {
     patchResponder = () => json({ error: { code: 'SYS_INTERNAL', message: '伺服器錯誤' } }, 500);
     setup();
-    await within(await screen.findByTestId('trip-currency-field')).findByText(/日圓/);
-    fireEvent.click(within(field()).getByRole('button', { name: '編輯' }));
-    fireEvent.click(within(field()).getByRole('button', { name: '移除幣別：歐元 EUR' }));
+    await openCurrencies();
+    fireEvent.click(option('歐元 EUR'));
     expect(await within(field()).findByRole('alert')).toHaveTextContent('幣別設定沒有存到');
     expect(travelCodes()).toEqual(['JPY', 'EUR']);
     await new Promise((r) => setTimeout(r, 1200));
@@ -138,9 +136,8 @@ describe('編輯行程的幣別區塊（#1848）', () => {
 
   it('要移除的是結算幣別：不送出，請使用者先改結算幣別', async () => {
     setup({ initial: settings({ settlementCurrency: 'EUR', rates: { TWD: '0.03', JPY: '0.006' } }) });
-    await within(await screen.findByTestId('trip-currency-field')).findByText(/日圓/);
-    fireEvent.click(within(field()).getByRole('button', { name: '編輯' }));
-    fireEvent.click(within(field()).getByRole('button', { name: '移除幣別：歐元 EUR' }));
+    await openCurrencies();
+    fireEvent.click(option('歐元 EUR'));
     expect(await within(field()).findByRole('alert')).toHaveTextContent('歐元 EUR 是合併結算用的結算幣別');
     expect(travelCodes()).toEqual(['JPY', 'EUR']);
     expect(patches).toHaveLength(0);
@@ -149,9 +146,9 @@ describe('編輯行程的幣別區塊（#1848）', () => {
   it('viewer：幣別區塊唯讀', async () => {
     myRole.value = 'viewer';
     setup();
-    await within(await screen.findByTestId('trip-currency-field')).findByText(/日圓/);
-    expect(within(field()).queryByRole('button', { name: '編輯' })).toBeNull();
-    expect(within(field()).queryByTestId('trip-currency-add')).toBeNull();
+    await openCurrencies();
+    expect(within(field()).queryByRole('button', { name: /設為預設/ })).toBeNull();
+    expect(option('歐元 EUR')).toBeDisabled();
     expect(within(field()).getByRole('button', { name: /本國幣別/ })).toBeDisabled();
   });
 });
@@ -161,7 +158,7 @@ describe('沒設定過幣別的舊行程（#1848）', () => {
 
   it('依行程國家建議旅行幣別，按「確認幣別」才寫入', async () => {
     setup({ countries: 'JP,FR', initial: unset() });
-    await within(await screen.findByTestId('trip-currency-field')).findByText(/日圓/);
+    await openCurrencies();
     expect(travelCodes()).toEqual(['JPY', 'EUR']);
     expect(within(field()).getByRole('status')).toHaveTextContent('還沒設定旅行幣別');
     expect(patches).toHaveLength(0);
@@ -172,9 +169,8 @@ describe('沒設定過幣別的舊行程（#1848）', () => {
 
   it('確認前可以先調整建議，確認時送出調整後的清單', async () => {
     setup({ countries: 'JP,FR', initial: unset() });
-    await within(await screen.findByTestId('trip-currency-field')).findByText(/日圓/);
-    fireEvent.click(within(field()).getByRole('button', { name: '編輯' }));
-    fireEvent.click(within(field()).getByRole('button', { name: '移除幣別：日圓 JPY' }));
+    await openCurrencies();
+    fireEvent.click(option('日圓 JPY'));
     expect(patches).toHaveLength(0);
     fireEvent.click(within(field()).getByRole('button', { name: '確認幣別' }));
     await waitFor(() => expect(patches).toEqual([{ expectedVersion: 0, travelCurrencies: ['EUR'] }]));
@@ -182,7 +178,7 @@ describe('沒設定過幣別的舊行程（#1848）', () => {
 
   it('沒有國家可建議：確認時仍寫入空的旅行幣別', async () => {
     setup({ countries: null, initial: unset() });
-    await screen.findByTestId('trip-currency-field');
+    await openCurrencies();
     expect(within(field()).getByText('未設定（用本國幣別記帳）')).toBeInTheDocument();
     fireEvent.click(within(field()).getByRole('button', { name: '確認幣別' }));
     await waitFor(() => expect(patches).toEqual([{ expectedVersion: 0, travelCurrencies: [] }]));
@@ -191,7 +187,7 @@ describe('沒設定過幣別的舊行程（#1848）', () => {
   it('viewer：顯示建議但不能確認', async () => {
     myRole.value = 'viewer';
     setup({ countries: 'JP', initial: unset() });
-    await within(await screen.findByTestId('trip-currency-field')).findByText(/日圓/);
+    await openCurrencies();
     expect(travelCodes()).toEqual(['JPY']);
     expect(within(field()).queryByRole('button', { name: '確認幣別' })).toBeNull();
   });
@@ -201,7 +197,7 @@ describe('編輯頁自動儲存遇到錯誤（#1848）', () => {
   it('行程儲存失敗後不再自動重試，使用者再改才重送', async () => {
     putResponder = () => json({ error: { code: 'SYS_INTERNAL', message: '伺服器錯誤' } }, 500);
     setup();
-    await screen.findByTestId('trip-currency-field');
+    await screen.findByTestId('edit-trip-title-input');
     fireEvent.change(screen.getByTestId('edit-trip-title-input'), { target: { value: '改標題' } });
     await waitFor(() => expect(puts).toHaveLength(1), { timeout: 3000 });
     await new Promise((r) => setTimeout(r, 2000));
@@ -215,9 +211,10 @@ describe('分帳設定只能在線上修改（#1848）', () => {
   it('離線：停用幣別區塊並說明原因', async () => {
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
     setup();
-    await within(await screen.findByTestId('trip-currency-field')).findByText(/日圓/);
+    await openCurrencies();
     expect(within(field()).getByRole('status')).toHaveTextContent('幣別設定需要連線');
-    expect(within(field()).getByRole('button', { name: '編輯' })).toBeDisabled();
+    expect(within(field()).getByRole('button', { name: '設為預設：歐元 EUR' })).toBeDisabled();
+    expect(option('歐元 EUR')).toBeDisabled();
     expect(within(field()).getByRole('button', { name: /本國幣別/ })).toBeDisabled();
   });
 });

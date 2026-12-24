@@ -1122,7 +1122,7 @@ body.dark {
     position: fixed;
     left: 0; right: 0;
     bottom: calc(var(--nav-height-mobile, 80px) + env(safe-area-inset-bottom, 0px) + 12px);
-    z-index: 250;
+    z-index: calc(var(--z-modal) + 10);
     display: flex; flex-direction: column; align-items: center; gap: 8px;
     padding: 0 16px;
     pointer-events: none;
@@ -2034,6 +2034,174 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
   .tp-form-summary { padding-left: 32px; padding-right: 32px; }
   .tp-form-error-banner { margin-left: 32px; margin-right: 32px; }
 }
+
+/* ===== 表單：標題列、視窗、分組列（components/form，#1913）===== */
+.tp-form-bar {
+  position: sticky; top: 0; z-index: 3;
+  display: grid; grid-template-columns: minmax(44px, 1fr) minmax(0, auto) minmax(44px, 1fr);
+  align-items: center; gap: 10px;
+  padding: 14px 16px 10px;
+}
+.tp-form-bar.is-start { grid-template-columns: auto minmax(0, 1fr) minmax(44px, auto); }
+.tp-form-bar-shade {
+  --glass-alpha: 92%; --glass-filter: blur(14px);
+  position: absolute; inset: 0 0 -10px; z-index: -1;
+  pointer-events: none;
+  mask-image: linear-gradient(to bottom, black 78%, transparent);
+}
+.tp-form-bar-side { display: flex; align-items: center; min-width: 0; }
+.tp-form-bar-side.is-end { justify-content: flex-end; }
+.tp-form-bar-title {
+  margin: 0; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: var(--font-size-headline); font-weight: 600; line-height: 1.3;
+  color: var(--color-foreground);
+}
+.tp-form-bar-btn:not(.tp-btn-primary) { background: var(--color-secondary); }
+.tp-form-bar-btn .svg-icon { width: 20px; height: 20px; }
+.tp-form-bar-spinner {
+  width: 18px; height: 18px;
+  border: 2px solid currentColor; border-right-color: transparent;
+  border-radius: 50%;
+  animation: tp-spin 800ms linear infinite;
+}
+.tp-form-discard-scrim { position: fixed; inset: 0; z-index: 1; }
+.tp-form-discard {
+  position: absolute; top: calc(100% - 2px); left: 16px; z-index: 2;
+  padding: 6px;
+  border-radius: 28px;
+  background: var(--color-secondary);
+  box-shadow: var(--shadow-lg);
+  outline: none;
+}
+.tp-form-discard.is-end { left: auto; right: 16px; }
+.tp-form-discard-btn.tp-btn { background: transparent; }
+
+.tp-form-sheet-backdrop {
+  position: fixed; inset: 0; z-index: var(--z-modal);
+  display: flex; align-items: flex-end; justify-content: center;
+  background: rgba(20, 14, 9, 0.42);
+  animation: tp-form-sheet-fade 200ms ease-out;
+}
+.tp-form-sheet {
+  position: relative;
+  width: 100%;
+  height: calc(100dvh - env(safe-area-inset-top, 0px) - 12px);
+  overflow: hidden;
+  border-radius: 36px 36px 0 0;
+  background: var(--color-background);
+  color: var(--color-foreground);
+  outline: none;
+  transition: transform 200ms ease-out;
+  animation: tp-form-sheet-up 280ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.tp-form-sheet.is-dragging { transition: none; }
+.tp-form-sheet-body {
+  position: absolute; inset: 0;
+  overflow-y: auto; overscroll-behavior: contain;
+  scroll-padding: 76px 0 24px;
+  background: var(--color-background);
+  outline: none;
+}
+.tp-form-sheet-body[inert] { visibility: hidden; }
+.tp-form-sheet-body.is-step { animation: tp-form-sheet-push 240ms cubic-bezier(0.32, 0.72, 0, 1); }
+.tp-form-sheet-content { padding: 12px 16px calc(24px + env(safe-area-inset-bottom, 0px) + var(--kb-inset, 0px)); }
+.tp-form-sheet-body .tp-form-error-banner { margin: 12px 16px 6px; }
+@keyframes tp-form-sheet-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes tp-form-sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes tp-form-sheet-push { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes tp-form-sheet-in { from { opacity: 0; transform: translateY(12px) scale(0.98); } to { opacity: 1; transform: none; } }
+@media (min-width: 720px) {
+  .tp-form-sheet-backdrop { align-items: center; }
+  .tp-form-sheet {
+    width: min(580px, calc(100vw - 48px));
+    height: min(760px, 88dvh);
+    border-radius: 32px;
+    box-shadow: var(--shadow-lg);
+    animation-name: tp-form-sheet-in;
+  }
+}
+
+.tp-form-group { margin: 0 0 22px; }
+.tp-form-group-title { margin: 0 16px 8px; font-size: var(--font-size-footnote); font-weight: 600; line-height: 1.4; color: var(--color-accent-text); }
+.tp-form-group-note { margin: 8px 16px 0; font-size: var(--font-size-footnote); line-height: 1.5; color: var(--color-muted); }
+.tp-form-group-card { border-radius: var(--radius-grouped); background: var(--color-secondary); }
+.tp-form-group-card > * { position: relative; }
+.tp-form-group-card > * + *::before { content: ''; position: absolute; top: 0; left: 16px; right: 16px; height: 1px; background: var(--color-border); }
+.tp-form-line {
+  position: relative;
+  display: flex; align-items: center; gap: 12px;
+  width: 100%; min-height: 52px; box-sizing: border-box;
+  padding: 8px 16px;
+  border: 0; border-radius: var(--radius-grouped);
+  background: transparent;
+  color: var(--color-foreground);
+  font: inherit; font-size: var(--font-size-body); line-height: 1.35;
+  text-align: left;
+}
+button.tp-form-line { cursor: pointer; }
+button.tp-form-line:hover:not(:disabled) .tp-form-line-label { color: var(--color-accent-text); }
+button.tp-form-line:disabled { color: var(--color-muted); cursor: not-allowed; }
+button.tp-form-line:focus-visible, .tp-form-input:focus-visible, .tp-form-line:has(> input:focus-visible) { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+.tp-form-line.is-action:not(:disabled) { color: var(--color-accent-text); font-weight: 600; }
+.tp-form-line-label { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.tp-form-line-label small { display: block; font-size: var(--font-size-footnote); font-weight: 400; color: var(--color-muted); }
+.tp-form-line-value { flex: 0 1 auto; min-width: 0; max-width: 62%; text-align: right; color: var(--color-muted); overflow-wrap: anywhere; }
+.tp-form-line-chevron { display: inline-flex; flex: none; color: var(--color-muted); }
+.tp-form-line-chevron .svg-icon { width: 16px; height: 16px; }
+.tp-form-line-num {
+  flex: none; display: grid; place-items: center;
+  width: 34px; height: 34px; border-radius: 11px;
+  background: var(--color-accent-fill); color: var(--color-accent-foreground);
+  font-size: var(--font-size-subheadline); font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.tp-form-input {
+  display: block; width: 100%; min-height: 52px; box-sizing: border-box;
+  padding: 14px 16px;
+  border: 0; border-radius: var(--radius-grouped);
+  background: transparent;
+  color: var(--color-foreground);
+  font: inherit; font-size: var(--font-size-body); line-height: 1.5;
+}
+textarea.tp-form-input { min-height: 96px; resize: none; field-sizing: content; }
+.tp-form-input::placeholder { color: var(--color-muted); opacity: 1; }
+.tp-form-picker-trigger { color: var(--color-accent-text); }
+.tp-form-picker-trigger.is-placeholder { color: var(--color-muted); }
+.tp-form-picker-panel { padding: 4px 16px 14px; }
+.tp-form-picker-clear { display: flex; margin: 10px auto 0; }
+.tp-form-picker-panel .tp-time-cell { min-height: 44px; }
+.tp-form-step { width: 36px; padding: 0; }
+.tp-form-step::after { inset: -4px; }
+.tp-form-step-value { min-width: 48px; text-align: center; font-variant-numeric: tabular-nums; }
+.tp-form-sheet-content > .tp-segment { margin-bottom: 22px; }
+.tp-form-line .tp-select { width: auto; min-width: 0; }
+.tp-form-line .tp-select-trigger, .tp-form-line .tp-select-trigger[data-open] { gap: 4px; min-height: 44px; margin: -4px 0; padding: 0; border: 0; background: transparent; box-shadow: none; color: var(--color-muted); font-weight: 400; }
+.tp-form-switch {
+  appearance: none; flex: none; position: relative;
+  box-sizing: border-box; width: 64px; height: 44px; margin: -4px -6px;
+  border: 6px solid transparent; border-radius: var(--radius-full);
+  background: var(--color-line-strong) padding-box;
+  cursor: pointer; transition: background-color 150ms;
+}
+.tp-form-switch::before {
+  content: ''; position: absolute; top: 3px; left: 3px;
+  width: 26px; height: 26px; border-radius: 50%;
+  background: var(--color-background); transition: transform 150ms;
+}
+.tp-form-switch:checked { background-color: var(--color-accent-fill); }
+.tp-form-switch:checked::before { transform: translateX(20px); }
+.tp-form-switch:disabled { opacity: 0.5; cursor: not-allowed; }
+.tp-form-check { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.tp-form-check:disabled { cursor: not-allowed; }
+.tp-form-check-mark {
+  flex: none; display: grid; place-items: center;
+  width: 24px; height: 24px; box-sizing: border-box;
+  border: 2px solid var(--color-muted); border-radius: 50%;
+  color: var(--color-accent-foreground);
+}
+.tp-form-check-mark .svg-icon { width: 14px; height: 14px; visibility: hidden; }
+.tp-form-check:checked + .tp-form-check-mark { border-color: var(--color-accent-fill); background: var(--color-accent-fill); }
+.tp-form-check:checked + .tp-form-check-mark .svg-icon { visibility: visible; }
 
 /* Icon-only TitleBar button — for menu triggers (e.g. OverflowMenu ⋯).
  * 跟 .tp-titlebar-action 同 family 但永遠 icon-only,沒 border / label。

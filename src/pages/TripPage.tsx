@@ -2,6 +2,7 @@ import { Suspense, useState, useEffect, useMemo, useCallback, useRef, useImperat
 import { lazyWithRetry } from '../lib/lazyWithRetry';
 import { createPortal } from 'react-dom';
 import { useLocation, useParams, useNavigate } from 'react-router-dom';
+import { useCoveredBySheet } from '../contexts/SheetRouteContext';
 import { DndContext, closestCenter, type DragEndEvent } from '@dnd-kit/core';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useOfflineToast } from '../hooks/useOfflineToast';
@@ -232,6 +233,10 @@ export interface TripPageHandle {
   openAddStop: () => void;
 }
 
+function replaceDayHash(covered: boolean, hash: string) {
+  if (!covered) history.replaceState(history.state, '', hash);
+}
+
 function TripPageInner(
   { tripId: propTripId, noShell = false, usePortalMain = false, portalNode = null }: TripPageProps,
   ref: React.Ref<TripPageHandle>,
@@ -270,6 +275,8 @@ function TripPageInner(
   /* --- Scroll restore when returning from StopDetailPage --- */
   useScrollRestoreOnBack();
   const scrollAnchorRef = useRef<string | undefined>(undefined);
+  const coveredRef = useRef(false);
+  coveredRef.current = useCoveredBySheet();
   scrollAnchorRef.current = (useLocation().state as ScrollAnchorState | null)?.scrollAnchor;
 
   /* --- Online status + offline/reconnect toasts --- */
@@ -553,7 +560,7 @@ function TripPageInner(
       scrollDayRef.current = dayNum;
       switchDay(dayNum);
       scrollToDay(dayNum);
-      history.replaceState(null, '', '#day' + dayNum);
+      replaceDayHash(coveredRef.current, '#day' + dayNum);
     },
     [switchDay],
   );
@@ -638,7 +645,7 @@ function TripPageInner(
     // 在初始 resolve 完同步推合法 hash 進 URL，避免分享連結時沒有日期錨點。
     const initialHash = computeInitialHash(dayNums, hash, localToday, autoScrollDates);
     if (initialHash && window.location.hash !== initialHash) {
-      history.replaceState(null, '', initialHash);
+      replaceDayHash(coveredRef.current, initialHash);
     }
 
     // Auto-locate to today (timezone-aware)
@@ -707,7 +714,7 @@ function TripPageInner(
           switchDay(activeDayNum);
           const newHash = '#day' + activeDayNum;
           if (window.location.hash !== newHash) {
-            history.replaceState(null, '', newHash);
+            replaceDayHash(coveredRef.current, newHash);
           }
         }
       }

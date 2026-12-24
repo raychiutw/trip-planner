@@ -40,13 +40,14 @@ test.describe('QA Flow 1 — 新增行程', () => {
     await expect(page.getByTestId('new-trip-page')).toBeVisible();
 
     // 搜尋目的地 → mock 回沖繩美麗海水族館 (place_id ChIJPZ5hUjH65DQR_p_dD3CmCOo)
-    await page.getByTestId('new-trip-destination-input').fill('沖繩');
-    await expect(page.getByTestId('new-trip-dest-dropdown')).toBeVisible();
-    await page.getByTestId('new-trip-dest-result-ChIJPZ5hUjH65DQR_p_dD3CmCOo').click();
-    await expect(page.getByTestId('new-trip-destination-row-ChIJPZ5hUjH65DQR_p_dD3CmCOo')).toBeVisible();
+    await page.getByTestId('new-trip-destinations').click();
+    await page.getByTestId('destination-search-input').fill('沖繩');
+    await expect(page.getByTestId('destination-results')).toBeVisible();
+    await page.getByTestId('destination-result-ChIJPZ5hUjH65DQR_p_dD3CmCOo').click();
+    await expect(page.getByTestId('destination-selected-ChIJPZ5hUjH65DQR_p_dD3CmCOo')).toBeVisible();
+    await page.getByRole('button', { name: '返回', exact: true }).click();
 
-    // 預設 dateMode = select → 用 TripDatePicker helper 選 start/end
-    // (v2.33.17 之後 native <input type="date"> 已換成 TripDatePicker)
+    // 預設「固定日期」→ 日期在欄位下方展開
     await pickDate(page, 'new-trip-start-input', '2026-08-01');
     await pickDate(page, 'new-trip-end-input', '2026-08-05');
 

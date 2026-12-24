@@ -3,7 +3,7 @@
  * root-cause 修復。
  *
  * Root cause：`/trips?selected=X`（TripsListPage embedded 詳情，2-pane）與
- * `/trip/:tripId/{edit|add-stop|...}`（TripStackLayout 中欄，3-pane）是兩個
+ * `/trip/:tripId/{add-stop|add-entry|...}`（TripStackLayout 中欄，3-pane）是兩個
  * 完全獨立的頂層 Route element，過去各自 inline render 自己的 <TripPage>。
  * 路由在這兩者之間切換時，React 必然 unmount 一份、mount 另一份 —— TripPage
  * 內部沒有跨 mount 的 cache（無 react-query/SWR），重新 mount = 重新打 API，
@@ -32,9 +32,9 @@
  * 手機的操作頁是整頁 drill-down，沒有主區，tripId 為 null，這裡不 render 任何東西。
  */
 import { Suspense, useMemo, useRef, useState, type ForwardRefExoticComponent, type ReactNode, type RefAttributes } from 'react';
-import { useLocation } from 'react-router-dom';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { MQ_WIDE } from '../../lib/breakpoints';
+import { useBackgroundLocation } from '../../contexts/SheetRouteContext';
 import { TripPageHandleContext } from '../../contexts/TripPageHandleContext';
 import { TripMainPortalContext } from '../../contexts/TripMainPortalContext';
 import { resolveDesktopMiddleColumnTripId } from '../../lib/tripStackRoutes';
@@ -61,7 +61,7 @@ export interface TripPageHostProps {
 }
 
 export default function TripPageHost({ children }: TripPageHostProps) {
-  const location = useLocation();
+  const location = useBackgroundLocation();
   // 手機的操作頁是整頁，沒有主區可放；/trips 不分寬度都由這裡提供時間軸，跨過 720 才不會重新載入。
   const isWide = useMediaQuery(MQ_WIDE);
   const tripPageRef = useRef<TripPageHandle>(null);

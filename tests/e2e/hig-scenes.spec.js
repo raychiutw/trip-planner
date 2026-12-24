@@ -16,7 +16,7 @@ import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 const { setupApiMocks } = require('./api-mocks');
-const { SCENES, PAD_SCENES, setupSceneExtras, openScene, proveScene } = require('./hig-scene-fixtures');
+const { SCENES, setupSceneExtras, openScene, proveScene } = require('./hig-scene-fixtures');
 const { KNOWN_TAP_VIOLATIONS, LABEL_MAX, diffViolations } = require('./hig-known-violations');
 const { lookViolations } = require('./hig-look-rules');
 
@@ -94,7 +94,7 @@ async function tapViolations(page, scope) {
   );
 }
 
-for (const scene of [...SCENES, ...PAD_SCENES]) {
+for (const scene of SCENES) {
   for (const vp of VIEWPORTS.filter((v) => (scene.viewports ?? ['mobile', 'desktop']).includes(v.key))) {
     for (const scheme of SCHEMES) {
       test(`${scene.name} · ${vp.key} · ${scheme}`, async ({ page }) => {

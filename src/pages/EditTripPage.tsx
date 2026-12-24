@@ -1,70 +1,41 @@
 /**
- * EditTripPage — 編輯既有 trip 的全頁 form (取代 EditTripModal)。
+ * EditTripPage — 編輯既有行程的表單視窗，自動儲存。
  *
- * Route: `/trip/:tripId/edit`
- * 對應 DESIGN.md「Trip Form Pages」規範 (2026-05-03)：
- *   AppShell + sticky TitleBar(返回 + 標題 + 儲存 action) + content-max-w 1040 +
- *   form-first single-column + bottom 64px sticky actions
- *
- * Layout:
- *   AppShell
- *     sidebar: DesktopSidebarConnected (行程 active)
- *     main:
- *       TitleBar(編輯行程)  ← back / 「儲存」 action button
- *       content: form (含目的地 sortable / read-only date / title hint /
- *                description / lang / travel mode / publish toggle)
- *     bottomNav: GlobalBottomNav (行程 active)
- *
- * 進入路徑:
- *   - TripsListPage card kebab「編輯行程」 → navigate(`/trip/${tripId}/edit`)
- *
- * 跟舊 EditTripModal 差別:
- *   - 拿掉 portal / backdrop / close X button / ESC handler
- *   - 從 props 收 tripId 改成 useParams
- *   - 從 props 收 onClose/onSaved 改成 useNavigate
- *   - 取消走 useNavigateBack(routes.tripsSelected(id)) explicit URL，儲存後 navigate(`/trips?selected=:id`)
- *   - Form 邏輯 + state machine 完全沿用 EditTripModal v2.19.0
+ * Route: `/trip/:tripId/edit`（由 main.tsx 的 SheetRoutes 畫在前一個畫面上方；手機是底部視窗，iPad 與桌機置中）。
+ * 名稱、目的地、國家、發布、描述與語言在停下 800ms 後儲存；天數與日期、幣別各自即時送出。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { DndContext, closestCenter, type DragEndEvent } from '@dnd-kit/core';
-import { SortableContext, useSortable, verticalListSortingStrategy, arrayMove } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
+import { arrayMove } from '@dnd-kit/sortable';
 import { useRequireAuth } from '../hooks/useRequireAuth';
-import { useNavigateBack } from '../hooks/useNavigateBack';
-import { useSheetBehavior } from '../hooks/useSheetBehavior';
-import { routes } from '../lib/routes';
+import { useCloseSheet } from '../contexts/SheetRouteContext';
 import { apiErrorMessage, jsonData, typedApiRaw } from '../lib/api/typed';
 import { EVENT } from '../lib/events';
 import { deleteDay } from '../lib/tripMutations';
-import OperationShell from '../components/shell/OperationShell';
-import TitleBarPrimaryAction from '../components/shell/TitleBarPrimaryAction';
-import Icon from '../components/shared/Icon';
+import FormSheet from '../components/form/FormSheet';
+import { FormDateRow, FormGroup, FormRow, FormSwitchRow, FormTextAreaRow, FormTextRow } from '../components/form/FormRows';
 import ConfirmModal from '../components/shared/ConfirmModal';
 import ToastContainer, { showToast } from '../components/shared/Toast';
-import { TripDatePicker } from '../components/TripDatePicker';
 import { TripSelect } from '../components/TripSelect';
-import { TP_DRAG_ACCESSIBILITY } from '../lib/drag-announcements';
-import { TRIP_FORM_STYLES } from '../components/trip/_tripFormStyles';
+import { RailRowMenu } from '../components/trip/RailRowMenu';
+import { RAIL_MENU_STYLES } from '../components/trip/TimelineRail.styles';
 import TripCountryField from '../components/trip/TripCountryField';
-import TripCurrencySection, { useTripCurrencySettings } from '../components/trip/TripCurrencySection';
+import TripCurrencyStep from '../components/trip/TripCurrencyStep';
+import TripDestinationStep from '../components/trip/TripDestinationStep';
+import { currencyFieldProps, useTripCurrencySettings } from '../components/trip/TripCurrencySection';
 import { useCurrencies } from '../hooks/useCurrencies';
 import { readCachedCurrencies } from '../lib/expense/currencyCatalog';
 import { canEditTrip, useMyTrips } from '../hooks/useMyTrips';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
-import { NO_COUNTRY_CHOICES, addCountry, commonCountries, countriesFromDestinations, destinationCountriesToSave, isTripCountry, parseTripCountries, removeCountry, resolveTripCountries, withoutLeftoverCountries } from '../lib/tripCountries';
-import { usePoiSearch } from '../hooks/usePoiSearch';
-import { handleSearchOptionKeys } from '../lib/searchOptionKeys';
+import { NO_COUNTRY_CHOICES, addCountry, commonCountries, countriesFromDestinations, countryName, destinationCountriesToSave, isTripCountry, parseTripCountries, removeCountry, resolveTripCountries, withoutLeftoverCountries } from '../lib/tripCountries';
 import type { PoiSearchResult } from '../types/poi';
 
 interface DestinationRow {
   place_id: string;
-
   name: string;
   lat?: number | null;
   lng?: number | null;
   day_quota?: number | null;
-  isNew?: boolean;
   loaded?: boolean;
   country?: string | null;
 }
@@ -84,8 +55,9 @@ interface DaySummary {
   dayNum: number;
   date: string | null;
   dayOfWeek: string | null;
+  label: string | null;
   entryCount: number;
-  /** v2.33.3: 對齊 mockup 「N 個景點 · X km」總距離（rounded km），無 segment data 時 null。 */
+  /** v2.33.3: 對齊 mockup 「N 個停留點 · X km」總距離（rounded km），無 segment data 時 null。 */
   totalKm: number | null;
 }
 
@@ -130,378 +102,19 @@ interface TripApi {
   endDate?: string;
 }
 
-/**
- * SCOPED_STYLES 含：
- *   - .tp-edit-page-shell — page-level shell (背景 + scroll 行為)
- *   - .tp-edit-page-form — 1040px max-width form container
- *   - .tp-edit-page-actions — 取代 modal 時代的 sticky bottom bar
- *   - 其餘 form-row / dest-row / dest-dropdown / segment / btn 從
- *     `_tripFormStyles.ts` 共用 (.tp-edit-* prefix 仍 work — comma-selector 含)
- */
 const SCOPED_STYLES = `
-.tp-edit-page-shell {
-  /* grid + minmax(0,1fr) column caps the implicit track at the container width
-   * (same root-cause fix as TripNotesPage v2.34.50). Without it a wide child
-   * (long destination name, etc.) can size the shell to its content width →
-   * mobile horizontal scroll. minmax(0,...) forces children to the column width
-   * instead of letting them blow it out — not an overflow:hidden mask. */
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  min-height: 100%;
-  background: var(--color-background);
-  height: 100%;
-  overflow-y: auto;
+.tp-edit-status { margin: 0; padding: 20px 16px; text-align: center; color: var(--color-muted); font-size: var(--font-size-body); }
+.tp-edit-status .tp-btn { display: flex; margin: 12px auto 0; }
+.tp-edit-day-menu {
+  display: grid; place-items: center; flex: none;
+  width: 44px; height: 44px; margin: -4px -10px -4px 0;
+  border: 0; border-radius: var(--radius-full);
+  background: transparent; color: var(--color-foreground); cursor: pointer;
 }
-.tp-edit-page-form {
-  max-width: 720px;
-  margin: 0 auto;
-  padding: 24px 16px 120px;
-  display: flex; flex-direction: column;
-}
-@media (min-width: 768px) {
-  .tp-edit-page-form { padding: 32px 24px 120px; }
-}
-
-.tp-edit-page-sub {
-  color: var(--color-muted);
-  font-size: var(--font-size-callout);
-  margin: 0 0 20px;
-  line-height: 1.5;
-}
-
-/* Edit-page-specific destination row visuals (overlap with EditTripModal removed) */
-.tp-edit-dest-row.is-new {
-  background: var(--color-accent-bg);
-  border-color: var(--color-accent);
-}
-.tp-edit-dest-badge {
-  margin-left: 6px;
-  color: var(--color-accent-text);
-  font-size: var(--font-size-caption);
-  font-weight: 600;
-}
-.tp-edit-dest-quota {
-  font-size: var(--font-size-caption);
-  color: var(--color-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-/* + 加入目的地 trigger */
-.tp-edit-dest-add-wrap { position: relative; }
-.tp-edit-dest-search-wrap { position: relative; margin-top: 8px; }
-.tp-edit-dest-search-wrap input { width: 100%; }
-
-/* read-only date chip */
-.tp-edit-date-readonly {
-  display: flex; flex-direction: column; gap: 4px;
-  padding: 12px 14px;
-  background: var(--color-secondary);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-}
-.tp-edit-date-readonly .tp-edit-date-line {
-  display: flex; align-items: center; gap: 8px;
-  font-size: var(--font-size-callout);
-  font-weight: 600; color: var(--color-foreground);
-}
-.tp-edit-date-readonly .tp-edit-date-helper {
-  margin: 0;
-  font-size: var(--font-size-caption);
-  color: var(--color-muted);
-}
-
-/* title-region-change hint alert */
-.tp-edit-title-hint {
-  margin-top: 6px;
-  display: flex; align-items: center; gap: 8px;
-  padding: 10px 12px;
-  background: var(--color-accent-bg);
-  border: 1px solid var(--color-accent);
-  border-radius: var(--radius-md);
-  font-size: var(--font-size-footnote);
-}
-.tp-edit-title-hint-text { flex: 1; color: var(--color-foreground); }
-.tp-edit-title-hint-text strong { color: var(--color-accent-text); }
-.tp-edit-title-hint-dismiss {
-  width: 28px; height: 28px;
-  border: 0; background: transparent;
-  color: var(--color-muted);
-  cursor: pointer;
-  border-radius: 50%;
-  display: grid; place-items: center;
-}
-.tp-edit-title-hint-dismiss:hover {
-  background: var(--color-hover);
-  color: var(--color-foreground);
-}
-
-/* 發布狀態是欄位性質 → 內容區頂端卡片（#1559；原本在已退役的底部列） */
-.tp-edit-publish-card {
-  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
-  padding: 12px 14px;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--color-border);
-  background: var(--color-secondary);
-  margin-bottom: 16px;
-}
-.tp-edit-publish-card-text { display: flex; flex-direction: column; min-width: 0; }
-.tp-edit-publish-card-text small { color: var(--color-muted); font-size: var(--font-size-footnote); }
-
-.tp-edit-actions-publish button { display: inline-flex; align-items: center; gap: 6px; }
-.tp-edit-actions-publish button .dot {
-  width: 8px; height: 8px; border-radius: 50%;
-  background: var(--color-line-strong);
-}
-.tp-edit-actions-publish button.is-active.is-published .dot { background: var(--color-success); }
-.tp-edit-actions-publish button.is-active.is-draft .dot { background: var(--color-line-strong); }
-
-
-/* loading shimmer for initial fetch */
-.tp-edit-loading {
-  padding: 60px 24px;
-  text-align: center;
-  color: var(--color-muted);
-  font-size: var(--font-size-footnote);
-}
-
-/* v2.33.0: 行程天數 section (mockup: docs/design-sessions/2026-05-20-edit-trip-days-management) */
-.tp-edit-days-list {
-  display: flex; flex-direction: column; gap: 8px;
-  margin: 8px 0;
-}
-.tp-edit-day-row {
-  display: flex; align-items: center; gap: 12px;
-  padding: 12px 14px;
-  background: var(--color-secondary);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-}
-.tp-edit-day-num {
-  width: 32px; height: 32px;
-  background: var(--color-accent-bg);
-  color: var(--color-accent-text);
-  border-radius: var(--radius-full);
-  display: grid; place-items: center;
-  font-size: var(--font-size-caption);
-  font-weight: 700;
-  flex-shrink: 0;
-}
-.tp-edit-day-content { flex: 1; min-width: 0; }
-.tp-edit-day-date {
-  font-size: var(--font-size-callout);
-  font-weight: 600;
-  color: var(--color-foreground);
-}
-.tp-edit-day-meta {
-  font-size: var(--font-size-caption);
-  color: var(--color-muted);
-  margin-top: 2px;
-}
-.tp-edit-day-meta.has-entries {
-  color: var(--color-accent-text);
-  font-weight: 600;
-}
-.tp-edit-day-meta.is-empty {
-  font-style: italic;
-}
-.tp-edit-day-remove {
-  /* #1636：觸控目標下限 44（DESIGN.md／Apple HIG） */
-  width: 44px; height: 44px;
-  display: grid; place-items: center;
-  border: 1px solid var(--color-border);
-  background: var(--color-secondary);
-  color: var(--color-muted);
-  cursor: pointer;
-  border-radius: var(--radius-full);
-  font-size: var(--font-size-headline);
-  flex-shrink: 0;
-  transition: all 120ms;
-}
-.tp-edit-day-remove:hover:not(:disabled) {
-  /* v2.33.14: 改 accent (terracotta) 不用 destructive red — user 不要紅色
-     (real destructive moment 是 confirm dialog，那邊保留紅色) */
-  border-color: var(--color-accent);
-  background: var(--color-accent-bg);
-  color: var(--color-accent-text);
-}
-.tp-edit-day-remove:disabled { opacity: 0.4; cursor: not-allowed; }
-.tp-edit-day-remove.has-entries-warning {
-  /* v2.33.14: has-entries warning 用 accent-deep (terracotta) 取代 destructive
-     red — user 回報「不要紅色，要和手機一樣」。Mobile retina 上 destructive
-     #C13515 看起來偏 terracotta，desktop 大畫面看起來偏 vivid red。改 accent
-     一致對齊 Tripline 暖橘色系，無 cross-device 色差。 */
-  border-color: var(--color-accent-deep);
-  color: var(--color-accent-text);
-}
-.tp-edit-day-remove.has-entries-warning:hover:not(:disabled) {
-  background: var(--color-accent-deep);
-  border-color: var(--color-accent-deep);
-  color: var(--color-accent-foreground);
-}
-
-/* 加一天 card button — 同 day row 大小 + accent 底色 (per user 2026-05-20 sign-off) */
-.tp-edit-day-add-card { margin-inline: auto; }
-
-/* v2.33.7: gap placeholder — 中間刪 day 留 dashed 框，user 點即可加回 */
-.tp-edit-day-gap {
-  display: flex; align-items: center; justify-content: center; gap: 8px;
-  width: 100%;
-  padding: 14px 14px;
-  min-height: 56px;
-  border: 1px dashed var(--color-line-strong);
-  background: var(--color-tertiary);
-  color: var(--color-muted);
-  border-radius: var(--radius-md);
-  font: inherit;
-  font-size: var(--font-size-callout);
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 120ms, border-color 120ms, color 120ms, transform 80ms;
-}
-.tp-edit-day-gap:hover:not(:disabled) {
-  background: var(--color-accent-bg);
-  border-color: var(--color-accent);
-  color: var(--color-accent-text);
-}
-.tp-edit-day-gap:active:not(:disabled) { transform: scale(0.98); }
-.tp-edit-day-gap:disabled { opacity: 0.5; cursor: not-allowed; }
-.tp-edit-day-gap .plus {
-  display: inline-grid; place-items: center;
-  width: 22px; height: 22px;
-  background: var(--color-line-strong);
-  color: var(--color-background);
-  border-radius: var(--radius-full);
-  flex-shrink: 0;
-}
-.tp-edit-day-gap:hover:not(:disabled) .plus {
-  background: var(--color-accent-fill);
-  color: var(--color-accent-foreground);
-}
-.tp-edit-day-gap .plus .svg-icon { width: 12px; height: 12px; }
-/* v2.33.8: 整體平移行程 button + modal */
-
-.tp-edit-day-shift-btn { margin-bottom: 8px; }
-.tp-edit-day-shift-label {
-  flex: 1; min-width: 0;
-  color: var(--color-muted);
-  font-size: var(--font-size-footnote);
-}
-.tp-edit-day-shift-label strong {
-  color: var(--color-foreground);
-  font-weight: 700;
-  font-size: var(--font-size-callout);
-}
-.tp-edit-day-shift-chev {
-  color: var(--color-muted);
-  font-size: var(--font-size-headline);
-  font-weight: 600;
-  flex-shrink: 0;
-}
-
-/* v2.33.9 fix: 之前 reuse .tp-confirm-backdrop 但該 class scoped 在
-   ConfirmModal SCOPED_STYLES（只在 ConfirmModal 開時注入）。Shift modal
-   單獨開時 backdrop 沒 position:fixed → 跌出 viewport。改用 local class。 */
-.tp-shift-backdrop {
-  position: fixed; inset: 0;
-  z-index: 1100;
-  background: rgba(20, 14, 9, 0.42);
-  display: grid; place-items: center;
-  padding: 20px;
-  animation: tp-shift-backdrop-in 150ms ease;
-}
-@keyframes tp-shift-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
-
-.tp-shift-modal {
-  width: min(380px, 100%);
-  border-radius: var(--radius-xl);
-  background: var(--color-secondary);
-  padding: 20px;
-  box-shadow: var(--shadow-lg);
-  border: 1px solid var(--color-border);
-  animation: tp-shift-modal-in 200ms ease;
-}
-@keyframes tp-shift-modal-in {
-  from { opacity: 0; transform: translateY(8px) scale(0.98); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-.tp-shift-modal-title {
-  margin: 0 0 14px;
-  font-size: var(--font-size-title3);
-  font-weight: 700;
-}
-.tp-shift-modal-label {
-  display: block;
-  font-size: var(--font-size-caption);
-  font-weight: 600;
-  color: var(--color-foreground);
-  margin-bottom: 6px;
-}
-/* v2.33.22 cleanup: .tp-shift-modal-input 規則移除 — v2.33.17 shift modal
-   已切到 TripDatePicker（react-day-picker 自帶 trigger button）。 */
-.tp-shift-modal-preview {
-  margin: 14px 0 16px;
-  padding: 10px 12px;
-  background: var(--color-accent-bg);
-  color: var(--color-accent-text);
-  border-radius: var(--radius-md);
-  font-size: var(--font-size-footnote);
-  line-height: 1.5;
-}
-/* v2.33.15: 改用 local class — 之前 reuse .tp-confirm-btn / .tp-confirm-btn-cancel
-   是 ConfirmModal SCOPED_STYLES 內部 class，shift modal 單獨開時樣式沒注入
-   → cancel button fallback browser native (黑底白字)。同 v2.33.9 backdrop 修法。 */
-.tp-shift-modal-actions {
-  display: flex; gap: 8px;
-}
-.tp-shift-modal-btn { flex: 1; }
+.tp-edit-day-menu:hover { background: var(--color-hover); }
+.tp-edit-day-menu:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+.tp-edit-day-menu .svg-icon { width: 20px; height: 20px; }
 `;
-
-interface SortableDestinationRowProps {
-  dest: DestinationRow;
-  index: number;
-  onRemove: (placeId: string) => void;
-}
-
-function SortableDestRow({ dest, index, onRemove }: SortableDestinationRowProps) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
-    id: dest.place_id,
-  });
-  const style = { transform: CSS.Transform.toString(transform), transition };
-  return (
-    <div
-      ref={setNodeRef}
-      style={style}
-      className={`tp-edit-dest-row ${isDragging ? 'is-dragging' : ''} ${dest.isNew ? 'is-new' : ''}`}
-      data-testid={`edit-trip-dest-row-${dest.place_id}`}
-    >
-      <button
-        type="button"
-        className="tp-edit-dest-grip"
-        aria-label={`拖移目的地：${dest.name}`}
-        {...attributes}
-        {...listeners}
-      >
-        <Icon name="arrows-vertical" />
-      </button>
-      <span className="tp-edit-dest-num" aria-hidden="true">{index + 1}</span>
-      <span className="tp-edit-dest-name">
-        {dest.name}
-        {dest.isNew && <span className="tp-edit-dest-badge">新增</span>}
-      </span>
-      <span className="tp-edit-dest-quota">
-        {dest.day_quota != null && dest.day_quota > 0 ? `${dest.day_quota} 天` : ''}
-      </span>
-      <button
-        type="button"
-        className="tp-edit-dest-remove"
-        onClick={() => onRemove(dest.place_id)}
-        aria-label={`移除目的地：${dest.name}`}
-      >
-        <Icon name="x-mark" />
-      </button>
-    </div>
-  );
-}
 
 /** v2.33.7: 算兩個 ISO date 之間相差幾天（正整數，可能為 0）。 */
 function daysBetween(d1: string, d2: string): number {
@@ -556,60 +169,80 @@ function deriveAutoTitle(destinations: DestinationRow[], startDate?: string): st
   return `${year} ${destinations[0]!.name}等 ${destinations.length} 地`;
 }
 
-function destNamesEqual(a: DestinationRow[], b: DestinationRow[]): boolean {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i += 1) {
-    if (a[i]!.name !== b[i]!.name) return false;
-  }
-  return true;
+const sameNames = (a: readonly DestinationRow[], b: readonly DestinationRow[]) =>
+  a.length === b.length && a.every((d, i) => d.name === b[i]!.name);
+
+/** 表單的內容：和上次存好的比對，決定要送出什麼。 */
+interface TripForm {
+  title: string;
+  description: string;
+  lang: Lang;
+  published: number;
+  destinations: readonly DestinationRow[];
+  countries: string;
+  fromDestinations: string;
 }
+
+function changedFields(now: TripForm, saved: TripForm): Record<string, unknown> {
+  const body: Record<string, unknown> = {};
+  if (now.title !== saved.title) body.title = now.title || null;
+  if (now.description !== saved.description) body.description = now.description || null;
+  if (now.lang !== saved.lang) body.lang = now.lang;
+  if (now.published !== saved.published) body.published = now.published;
+  if (now.countries !== saved.countries || now.fromDestinations !== saved.fromDestinations) {
+    body.countries = now.countries;
+    body.destination_countries = now.fromDestinations;
+  }
+  const sameDestinations = now.destinations.length === saved.destinations.length
+    && now.destinations.every((d, i) => {
+      const old = saved.destinations[i]!;
+      return d.name === old.name && d.place_id === old.place_id && (d.day_quota ?? null) === (old.day_quota ?? null);
+    });
+  if (!sameDestinations) {
+    body.destinations = now.destinations.map((d) => ({
+      name: d.name,
+      lat: d.lat ?? null,
+      lng: d.lng ?? null,
+      place_id: d.place_id,
+      day_quota: d.day_quota ?? null,
+      country: d.country ?? null,
+    }));
+  }
+  return body;
+}
+
+const LANGUAGES: Array<{ value: Lang; label: string }> = [
+  { value: 'zh-TW', label: '繁體中文（台灣）' },
+  { value: 'en', label: 'English' },
+  { value: 'ja', label: '日本語' },
+];
+
+type Step = 'destinations' | 'currencies' | null;
 
 export default function EditTripPage() {
   const auth = useRequireAuth();
   const { tripId } = useParams<{ tripId: string }>();
-  const handleBack = useNavigateBack(tripId ? routes.tripsSelected(tripId) : routes.trips());
+  const close = useCloseSheet();
 
   const [loading, setLoading] = useState(true);
-  const [original, setOriginal] = useState<TripApi | null>(null);
-  const [originalDests, setOriginalDests] = useState<DestinationRow[]>([]);
+  const [step, setStep] = useState<Step>(null);
+  const [startDate, setStartDate] = useState<string | undefined>();
+  const [saved, setSaved] = useState<TripForm | null>(null);
 
-  // editable state
   const [destinations, setDestinations] = useState<DestinationRow[]>([]);
   const [title, setTitle] = useState('');
-  // v2.33.93 simplify: merged titleEdited + titleHintDismissed → titleHintHidden.
-  // 之前兩個 flag 唯一 consumer 是 line 944 OR；分立沒意義。
   const [titleHintHidden, setTitleHintHidden] = useState(false);
+  const [loadedDestinations, setLoadedDestinations] = useState<readonly DestinationRow[]>([]);
   const [description, setDescription] = useState('');
   const [lang, setLang] = useState<Lang>('zh-TW');
   const [published, setPublished] = useState(0);
   const [baseCountries, setBaseCountries] = useState<string[]>([]);
   const [baseFromDestinations, setBaseFromDestinations] = useState<string[]>([]);
-  const [savedCountries, setSavedCountries] = useState('');
-  const [savedFromDestinations, setSavedFromDestinations] = useState('');
   const [countryChoices, setCountryChoices] = useState(NO_COUNTRY_CHOICES);
-  // v2.31.36 (migration 0068): travelMode + selfDrive* state removed — dead columns dropped。
 
-  // POI search inline state
-  const [showSearch, setShowSearch] = useState(false);
-  const addDestinationButtonRef = useRef<HTMLButtonElement>(null);
-  const focusAddDestinationRef = useRef(false);
-  const [destQuery, setDestQuery] = useState('');
-  const { state: poiSearch, retry: retryPoiSearch } = usePoiSearch({
-    enabled: showSearch,
-    query: destQuery,
-    limit: 10,
-  });
-  useEffect(() => {
-    if (!showSearch && focusAddDestinationRef.current) {
-      addDestinationButtonRef.current?.focus();
-      focusAddDestinationRef.current = false;
-    }
-  }, [showSearch]);
-
-  const [submitting, setSubmitting] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [failedSnapshot, setFailedSnapshot] = useState<string | null>(null);
-  const formRef = useRef<HTMLFormElement>(null);
 
   // v2.33.0: days management — immediate-mutation pattern (cascade delete 不可
   // 復原，atomic 比 queue-and-commit 安全)。「儲存變更」只管 scalar fields。
@@ -630,6 +263,7 @@ export default function EditTripPage() {
           dayNum: d.dayNum,
           date: d.date ?? null,
           dayOfWeek: d.dayOfWeek ?? null,
+          label: d.label?.trim() || null,
           entryCount: Array.isArray(d.timeline) ? d.timeline.length : 0,
           totalKm: computeTotalKm(d.timeline),
         })),
@@ -657,7 +291,7 @@ export default function EditTripPage() {
         if (!res.ok) throw new Error(`load failed: ${res.status}`);
         const data = jsonData(res) as TripApi;
         if (cancelled) return;
-        setOriginal(data);
+        setStartDate(data.startDate);
         // v2.31.13: backend trip_destinations 表沒 place_id 欄位（client-side 用
         // React key 而已，沒 backend persist）。既有 dest 用 synthetic key，name
         // 是 schema 必填 → 拿來做 valid check。
@@ -673,21 +307,27 @@ export default function EditTripPage() {
             loaded: true,
             country: d.country ?? null,
           }));
-        setOriginalDests(initialDests);
         setDestinations(initialDests);
+        setLoadedDestinations(initialDests);
         setTitle(data.title ?? '');
         setTitleHintHidden(false);
         setDescription(data.description ?? '');
-        setLang((data.lang as Lang) ?? 'zh-TW');
+        setLang(data.lang ?? 'zh-TW');
         setPublished(data.published ?? 0);
         const loadedCountries = parseTripCountries(data.countries);
         setBaseCountries(loadedCountries);
-        setSavedCountries(loadedCountries.join(','));
         const loadedFromDestinations = countriesFromDestinations(loadedCountries, data.destinationCountries, initialDests);
         setBaseFromDestinations(loadedFromDestinations);
-        setSavedFromDestinations(loadedFromDestinations.join(','));
+        setSaved({
+          title: data.title ?? '',
+          description: data.description ?? '',
+          lang: data.lang ?? 'zh-TW',
+          published: data.published ?? 0,
+          destinations: initialDests,
+          countries: loadedCountries.join(','),
+          fromDestinations: loadedFromDestinations.join(','),
+        });
         setCountryChoices(NO_COUNTRY_CHOICES);
-        // v2.31.36 (migration 0068): defaultTravelMode + selfDrive* load removed — dead columns。
       } catch (err) {
         if (cancelled) return;
         setError(err instanceof Error ? err.message : '載入行程失敗');
@@ -747,15 +387,8 @@ export default function EditTripPage() {
     });
   }, []);
 
-  // v2.33.8: 整體平移行程 — POST /days/shift
-  const [shiftModalOpen, setShiftModalOpen] = useState(false);
-  const [shiftNewDate, setShiftNewDate] = useState<string>('');
-
-  const handleOpenShift = useCallback(() => {
-    if (!days || days.length === 0 || !days[0]?.date) return;
-    setShiftNewDate(days[0].date);
-    setShiftModalOpen(true);
-  }, [days]);
+  // v2.33.8: 整體平移行程 — POST /days/shift。null＝還沒選新的日期。
+  const [shiftNewDate, setShiftNewDate] = useState<string | null>(null);
 
   const handleConfirmShift = useCallback(async () => {
     if (!tripId || daysMutating || !shiftNewDate) return;
@@ -766,22 +399,13 @@ export default function EditTripPage() {
       const refreshed = await refetchDays();
       window.dispatchEvent(new CustomEvent(EVENT.tripUpdated, { detail: { tripId } }));
       showToast(refreshed ? `出發日期已變更為 ${formatShortDate(shiftNewDate)}` : '日期變更已送出，但無法重新讀取；請重試讀取。', refreshed ? 'success' : 'info');
-      setShiftModalOpen(false);
+      setShiftNewDate(null);
     } catch (err) {
       showToast(err instanceof Error ? err.message : '平移失敗', 'error');
     } finally {
       setDaysMutating(false);
     }
   }, [tripId, daysMutating, shiftNewDate, refetchDays]);
-
-  // 平移日期 modal 收斂到統一引擎：body scroll-lock + Escape（變更中鎖）+ focus-trap。
-  const {
-    panelRef: shiftPanelRef,
-    backdropRef: shiftBackdropRef,
-    handlePanelKeyDown: shiftPanelKeyDown,
-  } = useSheetBehavior(shiftModalOpen, () => setShiftModalOpen(false), {
-    canDismiss: !daysMutating,
-  });
 
   const handleConfirmDelete = useCallback(async () => {
     if (!tripId || !pendingDelete || daysMutating) return;
@@ -793,7 +417,7 @@ export default function EditTripPage() {
       const removed = result.data.removedEntryCount;
       const refreshed = await refetchDays();
       showToast(
-        refreshed ? (removed > 0 ? `Day ${dayNum} 已刪除（連同 ${removed} 個景點）` : `Day ${dayNum} 已刪除`)
+        refreshed ? (removed > 0 ? `Day ${dayNum} 已刪除（連同 ${removed} 個停留點）` : `Day ${dayNum} 已刪除`)
           : '刪除已送出，但無法重新讀取日期；請重試讀取。',
         refreshed ? 'success' : 'info',
       );
@@ -803,559 +427,253 @@ export default function EditTripPage() {
     }
   }, [tripId, pendingDelete, daysMutating, refetchDays]);
 
-  // Region change hint logic — only show if (a) destinations names changed
-  // vs original AND (b) user hasn't manually edited title since open AND (c)
-  // hint not dismissed.
-  const showTitleHint = useMemo(() => {
-    if (loading || !original) return false;
-    if (titleHintHidden) return false;
-    return !destNamesEqual(destinations, originalDests);
-  }, [loading, original, titleHintHidden, destinations, originalDests]);
+  const suggestedTitle = useMemo(() => deriveAutoTitle(destinations, startDate), [destinations, startDate]);
+  const showTitleHint = !!saved && !titleHintHidden && !!suggestedTitle && !sameNames(destinations, loadedDestinations);
 
-  const suggestedTitle = useMemo(
-    () => deriveAutoTitle(destinations, original?.startDate),
-    [destinations, original?.startDate],
-  );
-
-  function selectPoi(poi: PoiSearchResult) {
-    focusAddDestinationRef.current = true;
-    if (destinations.some((d) => d.place_id === poi.place_id)) {
-      setShowSearch(false); setDestQuery('');
-      return;
-    }
+  function addDestination(poi: PoiSearchResult) {
     setDestinations((prev) => [
       ...prev,
-      {
-        place_id: poi.place_id,
-
-        name: poi.name,
-        lat: poi.lat,
-        lng: poi.lng,
-        day_quota: null,
-        isNew: !originalDests.some((d) => d.place_id === poi.place_id),
-        country: poi.country?.toUpperCase(),
-      },
+      { place_id: poi.place_id, name: poi.name, lat: poi.lat, lng: poi.lng, day_quota: null, country: poi.country?.toUpperCase() },
     ]);
-    setShowSearch(false);
-    setDestQuery('');
   }
-
-  function removeDest(placeId: string) {
-    setDestinations((prev) => prev.filter((d) => d.place_id !== placeId));
-  }
-
-  function handleDragEnd(e: DragEndEvent) {
-    if (!e.over || e.active.id === e.over.id) return;
-    const fromIdx = destinations.findIndex((d) => d.place_id === e.active.id);
-    const toIdx = destinations.findIndex((d) => d.place_id === e.over!.id);
-    if (fromIdx < 0 || toIdx < 0) return;
-    setDestinations((prev) => arrayMove(prev, fromIdx, toIdx));
-  }
-
-  function applyTitleSuggestion() {
-    setTitle(suggestedTitle);
-    setTitleHintHidden(true);
-  }
-
-  function dismissTitleHint() {
-    setTitleHintHidden(true);
-  }
-
 
   const currencies = useCurrencies();
   const countryOptions = useMemo(() => commonCountries(currencies ?? readCachedCurrencies()), [currencies]);
   const destinationCountries = destinations.filter((d) => !d.loaded).map((d) => d.country).filter((code) => isTripCountry(code, countryOptions)).map((code) => code.toUpperCase());
   const countries = resolveTripCountries(withoutLeftoverCountries(baseCountries, baseFromDestinations, destinations), destinationCountries, countryChoices);
-  const countriesValue = countries.join(',');
   const fromDestinations = destinationCountriesToSave(countries, baseCountries, baseFromDestinations, countryChoices);
-  const fromDestinationsValue = fromDestinations.join(',');
-  const expenseSettings = useTripCurrencySettings(tripId, !!auth.user, countries, currencies);
-  const { trips: myTrips } = useMyTrips(auth.user?.id);
-  const canEditCurrencies = canEditTrip(myTrips?.find((t) => t.tripId === tripId), auth.user?.id);
   const online = useOnlineStatus();
+  const { trips: myTrips } = useMyTrips(auth.user?.id);
+  const expenseSettings = useTripCurrencySettings(tripId, !!auth.user, countries, currencies);
+  const currencyStep = currencyFieldProps({
+    state: expenseSettings,
+    currencies,
+    canEdit: canEditTrip(myTrips?.find((t) => t.tripId === tripId), auth.user?.id),
+    online,
+  });
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (submitting || !original || !tripId) return;
-    setSubmitting(true);
-    setError(null);
+  const form: TripForm = { title, description, lang, published, destinations, countries: countries.join(','), fromDestinations: fromDestinations.join(',') };
+  const pending = !!saved && Object.keys(changedFields(form, saved)).length > 0;
+  const formRef = useRef(form);
+  formRef.current = form;
+  const savedRef = useRef(saved);
+  if (!saving) savedRef.current = saved;
+  const inFlightRef = useRef<Promise<boolean> | null>(null);
 
-    // Build PATCH body — only include fields that changed.
-    const body: Record<string, unknown> = {};
-    if (title !== (original.title ?? '')) body.title = title || null;
-    if (description !== (original.description ?? '')) body.description = description || null;
-    if (lang !== ((original.lang as Lang) ?? 'zh-TW')) body.lang = lang;
-    if (published !== (original.published ?? 0)) body.published = published;
-    if (countriesValue !== savedCountries || fromDestinationsValue !== savedFromDestinations) {
-      body.countries = countriesValue;
-      body.destination_countries = fromDestinationsValue;
-    }
-    // v2.31.36 (migration 0068): default_travel_mode + 5 self_drive_* write removed — dead columns。
+  const save = useCallback(async (): Promise<boolean> => {
+    while (inFlightRef.current) await inFlightRef.current;
+    const now = formRef.current;
+    if (!savedRef.current || !tripId) return true;
+    const body = changedFields(now, savedRef.current);
+    if (Object.keys(body).length === 0) return true;
+    const request = (async () => {
+      setSaving(true);
+      setError(null);
+      try {
+        const res = await typedApiRaw.put('/api/trips/{id}', { path: { id: tripId }, body });
+        if (!res.ok) throw new Error(apiErrorMessage(res.error, '儲存變更失敗，請稍後再試。'));
+        savedRef.current = now;
+        setSaved(now);
+        window.dispatchEvent(new CustomEvent(EVENT.tripUpdated, { detail: { tripId } }));
+        return true;
+      } catch (err) {
+        setError(err instanceof Error ? err.message : '儲存變更失敗');
+        setFailedSnapshot(JSON.stringify(now));
+        return false;
+      } finally {
+        setSaving(false);
+        inFlightRef.current = null;
+      }
+    })();
+    inFlightRef.current = request;
+    return request;
+  }, [tripId]);
 
-    const destsChanged = !destNamesEqual(destinations, originalDests)
-      || destinations.some((d, i) => {
-        const o = originalDests[i];
-        return !o || o.place_id !== d.place_id || (o.day_quota ?? null) !== (d.day_quota ?? null);
-      });
-    if (destsChanged) {
-      body.destinations = destinations.map((d) => ({
-        name: d.name,
-        lat: d.lat ?? null,
-        lng: d.lng ?? null,
-        place_id: d.place_id,
-
-        day_quota: d.day_quota ?? null,
-        country: d.country ?? null,
-      }));
-    }
-
-    if (Object.keys(body).length === 0) {
-      // No changes — just go back.
-      setSubmitting(false);
-      handleBack();
-      return;
-    }
-
-    try {
-      const res = await typedApiRaw.put('/api/trips/{id}', { path: { id: tripId }, body });
-      if (!res.ok) throw new Error(apiErrorMessage(res.error, '儲存變更失敗，請稍後再試。'));
-      // v2.33.108: auto-save 後不再 navigate（user 仍在 edit page）。
-      // 廣播更新事件給 listening pages (ActiveTrip / TripsList) + reset original
-      // 讓 dirty 重置，避免下次 effect 又觸發。
-      window.dispatchEvent(new CustomEvent(EVENT.tripUpdated, { detail: { tripId } }));
-      setOriginal({
-        ...(original ?? {}),
-        title, description, lang, published,
-      } as typeof original);
-      setOriginalDests(destinations.map((d) => ({ ...d })));
-      setSavedCountries(countriesValue);
-      setSavedFromDestinations(fromDestinationsValue);
-      setSubmitting(false);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '儲存變更失敗');
-      setFailedSnapshot(JSON.stringify([title, description, lang, published, destinations, countriesValue, fromDestinationsValue]));
-      setSubmitting(false);
-    }
-  }
-
-  // v2.33.108: 移除「儲存」TitleBar button → SaveStatus 顯示 auto-save 狀態。
-  // dirty 從 destsChanged + field 比較推導。
-  // 注意：hooks 必須在 early return 之前 — rules of hooks。
-  const isDirty = useMemo(() => {
-    if (!original) return false;
-    if (title !== (original.title ?? '')) return true;
-    if (description !== (original.description ?? '')) return true;
-    if (lang !== ((original.lang as Lang) ?? 'zh-TW')) return true;
-    if (published !== (original.published ?? 0)) return true;
-    if (countriesValue !== savedCountries || fromDestinationsValue !== savedFromDestinations) return true;
-    if (!destNamesEqual(destinations, originalDests)) return true;
-    if (destinations.some((d, i) => {
-      const o = originalDests[i];
-      return !o || o.place_id !== d.place_id || (o.day_quota ?? null) !== (d.day_quota ?? null);
-    })) return true;
-    return false;
-  }, [original, originalDests, title, description, lang, published, destinations, countriesValue, savedCountries, fromDestinationsValue, savedFromDestinations]);
-
-  // v2.33.108: debounce auto-save effect — 800ms 後 fire handleSubmit。
-  const formSnapshot = JSON.stringify([title, description, lang, published, destinations, countriesValue, fromDestinationsValue]);
+  const snapshot = JSON.stringify(form);
   useEffect(() => {
-    if (!isDirty || submitting || formSnapshot === failedSnapshot) return;
-    const timer = setTimeout(() => {
-      formRef.current?.requestSubmit();
-    }, 800);
+    if (!pending || saving || snapshot === failedSnapshot) return;
+    const timer = setTimeout(() => void save(), 800);
     return () => clearTimeout(timer);
-  }, [isDirty, submitting, formSnapshot, failedSnapshot]);
+  }, [pending, saving, snapshot, failedSnapshot, save]);
 
   if (!auth.user) return null;
 
-  if (!tripId) {
-    return (
-      <OperationShell
-        shellClassName="tp-edit-page-shell"
-        testId="edit-trip-page"
-        title="編輯行程"
-        back={handleBack}
-      >
-        <div style={{ padding: 24, textAlign: 'center', color: 'var(--color-muted)' }}>
-          無效的行程 ID
-        </div>
-      </OperationShell>
-    );
-  }
+  const firstDate = days?.[0]?.date ?? null;
+  const lastDate = days?.[days.length - 1]?.date ?? firstDate;
+  const shiftedBy = firstDate && shiftNewDate ? daysBetween(firstDate, shiftNewDate) : 0;
+  const withWeekday = (iso: string) => `${formatShortDate(iso)}（${chineseDayOfWeek(iso)}）`;
+  const dayMeta = (d: DaySummary) => [
+    d.label && d.date ? withWeekday(d.date) : null,
+    d.entryCount > 0 ? `${d.entryCount} 個停留點` : '沒有停留點',
+    d.totalKm != null ? `${d.totalKm} km` : null,
+  ].filter(Boolean).join(' · ');
 
-  // v2.33.0: dateRange const removed — 改由 days section header 顯示日期區間。
+  const dayRows = (days ?? []).flatMap((d, idx, all) => {
+    const rows = [
+      <FormRow
+        key={d.id}
+        testId={`edit-trip-day-row-${d.dayNum}`}
+        leading={<span className="tp-form-line-num" aria-label={`Day ${d.dayNum}`} role="img">{d.dayNum}</span>}
+        label={d.label ?? (d.date ? withWeekday(d.date) : `Day ${d.dayNum}`)}
+        detail={dayMeta(d)}
+        accessory={all.length > 1 && !daysMutating && (
+          <RailRowMenu
+            menuId={`edit-trip-day-menu-${d.id}`}
+            label={`Day ${d.dayNum}`}
+            triggerClassName="tp-edit-day-menu"
+            testid={`edit-trip-day-menu-${d.dayNum}`}
+            items={[{ kind: 'item', label: `刪除 Day ${d.dayNum}`, icon: 'trash', danger: true, onSelect: () => handleRequestDelete(d), testid: `edit-trip-day-remove-${d.dayNum}` }]}
+          />
+        )}
+      />,
+    ];
+    const next = all[idx + 1];
+    if (next && d.date && next.date) {
+      for (let g = 1; g < daysBetween(d.date, next.date); g += 1) {
+        const gapDate = shiftDateByDays(d.date, g);
+        rows.push(
+          <FormRow
+            key={`gap-${gapDate}`}
+            label={`${withWeekday(gapDate)}沒有這一天`}
+            detail="可以補回來"
+            accessory={(
+              <button type="button" className="tp-btn tp-btn-inline" onClick={() => void handleRestoreDay(gapDate)} disabled={daysMutating} aria-label={`補上 ${withWeekday(gapDate)}`} data-testid={`edit-trip-day-gap-${gapDate}`}>補上</button>
+            )}
+          />,
+        );
+      }
+    }
+    return rows;
+  });
 
-  // v2.33.139: titleBar 拔 SaveStatus indicator（同 EditEntryPage）— user
-  // feedback「右上角不用顯示狀態」。靜默 auto-save，error 走 toast。
+  const steps = {
+    destinations: {
+      title: '目的地',
+      onBack: () => setStep(null),
+      content: (
+        <TripDestinationStep
+          selected={destinations.map((d) => ({ id: d.place_id, name: d.name, detail: [d.country && countryName(d.country), d.day_quota ? `${d.day_quota} 天` : null].filter(Boolean).join(' · ') || undefined }))}
+          onAdd={addDestination}
+          onRemove={(id) => setDestinations((prev) => prev.filter((d) => d.place_id !== id))}
+          onReorder={(from, to) => setDestinations((prev) => arrayMove(prev, from, to))}
+        />
+      ),
+    },
+    currencies: { title: '旅行幣別', onBack: () => setStep(null), content: currencyStep && <TripCurrencyStep {...currencyStep} /> },
+  };
+
   return (
     <>
       <ToastContainer />
-      <OperationShell
-        shellClassName="tp-edit-page-shell"
-        testId="edit-trip-page"
+      <FormSheet
+        routed
         title="編輯行程"
-        back={handleBack}
-        busy={submitting}
-        errorMessage={error}
+        testId="edit-trip-page"
+        onClose={close}
+        autosave={{ pending, flush: save, testId: 'edit-trip-done' }}
+        dirty={shiftedBy !== 0}
+        error={tripId ? error : '無效的行程 ID'}
         errorTestId="edit-trip-error"
-        primaryAction={!loading ? (
-          <TitleBarPrimaryAction
-            label="完成"
-            busyLabel="儲存中⋯"
-            busy={submitting}
-            onClick={handleBack}
-            testId="edit-trip-done"
-          />
-        ) : undefined}
-        summary={submitting ? '儲存中⋯' : isDirty ? '變更將自動儲存' : '已自動儲存'}
+        step={step && steps[step]}
       >
-            <style>{TRIP_FORM_STYLES}</style>
-            <style>{SCOPED_STYLES}</style>
-            <form id="edit-trip-form" ref={formRef} onSubmit={handleSubmit} className="tp-edit-page-form">
-              {!loading && (
-                <div className="tp-edit-publish-card" data-testid="edit-trip-publish-card">
-                  <div className="tp-edit-publish-card-text">
-                    <b>發布狀態</b>
-                    <small id="edit-trip-publish-note">上線後，任何知道網址的人都能看到完整行程，包含訂位資訊、備註與緊急聯絡人。</small>
-                  </div>
-                  <div className="tp-edit-actions-publish tp-segment" role="radiogroup" aria-label="發布狀態" aria-describedby="edit-trip-publish-note">
-                    <button
-                      type="button"
-                      role="radio"
-                      aria-checked={published === 0}
-                      className={`is-draft ${published === 0 ? 'is-active' : ''}`}
-                      onClick={() => setPublished(0)}
-                      data-testid="edit-trip-published-draft"
-                    >
-                      <span className="dot"></span>
-                      <span>草稿</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="radio"
-                      aria-checked={published === 1}
-                      className={`is-published ${published === 1 ? 'is-active' : ''}`}
-                      onClick={() => setPublished(1)}
-                      data-testid="edit-trip-published-on"
-                    >
-                      <span className="dot"></span>
-                      <span>上線</span>
-                    </button>
-                  </div>
+        <style>{RAIL_MENU_STYLES}</style>
+        <style>{SCOPED_STYLES}</style>
+        {loading && tripId && <p className="tp-edit-status" role="status" data-testid="edit-trip-loading">載入中⋯</p>}
+        {!loading && saved && (
+          <>
+            <FormGroup>
+              <FormTextRow
+                label="行程名稱"
+                value={title}
+                onChange={(value) => { setTitle(value); setTitleHintHidden(true); }}
+                placeholder={suggestedTitle || '由「年份+目的地」自動命名'}
+                testId="edit-trip-title-input"
+              />
+              {showTitleHint && (
+                <div className="tp-form-line" role="alert" data-testid="edit-trip-title-hint">
+                  <span className="tp-form-line-label">目的地已變更，要更新名稱為「<strong>{suggestedTitle}</strong>」？</span>
+                  <button type="button" className="tp-btn tp-btn-inline" onClick={() => setTitleHintHidden(true)} data-testid="edit-trip-title-hint-dismiss">忽略</button>
+                  <button type="button" className="tp-btn tp-btn-inline" onClick={() => { setTitle(suggestedTitle); setTitleHintHidden(true); }} data-testid="edit-trip-title-hint-apply">套用</button>
                 </div>
               )}
-              <p className="tp-edit-page-sub">修改目的地 + 行程天數。</p>
+              <FormRow label="目的地" value={destinations.map((d) => d.name).join('、') || '選擇'} onPress={() => setStep('destinations')} testId="edit-trip-destinations" />
+              <TripCountryField
+                options={countryOptions}
+                selected={countries}
+                suggested={[...fromDestinations, ...destinationCountries]}
+                hasDestinations={destinations.length > 0}
+                onAdd={(code) => setCountryChoices((c) => addCountry(c, code))}
+                onRemove={(code) => setCountryChoices((c) => removeCountry(c, code))}
+              />
+            </FormGroup>
 
-              {loading ? (
-                <div className="tp-edit-loading" data-testid="edit-trip-loading">載入中⋯</div>
-              ) : (
-                <>
-                  {/* Title (with region change hint) — 2026-07-07 user 要求移到最上
-                    * （原在天數 section 後）。mockup v2/v3 已同步。 */}
-                  <div className="tp-edit-row">
-                    <label htmlFor="edit-trip-title-input">行程名稱（選填）</label>
-                    <input
-                      id="edit-trip-title-input"
-                      type="text"
-                      value={title}
-                      onChange={(e) => { setTitle(e.target.value); setTitleHintHidden(true); }}
-                      placeholder={suggestedTitle || '由「年份+目的地」自動命名'}
-                      data-testid="edit-trip-title-input"
-                    />
-                    {showTitleHint && suggestedTitle && (
-                      <div className="tp-edit-title-hint" role="alert" data-testid="edit-trip-title-hint">
-                        <span className="tp-edit-title-hint-text">
-                          目的地已變更，要更新名稱為「<strong>{suggestedTitle}</strong>」？
-                        </span>
-                        <button
-                          type="button"
-                          className="tp-edit-title-hint-btn tp-btn tp-btn-inline"
-                          onClick={applyTitleSuggestion}
-                          data-testid="edit-trip-title-hint-apply"
-                        >
-                          套用
-                        </button>
-                        <button
-                          type="button"
-                          className="tp-edit-title-hint-dismiss"
-                          onClick={dismissTitleHint}
-                          aria-label="忽略提示"
-                          data-testid="edit-trip-title-hint-dismiss"
-                        >
-                          <Icon name="x-mark" />
-                        </button>
-                      </div>
-                    )}
+            {days === null && (
+              <FormGroup title="天數">
+                {daysLoadError ? (
+                  <div className="tp-edit-status" role="alert">
+                    無法取得最新行程日期。
+                    <button type="button" className="tp-btn tp-btn-inline" onClick={() => void refetchDays()}>重新讀取行程日期</button>
                   </div>
+                ) : <p className="tp-edit-status" data-testid="edit-trip-days-loading">載入中⋯</p>}
+              </FormGroup>
+            )}
 
-                  {/* Destinations */}
-                  <div className="tp-edit-row">
-                    <label>目的地</label>
-                    {destinations.length > 0 ? (
-                      <DndContext
-                        collisionDetection={closestCenter}
-                        accessibility={TP_DRAG_ACCESSIBILITY}
-                        onDragEnd={handleDragEnd}
-                      >
-                        <SortableContext items={destinations.map((d) => d.place_id)} strategy={verticalListSortingStrategy}>
-                          <div className="tp-edit-dest-rows" data-testid="edit-trip-dest-rows">
-                            {destinations.map((d, i) => (
-                              <SortableDestRow key={d.place_id} dest={d} index={i} onRemove={removeDest} />
-                            ))}
-                          </div>
-                        </SortableContext>
-                      </DndContext>
-                    ) : (
-                      <p style={{ margin: '0 0 8px', color: 'var(--color-muted)', fontSize: 'var(--font-size-footnote)' }}>
-                        尚無目的地，按下方按鈕加入。
-                      </p>
-                    )}
-                    <div className="tp-edit-dest-add-wrap">
-                      {!showSearch ? (
-                        <button
-                          ref={addDestinationButtonRef}
-                          type="button"
-                          className="tp-edit-dest-add-btn tp-btn"
-                          onClick={() => setShowSearch(true)}
-                          data-testid="edit-trip-dest-add-btn"
-                        >
-                          <Icon name="plus" />
-                          <span>加入目的地</span>
-                        </button>
-                      ) : (
-                        <div className="tp-edit-dest-search-wrap" onKeyDown={(event) => handleSearchOptionKeys(event, () => setDestQuery(''))}>
-                          <input
-                            type="text"
-                            role="combobox"
-                            aria-label="搜尋目的地"
-                            aria-autocomplete="list"
-                            aria-expanded={poiSearch.status !== 'idle'}
-                            aria-controls={poiSearch.status !== 'idle' ? 'edit-trip-dest-dropdown' : undefined}
-                            value={destQuery}
-                            onChange={(e) => setDestQuery(e.target.value)}
-                            placeholder="搜尋景點、城市、地址⋯"
-                            autoFocus
-                            autoComplete="off"
-                            data-testid="edit-trip-dest-search-input"
-                          />
-                          {poiSearch.status !== 'idle' && (
-                            <div id="edit-trip-dest-dropdown" className="tp-edit-dest-dropdown" role={poiSearch.status === 'success' && poiSearch.results.length > 0 ? 'listbox' : undefined} data-testid="edit-trip-dest-dropdown">
-                              {poiSearch.status === 'loading' && <div className="tp-edit-dest-status" role="status">搜尋中⋯</div>}
-                              {poiSearch.status === 'error' && <div className="tp-edit-dest-status" role="alert">
-                                {poiSearch.error?.message ?? (poiSearch.error?.kind === 'http-error' ? '搜尋失敗，請稍後再試' : '網路連線失敗')}
-                                <button type="button" className="tp-dest-retry tp-btn tp-btn-inline" onClick={retryPoiSearch}>重試搜尋</button>
-                              </div>}
-                              {poiSearch.status === 'success' && poiSearch.results.length === 0 && (
-                                <div className="tp-edit-dest-status">沒找到結果，試試別的關鍵字</div>
-                              )}
-                              {poiSearch.status === 'success' && poiSearch.results.map((p) => (
-                                <button
-                                  key={p.place_id}
-                                  type="button"
-                                  role="option"
-                                  aria-selected={false}
-                                  className="tp-edit-dest-result"
-                                  onClick={() => selectPoi(p)}
-                                  data-testid={`edit-trip-dest-result-${p.place_id}`}
-                                >
-                                  <span className="name">{p.name}</span>
-                                  <span className="addr">{p.address}</span>
-                                </button>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  <TripCountryField
-                    options={countryOptions}
-                    rowClassName="tp-edit-row"
-                    selected={countries}
-                    suggested={[...fromDestinations, ...destinationCountries]}
-                    hasDestinations={destinations.length > 0}
-                    onAdd={(code) => setCountryChoices((c) => addCountry(c, code))}
-                    onRemove={(code) => setCountryChoices((c) => removeCountry(c, code))}
+            {firstDate && lastDate && (
+              <FormGroup title="日期" note="改開始日期會把整趟行程一起平移，停留點與每日時段保留。">
+                <FormDateRow label="開始" ariaLabel="開始日期" value={shiftNewDate ?? firstDate} onChange={setShiftNewDate} disabled={daysMutating} testId="edit-trip-shift-date-input" />
+                {shiftNewDate && shiftedBy !== 0 && (
+                  <FormRow
+                    testId="edit-trip-shift-preview"
+                    label={`${withWeekday(shiftNewDate)}–${withWeekday(shiftDateByDays(lastDate, shiftedBy))}`}
+                    detail={`原本是 ${withWeekday(firstDate)}–${withWeekday(lastDate)}，整趟往${shiftedBy > 0 ? '後' : '前'} ${Math.abs(shiftedBy)} 天`}
+                    accessory={<button type="button" className="tp-btn tp-btn-inline tp-btn-primary" onClick={() => void handleConfirmShift()} disabled={daysMutating} data-testid="edit-trip-shift-confirm-btn">{daysMutating ? '變更中⋯' : '套用新日期'}</button>}
                   />
+                )}
+              </FormGroup>
+            )}
 
-                  <TripCurrencySection
-                    state={expenseSettings}
-                    currencies={currencies}
-                    canEdit={canEditCurrencies}
-                    online={online}
-                    rowClassName="tp-edit-row"
-                    footnote="匯率與合併結算在分帳「⋯」選單的「幣別與匯率」設定。"
-                  />
+            {days && (
+              <FormGroup title="天數" note={`共 ${days.length} 天`} testId="edit-trip-days-section">
+                <FormRow action label="加到最前" onPress={() => void handleAddDay('start')} disabled={daysMutating} testId="edit-trip-day-prepend" />
+                {dayRows}
+                <FormRow action label="加到最後" onPress={() => void handleAddDay('end')} disabled={daysMutating} testId="edit-trip-day-append" />
+              </FormGroup>
+            )}
 
-                  {/* v2.33.0: 行程天數（取代 v2.32.5 之前的 read-only date section）。
-                      增/減天即時呼叫 backend；移除有 entries 的天 → ConfirmModal。 */}
-                  <div className="tp-edit-row" data-testid="edit-trip-days-section">
-                    <label>行程天數</label>
-                    {days === null ? (
-                      daysLoadError ? (
-                        <div className="tp-edit-loading" role="alert">
-                          無法取得最新行程日期。
-                          <button type="button" className="tp-edit-day-shift-btn tp-btn tp-btn-inline" onClick={() => void refetchDays()}>
-                            重新讀取行程日期
-                          </button>
-                        </div>
-                      ) : <div className="tp-edit-loading" data-testid="edit-trip-days-loading">載入中⋯</div>
-                    ) : (
-                      <>
-                        <p className="tp-edit-date-helper" style={{ marginBottom: 8 }}>
-                          {days.length > 0 && days[0]?.date && days[days.length - 1]?.date
-                            ? `${formatShortDate(days[0]!.date)}（${days[0]!.dayOfWeek ?? ''}）– ${formatShortDate(days[days.length - 1]!.date)}（${days[days.length - 1]!.dayOfWeek ?? ''}），共 ${days.length} 天`
-                            : `共 ${days.length} 天`}
-                          。可在最前或最後加入新一天（日期自動順延 / 提前）；移除有景點的天會跳出確認。
-                        </p>
+            <FormGroup
+              title="發布"
+              note={published
+                ? '任何知道網址的人都能看到完整行程，包含訂位資訊、備註與緊急聯絡人。'
+                : '目前只有旅伴看得到。公開後，任何知道網址的人都能看到完整行程，包含訂位資訊、備註與緊急聯絡人。'}
+            >
+              <FormSwitchRow label="公開行程" checked={published === 1} onChange={(on) => setPublished(on ? 1 : 0)} testId="edit-trip-published" />
+            </FormGroup>
 
-                        {/* v2.33.8: 整體平移行程 — 直接設定 Day 1 起始日期 */}
-                        {days.length > 0 && days[0]?.date && (
-                          <button
-                            type="button"
-                            className="tp-edit-day-shift-btn tp-btn tp-btn-inline"
-                            onClick={handleOpenShift}
-                            disabled={daysMutating}
-                            data-testid="edit-trip-day-shift-btn"
-                          >
-                            <span className="tp-edit-day-shift-label">
-                              出發日期：<strong>{formatShortDate(days[0]!.date)}（{days[0]!.dayOfWeek ?? ''}）</strong>
-                            </span>
-                            <span className="tp-edit-day-shift-chev" aria-hidden="true">›</span>
-                          </button>
-                        )}
+            <FormGroup title="描述">
+              <FormTextAreaRow label="描述" placeholder="給搜尋引擎看的描述（選填）" value={description} onChange={setDescription} maxLength={2000} testId="edit-trip-desc-input" />
+            </FormGroup>
 
-                        <button
-                          type="button"
-                          className="tp-edit-day-add-card tp-btn tp-btn-block"
-                          onClick={() => handleAddDay('start')}
-                          disabled={daysMutating}
-                          data-testid="edit-trip-day-prepend"
-                        >
-                          <span className="plus"><Icon name="plus" /></span>
-                          <span>加一天</span>
-                        </button>
-
-                        <div className="tp-edit-days-list" data-testid="edit-trip-days-list">
-                          {days.flatMap((d, idx, arr) => {
-                            const elements: React.ReactNode[] = [];
-                            elements.push(
-                              <div className="tp-edit-day-row" key={`day-${d.id}`} data-testid={`edit-trip-day-row-${d.dayNum}`}>
-                                <span className="tp-edit-day-num">{d.dayNum}</span>
-                                <div className="tp-edit-day-content">
-                                  <div className="tp-edit-day-date">
-                                    {d.date ? `${formatShortDate(d.date)}（${d.dayOfWeek ?? ''}）` : `Day ${d.dayNum}`}
-                                  </div>
-                                  <div
-                                    className={`tp-edit-day-meta ${d.entryCount > 0 ? 'has-entries' : 'is-empty'}`}
-                                  >
-                                    {d.entryCount > 0
-                                      ? d.totalKm != null
-                                        ? `${d.entryCount} 個景點 · ${d.totalKm} km`
-                                        : `${d.entryCount} 個景點`
-                                      : '空'}
-                                  </div>
-                                </div>
-                                <button
-                                  type="button"
-                                  className={`tp-edit-day-remove ${d.entryCount > 0 ? 'has-entries-warning' : ''}`}
-                                  onClick={() => handleRequestDelete(d)}
-                                  disabled={daysMutating || arr.length <= 1}
-                                  aria-label={`移除 Day ${d.dayNum}${d.entryCount > 0 ? `（會刪除 ${d.entryCount} 個景點）` : ''}`}
-                                  data-testid={`edit-trip-day-remove-${d.dayNum}`}
-                                >
-                                  <Icon name="x-mark" />
-                                </button>
-                              </div>
-                            );
-                            // v2.33.7: 偵測 gap — current day 跟 next day 之間有缺日 → render placeholder
-                            const next = arr[idx + 1];
-                            if (next && d.date && next.date) {
-                              const diff = daysBetween(d.date, next.date);
-                              for (let g = 1; g < diff; g++) {
-                                const gapDate = shiftDateByDays(d.date, g);
-                                elements.push(
-                                  <button
-                                    type="button"
-                                    key={`gap-${gapDate}`}
-                                    className="tp-edit-day-gap"
-                                    onClick={() => handleRestoreDay(gapDate)}
-                                    disabled={daysMutating}
-                                    data-testid={`edit-trip-day-gap-${gapDate}`}
-                                    aria-label={`加回 ${formatShortDate(gapDate)}（${chineseDayOfWeek(gapDate)}）`}
-                                  >
-                                    <span className="plus"><Icon name="plus" /></span>
-                                    <span className="tp-edit-day-gap-text">
-                                      加回 {formatShortDate(gapDate)}（{chineseDayOfWeek(gapDate)}）
-                                    </span>
-                                  </button>
-                                );
-                              }
-                            }
-                            return elements;
-                          })}
-                        </div>
-
-                        <button
-                          type="button"
-                          className="tp-edit-day-add-card tp-btn tp-btn-block"
-                          onClick={() => handleAddDay('end')}
-                          disabled={daysMutating}
-                          data-testid="edit-trip-day-append"
-                        >
-                          <span className="plus"><Icon name="plus" /></span>
-                          <span>加一天</span>
-                        </button>
-                      </>
-                    )}
-                  </div>
-
-                  {/* Description */}
-                  <div className="tp-edit-row">
-                    <label htmlFor="edit-trip-desc-input">描述（選填，用於 SEO）</label>
-                    <textarea
-                      id="edit-trip-desc-input"
-                      value={description}
-                      onChange={(e) => setDescription(e.target.value)}
-                      rows={3}
-                      maxLength={2000}
-                      data-testid="edit-trip-desc-input"
-                    />
-                  </div>
-
-                  {/* Lang */}
-                  <div className="tp-edit-row" data-testid="edit-trip-lang-select">
-                    <label htmlFor="edit-trip-lang">顯示語言</label>
-                    <TripSelect<Lang>
-                      id="edit-trip-lang"
-                      value={lang}
-                      onChange={setLang}
-                      ariaLabel="顯示語言"
-                      options={[
-                        { value: 'zh-TW', label: '繁體中文（台灣）' },
-                        { value: 'en', label: 'English' },
-                        { value: 'ja', label: '日本語' },
-                      ]}
-                    />
-                  </div>
-
-                  {/* v2.31.36 (migration 0068): default travel mode + self-drive form removed
-                      — dead columns dropped。UI 收集了但 backend 沒讀取使用（recompute 用 Haversine gate）。
-                      若日後需要重啟此功能，先設計 segment computation read path 再加回 UI。 */}
-
-                </>
+            <FormGroup title="預設">
+              <FormRow label="顯示語言" accessory={<TripSelect<Lang> value={lang} onChange={setLang} ariaLabel="顯示語言" options={LANGUAGES} />} testId="edit-trip-lang-select" />
+              {currencyStep && (
+                <FormRow
+                  label="旅行幣別"
+                  value={currencyStep.onConfirm ? '還沒確認' : currencyStep.value.travelCurrencies.join('、') || currencyStep.value.homeCurrency}
+                  onPress={() => setStep('currencies')}
+                  testId="edit-trip-currencies"
+                />
               )}
-            </form>
-      </OperationShell>
-      {/* v2.33.0: destructive confirm 移除 day with entries / 最後一天 fallback。 */}
+            </FormGroup>
+          </>
+        )}
+      </FormSheet>
       <ConfirmModal
         open={!!pendingDelete}
         title={pendingDelete ? `刪除 Day ${pendingDelete.dayNum}？` : ''}
         message={
           pendingDelete
             ? pendingDelete.entryCount > 0
-              ? `Day ${pendingDelete.dayNum}${pendingDelete.date ? `（${formatShortDate(pendingDelete.date)}）` : ''}目前有 ${pendingDelete.entryCount} 個景點。確認後將同時刪除這些景點與排程，此操作不可復原。`
+              ? `Day ${pendingDelete.dayNum}${pendingDelete.date ? `（${formatShortDate(pendingDelete.date)}）` : ''}目前有 ${pendingDelete.entryCount} 個停留點。確認後將同時刪除這些停留點與排程，此操作不可復原。`
               : `Day ${pendingDelete.dayNum}${pendingDelete.date ? `（${formatShortDate(pendingDelete.date)}）` : ''}目前是空的。確認移除？`
             : ''
         }
@@ -1367,55 +685,6 @@ export default function EditTripPage() {
         onConfirm={handleConfirmDelete}
         onCancel={() => setPendingDelete(null)}
       />
-      {/* v2.33.8 / v2.33.9 fix: 整體平移行程 modal (本 component 自己定義
-          backdrop，避免依賴 ConfirmModal SCOPED_STYLES) */}
-      {shiftModalOpen && days && days[0]?.date && (
-        <div ref={shiftBackdropRef} className="tp-shift-backdrop" role="presentation" onClick={daysMutating ? undefined : () => setShiftModalOpen(false)} data-testid="edit-trip-shift-modal-backdrop">
-          <div ref={shiftPanelRef} tabIndex={-1} className="tp-shift-modal" role="dialog" aria-modal="true" aria-labelledby="edit-trip-shift-title" onClick={(e) => e.stopPropagation()} onKeyDown={shiftPanelKeyDown} data-testid="edit-trip-shift-modal">
-            <h2 id="edit-trip-shift-title" className="tp-shift-modal-title">變更出發日期</h2>
-            <label className="tp-shift-modal-label" htmlFor="edit-trip-shift-date">出發日期</label>
-            <div data-testid="edit-trip-shift-date-input">
-              <TripDatePicker
-                id="edit-trip-shift-date"
-                value={shiftNewDate}
-                onChange={setShiftNewDate}
-                ariaLabel="變更出發日期"
-              />
-            </div>
-            <div className="tp-shift-modal-preview" data-testid="edit-trip-shift-preview">
-              {(() => {
-                // v2.33.93 simplify: 重用 daysBetween + shiftDateByDays 而非 inline 重複 ms 數學
-                const oldStart = days[0]!.date!;
-                const oldEnd = days[days.length - 1]!.date ?? oldStart;
-                const delta = daysBetween(oldStart, shiftNewDate);
-                const newEnd = shiftDateByDays(oldEnd, delta);
-                const impact = delta === 0 ? '日期不變'
-                  : `${days.length} 天日期將${delta > 0 ? '往後' : '往前'}平移 ${Math.abs(delta)} 天；景點與每日時段保留`;
-                return `${impact}。${formatShortDate(oldStart)}（${chineseDayOfWeek(oldStart)}）– ${formatShortDate(oldEnd)}（${chineseDayOfWeek(oldEnd)}） → ${formatShortDate(shiftNewDate)}（${chineseDayOfWeek(shiftNewDate)}）– ${formatShortDate(newEnd)}（${chineseDayOfWeek(newEnd)}）`;
-              })()}
-            </div>
-            <div className="tp-shift-modal-actions">
-              <button
-                type="button"
-                className="tp-shift-modal-btn tp-btn tp-shift-modal-cancel"
-                onClick={() => setShiftModalOpen(false)}
-                disabled={daysMutating}
-              >
-                取消
-              </button>
-              <button
-                type="button"
-                className="tp-shift-modal-btn tp-btn tp-shift-modal-confirm tp-btn-primary"
-                onClick={handleConfirmShift}
-                disabled={daysMutating || shiftNewDate === days[0]!.date}
-                data-testid="edit-trip-shift-confirm-btn"
-              >
-                {daysMutating ? '變更中⋯' : '確認變更'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </>
   );
 }

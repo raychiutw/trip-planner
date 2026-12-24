@@ -2,15 +2,13 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import EditTripPage from '../../src/pages/EditTripPage';
+import { addDestination, removeDestination } from './__helpers__/tripForm';
 
 const apiFetchRaw = vi.fn<(path: string, init?: RequestInit) => Promise<Response>>();
 const user = vi.hoisted(() => ({ id: 'u1', email: 'owner@example.com' }));
 vi.mock('../../src/lib/apiClient', () => ({ apiFetchRaw: (path: string, init?: RequestInit) => apiFetchRaw(path, init) }));
 vi.mock('../../src/hooks/useRequireAuth', () => ({ useRequireAuth: () => ({ user }) }));
 vi.mock('../../src/hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ user }) }));
-vi.mock('../../src/components/shell/OperationShell', () => ({ default: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
-vi.mock('../../src/components/shell/DesktopSidebarConnected', () => ({ default: () => null }));
-vi.mock('../../src/components/shell/GlobalBottomNav', () => ({ default: () => null }));
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const CURRENCIES = [
@@ -51,12 +49,6 @@ function setup(countries: string | null) {
 
 const field = () => screen.getByTestId('trip-country-field');
 
-async function addDestination(id: string) {
-  fireEvent.click(screen.getByTestId('edit-trip-dest-add-btn'));
-  fireEvent.change(screen.getByTestId('edit-trip-dest-search-input'), { target: { value: id } });
-  fireEvent.click(await screen.findByTestId(`edit-trip-dest-result-${id}`));
-}
-
 beforeEach(() => {
   apiFetchRaw.mockReset();
   window.scrollTo = vi.fn();
@@ -87,16 +79,16 @@ describe('編輯行程的國家（#1838）', () => {
     await screen.findByTestId('trip-country-field');
     fireEvent.click(within(field()).getByRole('button', { name: '從常去國家挑' }));
     fireEvent.click(within(field()).getByRole('button', { name: '泰國' }));
-    await addDestination('seoul');
+    await addDestination('edit-trip', 'seoul');
     await waitFor(() => expect(puts.at(-1)?.countries).toBe('JP,KR,TH'), { timeout: 3000 });
   });
 
   it('移除目的地時，只由它帶進來的國家跟著拿掉，使用者手動選的保留', async () => {
     setup('JP');
     await screen.findByTestId('trip-country-field');
-    await addDestination('seoul');
+    await addDestination('edit-trip', 'seoul');
     await waitFor(() => expect(puts.at(-1)?.countries).toBe('JP,KR'), { timeout: 3000 });
-    fireEvent.click(screen.getByRole('button', { name: '移除目的地：首爾' }));
+    removeDestination('edit-trip', '首爾');
     await waitFor(() => expect(puts.at(-1)?.countries).toBe('JP'), { timeout: 3000 });
     expect(within(field()).queryByTestId('trip-country-row-KR')).toBeNull();
   });
@@ -106,8 +98,8 @@ describe('編輯行程的國家（#1838）', () => {
     await screen.findByTestId('trip-country-field');
     fireEvent.click(within(field()).getByRole('button', { name: '從常去國家挑' }));
     fireEvent.click(within(field()).getByRole('button', { name: '韓國' }));
-    await addDestination('seoul');
-    fireEvent.click(screen.getByRole('button', { name: '移除目的地：首爾' }));
+    await addDestination('edit-trip', 'seoul');
+    removeDestination('edit-trip', '首爾');
     await waitFor(() => expect(puts.at(-1)?.countries).toBe('JP,KR'), { timeout: 3000 });
     expect(within(field()).getByTestId('trip-country-row-KR')).toBeInTheDocument();
   });

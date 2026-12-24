@@ -76,7 +76,7 @@ test('拖曳改變寬度，且守住最小寬 中欄 400／右欄 360', async ({
 
 test('834 開著右欄時一樣能用方向鍵調寬度，守住右欄 360（#1926）', async ({ page }) => {
   await page.setViewportSize({ width: 834, height: 1000 });
-  await page.goto('/trip/okinawa-trip-2026-Ray/edit');
+  await page.goto('/trip/okinawa-trip-2026-Ray/stop/101/edit');
   const sep = page.getByRole('separator', { name: NAME });
   await sep.focus();
   const before = await widths(page);

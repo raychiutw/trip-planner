@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import NewTripPage from '../../src/pages/NewTripPage';
+import { addDestination } from './__helpers__/tripForm';
 
 const apiFetchRaw = vi.fn<(path: string, init?: RequestInit) => Promise<Response>>();
 vi.mock('../../src/lib/apiClient', () => ({ apiFetchRaw: (path: string, init?: RequestInit) => apiFetchRaw(path, init) }));
@@ -14,10 +15,6 @@ vi.mock('../../src/lib/apiClient', () => ({ apiFetchRaw: (path: string, init?: R
 const user = { id: 'u1', email: 'owner@example.com' };
 vi.mock('../../src/hooks/useRequireAuth', () => ({ useRequireAuth: () => ({ user }) }));
 vi.mock('../../src/hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ user }) }));
-vi.mock('../../src/hooks/useNavigateBack', () => ({ useNavigateBack: () => vi.fn() }));
-vi.mock('../../src/components/shell/AppShell', () => ({ default: ({ main }: { main: React.ReactNode }) => <>{main}</> }));
-vi.mock('../../src/components/shell/DesktopSidebarConnected', () => ({ default: () => null }));
-vi.mock('../../src/components/shell/GlobalBottomNav', () => ({ default: () => null }));
 
 const poi = { place_id: 'tokyo', name: '東京', address: '日本', lat: 35.6, lng: 139.7, country: 'JP' };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -32,8 +29,7 @@ function mockCreateTrip(response: () => Response) {
 
 async function submitNewTrip() {
   render(<MemoryRouter initialEntries={['/trips/new']}><NewTripPage /></MemoryRouter>);
-  fireEvent.change(screen.getByTestId('new-trip-destination-input'), { target: { value: 'tokyo' } });
-  fireEvent.click(await screen.findByTestId('new-trip-dest-result-tokyo'));
+  await addDestination('new-trip', 'tokyo');
   fireEvent.click(screen.getByTestId('new-trip-date-mode-flexible'));
   fireEvent.click(screen.getByTestId('new-trip-submit'));
   return screen.findByTestId('new-trip-error');

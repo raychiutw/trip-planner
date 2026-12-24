@@ -22,6 +22,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useCoveredBySheet } from '../contexts/SheetRouteContext';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useMediaQuery } from '../hooks/useMediaQuery';
@@ -692,8 +693,9 @@ export default function TripsListPage() {
   // 清單難以觸及，故手機不自動還原。用可存取清單驗證；搜尋與分類只控制卡片呈現，
   // 不改變 active trip 和上次閱讀位置。
   const didRestoreViewRef = useRef(false);
+  const covered = useCoveredBySheet();
   useEffect(() => {
-    if (didRestoreViewRef.current) return;
+    if (didRestoreViewRef.current || covered) return;
     if (!isWide) return; // 手機不自動還原（見上）；resize 到桌機再跑
     if (selectedFromUrl) { didRestoreViewRef.current = true; return; }
     if (tripsStatus !== 'ready' || myTrips.length === 0) return;
@@ -708,7 +710,7 @@ export default function TripsListPage() {
     if (!restoreId) return;
     const hash = last && last.tripId === restoreId && last.dayNum > 0 ? `#day${last.dayNum}` : '';
     navigate(`/trips?selected=${encodeURIComponent(restoreId)}${hash}`, { replace: true });
-  }, [myTrips, selectedFromUrl, navigate, isWide, activeTripId, tripsStatus]);
+  }, [myTrips, selectedFromUrl, navigate, isWide, activeTripId, tripsStatus, covered]);
 
   // Card click 同步寫 ActiveTripContext — 不能等 embedded TripPage mount 才設，
   // 否則 user 點完立刻切 bottom-nav 到 /map，會拿到舊 activeTripId。

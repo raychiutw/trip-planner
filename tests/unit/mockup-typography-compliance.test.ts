@@ -19,10 +19,8 @@ describe('mockup-parity-qa-fixes typography compliance', () => {
   const tokens = readFile('css/tokens.css');
   const tripsList = readFile('src/pages/TripsListPage.tsx');
   // 2026-05-03 modal-to-fullpage migration: NewTripModal.tsx 已 DEL，
-  // form 移到 src/pages/NewTripPage.tsx。typography rules 仍在 _tripFormStyles
-  // shared module + NewTripPage SCOPED_STYLES。
+  // form 移到 src/pages/NewTripPage.tsx，樣式在 tokens.css 的表單視窗區塊。
   const newTripPage = readFile('src/pages/NewTripPage.tsx');
-  const tripFormStyles = readFile('src/components/trip/_tripFormStyles.ts');
   // 2026-05-03 modal-to-fullpage migration: AddStopModal.tsx 已 DEL，
   // form 移到 src/pages/AddStopPage.tsx。
   const addStopPage = readFile('src/pages/AddStopPage.tsx');
@@ -63,13 +61,9 @@ describe('mockup-parity-qa-fixes typography compliance', () => {
     expect(tripsList).toMatch(/\.tp-trip-card-title\s*\{[\s\S]*?line-height:\s*1\.35/);
   });
 
-  it('NewTripPage h2 / page heading typography 對齊 mockup spec', () => {
-    // 2026-05-03 modal-to-fullpage migration: 原本檢查 .tp-new-modal h2 + .tp-edit-modal h2
-    // 共用 rule 在 _tripFormStyles.ts。EditTripPage / NewTripPage 都改全頁後沒 h2 inside
-    // form pane (TitleBar 用 h1)，font-weight 規則由 TitleBar tokens.css 已 cover。
-    // 此處改驗 NewTripPage 仍 import TRIP_FORM_STYLES 共用模組（保留 dedupe path）。
-    expect(newTripPage).toContain('TRIP_FORM_STYLES');
-    expect(tripFormStyles).toContain('--font-size-title');
+  it('NewTripPage 的標題走共用標題列，字級用 token', () => {
+    expect(newTripPage).toMatch(/<FormSheet\b[\s\S]*?title="新增行程"/);
+    expect(tokens).toMatch(/\.tp-form-bar-title\s*\{[^}]*font-size:\s*var\(--font-size-/);
   });
 
   it('AddStopPage 經 OperationShell 用共用 StackPanelHeader 處理 page heading (font-weight 700 token 治理)', () => {

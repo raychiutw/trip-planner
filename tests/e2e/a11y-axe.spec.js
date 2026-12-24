@@ -547,7 +547,7 @@ test('a11y: 深色 sheet 內 destructive — 一般取全站值、提高對比�
     const el = document.querySelector('.app-shell-sheet');
     return el ? getComputedStyle(el).getPropertyValue('--color-destructive').trim().toLowerCase() : null;
   });
-  await page.goto(`/trip/${ALL_TRIP}/edit`);
+  await page.goto(`/trip/${ALL_TRIP}/notes`);
   await expect(page.locator('.app-shell-sheet')).toBeVisible();
   expect(await read(), '一般深色：sheet 內 destructive 應為全站值').toBe('#ff8a7a');
   const cdp = await page.context().newCDPSession(page);

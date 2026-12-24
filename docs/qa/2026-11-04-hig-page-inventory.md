@@ -60,13 +60,13 @@
 | `/oauth/authorize` | OauthAuthorizePage | 已取證 | 0 | oauth-authorize、oauth-authorize-scopes、oauth-authorize-mcp、oauth-authorize-mcp-localhost、oauth-authorize-mcp-step2（MCP OAuth 兩步驟同意頁，#1775）、oauth-authorize-login、oauth-authorize-login-error、oauth-authorize-error（走埠 3001 的建置，憑證種進 IndexedDB） |
 | `/invite` | InvitePage | 已取證 | 1 | invite、invite-invalid |
 | `/trips` | TripsListPage | 已取證 | 21 | trips-list、trips-list-empty、trips-list-error |
-| `/trips/new` | NewTripPage | 已取證 | 2 | trips-new |
+| `/trips/new` | NewTripPage | 已取證 | 2 | trips-new、trips-new-filled（大概時間、已選目的地）、trips-new-destinations（選目的地）、trips-new-date（日期展開）、trips-new-discard（捨棄確認）、trips-new-saving（送出中）、trips-new-error（送出失敗） |
 | `/trip/:tripId` | TripLayout | 已取證 | 26 | trip-detail |
 | `map` | MapPage | 已取證（場景限制：地圖被擋，畫面是「地圖暫停服務」，不是真實地圖；標記合併的場景用假 Google 地圖） | 19 | trip-map、trip-map-merged（重疊的標記合併）、trip-map-merged-split（點了放大分開）、trip-map-merged-selected（同一點仍選得到） |
 | `/trip/:tripId/stop/:entryId` | StopDetailRedirect | 已排除（轉址到 `/trips?selected=…&focus=…`，不是畫面） | 9 | — |
 | `stop/:entryId/map` | MapPage | 缺口 | 0 | 無場景：與 `map` 同一元件，Google Maps 的 browser key 限制允許網址，localhost 一律 RefererNotAllowedMapError，場景只能拍到「地圖暫停服務」錯誤態，不是單點地圖的真實畫面；只能以真機或允許的網址取證 |
 | `print` | TripPrintPage | 已取證 | 1 | trip-print |
-| `edit` | EditTripPage | 已取證 | 9 | trip-edit |
+| `/trip/:tripId/edit` | EditTripPage | 已取證 | 9 | trip-edit、trip-edit-currencies（選旅行幣別） |
 | `stop/:entryId/copy` | EntryActionPage | 已取證 | 0 | trip-stop-copy |
 | `stop/:entryId/move` | EntryActionPage | 已取證 | 0 | trip-stop-move |
 | `stop/:entryId/change-poi` | ChangePoiPage | 已取證（只有初始空搜尋態） | 0 | trip-stop-change-poi |
@@ -97,7 +97,7 @@
 | TripActionsMenu | 行程頁標題列「⋯」錨定選單（`TripStackLayout`、`TripsListPage` 桌機嵌入） | 已取證 | `popup-trip-actions-menu`（同樣沒有「封存」項） |
 | RailRowMenu | 時間軸停留點列的「⋯」錨定選單（popover API） | 已取證 | `popup-rail-row-menu` |
 | TripSelect | 下拉面板（Headless UI Listbox） | 已取證 | `popup-trip-select`（加入行程頁的行程下拉） |
-| TripDatePicker | 日期面板 | 已取證 | `popup-trip-date-picker`（新增行程的出發日；spec 固定「今天」為 2026-11-06） |
+| TripDatePicker | 日期面板 | 已取證 | `popup-trip-date-picker`（分享連結的自訂期限；spec 固定「今天」為 2026-11-06） |
 | TripTimePicker | 時間面板（時／分兩欄） | 已取證 | `popup-trip-time-picker`（加入行程表單的開始時間） |
 | ErrorBanner | 錯誤橫幅 | 已取證 | `popup-error-banner`（另有 `login-error`、`trips-list-error` 也渲染同一元件） |
 | ServerStatusBanner | 伺服器狀態橫幅 | 已取證 | `popup-server-status-banner` |

@@ -317,7 +317,7 @@ POI 類型 → tone，由 `deriveTypeMeta`／`poiTypeToTone`（`src/lib/timeline
 - **Map exception:** 地圖頁可 full bleed，仍保留統一 sidebar / titlebar / bottom nav 行為。手機（≤760px，#1895）地圖鋪到標題列與底部景點卡後方，標題列、Day 列、景點卡疊在地圖上；景點卡抬高 `--map-attribution-h`（30px），露出地圖最底的 Google 標誌與版權列，不搬動也不遮住它。自動縮放與聚焦用 `getInsets` 扣掉上下疊層，標記落在沒被蓋住的範圍。桌機維持標題列在上、景點卡在地圖下方，頁面底是 `--color-secondary`。行程下拉、景點卡、浮在地圖上的 Day 列共用同一種加深的玻璃底（`--color-background` 90%，降低透明度或提高對比時不透明；#1892，與 App 同一規則）。選中的景點名稱維持 `--color-foreground`，不用柔褐；手機的 Day 標把 `--day-text-N` 往前景色混 28%，`tests/e2e/root-toolbar-1892.spec.js` 用截圖像素守 ≥4.5:1。
 - **Trip detail DayNav:** sticky 在 titlebar 下方，**常駐不隨捲動隱藏**（與 bottom nav 同 2026-07-21 決策）。
 - **Trip detail source:** 行程明細頁 desktop / compact 必須共用同一個內容結構與狀態來源；只允許外層 layout responsive，避免兩套明細頁造成行為與 UI 漂移。
-- **Operation stacking（rev2，v2.55.96）:** 6 條操作流程（加景點 / 新增 / 複製移動 / 換景點 / 編輯景點 / 編輯行程）在**720 以上以右欄堆疊面板**呈現、**不是整頁**：`TripStackLayout`（pathless layout route，包 6 條操作路由）render 帶右欄的 host（側欄，1024 以下收起｜`<TripPage noShell>` 中欄行程詳情｜右欄 sheet = 操作面板），操作面板走 `OperationShell` bare 形態（`StackPanelHeader` = `‹` 前一頁 / `✕` 整個關閉），中欄詳情 context 全程保留。**堆疊層級語意（rev2 F9，mockup `layer.l2/l3`）**：桌機**第一層**（從 timeline / ⋯ menu 進的操作，L2 modal）**只給右上「✕」關閉、不給「‹」**；**從另一操作 push 進來**（如 編輯景點 →「變更景點」，L3+）才左上「‹」回前頁 + 右上「✕」。操作是 route-swap（`SheetStackContext` 只有 `inStack` boolean、無真 component stack），故靠 `navigate` 帶 `state.depth`（L3 push 時 +1；EditEntry→ChangePoi 帶 depth:2）標記層級；`OperationShell` 的 `showBack = !inStack || depth>1`（手機全頁下鑽一律 ‹+✕）。**‹ 的 Back 語意（G-S1「Back moves one level」）**：`depth>1` → `navigate(-1)` 退回上一操作頁（委派瀏覽器 history，與 back/forward 同步）；`depth≤1`（手機 L2 / deep-link 冷啟）→ 頁自帶 explicit `back`（回 trip，**不** navigate(-1) → 不踢出 app；depth gate 避開 v2.33.139 移除 blanket navigate(-1) 的 footgun）。`✕`=closeStack 回 trip。**`StackPanelHeader` ‹/✕ 皆有 44 CSS px hit area**（專案目標，見 Web 驗收表）。旋轉或縮放跨過 720 時，`MovableHost` 只搬 DOM、不重新掛載，輸入到一半的內容都還在（#1926）。**手機（<720）維持整頁 drill-down**（`OperationShell` render `AppShell + TitleBar`）。URL 不變（`/trip/:id/*`），deep-link 不破。
+- **Operation stacking（rev2，v2.55.96）:** 6 條操作流程（加景點 / 新增 / 複製 / 移動 / 換景點 / 編輯景點；編輯行程自 #1913 起是視窗，見「表單視窗」）在**720 以上以右欄堆疊面板**呈現、**不是整頁**：`TripStackLayout`（pathless layout route，包 6 條操作路由）render 帶右欄的 host（側欄，1024 以下收起｜`<TripPage noShell>` 中欄行程詳情｜右欄 sheet = 操作面板），操作面板走 `OperationShell` bare 形態（`StackPanelHeader` = `‹` 前一頁 / `✕` 整個關閉），中欄詳情 context 全程保留。**堆疊層級語意（rev2 F9，mockup `layer.l2/l3`）**：桌機**第一層**（從 timeline / ⋯ menu 進的操作，L2 modal）**只給右上「✕」關閉、不給「‹」**；**從另一操作 push 進來**（如 編輯景點 →「變更景點」，L3+）才左上「‹」回前頁 + 右上「✕」。操作是 route-swap（`SheetStackContext` 只有 `inStack` boolean、無真 component stack），故靠 `navigate` 帶 `state.depth`（L3 push 時 +1；EditEntry→ChangePoi 帶 depth:2）標記層級；`OperationShell` 的 `showBack = !inStack || depth>1`（手機全頁下鑽一律 ‹+✕）。**‹ 的 Back 語意（G-S1「Back moves one level」）**：`depth>1` → `navigate(-1)` 退回上一操作頁（委派瀏覽器 history，與 back/forward 同步）；`depth≤1`（手機 L2 / deep-link 冷啟）→ 頁自帶 explicit `back`（回 trip，**不** navigate(-1) → 不踢出 app；depth gate 避開 v2.33.139 移除 blanket navigate(-1) 的 footgun）。`✕`=closeStack 回 trip。**`StackPanelHeader` ‹/✕ 皆有 44 CSS px hit area**（專案目標，見 Web 驗收表）。旋轉或縮放跨過 720 時，`MovableHost` 只搬 DOM、不重新掛載，輸入到一半的內容都還在（#1926）。**手機（<720）維持整頁 drill-down**（`OperationShell` render `AppShell + TitleBar`）。URL 不變（`/trip/:id/*`），deep-link 不破。
   - **手機的堆疊層級語意（2026-07-23 補齊；原本此段只規範桌機）**：手機不像桌機能「第一層只給 ✕」—— 因為整頁下鑽時使用者需要一個明確的返回。現況是 `showBack` 在手機恆真（‹ 與 ✕ 都顯），但**10/11 條操作路由的 ‹ 與 ✕ 落在同一個目的地**（都回 `/trips?selected=:id`，只差 push/replace），兩顆鈕語意無法區分。**判定為落差**（wayfinder map #1110，P0-5）：手機第一層應收斂為單一返回鍵（回行程詳情），只有從另一操作 push 進來（depth>1）才同時給「‹ 回上一操作」與「✕ 回行程」。**本輪只立規範，收斂實作屬後續變更**（會牽動 `OperationShell` 的 `showBack` 與各頁 explicit `back`）。**例外：分帳頁**（#1828 owner 決定，見 §分帳頁）新增／編輯支出用 sheet、明細與分帳成員才開右欄。新操作頁一律用 `OperationShell` 取代 hardcode `<AppShell>+<TitleBar>`，並把路由掛進 `TripStackLayout` group 才會有右欄堆疊行為。`.tp-page-bottom-bar` 在 sheet 內須 `sticky`（非整頁 `fixed`）以收進 panel 寬度。
 
 ### Content Width
@@ -524,7 +524,7 @@ POI 類型 → tone，由 `deriveTypeMeta`／`poiTypeToTone`（`src/lib/timeline
   - 左側: 36×36 chevron-left back button + `aria-label`（或 §10.5 的 labeled 返回）
   - 中間: page identity (「共編設定」/「探索」)
   - 右側: optional primary confirm action (「儲存」/「完成」)
-  - ⚠️ **操作面板（編輯行程 / 加景點 / 換景點…）已不走這套** —— 它們改用 `StackPanelHeader`（`‹` 前一層 / `✕` 整個關閉，兩者皆有 44 CSS px hit area、右側為 primary action slot（完成鈕，#1559）），見上「Operation stacking / Operation drill-down」段。此處「第二層 = form 全頁」的舊描述僅適用**未納入 `TripStackLayout` group 的獨立子頁**；納入 group 的操作以 Operation stacking 段為準（2026-07-23 標註分界）。
+  - ⚠️ **操作面板（加景點 / 換景點…）已不走這套** —— 它們改用 `StackPanelHeader`（`‹` 前一層 / `✕` 整個關閉，兩者皆有 44 CSS px hit area、右側為 primary action slot（完成鈕，#1559）），見上「Operation stacking / Operation drill-down」段。此處「第二層 = form 全頁」的舊描述僅適用**未納入 `TripStackLayout` group 的獨立子頁**；納入 group 的操作以 Operation stacking 段為準（2026-07-23 標註分界）。
 
 **Action button (`.tp-titlebar-action`)**
 - 唯一合法 class，禁止自製 ad-hoc class
@@ -662,7 +662,7 @@ Trip detail 與 Map page 共用同一個 underline tab primitive — `<MapDayTab
 
 owner 2026-07-18「6 條全接」+ 2026-07-21「桌機三欄 shell panel 化」。所有「從行程詳情鑽進去的操作／設定頁」共用同一套 host（`/trip/:tripId/*` 下 pathless layout route `TripStackLayout`）：
 
-- **涵蓋路由**：編輯行程 / 加景點 / 新增景點 wizard / 複製 / 移動 / 換景點 / 編輯 entry（既有 6 條）+ **共編設定 / AI 健檢 / 行程筆記**（v2.57.x 遷入）。
+- **涵蓋路由**：加景點 / 新增景點 wizard / 複製 / 移動 / 換景點 / 編輯 entry（既有 6 條；編輯行程自 #1913 起是視窗）+ **共編設定 / AI 健檢 / 行程筆記**（v2.57.x 遷入）。
 - **720 以上**：側欄（1024 以下收起）｜中欄（`TitleBar` 行程名稱 + 返回 ｜ `<TripPage noShell>` 行程詳情）｜右欄 `OperationShell` bare panel（共用 `StackPanelHeader`：`‹` 前一頁 / `✕` 整個關閉）。中欄 TitleBar 的「返回」與右欄「✕」同語意，都導回 `/trips?selected=:id`。
 - **手機（<1024px）**：`OperationShell` render 自己整頁（`AppShell` + `StackPanelHeader`，無 TitleBar）；共編設定/AI 健檢/行程筆記這 3 頁另帶 `GlobalBottomNav`（`OperationShell` 的 optional `bottomNav` prop —— 既有 6 條操作路由手機版本來就無底部 tab，維持不變）。
 - **已知取捨**：從 `/trips?selected=X`（`TripsListPage` 內嵌行程檢視）導覽進任一條堆疊路由，仍會切換到不同頂層 route（`TripsListPage` unmount，`TripStackLayout` 掛一份新的 `<TripPage noShell>`）—— 不是同一個 component instance 保留，而是「沒有整頁 reload、中欄 header 全程可見、行程資料重新抓一次」。
@@ -670,18 +670,18 @@ owner 2026-07-18「6 條全接」+ 2026-07-21「桌機三欄 shell panel 化」�
 
 ### Form Pages
 
-複雜 form 流程必走全頁 + TitleBar shell，不用 modal。
+新增行程與編輯行程走「表單視窗」（#1913）；其餘複雜 form 流程在各自的票改版前仍走全頁 + TitleBar shell。
 
 **Routes**
-- `/trips/new` — 建新行程
-- `/trip/:id/edit` — 編輯行程
+- `/trips/new` — 建新行程（表單視窗）
+- `/trip/:id/edit` — 編輯行程（表單視窗）
 - `/trip/:id/add-stop?day=N` — 加景點
 - `/trip/:id/stop/:eid/edit` — 編輯景點
 - `/trip/:id/stop/:eid/(copy|move)` — 複製/移動景點到其他日
 - `/developer/apps/new` — 建 OAuth client
 - `/bot/connect` — 接上新的 Bot（逐步流程：一步一畫面、進度指示；步驟只在畫面上不進網址，瀏覽器上一頁＝上一步；已填資料離開走「放棄這次設定？」）
 
-**Page 結構**
+**Page 結構**（全頁表單；視窗見下）
 - Shell: AppShell (sidebar desktop / bottom nav compact)
 - Titlebar: sticky `<TitleBar>` + 返回 + 單行標題 + 右側 primary action
 - Content: form-first single-column, `max-width: 1040px`
@@ -694,9 +694,21 @@ owner 2026-07-18「6 條全接」+ 2026-07-21「桌機三欄 shell panel 化」�
 - 大型 split hero / 形象圖
 - Loading 蓋住 page (改用 `<PageErrorState>` 或 inline skeleton)
 
+### 表單視窗（`FormSheet`，#1913）
+
+新增行程（按 ✓ 才建立）與編輯行程（自動儲存）用這一套；其他表單改版時沿用，不另寫視窗。
+
+- **外形**：手機是底部視窗（上方留 12px 看得到後面的畫面），720 以上是置中視窗（最寬 580）。標題列透明、沒有分隔線，頂部遮蔽用 `tp-glass`。
+- **標題列**（`FormTitleBar`）：按 ✓ 才送出的表單是左 ✕（讀作「取消」）、右 ✓（讀作動作名稱）；自動儲存的表單只有 ✓（讀作「完成」）。每個寬度都是 44 圓鈕加提示文字。必填未完成時 ✓ 變灰、留在原位；送出中換成進度圈，✕ 停用。
+- **離開**：✕、Esc、點視窗外、往下滑與瀏覽器上一頁走同一條規則。沒改過直接關；改過就從按鈕位置展開「捨棄變更」。自動儲存的表單先存完再關，存不起來就留在原地說明原因，並讓使用者選擇捨棄。
+- **下一步**：目的地、旅行幣別在同一個視窗裡推入，網址不變；左上是 ‹，Esc 與瀏覽器上一頁先退回上一步。
+- **網址**：`/trips/new` 與 `/trip/:id/edit` 保留，畫在前一個畫面上方；直接打開網址時，後面是行程清單或該行程。後面的畫面不會重新掛載，也不改網址。
+- **欄位**（`FormRows`）：依主題分組成圓角卡片，名稱在左、目前值在右；日期與時間在那一列下方展開，同一組同時只展開一列。
+- **錯誤**：標題列下方的 `role="alert"` 橫幅，輸入全部保留。
+
 ### 表單頁主要動作（owner 2026-11-08 定案，#1559；取代舊「完成鈕走底部列」「標題列加底部列對稱」兩種說法）
 
-> 按鈕用文字或圖示、左側用 ‹ 或 ✕，改以「對齊 Apple 內建 App（iOS 27）」為準（ADR-0021）。本段的位置、狀態、錯誤與次要資訊規則仍有效；下方寫「儲存／加入維持文字」「✕ 留在主要動作右邊」的句子隨 #1908 實作時退役。
+> 按鈕用文字或圖示、左側用 ‹ 或 ✕，改以「對齊 Apple 內建 App（iOS 27）」為準（ADR-0021）。本段的位置、狀態、錯誤與次要資訊規則仍有效；下方寫「儲存／加入維持文字」「✕ 留在主要動作右邊」的句子隨 #1908 實作時退役。新增行程與編輯行程已改用上面的「表單視窗」，本段只管還沒改版的全頁與操作面板。
 
 **單一規則：所有表單頁（新增／編輯／選擇／確認類全頁）的主要動作（完成／儲存／建立／送出／確認）一律放標題列右側（`TitleBar` 用 `TitleBarPrimaryAction`；操作頁用 `OperationShell` 的 `primaryAction`，由 `StackPanelHeader` 的右側 primary action slot 渲染）；左側為返回（＝取消，含未儲存守門）。`.tp-page-bottom-bar` 對表單頁退役，不再新增使用。**
 
@@ -709,9 +721,8 @@ owner 2026-07-18「6 條全接」+ 2026-07-21「桌機三欄 shell panel 化」�
   - 錯誤：不放在標題列。錯誤訊息是標題列正下方的 `role="alert"` 橫幅（`FormErrorBanner`，`.tp-form-error-banner`；`OperationShell` 的 `errorMessage`），出現時先 `scrollIntoView`；主要動作回復可點以便重試。
 - 次要資訊與次要動作搬回內容區：
   - 計數／摘要（已選 N 個、行程摘要、自動儲存狀態）→ 標題列下方的 sticky 摘要列 `.tp-form-summary`（`FormSummaryBar`；`OperationShell` 的 `summary`）。
-  - 與表單欄位同性質的控制（發布狀態、分類）→ 內容區內的欄位列或卡片（EditTripPage 的發布狀態在表單頂端卡片；ChangePoiPage 的分類 chip 在「已選景點」卡片下的欄位列，picker 向下彈出，不再需要 dropUp）。
+  - 與表單欄位同性質的控制（發布狀態、分類）→ 內容區內的欄位列或卡片（ChangePoiPage 的分類 chip 在「已選景點」卡片下的欄位列，picker 向下彈出，不再需要 dropUp）。
   - 破壞性動作（刪除）→ 內容區最底部的 danger zone（沿用 `EditEntryPage` 的 `.tp-edit-entry-danger`），仍以確認對話框二次確認；不放標題列。
-- auto-save 頁（EditTripPage）：沒有「儲存」，右側放「完成」（等同返回），摘要列顯示「已自動儲存」（儲存中 → 「儲存中⋯」、有未存變更 → 「變更將自動儲存」）。
 - 鍵盤（手機）：標題列 sticky 於頂端，鍵盤彈出時位置不變，主要動作隨時可點（不再有底部列被鍵盤頂起或遮住的問題）。
 - 安全區域：標題列頂端 `padding-top: env(safe-area-inset-top)`；不再為底部列預留高度。
 - 例外：`DeveloperAppNewPage` 尚未搬（#1559 範圍是 NewTrip／EditTrip／AddStop／ChangePoi／EntryAction 五頁），暫時仍用 `.tp-page-bottom-bar`（兩者並用）；它搬完後刪除 `.tp-page-bottom-bar` 的 CSS 與 AppShell 內的對應覆寫。非表單頁（列表、詳情、對話框內的確認）不適用本規則，對話框維持 dialog 內部按鈕列。
@@ -722,18 +733,19 @@ owner 2026-07-18「6 條全接」+ 2026-07-21「桌機三欄 shell panel 化」�
 - **說明** = entry-level 自由文字（`trip_entries.description`，AI 規劃時生成，例「放好行李休息一下，準備晚餐出門」）。autosave PATCH `/entries/:eid { description }`；純空白 → `null` 清除。與 per-POI 備註（`trip_entry_pois.note`）分屬不同層級、並存不重疊。
 
 **行程表單的國家與幣別（#1838、#1848；原型 #1828 決定 A「國家、幣別各一段」）**
-- 新增行程（`NewTripPage`）與編輯行程（`EditTripPage`）都有「國家」「幣別」兩段，國家在前、幣別在後。國家不預設 `JP`。
+- 新增行程（`NewTripPage`）與編輯行程（`EditTripPage`）都有「國家」與「旅行幣別」，國家在前、幣別在後；新增行程選了目的地才出現。國家不預設 `JP`。
 - **國家**（`TripCountryField`）：
-  - 已選國家一國一列，右側「移除國家：〈名稱〉」；由目的地帶入的列加註「依目的地帶入」。
+  - 已選國家是一顆顆膠囊，各有「移除國家：〈名稱〉」；由目的地帶入的膠囊提示文字是「依目的地帶入」。
   - 沒有國家時先說明（有目的地：「抓不到目的地所在的國家…」；沒有目的地：「加入目的地後會帶入國家…」），並直接列出常去國家；有國家時按「從常去國家挑」才展開。
   - 常去國家＝`/api/currencies` 各幣別涵蓋的國家，依幣別清單順序、不重複；預設只列前 8 個，「更多國家」展開全部，已選的國家一律列出。不在前端另存一份國家清單。
   - 國家名稱用 `Intl.DisplayNames`（zh-TW 短名稱），韓國、阿聯照台灣慣用寫法。
   - 幣別清單載入不到（離線且沒有快取）時不列常去國家，改提示「需要連線才能載入常去國家。」；已選的國家照常顯示、可以移除，目的地的國家等清單載入後才帶入。
   - 編輯目的地時重新建議：新加的目的地帶入它的國家；移除目的地時，只由它帶入、使用者沒手動選的國家跟著拿掉；使用者手動加的或手動移除的國家不被覆蓋。既有目的地（API 沒有回傳目的地的國家）帶進來、已存在行程上的國家，視為已存的選擇，不會因移除目的地而拿掉。
-- **幣別**（`TripCurrencyField`）：
-  - 旅行幣別清單（第一個標「預設」，依國家建議的標「依國家建議」）＋本國幣別彈出式選單。平常只顯示清單，按「編輯」才出現上移、下移、移除；不在編輯時可「新增幣別」。旅行幣別為空時顯示「未設定（用本國幣別記帳）」。
+- **旅行幣別**（`TripCurrencyStep`，視窗裡的下一步）：第一個是預設幣別，其餘可「設為預設」；本國幣別是選單；「可以使用的幣別」勾選就生效，已選與建議的排在最前面。
+- **幣別的共同規則**（分帳頁用 `TripCurrencyField`）：
+  - 分帳頁：旅行幣別清單（第一個標「預設」，依國家建議的標「依國家建議」）＋本國幣別彈出式選單。平常只顯示清單，按「編輯」才出現上移、下移、移除；不在編輯時可「新增幣別」。旅行幣別為空時顯示「未設定（用本國幣別記帳）」。
   - 新增行程：依國家建議；使用者改過就不再跟著國家變；建立行程後一併寫入分帳設定。
-  - 編輯行程：分帳設定還沒確認（`version` 為 0）時顯示依國家的建議與「確認幣別」實心按鈕（`--color-accent-fill`），確認才寫入；確認後每次修改直接寫入分帳設定（需要連線，離線時停用並說明）。被擋（幣別已被使用、要移除的是結算幣別）時顯示原因並回復。viewer 唯讀。
+  - 編輯行程：分帳設定還沒確認（`version` 為 0）時顯示依國家的建議與「確認幣別」灰底按鈕，確認才寫入；確認後每次修改直接寫入分帳設定（需要連線，離線時停用並說明）。被擋（幣別已被使用、要移除的是結算幣別）時顯示原因並回復。viewer 唯讀。
   - 底部註明匯率與合併結算在分帳「⋯」選單的「幣別與匯率」。分帳頁的「幣別與匯率」與舊行程第一次打開分帳的確認，用同一個幣別區塊（`TripCurrencySection`）。
 
 ### Stop Card（rev2 route-list · Apple Music track row，v2.55.99）

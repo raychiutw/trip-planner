@@ -3,7 +3,7 @@
  * 2026-07-21 補中欄 TitleBar，2026-07-21 第二輪補中欄 actions）。
  *
  * pathless layout route，掛在 TripLayout（TripContext provider）底下、包住操作路由
- * （加景點/新增/複製移動/換景點/編輯 entry/編輯行程 + v2.57.x 遷入的共編設定/AI 健檢/行程筆記）。
+ * （加景點/新增/複製移動/換景點/編輯 entry + v2.57.x 遷入的共編設定/AI 健檢/行程筆記）。
  *
  * 720 以上：render 帶右欄的 shell（1024 以上側欄固定，以下側欄收起） —— sidebar ｜ 中欄（TitleBar + <TripPage noShell>）｜
  *   右欄 sheet = <Outlet/>（操作頁經 OperationShell 以 bare panel 塞入）。
@@ -30,7 +30,7 @@
  *
  * 中欄 <TripPage>（v2.57.x 第三輪，owner 回報 #2「開關第三欄面板會刷新第二欄」）：
  * 不再由這裡 inline render —— 那正是路由在 /trips?selected=X ↔
- * /trip/:id/{edit|...} 之間切換時造成 TripPage unmount/remount（=中欄刷新）的
+ * /trip/:id/{add-stop|...} 之間切換時造成 TripPage unmount/remount（=中欄刷新）的
  * root cause 之一。改留一個 portal placeholder（callback ref 交給
  * TripMainPortalContext），main.tsx 的 TripPageHost（唯一持續存在、掛在
  * <Routes> 之上的 <TripPage> 實例）會把內容 portal 進來。TripActionsMenu 需要的

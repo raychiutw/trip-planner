@@ -220,7 +220,37 @@ const openRailRowMenu = (page) => page.locator('[data-testid^="timeline-rail-men
 const openTripSelect = (page) => page.getByTestId('favorites-add-to-trip-trip').locator('button').first().click();
 // 日期面板的格子標籤帶著星期與月份，固定「今天」才能讓違規清單穩定（否則每天都變）。
 const freezeToday = (page) => page.clock.setFixedTime(new Date('2026-11-06T12:00:00Z'));
-const openDatePicker = (page) => page.locator('.tp-date-trigger').first().click();
+const openDatePicker = async (page) => {
+  await page.getByTestId('trip-print-share').click();
+  await page.getByTestId('share-expiry-custom').click();
+  await page.locator('.tp-date-trigger').first().click();
+};
+// 新增／編輯行程是疊在行程畫面上的視窗（#1913）：三種寬度的外形不同，都要拍。
+const NEW_TRIP = '[data-testid="new-trip-page"]';
+const EDIT_TRIP = '[data-testid="edit-trip-page"]';
+const SHEET = ['mobile', 'pad-portrait', 'desktop'];
+const PAD = ['pad-portrait', 'pad-landscape'];
+const pickDestination = async (page) => {
+  await page.getByTestId('new-trip-destinations').click();
+  await page.getByTestId('destination-search-input').fill('沖繩');
+  await page.getByTestId('destination-result-ChIJPZ5hUjH65DQR_p_dD3CmCOo').click();
+};
+const fillNewTrip = async (page) => {
+  await pickDestination(page);
+  await page.getByRole('button', { name: '返回' }).click();
+  await page.getByTestId('new-trip-date-mode-flexible').click();
+};
+const submitNewTrip = (reply) => async (page) => {
+  await page.route(/\/api\/trips$/, (r) => (r.request().method() === 'POST' ? reply(r) : r.fallback()));
+  await fillNewTrip(page);
+  await page.getByTestId('new-trip-submit').click();
+};
+const expandStartDate = (page) => page.getByTestId('new-trip-start-input').getByRole('button').first().click();
+const discardNewTrip = async (page) => {
+  await page.getByTestId('new-trip-title-input').fill('家庭旅行');
+  await page.getByTestId('new-trip-page-cancel').click();
+};
+const openTripCurrencies = (page) => page.getByTestId('edit-trip-currencies').click();
 const openTimePicker = async (page) => {
   await pickTripOnly(page);
   await page.getByTestId('favorites-add-to-trip-start').locator('button').first().click();
@@ -379,7 +409,7 @@ const expectSameSpotSelectable = async (page) => {
 };
 
 /**
- * @typedef {{ name: string, path: string, loggedIn?: boolean, proof?: string, proofText?: string | RegExp, stub?: (page: any) => Promise<void>, act?: (page: any) => Promise<void>, scope?: string, noTargets?: boolean, viewports?: ('mobile' | 'desktop' | 'pad-portrait' | 'pad-landscape')[], newApi?: boolean, intended?: string, proofAbsent?: { selector: string, why: string }, proofPath?: string }} Scene
+ * @typedef {{ name: string, path: string, loggedIn?: boolean, proof?: string, proofText?: string | RegExp, stub?: (page: any) => Promise<void>, act?: (page: any) => Promise<void>, scope?: string, noTargets?: boolean, viewports?: ('mobile' | 'pad-portrait' | 'pad-landscape' | 'desktop')[], newApi?: boolean, intended?: string, proofAbsent?: { selector: string, why: string }, proofPath?: string }} Scene
  * proof：頁面渲染完成時一定存在的 data-testid；proofText 是畫面上一定要出現的文字（錯誤態、空狀態用，
  * 證明拍到的是想取證的那一種狀態，不是任意一種）；沒有時退而求其次檢查沒有錯誤頁。
  * stub：進頁前追加的 API 覆寫（後註冊的 route 優先）；act：進頁後的互動（例如送出表單）。
@@ -402,7 +432,13 @@ const SCENES = [
   { name: 'forgot-password', path: '/login/forgot', loggedIn: false },
   { name: 'privacy', path: '/privacy', loggedIn: false },
   { name: 'trips-list', path: '/trips', proof: 'trips-list-page' },
-  { name: 'trips-new', path: '/trips/new' },
+  { name: 'trips-new', path: '/trips/new', viewports: SHEET, scope: NEW_TRIP, proof: 'new-trip-submit' },
+  { name: 'trips-new-filled', path: '/trips/new', viewports: SHEET, scope: NEW_TRIP, act: fillNewTrip, proof: 'new-trip-flex-block', proofText: '沖繩美麗海水族館' },
+  { name: 'trips-new-destinations', path: '/trips/new', viewports: SHEET, scope: NEW_TRIP, act: pickDestination, proof: 'destination-selected' },
+  { name: 'trips-new-date', path: '/trips/new', viewports: SHEET, scope: NEW_TRIP, stub: freezeToday, act: expandStartDate, proofText: '2026 年 11 月' },
+  { name: 'trips-new-discard', path: '/trips/new', scope: NEW_TRIP, act: discardNewTrip, proof: 'new-trip-page-discard' },
+  { name: 'trips-new-saving', path: '/trips/new', scope: NEW_TRIP, act: submitNewTrip(() => {}), proofAbsent: { selector: '[data-testid="new-trip-submit"]:not([aria-busy="true"]):not(:disabled)', why: '送出中不該還能按「建立」' } },
+  { name: 'trips-new-error', path: '/trips/new', scope: NEW_TRIP, act: submitNewTrip((r) => r.fulfill(json({ error: { code: 'DATA_VALIDATION', message: '資料格式不正確', detail: '行程數已達上限（1000）' } }, 400))), proof: 'new-trip-error', proofText: '行程數已達上限（1000）', intended: '400 /api/trips' },
   { name: 'explore', path: '/explore' },
   { name: 'favorites', path: '/favorites' },
   { name: 'bot', path: '/bot', stub: stubAccessTokens, proof: 'my-bot-token-at-2' },
@@ -468,7 +504,8 @@ const SCENES = [
   { name: 'trip-health-issues', path: `/trip/${TRIP}/health`, stub: stubPoiHealth(), act: showPoiHealthLinks(4, '/edit'), proof: 'ai-health-poi', proofText: '已永久歇業' },
   { name: 'trip-health-issues-viewer', path: `/trip/${TRIP}/health`, stub: stubPoiHealth({ viewer: true }), act: showPoiHealthLinks(4, 'focus='), proof: 'ai-health-poi', proofText: '尚未有健檢報告', proofAbsent: { selector: 'a[href*="/edit"], [data-testid="ai-health-ask-bot"]', why: '檢視成員不該有編輯入口' } },
   { name: 'trip-health-error', path: `/trip/${TRIP}/health`, stub: stubPoiHealth({ fails: true }), act: showPoiHealthLinks(0), proof: 'ai-health-poi', proofText: '無法讀取景點狀態', intended: `500 /api/trips/${TRIP}/health` },
-  { name: 'trip-edit', path: `/trip/${TRIP}/edit` },
+  { name: 'trip-edit', path: `/trip/${TRIP}/edit`, viewports: SHEET, scope: EDIT_TRIP, proof: 'edit-trip-done' },
+  { name: 'trip-edit-currencies', path: `/trip/${TRIP}/edit`, viewports: SHEET, scope: EDIT_TRIP, act: openTripCurrencies, proof: 'trip-currency-options' },
   { name: 'trip-add-stop', path: `/trip/${TRIP}/add-stop` },
   { name: 'trip-add-entry', path: `/trip/${TRIP}/add-entry` },
   // ── 認證流程的各狀態、邀請與清單的空／錯誤態（取證補強）──
@@ -516,17 +553,9 @@ const SCENES = [
   { name: 'popup-trip-actions-menu', path: `/trip/${TRIP}`, act: openTripActionsMenu, scope: `[data-testid="trip-embedded-menu-${TRIP}"]`, proof: `trip-embedded-menu-edit-${TRIP}` },
   { name: 'popup-rail-row-menu', path: `/trip/${TRIP}`, act: openRailRowMenu, scope: '[role="menu"].tp-rail-menu:popover-open', proofText: '重新排序' },
   { name: 'popup-trip-select', path: DIRECT_ADD_PATH, act: openTripSelect, scope: '.tp-select-list', proofText: '沖繩' },
-  { name: 'popup-trip-date-picker', path: '/trips/new', stub: freezeToday, act: openDatePicker, scope: '.tp-date-picker [role="dialog"]', proofText: /\d{4}/ },
+  { name: 'popup-trip-date-picker', path: `/trip/${TRIP}/print`, stub: async (page) => { await freezeToday(page); await stubShares(page); }, act: openDatePicker, scope: '.tp-date-picker [role="dialog"]', proofText: /\d{4}/ },
   { name: 'popup-trip-time-picker', path: DIRECT_ADD_PATH, act: openTimePicker, scope: '.tp-time-popover', proofText: '23' },
-];
-
-/** @type {Scene['viewports']} */
-const PAD = ['pad-portrait', 'pad-landscape'];
-/**
- * iPad 寬度的場景（#1926）：834×1194 側欄收起、1194×834 側欄固定。
- * @type {Scene[]}
- */
-const PAD_SCENES = [
+  // iPad 寬度（#1926）：834×1194 側欄收起、1194×834 側欄固定。
   { name: 'pad-trips-list', path: '/trips', viewports: PAD, act: showTripsList, proof: 'trips-list-page' },
   { name: 'pad-timeline', path: `/trips?selected=${TRIP}`, viewports: PAD, proof: 'trip-hero-trip-title' },
   { name: 'pad-pane-edit', path: `/trip/${TRIP}/stop/101/edit`, viewports: PAD, scope: '[data-testid="app-shell-sheet"]', proof: 'edit-entry-poi-summary' },
@@ -601,4 +630,4 @@ async function setupSceneExtras(page) {
   await page.route('**/api/route**', (r) => r.fulfill(json({ polyline: [], duration: null, distance: 0, approx: true })));
 }
 
-module.exports = { TRIP, SCENES, PAD_SCENES, setupSceneExtras, openScene, proveScene, json };
+module.exports = { TRIP, SCENES, setupSceneExtras, openScene, proveScene, json };

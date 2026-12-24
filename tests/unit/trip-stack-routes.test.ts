@@ -21,7 +21,6 @@ describe('resolveDesktopMiddleColumnTripId', () => {
   });
 
   it.each([
-    ['/trip/t1/edit', 't1'],
     ['/trip/t1/add-stop', 't1'],
     ['/trip/t1/add-entry', 't1'],
     ['/trip/t1/collab', 't1'],
@@ -33,6 +32,10 @@ describe('resolveDesktopMiddleColumnTripId', () => {
     ['/trip/t1/stop/42/edit', 't1'],
   ])('%s → %s（9 條操作路由都要中欄顯示 TripPage）', (pathname, expected) => {
     expect(resolveDesktopMiddleColumnTripId(pathname, '')).toBe(expected);
+  });
+
+  it('/trip/:id/edit → null（視窗，中欄由下面那一頁決定）', () => {
+    expect(resolveDesktopMiddleColumnTripId('/trip/t1/edit', '')).toBeNull();
   });
 
   it.each([
@@ -55,13 +58,12 @@ describe('resolveDesktopMiddleColumnTripId', () => {
 describe('TRIP_STACK_OPERATION_PATTERNS cross-check against main.tsx route 表', () => {
   const MAIN = readFileSync(join(__dirname, '../../src/entries/main.tsx'), 'utf8');
 
-  it('main.tsx 的 <Route element={<TripStackLayout />}> 區塊剛好有 10 條 path="..."（9 操作 + add-custom-stop 例外）', () => {
+  it('main.tsx 的 <Route element={<TripStackLayout />}> 區塊剛好有 9 條操作路由', () => {
     const block = MAIN.match(/<Route element=\{<TripStackLayout \/>\}>([\s\S]*?)<\/Route>/);
     expect(block).toBeTruthy();
     const paths = [...(block?.[1] ?? '').matchAll(/path="([^"]+)"/g)].map((m) => m[1]);
     expect(paths.sort()).toEqual(
       [
-        'edit',
         'add-stop',
         'add-entry',
         'collab',
@@ -73,6 +75,13 @@ describe('TRIP_STACK_OPERATION_PATTERNS cross-check against main.tsx route 表',
         'stop/:entryId/edit',
       ].sort(),
     );
+  });
+
+  it('編輯行程與新增行程由 SheetRoutes 畫成視窗，不在主路由表', () => {
+    const block = MAIN.match(/function SheetRoutes\(\)([\s\S]*?)\n}/)?.[1] ?? '';
+    expect([...block.matchAll(/path="([^"]+)"/g)].map((m) => m[1])).toEqual(['/trips/new', '/trip/:tripId/edit']);
+    expect(MAIN.match(/<EditTripPage \/>/g)).toHaveLength(1);
+    expect(MAIN.match(/<NewTripPage \/>/g)).toHaveLength(1);
   });
 
   it('每一條 main.tsx 路由 path 都被 TRIP_STACK_OPERATION_PATTERNS 其中一條 pattern 命中（避免清單漂移）', () => {

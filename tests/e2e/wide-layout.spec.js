@@ -169,8 +169,8 @@ test('旋轉與縮放：輸入到一半的內容、目前那天與捲動位置�
   await expect(page.getByTestId('dn-day-2')).toHaveAttribute('aria-current', 'true');
   await page.waitForTimeout(1200);
   const { main, sheet } = parts(page);
-  await page.goto(`/trip/${tripId}/edit#day2`);
-  await sheet.getByTestId('edit-trip-title-input').fill('改到一半的名稱');
+  await page.goto(`/trip/${tripId}/stop/101/edit`);
+  await sheet.getByTestId('edit-entry-description-input').fill('改到一半的說明');
   await expect(main.getByTestId('trip-hero-trip-title')).toBeVisible();
   await page.waitForTimeout(1200);
   await main.evaluate((el) => { el.scrollTop = 420; });
@@ -180,15 +180,26 @@ test('旋轉與縮放：輸入到一半的內容、目前那天與捲動位置�
   const day = await main.locator('.tp-map-day-tab[aria-current]').getAttribute('data-testid');
   for (const [w, h] of [[1194, 834], [834, 700], [1440, 700], [834, 700]]) {
     await page.setViewportSize({ width: w, height: h });
-    await expect(sheet.getByTestId('edit-trip-title-input')).toHaveValue('改到一半的名稱');
+    await expect(sheet.getByTestId('edit-entry-description-input')).toHaveValue('改到一半的說明');
   }
   await page.waitForTimeout(300);
   expect(await main.locator('.tp-map-day-tab[aria-current]').getAttribute('data-testid')).toBe(day);
   expect(Math.abs((await main.evaluate((el) => el.scrollTop)) - top)).toBeLessThanOrEqual(60);
   await page.setViewportSize({ width: 700, height: 834 });
-  await expect(page.getByTestId('edit-trip-title-input')).toHaveValue('改到一半的名稱');
+  await expect(page.getByTestId('edit-entry-description-input')).toHaveValue('改到一半的說明');
   await page.setViewportSize({ width: 834, height: 700 });
-  await expect(sheet.getByTestId('edit-trip-title-input')).toHaveValue('改到一半的名稱');
+  await expect(sheet.getByTestId('edit-entry-description-input')).toHaveValue('改到一半的說明');
+});
+
+test('旋轉與縮放：編輯行程的視窗開著時，輸入到一半的名稱還在', async ({ page }) => {
+  await page.setViewportSize({ width: 834, height: 1000 });
+  await page.goto(`/trip/${tripId}/edit`);
+  const input = page.getByTestId('edit-trip-title-input');
+  await input.fill('改到一半的名稱');
+  for (const [w, h] of [[1194, 834], [700, 834], [834, 1194]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await expect(input).toHaveValue('改到一半的名稱');
+  }
 });
 
 test('跨過 720 時時間軸不重新載入，捲動位置還在', async ({ page }) => {

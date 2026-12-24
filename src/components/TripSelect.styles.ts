@@ -92,7 +92,7 @@ export const TRIP_SELECT_STYLES = `
   min-width: var(--button-width, 200px);
   max-height: 320px;
   overflow-y: auto;
-  z-index: var(--z-popover, 1100);
+  z-index: calc(var(--z-modal) + 1);
   outline: none;
   animation: tp-select-pop var(--transition-duration-fast) ease-out;
 }

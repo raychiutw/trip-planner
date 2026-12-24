@@ -33,10 +33,10 @@ const CASES = [
   { name: 'Favorites 搜尋框', url: '/favorites', field: '.favorites-search input', ring: '.favorites-search',
     // 空收藏不會顯示搜尋框：先對 mock 建一筆收藏再重載
     prepare: async (p) => { await p.evaluate(() => fetch('/api/poi-favorites', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ poiId: 1 }) })); await p.reload(); } },
-  { name: 'NewTrip 欄位', url: '/trips/new', field: '.tp-new-form-row input[type="text"], .tp-new-form-row textarea' },
-  { name: 'EditTrip 文字欄位', url: `/trip/${TRIP}/edit`, field: '.tp-edit-row input[type="text"]' },
+  { name: 'NewTrip 欄位', url: '/trips/new', field: '[data-testid="new-trip-title-input"]' },
+  { name: 'EditTrip 文字欄位', url: `/trip/${TRIP}/edit`, field: '[data-testid="edit-trip-title-input"]' },
   { name: 'EditTrip TripSelect trigger', url: `/trip/${TRIP}/edit`, field: '.tp-select-trigger' },
-  { name: 'NewTrip TripDatePicker trigger', url: '/trips/new', field: '.tp-date-trigger' },
+  { name: 'NewTrip 日期列', url: '/trips/new', field: '.tp-form-picker-trigger' },
   { name: 'EditEntry TripTimePicker trigger', url: `/trip/${TRIP}/stop/101/edit`, field: '.tp-time-trigger' },
   { name: 'EditEntry POI 備註 textarea', url: `/trip/${TRIP}/stop/101/edit`, field: '.tp-poi-note-input',
     prepare: async (p) => { await p.getByTestId('edit-entry-poi-note-read-101').click(); } },
