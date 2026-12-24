@@ -36,6 +36,30 @@ async function chromeViolations(page, { largeText = false, reducedTransparency =
       const text = (el) => (el.getAttribute('aria-label') || el.textContent || el.className || '').trim().replace(/\s+/g, ' ').slice(0, 24);
       const overlaps = (a, b) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
       const width = document.documentElement.clientWidth;
+      /** 每段文字看得到的範圍：扣掉被 overflow 裁掉的部分（刻意的「…」截斷不算超出）。 */
+      const textRects = (root, stop) => {
+        const out = [];
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          const parent = /** @type {HTMLElement} */ (node.parentElement);
+          if (!node.textContent?.trim() || parent.closest('.sr-only, [role=menu]')) continue;
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          for (const raw of range.getClientRects()) {
+            const rect = { left: raw.left, right: raw.right, top: raw.top, bottom: raw.bottom, full: raw.height };
+            for (let p = parent; p && p !== stop; p = /** @type {HTMLElement} */ (p.parentElement)) {
+              if (getComputedStyle(p).overflow === 'visible') continue;
+              const clip = p.getBoundingClientRect();
+              rect.left = Math.max(rect.left, clip.left);
+              rect.right = Math.min(rect.right, clip.right);
+              rect.top = Math.max(rect.top, clip.top);
+              rect.bottom = Math.min(rect.bottom, clip.bottom);
+            }
+            if (rect.right - rect.left >= 1) out.push(rect);
+          }
+        }
+        return out;
+      };
 
       for (const header of document.querySelectorAll(headerSelector)) {
         if (!shown(header)) continue;
@@ -60,27 +84,10 @@ async function chromeViolations(page, { largeText = false, reducedTransparency =
           if (r.left < -0.5 || r.right > width + 0.5) found.add(`標題列按鈕超出畫面：「${text(button)}」`);
         }
         if (!title || !shown(title) || getComputedStyle(title).opacity === '0') continue;
-        const walker = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
-        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-          const parent = /** @type {HTMLElement} */ (node.parentElement);
-          if (!node.textContent?.trim() || parent.closest('.sr-only, [role=menu]')) continue;
-          const range = document.createRange();
-          range.selectNodeContents(node);
-          for (const raw of range.getClientRects()) {
-            const rect = { left: raw.left, right: raw.right, top: raw.top, bottom: raw.bottom };
-            for (let p = parent; p && p !== header; p = /** @type {HTMLElement} */ (p.parentElement)) {
-              if (getComputedStyle(p).overflow === 'visible') continue;
-              const clip = p.getBoundingClientRect();
-              rect.left = Math.max(rect.left, clip.left);
-              rect.right = Math.min(rect.right, clip.right);
-              rect.top = Math.max(rect.top, clip.top);
-              rect.bottom = Math.min(rect.bottom, clip.bottom);
-            }
-            if (rect.right - rect.left < 1) continue;
-            if (rect.bottom - rect.top < raw.height * 0.8) found.add(`標題上下被切掉：${name}`);
-            if (rect.left < -0.5 || rect.right > width + 0.5) found.add(`標題超出畫面：${name}`);
-            if (buttons.some((b) => !title.contains(b) && !b.contains(title) && overlaps(rect, b.getBoundingClientRect()))) found.add(`標題與按鈕重疊：${name}`);
-          }
+        for (const rect of textRects(title, header)) {
+          if (rect.bottom - rect.top < rect.full * 0.8) found.add(`標題上下被切掉：${name}`);
+          if (rect.left < -0.5 || rect.right > width + 0.5) found.add(`標題超出畫面：${name}`);
+          if (buttons.some((b) => !title.contains(b) && !b.contains(title) && overlaps(rect, b.getBoundingClientRect()))) found.add(`標題與按鈕重疊：${name}`);
         }
       }
 
@@ -160,9 +167,7 @@ async function chromeViolations(page, { largeText = false, reducedTransparency =
         for (const el of document.querySelectorAll('.tp-btn, .tp-titlebar-action')) {
           if (!shown(el) || !el.textContent.trim()) continue;
           const box = el.getBoundingClientRect();
-          const range = document.createRange();
-          range.selectNodeContents(el);
-          const cut = [...range.getClientRects()].some((r) => r.width > 0 && (r.left < box.left - 1 || r.right > box.right + 1 || r.top < box.top - 4 || r.bottom > box.bottom + 4));
+          const cut = textRects(el, el).some((r) => r.left < box.left - 1 || r.right > box.right + 1 || r.top < box.top - 4 || r.bottom > box.bottom + 4);
           if (cut) found.add(`最大字級按鈕文字超出按鈕：「${text(el)}」`);
         }
       }
@@ -172,7 +177,7 @@ async function chromeViolations(page, { largeText = false, reducedTransparency =
   );
 }
 
-/** 顯示設定：提高對比、降低透明度、最大字級（瀏覽器字級 200%）。逐一套用在已開好的畫面上，最後還原。 */
+/** 顯示設定：提高對比、降低透明度、最大字級（瀏覽器字級 200%，尺寸與深淺色無關，只量淺色）。逐一套用在已開好的畫面上，最後還原。 */
 async function displaySettingViolations(page, { shot } = {}) {
   const cdp = await page.context().newCDPSession(page);
   const scheme = await page.evaluate(() => (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
@@ -191,6 +196,10 @@ async function displaySettingViolations(page, { shot } = {}) {
   if (shot) await shot('opaque');
 
   await media([]);
+  if (scheme === 'dark') {
+    await cdp.detach();
+    return Object.fromEntries(Object.entries(out).filter(([, v]) => v.length));
+  }
   await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
   await settle();
   await page.waitForTimeout(100);
