@@ -325,7 +325,7 @@ test.describe('QA Flow 10 — 帳號頁', () => {
       await expect(page.getByTestId(`account-row-${key}`)).toBeVisible();
     }
 
-    // 「開發者選項」 to=/developer/apps (regression: AccountPage.tsx 原 to=/settings/developer-apps 404,
+    // 「開發者應用」 to=/developer/apps (regression: AccountPage.tsx 原 to=/settings/developer-apps 404,
     // 1c15055 修。此 spec lock canonical route。)
     const devRow = page.getByTestId('account-row-developer');
     await expect(devRow).toHaveAttribute('href', '/developer/apps');

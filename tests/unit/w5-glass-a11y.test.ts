@@ -38,24 +38,16 @@ function mediaBlock(condition: string): string {
 
 describe('W5 G15 — 降低透明度 / 提高對比 全玻璃面降級', () => {
   for (const cond of ['prefers-reduced-transparency: reduce', 'prefers-contrast: more']) {
-    it(`${cond}：--blur-glass:0 + 兩底部列全不透明`, () => {
+    it(`${cond}：--blur-glass:0、玻璃不透明`, () => {
       const block = mediaBlock(cond);
       expect(block, `${cond} block 缺失`).not.toBe('');
       expect(block).toMatch(/--blur-glass:\s*0px/);
-      expect(block).toMatch(/\.tp-bottom-nav,\s*\.tp-page-bottom-bar\s*\{\s*background:\s*var\(--color-secondary\)/);
       expect(block).toMatch(/--tabbar-filter:\s*none/);
     });
   }
 });
 
 describe('W5 G16 — 桌機底部列 offset 對齊 sidebar', () => {
-  it('.tp-page-bottom-bar 桌機 left 用 --sidebar-width-desktop，非 hardcoded 240px', () => {
-    // 桌機 @media 內的 .tp-page-bottom-bar left。
-    const m = CSS.match(/@media \(min-width: 1024px\)\s*\{\s*\.tp-page-bottom-bar\s*\{[\s\S]*?left:\s*([^;]+);/);
-    expect(m, '找不到桌機 .tp-page-bottom-bar left').not.toBeNull();
-    expect(m![1]!.trim()).toBe('var(--sidebar-width-desktop)');
-  });
-
   it('--sidebar-width-desktop 與算右欄時扣掉的側欄同值（230px）', () => {
     expect(CSS).toMatch(/--sidebar-width-desktop:\s*230px/);
     expect(CSS).toMatch(/--grid-pane-desktop:[^;]*100% - 230px/);

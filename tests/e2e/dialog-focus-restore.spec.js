@@ -82,6 +82,7 @@ for (const [size, viewport] of [['手機', { width: 390, height: 844 }], ['桌�
   for (const [name, item, path, leave] of [
     ['共編', `trip-embedded-menu-collab-${TRIP}`, 'collab', /^返回/],
     ['分享連結', `trip-embedded-menu-share-${TRIP}`, 'share', /^(返回|關閉)/],
+    ['異動紀錄', `trip-embedded-menu-history-${TRIP}`, 'history', /^(返回|關閉)/],
   ]) {
     test(`${name}用鍵盤開啟，離開後焦點回到行程的「…」：${size}`, async ({ page }) => {
       await page.setViewportSize(viewport);
@@ -93,8 +94,8 @@ for (const [size, viewport] of [['手機', { width: 390, height: 844 }], ['桌�
       await page.getByTestId(item).focus();
       await page.keyboard.press('Enter');
       await expect(page).toHaveURL(new RegExp(`/trip/${TRIP}/${path}$`));
-      await page.getByTestId(path === 'share' ? 'share-links-page' : 'collab-share').waitFor();
-      const bar = path === 'share' ? page.getByTestId('stack-panel-header') : page.getByTestId('titlebar');
+      await page.getByTestId({ collab: 'collab-share', share: 'share-links-page', history: 'trip-history-page' }[path]).waitFor();
+      const bar = page.getByTestId(path === 'collab' ? 'titlebar' : 'stack-panel-header');
       await bar.getByRole('button', { name: leave }).focus();
       await page.keyboard.press('Enter');
       await expect(page).toHaveURL(new RegExp(`/trips\\?selected=${TRIP}`));

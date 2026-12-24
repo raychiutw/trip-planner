@@ -51,20 +51,6 @@ const SCOPED_STYLES = `
   .trip-sheet-close { display: none; }
 }
 .trip-sheet-body { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
-.trip-sheet-placeholder {
-  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  padding: 48px 24px; text-align: center; color: var(--color-muted);
-  gap: 8px;
-}
-.trip-sheet-placeholder .eyebrow {
-  font-size: var(--font-size-eyebrow); font-weight: 700;
-  letter-spacing: 0.22em; text-transform: uppercase;
-}
-.trip-sheet-placeholder h3 {
-  font-size: var(--font-size-title3); font-weight: 700; letter-spacing: -0.01em;
-  color: var(--color-foreground);
-}
-.trip-sheet-placeholder p { font-size: var(--font-size-callout); max-width: 320px; }
 
 /* v2.31.48 fix：HTML hidden attr 預設 display: none，但
  * .trip-sheet-placeholder display:flex (specificity 0,1,0) 覆蓋

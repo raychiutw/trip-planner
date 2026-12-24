@@ -10,7 +10,7 @@ import AppearanceSettingsPage from '../../src/pages/AppearanceSettingsPage';
 
 afterEach(() => { cleanup(); localStorage.clear(); document.body.classList.remove('dark'); });
 
-describe('外觀設定（#1922）', () => {
+describe('外觀（#1922）', () => {
   it('三列單選，選了立即套用；左上只有 ‹', () => {
     render(<MemoryRouter><AppearanceSettingsPage /></MemoryRouter>);
     const options = within(screen.getByRole('group', { name: '深淺模式' })).getAllByRole('radio');

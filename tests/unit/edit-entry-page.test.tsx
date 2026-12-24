@@ -301,8 +301,8 @@ describe('EditEntryPage — 載入 + 初始呈現', () => {
     // 應顯示 master.name "New Master POI"，不是 entry.title "Old Stale Title"
     expect(poiCard.textContent).toContain('New Master POI');
     expect(poiCard.textContent).not.toContain('Old Stale Title');
-    // type label：master.type='hotel' → '飯店' (v2.33.28 改 canonical POI_TYPE_LABELS)
-    expect(screen.getByTestId('edit-entry-place-info').textContent).toContain('飯店');
+    // type label：master.type='hotel' → '住宿'
+    expect(screen.getByTestId('edit-entry-place-info').textContent).toContain('住宿');
   });
 
   it('交通方式不在這裡，改由時間軸的交通段處理', async () => {

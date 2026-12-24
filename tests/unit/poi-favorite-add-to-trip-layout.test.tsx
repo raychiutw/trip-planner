@@ -84,7 +84,7 @@ describe('AddPoiFavoriteToTripPage — TitleBar', () => {
     const titlebar = document.querySelector('.tp-titlebar');
     expect(titlebar).toBeTruthy();
     // 整 titlebar 不該有任何 primary action button
-    const primaryAction = titlebar?.querySelector('.tp-titlebar-action.is-primary, [data-testid="favorites-add-to-trip-submit"]');
+    const primaryAction = titlebar?.querySelector('.tp-btn-primary, [data-testid="favorites-add-to-trip-submit"]');
     expect(primaryAction).toBeNull();
   });
 });

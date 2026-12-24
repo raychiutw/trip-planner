@@ -105,13 +105,6 @@ describe('hardcode px → token 替換', () => {
   });
 });
 
-// ——— Review follow-up Item 3: Bottom nav tap target ———
-describe('tp-bottom-nav-btn — tap target 防呆', () => {
-  it('.tp-bottom-nav-btn 包含 min-height: 44px（Apple HIG tap target）', () => {
-    expect(tokens).toContain('min-height: 44px');
-  });
-});
-
 // ——— Review follow-up Item 6: 760px breakpoint 文件註解 ———
 describe('760px breakpoint — 文件註解', () => {
   it('tokens.css 包含 breakpoint 說明（760px intentionally set）', () => {

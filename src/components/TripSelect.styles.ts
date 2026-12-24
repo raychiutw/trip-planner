@@ -1,7 +1,6 @@
 /**
  * TripSelect scoped styles (Variant B Spacious mockup).
  *
- * Trigger reuses .tp-input-short solo (short-text variant, 16px / 600).
  * Popover uses headlessui anchor positioning + terracotta tokens.
  */
 export const TRIP_SELECT_STYLES = `

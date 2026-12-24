@@ -6,7 +6,7 @@
  * viewport 寬 → 可左右橫滑。
  *
  * css/tokens.css base 規則 `button, input, select, textarea { font-size: inherit }`
- * 讓沒套 .tp-input-long / .tp-input-short 的 stray input 繼承父層字級；父層若是
+ * 讓沒套 .tp-input-long 的 stray input 繼承父層字級；父層若是
  * footnote(14px)/caption(12px)/caption2(11px) 就 <16px → 放大。
  *
  * 修法：對 input/select/textarea 疊 `font-size: max(16px, 1em)` — 大於 16px 的
@@ -32,9 +32,8 @@ describe('iOS input zoom prevention (font-size ≥ 16px)', () => {
     expect(m![1]).not.toMatch(/button/);
   });
 
-  it('keeps the .tp-input-long (16px) / .tp-input-short (22px) systems intact', () => {
+  it('keeps .tp-input-long at 16px', () => {
     expect(TOKENS).toMatch(/\.tp-input-long\s*\{[\s\S]*?font-size:\s*var\(--font-size-body\)/);
-    expect(TOKENS).toMatch(/\.tp-input-short input[\s\S]*?font-size:\s*22px/);
   });
 
   it('--font-size-body resolves to 16px (the iOS zoom threshold)', () => {

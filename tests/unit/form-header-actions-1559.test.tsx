@@ -12,8 +12,6 @@
  *   - 錯誤橫幅緊貼標題列
  *   - 送出中 busy / disabled，返回鈕停用；失敗後動作恢復可點
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -21,7 +19,7 @@ import EntryActionPage from '../../src/pages/EntryActionPage';
 import EditTripPage from '../../src/pages/EditTripPage';
 import NewTripPage from '../../src/pages/NewTripPage';
 import StackPanelHeader from '../../src/components/shell/StackPanelHeader';
-import TitleBarPrimaryAction from '../../src/components/shell/TitleBarPrimaryAction';
+import TitleBar from '../../src/components/shell/TitleBar';
 import { resetToasts } from '../../src/lib/toastBus';
 import { addDestination } from './__helpers__/tripForm';
 
@@ -107,26 +105,31 @@ describe('StackPanelHeader primary action slot（owner 點 4）', () => {
   });
 });
 
-describe('TitleBarPrimaryAction（owner 點 1、5）', () => {
-  it('手機也顯示文字：帶 labeled 修飾 class，CSS 在 ≤760px 之後把 label 還原為 inline', () => {
-    render(<TitleBarPrimaryAction label="建立" onClick={() => {}} testId="x" />);
+describe('TitleBar 的主要動作', () => {
+  const bar = (over = {}) => render(<MemoryRouter><TitleBar title="標題" confirm={{ label: '建立', onPress: () => {}, testId: 'x', ...over }} /></MemoryRouter>);
+
+  it('預設是 ✓ 圓鈕，名稱是動作', () => {
+    bar();
     const btn = screen.getByTestId('x');
-    expect(btn.className).toContain('tp-titlebar-action--labeled');
     expect(btn).toHaveAccessibleName('建立');
-    const css = readFileSync(join(__dirname, '../../css/tokens.css'), 'utf8');
-    const mediaIdx = css.indexOf('@media (max-width: 760px)', css.indexOf('.tp-titlebar-action {'));
-    const ruleIdx = css.indexOf('.tp-titlebar-action--labeled .tp-titlebar-action-label');
-    expect(ruleIdx).toBeGreaterThan(mediaIdx);
-    expect(css.slice(ruleIdx, ruleIdx + 120)).toMatch(/display:\s*inline/);
+    expect(btn).toHaveAttribute('title', '建立');
+    expect(btn.className).toContain('tp-btn-circle');
+    expect(btn).toHaveTextContent('');
   });
 
-  it('busy：換 busy label、spinner、aria-busy、disabled', () => {
-    render(<TitleBarPrimaryAction label="建立" busyLabel="建立中⋯" busy onClick={() => {}} testId="x" />);
+  it('text：顯示文字膠囊', () => {
+    bar({ label: '下一步', text: true });
+    const btn = screen.getByTestId('x');
+    expect(btn).toHaveTextContent('下一步');
+    expect(btn.className).not.toContain('tp-btn-circle');
+  });
+
+  it('busy：進度圈、aria-busy、disabled', () => {
+    bar({ busy: true });
     const btn = screen.getByTestId('x');
     expect(btn).toBeDisabled();
     expect(btn).toHaveAttribute('aria-busy', 'true');
-    expect(btn).toHaveTextContent('建立中⋯');
-    expect(btn.querySelector('.tp-titlebar-action-spinner')).not.toBeNull();
+    expect(btn.querySelector('.tp-form-bar-spinner')).not.toBeNull();
   });
 });
 

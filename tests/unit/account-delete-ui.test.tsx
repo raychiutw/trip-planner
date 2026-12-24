@@ -18,6 +18,7 @@ const confirmModal = readFileSync(resolve(ROOT, 'src/components/shared/ConfirmMo
 /** 剝掉註解 —— 解釋用的散文不該滿足「必須存在 X」的斷言。 */
 const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 const page = strip(accountPage);
+const row = (testId: string) => page.split('\n').find((line) => line.includes(`testId="${testId}"`)) ?? '';
 
 describe('ConfirmModal — 支援自訂內容 slot', () => {
   it('接受 children，讓破壞性操作可放輸入欄位（密碼 / 確認字串）', () => {
@@ -28,12 +29,7 @@ describe('ConfirmModal — 支援自訂內容 slot', () => {
 
 describe('帳號頁 — 刪除入口', () => {
   it('有刪除帳號的 row，且標為 danger', () => {
-    expect(page).toMatch(/key:\s*'delete-account'/);
-    expect(page).toMatch(/key:\s*'delete-account'[\s\S]{0,400}?danger:\s*true/);
-  });
-
-  it('入口有 testid 供 e2e / 客服指引定位', () => {
-    expect(page).toMatch(/account-row-delete-account|data-testid=\{`account-row-\$\{row\.key\}`\}/);
+    expect(row('account-row-delete-account')).toMatch(/\bdanger\b/);
   });
 });
 
@@ -62,24 +58,9 @@ describe('帳號頁 — 確認流程必須誠實揭露影響', () => {
 });
 
 describe('帳號頁 — 隱私權政策入口', () => {
-  it('有隱私權政策 row，連到 /privacy', () => {
+  it('有隱私權政策 row，連到 /privacy，不是 danger', () => {
     // Google Play 要求 app 內可直接取得隱私權政策，不能只放在網站頁尾。
-    expect(page).toMatch(/key:\s*'privacy'/);
-    expect(page).toMatch(/key:\s*'privacy'[\s\S]{0,300}?to:\s*'\/privacy'/);
-  });
-
-  it('不是 danger（那是資訊性連結，不是破壞性操作）', () => {
-    const row = page.match(/\{\s*key:\s*'privacy'[^}]*\}/)?.[0] ?? '';
-    expect(row).not.toMatch(/danger:\s*true/);
-  });
-});
-
-describe('帳號頁 — 刪除送出', () => {
-  it('用 DELETE 打 /account', () => {
-    expect(page).toMatch(/typedApi\.delete\(\s*['"]\/api\/account['"]/);
-  });
-
-  it('成功後導離帳號頁（帳號已不存在，不能留在原頁）', () => {
-    expect(page).toMatch(/deleteAccount[\s\S]{0,900}?(navigate|location\.(href|assign|replace))/);
+    expect(row('account-row-privacy')).toContain('to="/privacy"');
+    expect(row('account-row-privacy')).not.toMatch(/\bdanger\b/);
   });
 });

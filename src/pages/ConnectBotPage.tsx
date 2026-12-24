@@ -29,7 +29,6 @@ import AppShell from '../components/shell/AppShell';
 import DesktopSidebarConnected from '../components/shell/DesktopSidebarConnected';
 import GlobalBottomNav from '../components/shell/GlobalBottomNav';
 import TitleBar from '../components/shell/TitleBar';
-import TitleBarPrimaryAction from '../components/shell/TitleBarPrimaryAction';
 import { FormErrorBanner } from '../components/shell/FormHeaderExtras';
 import ErrorBanner from '../components/shared/ErrorBanner';
 import ConfirmModal from '../components/shared/ConfirmModal';
@@ -396,7 +395,7 @@ function ConnectFlow({ source, notFound }: { source: TokenBot | undefined; notFo
     ? { label: '完成', onPress: finish, testId: 'connect-bot-finish' }
     : step === 'details'
       ? { label: '建立', onPress: () => void submit(), busy, disabled: trimmedName === '', testId: 'connect-bot-create' }
-      : undefined;
+      : { label: '下一步', text: true, onPress: () => next[step]?.(), disabled: !nextEnabled[step], testId: 'connect-bot-next' };
 
   const heading: Partial<Record<ConnectStep, string>> = {
     mode: '選擇連線方式',
@@ -414,7 +413,6 @@ function ConnectFlow({ source, notFound }: { source: TokenBot | undefined; notFo
         backLabel="上一步"
         cancel={step === initialStep ? goBack : undefined}
         confirm={confirm}
-        actions={!confirm && <TitleBarPrimaryAction label="下一步" icon="chevron-right" disabled={!nextEnabled[step]} onClick={() => next[step]?.()} testId="connect-bot-next" />}
       />
       {error && <FormErrorBanner message={error} testId="connect-bot-error" />}
       <form className="tp-at-inner is-form tp-bc-step" onSubmit={(e: FormEvent) => { e.preventDefault(); if (step === 'details') void submit(); else if (nextEnabled[step]) next[step]?.(); }} noValidate>

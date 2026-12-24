@@ -167,7 +167,7 @@ for (const scene of ['trip-detail', 'explore', 'expense-detail', 'bot-token-deta
 }
 
 for (const { scene, row, iconRadius } of [
-  { scene: 'account', row: (page) => page.getByText('外觀設定', { exact: true }) },
+  { scene: 'account', row: (page) => page.getByTestId('account-row-appearance') },
   { scene: 'expense-ledger', row: (page) => page.getByText('海鮮丼', { exact: true }), iconRadius: 12 },
   { scene: 'bot', row: (page) => page.getByTestId('my-bot-token-at-2') },
 ]) {

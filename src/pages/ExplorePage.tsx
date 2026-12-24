@@ -110,19 +110,6 @@ const SCOPED_STYLES = `
 .explore-field-error { padding: 8px 16px 0; } /* 與膠囊搜尋欄的內縮對齊 */
 .explore-search-status { font-size: var(--font-size-footnote); color: var(--color-muted); }
 
-/* Selection toolbar — appears when ≥1 saved item is checked.
- * PR-X 2026-04-26：margin-bottom 16 給跟下方 POI grid 留間隔（user 指示）。 */
-.explore-toolbar {
-  position: sticky; top: 0; z-index: 5;
-  display: flex; align-items: center; justify-content: space-between;
-  gap: 12px;
-  padding: 10px 14px;
-  margin-bottom: 16px;
-  background: var(--color-accent-bg);
-  border: 1px solid var(--color-accent);
-  border-radius: var(--radius-md);
-  font-size: var(--font-size-callout); color: var(--color-accent-text);
-}
 /* .explore-toolbar-btn* 在 JSX 從未引用（dead CSS），統一由 .tp-action-btn
  * family (css/tokens.css) 提供 — 未來 toolbar UI 需要按鈕直接用新 class */
 
@@ -322,33 +309,6 @@ const SCOPED_STYLES = `
 .explore-poi-card .poi-address {
   font-size: var(--font-size-footnote); color: var(--color-muted);
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-}
-.explore-poi-card .poi-actions { display: flex; gap: 8px; margin-top: 6px; align-items: center; }
-.explore-poi-card .poi-actions button {
-  padding: 6px 12px; border-radius: var(--radius-full);
-  border: 1px solid var(--color-border); background: var(--color-secondary);
-  font: inherit; font-size: var(--font-size-caption); font-weight: 600;
-  color: var(--color-foreground); cursor: pointer; min-height: var(--spacing-tap-min);
-}
-.explore-poi-card .poi-actions button:hover { border-color: var(--color-accent); color: var(--color-accent-text); }
-.explore-poi-card .poi-actions button.saved { background: var(--color-cocoa); color: var(--color-cocoa-foreground); border-color: var(--color-cocoa); }
-.explore-poi-card .poi-actions button:disabled { opacity: 0.6; cursor: not-allowed; }
-
-.explore-poi-card .poi-usage-badge {
-  font-size: var(--font-size-footnote);
-  color: var(--color-muted);
-  margin-top: 4px;
-}
-.explore-poi-card .poi-actions-saved { display: flex; gap: 12px; align-items: center; margin-top: 8px; }
-.explore-poi-card .poi-select-label {
-  display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
-  font-size: var(--font-size-footnote); color: var(--color-muted);
-}
-
-.explore-poi-checkbox {
-  width: 22px; height: 22px;
-  margin: 0; cursor: pointer;
-  accent-color: var(--color-accent);
 }
 
 .explore-empty {
@@ -982,7 +942,7 @@ export default function ExplorePage() {
                               });
                               if (poi.address) params.set('address', poi.address);
                               if (poi.category) params.set('category', poi.category);
-                              navigate(`/add-to-trip?${params.toString()}`);
+                              navigate(`/add-to-trip?${params.toString()}`, { state: { fromFavorites } });
                             }}
                             aria-label="加入行程"
                             title="加入行程"

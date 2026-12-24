@@ -15,7 +15,6 @@
  */
 import { Children, Fragment, isValidElement, useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import Icon from '../shared/Icon';
-import TitleBarPrimaryAction from './TitleBarPrimaryAction';
 import DiscardPrompt from '../form/DiscardPrompt';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { MQ_COMPACT } from '../../lib/breakpoints';
@@ -41,8 +40,8 @@ export interface TitleBarProps {
   cancelLabel?: string;
   /** 有還沒送出的內容：按 ✕ 先問是否捨棄。 */
   dirty?: boolean;
-  /** 右側的 ✓。 */
-  confirm?: { label: string; onPress: () => void; disabled?: boolean; busy?: boolean; testId?: string };
+  /** 右側的 ✓；沒有清楚符號的動作（下一步）用 text 顯示文字膠囊。 */
+  confirm?: { label: string; onPress: () => void; disabled?: boolean; busy?: boolean; testId?: string; text?: boolean };
   /** rev2：手機統一 header 右上帳號圓圈（<AccountCircle/>）。桌機由 CSS 隱藏。 */
   account?: ReactNode;
   /** 送出中：返回鈕停用，避免表單送出途中離開（#1559）。 */
@@ -102,8 +101,6 @@ export default function TitleBar({ id, className, title, back, actions, backLabe
   const centered = !external && !switcher && !account && !!(back || cancel) && (compact || inSheet);
 
   const items = flatten(actions);
-  const primary = items.filter((c) => isValidElement(c) && c.type === TitleBarPrimaryAction);
-  const others = items.filter((c) => !primary.includes(c));
 
   const headerClass = className ? `tp-titlebar ${className}` : 'tp-titlebar';
   let heading: ReactNode;
@@ -151,12 +148,11 @@ export default function TitleBar({ id, className, title, back, actions, backLabe
       {heading}
       {(items.length > 0 || confirm) && (
         <div className="tp-titlebar-actions">
-          {others.length > 0 && <div className="tp-titlebar-group">{others}</div>}
-          {primary}
+          {items.length > 0 && <div className="tp-titlebar-group">{items}</div>}
           {confirm && (
             <button
               type="button"
-              className="tp-form-bar-btn tp-btn tp-btn-circle tp-btn-primary"
+              className={`tp-form-bar-btn tp-btn ${confirm.text ? '' : 'tp-btn-circle '}tp-btn-primary`}
               onClick={confirm.onPress}
               disabled={confirm.disabled || confirm.busy}
               aria-busy={confirm.busy || undefined}
@@ -164,7 +160,7 @@ export default function TitleBar({ id, className, title, back, actions, backLabe
               title={confirm.label}
               data-testid={confirm.testId}
             >
-              {confirm.busy ? <span className="tp-form-bar-spinner" aria-hidden="true" /> : <Icon name="check" />}
+              {confirm.busy ? <span className="tp-form-bar-spinner" aria-hidden="true" /> : confirm.text ? confirm.label : <Icon name="check" />}
             </button>
           )}
         </div>

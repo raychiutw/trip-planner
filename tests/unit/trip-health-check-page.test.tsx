@@ -249,8 +249,25 @@ describe('TripHealthCheckPage', () => {
     renderPage();
 
     await waitFor(() => expect(screen.getByTestId('ai-health-noissues')).toBeTruthy());
-    expect(screen.getByRole('heading', { level: 2, name: '看起來沒有問題' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 2, name: '看起來沒有問題' })).toBeTruthy();
     expect(screen.getByRole('group', { name: '沒有問題' }).textContent).toBe('沒有問題時間移動餐飲景點住宿');
+  });
+
+  const CLEAN_REPORT = { tripId: 'T1', userId: 'u1', status: 'completed', requestId: null, findings: [], createdAt: '2026-12-10 04:00:00', completedAt: '2026-12-10 04:00:00' };
+
+  it('沒有建議但有歇業或缺資料的景點：標題寫「N 個景點要留意」', async () => {
+    mockPoiHealth(() => makeResponse(POI_ISSUES), DAYS_WITH_ISSUES, CLEAN_REPORT);
+    renderPage();
+    expect(await screen.findByRole('heading', { level: 2, name: '2 個景點要留意' })).toBeTruthy();
+    expect(screen.queryByText('看起來沒有問題')).toBeNull();
+  });
+
+  it('沒有建議、景點狀態讀不到時，不說沒有問題', async () => {
+    mockPoiHealth(() => makeResponse({}, false, 500), DAYS_WITH_ISSUES, CLEAN_REPORT);
+    renderPage();
+    expect(await screen.findByText(/無法讀取景點狀態/)).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: '行程安排沒有建議' })).toBeTruthy();
+    expect(screen.queryByText('看起來沒有問題')).toBeNull();
   });
 
   it('讀取失敗顯示重試，重試成功後顯示報告', async () => {

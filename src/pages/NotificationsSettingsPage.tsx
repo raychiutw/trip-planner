@@ -32,7 +32,7 @@ export default function NotificationsSettingsPage() {
   const sidebar = <DesktopSidebarConnected />;
   const main = (
     <div className="tp-notif-shell" data-testid="notifications-page">
-      <TitleBar title="通知設定" back={() => navigate('/account')} backLabel="帳號" />
+      <TitleBar title="通知" back={() => navigate('/account')} backLabel="帳號" />
       <div className="tp-notif-inner">
         <FormGroup title="規劃中的通知類型" note="通知功能尚未開放，目前無法設定或接收通知。">
           {PLANNED_TYPES.map((t) => (

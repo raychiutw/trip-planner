@@ -5,7 +5,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 const apiFetchMock = vi.fn<(path: string, init?: RequestInit) => Promise<unknown>>();
 vi.mock('../../src/lib/apiClient', () => ({
@@ -33,6 +33,7 @@ vi.mock('../../src/components/shell/DesktopSidebarConnected', () => ({ default: 
 vi.mock('../../src/components/shell/GlobalBottomNav', () => ({ default: () => null }));
 
 import ExplorePage from '../../src/pages/ExplorePage';
+import AddPoiFavoriteToTripPage from '../../src/pages/AddPoiFavoriteToTripPage';
 
 function renderPage(state?: object) {
   return render(
@@ -73,6 +74,23 @@ describe('ExplorePage', () => {
     expect(queryByRole('button', { name: '返回收藏' })).toBeNull();
     unmount();
     expect(renderPage({ fromFavorites: true }).getByRole('button', { name: '返回收藏' })).toBeTruthy();
+  });
+
+  it.each([['側欄', undefined, 0], ['收藏', { fromFavorites: true }, 1]])('從%s進探索，去「加入行程」再返回，返回鈕不變（#1923）', async (_from, state, backs) => {
+    mockSearch([{ place_id: 'p1', name: '首里城', address: 'X', lat: 1, lng: 1, category: 'attraction' }]);
+    const { findByTestId, findByRole, queryAllByRole } = render(
+      <MemoryRouter initialEntries={[{ pathname: '/explore', state }]}>
+        <Routes>
+          <Route path="/explore" element={<ExplorePage />} />
+          <Route path="/add-to-trip" element={<AddPoiFavoriteToTripPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(queryAllByRole('button', { name: '返回收藏' })).toHaveLength(backs);
+    fireEvent.click(await findByTestId('explore-add-to-trip-btn-p1'));
+    fireEvent.click(await findByRole('button', { name: '返回探索' }));
+    await findByTestId('explore-page');
+    expect(queryAllByRole('button', { name: '返回收藏' })).toHaveLength(backs);
   });
 
   it('手機沒有側欄，探索一律可以返回收藏（#1921）', () => {

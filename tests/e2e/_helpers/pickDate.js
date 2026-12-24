@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * Playwright helper — pick a date via TripDatePicker（彈出）或表單裡在欄位下方展開的日期列。
+ * Playwright helper — 在表單裡點日期列、從欄位下方展開的月曆選日期。
  *
  * Replaces the `<input type="date">.fill(iso)` pattern used pre-v2.33.17.
  * Clicks the trigger button, navigates months until the target month is
@@ -9,7 +9,7 @@
 
 /**
  * @param {import('@playwright/test').Page} page
- * @param {string} testId  wrapper testid that holds the TripDatePicker
+ * @param {string} testId  日期列的 testid
  * @param {string} isoDate "YYYY-MM-DD"
  */
 export async function pickDate(page, testId, isoDate) {

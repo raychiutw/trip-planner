@@ -21,7 +21,7 @@ const TRIP_ID = 'okinawa-trip-2026-Ray';
 const WIDTHS = [195, 360, 390, 1440];
 /**
  * light / dark：跟隨系統（prefers-color-scheme）。
- * forced-dark：系統是淺色、但使用者在「外觀設定」選了「深色」（localStorage tp-color-mode）—— body 有 .dark 但
+ * forced-dark：系統是淺色、但使用者在「外觀」選了「深色」（localStorage tp-color-mode）—— body 有 .dark 但
  * 瀏覽器仍是淺色 color-scheme，UA 預設樣式（連結色、原生控制項）不會跟著變深。#1445 F1 的預設藍連結
  * 在這個組合下深色背景 1.64:1；跟隨系統的深色時 UA 會自動換成淺藍所以看不到。只在 390／1440 跑以控制總量。
  */

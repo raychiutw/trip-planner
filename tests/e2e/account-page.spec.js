@@ -27,22 +27,20 @@ test.describe('AccountPage — Section 2', () => {
     await expect(hero).toContainText('3');
   });
 
-  test('3 group settings rows render: 應用程式 / 共編 & 整合 / 帳號', async ({ page }) => {
+  test('設定分組：偏好 / 安全性 / 隱私與帳號', async ({ page }) => {
     await page.goto('/account');
     // 用 testid 抓 group label，避免 mobile viewport 下 DesktopSidebar (display:none
     // 但 DOM 仍在) / GlobalBottomNav 的 nav span 干擾 getByText 順序判定。
-    await expect(page.getByTestId('account-group-label-application')).toHaveText('應用程式');
-    await expect(page.getByTestId('account-group-label-collab')).toHaveText('共編 & 整合');
-    await expect(page.getByTestId('account-group-label-account')).toHaveText('帳號');
+    await expect(page.getByTestId(/^account-group-/).getByRole('heading')).toHaveText(['偏好', '安全性', '隱私與帳號']);
   });
 
-  test('外觀設定 row click → /account/appearance', async ({ page }) => {
+  test('外觀 row click → /account/appearance', async ({ page }) => {
     await page.goto('/account');
-    await expect(page.getByTestId('account-row-appearance')).toContainText('跟隨系統、淺色、深色');
+    await expect(page.getByTestId('account-row-appearance')).toContainText('跟隨系統');
     await page.getByTestId('account-row-appearance').click();
     await expect(page).toHaveURL(/\/account\/appearance$/);
     // AppearanceSettingsPage TitleBar
-    await expect(page.getByRole('heading', { name: '外觀設定' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '外觀', exact: true })).toBeVisible();
   });
 
   test('手動淺色覆蓋系統深色變化，重載後仍維持偏好', async ({ page }) => {
@@ -108,12 +106,12 @@ test.describe('AccountPage — Section 2', () => {
     await expect(page.locator('body')).toHaveClass(/\bdark\b/);
   });
 
-  test('通知設定 row click → /account/notifications', async ({ page }) => {
+  test('通知 row click → /account/notifications', async ({ page }) => {
     await page.goto('/account');
     await expect(page.getByTestId('account-row-notifications')).toContainText('尚未開放');
     await page.getByTestId('account-row-notifications').click();
     await expect(page).toHaveURL(/\/account\/notifications$/);
-    await expect(page.getByRole('heading', { name: '通知設定' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '通知', exact: true })).toBeVisible();
     await expect(page.getByText('通知功能尚未開放，目前無法設定或接收通知。')).toBeVisible();
     await expect(page.getByRole('group', { name: '規劃中的通知類型' }).getByText('規劃中', { exact: true })).toHaveCount(3);
     await expect(page.getByRole('switch')).toHaveCount(0);

@@ -26,7 +26,7 @@ async function measure(page) {
       avatar: r(document.querySelector('.tp-account-hero-avatar')),
       text: r(document.querySelector('.tp-account-hero-text')),
       stats: r(document.querySelector('.tp-account-hero-stats')),
-      rows: [...document.querySelectorAll('[data-testid^="account-rows-"]')].map((e) => r(e)),
+      rows: [...document.querySelectorAll('[data-testid^="account-group-"]')].map((e) => r(e)),
       sidebar: r(document.querySelector('[data-testid="desktop-sidebar"]')),
       shellClientWidth: document.querySelector('.tp-account-shell')?.clientWidth ?? 0,
       heroDirection: getComputedStyle(/** @type {Element} */ (document.querySelector('[data-testid="account-hero"]'))).flexDirection,
@@ -46,7 +46,7 @@ test.describe('帳號頁桌機版面 A／側邊欄 B 幾何', () => {
     test(`${width}px：個人卡與設定格左右邊緣對齊、容器約 1040、側欄 218`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       const m = await measure(page);
-      expect(m.rows.length).toBe(3);
+      expect(m.rows.length).toBe(4);
       for (const row of m.rows) {
         expect(Math.abs(row.left - m.hero.left), `設定格左緣 ${row.left} vs 個人卡 ${m.hero.left}`).toBeLessThan(EPS);
         expect(Math.abs(row.right - m.hero.right), `設定格右緣 ${row.right} vs 個人卡 ${m.hero.right}`).toBeLessThan(EPS);

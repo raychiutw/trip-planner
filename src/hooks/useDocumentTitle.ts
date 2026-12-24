@@ -39,7 +39,7 @@ const PAGES_AFTER_TABS: ReadonlyArray<[RegExp, string, boolean]> = [
   [/^\/(?:login|auth\/password)/, '登入', false],
   [/^\/signup|^\/auth\/verify-email/, '註冊', false],
   [/^\/privacy/, '隱私權', false],
-  [/^\/developer/, '開發者應用程式', false],
+  [/^\/developer/, '開發者應用', false],
   [/^\/oauth/, '授權', false],
   [/^\/invite/, '邀請', false],
   [/^\/s\//, '分享行程', false],
