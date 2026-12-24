@@ -34,6 +34,7 @@ export interface NoteSectionSpec {
   tone: 'accent' | 'caramel' | 'cocoa' | 'urgent';
   /** 新增時的預設值；其餘欄位是空字串。 */
   defaults?: NoteFields;
+  requiredAny?: readonly string[];
   groups: readonly { title?: string; fields: readonly NoteField[] }[];
   rowTitle: (row: NoteRow) => string;
   rowDetail: (row: NoteRow) => string;
@@ -104,11 +105,11 @@ const REMARK: NoteField = { key: 'note', label: '備註', type: 'area', placehol
 
 export const NOTE_SECTIONS: readonly NoteSectionSpec[] = [
   {
-    key: 'flights', dataKey: 'flights', title: '航班', icon: 'plane', tone: 'caramel',
+    key: 'flights', dataKey: 'flights', title: '航班', icon: 'plane', tone: 'caramel', requiredAny: ['airline', 'flightNo'],
     groups: [
       { fields: [
-        { key: 'airline', label: '航空公司', type: 'text', required: true },
-        { key: 'flightNo', label: '航班編號', type: 'text' },
+        { key: 'airline', label: '航空公司', type: 'text', placeholder: '和編號至少填一個' },
+        { key: 'flightNo', label: '航班編號', type: 'text', placeholder: '例如 NH1863' },
         { key: 'cabinClass', label: '艙等', type: 'text' },
       ] },
       { title: '出發', fields: [{ key: 'departAirport', label: '機場', type: 'text' }, { key: 'departAt', label: '起飛', type: 'dateTime' }] },
@@ -199,7 +200,9 @@ export function changedFields(before: NoteFields, after: NoteFields): NoteFields
 }
 
 export function missingRequired(spec: NoteSectionSpec, draft: NoteFields): boolean {
-  return fieldsOf(spec).some(({ key, required }) => required && !String(draft[key]).trim());
+  const blank = (key: string) => !String(draft[key]).trim();
+  return fieldsOf(spec).some(({ key, required }) => required && blank(key))
+    || (spec.requiredAny !== undefined && spec.requiredAny.every(blank));
 }
 
 export const isBotManaged = (row: NoteRow): boolean => row.managedBy === 'ai' || (!row.managedBy && row.aiGenerated === 1);

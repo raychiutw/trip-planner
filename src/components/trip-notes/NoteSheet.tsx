@@ -109,7 +109,7 @@ export default function NoteSheet({ tripId, spec, row, month, onSaved, onDeleted
       default:
         return (
           <FormInputRow label={f.label} ariaLabel={group ? `${group}${f.label}` : f.label} type={f.type} required={f.required}
-            placeholder={f.required ? '必填' : '選填'} value={value} onChange={onChange} testId={testId} />
+            placeholder={f.placeholder ?? (f.required ? '必填' : '選填')} value={value} onChange={onChange} testId={testId} />
         );
     }
   };
