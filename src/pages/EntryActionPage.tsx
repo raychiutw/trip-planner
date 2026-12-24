@@ -312,7 +312,7 @@ export default function EntryActionPage({ action }: EntryActionPageProps) {
     try {
       if (retryRecompute.current) {
         if (!await retryRecompute.current()) {
-          if (operationGeneration.current === generation) setSubmitError(recomputeFailedMessage('景點已儲存，但交通更新失敗，請重試更新交通'));
+          if (operationGeneration.current === generation) setSubmitError(recomputeFailedMessage('停留點已儲存，但交通更新失敗，請重試更新交通'));
           return;
         }
       } else {
@@ -331,12 +331,12 @@ export default function EntryActionPage({ action }: EntryActionPageProps) {
         }
         retryRecompute.current = r.retryRecompute;
         if (!await r.recompute) {
-          if (operationGeneration.current === generation) setSubmitError(recomputeFailedMessage('景點已儲存，但交通更新失敗，請重試更新交通'));
+          if (operationGeneration.current === generation) setSubmitError(recomputeFailedMessage('停留點已儲存，但交通更新失敗，請重試更新交通'));
           return;
         }
       }
       if (operationGeneration.current !== generation) return;
-      showToast(action === 'copy' ? '景點已複製' : '景點已移動', 'success');
+      showToast(action === 'copy' ? '停留點已複製' : '停留點已移動', 'success');
       handleBack();
     } catch (err) {
       if (operationGeneration.current !== generation) return;
@@ -364,7 +364,7 @@ export default function EntryActionPage({ action }: EntryActionPageProps) {
         back={handleBack}
       >
         <div style={{ padding: 24, textAlign: 'center', color: 'var(--color-muted)' }}>
-          無效的行程或景點 ID
+          無效的行程或停留點 ID
         </div>
       </OperationShell>
     );

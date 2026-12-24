@@ -262,7 +262,7 @@ it('交通儲存成功但 entry 失敗時，不重送已儲存的交通修改', 
   await waitFor(() => expect(writes.mock.calls.filter(([path]) => path.endsWith('/segments/9'))).toHaveLength(1), { timeout: 2500 });
   await new Promise((resolve) => setTimeout(resolve, 1100));
   expect(writes.mock.calls.filter(([path]) => path.endsWith('/segments/9'))).toHaveLength(1);
-  expect(getToasts().some((t) => t.message.includes('景點儲存失敗') && t.type === 'error')).toBe(true);
+  expect(getToasts().some((t) => t.message.includes('停留點儲存失敗') && t.type === 'error')).toBe(true);
 });
 
 it.each([false, true])('切換行程%s後晚到的交通失敗不顯示舊提示', async (returnToA) => {

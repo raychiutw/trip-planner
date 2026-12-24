@@ -85,7 +85,7 @@ describe('我的 Bot 詳情頁：存取權杖', () => {
     const page = screen.getByTestId('my-bot-detail');
     expect(page.textContent).toContain('存取權杖');
     expect(within(screen.getByTestId('my-bot-scopes')).getByText('查看行程')).toBeTruthy();
-    expect(screen.getByTestId('my-bot-scopes').textContent).toContain('讀取行程、景點與筆記');
+    expect(screen.getByTestId('my-bot-scopes').textContent).toContain('讀取行程、停留點與筆記');
     const trips = screen.getByTestId('my-bot-trips');
     expect(await within(trips).findByText('沖繩五日')).toBeTruthy();
     expect(within(trips).getByText('京都賞楓')).toBeTruthy();

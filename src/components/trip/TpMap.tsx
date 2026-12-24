@@ -306,7 +306,7 @@ const TpMap = memo(function TpMap({
           ref={containerRef}
           style={{ width: '100%', height: '100%', visibility: map ? 'visible' : 'hidden' }}
           role="application"
-          aria-label={mode === 'detail' ? '地圖：單點景點' : '地圖：行程景點總覽'}
+          aria-label={mode === 'detail' ? '地圖：單一停留點' : '地圖：行程停留點總覽'}
         />
         {showSkeleton && (
           <div style={MAP_OVERLAY_STYLE}>

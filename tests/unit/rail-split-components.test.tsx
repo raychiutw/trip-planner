@@ -98,20 +98,20 @@ describe('RailRow ⋯ menu 條件分支', () => {
       </TripIdContext.Provider></MemoryRouter>,
     );
   }
-  it('無地點 → 沒有「在地圖開啟」；第一列且非末列 → 只有下移沒有上移', () => {
+  it('無地點 →「在地圖開啟」變淡；第一列且非末列 → 能下移、不能上移', () => {
     renderRow(base, { onMoveStep: () => {}, isLast: false });
     fireEvent.click(screen.getByTestId('timeline-rail-menu-7'));
-    expect(screen.queryByTestId('timeline-rail-menu-map-7')).toBeNull();
-    expect(screen.queryByTestId('timeline-rail-move-up-7')).toBeNull();
-    expect(screen.getByTestId('timeline-rail-move-down-7')).toBeTruthy();
+    expect(screen.getByTestId('timeline-rail-menu-map-7')).toBeDisabled();
+    expect(screen.getByTestId('timeline-rail-move-up-7')).toBeDisabled();
+    expect(screen.getByTestId('timeline-rail-move-down-7')).toBeEnabled();
     expect(screen.getByTestId('timeline-rail-menu-sort-7')).toBeTruthy();
     expect(screen.getByTestId('timeline-rail-delete-7')).toBeTruthy();
   });
-  it('有地點 → 有「在地圖開啟」；末列且非第一列（index>0）→ 有上移沒有下移', () => {
+  it('有地點 → 能「在地圖開啟」；末列且非第一列（index>0）→ 能上移、不能下移', () => {
     renderRow({ ...base, locations: ['沖繩縣那霸市'] } as TimelineEntryData, { index: 2, isLast: true, onMoveStep: () => {} });
     fireEvent.click(screen.getByTestId('timeline-rail-menu-7'));
-    expect(screen.getByTestId('timeline-rail-menu-map-7')).toBeTruthy();
-    expect(screen.getByTestId('timeline-rail-move-up-7')).toBeTruthy();
-    expect(screen.queryByTestId('timeline-rail-move-down-7')).toBeNull();
+    expect(screen.getByTestId('timeline-rail-menu-map-7')).toBeEnabled();
+    expect(screen.getByTestId('timeline-rail-move-up-7')).toBeEnabled();
+    expect(screen.getByTestId('timeline-rail-move-down-7')).toBeDisabled();
   });
 });

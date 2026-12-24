@@ -339,7 +339,7 @@ describe('ChangePoiPage — 手機版整頁提示（#1795）', () => {
     __resetTravelRecomputeState();
   });
 
-  it('置換景點後車程重算失敗 → 提示「景點已儲存，但車程更新失敗」顯示在頁面上', async () => {
+  it('置換景點後車程重算失敗 → 提示「停留點已儲存，但車程更新失敗」顯示在頁面上', async () => {
     expect(window.matchMedia('(min-width: 1024px)').matches).toBe(false);
     (apiFetchRaw as ReturnType<typeof vi.fn>).mockImplementation((url: string) =>
       Promise.resolve(
@@ -364,7 +364,7 @@ describe('ChangePoiPage — 手機版整頁提示（#1795）', () => {
     fireEvent.click(screen.getByTestId('change-poi-submit'));
 
     await waitFor(() => {
-      expect(screen.getByText('景點已儲存，但車程更新失敗，重新整理後再試')).toBeTruthy();
+      expect(screen.getByText('停留點已儲存，但車程更新失敗，重新整理後再試')).toBeTruthy();
     });
   });
 });

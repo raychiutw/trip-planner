@@ -736,14 +736,14 @@ export default function AddStopPage() {
       });
       const recomputed = await Promise.all(results.filter((result) => result.ok).map((result) => result.recompute));
       if (recomputed.some((ok) => !ok)) {
-        showToast(recomputeFailedMessage('景點已儲存，但車程更新失敗，重新整理後再試'), 'info', 5000);
+        showToast(recomputeFailedMessage('停留點已儲存，但車程更新失敗，重新整理後再試'), 'info', 5000);
       }
       const failed = results.filter((r) => !r.ok);
       if (failed.length > 0) {
         setSubmitError(`${failed.length}/${payloads.length} 個項目儲存失敗，請重試`);
         return;
       }
-      if (recomputed.every(Boolean)) showToast(`已加入 ${payloads.length} 個景點`, 'success');
+      if (recomputed.every(Boolean)) showToast(`已加入 ${payloads.length} 個停留點`, 'success');
       handleBack();
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : '儲存失敗');
@@ -761,7 +761,7 @@ export default function AddStopPage() {
       <OperationShell
         shellClassName="tp-add-stop-page-shell"
         testId="add-stop-page"
-        title="加入景點"
+        title="新增停留點"
         back={handleBack}
       >
         <div style={{ padding: 24, textAlign: 'center', color: 'var(--color-muted)' }}>
@@ -779,7 +779,7 @@ export default function AddStopPage() {
       <OperationShell
         shellClassName="tp-add-stop-page-shell"
         testId="add-stop-page"
-        title="加入景點"
+        title="新增停留點"
         back={handleBack}
         scopedStyles={SCOPED_STYLES}
         busy={submitting}
@@ -844,7 +844,7 @@ export default function AddStopPage() {
               </div>
             )}
 
-            <div className="tp-add-stop-tabs" role="tablist" aria-label="加入景點來源">
+            <div className="tp-add-stop-tabs" role="tablist" aria-label="停留點來源">
               {([
                 { key: 'search', label: '搜尋' },
                 { key: 'favorites', label: '收藏' },

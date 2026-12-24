@@ -45,7 +45,7 @@ module.exports = {
     "map": [],
     "account": [],
     "developer-apps-new": ["dev-app-new-name 292x42", "dev-app-new-scope-email 13x13", "dev-app-new-scope-offlin 13x13", "dev-app-new-scope-openid 13x13", "dev-app-new-scope-profil 13x13", "dev-app-new-type-confide 13x13", "dev-app-new-type-public 13x13"],
-    // 景點列的「展開景點」「更多動作」已於 #1638 放大到 44x44（hig-fixes.spec.js 直接量每一顆；hig-scenes 量測也不再只算視窗內）。
+    // 景點列的「展開停留點」「更多動作」已於 #1638 放大到 44x44（hig-fixes.spec.js 直接量每一顆；hig-scenes 量測也不再只算視窗內）。
     "trip-detail": [],
     "trip-map": [],
     "trip-map-merged": [],
@@ -77,9 +77,11 @@ module.exports = {
     "favorite-add-to-trip": [],
     "popup-trip-card-menu": [],
     "popup-trip-actions-menu": [],
-    // 選單項目高 42，差 2px 到 44（發現 47）。
-    // 九筆最短邊都是 42（選單項目高度固定，寬 194 隨選單寬度，比對不看寬度）。
-    "popup-rail-row-menu": ["下移一格 194x42", "刪除景點 194x42", "在地圖開啟 194x42", "換景點 194x42", "移到其他天 194x42", "編輯備註 194x42", "編輯景點 194x42", "複製到其他天 194x42", "重新排序 194x42"],
+    "popup-trip-actions-menu-viewer": [],
+    "popup-trip-card-hold": [],
+    "popup-rail-row-hold": [],
+    "trip-sort": [],
+    "popup-rail-row-menu": [],
     "popup-trip-select": [],
     // 日期格 40x40、月份切換 36x36；格子標籤是英文全名，所以 spec 把「今天」固定在 2026-11-06（發現 48、49、50）。
     // 36 筆全靠 spec 固定「今天」＝2026-11-06（freezeToday）與 LABEL_MAX=24 截斷才穩定；改任一者整批都要重登記。

@@ -2,7 +2,7 @@
  * untested-pages-smoke-batch-2.test.tsx — Round 23 (v2.33.73)
  *
  * 補剩 7 個 untested page (Round 22 follow-up):
- *   AddCustomStopPage / AddEntryPage / AddStopPage (新增景點 wizard 系列)
+ *   AddCustomStopPage / AddEntryPage / AddStopPage (新增停留點 wizard 系列)
  *   EditTripPage / EntryActionPage / NewTripPage (action page)
  *   MapPage (geo)
  *

@@ -4,10 +4,9 @@
  * rev2 把停留卡的動作從「展開明細底部一排 icon 工具列」收進 row 上的單顆 ⋯ context menu
  * （Apple 列表語彙：動作進 ⋯，不在列上排 icon）。本測試驗：
  *   - 展開明細不再有 action 工具列（.tp-rail-actions 已移除）
- *   - ⋯ menu（RailRowMenu，原生 Popover）含：編輯備註 / 換景點 / 編輯景點 / 重新排序 / 刪除景點
- *     menu items 恆在 DOM（popover div 常駐，只切換可見性）→ RTL 直接可查
- *   - 編輯景點 menu item → navigate `/trip/:id/stop/:eid/edit`（testid 沿用 timeline-rail-edit-N）
- *   - 刪除景點 menu item → 開 ConfirmModal（alertdialog），不直接 fire DELETE（testid 沿用 timeline-rail-delete-N）
+ *   - ⋯ menu（RailRowMenu，原生 Popover）的內容與順序見 menus-1917.test.tsx；項目在開啟時才 render
+ *   - 編輯停留點 menu item → navigate `/trip/:id/stop/:eid/edit`（testid 沿用 timeline-rail-edit-N）
+ *   - 刪除停留點 menu item → 開 ConfirmModal（alertdialog），不直接 fire DELETE（testid 沿用 timeline-rail-delete-N）
  *   - inline note 快速編輯仍保留（點展開明細的 tp-rail-note-value → textarea）
  *   - menu icon 全為 SVG sprite（無 emoji）
  */
@@ -60,6 +59,8 @@ function renderRail() {
   );
 }
 
+const openMenu = () => fireEvent.click(screen.getByTestId('timeline-rail-menu-42'));
+
 beforeEach(() => {
   vi.restoreAllMocks();
 });
@@ -81,9 +82,10 @@ describe('TimelineRail ⋯ context menu — rev2 Section 02', () => {
   // native Popover 的 toggle 事件，jsdom 26 的 showPopover() 不 fire React onToggle → 無法在 jsdom 驗；
   // 該路徑由真瀏覽器（Chrome + WebKit）+ CI e2e（qa-flows 開 ⋯ menu 點動作）覆蓋。
 
-  it('⋯ menu 含動作 items（編輯備註/換景點/編輯景點/重新排序/刪除景點）— 恆在 DOM', () => {
+  it('⋯ menu 含動作 items（編輯備註/換景點/編輯停留點/調整順序/刪除停留點），開啟時才 render', () => {
     renderRail();
-    // popover menu items 常駐 DOM（只切換可見性）→ 不需開 popover 即可查
+    expect(screen.queryByTestId('timeline-rail-edit-42')).toBeNull();
+    openMenu();
     expect(screen.getByTestId('timeline-rail-menu-note-42')).toBeTruthy();
     expect(screen.getByTestId('timeline-rail-menu-change-42')).toBeTruthy();
     expect(screen.getByTestId('timeline-rail-edit-42')).toBeTruthy();
@@ -98,9 +100,10 @@ describe('TimelineRail ⋯ context menu — rev2 Section 02', () => {
     expect(container.querySelector('.tp-rail-actions')).toBeNull();
   });
 
-  it('編輯景點 menu item → navigate to EditEntryPage', () => {
+  it('編輯停留點 menu item → navigate to EditEntryPage', () => {
     navigateSpy.mockClear();
     renderRail();
+    openMenu();
     fireEvent.click(screen.getByTestId('timeline-rail-edit-42'));
     expect(navigateSpy).toHaveBeenCalledWith('/trip/okinawa-2026/stop/42/edit');
   });
@@ -108,6 +111,7 @@ describe('TimelineRail ⋯ context menu — rev2 Section 02', () => {
   it('換景點 menu item → navigate to ChangePoiPage', () => {
     navigateSpy.mockClear();
     renderRail();
+    openMenu();
     fireEvent.click(screen.getByTestId('timeline-rail-menu-change-42'));
     expect(navigateSpy).toHaveBeenCalledWith('/trip/okinawa-2026/stop/42/change-poi');
   });
@@ -120,10 +124,11 @@ describe('TimelineRail ⋯ context menu — rev2 Section 02', () => {
     expect(textarea).toBeTruthy();
   });
 
-  it('刪除景點 menu item → 開 ConfirmModal (alertdialog)，不直接觸發 fetch', () => {
+  it('刪除停留點 menu item → 開 ConfirmModal (alertdialog)，不直接觸發 fetch', () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal('fetch', fetchSpy);
     renderRail();
+    openMenu();
     fireEvent.click(screen.getByTestId('timeline-rail-delete-42'));
     expect(screen.queryByTestId('confirm-modal')).toBeTruthy();
     expect(fetchSpy).not.toHaveBeenCalled();
@@ -134,6 +139,7 @@ describe('TimelineRail ⋯ context menu — rev2 Section 02', () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal('fetch', fetchSpy);
     renderRail();
+    openMenu();
     fireEvent.click(screen.getByTestId('timeline-rail-delete-42'));
     fireEvent.click(screen.getByTestId('confirm-modal-cancel'));
     expect(screen.queryByTestId('confirm-modal')).toBeNull();

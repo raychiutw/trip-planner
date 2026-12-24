@@ -1,4 +1,4 @@
-import { Suspense, useState, useEffect, useMemo, useCallback, useRef, useImperativeHandle, forwardRef, type ReactNode } from 'react';
+import { Suspense, useState, useEffect, useMemo, useCallback, useRef, type ReactNode } from 'react';
 import { lazyWithRetry } from '../lib/lazyWithRetry';
 import { createPortal } from 'react-dom';
 import { useLocation, useParams, useNavigate } from 'react-router-dom';
@@ -21,8 +21,6 @@ import { useDarkMode } from '../hooks/useDarkMode';
 import { usePrintMode } from '../hooks/usePrintMode';
 import { getLocalToday } from '../lib/constants';
 import { resolveTripTimeZone } from '../lib/tripTimeZone';
-import { downloadTripJson } from '../lib/tripExport';
-import { renderTripPrintPdf } from '../components/print/renderTripPrintPdf';
 import { showToast } from '../lib/toastBus';
 import { computeActiveDayIndex, getStableViewportH, computeInitialHash, getDayStripOffset } from '../lib/scrollSpy';
 import { useScrollRestoreOnBack, type ScrollAnchorState } from '../hooks/useScrollRestoreOnBack';
@@ -223,24 +221,11 @@ export interface TripPageProps {
   portalNode?: Element | null;
 }
 
-/* PR-SS/UU 2026-04-27：embedded mode 用 ref 從外部 trigger 各 actions。
- * TripsListPage 的 embedded topbar ⋯ 漢堡選單透過此 handle 呼叫。 */
-export interface TripPageHandle {
-  triggerDownload: (format: 'pdf' | 'json') => void;
-  togglePrint: () => void;
-  /** Section 3 (terracotta-add-stop-modal) E2E follow-up：embedded mode 也能
-   *  trigger AddStopModal，TripsListPage 的 embedded TitleBar 開放此 entry。 */
-  openAddStop: () => void;
-}
-
 function replaceDayHash(covered: boolean, hash: string) {
   if (!covered) history.replaceState(history.state, '', hash);
 }
 
-function TripPageInner(
-  { tripId: propTripId, noShell = false, usePortalMain = false, portalNode = null }: TripPageProps,
-  ref: React.Ref<TripPageHandle>,
-) {
+function TripPage({ tripId: propTripId, noShell = false, usePortalMain = false, portalNode = null }: TripPageProps) {
   const { tripId: urlTripId } = useParams<{ tripId: string }>();
   // Prefer prop tripId (embedded mode) over URL (route mode).
   const effectiveUrlTripId = propTripId ?? urlTripId;
@@ -420,23 +405,6 @@ function TripPageInner(
   }, [activeTripId, currentDayNum]);
 
   /** Direct download by format — JSON via lib, PDF via the data-driven print doc. */
-  const handleDownloadFormat = useCallback(async (format: 'pdf' | 'json') => {
-    if (!activeTripId) return;
-    try {
-      if (format === 'json') await downloadTripJson({ tripId: activeTripId, trip });
-      else {
-        const result = await renderTripPrintPdf({
-          tripId: activeTripId, trip,
-          onPhase: (phase) => showToast(phase === 'preparing' ? '正在準備 PDF…' : '正在輸出 PDF…', 'info', 1500),
-        });
-        showToast(result === 'saved' ? 'PDF 已下載' : 'PDF 正在產生中', 'info', 3000);
-      }
-    } catch (err) {
-      console.error(`[handleDownloadFormat] ${format} 失敗:`, err);
-      showToast(format === 'pdf' ? 'PDF 產生失敗，請重試' : '下載失敗，請稍後再試', 'error', 3000);
-    }
-  }, [activeTripId, trip]);
-
   /* --- Update meta（分頁標題由 useDocumentTitle 統一設定）--- */
   useEffect(() => {
     if (trip?.description) {
@@ -757,16 +725,6 @@ function TripPageInner(
   /* PR-SS/UU 2026-04-27:embedded mode 把 download/print/add-stop handlers 開放
    * 給父層。TripsListPage 的 ⋯ 漢堡選單(共編 / 列印 / 下載)透過 ref 呼叫。
    * v2.17.17 起 sheet 已整批移除,共編走獨立頁 CollabPage;InfoSheet/openSheet 隨之刪除。 */
-  useImperativeHandle(ref, () => ({
-    triggerDownload: (format: 'pdf' | 'json') => { void handleDownloadFormat(format); },
-    togglePrint,
-    openAddStop: () => {
-      const tid = trip?.id ?? effectiveUrlTripId;
-      if (!tid) return;
-      navigate(`/trip/${encodeURIComponent(tid)}/add-stop?day=${currentDayNum}`);
-    },
-  }), [handleDownloadFormat, togglePrint, trip, effectiveUrlTripId, navigate, currentDayNum]);
-
   // v2.31.54 simplify follow-up：useMemo 避免每次 TripPage render 重建
   // sheetContent JSX tree → portal subtree React reconcile 浪費。Deps =
   // 實質會影響 TripSheet render 的 props（mapRailData 已是 useMemo stable
@@ -907,7 +865,7 @@ function TripPageInner(
       </main>
 
       {/* 2026-05-03 modal-to-fullpage migration: AddStopModal 由 /trip/:id/add-stop?day=N
-        * page 取代。openAddStop handle 直接 navigate，不再 mount modal。
+        * page 取代，不再 mount modal。
         * Page 自己 fetch days 取 dayLabel + 處理 region selector。AddStop 完成後
         * dispatch tp-entry-updated event，TripPage 既有 listener (line 277) 觸發
         * refetchCurrentDay。 */}
@@ -969,6 +927,4 @@ function TripPageInner(
   );
 }
 
-const TripPage = forwardRef<TripPageHandle, TripPageProps>(TripPageInner);
-TripPage.displayName = 'TripPage';
 export default TripPage;

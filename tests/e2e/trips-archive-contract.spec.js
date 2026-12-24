@@ -101,7 +101,7 @@ test('mobile archive keeps selected detail and browser back; collaborator has no
   await page.getByTestId('trips-list-tab-all').click();
   await expect(page.getByTestId(`trips-list-card-${tripId}`)).toBeVisible();
   await page.getByTestId('trip-card-menu-trigger-busan-trip-2026-Demo').click();
-  await expect(page.getByRole('menuitem', { name: '歸檔行程' })).toHaveCount(0);
+  await expect(page.getByRole('menuitem', { name: '歸檔', exact: true })).toHaveCount(0);
 });
 
 test('failed archive keeps its card and can retry without changing selection', async ({ page }) => {

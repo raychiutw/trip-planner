@@ -34,7 +34,7 @@ export function safeFileBase(raw: string): string {
 }
 
 /** "{tripName}-{YYYY-MM-DD}" safe filename base, shared by JSON + PDF export. */
-export function tripFileBase(trip: Trip | null): string {
+export function tripFileBase(trip: Pick<Trip, 'name'> | null): string {
   const tripName = trip?.name || 'trip';
   const today = new Date().toISOString().slice(0, 10);
   return safeFileBase(`${tripName}-${today}`);
@@ -142,7 +142,7 @@ async function fetchExportData(tripId: string) {
 /* ===== Public API ===== */
 
 /** Download the trip as a round-trip JSON file. Throws on failure (caller toasts). */
-export async function downloadTripJson(opts: { tripId: string; trip: Trip | null }): Promise<void> {
+export async function downloadTripJson(opts: { tripId: string; trip: Pick<Trip, 'name'> | null }): Promise<void> {
   const data = await fetchExportData(opts.tripId);
   const output = buildTripExportJson(data);
   downloadBlob(JSON.stringify(output, null, 2), `${tripFileBase(opts.trip)}.json`, 'application/json');

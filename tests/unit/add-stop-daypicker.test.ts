@@ -1,7 +1,7 @@
 /**
  * AddStopPage day picker chip row — v2.31.99 source-grep contract.
  *
- * 入口從「TripsListPage 探索 icon → /explore」改成「+ 新增景點 → /add-stop」
+ * 入口從「TripsListPage 探索 icon → /explore」改成「+ 新增停留點 → /add-stop」
  * （無 ?day=N param）。AddStopPage 自己在頁面上方 render chip row 讓 user 選
  * 一天再 submit。
  */
@@ -19,7 +19,7 @@ const TRIPS_LIST_SRC = readFileSync(
   'utf8',
 );
 
-describe('TripsListPage — trip header「新增景點」入口取代探索 icon', () => {
+describe('TripsListPage — trip header「新增停留點」入口取代探索 icon', () => {
   it('既有 trip-explore-trigger testid 已移除', () => {
     expect(TRIPS_LIST_SRC).not.toContain('trip-explore-trigger');
   });
@@ -29,12 +29,12 @@ describe('TripsListPage — trip header「新增景點」入口取代探索 icon
     expect(TRIPS_LIST_SRC).toMatch(/navigate\(`\/trip\/\$\{encodeURIComponent\(effectiveSelectedId\)\}\/add-entry`\)/);
   });
 
-  it('button 用 plus icon + 新增景點 label', () => {
+  it('button 用 plus icon + 新增停留點 label', () => {
     const idx = TRIPS_LIST_SRC.indexOf('trip-add-stop-trigger');
     expect(idx).toBeGreaterThan(0);
     const ctx = TRIPS_LIST_SRC.slice(Math.max(0, idx - 400), idx + 200);
     expect(ctx).toContain('name="plus"');
-    expect(ctx).toContain('新增景點');
+    expect(ctx).toContain('新增停留點');
   });
 });
 

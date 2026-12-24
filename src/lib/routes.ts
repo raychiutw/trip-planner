@@ -12,10 +12,13 @@ export const routes = {
   trips: () => '/trips',
   tripsNew: () => '/trips/new',
   tripsSelected: (tripId: string) => `/trips?selected=${encodeURIComponent(tripId)}`,
+  tripSort: (tripId: string) => `/trips?selected=${encodeURIComponent(tripId)}&sort=1`,
   trip: (tripId: string) => `/trip/${encodeURIComponent(tripId)}`,
   tripEdit: (tripId: string) => `/trip/${encodeURIComponent(tripId)}/edit`,
   tripCollab: (tripId: string) => `/trip/${encodeURIComponent(tripId)}/collab`,
   tripHealth: (tripId: string) => `/trip/${encodeURIComponent(tripId)}/health`,
+  tripNotes: (tripId: string) => `/trip/${encodeURIComponent(tripId)}/notes`,
+  tripPrint: (tripId: string) => `/trip/${encodeURIComponent(tripId)}/print`,
   tripMap: (tripId: string) => `/trip/${encodeURIComponent(tripId)}/map`,
   tripAddStop: (tripId: string, dayNum: number) =>
     `/trip/${encodeURIComponent(tripId)}/add-stop?day=${dayNum}`,

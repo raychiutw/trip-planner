@@ -17,6 +17,7 @@ import path from 'node:path';
 import TimelineRail from '../../src/components/trip/TimelineRail';
 import type { TimelineEntryData } from '../../src/components/trip/TimelineEvent';
 import { TripIdContext } from '../../src/contexts/TripIdContext';
+import { EntryEditAccessContext } from '../../src/contexts/EntryEditAccessContext';
 import { TripDaysContext } from '../../src/contexts/TripDaysContext';
 import type { DayOption } from '../../src/lib/entryAction';
 
@@ -349,7 +350,9 @@ function renderWiredRail(events = [ENTRY_A, ENTRY_B], days = DAY_OPTIONS, dayId:
     <MemoryRouter>
       <TripIdContext.Provider value={tripId}>
         <TripDaysContext.Provider value={days}>
-          <TimelineRail events={events} dayId={dayId} />
+          <EntryEditAccessContext.Provider value>
+            <TimelineRail events={events} dayId={dayId} />
+          </EntryEditAccessContext.Provider>
         </TripDaysContext.Provider>
       </TripIdContext.Provider>
     </MemoryRouter>,
@@ -357,23 +360,25 @@ function renderWiredRail(events = [ENTRY_A, ENTRY_B], days = DAY_OPTIONS, dayId:
 }
 
 describe('TimelineRail — copy/move copy/move buttons (v2.10 Wave 1)', () => {
-  it('expanded row shows copy + move buttons when ≥2 days + dayId set', () => {
+  it('copy + move are enabled when ≥2 days + dayId set', () => {
     renderWiredRail();
-    fireEvent.click(screen.getByTestId('timeline-rail-row-42'));
-    expect(screen.getByTestId('timeline-rail-copy-open-42')).toBeTruthy();
-    expect(screen.getByTestId('timeline-rail-move-open-42')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('timeline-rail-menu-42'));
+    expect(screen.getByTestId('timeline-rail-copy-open-42')).toBeEnabled();
+    expect(screen.getByTestId('timeline-rail-move-open-42')).toBeEnabled();
   });
 
-  it('hides copy/move when only 1 day available', () => {
+  it('disables copy/move when only 1 day available', () => {
     renderWiredRail([ENTRY_A], [DAY_OPTIONS[0]!]);
-    fireEvent.click(screen.getByTestId('timeline-rail-row-42'));
-    expect(screen.queryByTestId('timeline-rail-copy-open-42')).toBeNull();
+    fireEvent.click(screen.getByTestId('timeline-rail-menu-42'));
+    expect(screen.getByTestId('timeline-rail-copy-open-42')).toBeDisabled();
+    expect(screen.getByTestId('timeline-rail-move-open-42')).toBeDisabled();
   });
 
-  it('hides copy/move when no dayId provided', () => {
+  it('disables copy/move when no dayId provided', () => {
     renderWiredRail(undefined, undefined, null);
-    fireEvent.click(screen.getByTestId('timeline-rail-row-42'));
-    expect(screen.queryByTestId('timeline-rail-copy-open-42')).toBeNull();
+    fireEvent.click(screen.getByTestId('timeline-rail-menu-42'));
+    expect(screen.getByTestId('timeline-rail-copy-open-42')).toBeDisabled();
+    expect(screen.getByTestId('timeline-rail-move-open-42')).toBeDisabled();
   });
 
   // 2026-05-03 modal-to-fullpage migration: EntryActionPopover → EntryActionPage

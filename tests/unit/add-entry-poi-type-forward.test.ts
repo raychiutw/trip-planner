@@ -4,7 +4,7 @@
  * whitelist poi_type 後，以後端認得的 snake_case key `poi_type` 送出。
  *
  * Root cause（investigate）：entries POST body 從不帶分類，後端 entries.ts:84
- * fallback 'attraction'，導致新增景點幾乎都變「景點」。修法是在 4 個 add 路徑
+ * fallback 'attraction'，導致新增停留點幾乎都變「景點」。修法是在 4 個 add 路徑
  * forward poi_type。沿用本目錄 add-stop-page-*.test 的 source-grep 慣例
  * （page component 太大不易 render）。
  */

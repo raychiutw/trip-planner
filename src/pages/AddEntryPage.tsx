@@ -199,7 +199,7 @@ export default function AddEntryPage() {
   if (!auth.user) return null;
   if (!tripId) {
     return (
-      <OperationShell shellClassName="tp-add-entry-shell" title="新增景點" back={handleBack}>
+      <OperationShell shellClassName="tp-add-entry-shell" title="新增停留點" back={handleBack}>
         <div style={{ padding: 24, textAlign: 'center', color: 'var(--color-muted)' }}>
           無效的行程
         </div>
@@ -208,7 +208,7 @@ export default function AddEntryPage() {
   }
 
   const tripLabel = tripMeta?.title || tripMeta?.destinations?.[0]?.name || '';
-  const titleBar = tripLabel ? `新增景點 · ${tripLabel}` : '新增景點';
+  const titleBar = tripLabel ? `新增停留點 · ${tripLabel}` : '新增停留點';
 
   return (
     <OperationShell

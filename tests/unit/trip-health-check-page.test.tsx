@@ -315,7 +315,7 @@ describe('TripHealthCheckPage', () => {
     expect(screen.queryByTestId('ai-health-finding-suggestion-medium-0')).toBeNull();
   });
 
-  it('Phase 2: action_target.entry_id → 「前往景點」優先於 day-only button', async () => {
+  it('Phase 2: action_target.entry_id → 「前往停留點」優先於 day-only button', async () => {
     mockSequence([
       makeResponse({
         report: {
@@ -343,7 +343,7 @@ describe('TripHealthCheckPage', () => {
       expect(screen.getByTestId('ai-health-results')).toBeTruthy();
     });
     const entryBtn = screen.getByTestId('ai-health-finding-goto-entry-high-0');
-    expect(entryBtn.textContent).toBe('前往景點');
+    expect(entryBtn.textContent).toBe('前往停留點');
     expect(screen.queryByText('前往 Day 2')).toBeNull();
     fireEvent.click(entryBtn);
     expect(navigateMock).toHaveBeenCalledWith('/trip/T1/stop/42/edit');
@@ -476,7 +476,7 @@ describe('TripHealthCheckPage — 景點狀態（#1929）', () => {
     expect(await screen.findByText(`Day 2 第 1 站 · ${label}`)).toBeTruthy();
   });
 
-  it('檢視成員看得到清單，連結與報告的「前往景點」都到行程裡的停留點，不進編輯頁', async () => {
+  it('檢視成員看得到清單，連結與報告的「前往停留點」都到行程裡的停留點，不進編輯頁', async () => {
     myTripsMock.mockReturnValue({ trips: [{ tripId: 'T1', name: 't', role: 'viewer' }], status: 'ready' });
     mockPoiHealth(() => makeResponse(POI_ISSUES), DAYS_WITH_ISSUES, {
       tripId: 'T1', userId: 'u1', status: 'completed', requestId: null,
@@ -489,7 +489,7 @@ describe('TripHealthCheckPage — 景點狀態（#1929）', () => {
     const row = (await within(section).findByText('舊海軍壕')).closest('a')!;
     expect(row.getAttribute('href')).toBe('/trips?selected=T1&focus=201&focusDay=2');
     expect(document.querySelector('a[href*="/edit"]')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: '前往景點' }));
+    fireEvent.click(screen.getByRole('button', { name: '前往停留點' }));
     expect(navigateMock).toHaveBeenCalledWith('/trips?selected=T1&focus=201&focusDay=2', { state: { scrollAnchor: 'entry-201' } });
   });
 });
