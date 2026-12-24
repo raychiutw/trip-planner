@@ -39,6 +39,15 @@ describe('表單值', () => {
     expect(missingRequired(spec('reservations'), { ...draft, title: '午餐' })).toBe(false);
   });
 
+  it('航班的航空公司與航班編號填一個就能存', () => {
+    const flights = spec('flights');
+    const draft = draftOf(flights);
+    expect(missingRequired(flights, draft)).toBe(true);
+    expect(missingRequired(flights, { ...draft, flightNo: ' ' })).toBe(true);
+    expect(missingRequired(flights, { ...draft, flightNo: 'NH1863' })).toBe(false);
+    expect(missingRequired(flights, { ...draft, airline: '全日空' })).toBe(false);
+  });
+
   it('只送改過的欄位，清空也算改過', () => {
     expect(changedFields({ a: '1', b: '2', c: '' }, { a: '1', b: '', c: '3' })).toEqual({ b: '', c: '3' });
   });

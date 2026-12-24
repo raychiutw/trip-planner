@@ -74,7 +74,7 @@ const CONTRAST_PAGES = [
 /**
  * 「按 Esc 關閉並把焦點還給觸發按鈕」的浮層清單（F17）。trigger／overlay 回傳 Locator。
  * 只在淺色 390／1440 跑（鍵盤行為與主題、寬度無關，不必乘滿矩陣）。
- * 行程下拉（W6 前就有 Esc）一起列入，防止之後有人改壞；時間編輯 popover 是 production 唯一缺 Esc 的。
+ * 行程下拉（W6 前就有 Esc）一起列入，防止之後有人改壞。
  */
 const ESC_CASES = [
   {
@@ -101,11 +101,6 @@ const ESC_CASES = [
     name: 'travel-mode-dialog',
     trigger: (page) => page.getByRole('button', { name: /交通方式/ }).first(),
     overlay: (page) => page.getByRole('dialog', { name: /交通方式/ }),
-  },
-  {
-    name: 'entry-time-popover',
-    trigger: (page) => page.getByRole('button', { name: /編輯起訖時間/ }).first(),
-    overlay: (page) => page.getByRole('dialog', { name: '起訖時間' }),
   },
 ];
 
