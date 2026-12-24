@@ -1979,7 +1979,7 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
   pointer-events: none;
   mask-image: linear-gradient(to bottom, black 78%, transparent);
 }
-.tp-form-bar-side { display: flex; align-items: center; min-width: 0; }
+.tp-form-bar-side { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .tp-form-bar-side.is-end { justify-content: flex-end; }
 .tp-form-bar-title {
   margin: 0; min-width: 0;

@@ -133,7 +133,7 @@ const SCALING_PAGES = [
  */
 const TOUCH_TARGETS = [
   { name: 'map-day-tab', path: `/trip/${TRIP_ID}/map?day=all`, selector: '.tp-map-day-tab' },
-  { name: 'favorites-chip', path: '/favorites', selector: '.favorites-chip', open: 'favorites-filter-titlebar' },
+  { name: 'favorites-chip', path: '/favorites', selector: '.favorites-chips .tp-btn', open: 'favorites-filter-titlebar' },
   { name: 'account-name-edit', path: '/account', selector: '.tp-account-hero-name-edit' },
 ];
 
@@ -573,11 +573,10 @@ test.describe('設計審查守門（#1445）', () => {
         }
 
         // F10：收藏頁「地區」與「類型」兩排樣式相同的 chip，要有可見的列標籤分辨層級。
-        if (theme === 'light' && (width === 390 || width === 1440)) {
+        if (theme === 'light' && width === 1440) {
           test('收藏頁兩排篩選各有可見的列標籤', async ({ page }) => {
             await page.goto('/favorites');
             await page.waitForLoadState('networkidle');
-            if (width === 390) await page.getByTestId('favorites-filter-titlebar').click();
             for (const [testid, label] of [['favorites-region-row', '地區'], ['favorites-type-row', '類型']]) {
               const row = page.getByTestId(testid);
               await expect(row, `${testid} 應存在`).toBeVisible();

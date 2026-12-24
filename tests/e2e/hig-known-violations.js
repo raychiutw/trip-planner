@@ -80,9 +80,8 @@ module.exports = {
     "popup-rail-row-menu": [],
     "popup-trip-select": [],
     "popup-trip-time-picker": [],
-    // 手機寬：類型 chip 36 高、「加入行程 →」34 高、勾選框 13（發現 51）。
-    "favorites-list": ["選取 首里城 收藏 13x13"],
-    "favorites-search": ["選取 首里城 收藏 13x13"],
+    "favorites-list": [],
+    "favorites-search": [],
     "pad-map": [],
   },
 };
