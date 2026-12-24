@@ -1,5 +1,5 @@
 /**
- * DesktopSidebar — 720 以上的側欄（#1926）：六個主導覽項目、行程搜尋、行程清單。
+ * DesktopSidebar — 720 以上的側欄（#1926）：行程搜尋、六個主導覽項目、行程清單。
  * 外形與項目照 #1911 原型；1024 以上固定在左側，以下由 AppShell 收起、叫出來時浮在主區上。
  *
  * prop-driven：清單資料由上層（DesktopSidebarConnected）經 useMyTrips 注入
@@ -11,8 +11,10 @@ import { getRememberedBranchLocation } from '../../lib/branchMemory';
 import clsx from 'clsx';
 import type { MyTrip, MyTripsState } from '../../hooks/useMyTrips';
 import Icon from '../shared/Icon';
+import SearchField from '../shared/SearchField';
 import SidebarToggle from './SidebarToggle';
 import TripCardMenu, { type TripCardMenuProps } from '../trip/TripCardMenu';
+import { setTripSearch, tripMatchesSearch, useTripSearch } from '../../lib/tripSearch';
 import { closeSidebarDrawer } from '../../lib/sidebarCollapse';
 import { SIDEBAR_NAV_ITEMS, scrollBranchToTop, sidebarActiveKey, sidebarDestination, tripDestination, type NavItem } from './navItems';
 import { useActiveTrip } from '../../contexts/ActiveTripContext';
@@ -50,8 +52,7 @@ const SCOPED_STYLES = `
 .tp-sidebar-nav-item .svg-icon { width: 22px; height: 22px; flex-shrink: 0; }
 .tp-sidebar-nav-item:hover, .tp-trip-item:hover { background: var(--color-hover); }
 .tp-sidebar-nav-item:focus-visible, .tp-trip-item:focus-visible,
-.tp-sidebar-past-toggle:focus-visible, .tp-sidebar-toggle:focus-visible,
-.tp-sidebar-search-clear:focus-visible {
+.tp-sidebar-past-toggle:focus-visible, .tp-sidebar-toggle:focus-visible {
   outline: 2px solid var(--color-focus-ring); outline-offset: 2px; box-shadow: 0 0 0 2px var(--color-background);
 }
 .tp-sidebar-nav-item.is-active { background: var(--color-accent-bg); color: var(--color-selected-fg); font-weight: 600; }
@@ -62,26 +63,7 @@ const SCOPED_STYLES = `
   font-size: 0.8125rem; font-weight: 500; line-height: 1.5;
   color: var(--color-muted);
 }
-.tp-sidebar-search {
-  display: flex; align-items: center; gap: 8px;
-  height: 44px; margin: 0 0 14px; padding: 0 4px 0 13px;
-  border-radius: var(--radius-full);
-  background: var(--color-tertiary); color: var(--color-muted);
-}
-.tp-sidebar-search:focus-within { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
-.tp-sidebar-search .svg-icon { width: 17px; height: 17px; flex-shrink: 0; }
-.tp-sidebar-search-input {
-  flex: 1; min-width: 0; height: 100%; padding: 0;
-  border: 0; outline: 0; background: transparent; appearance: none;
-  color: var(--color-foreground); font: inherit; font-size: var(--font-size-body);
-}
-.tp-sidebar-search-input::placeholder { color: var(--color-muted); opacity: 1; }
-.tp-sidebar-search-input::-webkit-search-cancel-button { display: none; }
-.tp-sidebar-search-clear {
-  width: 44px; height: 44px; margin-left: -8px; flex-shrink: 0;
-  display: grid; place-items: center;
-  border: 0; border-radius: var(--radius-full); background: transparent; color: inherit; cursor: pointer;
-}
+.tp-sidebar > .tp-search { flex-shrink: 0; margin-bottom: 12px; }
 .tp-sidebar-past-toggle {
   display: flex; align-items: center; gap: 6px; flex-shrink: 0;
   min-height: 44px; width: 100%; padding: 0 11px;
@@ -117,8 +99,7 @@ function todayLocal(): string {
 
 /** 已歸檔不列入；結束日（缺則起始日）早於今天 = 過去；沒日期的視為即將出發。 */
 export function groupSidebarTrips(trips: MyTrip[], query: string, today = todayLocal()) {
-  const q = query.trim().toLowerCase();
-  const shown = trips.filter((t) => t.archivedAt == null && (!q || `${t.name} ${t.title ?? ''}`.toLowerCase().includes(q)));
+  const shown = trips.filter((t) => t.archivedAt == null && tripMatchesSearch(t, query));
   const isPast = (t: MyTrip) => { const end = t.endDate ?? t.startDate; return !!end && end < today; };
   return { current: shown.filter((t) => !isPast(t)), past: shown.filter(isPast) };
 }
@@ -158,8 +139,7 @@ export interface DesktopSidebarProps {
 export default function DesktopSidebar({ trips, tripsStatus, activeTripId, tripMenu }: DesktopSidebarProps) {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
-  const searchRef = useRef<HTMLInputElement>(null);
-  const [query, setQuery] = useState('');
+  const query = useTripSearch();
   const [pastOpen, setPastOpen] = useState<boolean | null>(null);
   const { activeTripId: contextTripId, setActiveTrip } = useActiveTrip();
   const activeKey = sidebarActiveKey(pathname);
@@ -205,29 +185,16 @@ export default function DesktopSidebar({ trips, tripsStatus, activeTripId, tripM
         data-testid="desktop-sidebar"
         onClick={(e) => { if ((e.target as Element).closest('a')) closeSidebarDrawer(); }}
       >
+        <SearchField
+          label="搜尋行程" value={query} onChange={setTripSearch}
+          shortcut={pathname === '/trips'} data-testid="sidebar-trips-filter"
+        />
         <div className="tp-sidebar-scroll">
           <nav className="tp-sidebar-nav" aria-label="主要導覽">
             {SIDEBAR_NAV_ITEMS.map(navLink)}
           </nav>
 
           <h2 className="tp-sidebar-heading">行程</h2>
-          <div className="tp-sidebar-search">
-            <Icon name="search" />
-            <input
-              ref={searchRef}
-              type="search" enterKeyHint="search" className="tp-sidebar-search-input" data-testid="sidebar-trips-filter"
-              placeholder="搜尋行程" aria-label="搜尋行程"
-              value={query} onChange={(e) => setQuery(e.target.value)}
-            />
-            {query && (
-              <button
-                type="button" className="tp-sidebar-search-clear" aria-label="清除文字"
-                onClick={() => { setQuery(''); searchRef.current?.focus(); }}
-              >
-                <Icon name="x-mark" />
-              </button>
-            )}
-          </div>
           <nav className="tp-sidebar-trips" id="sidebar-trips" aria-label="行程清單" data-testid="sidebar-trips">
             {tripsStatus === 'error' && trips === undefined ? (
               <div className="tp-sidebar-trips-empty" role="alert">載入行程失敗，請稍後再試</div>

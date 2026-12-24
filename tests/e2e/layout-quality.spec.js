@@ -63,7 +63,7 @@ test.describe('Layout quality gates', () => {
     await expect(page.getByTestId('explore-page')).toBeVisible();
 
     await page.getByTestId('explore-search-input').fill('水族館');
-    await page.getByTestId('explore-search-submit').click();
+    await page.getByTestId('explore-search-input').press('Enter');
     await expect(page.getByTestId('explore-results')).toContainText('沖繩美麗海水族館');
     await page.getByTestId('explore-save-btn-ChIJPZ5hUjH65DQR_p_dD3CmCOo').click();
     await expect(page.getByTestId('explore-save-btn-ChIJPZ5hUjH65DQR_p_dD3CmCOo')).toHaveClass(/is-saved/);

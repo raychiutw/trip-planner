@@ -127,7 +127,6 @@ test('soft keyboard hides the root nav while keeping the focused search reachabl
     window.__testViewport = vv;
   });
   await page.goto('/trips');
-  await page.getByTestId('trips-list-search-toggle').click();
   const search = page.getByTestId('trips-list-search-input');
   await search.fill('沖繩');
   await page.evaluate(() => {

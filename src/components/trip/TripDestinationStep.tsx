@@ -4,6 +4,7 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-
 import { CSS } from '@dnd-kit/utilities';
 import { FormGroup } from '../form/FormRows';
 import Icon from '../shared/Icon';
+import SearchField from '../shared/SearchField';
 import { usePoiSearch } from '../../hooks/usePoiSearch';
 import { TP_DRAG_ACCESSIBILITY } from '../../lib/drag-announcements';
 import { loadRecentDestinations, rememberDestination } from '../../lib/recentDestinations';
@@ -33,20 +34,7 @@ const STYLES = `
 .tp-dest-tool:hover { color: var(--color-foreground); }
 .tp-dest-tool:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
 .tp-dest-tool .svg-icon { width: 18px; height: 18px; }
-.tp-dest-search {
-  display: flex; align-items: center; gap: 8px;
-  min-height: 44px; margin-bottom: 22px; padding: 0 16px;
-  border-radius: var(--radius-full);
-  background: var(--color-tertiary); color: var(--color-muted);
-}
-.tp-dest-search .svg-icon { width: 18px; height: 18px; flex: none; }
-.tp-dest-search:focus-within { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
-.tp-dest-search input {
-  flex: 1; min-width: 0; height: 44px;
-  border: 0; background: transparent; color: var(--color-foreground);
-  font: inherit; font-size: var(--font-size-body); outline: none;
-}
-.tp-dest-search input::placeholder { color: var(--color-muted); opacity: 1; }
+.tp-dest-search { margin-bottom: 22px; }
 .tp-dest-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 22px; }
 .tp-dest-status { margin: 0; padding: 16px; font-size: var(--font-size-body); color: var(--color-muted); }
 .tp-dest-status .tp-btn { margin-left: 8px; }
@@ -133,23 +121,19 @@ export default function TripDestinationStep({ selected, onAdd, onRemove, onReord
           </DndContext>
         </FormGroup>
       )}
-      <div className="tp-dest-search">
-        <Icon name="search" />
-        <input
-          ref={inputRef}
-          type="text"
-          role="combobox"
-          aria-label="搜尋目的地"
-          aria-autocomplete="list"
-          aria-expanded={searching}
-          aria-controls={searching ? 'destination-results' : undefined}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="搜尋城市或景點"
-          autoComplete="off"
-          data-testid="destination-search-input"
-        />
-      </div>
+      <SearchField
+        className="tp-dest-search"
+        label="搜尋目的地"
+        placeholder="搜尋城市或景點"
+        value={query}
+        onChange={setQuery}
+        inputRef={inputRef}
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded={searching}
+        aria-controls={searching ? 'destination-results' : undefined}
+        data-testid="destination-search-input"
+      />
       {searching ? (
         <FormGroup title="搜尋結果">
           <div id="destination-results" role={search.status === 'success' && search.results.length > 0 ? 'listbox' : undefined} aria-multiselectable={search.status === 'success' && search.results.length > 0 ? true : undefined} aria-label="搜尋結果" data-testid="destination-results">

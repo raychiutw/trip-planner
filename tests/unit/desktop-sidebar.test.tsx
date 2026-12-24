@@ -31,14 +31,14 @@ function renderSidebar(opts: {
 }
 
 describe('DesktopSidebar — 項目與行程清單', () => {
-  it('照原型：沒有品牌列與帳號列，標題「行程」後面是搜尋行程', () => {
+  it('照原型：沒有品牌列與帳號列，搜尋行程在側欄最頂', () => {
     const { container, getByRole, queryByTestId } = renderSidebar({ trips: TRIPS });
     expect(container.textContent).not.toContain('Tripline');
     expect(queryByTestId('sidebar-account-card')).toBeNull();
-    const heading = getByRole('heading', { name: '行程' });
+    const nav = getByRole('navigation', { name: '主要導覽' });
     const search = getByRole('searchbox', { name: '搜尋行程' });
     expect(search.getAttribute('placeholder')).toBe('搜尋行程');
-    expect(heading.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(search.compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('清除鈕清空搜尋文字，焦點回到搜尋欄', () => {

@@ -9,7 +9,6 @@
  * Auth: useRequireAuth — page is for logged-in users.
  * TitleBar 右上 action 拔除 (v2.33.140) — back ← 已回 /favorites，重複入口。
  */
-import { shortcutAttrs } from '../lib/globalShortcuts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { typedApi, unwrap } from '../lib/api/typed';
@@ -21,6 +20,7 @@ import { poiTypeToTone } from '../lib/timelineUtils';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import Icon from '../components/shared/Icon';
+import SearchField from '../components/shared/SearchField';
 import ToastContainer, { showToast } from '../components/shared/Toast';
 import InlineError from '../components/shared/InlineError';
 import InputModal from '../components/shared/InputModal';
@@ -62,6 +62,12 @@ interface ExploreContext {
   searchScope: { query: string; region: string } | null;
 }
 
+interface SearchResults {
+  scope: { query: string; region: string };
+  results: PoiSearchResult[];
+  nextPageToken: string | null;
+}
+
 function readExploreContext(): ExploreContext | null {
   try {
     const saved = JSON.parse(sessionStorage.getItem(EXPLORE_CONTEXT_KEY) ?? 'null') as ExploreContext | null;
@@ -100,27 +106,8 @@ const SCOPED_STYLES = `
  * 「搜尋 / 我的收藏」 tab pair。改用 TitleBar action button 切兩 view，
  * 既有 .explore-tabs / .explore-tab CSS 已退役一併刪除避免 dead rules。 */
 
-.explore-search {
-  display: flex; align-items: center; gap: 8px;
-  background: var(--color-secondary);
-  border: 1px solid var(--color-border); border-radius: var(--radius-full);
-  padding: 8px 16px; min-height: 48px;
-}
-.explore-field-error { padding: 0 16px; } /* 與膠囊搜尋欄的內縮對齊 */
-/* input 自己沒有框（outline:none），外框畫在膠囊容器；用 :has 限定 input 聚焦，免得內部按鈕聚焦時與它自己的 focus ring 疊兩圈（比照 #1595） */
-.explore-search:focus-within { border-color: var(--color-accent); }
-.explore-search:has(input:focus-visible) { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
-.explore-search .search-icon { width: 18px; height: 18px; color: var(--color-muted); flex-shrink: 0; }
-.explore-search input {
-  flex: 1; min-width: 0; border: none; background: transparent;
-  font: inherit; font-size: var(--font-size-subheadline); color: var(--color-foreground);
-  outline: none;
-}
-.explore-search input::placeholder { color: var(--color-muted); }
-/* iOS Safari 對 input font-size < 16px 自動 zoom 破版；mobile 用 16px 防 zoom，desktop 維持 15px */
-@media (max-width: 760px) {
-  .explore-search input { font-size: var(--font-size-body); }
-}
+.explore-field-error { padding: 8px 16px 0; } /* 與膠囊搜尋欄的內縮對齊 */
+.explore-search-status { font-size: var(--font-size-footnote); color: var(--color-muted); }
 
 /* Selection toolbar — appears when ≥1 saved item is checked.
  * PR-X 2026-04-26：margin-bottom 16 給跟下方 POI grid 留間隔（user 指示）。 */
@@ -245,7 +232,6 @@ const SCOPED_STYLES = `
 /* Section 4.9：region selector pill + subtabs (5 個 category chip) */
 .explore-region-bar {
   display: flex; align-items: center; gap: 12px;
-  margin: 12px 0;
   flex-wrap: wrap;
 }
 
@@ -540,6 +526,27 @@ export default function ExplorePage() {
   const [loadMoreError, setLoadMoreError] = useState(false);
   const loadMoreSentinelRef = useRef<HTMLButtonElement | null>(null);
 
+  const landingSeed = region !== '全部地區' ? region : '東京';
+  const landingRef = useRef<SearchResults | null>(null);
+
+  function abortSearches() {
+    searchAbortRef.current?.abort();
+    searchAbortRef.current = null;
+    loadMoreAbortRef.current?.abort();
+    loadMorePendingRef.current = false;
+    setLoadingMore(false);
+    ++searchGenerationRef.current;
+  }
+
+  function showResults(found: SearchResults) {
+    searchScopeRef.current = found.scope;
+    setResults(found.results);
+    setNextPageToken(found.nextPageToken);
+    setPagesLoaded(1);
+    setLoadingMore(false);
+    setLoadMoreError(false);
+  }
+
   async function runSearch(q: string) {
     if (q.length < 2) {
       // 欄位格式錯 → 欄位自己的 FieldError（DESIGN.md Error & Status Messaging），修正前不會消失
@@ -547,11 +554,7 @@ export default function ExplorePage() {
       return;
     }
     setQueryError(null);
-    searchAbortRef.current?.abort();
-    loadMoreAbortRef.current?.abort();
-    loadMorePendingRef.current = false;
-    setLoadingMore(false);
-    ++searchGenerationRef.current;
+    abortSearches();
     const ctrl = new AbortController();
     searchAbortRef.current = ctrl;
     setSearching(true);
@@ -564,12 +567,9 @@ export default function ExplorePage() {
         signal: ctrl.signal,
       })) as unknown as { results?: PoiSearchResult[]; nextPageToken?: string | null };
       if (searchAbortRef.current === ctrl) {
-        searchScopeRef.current = { query: q, region };
-        setResults(body.results ?? []);
-        setNextPageToken(body.nextPageToken ?? null);
-        setPagesLoaded(1);
-        setLoadingMore(false);
-        setLoadMoreError(false);
+        const found = { scope: { query: q, region }, results: body.results ?? [], nextPageToken: body.nextPageToken ?? null };
+        if (q === landingSeed) landingRef.current = found;
+        showResults(found);
         // v2.55.73: 新搜尋結果 → 細類 chip 重算，重置 filter 回「為你推薦」，
         // 避免上次選的細類 label 在新結果中復活、靜默隱藏結果（在 handler 重置而非 effect）。
         setCategory('all');
@@ -636,9 +636,21 @@ export default function ExplorePage() {
     return () => io.disconnect();
   }, [loadMoreResults, loadMoreError, results.length, nextPageToken, pagesLoaded]);
 
-  async function handleSearch(e: React.FormEvent) {
-    e.preventDefault();
-    await runSearch(query.trim());
+  /** 清空文字＝結束搜尋：放棄還沒回來的查詢，回到進頁時的推薦景點。 */
+  function handleQueryChange(next: string) {
+    setQuery(next);
+    setQueryError(null);
+    if (next) return;
+    setSearchError(false);
+    const landing = landingRef.current;
+    if (landing?.scope.region !== region) {
+      void runSearch(landingSeed);
+      return;
+    }
+    if (searchScopeRef.current === landing.scope && !searching) return;
+    abortSearches();
+    setSearching(false);
+    showResults(landing);
   }
 
   /** F6 design-review: chip suggestion click → 自動填欄 + 觸發搜尋。 */
@@ -654,9 +666,8 @@ export default function ExplorePage() {
   const [hasAutoSearched, setHasAutoSearched] = useState(restored !== null);
   useEffect(() => {
     if (hasAutoSearched) return;
-    const seed = region !== '全部地區' ? region : '東京';
     setHasAutoSearched(true);
-    void runSearch(seed);
+    void runSearch(landingSeed);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [region]);
 
@@ -750,8 +761,22 @@ export default function ExplorePage() {
         <ToastContainer />
 
         <>
-            {/* Section 4.9：對齊 mockup section 18 (line 7298-7311) element 順序
-              * → region pill → search bar → subtab chips → grid */}
+            <div className="explore-search">
+              <SearchField
+                label="搜尋地點"
+                value={query}
+                onChange={handleQueryChange}
+                onSubmit={() => void runSearch(query.trim())}
+                shortcut
+                aria-invalid={queryError ? true : undefined}
+                aria-describedby={queryError ? 'explore-search-error' : undefined}
+                data-testid="explore-search-input"
+              />
+              {queryError && (
+                <InlineError message={queryError} testId="explore-search-error" className="explore-field-error" />
+              )}
+            </div>
+
             <div className="explore-region-bar">
               <div className="explore-region-picker-anchor" ref={regionAnchorRef}>
                 <button
@@ -798,27 +823,8 @@ export default function ExplorePage() {
                   </div>
                 )}
               </div>
+              <span className="explore-search-status" role="status" data-testid="explore-search-status">{searching ? '搜尋中⋯' : ''}</span>
             </div>
-
-            <form className="explore-search" onSubmit={handleSearch}>
-              <span className="search-icon"><Icon name="search" /></span>
-              <input
-                type="text"
-                value={query}
-                onChange={(e) => { setQuery(e.target.value); setQueryError(null); }}
-                placeholder="搜尋景點、餐廳、住宿…"
-                aria-invalid={queryError ? true : undefined}
-                aria-describedby={queryError ? 'explore-search-error' : undefined}
-                data-testid="explore-search-input"
-                {...shortcutAttrs('search')}
-              />
-              <button type="submit" className="tp-btn tp-btn-primary" disabled={searching} data-testid="explore-search-submit">
-                {searching ? '搜尋中...' : '搜尋'}
-              </button>
-            </form>
-            {queryError && (
-              <InlineError message={queryError} testId="explore-search-error" className="explore-field-error" />
-            )}
 
             <div className="explore-subtabs" role="group" aria-label="景點類別">
               {/* v2.55.73: 動態細類 chip — 「為你推薦」永遠第一，其餘由結果 primaryType

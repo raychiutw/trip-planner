@@ -131,8 +131,10 @@ test('收藏：＋ 到探索，篩選鈕展開篩選列並標示已套用', asyn
   await filter.click();
   await expect(types).toHaveCount(0);
   await expect(filter).toHaveAccessibleName('篩選，已套用景點、沖繩');
-  await expect(page.getByTestId('favorites-filter-summary')).toContainText('景點、沖繩');
-  await page.getByTestId('favorites-filter-summary').getByRole('button', { name: '清除篩選' }).click();
+  await expect(page.getByTestId('favorites-filter-summary')).toContainText('景點');
+  await expect(page.getByTestId('favorites-filter-summary')).toContainText('沖繩');
+  await page.getByTestId('favorites-filter-summary').getByRole('button', { name: /景點.*清除/ }).click();
+  await page.getByTestId('favorites-filter-summary').getByRole('button', { name: /沖繩.*清除/ }).click();
   await expect(filter).toHaveAccessibleName('篩選');
   await page.getByRole('button', { name: '新增收藏' }).click();
   await expect(page).toHaveURL(/\/explore$/);

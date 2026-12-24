@@ -164,14 +164,14 @@ describe('#16 探索頁搜尋少於 2 字：欄位自己的錯誤文字', () => 
 
   async function openExplore() {
     render(<MemoryRouter><ExplorePage /></MemoryRouter>);
-    await waitFor(() => expect((screen.getByTestId('explore-search-submit') as HTMLButtonElement).disabled).toBe(false));
+    await waitFor(() => expect(screen.getByTestId('explore-search-status').textContent).toBe(''));
   }
 
   it('送出 1 個字：欄位下方出現錯誤文字、aria-invalid、aria-describedby 指到它；繼續輸入就清除', async () => {
     await openExplore();
     const input = screen.getByTestId('explore-search-input') as HTMLInputElement;
     fireEvent.change(input, { target: { value: 'a' } });
-    fireEvent.click(screen.getByTestId('explore-search-submit'));
+    fireEvent.keyDown(screen.getByTestId('explore-search-input'), { key: 'Enter' });
     const err = await screen.findByTestId('explore-search-error');
     expect(err.textContent).toContain('至少輸入 2 個字');
     expect(err.id).toBeTruthy();
