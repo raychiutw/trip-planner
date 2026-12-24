@@ -148,6 +148,13 @@ describe('地圖標記太近時合併（#1931）', () => {
     expect(new Set(positions.map((p) => `${p.lat},${p.lng}`)).size).toBe(3);
   });
 
+  it.each([17, 18, 19])('縮放 %i 時每個停留點都單獨顯示，不留合併的標記', async (zoom) => {
+    const pins = [pin(1, 25.033, 121.565), pin(2, 25.033, 121.565), pin(3, 25.03308, 121.565), pin(4, 25.0332, 121.565)];
+    await open({ pins });
+    await zoomTo(zoom);
+    expect(shown().map((m) => m.title).sort()).toEqual([1, 2, 3, 4].map((n) => `第 ${n} 站：景點${n}`));
+  });
+
   it('合併的標記用第一個停留點那天的顏色，分開後序號與顏色不變', async () => {
     const [a, b, c] = NEAR as [MapPin, MapPin, MapPin];
     await open({ pins: NEAR, pinsByDay: new Map([[2, [a, b]], [3, [c]]]) });

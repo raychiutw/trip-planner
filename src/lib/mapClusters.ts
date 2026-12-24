@@ -1,9 +1,9 @@
 import type { Coord, MapPin } from './mapTypes';
 
-export const MAP_MAX_ZOOM = 19;
 const MERGE_DISTANCE_PX = 32;
 const SPREAD_DISTANCE_PX = 40;
 const SPREAD_ZOOM = 16;
+const SPLIT_MAX_ZOOM = 17;
 const SPLIT_SPAN_PX = 240;
 
 export interface MarkerPlacement {
@@ -54,11 +54,11 @@ function spread(pins: MapPin[], zoom: number): MarkerPlacement[] {
 
 /**
  * 每個停留點在這個縮放層級要畫在哪裡。太近的合併成一筆；選中的一律單獨一筆。
- * 放到最大仍分不開的停留點，從 SPREAD_ZOOM 起在原地攤開。
+ * 放大到 SPLIT_MAX_ZOOM 仍分不開的停留點，從 SPREAD_ZOOM 起在原地攤開，不必再放大也選得到。
  */
 export function placeMarkers(pins: MapPin[], zoom: number, focusId?: number): MarkerPlacement[] {
   const places = zoom >= SPREAD_ZOOM
-    ? groupByDistance(pins, (pin) => pin, MAP_MAX_ZOOM)
+    ? groupByDistance(pins, (pin) => pin, Math.max(zoom, SPLIT_MAX_ZOOM))
     : pins.map((pin) => [pin]);
   const isFocused = (place: MapPin[]) => place.some((pin) => pin.id === focusId);
   const groups = groupByDistance(places.filter((place) => !isFocused(place)), (place) => place[0]!, zoom);
@@ -77,9 +77,9 @@ export function splitView(pins: MapPin[], currentZoom: number): { center: Coord;
   const southWest = { lat: Math.min(...lats), lng: Math.min(...lngs) };
   const northEast = { lat: Math.max(...lats), lng: Math.max(...lngs) };
 
-  let zoom = Math.min(Math.floor(currentZoom) + 1, MAP_MAX_ZOOM);
+  let zoom = Math.min(Math.floor(currentZoom) + 1, SPLIT_MAX_ZOOM);
   let most = placeMarkers(pins, zoom).length;
-  for (let z = zoom + 1; z <= MAP_MAX_ZOOM; z++) {
+  for (let z = zoom + 1; z <= SPLIT_MAX_ZOOM; z++) {
     const a = toPixels(southWest, z);
     const b = toPixels(northEast, z);
     if (most > 1 && Math.max(b.x - a.x, a.y - b.y) > SPLIT_SPAN_PX) break;
