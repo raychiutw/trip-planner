@@ -253,18 +253,18 @@ describe('EditEntryPage — 載入 + 初始呈現', () => {
   });
 
   // v2.26.4 — V1 mockup sign-off：TitleBar inline trip name + POI 卡 swap button
-  it('TitleBar 顯示「編輯景點 · {trip name}」', async () => {
+  it('TitleBar 顯示「編輯停留點 · {trip name}」', async () => {
     renderPage();
     await waitFor(() => {
       expect(screen.queryByText(/沖縄自駕五日遊/)).toBeTruthy();
     });
-    // TitleBar 同行包含「編輯景點」+ trip name（中間以 · 分隔）
-    const titleEl = screen.getByText(/編輯景點/);
-    expect(titleEl.textContent).toContain('編輯景點');
+    // TitleBar 同行包含「編輯停留點」+ trip name（中間以 · 分隔）
+    const titleEl = screen.getByText(/編輯停留點/);
+    expect(titleEl.textContent).toContain('編輯停留點');
     expect(titleEl.textContent).toContain('沖縄自駕五日遊');
   });
 
-  it('trip meta 還沒載入 → TitleBar 仍顯示「編輯景點」（fallback）', async () => {
+  it('trip meta 還沒載入 → TitleBar 仍顯示「編輯停留點」（fallback）', async () => {
     // 讓 trip meta endpoint pending 不解析
     (apiFetch as ReturnType<typeof vi.fn>).mockImplementation((url: string) => {
       if (url.includes('/entries/42')) return Promise.resolve(ENTRY);
@@ -277,8 +277,8 @@ describe('EditEntryPage — 載入 + 初始呈現', () => {
     await waitFor(() => {
       expect(screen.queryByTestId('edit-entry-start-time')).toBeTruthy();
     });
-    // TitleBar 不該卡 — 只顯示「編輯景點」
-    expect(screen.getByText(/編輯景點/).textContent).toContain('編輯景點');
+    // TitleBar 不該卡 — 只顯示「編輯停留點」
+    expect(screen.getByText(/編輯停留點/).textContent).toContain('編輯停留點');
   });
 
   it('POI 卡右側顯示「置換景點」icon button + click navigate 到 change-poi route', async () => {

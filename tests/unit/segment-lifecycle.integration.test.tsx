@@ -4,6 +4,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import TimelineRail from '../../src/components/trip/TimelineRail';
 import type { TimelineEntryData } from '../../src/components/trip/TimelineEvent';
 import { TripIdContext } from '../../src/contexts/TripIdContext';
+import { EntryEditAccessContext } from '../../src/contexts/EntryEditAccessContext';
 import { TripDaysContext } from '../../src/contexts/TripDaysContext';
 import { EVENT } from '../../src/lib/events';
 import { __resetTravelRecomputeState } from '../../src/lib/travelRecompute';
@@ -32,7 +33,9 @@ function railView(events = [entry(1), entry(2)], tripId: string | null = 't1', d
   return <MemoryRouter>
     <TripIdContext.Provider value={tripId}>
       <TripDaysContext.Provider value={[{ dayId: 55, dayNum: 3, label: 'Day 3', stopCount: 2 }]}>
-        <TimelineRail events={events} dayId={dayId} />
+        <EntryEditAccessContext.Provider value>
+          <TimelineRail events={events} dayId={dayId} />
+        </EntryEditAccessContext.Provider>
       </TripDaysContext.Provider>
     </TripIdContext.Provider>
   </MemoryRouter>;
@@ -135,6 +138,7 @@ it('暫時排序在 batch PATCH 提交前不把 optimistic adjacency 當缺口�
   apiFetchRawMock.mockReturnValueOnce(save.promise);
   renderRail([entry(1), entry(2), entry(3)]);
   await waitFor(() => expect(apiFetchMock).toHaveBeenCalledTimes(1));
+  fireEvent.click(screen.getByTestId('timeline-rail-menu-1'));
   fireEvent.click(screen.getByTestId('timeline-rail-move-down-1'));
   await waitFor(() => expect(apiFetchRawMock).toHaveBeenCalledTimes(1));
   expect(apiFetchRawMock.mock.calls[0]![0]).toContain('/entries/batch');
@@ -147,6 +151,7 @@ it('切換行程時不顯示舊排序，也不讓舊儲存的車程失敗提示�
   apiFetchRawMock.mockImplementation((path) => path.includes('/entries/batch')
     ? save.promise : Promise.resolve(new Response('{}', { status: 500 })));
   const page = renderRail([entry(1), entry(2), entry(3)]);
+  fireEvent.click(screen.getByTestId('timeline-rail-menu-1'));
   fireEvent.click(screen.getByTestId('timeline-rail-move-down-1'));
   await waitFor(() => expect(apiFetchRawMock).toHaveBeenCalledTimes(1));
   expect(screen.getAllByTestId(/timeline-rail-row-\d+/).map((row) => row.getAttribute('data-testid')))
@@ -169,6 +174,7 @@ it('排序已儲存但車程失敗時保留新位置並提示交通待更新', a
     status: path.includes('/recompute-travel') ? 500 : 200,
   }));
   renderRail([entry(1), entry(2), entry(3)]);
+  fireEvent.click(screen.getByTestId('timeline-rail-menu-1'));
   fireEvent.click(screen.getByTestId('timeline-rail-move-down-1'));
   await waitFor(() => expect(getToasts().some((toast) => toast.message.includes('順序已儲存，但車程時間更新失敗'))).toBe(true));
   expect(screen.getAllByTestId(/timeline-rail-row-\d+/).map((row) => row.getAttribute('data-testid')))
@@ -182,6 +188,7 @@ it('排序已儲存但車程重算被限流（429 + Retry-After）時提示顯�
     ? new Response('{}', { status: 429, headers: { 'Retry-After': '120' } })
     : new Response('{}', { status: 200 }));
   renderRail([entry(1), entry(2), entry(3)]);
+  fireEvent.click(screen.getByTestId('timeline-rail-menu-1'));
   fireEvent.click(screen.getByTestId('timeline-rail-move-down-1'));
   await waitFor(() => expect(getToasts().some((toast) => toast.message.includes('請於 2 分鐘後再試'))).toBe(true));
 });

@@ -5,7 +5,7 @@
  * useMemo dep array，也沒加進 handleSubmit useCallback dep array。後果：
  *   1. 點分類 tile → setCustomCategory 更新 state，但 memoized `main` 不重算
  *      → CategoryPicker 視覺停在初始 'attraction'（看起來像凍住）。
- *   2. handleSubmit 閉包卡在初始 'attraction' → 自訂景點不論選哪個分類都存成「景點」。
+ *   2. handleSubmit 閉包卡在初始 'attraction' → 自訂停留點不論選哪個分類都存成「景點」。
  *
  * 這是 behavioural test：render 真實頁面在 custom tab，依「最自然的填表順序」
  * title → coord → 分類（分類放最後 — 這順序才能重現 handleSubmit 的 stale closure，
@@ -148,7 +148,7 @@ describe('ChangePoiPage custom tab — CategoryPicker 驅動儲存的 poi type (
   it('mode=new 也帶到選的分類（POST /entries 的 poi_type）', async () => {
     // mode=new 走 POST /trips/:id/days/:n/entries，payload 用 snake_case poi_type
     // （非 master 的 type）。同一個 handleSubmit 閉包 → 修前同樣 stale 成 'attraction'。
-    // 這也是 /browse QA 實際走的進入點（「新增景點」精靈 → ?mode=new&tab=custom）。
+    // 這也是 /browse QA 實際走的進入點（「新增停留點」精靈 → ?mode=new&tab=custom）。
     renderCustomTab('/c/trip123/0?mode=new&day=1&tab=custom');
 
     const restaurantTile = await screen.findByTestId('change-poi-custom-category-restaurant');

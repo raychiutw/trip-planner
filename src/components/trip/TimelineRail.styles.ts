@@ -250,34 +250,38 @@ export const RAIL_MENU_STYLES = `
  * light-dismiss 免自寫）。top-layer 不隨 anchor → 開啟時 JS 依 trigger rect 設 top/left。 */
 .tp-rail-menu {
   position: fixed; margin: 0; inset: auto;
-  min-width: 208px; max-width: 264px; padding: 6px;
-  /* 短視窗（landscape phone、8 項 menu ~320px）夾在畫面內可捲，避免末項（刪除）落在畫面外不可及。 */
+  width: 256px; padding: 8px;
+  /* 短視窗（landscape phone）夾在畫面內可捲，避免末項（刪除）落在畫面外不可及。 */
   max-height: calc(100dvh - 16px); overflow-y: auto;
   background: var(--color-secondary);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-lg, 0 10px 28px rgba(0,0,0,0.12));
+  border-radius: 28px;
+  box-shadow: var(--shadow-lg);
   z-index: var(--z-modal, 9000);
 }
 .tp-rail-menu-item {
-  display: flex; align-items: center; gap: 10px; width: 100%;
-  padding: 9px 10px; border: 0; background: transparent;
-  border-radius: var(--radius-sm);
-  font: inherit; font-size: var(--font-size-subheadline);
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  min-height: var(--spacing-tap-min);
+  padding: 6px 12px; border: 0; background: transparent;
+  border-radius: 20px;
+  font: inherit; font-size: var(--font-size-button);
   color: var(--color-foreground); text-align: left; cursor: pointer;
 }
-.tp-rail-menu-item .svg-icon { width: 18px; height: 18px; color: var(--color-muted); flex-shrink: 0; }
-.tp-rail-menu-item:hover,
-.tp-rail-menu-item:focus-visible { background: var(--color-hover, var(--color-secondary)); outline: none; }
+.tp-rail-menu-item .svg-icon { width: 22px; height: 22px; color: inherit; flex-shrink: 0; }
+.tp-rail-menu-item:focus-visible { outline: none; background: var(--color-hover); box-shadow: inset 0 0 0 2px var(--color-focus-ring); }
+.tp-rail-menu-item:hover { background: var(--color-hover); }
 .tp-rail-menu-item.is-danger { color: var(--color-destructive); }
-.tp-rail-menu-item.is-danger .svg-icon { color: var(--color-destructive); }
-.tp-rail-menu-item.is-danger:hover,
-.tp-rail-menu-item.is-danger:focus-visible { background: var(--color-priority-high-bg, var(--color-hover)); }
+.tp-rail-menu-item:disabled { color: var(--color-muted); opacity: 0.55; background: transparent; cursor: default; }
+.tp-rail-menu-quick { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; }
+.tp-rail-menu-quick .tp-rail-menu-item { flex-direction: column; justify-content: center; gap: 4px; min-height: 60px; padding: 6px 4px; font-size: var(--font-size-footnote); }
 .tp-rail-menu-check { display: inline-flex; margin-left: auto; }
 .tp-rail-menu-item .tp-rail-menu-check .svg-icon { color: var(--color-accent-text); }
-.tp-rail-menu-sep { height: 1px; margin: 5px 6px; background: var(--color-border); }
+.tp-rail-menu-sep { height: 1px; margin: 6px 12px; background: var(--color-border); }
+@media (hover: none) {
+  [data-context-menu] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+}
 
-/* 拖拉排序 grip：rev2 只在排序模式（⋯「重新排序」進入）顯示 — resting 列不放 grip（Apple 慣例：
+/* 拖拉排序 grip：rev2 只在排序模式（「調整順序」進入）顯示 — resting 列不放 grip（Apple 慣例：
  * 排序在 ⋯ 內，不在列上排 icon）。桌機 + 觸控一致由排序模式驅動。 */
 `;
 
@@ -298,20 +302,6 @@ export const TIMELINE_RAIL_STYLES = `
 .tp-rail-grip:focus-visible { opacity: 1; outline: 2px solid var(--color-focus-ring); outline-offset: 2px; box-shadow: 0 0 0 2px var(--color-background); }
 .tp-rail-grip .svg-icon { width: 16px; height: 16px; }
 
-/* 排序模式「完成」bar — sticky 在 rail 底，退出排序模式。 */
-.tp-rail-sort-done {
-  position: sticky; bottom: 8px; z-index: 2;
-  display: flex; justify-content: center; margin: 10px 0 2px;
-  pointer-events: none;
-}
-.tp-rail-sort-done button {
-  pointer-events: auto;
-  font: inherit; font-size: var(--font-size-subheadline); font-weight: 700;
-  padding: 8px 22px; border-radius: var(--radius-full);
-  background: var(--color-accent-fill); color: var(--color-accent-foreground);
-  border: 0; cursor: pointer; box-shadow: var(--shadow-md, 0 6px 16px rgba(0,0,0,0.12));
-}
-
 /* 2026-07-07 跨天拖拉：拖曳懸停本日 rail 時淡高亮（drop-target 回饋）。
  * neutral 陰影 + 淡底，不用 tone 框（tone 太淺別當框）。 */
 .tp-rail-body.is-drop-target {
@@ -329,7 +319,7 @@ export const TIMELINE_RAIL_STYLES = `
   place-items: center;
 }
 .tp-rail-body.is-empty-day::after {
-  content: '拖曳景點到這裡';
+  content: '拖曳停留點到這裡';
   font-size: var(--font-size-footnote);
   color: var(--color-muted);
 }

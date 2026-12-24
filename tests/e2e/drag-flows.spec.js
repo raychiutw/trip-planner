@@ -36,10 +36,10 @@ async function setup(page) {
 }
 
 // rev2 F5：拖拉排序改「sort-mode gated」— resting 列不放常駐 grip（Apple 慣例），
-// 由 ⋯ context menu「重新排序」進入排序模式後所有列才顯 grip。grip 相關驗證先進此模式。
+// 由 ⋯ context menu「調整順序」進入排序模式後所有列才顯 grip。grip 相關驗證先進此模式。
 async function enterSortMode(page) {
   await page.getByRole('button', { name: /更多動作/ }).first().click();
-  await page.getByRole('menuitem', { name: '重新排序' }).click();
+  await page.getByRole('menuitem', { name: '調整順序' }).click();
 }
 
 test.beforeEach(async ({ page }) => {
@@ -51,7 +51,7 @@ test.describe('Drag flows — Section 8.1 reorder & cross-day', () => {
     await page.goto(`/trips?selected=${TRIP_ID}`);
     await expect(page.getByTestId('trip-hero').getByRole('heading', { name: /2026 沖繩自駕五日遊/ })).toBeVisible();
 
-    // rev2 F5：grip 只在排序模式顯示（⋯ menu「重新排序」進入）。
+    // rev2 F5：grip 只在排序模式顯示（⋯ menu「調整順序」進入）。
     await enterSortMode(page);
     const grips = page.getByRole('button', { name: /拖拉排序/ });
     await expect(grips.first()).toBeVisible();
@@ -79,7 +79,7 @@ test.describe('Drag flows — Section 8.2 mobile webkit', () => {
     await page.goto(`/trips?selected=${TRIP_ID}`);
     await expect(page.getByTestId('trip-hero').getByRole('heading', { name: /2026 沖繩自駕五日遊/ })).toBeVisible();
 
-    // rev2 F5：grip 只在排序模式顯示（⋯ menu「重新排序」進入）。
+    // rev2 F5：grip 只在排序模式顯示（⋯ menu「調整順序」進入）。
     await enterSortMode(page);
     const firstGrip = page.getByRole('button', { name: /拖拉排序/ }).first();
     await expect(firstGrip).toBeVisible();
@@ -137,7 +137,7 @@ test.describe('Drag flows — Section 8.3 keyboard a11y', () => {
     await page.goto(`/trips?selected=${TRIP_ID}`);
     await expect(page.getByTestId('trip-hero').getByRole('heading', { name: /2026 沖繩自駕五日遊/ })).toBeVisible();
 
-    // rev2 F5：grip 只在排序模式顯示（⋯ menu「重新排序」進入）。
+    // rev2 F5：grip 只在排序模式顯示（⋯ menu「調整順序」進入）。
     await enterSortMode(page);
     const firstGrip = page.getByRole('button', { name: /拖拉排序/ }).first();
     // Mobile-safari off-screen focus 不可靠 — 先 scroll into view 再 focus

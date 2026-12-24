@@ -156,7 +156,7 @@ test.describe('收藏卡', () => {
 });
 
 test.describe('timeline entry 權限', () => {
-  test('viewer：沒有刪除景點，Delete 不動作', async ({ page }) => {
+  test('viewer：沒有刪除停留點，Delete 不動作', async ({ page }) => {
     await asRole(page, 'viewer');
     await page.goto(`/trip/${TRIP}`);
     const row = page.getByTestId('timeline-rail-row-101');
@@ -169,7 +169,7 @@ test.describe('timeline entry 權限', () => {
     await page.keyboard.press('Delete');
     await expect(page.getByTestId('confirm-modal')).toHaveCount(0);
   });
-  test('member：仍可刪除景點', async ({ page }) => {
+  test('member：仍可刪除停留點', async ({ page }) => {
     await asRole(page, 'member');
     await page.goto(`/trip/${TRIP}`);
     await page.getByTestId('timeline-rail-toggle-101').focus();

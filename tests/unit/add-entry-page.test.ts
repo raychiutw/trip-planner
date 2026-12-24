@@ -1,7 +1,7 @@
 /**
  * AddEntryPage + ChangePoiPage mode=new — v2.32.0 source-grep contract.
  *
- * 新增景點 wizard：EditEntryPage 形狀（POI placeholder + 備選/時間 section）+
+ * 新增停留點 wizard：EditEntryPage 形狀（POI placeholder + 備選/時間 section）+
  * day 下拉 + 3 picker buttons (搜尋/收藏/自訂)。User pick → navigate ChangePoiPage
  * with mode=new&day=N → backend POST /entries → redirect /stop/:newId/edit。
  */
@@ -34,9 +34,9 @@ describe('AddEntryPage — file exists + route registered', () => {
 });
 
 describe('AddEntryPage — EditEntryPage-shape layout', () => {
-  it('TitleBar 用「新增景點」title prefix', () => {
+  it('TitleBar 用「新增停留點」title prefix', () => {
     expect(ADD_ENTRY_SRC).toMatch(/title=\{titleBar\}/);
-    expect(ADD_ENTRY_SRC).toContain("'新增景點'");
+    expect(ADD_ENTRY_SRC).toContain("'新增停留點'");
   });
 
   it('Day dropdown 用 TripSelect render + dayNum options + testid', () => {
@@ -80,7 +80,7 @@ describe('ChangePoiPage — v2.32.0 mode=new branch', () => {
   });
 
   it('pageTitle / submitLabel 對應 new 模式', () => {
-    expect(CHANGE_POI_SRC).toContain("mode === 'new' ? '新增景點'");
+    expect(CHANGE_POI_SRC).toContain("mode === 'new' ? '新增停留點'");
     expect(CHANGE_POI_SRC).toContain("mode === 'new' ? '加入行程'");
   });
 

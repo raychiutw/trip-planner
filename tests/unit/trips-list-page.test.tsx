@@ -344,7 +344,10 @@ describe('TripsListPage — Section 4.7 toolbar (filter/sort/search/owner)', () 
     await screen.findByTestId('trips-list-card-a');
     const order = () => [...document.querySelectorAll('[data-testid^="trips-list-card-"]')]
       .map((e) => e.getAttribute('data-testid')!.replace('trips-list-card-', '')).filter((id) => id.length === 1);
-    const radios = () => screen.getAllByRole('menuitemradio', { hidden: true }).filter((r) => r.closest('#trips-more-menu'));
+    const radios = () => {
+      if (!document.querySelector('#trips-more-menu [role="menuitemradio"]')) fireEvent.click(screen.getByTestId('trips-more-trigger'));
+      return screen.getAllByRole('menuitemradio', { hidden: true }).filter((r) => r.closest('#trips-more-menu'));
+    };
     const checked = () => radios().filter((r) => r.getAttribute('aria-checked') === 'true').map((r) => r.textContent);
 
     expect(radios().map((r) => r.textContent)).toEqual(['預設順序', '名稱 A→Z', '最新編輯', '出發日']);
@@ -442,7 +445,7 @@ describe('TripsListPage — owner-wide archive', () => {
     render(<MemoryRouter initialEntries={['/trips']}><ActiveTripProvider><NewTripProvider><TripsListPage /></NewTripProvider></ActiveTripProvider></MemoryRouter>);
     await screen.findByTestId('trips-list-card-okinawa');
     fireEvent.click(screen.getByTestId('trip-card-menu-trigger-okinawa'));
-    fireEvent.click(await screen.findByRole('menuitem', { name: '歸檔行程' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: '歸檔', hidden: true }));
     expect(screen.getByText(/所有旅伴/)).toBeInTheDocument();
     expect(fetcher.mock.calls.some(([path, init]) => String(path) === '/api/trips/okinawa/archive' && init?.method === 'PUT')).toBe(false);
     fireEvent.click(screen.getByTestId('confirm-modal-confirm'));
@@ -451,7 +454,7 @@ describe('TripsListPage — owner-wide archive', () => {
     fireEvent.click(screen.getByTestId('trips-list-tab-archived'));
     await screen.findByTestId('trips-list-card-okinawa');
     fireEvent.click(screen.getByTestId('trip-card-menu-trigger-okinawa'));
-    fireEvent.click(await screen.findByRole('menuitem', { name: '取消歸檔' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: '取消歸檔', hidden: true }));
     fireEvent.click(screen.getByTestId('confirm-modal-confirm'));
     await waitFor(() => expect(screen.queryByTestId('trips-list-card-okinawa')).not.toBeInTheDocument());
     fireEvent.click(screen.getByTestId('trips-list-tab-all'));
@@ -473,9 +476,9 @@ describe('TripsListPage — owner-wide archive', () => {
     render(<MemoryRouter initialEntries={['/trips']}><ActiveTripProvider><NewTripProvider><TripsListPage /></NewTripProvider></ActiveTripProvider></MemoryRouter>);
     await screen.findByTestId('trips-list-card-seoul');
     fireEvent.click(screen.getByTestId('trip-card-menu-trigger-seoul'));
-    expect(screen.queryByRole('menuitem', { name: '歸檔行程' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: '歸檔', hidden: true })).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId('trip-card-menu-trigger-okinawa'));
-    fireEvent.click(await screen.findByRole('menuitem', { name: '歸檔行程' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: '歸檔', hidden: true }));
     fireEvent.click(screen.getByTestId('confirm-modal-confirm'));
     await waitFor(() => expect(fetcher.mock.calls.some(([path, init]) => String(path) === '/api/trips/okinawa/archive' && init?.method === 'PUT')).toBe(true));
     expect(screen.getByTestId('trips-list-card-okinawa')).toBeInTheDocument();
@@ -578,7 +581,7 @@ describe('TripsListPage — 刪除與歸檔的失敗與副作用（Trip mutation
     mount();
     await screen.findByTestId('trips-list-card-okinawa');
     fireEvent.click(screen.getByTestId('trip-card-menu-trigger-okinawa'));
-    fireEvent.click(await screen.findByRole('menuitem', { name: '歸檔行程' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: '歸檔', hidden: true }));
     expect(screen.getByText(/旅伴仍可開啟詳情。你正在閱讀的詳情會保持開啟。/)).toBeInTheDocument();
   });
 
@@ -587,7 +590,7 @@ describe('TripsListPage — 刪除與歸檔的失敗與副作用（Trip mutation
     stubOwn();
     mount('/trips?selected=okinawa');
     fireEvent.click(await screen.findByTestId('trips-embedded-menu-trigger'));
-    fireEvent.click(await screen.findByRole('menuitem', { name: '歸檔行程' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: '歸檔', hidden: true }));
     expect(screen.getAllByRole('alertdialog')).toHaveLength(1);
     expect(screen.getByText(/你正在閱讀的詳情會保持開啟。/)).toBeInTheDocument();
   });
@@ -602,7 +605,7 @@ describe('TripsListPage — 刪除與歸檔的失敗與副作用（Trip mutation
     mount();
     await screen.findByTestId('trips-list-card-okinawa');
     fireEvent.click(screen.getByTestId('trip-card-menu-trigger-okinawa'));
-    fireEvent.click(await screen.findByRole('menuitem', { name: '歸檔行程' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: '歸檔', hidden: true }));
     fireEvent.click(screen.getByTestId('confirm-modal-confirm'));
     expect(await screen.findByText('更新歸檔狀態失敗，請再試一次。')).toBeInTheDocument();
     expect(screen.getByTestId('confirm-modal-confirm')).toBeInTheDocument();

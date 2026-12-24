@@ -56,7 +56,7 @@ test('/api/my-trips 沒帶 role 但 ownerUserId 是自己：擁有者仍能刪�
   await expect(page.getByTestId('timeline-rail-delete-101')).toBeVisible();
 });
 
-test('viewer：選單沒有刪除景點', async ({ page }) => {
+test('viewer：選單沒有刪除停留點', async ({ page }) => {
   await page.route('**/api/my-trips', (route) => route.fulfill({
     status: 200, contentType: 'application/json',
     body: JSON.stringify(MOCK_TRIPS_LIST.map((t) => ({ ...t, role: 'viewer', ownerUserId: 'someone-else' }))),

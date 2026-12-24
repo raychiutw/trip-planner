@@ -535,8 +535,8 @@ export default function MapPage() {
               <span className="map-page-empty-icon" aria-hidden="true">
                 <Icon name="map" />
               </span>
-              <p className="map-page-empty-title">{missingCount > 0 ? '景點尚未設定位置' : isOverview ? '這趟行程尚無景點' : '此日尚無景點'}</p>
-              <p className="map-page-empty-text">{missingCount > 0 ? '回到行程補上位置，或切換其他日期。' : '切換其他日期、或回到行程加入景點。'}</p>
+              <p className="map-page-empty-title">{missingCount > 0 ? '停留點尚未設定位置' : isOverview ? '這趟行程尚無停留點' : '此日尚無停留點'}</p>
+              <p className="map-page-empty-text">{missingCount > 0 ? '回到行程補上位置，或切換其他日期。' : '切換其他日期、或回到行程加入停留點。'}</p>
             </div>
           </div>
         ) : (
@@ -613,7 +613,7 @@ export default function MapPage() {
         <div className="tp-map-entry-cards map-page-cards" ref={cardsRef} role="list">
           {cardEntryPins.length === 0 ? (
             <div className="map-page-card-empty">
-              {missingCount > 0 ? '景點尚未設定位置' : isOverview ? '這趟行程尚無景點' : '這天沒有景點'}
+              {missingCount > 0 ? '停留點尚未設定位置' : isOverview ? '這趟行程尚無停留點' : '這天沒有停留點'}
             </div>
           ) : (
             cardEntryPins.map((pin) => {

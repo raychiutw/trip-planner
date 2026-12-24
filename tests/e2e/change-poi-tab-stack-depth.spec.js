@@ -33,7 +33,7 @@ test('切換來源分頁後「返回上一層」仍在（桌機堆疊第二層�
   test.skip(testInfo.project.name !== 'chromium', '桌機堆疊行為，單一 viewport 驗證');
   await page.setViewportSize({ width: 1440, height: 900 });
 
-  // 先進編輯景點面板（桌機右欄第一層 L2 → depth 1，只有 ✕）。
+  // 先進編輯停留點面板（桌機右欄第一層 L2 → depth 1，只有 ✕）。
   await page.goto(`/trip/${TRIP_ID}/stop/${ENTRY_ID}/edit`);
   const changePoiBtn = page.getByTestId('edit-entry-change-poi');
   await changePoiBtn.waitFor({ state: 'visible', timeout: 15000 });
@@ -54,7 +54,7 @@ test('切換來源分頁後「返回上一層」仍在（桌機堆疊第二層�
 
   await expect(
     back,
-    '切分頁後「‹ 返回上一層」消失了 —— 使用者只剩 ✕，回不到編輯景點頁（#1162）',
+    '切分頁後「‹ 返回上一層」消失了 —— 使用者只剩 ✕，回不到編輯停留點頁（#1162）',
   ).toBeVisible();
 
   // 再切一次（自訂），確認不是只有第一次僥倖保住。

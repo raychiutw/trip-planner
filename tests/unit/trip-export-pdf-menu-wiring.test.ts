@@ -16,7 +16,7 @@ const PDF = read('src/components/print/renderTripPrintPdf.tsx');
 const TRIP_PAGE = read('src/pages/TripPage.tsx');
 // v2.57.x: export menu（含 triggerDownload 呼叫）從 TripsListPage.tsx 的
 // EmbeddedActionMenu 抽到共用元件 TripActionsMenu.tsx（供 TripStackLayout 共用）。
-const LIST = read('src/components/trip/TripActionsMenu.tsx');
+const LIST = read('src/components/trip/tripMenuItems.ts');
 
 describe('renderTripPrintPdf — data-driven, not #tripContent', () => {
   it('renders TripPrintDocument from loadTripPrintData (not the live DOM)', () => {
@@ -55,13 +55,10 @@ describe('TripPage — download dispatch (json via lib, pdf via print doc)', () 
 
 describe('export menu — only PDF + JSON (CSV + Markdown removed)', () => {
   it('no Markdown or CSV triggers', () => {
-    expect(LIST).not.toContain("triggerDownload('md')");
-    expect(LIST).not.toContain("triggerDownload('csv')");
-    expect(LIST).not.toMatch(/<span>Markdown<\/span>/);
-    expect(LIST).not.toMatch(/<span>CSV<\/span>/);
+    expect(LIST).not.toMatch(/Markdown|CSV|'md'|'csv'/);
   });
   it('keeps PDF + JSON triggers', () => {
-    expect(LIST).toContain("triggerDownload('pdf')");
-    expect(LIST).toContain("triggerDownload('json')");
+    expect(LIST).toContain("download('pdf')");
+    expect(LIST).toContain("download('json')");
   });
 });

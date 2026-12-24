@@ -1251,7 +1251,7 @@ function EditEntryPageContent() {
       }
       failedAutoSaveRef.current = draftSignature;
       const msg = failures
-        .map((f) => f.message ?? `${f.scope === 'entry' ? '景點' : '移動方式'}儲存失敗 (${f.status})`)
+        .map((f) => f.message ?? `${f.scope === 'entry' ? '停留點' : '移動方式'}儲存失敗 (${f.status})`)
         .join('；');
       // v2.33.136-139: 對齊 mockup spec「儲存失敗 → 重試 + toast error」+
       // user feedback「右上角不用顯示狀態」。失敗走 toast，無 inline / titleBar
@@ -1595,7 +1595,7 @@ function EditEntryPageContent() {
   const main = (
     <OperationShell
       shellClassName="tp-app"
-      title={tripName ? `編輯景點 · ${tripName}` : '編輯景點'}
+      title={tripName ? `編輯停留點 · ${tripName}` : '編輯停留點'}
       back={handleCancel}
       close={handleCancel}
       confirmBeforeBack={(proceed) => { void attemptLeave(proceed); }}

@@ -40,7 +40,7 @@ export default function GlobalMapPage() {
       </div> : trips?.length === 0 ? <div className="tp-global-map-empty-card" data-testid="global-map-empty">
         <div className="tp-global-map-empty-icon" aria-hidden="true"><Icon name="map" /></div>
         <h2>還沒有行程可以看</h2>
-        <p>新增第一個行程後，這裡就會把所有景點點在地圖上、用真實導航路線連起來。</p>
+        <p>新增第一個行程後，這裡就會把所有停留點標在地圖上、用真實導航路線連起來。</p>
         <button type="button" className="cta tp-btn tp-btn-primary" onClick={openNewTrip} data-testid="global-map-new-trip">
           <span aria-hidden="true">+</span><span>新增行程</span>
         </button>

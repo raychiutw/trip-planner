@@ -45,16 +45,18 @@ import AccountCircle from '../components/shell/AccountCircle';
 import TripCardMenu from '../components/trip/TripCardMenu';
 import ShareLinkModal from '../components/share/ShareLinkModal';
 import TripActionsMenu from '../components/trip/TripActionsMenu';
+import TitleBarPrimaryAction from '../components/shell/TitleBarPrimaryAction';
+import { useTripMenuActions } from '../hooks/useTripMenuActions';
+import { useStopSort } from '../hooks/useStopSort';
 // v2.18.0:CollabSheet → CollabPage(獨立路由),InfoSheet wrapper 移除
 import Icon from '../components/shared/Icon';
 import ToastContainer from '../components/shared/Toast';
 import PageErrorState from '../components/shared/PageErrorState';
-import TripPage, { type TripPageHandle } from './TripPage';
-import { useTripPageHandle } from '../contexts/TripPageHandleContext';
+import TripPage from './TripPage';
 import { useTripMainPortal } from '../contexts/TripMainPortalContext';
 import { TRIP_MAIN_PORTAL_ID } from '../lib/tripStackRoutes';
 import { shortcutAttrs, shortcutTitle } from '../lib/globalShortcuts';
-import { useTripSelection, refreshMyTrips, isTripOwner, type MyTrip } from '../hooks/useMyTrips';
+import { useTripSelection, refreshMyTrips, isTripOwner, canEditTrip, type MyTrip } from '../hooks/useMyTrips';
 
 const SCOPED_STYLES = `
 /* Terracotta preview v2 Section 16 parity: desktop 240px auto-fill cards,
@@ -118,8 +120,6 @@ const SCOPED_STYLES = `
   display: block;
   min-height: 100%;
 }
-/* .tp-embedded-menu* 樣式已抽到 TripActionsMenu.tsx（TRIP_ACTIONS_MENU_STYLES），
- * 該元件自己 render <style>，這裡不再重複定義。 */
 @media (min-width: 1024px) {
   .tp-trips-grid {
     grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
@@ -536,9 +536,6 @@ function cardMeta(trip: TripInfo): string {
   return '';
 }
 
-// EmbeddedActionMenu（行程動作「⋯」選單）v2.57.x 抽到 ../components/trip/TripActionsMenu
-// 供 TripStackLayout 共用（owner「第三欄開啟後第二欄 header actions 消失」）。
-
 export default function TripsListPage() {
   useRequireAuth();
   const { user } = useCurrentUser();
@@ -726,35 +723,17 @@ export default function TripsListPage() {
 
   // owner 2026-07-21 回報 #2「開關第三欄面板會刷新第二欄」修復：桌機不再 inline
   // render <TripPage>（見下方 embedded main JSX）—— main.tsx 的 TripPageHost 是
-  // 唯一持續存在的實例，其 ref 透過 TripPageHandleContext 往下發，這裡 desktop
-  // 用該 ref；手機仍 inline render 自己的 <TripPage>，繼續用 localTripPageRef。
-  const localTripPageRef = useRef<TripPageHandle>(null);
-  const sharedTripPageRef = useTripPageHandle();
-  const tripPageRef = isWide ? sharedTripPageRef : localTripPageRef;
+  // 唯一持續存在的實例；手機仍 inline render 自己的 <TripPage>。
   // portal placeholder 的 callback ref —— TripPageHost 持有的 <TripPage> 靠這個
   // 知道「現在該把內容 portal 去哪」（push-based，見 TripMainPortalContext 註解）。
   const { setPortalNode } = useTripMainPortal();
-  const handleMenuCollab = useCallback(
-    (tripId: string) => { navigate(`/trip/${encodeURIComponent(tripId)}/collab`); },
-    [navigate],
-  );
-
-  const handleMenuEdit = useCallback(
-    (tripId: string) => { navigate(`/trip/${encodeURIComponent(tripId)}/edit`); },
-    [navigate],
-  );
-
-  const handleMenuHealthCheck = useCallback(
-    (tripId: string) => { navigate(`/trip/${encodeURIComponent(tripId)}/health`); },
-    [navigate],
-  );
-
   const { requestDelete, requestArchive, dialog: lifecycleDialog } = useTripLifecycleConfirm((kind, tripId) => {
     if (kind === 'delete') {
       // Clear ?selected= if user just deleted the open trip
       if (selectedFromUrl === tripId) {
         const next = new URLSearchParams(searchParams);
         next.delete('selected');
+        next.delete('sort');
         setSearchParams(next, { replace: true });
       }
       return;
@@ -781,21 +760,19 @@ export default function TripsListPage() {
     [visibleTrips, requestDelete],
   );
 
-  const renderTripMenu = (t: TripInfo) => (contextTargetRef: React.RefObject<HTMLDivElement | null>) => (
-    <TripCardMenu
-      tripId={t.tripId}
-      contextTargetRef={contextTargetRef}
-      onArchive={isTripOwner(t, user?.id) ? handleMenuArchive : undefined}
-      archived={t.archivedAt != null}
-      onCollab={handleMenuCollab}
-      onEdit={handleMenuEdit}
-      onHealthCheck={handleMenuHealthCheck}
-      onNotes={(id) => navigate(`/trip/${encodeURIComponent(id)}/notes`)}
-      onShare={(id) => setShareTripId(id)}
-      onDelete={isTripOwner(t, user?.id) ? handleMenuDelete : undefined}
-      onDeleteKey={isTripOwner(t, user?.id) ? () => handleMenuDelete(t.tripId) : undefined}
-    />
-  );
+  const tripMenuActions = useTripMenuActions({ userId: user?.id, onShare: setShareTripId, onArchive: handleMenuArchive, onDelete: handleMenuDelete });
+
+  const renderTripMenu = (t: TripInfo) => (contextTargetRef: React.RefObject<HTMLDivElement | null>) => {
+    const actions = tripMenuActions(t);
+    return (
+      <TripCardMenu
+        tripId={t.tripId}
+        contextTargetRef={contextTargetRef}
+        {...actions}
+        onDeleteKey={actions.onDelete && (() => handleMenuDelete(t.tripId))}
+      />
+    );
+  };
 
   const loading = tripsStatus === 'loading' && !sharedTrips;
 
@@ -1042,6 +1019,7 @@ export default function TripsListPage() {
     const targetId = effectiveSelectedId;
     const next = new URLSearchParams(searchParams);
     next.delete('selected');
+    next.delete('sort');
     setSearchParams(next, { replace: false });
     if (targetId && typeof window !== 'undefined') {
       requestAnimationFrame(() => {
@@ -1054,6 +1032,15 @@ export default function TripsListPage() {
   const embeddedTrip = showEmbeddedTrip
     ? myTrips.find((t) => t.tripId === effectiveSelectedId)
     : null;
+  const canEditEmbedded = canEditTrip(embeddedTrip ?? undefined, user?.id);
+  const stopSort = useStopSort(selectedFromUrl, canEditEmbedded);
+  const wasSortingRef = useRef(false);
+  useEffect(() => {
+    if (stopSort.sorting === wasSortingRef.current) return;
+    wasSortingRef.current = stopSort.sorting;
+    const testId = stopSort.sorting ? 'trip-sort-done' : 'trips-embedded-menu-trigger';
+    document.querySelector<HTMLElement>(`[data-testid="${testId}"]`)?.focus({ preventScroll: true });
+  }, [stopSort.sorting]);
 
   // Mobile route: when ?selected, render TripPage as main (replaces cards).
   // When no ?selected, render the card grid.
@@ -1070,6 +1057,7 @@ export default function TripsListPage() {
               setActiveTrip(id);
               const next = new URLSearchParams(searchParams);
               next.set('selected', id);
+              next.delete('sort');
               setSearchParams(next, { replace: false });
             }}
             testIdPrefix="trips"
@@ -1082,7 +1070,9 @@ export default function TripsListPage() {
         // 某行程）先前只有 ＋/⋯、缺帳號圓圈。補上 —— 與聊天/地圖/行程列表 header 一致（HIG trailing
         // 順序：主要動作 · ⋯ · 帳號，TitleBar 把 account 排在 actions 之後即最右）。桌機由 CSS 隱藏。
         account={<AccountCircle />}
-        actions={effectiveSelectedId && (
+        actions={stopSort.sorting ? (
+          <TitleBarPrimaryAction label="完成" onClick={stopSort.finish} testId="trip-sort-done" />
+        ) : effectiveSelectedId && (
           <>
             {/* v2.32.0：「新增景點」入口改 navigate /add-entry（EditEntryPage 形狀 +
                 day 下拉），取代 v2.31.99 直接進 /add-stop。/add-stop 仍是 backward-
@@ -1093,25 +1083,14 @@ export default function TripsListPage() {
               type="button"
               className="tp-titlebar-action tp-titlebar-action--icon-only"
               onClick={() => navigate(`/trip/${encodeURIComponent(effectiveSelectedId)}/add-entry`)}
-              aria-label="新增景點"
-              title={shortcutTitle('新增景點', 'new')}
+              aria-label="新增停留點"
+              title={shortcutTitle('新增停留點', 'new')}
               data-testid="trip-add-stop-trigger"
               {...shortcutAttrs('new')}
             >
               <Icon name="plus" />
             </button>
-            <TripActionsMenu
-              tripId={effectiveSelectedId}
-              onArchive={isTripOwner(embeddedTrip ?? undefined, user?.id) ? () => handleMenuArchive(effectiveSelectedId) : undefined}
-              archived={embeddedTrip?.archivedAt != null}
-              tripPageRef={tripPageRef}
-              onEdit={() => navigate(`/trip/${encodeURIComponent(effectiveSelectedId)}/edit`)}
-              onCollab={() => navigate(`/trip/${encodeURIComponent(effectiveSelectedId)}/collab`)}
-              onHealthCheck={() => navigate(`/trip/${encodeURIComponent(effectiveSelectedId)}/health`)}
-              onNotes={() => navigate(`/trip/${encodeURIComponent(effectiveSelectedId)}/notes`)}
-              onPrint={() => navigate(`/trip/${encodeURIComponent(effectiveSelectedId)}/print`)}
-              onShare={() => setShareTripId(effectiveSelectedId)}
-            />
+            <TripActionsMenu tripId={effectiveSelectedId} {...tripMenuActions(embeddedTrip ?? undefined)} />
           </>
         )}
       />
@@ -1120,11 +1099,11 @@ export default function TripsListPage() {
           路由切換到 /trip/:id/edit 等操作面板時，這個 placeholder 會跟著
           TripsListPage 一起 unmount，但 TripPage 本身（掛在 TripPageHost，
           <Routes> 之上）不受影響，不會重新抓資料。手機沒有這個機制，維持
-          原本 inline render（tripPageRef 此時是 localTripPageRef）。 */}
+          原本 inline render。 */}
       {isWide ? (
         <div ref={setPortalNode} data-testid={TRIP_MAIN_PORTAL_ID} />
       ) : (
-        <TripPage ref={localTripPageRef} tripId={effectiveSelectedId!} noShell />
+        <TripPage tripId={effectiveSelectedId!} noShell />
       )}
     </div>
   ) : cardGridMain;

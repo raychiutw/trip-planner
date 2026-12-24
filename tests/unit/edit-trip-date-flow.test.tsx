@@ -101,7 +101,8 @@ describe('EditTripPage 日期變更', () => {
       return json({});
     });
     mount();
-    fireEvent.click(await screen.findByTestId('edit-trip-day-remove-2'));
+    fireEvent.click(await screen.findByTestId('edit-trip-day-menu-2'));
+    fireEvent.click(screen.getByTestId('edit-trip-day-remove-2'));
     const dialog = screen.getByRole('alertdialog', { name: '刪除 Day 2？' });
     expect(dialog).toHaveTextContent('1 個停留點');
     expect(dialog).toHaveTextContent('後續天數的 Day 編號會往前遞補');
@@ -126,7 +127,8 @@ describe('EditTripPage 日期變更', () => {
       return json({});
     });
     mount();
-    fireEvent.click(await screen.findByTestId('edit-trip-day-remove-2'));
+    fireEvent.click(await screen.findByTestId('edit-trip-day-menu-2'));
+    fireEvent.click(screen.getByTestId('edit-trip-day-remove-2'));
     const dialog = screen.getByRole('alertdialog', { name: '刪除 Day 2？' });
     expect(dialog).toHaveTextContent('目前是空的');
     expect(dialog).toHaveTextContent('後續天數的 Day 編號會往前遞補');
@@ -146,7 +148,8 @@ describe('EditTripPage 日期變更', () => {
       return json({});
     });
     mount();
-    fireEvent.click(await screen.findByTestId('edit-trip-day-remove-2'));
+    fireEvent.click(await screen.findByTestId('edit-trip-day-menu-2'));
+    fireEvent.click(screen.getByTestId('edit-trip-day-remove-2'));
     fireEvent.click(within(screen.getByRole('alertdialog', { name: '刪除 Day 2？' })).getByRole('button', { name: '刪除 Day 2' }));
     const retry = await screen.findByRole('button', { name: '重新讀取行程日期' });
     expect(screen.queryByTestId('edit-trip-day-row-2')).not.toBeInTheDocument();

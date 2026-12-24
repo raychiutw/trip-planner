@@ -33,9 +33,7 @@
  * /trip/:id/{add-stop|...} 之間切換時造成 TripPage unmount/remount（=中欄刷新）的
  * root cause 之一。改留一個 portal placeholder（callback ref 交給
  * TripMainPortalContext），main.tsx 的 TripPageHost（唯一持續存在、掛在
- * <Routes> 之上的 <TripPage> 實例）會把內容 portal 進來。TripActionsMenu 需要的
- * tripPageRef 也改從 TripPageHandleContext 拿 TripPageHost 持有的那一份
- * （不再自己建立一個永遠不會被 attach 的 dead ref）。
+ * <Routes> 之上的 <TripPage> 實例）會把內容 portal 進來。
  */
 import { useContext, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -45,7 +43,9 @@ import { MQ_DESKTOP } from '../lib/breakpoints';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { SheetStackProvider } from '../contexts/SheetStackContext';
 import { TripContext } from '../contexts/TripContext';
-import { useTripPageHandle } from '../contexts/TripPageHandleContext';
+import { useMyTrips } from '../hooks/useMyTrips';
+import { useTripMenuActions } from '../hooks/useTripMenuActions';
+import { useTripLifecycleConfirm } from '../hooks/useTripLifecycleConfirm';
 import { useTripMainPortal } from '../contexts/TripMainPortalContext';
 import { TRIP_MAIN_PORTAL_ID } from '../lib/tripStackRoutes';
 import { routes } from '../lib/routes';
@@ -63,10 +63,18 @@ export default function TripStackLayout() {
   const navigate = useNavigate();
   const { user } = useCurrentUser();
   const tripCtx = useContext(TripContext);
-  const tripPageRef = useTripPageHandle();
   const { setPortalNode } = useTripMainPortal();
   const [shareTripId, setShareTripId] = useState<string | null>(null);
   const valid = tripId && /^[\w-]+$/.test(tripId) ? tripId : null;
+
+  const { trips: myTrips } = useMyTrips(user?.id);
+  const myTrip = myTrips?.find((t) => t.tripId === valid);
+  const { requestArchive, dialog: lifecycleDialog } = useTripLifecycleConfirm(undefined, '你正在閱讀的詳情會保持開啟。');
+  const tripMenuActions = useTripMenuActions({
+    userId: user?.id,
+    onShare: setShareTripId,
+    onArchive: (id) => requestArchive(id, myTrip?.title || myTrip?.name || id, myTrip?.archivedAt != null),
+  });
 
   // W2 keep-alive（owner 2026-07-24 二次確認「照原意真修」）：桌機（3 欄 shell 右欄 sheet）
   // 與手機（bare 全頁）原本是兩個結構不同的 tree，跨 1024px（旋轉 / 縮放改 CSS-px）會
@@ -115,22 +123,13 @@ export default function TripStackLayout() {
                       type="button"
                       className="tp-titlebar-action tp-titlebar-action--icon-only"
                       onClick={() => navigate(`/trip/${encodeURIComponent(valid)}/add-entry`)}
-                      aria-label="新增景點"
-                      title="新增景點"
+                      aria-label="新增停留點"
+                      title="新增停留點"
                       data-testid="trip-add-stop-trigger"
                     >
                       <Icon name="plus" />
                     </button>
-                    <TripActionsMenu
-                      tripId={valid}
-                      tripPageRef={tripPageRef}
-                      onEdit={() => navigate(routes.tripEdit(valid))}
-                      onCollab={() => navigate(routes.tripCollab(valid))}
-                      onHealthCheck={() => navigate(routes.tripHealth(valid))}
-                      onNotes={() => navigate(`/trip/${encodeURIComponent(valid)}/notes`)}
-                      onPrint={() => navigate(`/trip/${encodeURIComponent(valid)}/print`)}
-                      onShare={() => setShareTripId(valid)}
-                    />
+                    <TripActionsMenu tripId={valid} {...tripMenuActions(myTrip)} />
                   </>
                 )}
               />
@@ -146,6 +145,7 @@ export default function TripStackLayout() {
         <div ref={setMobileSlot} className="tp-stack-mobile-host" data-testid="tp-stack-mobile-host" />
       )}
       {container && createPortal(<Outlet />, container)}
+      {lifecycleDialog}
       {shareTripId && (
         <ShareLinkModal tripId={shareTripId} open onClose={() => setShareTripId(null)} />
       )}

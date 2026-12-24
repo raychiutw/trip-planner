@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * AddCustomStopPage E2E — mobile fullpage 自訂景點路徑
+ * AddCustomStopPage E2E — mobile fullpage 自訂停留點路徑
  *
  * v2.31.94 設計：mobile (≤1023px) 切自訂 tab → 自動 redirect 到
  * `/trip/:id/add-custom-stop?day=N`（fullpage IME-safe）。本 spec 鎖 mobile
