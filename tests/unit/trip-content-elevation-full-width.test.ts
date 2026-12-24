@@ -23,6 +23,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const TRIP_PAGE = readFileSync(join(__dirname, '../../src/pages/TripPage.tsx'), 'utf8');
+const TOKENS_CSS = readFileSync(join(__dirname, '../../css/tokens.css'), 'utf8');
 const TIMELINE_RAIL = readTimelineRailSources();
 
 describe('TripPage — 內容欄 elevation 移到最外層（不只 .trip-content 窄框）', () => {
@@ -40,8 +41,9 @@ describe('TripPage — 內容欄 elevation 移到最外層（不只 .trip-conten
   });
 });
 
-describe('TimelineRail — 展開明細是卡片底', () => {
-  it('.tp-rail-detail 用 --color-secondary，不依分類換底、也不和頁面底同色', () => {
-    expect(TIMELINE_RAIL).toMatch(/\.tp-rail-detail\s*\{[^}]*background: var\(--color-secondary\);/);
+describe('TimelineRail — 停留點是卡片底', () => {
+  it('.tp-rail-card 用 --color-secondary，不依分類換底、也不和頁面底同色；展開明細不另外上底色', () => {
+    expect(TOKENS_CSS).toMatch(/\.tp-rail-card\s*\{[^}]*background: var\(--color-secondary\);/);
+    expect(TIMELINE_RAIL.match(/\.tp-rail-detail\s*\{[^}]*\}/)![0]).not.toMatch(/background/);
   });
 });

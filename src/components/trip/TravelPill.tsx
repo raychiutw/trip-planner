@@ -28,15 +28,14 @@ const SCOPED_STYLES = `
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  /* v2.30.12: time col 移除後 dot 中心 110→56px desktop / mobile 媒體查詢 → 44px */
-  margin: 6px 0 6px 56px;
+  /* 對齊停留點卡片的左緣（序號 28 ＋ 間距 12）。 */
+  margin: 0 0 10px 40px;
   flex-wrap: wrap;
   /* #1571：手機寬時整顆膠囊不超出右緣（扣掉左邊的 margin） */
-  max-width: calc(100% - 56px);
+  max-width: calc(100% - 40px);
 }
-.tp-travel-pill { background: transparent; color: var(--color-caramel-text); font-variant-numeric: tabular-nums; max-width: 100%; }
+.tp-travel-pill { background: var(--color-caramel-bg); color: var(--color-caramel-text); font-variant-numeric: tabular-nums; max-width: 100%; }
 .tp-travel-pill.is-interactive { color: var(--color-caramel-text); }
-.tp-travel-pill.is-interactive:hover { background: var(--color-caramel-bg); }
 .tp-travel-pill-icon {
   color: var(--color-caramel-text);
   display: inline-flex; align-items: center;
@@ -84,8 +83,6 @@ const SCOPED_STYLES = `
 .tp-travel-sameplace .svg-icon { width: 13px; height: 13px; opacity: 0.7; }
 .tp-travel-sameplace.is-interactive:hover { background: var(--color-hover); color: var(--color-foreground); }
 @media (max-width: 760px) {
-  /* v2.30.12: mobile dot 中心 56→44px (page padding 16 + grip 20 + gap 8 + dot/2 12 — 對齊 .tp-rail-detail mobile margin-left). */
-  .tp-travel-pill-wrap { margin: 6px 0 6px 44px; max-width: calc(100% - 44px); }
   .tp-travel-pill-desc { font-size: var(--font-size-caption); }
 }
 `;

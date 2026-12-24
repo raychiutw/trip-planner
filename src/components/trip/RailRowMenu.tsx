@@ -36,9 +36,7 @@ export function joinMenuGroups(groups: RailMenuItem[][]): RailMenuItem[] {
 /**
  * ⋯ context menu — rev2 mockup Section 02：把停留卡的動作從「展開明細一排 icon 鈕」
  * 收進單顆 ⋯（Apple 列表語彙，不在列上排 6 顆 icon）。
- * 刻意用原生 Popover API（本 repo 首處；EntryTimeChip 的 popup 是 createPortal + 手寫 open state，
- * 兩者不同機制）：native 免費拿 top-layer（自動逃離 .tp-rail-content 的 overflow:hidden、免 portal /
- * z-index 戰爭）+ light-dismiss（點外面 / Esc 關閉 + 焦點歸還 trigger，免自寫 handler）。top-layer
+ * 刻意用原生 Popover API：native 免費拿 top-layer（免 portal / z-index 戰爭）+ light-dismiss（點外面 / Esc 關閉 + 焦點歸還 trigger，免自寫 handler）。top-layer
  * 預設不跟 anchor 走，故開啟時（toggle→open）依 trigger rect 定位。
  */
 export function RailRowMenu({ menuId, menuTestid = menuId, label, items, contextItems, testid, contextTargetRef, onDeleteKey, hideTrigger, triggerLabel, triggerClassName = 'tp-rail-menu-trigger' }: {

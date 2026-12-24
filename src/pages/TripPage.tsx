@@ -10,7 +10,7 @@ import { useDragDrop } from '../hooks/useDragDrop';
 import { TP_DRAG_ACCESSIBILITY } from '../lib/drag-announcements';
 import { buildCrossDayMoves, railItemsFirstCollision } from '../lib/crossDayMove';
 import { moveEntriesBatch } from '../lib/entryMutations';
-import { restoreDragScroll, rememberScroll, recallScroll, restoreScrollTo } from '../lib/preserveScroll';
+import { restoreDragScroll, rememberScroll, recallScroll, restoreScrollTo, scrollToStop } from '../lib/preserveScroll';
 import { writeTripView } from '../lib/tripViewState';
 import { EVENT } from '../lib/events';
 import { lsRenewAll } from '../lib/localStorage';
@@ -586,8 +586,7 @@ function TripPage({ tripId: propTripId, noShell = false, usePortalMain = false, 
       requestAnimationFrame(() => {
         const sel = `[data-scroll-anchor="entry-${CSS.escape(focusParam)}"]`;
         const el = document.querySelector<HTMLElement>(sel);
-        // block:'nearest' — 已在視野就不捲（不移動頁面），離屏才最小捲入。
-        if (el) el.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+        if (el) scrollToStop(el);
       });
       return;
     }

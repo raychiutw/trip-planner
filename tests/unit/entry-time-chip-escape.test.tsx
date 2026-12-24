@@ -1,8 +1,8 @@
 /**
- * Value: protects=時間編輯 popover 按 Esc 關閉並只存檔一次; fails_when=document 層 Esc listener 與 popup 的 onKeyDown 同時觸發而送兩次 PATCH，或 Esc 在焦點離開 popup 時沒反應; why_new=e2e 守門只驗「Esc 後 popup 消失」，看不到 PATCH 次數; seam=none; no_claim=真實時間選擇器互動（TripTimePicker 以按鈕替身）
+ * Value: protects=時間編輯按 Esc 關閉並只存檔一次; fails_when=document 層 Esc listener 與 編輯區的 onKeyDown 同時觸發而送兩次 PATCH，或 Esc 在焦點離開 編輯區時沒反應; why_new=e2e 守門只驗「Esc 後 編輯區消失」，看不到 PATCH 次數; seam=none; no_claim=時間滾輪的捲動位置
  *
- * #1445 F17：EntryTimeChip 另加 document 層 Escape listener（焦點在 popup 外時 popup 自己的 onKeyDown 收不到）。
- * 風險是焦點在 popup 內時兩條路徑都吃到同一個 Esc → closeAndSave 跑兩次 → flushSave 兩次 PATCH。
+ * #1445 F17：EntryTimeChip 另加 document 層 Escape listener（焦點在 編輯區外時 編輯區自己的 onKeyDown 收不到）。
+ * 風險是焦點在 編輯區內時兩條路徑都吃到同一個 Esc → closeAndSave 跑兩次 → flushSave 兩次 PATCH。
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
@@ -13,12 +13,6 @@ vi.mock('../../src/lib/entryMutations', () => ({
   updateEntry: (...args: unknown[]) => updateEntry(...args),
 }));
 vi.mock('../../src/components/shared/Toast', () => ({ showToast: vi.fn() }));
-// 時間選擇器以最小替身：一顆會把 draft 改成 10:00 的按鈕（本測試只關心 Esc 與存檔次數）。
-vi.mock('../../src/components/TripTimePicker', () => ({
-  TripTimePicker: ({ onChange, ariaLabel }: { onChange: (v: string) => void; ariaLabel?: string }) => (
-    <button type="button" aria-label={ariaLabel} onClick={() => onChange('10:00')}>pick</button>
-  ),
-}));
 
 import { EntryTimeChip } from '../../src/components/trip/EntryTimeChip';
 
@@ -28,9 +22,12 @@ function renderChip() {
 
 async function openAndEdit() {
   fireEvent.click(screen.getByRole('button', { name: /編輯起訖時間/ }));
-  const dialog = await screen.findByRole('dialog', { name: '起訖時間' });
-  fireEvent.click(screen.getByRole('button', { name: '抵達時間' })); // draft 改成 10:00，讓存檔有東西可送
-  return dialog;
+  const editor = await screen.findByRole('group', { name: '起訖時間' });
+  const start = screen.getByRole('button', { name: '09:00，開始時間' });
+  fireEvent.click(start);
+  fireEvent.click(document.querySelector('[data-m="05"]')!); // 改成 09:05，讓存檔有東西可送
+  fireEvent.click(start);
+  return editor;
 }
 
 beforeEach(() => {
@@ -39,14 +36,14 @@ beforeEach(() => {
 });
 
 describe('EntryTimeChip：Esc 關閉', () => {
-  it('焦點在 popup 外（chip／body）時按 Esc → 關閉並存檔一次', async () => {
+  it('焦點在 編輯區外（chip／body）時按 Esc → 關閉並存檔一次', async () => {
     renderChip();
     await openAndEdit();
-    // 把焦點移出 popup，模擬「滑鼠點開後焦點仍在 chip」的情境。
+    // 把焦點移出 編輯區，模擬「滑鼠點開後焦點仍在 chip」的情境。
     (screen.getByRole('button', { name: /編輯起訖時間/ }) as HTMLElement).focus();
     let notPrevented = true;
     await act(async () => { notPrevented = fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' }); });
-    expect(screen.queryByRole('dialog', { name: '起訖時間' })).toBeNull();
+    expect(screen.queryByRole('group', { name: '起訖時間' })).toBeNull();
     expect(updateEntry).toHaveBeenCalledTimes(1);
     // 桌機右欄 panel（OperationShell）也在 document 上聽 Esc：這裡必須標成已處理，否則一次 Esc 連 panel 一起關掉。
     expect(notPrevented, 'Esc 事件應被標 defaultPrevented，讓 OperationShell 不再處理').toBe(false);
@@ -57,7 +54,7 @@ describe('EntryTimeChip：Esc 關閉', () => {
     await openAndEdit();
     (screen.getByRole('button', { name: /編輯起訖時間/ }) as HTMLElement).focus();
     await act(async () => { fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape', isComposing: true }); });
-    expect(screen.queryByRole('dialog', { name: '起訖時間' })).not.toBeNull();
+    expect(screen.queryByRole('group', { name: '起訖時間' })).not.toBeNull();
     expect(updateEntry).not.toHaveBeenCalled();
   });
 
@@ -72,36 +69,35 @@ describe('EntryTimeChip：Esc 關閉', () => {
     expect(updateEntry).toHaveBeenCalledTimes(1);
   });
 
-  it('別的浮層（engine sheet）開著時 Esc 讓給它：不關 popover、不搶焦點、不標 defaultPrevented', async () => {
+  it('別的浮層（engine sheet）開著時 Esc 讓給它：不關編輯、不搶焦點、不標 defaultPrevented', async () => {
     renderChip();
     await openAndEdit();
     const spy = vi.spyOn(sheetBehavior, 'isAnySheetOpen').mockReturnValue(true);
     try {
       let notPrevented = false;
       await act(async () => { notPrevented = fireEvent.keyDown(document.body, { key: 'Escape' }); });
-      expect(screen.queryByRole('dialog', { name: '起訖時間' })).not.toBeNull();
+      expect(screen.queryByRole('group', { name: '起訖時間' })).not.toBeNull();
       expect(updateEntry).not.toHaveBeenCalled();
       expect(notPrevented).toBe(true);
     } finally { spy.mockRestore(); }
   });
 
-  it('焦點在 popup 內時按 Esc → 關閉且只存檔一次（不被 document listener 重複觸發）', async () => {
+  it('焦點在 編輯區內時按 Esc → 關閉且只存檔一次（不被 document listener 重複觸發）', async () => {
     renderChip();
-    const dialog = await openAndEdit();
-    await act(async () => { fireEvent.keyDown(dialog, { key: 'Escape' }); });
-    expect(screen.queryByRole('dialog', { name: '起訖時間' })).toBeNull();
+    const editor = await openAndEdit();
+    await act(async () => { fireEvent.keyDown(editor, { key: 'Escape' }); });
+    expect(screen.queryByRole('group', { name: '起訖時間' })).toBeNull();
     expect(updateEntry).toHaveBeenCalledTimes(1);
   });
 
-  it('Esc 事件目標在內層時間選擇器的 popover（.tp-time-popover）內 → 不關閉外層 popup', async () => {
+  it('時間滾輪展開時，第一次 Esc 只收起滾輪，第二次才關閉編輯', async () => {
     renderChip();
-    await openAndEdit();
-    const inner = document.createElement('div');
-    inner.className = 'tp-time-popover';
-    document.body.appendChild(inner);
-    await act(async () => { fireEvent.keyDown(inner, { key: 'Escape' }); });
-    expect(screen.queryByRole('dialog', { name: '起訖時間' })).not.toBeNull();
+    const editor = await openAndEdit();
+    fireEvent.click(screen.getByRole('button', { name: '09:05，開始時間' }));
+    await act(async () => { fireEvent.keyDown(document.querySelector('[data-m="05"]')!, { key: 'Escape' }); });
+    expect(document.querySelector('[data-m="05"]')).toBeNull();
     expect(updateEntry).not.toHaveBeenCalled();
-    inner.remove();
+    await act(async () => { fireEvent.keyDown(editor, { key: 'Escape' }); });
+    expect(updateEntry).toHaveBeenCalledTimes(1);
   });
 });

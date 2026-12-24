@@ -702,153 +702,95 @@ body.dark {
         font-variant-numeric: tabular-nums;
     }
 
-    /* Mobile compact rail (設計稿 design_mobile.jsx) */
-    .tp-rail { padding: 16px 14px 0; }
-
-    .tp-rail-body { position: relative; padding: 0; }
-    /* v2.55.90 rev2 route spine：連續「中性」軌線串接 hollow 編號 node。
-       owner 2026-07-19：原 left:55 是**舊版有類型 icon tile 欄時的 dot 中心**；icon tile 移除
-       後（見上方 5→4 col 說明）dot 中心左移到 20（桌機 padding8+node24/2）/16（手機 padding4+
-       node24/2），但 spine 沒跟著改 → 線落在編號 node 右側、壓到行程文字（content 起點 44）。
-       修：spine 對齊現在的 dot 中心（桌機 19 使 2px 線中心落 20；手機 media query override 15）。
-       item/pill 透明底讓線透出，hollow node 的 bg 環蓋掉停留點處那一小段 → 線接入 node。 */
+    /* 時間軸（#1933）：左邊圓圈序號與直線，右邊每個停留點一張卡片。 */
+    .tp-rail { padding: 16px 0 0; }
+    .tp-rail-body { --rail-dot: 28px; --rail-gap: 12px; position: relative; }
     .tp-rail-body::before {
         content: ""; position: absolute;
-        left: 19px; top: 26px; bottom: 26px; width: 2px;
-        /* owner 2026-07-19：route spine 改**實線**（原 repeating-linear-gradient 虛線）。 */
+        left: 13px; top: 26px; bottom: 26px; width: 2px;
         background: var(--color-accent-bg);
         z-index: 0; pointer-events: none;
     }
     .tp-rail-body.is-empty-day::before { display: none; }
-    /* v2.33.61 round 14b: 拔 .tp-rail-line CSS + DOM (TimelineRail.tsx)。
-     * 2026-05-10 連接線取消後 CSS 留 display:none 殼 + DOM 留節點 = 純 dead
-     * code。Switch back 變體用 git revert 即可。 */
+    .tp-rail-row-wrap + .tp-rail-row-wrap { margin-top: 10px; }
 
-    /* v2.30.12: 5-col grid (drop time col — 多數 user 不填 time，空 col 浪費 mobile 寬度).
-     * Cols: grip(24) | dot(24) | icon(44) | body(1fr) | caret(20)。
-     * 如有 entry.time，time 渲在 .tp-rail-sub 行末（chip 形式）而非佔獨立 col。 */
-    /* v2.55.90 rev2 route-list：去類型 icon tile（5→4 col）。grip(24) | node(24) | body(1fr) | caret(20)。
-       類型走 sub-line label；編號 node 為 route spine 上唯一 leading 元素。 */
     .tp-rail-item {
+        scroll-margin-top: var(--anchor-scroll-margin);
         position: relative;
         display: grid;
-        /* rev2 Section 02：resting 列 = node | body（無常駐 grip 欄 → Apple 乾淨列）。
-           排序模式（⋯「重新排序」）才插 grip 欄，見下方 [data-sort-mode]。
-           grip / dot / head 皆無顯式 grid-column，靠 source order 自動落欄，兩種模板通用。 */
-        grid-template-columns: 24px 1fr;
-        column-gap: 12px;
-        align-items: center;
-        width: 100%; padding: 10px 8px;
-        /* flush 列：透明底（讓中性 route spine 透出），分隔線走內縮 ::after（取代獨立圓角卡）。 */
-        background: transparent;
-        border-radius: var(--radius-md);
+        grid-template-columns: var(--rail-dot) minmax(0, 1fr);
+        column-gap: var(--rail-gap);
+        align-items: start;
         color: var(--color-foreground);
-        transition: background 150ms;
     }
-    /* rev2 mockup .stop-c::after:278 — 內縮分隔線：對齊文字起點（編號 node 之後），Apple 列表簽名細節；
-       hover / 展開 / 末列 隱藏。left=padding(8)+node(24)+gap(12)=44px。 */
-    .tp-rail-item::after {
-        content: ''; position: absolute; bottom: 0; left: 44px; right: 8px;
-        height: 1px; background: var(--color-border);
-    }
-    .tp-rail-item:hover::after,
-    .tp-rail-item[data-expanded="true"]::after,
-    .tp-rail-item[data-last="true"]::after { display: none; }
-    .tp-rail-item:hover { background: var(--color-hover, var(--color-secondary)); }
     .tp-rail-item[data-past="true"] { opacity: 0.55; }
-    .tp-rail-item[data-now="true"] {
-        background: var(--color-accent-bg);
-        border-bottom-color: transparent;
-    }
-    /* head button 跨 col（body | actions），row click target。
-     * rev2 owner 2026-07-19（⑧）：排序 grip 已移到右邊 head-actions（取代 caret ›），不再插左欄
-     * grip 欄 → 排序模式與 resting 同 grid（node | head），左邊 1-2-3 dots 位置不變。 */
 
-    .tp-rail-head {
-        display: grid; grid-template-columns: 1fr auto;
-        column-gap: 12px; align-items: center; width: 100%;
-        background: transparent; border: none; padding: 0;
-        color: inherit; cursor: pointer; text-align: left;
-        font: inherit;
-        min-height: 44px;
-    }
-
-    /* time — v2.30.12 ripped from rail grid (空欄佔位浪費寬度).
-     * JSX 已不再渲染 .tp-rail-time element；保留 selector 給歷史 CSS 不 error 即可。 */
-
-    /* dot — 編號圓圈（mockup .tp-detail-dot:1981）。resting 為列首、排序模式退居 grip 之後，
-       靠 source order 自動落欄（無顯式 grid-column）。 */
     .tp-rail-dot {
-        width: 24px; height: 24px;
+        width: var(--rail-dot); height: var(--rail-dot);
+        /* 對齊名稱那一列的中線：卡片上內距 4 ＋ 半個 44。 */
+        margin-top: 12px;
         display: grid; place-items: center;
         background: var(--color-background);
         border: 1.5px solid var(--color-accent);
         border-radius: 50%;
-        font-size: var(--font-size-caption2); font-weight: 700;
+        font-size: var(--font-size-caption); font-weight: 700;
         color: var(--color-accent-text);
         font-variant-numeric: tabular-nums;
         line-height: 1;
         z-index: 1;
     }
-    /* v2.55.90 rev2：item flush（透明底 + hairline + 中性 route spine），不依 tone 上底色；
-       hollow node 維持中性（accent 只在 now/selected，見下方 [data-now] 規則），故不套 tone 著色。
-       --tone-* 仍供展開明細 .tp-rail-detail 的中性 surface。 */
     .tp-rail-item[data-now="true"] .tp-rail-dot {
         background: var(--color-accent-fill);
         border-color: var(--color-accent-fill);
         color: var(--color-accent-foreground);
     }
 
-    /* v2.55.90 rev2：類型 icon tile 退場 —— 編號 node 為唯一 leading 元素，類型走 sub-line label。 */
-
-    .tp-rail-content {
-        min-width: 0; overflow: hidden;
-        display: flex; flex-direction: column; gap: 3px;
+    .tp-rail-card {
+        min-width: 0;
+        background: var(--color-secondary);
+        border-radius: 20px;
     }
-    /* rev2 prototype 卡牌 Apple Music track row：標題 17px / 700 / -0.01em / nowrap ellipsis
-     * （2026-07-17 mockup Section 02：先前 15px 太小是「不像 Apple」主因，升 card-title 17）。 */
-    /* rev2 mockup .stop-n:291 — Apple Music track row 標題：17px / weight 500（medium，非 bold）
-       / letter-spacing -.012em（SF 式緊排）。選中（展開）→ 600。 */
+    .tp-rail-head {
+        display: grid; grid-template-columns: minmax(0, 1fr) auto;
+        column-gap: 4px; align-items: start;
+        padding: 4px 4px 4px 16px;
+        border-radius: inherit;
+        cursor: pointer;
+    }
+    .tp-rail-body[data-sort-mode] .tp-rail-head { cursor: default; }
+    @media (hover: hover) {
+        .tp-rail-body:not([data-sort-mode]) .tp-rail-item:not([data-expanded]) .tp-rail-card:not(:has(.tp-rail-time-edit)):hover { background: var(--color-hover); }
+    }
+    .tp-rail-toggle {
+        display: flex; align-items: center;
+        min-width: 0; min-height: var(--spacing-tap-min);
+        padding: 8px 0; border: 0; background: none;
+        font: inherit; color: inherit; text-align: left; cursor: inherit;
+    }
+    .tp-rail-toggle:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; border-radius: var(--radius-sm); }
     .tp-rail-name {
-        display: block; font-size: var(--font-size-headline); font-weight: 500;
+        min-width: 0;
+        font-size: var(--font-size-headline); font-weight: 600;
         letter-spacing: -0.012em; line-height: 1.3;
         white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
-    .tp-rail-item[data-expanded="true"] .tp-rail-name { font-weight: 600; }
-    /* rev2 prototype 卡牌副標：15px muted inline-flex 串接 time · type · duration · ★ rating · desc
-     * （2026-07-17 mockup Section 02：副標 15px，先前 11px 太小）。 */
+    .tp-rail-item[data-expanded="true"] .tp-rail-name { white-space: normal; overflow-wrap: anywhere; }
     .tp-rail-sub {
-        display: flex; gap: 6px; align-items: center; flex-wrap: wrap;
+        grid-column: 1 / -1;
+        display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px;
+        min-height: 32px; padding: 0 12px 0 0;
         font-size: var(--font-size-subheadline); color: var(--color-muted);
         font-variant-numeric: tabular-nums;
-        line-height: 1.4; letter-spacing: -0.006em; /* mockup .stop-s:296 */
+        line-height: 1.4;
     }
+    .tp-rail-sub > :not(button, .tp-rail-time-edit) { margin-block: 2px; }
     .tp-rail-sub-type {
-        font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
-        color: var(--color-accent-text);
+        padding: 2px 10px; border-radius: var(--radius-full);
+        background: var(--tone-bg); color: var(--tone-text);
+        font-size: var(--font-size-footnote); font-weight: 600;
     }
-    .tp-rail-sub-sep { opacity: 0.5; }
-    .tp-rail-sub-star { color: var(--color-caramel-text); }
-    /* ★ + 評分數字綁 nowrap 單位，避免副標 flex-wrap 時「4.1」孤行落到下一列
-       （plan line 50：adapt rather than truncate，iOS HIG 文字適應）。 */
     .tp-rail-sub-rating { display: inline-flex; align-items: baseline; gap: 3px; white-space: nowrap; }
-    /* D-review #3：每個「分隔符 · + 值」綁成 nowrap 段,副標 flex-wrap 只在段之間斷,
-       分隔符不再獨立成 flex child 孤懸在行尾。 */
-    .tp-rail-sub-part { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-    /* v2.30.12: time chip 取代既有 col-2 time（time col 移除後 inline 顯示） */
-    .tp-rail-sub-time {
-        font-weight: 700; color: var(--color-foreground);
-        font-variant-numeric: tabular-nums; letter-spacing: -0.01em;
-    }
-
-    .tp-rail-caret {
-        font-size: 14px; color: var(--color-muted);
-        display: grid; place-items: center;
-        transition: transform 0.2s var(--transition-timing-function-apple), color 0.15s;
-        flex-shrink: 0;
-    }
-    .tp-rail-item:hover .tp-rail-caret { color: var(--tone, var(--color-accent)); }
-    .tp-rail-item[data-expanded="true"] .tp-rail-caret { transform: rotate(90deg); color: var(--tone, var(--color-accent)); }
+    .tp-rail-sub-star { color: var(--color-accent-text); }
 
     /* Day section wrapper.
      * scroll-margin-top 統一在 .tp-day-card 主規則用 --anchor-scroll-margin，127px desktop /
@@ -878,20 +820,6 @@ body.dark {
      */
     @media (max-width: 760px) {
         .tp-page { padding: 0 16px calc(80px + env(safe-area-inset-bottom)); }
-        /* rev2 Section 02：手機沿用 base grid（node | body，排序模式插 grip 欄），只縮 gap/padding。
-         * （先前殘留 v2.30.12 的 5-col + 36px icon 欄讓 body 崩成 36px；改用 auto-placement 統一模板。） */
-        .tp-rail-item {
-            column-gap: 8px;
-            padding: 10px 4px;
-        }
-        .tp-rail-item::after { left: 36px; right: 4px; } /* 手機縮排：padding(4)+node(24)+gap(8) */
-        /* route spine（.tp-rail-body::before）desktop 為 left:55px（桌機 dot 中心 56）。手機
-         * padding 縮 4 → dot 中心=4+24/2=16，若沿用 55 會落進行程文字裡壓字（owner 2026-07-19
-         * 「直條虛線壓到文字」）。手機對齊 dot 中心：left 15（2px 線中心落 x=16）。 */
-        .tp-rail-body::before { left: 15px; }
-        .tp-rail-head { column-gap: 8px; }
-        .tp-rail-name { font-size: var(--font-size-callout); }
-        /* v2.33.61 round 14b: 拔 .tp-rail-line (見 line 613 dead-code 拔除說明) */
         /* Compact viewport titlebar 從 64 縮 56，--titlebar-h 同步調，
          * --sticky-chrome-h 跟 --anchor-scroll-margin 自動 follow。 */
         :root { --titlebar-h: 56px; }

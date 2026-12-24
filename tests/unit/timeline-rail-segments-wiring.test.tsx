@@ -14,6 +14,7 @@ import { MemoryRouter } from 'react-router-dom';
 import TimelineRail from '../../src/components/trip/TimelineRail';
 import type { TimelineEntryData } from '../../src/components/trip/TimelineEvent';
 import { TripIdContext } from '../../src/contexts/TripIdContext';
+import { EntryEditAccessContext } from '../../src/contexts/EntryEditAccessContext';
 
 const useTripSegmentsMock = vi.fn();
 vi.mock('../../src/hooks/useTripSegments', () => ({
@@ -32,7 +33,9 @@ function renderRail(events: TimelineEntryData[], tripId: string | null = 'trip-o
   return render(
     <MemoryRouter>
       <TripIdContext.Provider value={tripId}>
-        <TimelineRail events={events} />
+        <EntryEditAccessContext.Provider value>
+          <TimelineRail events={events} />
+        </EntryEditAccessContext.Provider>
       </TripIdContext.Provider>
     </MemoryRouter>,
   );

@@ -1,7 +1,4 @@
 /* ===== MapLinks Component ===== */
-/* v2.30.14 redesign: 拔 Google 「G」 brand badge + Apple SVG，改 terracotta */
-/* outline chip + location-pin icon + accent-deep text，與 timeline rail 其他 */
-/* chip 視覺語言一致。                                                       */
 /* v2.30.15 (migration 0066): mapcode 整段 rip out — Google/Apple Map link  */
 /* 已涵蓋導航需求。                                                          */
 
@@ -13,44 +10,11 @@ import { escUrl } from '../../lib/sanitize';
 const SCOPED_STYLES = `
 .tp-map-links {
   display: inline-flex;
-  gap: 6px;
+  gap: 8px;
   flex-wrap: wrap;
   align-items: center;
 }
-.tp-map-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 6px 11px;
-  border-radius: var(--radius-full);
-  background: var(--color-secondary);
-  border: 1px solid var(--color-border);
-  color: var(--color-accent-text);
-  font-size: var(--font-size-footnote);
-  font-weight: 600;
-  text-decoration: none;
-  transition: background 120ms;
-  line-height: 1.2;
-}
-.tp-map-link:hover { background: var(--color-hover); }
-.tp-map-link:focus-visible {
-  outline: 2px solid var(--color-focus-ring);
-  outline-offset: 2px;
-  box-shadow: 0 0 0 2px var(--color-background);
-}
-.tp-map-link .svg-icon { width: 14px; height: 14px; }
-.tp-map-link-block {
-  padding: 8px 14px;
-  min-height: var(--spacing-tap-min);
-}
-.tp-map-link-block .svg-icon { width: 16px; height: 16px; }
-@media (max-width: 760px) {
-  .tp-map-link {
-    padding: 5px 10px;
-    font-size: var(--font-size-caption);
-  }
-  .tp-map-link .svg-icon { width: 12px; height: 12px; }
-}
+.tp-map-link { text-decoration: none; }
 `;
 
 // v2.33.37 round 2: MapLocation canonical 已移到 src/types/timeline.ts。
@@ -87,7 +51,7 @@ function resolveAppleUrl(loc: MapLocation): string {
 }
 
 export const MapLinks = memo(function MapLinks({ location: loc, inline = false }: MapLinksProps) {
-  const chipCls = clsx('tp-map-link', !inline && 'tp-map-link-block');
+  const chipCls = clsx('tp-map-link tp-btn', inline && 'tp-btn-inline');
   const googleUrl = resolveGoogleUrl(loc);
   const appleUrl = resolveAppleUrl(loc);
   const naverUrl = escUrl(loc.naverQuery || '');
@@ -96,18 +60,18 @@ export const MapLinks = memo(function MapLinks({ location: loc, inline = false }
   return (
     <span className="tp-map-links">
       <style>{SCOPED_STYLES}</style>
-      <a href={googleUrl} target="_blank" rel="noopener noreferrer" className={chipCls}>
+      <a href={googleUrl} target="_blank" rel="noopener noreferrer" className={chipCls} aria-label="Google 地圖">
         <Icon name="location-pin" />
-        <span>Google 地圖</span>
+        <span>Google</span>
       </a>
-      <a href={appleUrl} target="_blank" rel="noopener noreferrer" className={chipCls}>
+      <a href={appleUrl} target="_blank" rel="noopener noreferrer" className={chipCls} aria-label="Apple 地圖">
         <Icon name="location-pin" />
-        <span>Apple 地圖</span>
+        <span>Apple</span>
       </a>
       {showNaver && (
-        <a href={naverUrl} target="_blank" rel="noopener noreferrer" className={chipCls}>
+        <a href={naverUrl} target="_blank" rel="noopener noreferrer" className={chipCls} aria-label="Naver 地圖">
           <Icon name="location-pin" />
-          <span>Naver 地圖</span>
+          <span>Naver</span>
         </a>
       )}
     </span>

@@ -461,7 +461,7 @@ HIG 結論的依據：本輪沒有查 Apple 一手文件；A1（44px）是專案
 
 ## 場景索引
 
-場景總數：**149**（114 個頁面與狀態、35 個彈出層），截圖共 **662** 張。iPad 場景（`pad-` 開頭，#1926）拍 834×1194 直向與 1194×834 橫向。
+場景總數：**153**（118 個頁面與狀態、35 個彈出層），截圖共 **646** 張。iPad 場景（`pad-` 開頭，#1926）拍 834×1194 直向與 1194×834 橫向。
 
 | 場景 | 類型 | 截圖數 | 截圖（手淺／手深／桌淺／桌深） | 對應清單項目 |
 |---|---|---|---|---|
@@ -535,6 +535,10 @@ HIG 結論的依據：本輪沒有查 Apple 一手文件；A1（44px）是專案
 | `oauth-consent-error` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/oauth-consent-error.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/oauth-consent-error.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/oauth-consent-error.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/oauth-consent-error.png) | 路由 `/oauth/consent` |
 | `trip-detail` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/trip-detail.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/trip-detail.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/trip-detail.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/trip-detail.png) | 路由 `/trip/:tripId` |
 | `trip-sort` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/trip-sort.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/trip-sort.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/trip-sort.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/trip-sort.png) | 路由 `/trip/:tripId`：調整順序 |
+| `trip-stop-expanded` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/trip-stop-expanded.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/trip-stop-expanded.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/trip-stop-expanded.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/trip-stop-expanded.png) | 路由 `/trip/:tripId`：停留點卡片展開（#1933） |
+| `trip-stop-expanded-viewer` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/trip-stop-expanded-viewer.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/trip-stop-expanded-viewer.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/trip-stop-expanded-viewer.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/trip-stop-expanded-viewer.png) | 路由 `/trip/:tripId`：停留點卡片展開（檢視成員）（#1933） |
+| `trip-stop-time-edit` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/trip-stop-time-edit.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/trip-stop-time-edit.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/trip-stop-time-edit.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/trip-stop-time-edit.png) | 路由 `/trip/:tripId`：在卡片裡改時間（#1933） |
+| `trip-stop-note-failed` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/trip-stop-note-failed.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/trip-stop-note-failed.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/trip-stop-note-failed.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/trip-stop-note-failed.png) | 路由 `/trip/:tripId`：備註存不了（#1933） |
 | `trip-map` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/trip-map.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/trip-map.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/trip-map.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/trip-map.png) | 路由 `map` |
 | `trip-map-merged` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/trip-map-merged.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/trip-map-merged.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/trip-map-merged.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/trip-map-merged.png) | 路由 `map`（假 Google 地圖，#1931） |
 | `trip-map-merged-split` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/trip-map-merged-split.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/trip-map-merged-split.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/trip-map-merged-split.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/trip-map-merged-split.png) | 路由 `map`（假 Google 地圖，#1931） |
