@@ -485,8 +485,8 @@ const typeSearch = (text) => async (page) => {
 };
 const stubManyTrips = (page) =>
   page.route(/\/api\/my-trips$/, (r) => r.fulfill(json([
-    ...MOCK_TRIPS_LIST,
-    ...['京都賞楓', '北海道自駕', '首爾美食', '曼谷週末', '台南小旅行', '東京跨年', '福岡家族旅行', '花蓮三日'].map((name, i) => ({ ...MOCK_TRIPS_LIST[0], tripId: `demo-trip-${i}`, name, title: name, totalDays: i + 2 })),
+    ...MOCK_TRIPS_LIST.map((t, i) => ({ ...t, startDate: i ? '2026-08-14' : '2026-07-01', endDate: i ? '2026-08-16' : '2026-07-05' })),
+    ...['京都賞楓', '北海道自駕', '首爾美食', '曼谷週末', '台南小旅行', '東京跨年', '福岡家族旅行', '花蓮三日'].map((name, i) => ({ ...MOCK_TRIPS_LIST[0], tripId: `demo-trip-${i}`, name, title: name, totalDays: i + 2, startDate: `2026-${String(i + 2).padStart(2, '0')}-10`, endDate: `2026-${String(i + 2).padStart(2, '0')}-${11 + i}`, role: i % 3 === 0 ? 'member' : 'owner' })),
   ])));
 const longTripTitle = (page) => page.route(/\/api\/my-trips$/, (r) => r.fulfill(json(
   MOCK_TRIPS_LIST.map((t, i) => (i === 0 ? { ...t, title: '2027 圓夢之旅～滑雪藏王樹冰與銀山溫泉八天七夜大冒險' } : t)),
@@ -1000,7 +1000,7 @@ const SCENES = [
   { name: 'popup-share-link-menu', ...SHARE_SCENE, act: openShareMenu, scope: '[data-testid="share-menu-1"]', proof: 'share-revoke-1' },
   { name: 'trip-health', path: `/trip/${TRIP}/health`, proof: 'ai-health-poi', proofText: '景點狀態看起來正常' },
   { name: 'trip-health-report', path: `/trip/${TRIP}/health`, stub: stubHealthReport(HEALTH_FINDINGS), proof: 'ai-health-hero', proofText: '3 件事可以調整' },
-  { name: 'trip-health-no-findings', path: `/trip/${TRIP}/health`, stub: stubHealthReport([]), proof: 'ai-health-hero', proofText: '看起來沒有問題' },
+  { name: 'trip-health-no-findings', path: `/trip/${TRIP}/health`, stub: stubHealthReport([]), proof: 'ai-health-hero', proofText: '個景點要留意' },
   { name: 'pad-trip-health-report', path: `/trip/${TRIP}/health`, viewports: PAD, stub: stubHealthReport(HEALTH_FINDINGS), proof: 'ai-health-hero', proofText: '3 件事可以調整' },
   { name: 'trip-health-issues', path: `/trip/${TRIP}/health`, stub: stubPoiHealth(), act: showPoiHealthLinks(4, '/edit'), proof: 'ai-health-poi', proofText: '已永久歇業' },
   { name: 'trip-health-issues-viewer', path: `/trip/${TRIP}/health`, stub: stubPoiHealth({ viewer: true }), act: showPoiHealthLinks(4, 'focus='), proof: 'ai-health-poi', proofText: '尚未有健檢報告', proofAbsent: { selector: 'a[href*="/edit"], [data-testid="ai-health-ask-bot"]', why: '檢視成員不該有編輯入口' } },

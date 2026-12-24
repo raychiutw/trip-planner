@@ -6,7 +6,7 @@ export interface NoteBotSourceFields {
 }
 
 export const NOTE_BOT_SOURCE_STYLES = `
-.tp-note-bot-source { margin-top: 4px; font-size: var(--font-size-caption); line-height: 18px; color: var(--color-muted); }
+.tp-note-bot-source { margin-top: 4px; font-size: var(--font-size-caption); line-height: 1.5; color: var(--color-muted); }
 `;
 
 export default function NoteBotSource({ botName, botWrittenAt }: NoteBotSourceFields) {

@@ -435,7 +435,6 @@ HIG 結論的依據：本輪沒有查 Apple 一手文件；A1（44px）是專案
 | `TripActionsMenu` | 已取證 | [`popup-trip-actions-menu`](2026-11-04-hig-web-screenshots/mobile/light/popup-trip-actions-menu.png) | — |
 | `RailRowMenu` | 已取證 | [`popup-rail-row-menu`](2026-11-04-hig-web-screenshots/mobile/light/popup-rail-row-menu.png) | — |
 | `TripSelect` | 已取證 | [`popup-trip-select`](2026-11-04-hig-web-screenshots/mobile/light/popup-trip-select.png) | — |
-| `TripDatePicker` | 缺口 | — | #1922 起沒有任何掛載點，日期改用 `TripCalendar`（`trip-share-date`） |
 | `TripTimePicker` | 已取證 | [`popup-trip-time-picker`](2026-11-04-hig-web-screenshots/mobile/light/popup-trip-time-picker.png) | — |
 | `ErrorBanner` | 已取證 | [`popup-error-banner`](2026-11-04-hig-web-screenshots/mobile/light/popup-error-banner.png)、[`login-error`](2026-11-04-hig-web-screenshots/mobile/light/login-error.png)、[`trips-list-error`](2026-11-04-hig-web-screenshots/mobile/light/trips-list-error.png) | — |
 | `ServerStatusBanner` | 已取證 | [`popup-server-status-banner`](2026-11-04-hig-web-screenshots/mobile/light/popup-server-status-banner.png) | — |

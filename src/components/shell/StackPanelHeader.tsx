@@ -26,7 +26,7 @@ export interface StackPanelHeaderProps {
 
 export const STACK_PANEL_HEADER_STYLES = `
 .tp-stack-head {
-  display: grid; grid-template-columns: minmax(44px, 1fr) minmax(0, auto) minmax(44px, 1fr);
+  display: grid; grid-template-columns: minmax(min-content, 1fr) minmax(0, auto) minmax(min-content, 1fr);
   align-items: center; gap: 10px;
   /* owner 2026-07-21（第二輪回報 #3）：第三欄 panel header 沒跟中欄 TitleBar
    * 等高 —— TitleBar 用 --titlebar-h（64px 桌機 / 56px compact，見 tokens.css）,
@@ -47,7 +47,7 @@ export const STACK_PANEL_HEADER_STYLES = `
   color: var(--color-foreground);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.tp-stack-head-side { display: flex; align-items: center; justify-content: flex-end; }
+.tp-stack-head-side { display: flex; min-width: 44px; align-items: center; justify-content: flex-end; }
 `;
 
 export default function StackPanelHeader({ title, onBack, onClose, headingLevel = 2, primaryAction, busy = false }: StackPanelHeaderProps) {

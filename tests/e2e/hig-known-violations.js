@@ -32,56 +32,5 @@ function diffViolations(found, known) {
 module.exports = {
   LABEL_MAX,
   diffViolations,
-  KNOWN_TAP_VIOLATIONS: {
-    "login": ["忘記密碼？ 64x19"],
-    "login-error": ["忘記密碼？ 64x19"],
-    "signup": ["signup-privacy-consent 20x20", "個資條款與隱私權政策 149x24"],
-    "bot": [],
-    "map": [],
-    "account": [],
-    "developer-apps-new": [],
-    // 景點列的「展開停留點」「更多動作」已於 #1638 放大到 44x44（hig-fixes.spec.js 直接量每一顆；hig-scenes 量測也不再只算視窗內）。
-    "trip-detail": [],
-    "trip-map": [],
-    "trip-map-merged": [],
-    "trip-map-merged-split": [],
-    "trip-map-merged-selected": [],
-    "trip-notes": [],
-    "trip-print": [],
-    "trip-collab": [],
-    // 「移除 Day」鈕已於 #1636 放大到 44x44（hig-fixes.spec.js 直接量每一顆，不受視窗內判定影響）。
-    "trip-edit": [],
-    "trip-add-stop": [],
-    // ── #1567 行程詳情與編輯流程新增場景（Linux 容器量測）──
-    // 寬度（44、248）只是參考；比對只看標籤前綴與最短邊 38（見檔頭說明）。
-    "trip-share": [],
-    "trip-stop-copy": [],
-    "trip-stop-move": [],
-    "trip-stop-change-poi": [],
-    "trip-stop-edit": [],
-    "trip-stop-edit-time": [],
-    "trip-stop-edit-discard": [],
-    "trip-stop-places": [],
-    "popup-stop-place-menu": [],
-    "trip-stop-move-custom-time": [],
-    // ── 彈出層場景（只量彈出層本身，不含背景頁面；以 Linux 容器的量測為準）──
-    "popup-account-sheet": [],
-    // 桌機寬量測（TripSheet 手機寬是 display:none）。
-    "popup-trip-sheet": [],
-    // ── #1566：加入行程表單與錨定選單／下拉面板（Linux 容器量測）──
-    "add-to-trip": [],
-    "favorite-add-to-trip": [],
-    "popup-trip-card-menu": [],
-    "popup-trip-actions-menu": [],
-    "popup-trip-actions-menu-viewer": [],
-    "popup-trip-card-hold": [],
-    "popup-rail-row-hold": [],
-    "trip-sort": [],
-    "popup-rail-row-menu": [],
-    "popup-trip-select": [],
-    "popup-trip-time-picker": [],
-    "favorites-list": [],
-    "favorites-search": [],
-    "pad-map": [],
-  },
+  KNOWN_TAP_VIOLATIONS: {},
 };

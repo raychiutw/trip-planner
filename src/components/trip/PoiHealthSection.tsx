@@ -6,7 +6,7 @@ import type { PoiHealthItem, PoiHealthStatus, PoiHealthStop } from '../../lib/tr
 export const POI_HEALTH_LABEL: Record<PoiHealthStatus, string> = { closed: '已歇業', missing: '缺少資料' };
 
 const STYLES = `
-.tp-ai-health-poi-tag { flex: none; padding: 4px 10px; border-radius: var(--radius-full); background: var(--tone-bg, var(--color-tertiary)); color: var(--tone-text, var(--color-foreground)); font-size: var(--font-size-caption); line-height: 16px; font-weight: 600; }
+.tp-ai-health-poi-tag { flex: none; padding: 4px 10px; border-radius: var(--radius-full); background: var(--tone-bg, var(--color-tertiary)); color: var(--tone-text, var(--color-foreground)); font-size: var(--font-size-caption); line-height: 1.333; font-weight: 600; }
 .tp-ai-health-poi .tp-form-group-card { margin: 0; padding: 0; list-style: none; }
 .tp-form-line.is-stop { padding-left: 32px; font-size: var(--font-size-subheadline); }
 .tp-form-line > .svg-icon { width: 20px; height: 20px; flex: none; color: var(--color-accent-text); }
