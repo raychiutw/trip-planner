@@ -1,5 +1,5 @@
 /**
- * usePlacesAutocomplete — typeahead hook for AddStopPage 自訂 tab + AddCustomStopPage.
+ * usePlacesAutocomplete — typeahead hook for ChangePoiPage 自訂 tab.
  *
  * v2.31.94 custom-stop-location-picker.
  *

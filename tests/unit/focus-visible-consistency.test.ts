@@ -43,8 +43,6 @@ const RING = /outline:\s*2px solid var\(--color-focus-ring\)/;
 
 /** 目標：file + 欄位選擇器片段（選擇器要「包含」該片段且含 :focus-visible）。 */
 const TARGETS: Array<[file: string, fragment: string]> = [
-  ['src/pages/AddStopPage.tsx', '.tp-add-stop-form-field textarea'],
-  ['src/pages/AddStopPage.tsx', '.tp-add-stop-form-field input'],
   ['src/components/trip/CustomPoiForm.tsx', '.tp-custom-poi-form-field textarea'],
   ['src/components/trip/CustomPoiForm.tsx', '.tp-custom-poi-form-field input'],
   ['src/components/trip/CollabPanel.tsx', '.tp-collab-add-input'],

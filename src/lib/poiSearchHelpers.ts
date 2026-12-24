@@ -21,7 +21,7 @@ export type PoiSearchTab = 'search' | 'favorites' | 'custom';
 /** Category subtab key (CATEGORY_TABS[].key)。 */
 export type PoiSearchCategory = 'all' | 'attraction' | 'food' | 'hotel' | 'shopping';
 
-export const REGION_OPTIONS = ['全部地區', '沖繩', '東京', '京都', '首爾', '台南'] as const;
+export const REGION_OPTIONS = ['全部地區', '沖繩', '東京', '京都', '首爾', '台北'] as const;
 export type RegionOption = typeof REGION_OPTIONS[number];
 
 export const CATEGORY_TABS: ReadonlyArray<{ key: PoiSearchCategory; label: string }> = [

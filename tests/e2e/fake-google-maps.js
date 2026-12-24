@@ -21,6 +21,7 @@ function installFakeGoogleMaps() {
       this.svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       this.svg.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
       this.root.append(this.svg);
+      this.root.addEventListener('pointerdown', (e) => this.startDrag(e));
       el.append(this.root);
       this.changed();
     }
@@ -33,6 +34,22 @@ function installFakeGoogleMaps() {
       this.draw();
       clearTimeout(this.timer);
       this.timer = setTimeout(() => this.handlers.idle?.forEach((fn) => fn()), 30);
+    }
+    getCenter() { const { lat, lng } = this.center; return { lat: () => lat, lng: () => lng }; }
+    startDrag(e) {
+      const start = { x: e.clientX, y: e.clientY };
+      const from = project(this.center, this.zoom);
+      let moved = false;
+      const move = (ev) => {
+        if (!moved) this.handlers.dragstart?.forEach((fn) => fn());
+        moved = true;
+        const scale = 256 * 2 ** this.zoom;
+        const x = from.x - (ev.clientX - start.x);
+        const y = from.y - (ev.clientY - start.y);
+        this.setCenter({ lng: (x / scale) * 360 - 180, lat: (Math.atan(Math.sinh((0.5 - y / scale) * 2 * Math.PI)) * 180) / Math.PI });
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', () => window.removeEventListener('pointermove', move), { once: true });
     }
     getZoom() { return this.zoom; }
     setZoom(z) { this.zoom = Math.min(z, this.maxZoom); this.changed(); }

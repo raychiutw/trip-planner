@@ -1,1172 +1,327 @@
 /**
- * AddStopPage — 加入景點到指定 day 的全頁 form (取代 AddStopModal)。
+ * AddStopPage — 新增停留點的視窗：選日期、搜尋／收藏多選、自訂，按一次 ✓ 全部加入（#1916）。
  *
- * Route: `/trip/:tripId/add-stop?day=N`
- * 對應 DESIGN.md 2026-05-03「Trip Form Pages」規範：
- *   AppShell + sticky TitleBar + content (3 tabs: 搜尋/收藏/自訂) + bottom sticky
- *   actions row。修改邏輯沿用原 AddStopModal v2.x。
- *
- * Layout:
- *   AppShell
- *     sidebar: DesktopSidebarConnected (行程 active)
- *     main:
- *       TitleBar(加入景點)  ← back / 「完成」 action button
- *       page content:
- *         tabs row (搜尋 / 收藏 / 自訂)
- *         body (search w/ region+filter+POI grid OR saved list OR custom form)
- *       bottom: sticky counter + 取消 + 完成
- *     bottomNav: GlobalBottomNav (行程 active)
- *
- * 進入路徑:
- *   - TripPage TitleBar「+ 加景點」 → navigate(`/trip/:id/add-stop?day=N`)
- *
- * 跟舊 AddStopModal 差別:
- *   - 拿掉 portal / backdrop / close X button / ESC handler
- *   - 從 props (open, tripId, dayNum, dayLabel, defaultRegion) 改 useParams +
- *     useSearchParams + 自己 fetch days 取 dayLabel
- *   - onClose / onAdded 走 useNavigateBack(routes.tripsSelected(id)) explicit URL + dispatch tp-entry-updated
- *   - 完成按鈕同時放 TitleBar action + bottom bar (兩處同步 disabled state)
+ * Route: `/trip/:tripId/add-stop?day=N&tab=search|favorites|custom`
+ * （由 main.tsx 的 SheetRoutes 畫在前一個畫面上方；手機是底部視窗，iPad 與桌機置中）。
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { DURATION_ERROR } from '../lib/timelineUtils';
-import { useNavigate, useParams } from 'react-router-dom';
-import { useStackSearchParams } from '../hooks/useStackSearchParams';
-import { useRequireAuth } from '../hooks/useRequireAuth';
-import { useNavigateBack } from '../hooks/useNavigateBack';
-import { routes } from '../lib/routes';
-import { typedApi, unwrap } from '../lib/api/typed';
-import { createEntry } from '../lib/entryMutations';
-import { recomputeFailedMessage } from '../lib/travelRecompute';
-import { buildPoiNote } from '../lib/poiNote';
-import { mapGooglePrimaryTypeToPoiType, type PoiType } from '../lib/poiCategory';
-import {
-  REGION_OPTIONS,
-  CATEGORY_TABS,
-  matchCategory,
-  normalizeSearchResults,
-  poiSearchTone,
-  poiMeta,
-  type PoiSearchTab as Tab,
-  type PoiSearchCategory,
-  type RegionOption,
-} from '../lib/poiSearchHelpers';
-import OperationShell from '../components/shell/OperationShell';
-import TitleBarPrimaryAction from '../components/shell/TitleBarPrimaryAction';
-import Icon from '../components/shared/Icon';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useParams, useSearchParams } from 'react-router-dom';
+import FormSheet from '../components/form/FormSheet';
+import { FormCheckRow, FormGroup, FormRow } from '../components/form/FormRows';
 import SearchField from '../components/shared/SearchField';
-import ToastContainer, { showToast } from '../components/shared/Toast';
-import { TripTimePicker } from '../components/TripTimePicker';
+import { showToast } from '../components/shared/Toast';
+import { TripSelect } from '../components/TripSelect';
+import CustomStopForm from '../components/trip/CustomStopForm';
+import { useCloseSheet } from '../contexts/SheetRouteContext';
+import { useCustomStop } from '../hooks/useCustomStop';
+import { usePoiFavorites, type PoiFavoriteRow } from '../hooks/usePoiFavorites';
 import { usePoiSearch } from '../hooks/usePoiSearch';
-import { useTripDestinations, useTripDays } from '../hooks/useTripRead';
-import { usePoiFavorites } from '../hooks/usePoiFavorites';
-import { usePoiSelection } from '../hooks/usePoiSelection';
+import { useRequireAuth } from '../hooks/useRequireAuth';
+import { useTripDays, useTripDestinations } from '../hooks/useTripRead';
+import { typedApi, unwrap } from '../lib/api/typed';
+import { createEntries, type CreateEntryBody } from '../lib/entryMutations';
+import { selectDefaultCenter, type Coord } from '../lib/locationPicker';
 import { regionToApiParam } from '../lib/maps/region';
-// v2.31.94/98: 自訂 tab 用 shared <CustomPoiForm> component（同 ChangePoiPage）。
-import { CustomPoiForm } from '../components/trip/CustomPoiForm';
-import { MQ_BELOW_WIDE } from '../lib/breakpoints';
-import { EditableCategoryChip } from '../components/trip/EditableCategoryChip';
-import {
-  selectDefaultCenter,
-  isValidCoord as isValidCustomCoord,
-  type Coord as CustomCoord,
-} from '../lib/locationPicker';
+import { mapGooglePrimaryTypeToPoiType, POI_TYPE_LABELS, POI_TYPE_OPTIONS, type PoiType } from '../lib/poiCategory';
+import { buildPoiNote } from '../lib/poiNote';
+import { recomputeFailedMessage } from '../lib/travelRecompute';
+import { matchCategory, normalizeSearchResults, REGION_OPTIONS, type PoiSearchCategory, type PoiSearchTab, type RegionOption } from '../lib/poiSearchHelpers';
+import type { PoiSearchResult } from '../types/poi';
 
-interface TripDestApiLite {
-  destOrder: number;
-  name: string;
-  lat?: number | null;
-  lng?: number | null;
-}
-
-interface DayApiRow {
+interface DayRow {
   id: number;
   dayNum: number;
   date?: string | null;
   dayOfWeek?: string | null;
+  timeline?: { master?: { lat?: number | null; lng?: number | null } | null }[];
 }
 
-// v2.33.34: PoiCardTone / Tab / REGION_OPTIONS / CATEGORY_TABS / matchCategory /
-// normalizeSearchResults / poiTone / poiMeta 全 extract 到
-// src/lib/poiSearchHelpers.ts (shared with ChangePoiPage)。
-type AddStopCategory = PoiSearchCategory;
-
-// v2.33.34: poiTone + poiMeta moved to src/lib/poiSearchHelpers.ts
-
-function deriveDayLabel(day: DayApiRow | null, dayNum: number): string {
-  const dayPad = String(dayNum);
-  if (!day) return `Day ${dayPad}`;
-  const date = day.date ?? '';
-  if (!date) return `Day ${dayPad}`;
-  const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(date);
-  if (!m) return `Day ${dayPad} · ${date}`;
-  const month = parseInt(m[2]!, 10);
-  const dom = parseInt(m[3]!, 10);
-  const weekdayChar = day.dayOfWeek ?? '';
-  return `Day ${dayPad} · ${month}/${dom}${weekdayChar ? `（${weekdayChar}）` : ''}`;
+interface Place {
+  id: string | number;
+  name: string;
+  address?: string | null;
+  category?: string | null;
 }
 
-const SCOPED_STYLES = `
-.tp-add-stop-page-shell {
-  min-height: 100%;
-  background: var(--color-background);
-  height: 100%;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-}
-.tp-add-stop-page-day-meta {
-  font-size: var(--font-size-footnote);
-  color: var(--color-muted);
-  padding: 12px 20px 0;
-  margin: 0;
+interface PendingStop {
+  name: string;
+  body: () => CreateEntryBody | Promise<CreateEntryBody>;
+  added: () => void;
 }
 
-/* v2.31.99 day picker chip row — 加景點時讓 user 切換目標 day */
-.tp-add-stop-daypicker {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 12px 20px 0;
-}
-.tp-add-stop-daypicker-chip { flex-direction: column; gap: 0; }
-.tp-add-stop-daypicker-chip-num {
-  font-size: var(--font-size-caption);
-  font-weight: 700;
-  line-height: 1.2;
-}
-.tp-add-stop-daypicker-chip-date {
-  font-size: var(--font-size-caption2);
-  opacity: 0.85;
-  line-height: 1.2;
-  font-variant-numeric: tabular-nums;
-}
-.tp-add-stop-daypicker-empty {
-  margin: 12px 20px 0;
-  padding: 14px;
-  border: 1px dashed var(--color-border);
-  border-radius: var(--radius-md);
-  color: var(--color-muted);
-  font-size: var(--font-size-footnote);
-  text-align: center;
-}
-@media (min-width: 768px) {
-  .tp-add-stop-daypicker { padding: 12px 24px 0; }
-  .tp-add-stop-daypicker-empty { margin: 12px 24px 0; }
-}
-.tp-add-stop-tabs {
-  display: flex; padding: 0 20px;
-  border-bottom: 1px solid var(--color-border);
-  margin-top: 8px;
-}
-.tp-add-stop-tab {
-  border: 0; background: transparent;
-  padding: 12px 16px;
-  font: inherit; font-size: var(--font-size-callout); font-weight: 600;
-  color: var(--color-muted); cursor: pointer;
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
-}
-.tp-add-stop-tab:hover { color: var(--color-foreground); }
-.tp-add-stop-tab.is-active {
-  color: var(--color-accent-text);
-  border-bottom-color: var(--color-accent);
+const TABS: { key: PoiSearchTab; label: string }[] = [
+  { key: 'search', label: '搜尋' },
+  { key: 'favorites', label: '收藏' },
+  { key: 'custom', label: '自訂' },
+];
+const CATEGORIES: { key: PoiSearchCategory; label: string }[] = [
+  { key: 'all', label: '全部' },
+  { key: 'attraction', label: '景點' },
+  { key: 'food', label: '美食' },
+  { key: 'hotel', label: '住宿' },
+  { key: 'shopping', label: '購物' },
+];
+const REGIONS = REGION_OPTIONS.map((region) => ({ value: region, label: region }));
+
+function dayLabel({ dayNum, date, dayOfWeek }: DayRow): string {
+  const [, month, day] = (date ?? '').split('-').map(Number);
+  return `Day ${dayNum}${month && day ? ` · ${month}/${day}` : ''}${dayOfWeek ? `（${dayOfWeek}）` : ''}`;
 }
 
-.tp-add-stop-body {
-  flex: 1; min-height: 0;
-  padding: 16px 20px 96px;
-  max-width: 720px;
-  width: 100%;
-  margin: 0 auto;
-}
-@media (min-width: 768px) {
-  .tp-add-stop-body { padding: 16px 24px 96px; }
+function coordOf(place: { lat?: number | null; lng?: number | null } | null | undefined): Coord | null {
+  return place?.lat != null && place.lng != null ? { lat: place.lat, lng: place.lng } : null;
 }
 
-.tp-add-stop-subtabs {
-  display: flex; flex-wrap: wrap; gap: 6px;
-  margin-bottom: 16px;
+function lastStopOf(day: DayRow | undefined): Coord | null {
+  return (day?.timeline ?? []).reduce<Coord | null>((last, { master }) => coordOf(master) ?? last, null);
 }
 
-.tp-add-stop-region-row { position: relative; margin-bottom: 14px; }
-.tp-add-stop-region-menu {
-  position: absolute; top: calc(100% + 4px); left: 0;
-  z-index: 1; min-width: 160px;
-  background: var(--color-secondary);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-md);
-  list-style: none; padding: 4px; margin: 0;
-}
-.tp-add-stop-region-menu li button {
-  width: 100%; text-align: left;
-  padding: 8px 10px;
-  border: 0; background: transparent;
-  font: inherit; font-size: var(--font-size-footnote);
-  color: var(--color-foreground); cursor: pointer;
-  border-radius: var(--radius-sm);
-}
-.tp-add-stop-region-menu li button:hover { background: var(--color-hover); }
-.tp-add-stop-region-menu li[aria-selected="true"] button {
-  background: var(--color-accent-bg);
-  color: var(--color-accent-text);
-  font-weight: 700;
+function toggled<T>(items: T[], item: T, same: (a: T, b: T) => boolean): T[] {
+  return items.some((it) => same(it, item)) ? items.filter((it) => !same(it, item)) : [...items, item];
 }
 
-.tp-add-stop-search { margin-bottom: 14px; }
-.tp-add-stop-filter-sheet {
-  margin: 0 0 12px;
-  padding: 12px;
-  background: var(--color-secondary);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  font-size: var(--font-size-footnote);
+function Message({ children, onRetry }: { children: ReactNode; onRetry?: () => void }) {
+  return (
+    <div className="tp-add-stop-message" role="status">
+      <p>{children}</p>
+      {onRetry && <button type="button" className="tp-btn tp-btn-inline" onClick={onRetry}>重試</button>}
+    </div>
+  );
 }
 
-.tp-add-stop-grid {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-.tp-add-stop-result-title {
-  font-size: var(--font-size-callout);
-  font-weight: 700;
-  margin: 0 0 10px;
-  letter-spacing: -0.005em;
-}
-.tp-add-stop-card {
-  position: relative;
-  display: block;
-  padding: 0;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-secondary);
-  overflow: hidden;
-  cursor: pointer;
-  transition: border-color 120ms, background 120ms;
-  text-align: left;
-  font: inherit;
-  color: var(--color-foreground);
-}
-.tp-add-stop-card:hover { border-color: var(--color-accent); background: var(--color-secondary); }
-.tp-add-stop-card.is-selected {
-  border-color: var(--color-accent);
-  background: var(--color-secondary);
-}
-.tp-add-stop-card-checkbox {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  pointer-events: none;
-}
-.tp-add-stop-card-photo {
-  background: var(--tone-bg);
-  color: var(--tone-text);
-  height: 96px;
-  display: grid;
-  place-items: center;
-  position: relative;
-}
-.tp-add-stop-card-photo .svg-icon {
-  width: 32px;
-  height: 32px;
-}
-.tp-add-stop-card-add {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 5px 10px;
-  border: 0;
-  border-radius: var(--radius-full);
-  background: var(--color-secondary);
-  color: var(--color-foreground);
-  font: inherit;
-  font-size: var(--font-size-caption2);
-  font-weight: 700;
-  box-shadow: var(--shadow-md);
-  pointer-events: none;
-}
-.tp-add-stop-card-add .svg-icon {
-  width: 12px;
-  height: 12px;
-}
-.tp-add-stop-card.is-selected .tp-add-stop-card-add {
-  background: var(--color-accent-fill);
-  color: var(--color-accent-foreground);
-}
-.tp-add-stop-card-body { min-width: 0; padding: 10px 12px; }
-.tp-add-stop-card-cat { margin-top: 6px; }
-.tp-add-stop-card-name {
-  font-weight: 700; font-size: var(--font-size-callout);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  letter-spacing: -0.005em;
-  margin-bottom: 4px;
-}
-.tp-add-stop-card-meta {
-  font-size: var(--font-size-caption2);
-  color: var(--color-muted);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.tp-add-stop-card-meta .svg-icon {
-  width: 10px;
-  height: 10px;
-  color: var(--color-caramel-text);
-  vertical-align: -1px;
-  margin-right: 4px;
-}
-.tp-add-stop-card-meta-sep {
-  margin: 0 6px;
-  opacity: 0.6;
+function CategoryChips({ value, onChange }: { value: PoiSearchCategory; onChange: (value: PoiSearchCategory) => void }) {
+  return (
+    <div className="tp-add-stop-chips" role="group" aria-label="分類">
+      {CATEGORIES.map(({ key, label }) => (
+        <button key={key} type="button" className={`tp-btn tp-btn-inline${key === value ? ' is-active' : ''}`} aria-pressed={key === value} onClick={() => onChange(key)}>{label}</button>
+      ))}
+    </div>
+  );
 }
 
-.tp-add-stop-empty {
-  min-height: 260px;
-  padding: 40px 20px; text-align: center;
-  color: var(--color-muted);
-  font-size: var(--font-size-callout);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-}
-.tp-add-stop-empty-icon {
-  width: 64px;
-  height: 64px;
-  border-radius: 50%;
-  background: var(--color-accent-bg);
-  color: var(--color-accent-text);
-  display: grid;
-  place-items: center;
-}
-.tp-add-stop-empty-icon .svg-icon {
-  width: 28px;
-  height: 28px;
-}
-.tp-add-stop-empty-title {
-  font-size: var(--font-size-callout);
-  font-weight: 700;
-  color: var(--color-foreground);
-}
-.tp-add-stop-empty-desc {
-  font-size: var(--font-size-footnote);
-  color: var(--color-muted);
-  max-width: 280px;
-  line-height: 1.6;
+function PlaceList<T extends Place>({ title, places, isSelected, onToggle, typeOf, onTypeChange }: {
+  title: string;
+  places: T[];
+  isSelected: (place: T) => boolean;
+  onToggle: (place: T) => void;
+  typeOf: (place: T) => PoiType;
+  onTypeChange?: (place: T, type: PoiType) => void;
+}) {
+  if (places.length === 0) return null;
+  return (
+    <FormGroup title={title}>
+      {places.map((place) => {
+        const checked = isSelected(place);
+        const type = typeOf(place);
+        return (
+          <FormCheckRow
+            key={place.id}
+            label={place.name}
+            detail={place.address}
+            checked={checked}
+            onChange={() => onToggle(place)}
+            accessory={checked && onTypeChange
+              ? <TripSelect variant="menu" ariaLabel={`${place.name}的分類`} value={type} options={POI_TYPE_OPTIONS} onChange={(next) => onTypeChange(place, next)} />
+              : <span className="tp-form-line-value">{POI_TYPE_LABELS[type]}</span>}
+          />
+        );
+      })}
+    </FormGroup>
+  );
 }
 
-.tp-add-stop-favorites-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 12px;
-  margin-bottom: 14px;
-  padding: 0 2px;
-}
-.tp-add-stop-favorites-title {
-  font-size: var(--font-size-callout);
-  font-weight: 700;
-  margin: 0;
-}
-
-.tp-add-stop-form { display: flex; flex-direction: column; gap: 14px; }
-.tp-add-stop-form-row {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-.tp-add-stop-form-row.is-full {
-  grid-template-columns: 1fr;
-}
-.tp-add-stop-form-field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-.tp-add-stop-form-field label {
-  font-size: var(--font-size-caption); font-weight: 700;
-  color: var(--color-foreground);
-}
-.tp-add-stop-form-field input,
-.tp-add-stop-form-field textarea,
-.tp-add-stop-form-select,
-.tp-add-stop-form-placeholder {
-  padding: 10px 12px; min-height: 44px;
-  border: 1px solid var(--color-border-control);
-  border-radius: var(--radius-md);
-  background: var(--color-secondary);
-  font: inherit; font-size: var(--font-size-callout);
-  color: var(--color-foreground);
-}
-.tp-add-stop-form-field textarea { min-height: 88px; resize: vertical; }
-.tp-add-stop-form-field input:focus,
-.tp-add-stop-form-field textarea:focus { border-color: var(--color-accent); }
-.tp-add-stop-form-field input:focus-visible,
-.tp-add-stop-form-field textarea:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
-.tp-add-stop-form-select,
-.tp-add-stop-form-placeholder {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.tp-add-stop-form-placeholder {
-  color: var(--color-muted);
-}
-.tp-add-stop-form-helper {
-  font-size: var(--font-size-caption2);
-  color: var(--color-muted);
-  line-height: 1.45;
-}
-.tp-add-stop-form-row-error {
-  color: var(--color-destructive);
-  font-size: var(--font-size-caption2);
-  margin-top: 2px;
-}
-@media (max-width: 760px) {
-  .tp-add-stop-form-row {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* 計數在標題列下方的 .tp-form-summary 摘要列（#1559；底部列已退役） */
-.tp-add-stop-counter {
-  font-size: var(--font-size-footnote);
-  color: var(--color-muted);
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.tp-add-stop-counter strong {
-  color: var(--color-foreground);
-  font-weight: 700;
-}
-`;
-
-// 同時是錯誤訊息與「錯誤屬於哪個欄位」的判準（#1561）
+type SearchPlace = PoiSearchResult & { id: string };
+type FavoritePlace = PoiFavoriteRow & Place;
+const samePlace = (a: Place, b: Place) => a.id === b.id;
 
 export default function AddStopPage() {
   const auth = useRequireAuth();
   const { tripId } = useParams<{ tripId: string }>();
-  // #1162：走 useStackSearchParams（非裸 useSearchParams）—— 裸 setter 會把
-  // location.state 清成 null，OperationShell 就讀不到 state.depth、桌機「‹ 返回上一層」
-  // 會消失。本頁今天的入口都沒帶 depth（latent 非現行 bug），但同一個坑；統一走 hook
-  // 並由 tests/unit/operation-shell-search-params-guard.test.ts 擋住未來的裸呼叫。
-  const [searchParams, setSearchParams] = useStackSearchParams();
-  const navigate = useNavigate();
-  const handleBack = useNavigateBack(tripId ? routes.tripsSelected(tripId) : routes.trips());
+  const [params] = useSearchParams();
+  const close = useCloseSheet();
 
-  const dayNumParam = searchParams.get('day');
-  const dayNum = dayNumParam ? parseInt(dayNumParam, 10) : NaN;
-
-  // v2.32.2 fix: 初值從 URL param 讀，讓 `/add-stop?tab=custom` direct URL 進來
-  // 直接 land 在自訂 tab（之前 hardcoded 'search'，URL param 被忽略）。
-  const initialTab: Tab = (() => {
-    const raw = searchParams.get('tab');
-    return raw === 'favorites' ? 'favorites' : raw === 'custom' ? 'custom' : 'search';
-  })();
-  const [tab, setTab] = useState<Tab>(initialTab);
-  const [category, setCategory] = useState<AddStopCategory>('all');
+  const [tab, setTab] = useState<PoiSearchTab>(() => TABS.find(({ key }) => key === params.get('tab'))?.key ?? 'search');
+  const [pickedDay, setPickedDay] = useState(() => Number(params.get('day')));
   const [query, setQuery] = useState('');
   const [region, setRegion] = useState<RegionOption>('全部地區');
-  const [regionMenuOpen, setRegionMenuOpen] = useState(false);
-  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
-  const selection = usePoiSelection<string | number>(tab, 'new', true);
-  const selectedSearch = useMemo(() => new Set(selection.selected.map((item) => String(item.key))), [selection.selected]);
-  const selectedSaved = useMemo(() => new Set(selection.selected.map((item) => Number(item.key))), [selection.selected]);
+  const [favoriteQuery, setFavoriteQuery] = useState('');
+  const [category, setCategory] = useState<PoiSearchCategory>('all');
+  const [places, setPlaces] = useState<SearchPlace[]>([]);
+  const [favorites, setFavorites] = useState<FavoritePlace[]>([]);
+  const [types, setTypes] = useState<Record<string, PoiType>>({});
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const custom = useCustomStop();
+  const customOpened = useRef(false);
+  customOpened.current ||= tab === 'custom';
 
-  // Region 不再 auto-fire search — Nominatim 公共 endpoint 1 req/s 限制，
-  // 每次開頁面 / 退到 1 字 都會 burn quota。改成 user 主動輸入才查；region
-  // 顯示在 empty state 推薦 chip 讓 user 點擊觸發。
-  const { state: searchState, retry: retrySearch } = usePoiSearch({
-    enabled: tab === 'search',
-    query: query.trim(),
-    region: regionToApiParam(region),
-    limit: 20,
-    normalise: normalizeSearchResults,
-  });
-  const searchResults = searchState.results;
+  const signedIn = !!auth.user;
+  const days = useTripDays<DayRow>(tripId, { all: true, enabled: signedIn });
+  const destinations = useTripDestinations(tripId, signedIn);
+  const { state: search, retry: retrySearch } = usePoiSearch({ query: query.trim(), region: regionToApiParam(region), limit: 20, normalise: normalizeSearchResults });
+  const { state: saved, retry: retryFavorites } = usePoiFavorites(signedIn && tab === 'favorites');
 
-  const { state: favoritesState, retry: retryFavorites } = usePoiFavorites(tab === 'favorites');
-  const poiFavorites = favoritesState.rows;
-
-  const [customTitle, setCustomTitle] = useState('');
-  const [customTime, setCustomTime] = useState('');
-  const [customDuration, setCustomDuration] = useState('');
-  const [customNote, setCustomNote] = useState('');
-  // field 標記錯誤歸屬的輸入欄位（不靠比對訊息文字）
-  const [customErr, setCustomErr] = useState<{ message: string; field?: 'duration' } | null>(null);
-  const customError = customErr?.message ?? null;
-  const setCustomError = useCallback(
-    (message: string | null, field?: 'duration') => setCustomErr(message === null ? null : { message, field }),
-    [],
+  const day = days.data?.find(({ dayNum }) => dayNum === pickedDay) ?? days.data?.[0];
+  const center = useMemo(
+    () => selectDefaultCenter({ prevEntry: lastStopOf(day), tripDestinations: (destinations ?? []).map(coordOf) }),
+    [day, destinations],
   );
-  const customDurationInvalid = customErr?.field === 'duration';
-  // v2.31.94: 自訂 tab 新增地址 typeahead + map pin 機制，確保 entry 一定有 lat/lng
-  const [customCoord, setCustomCoord] = useState<CustomCoord | null>(null);
-  const [customHintConfirmed, setCustomHintConfirmed] = useState(false);
-  // 自訂 stop 無 Google 來源 → 預設 'attraction'，使用者用 CategoryPicker 可改。
-  const [customCategory, setCustomCategory] = useState<PoiType>('attraction');
-  // 搜尋結果 per-result 分類覆寫（place_id → 使用者選的分類）。預設＝Google 自動推導。
-  const [searchCatOverride, setSearchCatOverride] = useState<Record<string, PoiType>>({});
 
-  const [submitting, setSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const customReady = custom.dirty && !custom.problem;
+  const count = places.length + favorites.length + (customReady ? 1 : 0);
+  const busy = progress !== null;
 
-  // v2.31.99: 載入所有 days 給 day picker chip row 用。currentDay 從 allDays
-  // 衍生（不另外 setState 避免兩條 state truth）。
-  // 失敗時維持 null（label 退回 Day NN）。
-  const allDays = useTripDays<DayApiRow>(tripId, { enabled: !!auth.user }).data;
+  useEffect(() => { setError(null); }, [tab]);
 
-  const currentDay = useMemo<DayApiRow | null>(() => {
-    if (!allDays || !Number.isFinite(dayNum)) return null;
-    return allDays.find((d) => d.dayNum === dayNum) ?? null;
-  }, [allDays, dayNum]);
+  const typeOf = (place: Place) => types[place.id] ?? mapGooglePrimaryTypeToPoiType(place.category);
+  const forgetType = (id: string) => setTypes(({ [id]: _, ...rest }) => rest);
+  const togglePlace = (place: SearchPlace) => {
+    if (places.some((it) => samePlace(it, place))) forgetType(place.id);
+    setPlaces(toggled(places, place, samePlace));
+  };
 
-  const hasDay = Number.isFinite(dayNum);
-
-  // v2.31.99: switch day via chip row → URL replaceState 不開新 history entry
-  const handlePickDay = useCallback((next: number) => {
-    if (next === dayNum) return;
-    const sp = new URLSearchParams(searchParams);
-    sp.set('day', String(next));
-    setSearchParams(sp, { replace: true });
-  }, [dayNum, searchParams, setSearchParams]);
-
-  // v2.31.94: 自訂 tab 在 mobile (<720) 上 redirect 到 fullpage route，避免 IME
-  // occlusion 把 280px map 整個遮蓋。Desktop 仍走 inline tab。
-  useEffect(() => {
-    if (tab !== 'custom' || !tripId || !Number.isFinite(dayNum)) return;
-    if (typeof window === 'undefined' || !window.matchMedia) return;
-    if (!window.matchMedia(MQ_BELOW_WIDE).matches) return;
-    navigate(
-      `/trip/${encodeURIComponent(tripId)}/add-custom-stop?day=${dayNum}`,
-      { replace: true },
-    );
-  }, [tab, tripId, dayNum, navigate]);
-
-  // v2.31.94: 自訂 tab 需要 trip destinations 當 map default center fallback chain
-  // v2.32.1 fix: 從 tab-gated 改 mount-gated — LocationPickerMap 鎖 mount 時
-  // initialCenter，等切到 custom tab 才 fetch 就太晚。
-  // 失敗退回 []（fallback chain 走 Tokyo 最後一道安全網）；載入中為 null。
-  const customDestinations = useTripDestinations<TripDestApiLite>(tripId, !!auth.user);
-
-  // POI search 由 usePoiSearch hook 處理 (見上方 hook call) — debounce + abort 內建
-
-  function toggleSearch(id: string) {
-    selection.toggle(id, id);
-    if (selectedSearch.has(id)) {
-        // 取消選取時清掉 per-result 分類覆寫，避免再次選取時殘留舊的手動選擇
-        // （重新選取應回到 auto-derived 預設）。
-        setSearchCatOverride((m) => {
-          if (!(id in m)) return m;
-          const cleaned = { ...m };
-          delete cleaned[id];
-          return cleaned;
-        });
+  const details = useRef(new Map<string, { hours?: string | null; priceLevel?: string | null }>());
+  const noteFor = async (place: SearchPlace) => {
+    if (!details.current.has(place.place_id)) {
+      try {
+        details.current.set(place.place_id, unwrap(await typedApi.get('/api/places/resolve', { query: { placeId: place.place_id } })) as { hours?: string | null; priceLevel?: string | null });
+      } catch { /* 查不到營業時間時，備註只放地址 */ }
     }
-  }
+    const found = details.current.get(place.place_id);
+    return buildPoiNote({ hoursRaw: found?.hours, priceLevel: found?.priceLevel, address: place.address });
+  };
 
-  function toggleSaved(id: number) {
-    selection.toggle(id, id);
-  }
-
-  const totalSelected = useMemo(() => {
-    if (tab === 'search') return selectedSearch.size;
-    if (tab === 'favorites') return selectedSaved.size;
-    return customTitle.trim() && customCoord ? 1 : 0;
-  }, [tab, selectedSearch, selectedSaved, customTitle, customCoord]);
-
-  // v2.31.99: hasDay 也成 submit gate — chip row 必須選一天才能提交
-  const confirmEnabled = hasDay && (
-    tab === 'custom'
-      ? !submitting && !!customTitle.trim() && !!customCoord
-      : totalSelected > 0 && !submitting
-  );
-
-  // v2.31.98: 自訂 tab typeahead + map handlers 移進 CustomPoiForm component。
-  // 父層只負責 fallback center 計算（依賴 trip destinations）。
-  const customInitialCenter = useMemo<CustomCoord>(() => {
-    return selectDefaultCenter({
-      prevEntry: null,
-      tripDestinations: (customDestinations ?? [])
-        .filter((d) => typeof d.lat === 'number' && typeof d.lng === 'number')
-        .map((d) => ({ lat: d.lat as number, lng: d.lng as number })),
+  const submit = async () => {
+    if (!tripId || !day) return;
+    const pending: PendingStop[] = [
+      ...places.map((place) => ({
+        name: place.name,
+        body: async () => ({ name: place.name, note: await noteFor(place), lat: place.lat, lng: place.lng, source: 'google' as const, place_id: place.place_id, poi_type: typeOf(place) }),
+        added: () => {
+          setPlaces((current) => current.filter((it) => !samePlace(it, place)));
+          forgetType(place.id);
+        },
+      })),
+      ...favorites.map((favorite) => ({
+        name: favorite.name,
+        body: () => ({ name: favorite.name, note: favorite.address ?? undefined, lat: favorite.poiLat ?? undefined, lng: favorite.poiLng ?? undefined, source: 'favorite' as const, poi_type: typeOf(favorite) }),
+        added: () => setFavorites((current) => current.filter((it) => !samePlace(it, favorite))),
+      })),
+      ...(customReady ? [{ name: custom.name.trim(), body: custom.toBody, added: custom.clear }] : []),
+    ];
+    const total = pending.length;
+    let done = 0;
+    setError(null);
+    setProgress({ done, total });
+    const { failure, recompute } = await createEntries(tripId, day.dayNum, pending.map(({ body }) => body), (index) => {
+      pending[index]!.added();
+      setProgress({ done: ++done, total });
     });
-  }, [customDestinations]);
-
-  const handleConfirm = useCallback(async () => {
-    if (submitting || !tripId || !Number.isFinite(dayNum)) return;
-    setSubmitError(null);
-
-    type Body = {
-      name: string;
-      time?: string;
-      note?: string;
-      lat?: number;
-      lng?: number;
-      source?: 'google' | 'favorite' | 'custom';
-      // #1598：Google place_id，後端只在 POI 尚無時填入
-      place_id?: string;
-      // Auto-category: Google primaryType → whitelist poi_type，後端 entries.ts 只認
-      // 這個 snake_case key（缺則 fallback 'attraction'）。
-      poi_type?: PoiType;
-    };
-
-    // custom-tab 前置驗證（early return，尚未 flip submitting）
-    if (tab === 'custom') {
-      if (!customTitle.trim()) {
-        setCustomError('請輸入標題');
-        return;
-      }
-      // v2.31.94: 自訂 stop 必須有 map pin 座標，否則 entry 會 silent drop from map
-      if (!customCoord || !isValidCustomCoord(customCoord)) {
-        setCustomError('請先在地圖上選擇位置');
-        return;
-      }
-      if (customDuration && (!Number.isInteger(Number(customDuration)) || Number(customDuration) <= 0)) {
-        setCustomError(DURATION_ERROR, 'duration');
-        return;
-      }
-    }
-
-    setSubmitting(true);
-    try {
-      let payloads: Body[] = [];
-      let payloadKeys: Array<string | number> = [];
-
-      if (tab === 'search') {
-        const selected = searchResults.filter((r) => selectedSearch.has(r.place_id));
-        payloadKeys = selected.map((r) => r.place_id);
-        // 2026-07-08：加 Google 景點時抓 Place Details，把營業時間 + 價位寫進備註
-        // （訂位 Google 無此欄位 → 留白由 user 在編輯景點頁補）。graceful：resolve
-        // 失敗（rate limit / 404 / kill switch）不 enrich，buildPoiNote fallback 地址。
-        const detailById = new Map<string, { hours?: string | null; priceLevel?: string | null }>();
-        await Promise.all(selected.map(async (r) => {
-          try {
-            const d = unwrap(await typedApi.get('/api/places/resolve', {
-              query: { placeId: r.place_id },
-            })) as unknown as { hours?: string | null; priceLevel?: string | null };
-            detailById.set(r.place_id, { hours: d.hours, priceLevel: d.priceLevel });
-          } catch {
-            // 無 enrich → note fallback 地址
-          }
-        }));
-        payloads = selected.map((r) => {
-          const d = detailById.get(r.place_id);
-          return {
-            name: r.name,
-            note: buildPoiNote({ hoursRaw: d?.hours, priceLevel: d?.priceLevel, address: r.address }),
-            lat: r.lat,
-            lng: r.lng,
-            source: 'google',
-            place_id: r.place_id,
-            poi_type: searchCatOverride[r.place_id] ?? mapGooglePrimaryTypeToPoiType(r.category),
-          };
-        });
-      } else if (tab === 'favorites') {
-        const selected = poiFavorites.filter((r) => selectedSaved.has(r.id));
-        payloadKeys = selected.map((r) => r.id);
-        payloads = selected
-          .map((r) => ({
-            name: r.poiName,
-            note: r.poiAddress ?? undefined,
-            lat: r.poiLat ?? undefined,
-            lng: r.poiLng ?? undefined,
-            source: 'favorite',
-            poi_type: mapGooglePrimaryTypeToPoiType(r.poiType),
-          }));
-      } else {
-        if (!customCoord) return; // 已前置驗證，此處供 TS 收斂
-        const note = [customDuration && `${customDuration} 分`, customNote].filter(Boolean).join(' · ') || undefined;
-        payloads = [{
-          name: customTitle.trim(),
-          time: customTime || undefined,
-          note,
-          lat: customCoord.lat,
-          lng: customCoord.lng,
-          source: 'custom',
-          poi_type: customCategory,
-        }];
-      }
-
-      if (payloads.length === 0) return;
-
-      // #1261：每筆走 entry 變更 module（emit + day-scope 重算在 module，helper single-flight 合併）。
-      const results = await Promise.all(payloads.map((body) => createEntry(tripId, dayNum, body, { queueWhenOffline: true })));
-      results.forEach((result, index) => {
-        const key = payloadKeys[index];
-        if (result.ok && key !== undefined) selection.remove(key);
-      });
-      const recomputed = await Promise.all(results.filter((result) => result.ok).map((result) => result.recompute));
-      if (recomputed.some((ok) => !ok)) {
-        showToast(recomputeFailedMessage('停留點已儲存，但車程更新失敗，重新整理後再試'), 'info', 5000);
-      }
-      const failed = results.filter((r) => !r.ok);
-      if (failed.length > 0) {
-        setSubmitError(`${failed.length}/${payloads.length} 個項目儲存失敗，請重試`);
-        return;
-      }
-      if (recomputed.every(Boolean)) showToast(`已加入 ${payloads.length} 個停留點`, 'success');
-      handleBack();
-    } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : '儲存失敗');
-    } finally {
-      setSubmitting(false);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [submitting, tab, searchResults, selectedSearch, poiFavorites, selectedSaved, customTitle, customTime, customDuration, customNote, customCoord, customCategory, searchCatOverride, tripId, dayNum, selection]);
+    void recompute.then((ok) => {
+      if (!ok) showToast(recomputeFailedMessage('停留點已儲存，但車程更新失敗，重新整理後再試'), 'info', 5000);
+    });
+    setProgress(null);
+    if (!failure) { close(); return; }
+    const kept = [total > (customReady ? 1 : 0) && '選的地點', customReady && '填的內容'].filter(Boolean).join('和');
+    setError(done === 0 ? `加入失敗，請稍後再試。你${kept}都還在。`
+      : total - done === 1 ? `已加入 ${done} 個，「${pending[done]!.name}」沒有加入。`
+        : `已加入 ${done} 個，還有 ${total - done} 個沒有加入。`);
+  };
 
   if (!auth.user) return null;
-  // v2.31.99: tripId 必填，但 dayNum 改成 optional — 沒帶 ?day=N 時 chip row
-  // 上方讓 user 選一天再 unlock form（取代既有 invalid-params blocking page）。
-  if (!tripId) {
-    return (
-      <OperationShell
-        shellClassName="tp-add-stop-page-shell"
-        testId="add-stop-page"
-        title="新增停留點"
-        back={handleBack}
-      >
-        <div style={{ padding: 24, textAlign: 'center', color: 'var(--color-muted)' }}>
-          無效的行程
-        </div>
-      </OperationShell>
-    );
-  }
 
-  const dayLabel = hasDay ? deriveDayLabel(currentDay, dayNum) : '請選擇加入哪天';
+  const results: SearchPlace[] = search.results.map((place) => ({ ...place, id: place.place_id }));
+  const shown = results.filter((place) => matchCategory(place.category, category));
+  const elsewhere = places.filter((place) => !shown.some((it) => samePlace(it, place)));
+  const savedPlaces: FavoritePlace[] = saved.rows.map((row) => ({ ...row, name: row.poiName, address: row.poiAddress, category: row.poiType }));
+  const wanted = favoriteQuery.trim().toLowerCase();
+  const matched = savedPlaces.filter(({ name, address }) => `${name}\n${address ?? ''}`.toLowerCase().includes(wanted));
+  const shownFavorites = matched.filter((place) => matchCategory(place.category, category));
+  const isPicked = (place: SearchPlace) => places.some((it) => samePlace(it, place));
+  const isPickedFavorite = (place: FavoritePlace) => favorites.some((it) => samePlace(it, place));
+  const listTitle = (title: string, picked: number) => (picked ? `已選 ${picked} 個` : title);
+  const setType = (place: SearchPlace, type: PoiType) => setTypes((current) => ({ ...current, [place.id]: type }));
+
+  const customNotice = custom.dirty && (
+    <div className="tp-add-stop-message" data-testid="add-stop-custom-notice">
+      {custom.problem
+        ? <p role="status">自訂停留點還沒填完：{custom.problem}。補完或清除後才能加入。</p>
+        : tab !== 'custom' && <p role="status">自訂停留點「{custom.name.trim()}」也會一起加入。</p>}
+      <div className="tp-add-stop-actions">
+        {tab !== 'custom' && <button type="button" className="tp-btn tp-btn-inline" onClick={() => setTab('custom')}>{custom.problem ? '繼續填寫' : '編輯'}</button>}
+        <button type="button" className="tp-btn tp-btn-inline" onClick={custom.clear}>清除自訂內容</button>
+      </div>
+    </div>
+  );
+
+  const searchMessage = search.status === 'loading' ? <Message>搜尋中…</Message>
+    : search.status === 'error' ? <Message onRetry={retrySearch}>{search.error?.message ?? '搜尋失敗，請稍後再試'}</Message>
+      : search.status === 'idle' ? <Message>輸入至少 2 個字開始搜尋，可以一次選好幾個。</Message>
+        : results.length === 0 ? <Message>找不到符合的地點，可以改用「自訂」。</Message>
+          : shown.length === 0 && <Message>沒有符合分類的搜尋結果</Message>;
+  const favoritesMessage = saved.status === 'loading' ? <Message>載入收藏…</Message>
+    : saved.status === 'error' ? <Message onRetry={retryFavorites}>載入收藏失敗，請稍後再試</Message>
+      : savedPlaces.length === 0 ? <Message>還沒有收藏的地點</Message>
+        : matched.length === 0 ? <Message>找不到符合的收藏</Message>
+          : shownFavorites.length === 0 && <Message>沒有符合分類的收藏</Message>;
 
   return (
-    <>
-      <ToastContainer />
-      <OperationShell
-        shellClassName="tp-add-stop-page-shell"
-        testId="add-stop-page"
-        title="新增停留點"
-        back={handleBack}
-        scopedStyles={SCOPED_STYLES}
-        busy={submitting}
-        errorMessage={submitError}
-        errorTestId="add-stop-error"
-        primaryAction={
-          <TitleBarPrimaryAction
-            label="完成"
-            busyLabel="加入中⋯"
-            busy={submitting}
-            disabled={!confirmEnabled}
-            onClick={() => void handleConfirm()}
-            testId="add-stop-confirm"
-          />
-        }
-        summary={
-          <span className="tp-add-stop-counter" data-testid="add-stop-counter">
-            {/* v2.31.33: mobile counter 191px 容不下完整 dayLabel（Day 01 · 7/29（三））→
-                簡化「將加入 Day 01 · 7/29（三）」為「→ Day 01」短 day index。Page header 已顯完整日期。 */}
-            {hasDay
-              ? <>已選 <strong>{totalSelected}</strong> 個 → Day {dayNum}</>
-              : <>請先選擇加入哪天</>
-            }
-          </span>
-        }
-      >
-            <div className="tp-add-stop-page-day-meta">{dayLabel}</div>
-
-            {/* v2.31.99 day picker chip row — 沒帶 ?day=N 進來時讓 user 選；帶了
-                也仍顯，可隨時切換。Day metadata 還在 fetch 時不 render
-                （allDays === null）— 避免閃爍空列。 */}
-            {allDays && allDays.length > 0 && (
-              <div
-                className="tp-add-stop-daypicker"
-                role="tablist"
-                aria-label="選擇加入哪天"
-                data-testid="add-stop-daypicker"
-              >
-                {allDays.map((d) => {
-                  const isActive = d.dayNum === dayNum;
-                  const mmdd = (d.date ?? '').slice(5).replace('-', '/');
-                  return (
-                    <button
-                      key={d.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={isActive}
-                      className={`tp-add-stop-daypicker-chip tp-btn ${isActive ? 'is-active' : ''}`}
-                      onClick={() => handlePickDay(d.dayNum)}
-                      data-testid={`add-stop-daypicker-chip-${d.dayNum}`}
-                    >
-                      <span className="tp-add-stop-daypicker-chip-num">Day {d.dayNum}</span>
-                      {mmdd && <span className="tp-add-stop-daypicker-chip-date">{mmdd}{d.dayOfWeek ? `（${d.dayOfWeek}）` : ''}</span>}
-                    </button>
-                  );
-                })}
+    <FormSheet
+      routed
+      title={count ? `新增 ${count} 個停留點` : '新增停留點'}
+      testId="add-stop-page"
+      onClose={close}
+      dirty={count > 0 || custom.dirty}
+      error={error}
+      errorTestId="add-stop-error"
+      onRetry={() => void submit()}
+      submit={{ label: '加入', onSubmit: () => void submit(), busy, disabled: !day || count === 0 || (custom.dirty && !customReady), testId: 'add-stop-confirm' }}
+    >
+      {progress && <Message>正在加入第 {Math.min(progress.done + 1, progress.total)}／{progress.total} 筆…</Message>}
+      {days.status === 'error' && <Message onRetry={days.retry}>日期載入失敗，請檢查網路後再試</Message>}
+      {days.status === 'loading' && <Message>載入日期…</Message>}
+      {days.data?.length === 0 && <Message>此行程尚無日期，請先回行程頁建立日期。</Message>}
+      {day && (
+        <div inert={busy}>
+          <FormGroup>
+            <FormRow label="加到" testId="add-stop-day" accessory={
+              <TripSelect variant="value" ariaLabel="加到" value={day.dayNum} options={days.data!.map((it) => ({ value: it.dayNum, label: dayLabel(it) }))} onChange={setPickedDay} />
+            } />
+          </FormGroup>
+          <div className="tp-segment tp-add-stop-tabs" role="radiogroup" aria-label="停留點來源">
+            {TABS.map(({ key, label }) => (
+              <button key={key} type="button" role="radio" aria-checked={key === tab} onClick={() => setTab(key)} data-testid={`add-stop-tab-${key}`}>{label}</button>
+            ))}
+          </div>
+          {tab !== 'custom' && customNotice}
+          {tab === 'search' && (
+            <>
+              <SearchField label="搜尋地點" value={query} onChange={setQuery} data-testid="add-stop-search-input" />
+              <div className="tp-add-stop-filters">
+                <TripSelect variant="value" ariaLabel="地區" value={region} options={REGIONS} onChange={setRegion} />
+                <CategoryChips value={category} onChange={setCategory} />
               </div>
-            )}
-            {!hasDay && allDays && allDays.length === 0 && (
-              <div className="tp-add-stop-daypicker-empty" data-testid="add-stop-daypicker-empty">
-                此行程尚無日期，請先在「編輯行程」設定起訖日。
-              </div>
-            )}
-
-            <div className="tp-add-stop-tabs" role="tablist" aria-label="停留點來源">
-              {([
-                { key: 'search', label: '搜尋' },
-                { key: 'favorites', label: '收藏' },
-                { key: 'custom', label: '自訂' },
-              ] as const).map((t) => (
-                <button
-                  key={t.key}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === t.key}
-                  className={`tp-add-stop-tab ${tab === t.key ? 'is-active' : ''}`}
-                  onClick={() => { selection.clear(); setSearchCatOverride({}); setTab(t.key); }}
-                  data-testid={`add-stop-tab-${t.key}`}
-                >
-                  {t.label}
-                </button>
-              ))}
+              {searchMessage}
+              <PlaceList title={listTitle('搜尋結果', shown.filter(isPicked).length)} places={shown} isSelected={isPicked} onToggle={togglePlace} typeOf={typeOf} onTypeChange={setType} />
+              <PlaceList title="其他已選的地點" places={elsewhere} isSelected={isPicked} onToggle={togglePlace} typeOf={typeOf} onTypeChange={setType} />
+            </>
+          )}
+          {tab === 'favorites' && (
+            <>
+              <SearchField label="搜尋收藏" value={favoriteQuery} onChange={setFavoriteQuery} data-testid="add-stop-favorite-search-input" />
+              <div className="tp-add-stop-filters"><CategoryChips value={category} onChange={setCategory} /></div>
+              {favoritesMessage}
+              <PlaceList title={listTitle('收藏的地點', shownFavorites.filter(isPickedFavorite).length)} places={shownFavorites} isSelected={isPickedFavorite} onToggle={(place) => setFavorites(toggled(favorites, place, samePlace))} typeOf={typeOf} />
+            </>
+          )}
+          {customOpened.current && (
+            <div hidden={tab !== 'custom'}>
+              <CustomStopForm stop={custom} initialCenter={center} />
+              {tab === 'custom' && customNotice}
             </div>
-
-            <div className="tp-add-stop-body">
-              {(tab === 'search' || tab === 'favorites') && (
-                <div className="tp-add-stop-subtabs" role="tablist" aria-label="景點類別">
-                  {CATEGORY_TABS.map((c) => (
-                    <button
-                      key={c.key}
-                      type="button"
-                      role="tab"
-                      aria-selected={category === c.key}
-                      className={`tp-add-stop-subtab tp-btn tp-btn-inline ${category === c.key ? 'is-active' : ''}`}
-                      onClick={() => setCategory(c.key)}
-                      data-testid={`add-stop-subtab-${c.key}`}
-                    >
-                      {c.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {tab === 'search' && (
-                <>
-                  <div className="tp-add-stop-region-row">
-                    <button
-                      type="button"
-                      className="tp-add-stop-region-pill tp-btn tp-btn-inline"
-                      onClick={() => setRegionMenuOpen((v) => !v)}
-                      data-testid="add-stop-region-pill"
-                      aria-haspopup="listbox"
-                      aria-expanded={regionMenuOpen}
-                    >
-                      {region} <Icon name="chevron-down" />
-                    </button>
-                    {regionMenuOpen && (
-                      <ul
-                        className="tp-add-stop-region-menu"
-                        role="listbox"
-                        aria-label="切換地區"
-                        data-testid="add-stop-region-menu"
-                      >
-                        {REGION_OPTIONS.map((opt) => (
-                          <li key={opt} role="option" aria-selected={region === opt}>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                selection.clear();
-                                setSearchCatOverride({});
-                                setRegion(opt);
-                                setRegionMenuOpen(false);
-                              }}
-                              data-testid={`add-stop-region-opt-${opt}`}
-                            >
-                              {opt}
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                  <SearchField
-                    className="tp-add-stop-search"
-                    label="搜尋景點、餐廳、住宿"
-                    value={query}
-                    onChange={(next) => { selection.clear(); setSearchCatOverride({}); setQuery(next); }}
-                    data-testid="add-stop-search-input"
-                    trailing={(
-                      <button
-                        type="button"
-                        className="tp-btn tp-btn-inline"
-                        onClick={() => setFilterSheetOpen((v) => !v)}
-                        aria-label="篩選"
-                        aria-expanded={filterSheetOpen}
-                        data-testid="add-stop-filter-btn"
-                      >
-                        <Icon name="filter" />
-                        <span>篩選</span>
-                      </button>
-                    )}
-                  />
-                  {filterSheetOpen && (
-                    <div className="tp-add-stop-filter-sheet" data-testid="add-stop-filter-sheet" role="region" aria-label="篩選">
-                      <p style={{ margin: 0, color: 'var(--color-muted)' }}>
-                        篩選功能（評分、價位、open-now）開發中。目前可用上方類別 subtab 切換 POI 類別。
-                      </p>
-                    </div>
-                  )}
-                  {searchState.status === 'loading' && <div className="tp-add-stop-empty" role="status">搜尋中⋯</div>}
-                  {searchState.status === 'error' && (
-                    <div className="tp-add-stop-empty" role="alert" aria-label="搜尋失敗">
-                      {searchState.error?.message ?? '搜尋失敗，請重試'} <button type="button" onClick={retrySearch} aria-label="重新搜尋">重新搜尋</button>
-                    </div>
-                  )}
-                  {/* v2.31.55 fix：landing empty state 之前 gate 在
-                    * `poiFavorites && poiFavorites.length > 0`，但 poiFavorites
-                    * 只在 user 切到「收藏」 tab 才 fetch（line 664-681 lazy load），
-                    * 搜尋 tab 預設 null → 永遠不 render → user 看到 blank page
-                    * 完全沒 hint「該做什麼」。decouple 條件，搜尋 tab + query 空
-                    * 一律顯示 hint。 */}
-                  {searchState.status === 'idle' && query.trim().length === 0 && category === 'all' && (
-                    <div className="tp-add-stop-empty">
-                      輸入關鍵字搜尋，或切到「收藏」 tab 從你儲存的 POI 加入
-                    </div>
-                  )}
-                  {searchState.status === 'idle' && query.trim().length === 0 && category !== 'all' && (
-                    <div className="tp-add-stop-empty">輸入「{CATEGORY_TABS.find((c) => c.key === category)?.label}」 相關關鍵字開始搜尋</div>
-                  )}
-                  {searchState.status === 'success' && searchResults.length === 0 && (
-                    <div className="tp-add-stop-empty">沒有找到結果，換個關鍵字試試</div>
-                  )}
-                  {searchResults.length > 0 && (() => {
-                    const filtered = searchResults.filter((r) => matchCategory(r.category, category));
-                    if (filtered.length === 0) {
-                      return <div className="tp-add-stop-empty">符合類別篩選的結果為 0，試著切到「為你推薦」看全部</div>;
-                    }
-                    return (
-                      <>
-                        <h3 className="tp-add-stop-result-title">
-                          {query.trim().length >= 2 ? '搜尋結果' : '熱門景點'} · {region}
-                        </h3>
-                        <div className="tp-add-stop-grid">
-                          {filtered.map((r) => {
-                            const isSelected = selectedSearch.has(r.place_id);
-                            return (
-                              <label
-                                key={r.place_id}
-                                className={`tp-add-stop-card ${isSelected ? 'is-selected' : ''}`}
-                                data-testid={`add-stop-search-card-${r.place_id}`}
-                              >
-                                <input
-                                  type="checkbox"
-                                  className="tp-add-stop-card-checkbox"
-                                  checked={isSelected}
-                                  onChange={() => toggleSearch(r.place_id)}
-                                />
-                                <div className="tp-add-stop-card-photo" data-tone={poiSearchTone(r.category)}>
-                                  <Icon name="location-pin" />
-                                </div>
-                                <span className="tp-add-stop-card-add">
-                                  <Icon name={isSelected ? 'check' : 'plus'} />
-                                  {isSelected ? '已加入' : '加入'}
-                                </span>
-                                <div className="tp-add-stop-card-body">
-                                  <div className="tp-add-stop-card-name">{r.name}</div>
-                                  <div className="tp-add-stop-card-meta">
-                                    {typeof r.rating === 'number' && (
-                                      <>
-                                        <Icon name="star" />
-                                        <span>{r.rating.toFixed(1)}</span>
-                                        <span className="tp-add-stop-card-meta-sep">·</span>
-                                      </>
-                                    )}
-                                    <span>{poiMeta(r.address, r.category)}</span>
-                                  </div>
-                                  {isSelected && (
-                                    <div
-                                      className="tp-add-stop-card-cat"
-                                      // preventDefault (not stopPropagation): the card's hidden
-                                      // checkbox toggles via LABEL ACTIVATION (a default action),
-                                      // so clicking the picker's gaps/padding would deselect the
-                                      // card. Only preventDefault cancels label activation.
-                                      onClick={(e) => e.preventDefault()}
-                                    >
-                                      <EditableCategoryChip
-                                        value={searchCatOverride[r.place_id] ?? mapGooglePrimaryTypeToPoiType(r.category)}
-                                        autoValue={mapGooglePrimaryTypeToPoiType(r.category)}
-                                        onChange={(t) =>
-                                          setSearchCatOverride((m) => ({ ...m, [r.place_id]: t }))
-                                        }
-                                        testIdPrefix={`add-stop-search-cat-${r.place_id}`}
-                                        // 搜尋卡 .tp-add-stop-card 是 overflow:hidden + ~331px 窄：compact
-                                        // 維持 in-flow 緊湊 popover，否則桌機 absolute 寬浮層會被卡片裁成碎片。
-                                        compact
-                                      />
-                                    </div>
-                                  )}
-                                </div>
-                              </label>
-                            );
-                          })}
-                        </div>
-                      </>
-                    );
-                  })()}
-                </>
-              )}
-
-              {tab === 'favorites' && (
-                <>
-                  {favoritesState.status === 'loading' && <div className="tp-add-stop-empty" role="status">載入收藏⋯</div>}
-                  {favoritesState.status === 'error' && (
-                    <div className="tp-add-stop-empty" role="alert" aria-label="載入收藏失敗">
-                      載入收藏失敗，請重試 <button type="button" onClick={retryFavorites} aria-label="重試載入收藏">重試載入收藏</button>
-                    </div>
-                  )}
-                  {favoritesState.status === 'ready' && poiFavorites.length === 0 && (
-                    <div className="tp-add-stop-empty">
-                      <div className="tp-add-stop-empty-icon"><Icon name="heart" /></div>
-                      <div className="tp-add-stop-empty-title">還沒收藏景點</div>
-                      <div className="tp-add-stop-empty-desc">在探索頁或地圖上點收藏地點，下次行程就能直接從這裡加入。</div>
-                    </div>
-                  )}
-                  {favoritesState.status === 'ready' && poiFavorites.length > 0 && (() => {
-                    const filtered = poiFavorites.filter((r) => matchCategory(r.poiType, category));
-                    if (filtered.length === 0) {
-                      return <div className="tp-add-stop-empty">符合類別篩選的收藏為 0，試著切到「為你推薦」看全部</div>;
-                    }
-                    return (
-                      <>
-                        <div className="tp-add-stop-favorites-header">
-                          <h3 className="tp-add-stop-favorites-title">收藏 · {poiFavorites.length} 個景點</h3>
-                          <button className="tp-add-stop-favorites-sort tp-btn tp-btn-inline" type="button">
-                            按收藏時間排序 <Icon name="chevron-down" />
-                          </button>
-                        </div>
-                        <div className="tp-add-stop-grid">
-                          {filtered.map((r) => {
-                            const isSelected = selectedSaved.has(r.id);
-                            return (
-                              <label
-                                key={r.id}
-                                className={`tp-add-stop-card ${isSelected ? 'is-selected' : ''}`}
-                                data-testid={`add-stop-favorites-card-${r.id}`}
-                              >
-                                <input
-                                  type="checkbox"
-                                  className="tp-add-stop-card-checkbox"
-                                  checked={isSelected}
-                                  onChange={() => toggleSaved(r.id)}
-                                />
-                                <div className="tp-add-stop-card-photo" data-tone={poiSearchTone(r.poiType)}>
-                                  <Icon name="location-pin" />
-                                </div>
-                                <span className="tp-add-stop-card-add">
-                                  <Icon name={isSelected ? 'check' : 'plus'} />
-                                  {isSelected ? '已加入' : '加入'}
-                                </span>
-                                <div className="tp-add-stop-card-body">
-                                  <div className="tp-add-stop-card-name">{r.poiName}</div>
-                                  <div className="tp-add-stop-card-meta">
-                                    {/* v2.31.17: backend SELECT 補 p.rating，favorites card 跟
-                                      * search card 一致：rating 存在則 ★ N.N · address，
-                                      * 否則只顯 address。 */}
-                                    {typeof r.poiRating === 'number' && (
-                                      <>
-                                        <Icon name="star" />
-                                        <span>{r.poiRating.toFixed(1)}</span>
-                                        <span className="tp-add-stop-card-meta-sep">·</span>
-                                      </>
-                                    )}
-                                    <span>{poiMeta(r.poiAddress, r.poiType)}</span>
-                                  </div>
-                                </div>
-                              </label>
-                            );
-                          })}
-                        </div>
-                      </>
-                    );
-                  })()}
-                </>
-              )}
-
-              {/* v2.32.1 fix: 等 destinations 載完才 mount LocationPickerMap，
-                  避免 Tokyo fallback 鎖死 initial center。 */}
-              {tab === 'custom' && customDestinations === null && (
-                <div className="tp-add-stop-empty" data-testid="add-stop-custom-loading">
-                  載入中⋯
-                </div>
-              )}
-              {tab === 'custom' && customDestinations !== null && (
-                <form onSubmit={(e) => { e.preventDefault(); void handleConfirm(); }}>
-                  <CustomPoiForm
-                    title={customTitle}
-                    onTitleChange={(v) => { setCustomTitle(v); setCustomError(null); }}
-                    coord={customCoord}
-                    onCoordChange={setCustomCoord}
-                    hintConfirmed={customHintConfirmed}
-                    onHintConfirmedChange={setCustomHintConfirmed}
-                    initialCenter={customInitialCenter}
-                    error={customError}
-                    testIdPrefix="add-stop-custom"
-                    category={customCategory}
-                    onCategoryChange={setCustomCategory}
-                    extraRows={
-                      <>
-                        <div className="tp-custom-poi-form-row">
-                          <div className="tp-custom-poi-form-field" data-testid="add-stop-custom-time">
-                            <label htmlFor="add-stop-custom-time">開始時間</label>
-                            <TripTimePicker
-                              id="add-stop-custom-time"
-                              value={customTime}
-                              onChange={setCustomTime}
-                              ariaLabel={`Day ${dayNum} 開始時間`}
-                            />
-                          </div>
-                          <div className="tp-custom-poi-form-field">
-                            <label htmlFor="add-stop-custom-duration">預估停留</label>
-                            <input
-                              id="add-stop-custom-duration"
-                              className="tp-input-short"
-                              type="number"
-                              min={1}
-                              step={1}
-                              inputMode="numeric"
-                              value={customDuration}
-                              onChange={(e) => { setCustomDuration(e.target.value); if (customDurationInvalid) setCustomError(null); }}
-                              aria-invalid={customDurationInvalid || undefined}
-                              aria-describedby={customDurationInvalid ? 'add-stop-custom-error' : undefined}
-                              placeholder="90"
-                              data-testid="add-stop-custom-duration"
-                            />
-                          </div>
-                        </div>
-                        <div className="tp-custom-poi-form-row is-full">
-                          <div className="tp-custom-poi-form-field">
-                            <label htmlFor="add-stop-custom-note">備註（選填）</label>
-                            <textarea
-                              id="add-stop-custom-note"
-                              value={customNote}
-                              onChange={(e) => setCustomNote(e.target.value)}
-                              placeholder="想看夕陽 · 推薦避開週末"
-                              data-testid="add-stop-custom-note"
-                            />
-                          </div>
-                        </div>
-                      </>
-                    }
-                  />
-                </form>
-              )}
-            </div>
-      </OperationShell>
-    </>
+          )}
+        </div>
+      )}
+    </FormSheet>
   );
 }

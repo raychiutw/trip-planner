@@ -33,7 +33,7 @@ describe('原生控制項不可寫死 color-scheme: light', () => {
 });
 
 describe('地圖座標 pill 不可淺底寫死', () => {
-  for (const f of ['src/components/trip/CustomPoiForm.tsx', 'src/pages/AddCustomStopPage.tsx']) {
+  for (const f of ['src/components/trip/CustomPoiForm.tsx']) {
     it(`${f} 的 .tp-custom-picker-coord 底色走 token`, () => {
       const block = read(f).match(/\.tp-custom-picker-coord\s*\{[^}]*\}/)![0];
       expect(block).not.toMatch(/rgba\(\s*255/);

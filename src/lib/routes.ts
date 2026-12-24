@@ -20,8 +20,10 @@ export const routes = {
   tripNotes: (tripId: string) => `/trip/${encodeURIComponent(tripId)}/notes`,
   tripPrint: (tripId: string) => `/trip/${encodeURIComponent(tripId)}/print`,
   tripMap: (tripId: string) => `/trip/${encodeURIComponent(tripId)}/map`,
-  tripAddStop: (tripId: string, dayNum: number) =>
-    `/trip/${encodeURIComponent(tripId)}/add-stop?day=${dayNum}`,
+  tripAddStop: (tripId: string, open: { day?: string | null; tab?: string | null } = {}) => {
+    const query = new URLSearchParams(Object.entries(open).filter((pair): pair is [string, string] => !!pair[1])).toString();
+    return `/trip/${encodeURIComponent(tripId)}/add-stop${query && `?${query}`}`;
+  },
   tripStopAction: (tripId: string, entryId: number, action: 'copy' | 'move') =>
     `/trip/${encodeURIComponent(tripId)}/stop/${entryId}/${action}`,
 
@@ -47,6 +49,11 @@ export const routes = {
   map: () => '/map',
   explore: () => '/explore',
 } as const;
+
+/** 行程畫面目前捲到第幾天；TripPage 隨捲動寫在網址的 `#dayN`。 */
+export function viewedDay(): string | null {
+  return /^#day(\d+)$/.exec(window.location.hash)?.[1] ?? null;
+}
 
 /**
  * Validate an untrusted `?returnTo=` / `?next=` style redirect target.

@@ -17,7 +17,6 @@ import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import AddStopPage from '../../src/pages/AddStopPage';
 import ChangePoiPage from '../../src/pages/ChangePoiPage';
 import EntryActionPage from '../../src/pages/EntryActionPage';
 import EditTripPage from '../../src/pages/EditTripPage';
@@ -66,7 +65,6 @@ function mount(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
-        <Route path="/trip/:tripId/add-stop" element={<AddStopPage />} />
         <Route path="/trip/:tripId/stop/:entryId/change-poi" element={<ChangePoiPage />} />
         <Route path="/trip/:tripId/stop/:entryId/copy" element={<EntryActionPage action="copy" />} />
         <Route path="/trip/:tripId/edit" element={<EditTripPage />} />
@@ -131,46 +129,6 @@ describe('TitleBarPrimaryAction（owner 點 1、5）', () => {
     expect(btn).toHaveAttribute('aria-busy', 'true');
     expect(btn).toHaveTextContent('建立中⋯');
     expect(btn.querySelector('.tp-titlebar-action-spinner')).not.toBeNull();
-  });
-});
-
-describe('AddStopPage', () => {
-  it('完成在標題列、無底部列、無取消鈕、計數在摘要列', async () => {
-    mount('/trip/t1/add-stop?day=1');
-    const head = headerOf();
-    const confirm = within(head).getByTestId('add-stop-confirm');
-    expect(confirm).toHaveTextContent('完成');
-    expectNoBottomBar();
-    expect(screen.queryByTestId('add-stop-cancel')).toBeNull();
-    expect(screen.getByTestId('add-stop-counter').closest('.tp-form-summary')).not.toBeNull();
-  });
-
-  it('送出失敗：role=alert 橫幅緊貼標題列，完成恢復可點可重試', async () => {
-    mount('/trip/t1/add-stop?day=1');
-    fireEvent.input(screen.getByTestId('add-stop-search-input'), { target: { value: '東京' } });
-    fireEvent.click(await screen.findByTestId('add-stop-search-card-place-1'));
-    apiFetchRaw.mockImplementation(async (path) => (path.startsWith('/poi-search') ? json({ results: [searchRow] }) : json({ error: { message: '網路異常' } }, 500)));
-    const confirm = within(headerOf()).getByTestId('add-stop-confirm');
-    fireEvent.click(confirm);
-    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
-    expectAlertRightBelowHeader(/./);
-    expect(within(headerOf()).getByTestId('add-stop-confirm')).toBeEnabled();
-  });
-
-  it('送出中：busy label、disabled、aria-busy，返回鈕停用', async () => {
-    mount('/trip/t1/add-stop?day=1');
-    fireEvent.input(screen.getByTestId('add-stop-search-input'), { target: { value: '東京' } });
-    fireEvent.click(await screen.findByTestId('add-stop-search-card-place-1'));
-    apiFetchRaw.mockImplementation(() => new Promise<Response>(() => {}));
-    fireEvent.click(within(headerOf()).getByTestId('add-stop-confirm'));
-    const confirm = await waitFor(() => {
-      const el = within(headerOf()).getByTestId('add-stop-confirm');
-      expect(el).toBeDisabled();
-      return el;
-    });
-    expect(confirm).toHaveAttribute('aria-busy', 'true');
-    expect(confirm).toHaveTextContent('加入中⋯');
-    expect(screen.getByTestId('stack-panel-back') ?? screen.getByTestId('stack-panel-close')).toBeDisabled();
   });
 });
 

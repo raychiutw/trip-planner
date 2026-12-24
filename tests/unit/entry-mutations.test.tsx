@@ -10,7 +10,7 @@ vi.mock('../../src/lib/apiClient', () => ({ apiFetchRaw: (...a: unknown[]) => ap
 const recomputeMock = vi.fn(() => Promise.resolve(null));
 vi.mock('../../src/lib/travelRecompute', () => ({ requestTravelRecompute: (...a: unknown[]) => recomputeMock(...a) }));
 
-import { setMaster, deleteEntry, updateEntry, reorderEntries, updateEntryPoi, moveEntry, createEntry, addAlternate, removeAlternate, reorderAlternates, replaceMasterPoi, copyEntry, moveEntriesBatch, addFavoriteToTrip } from '../../src/lib/entryMutations';
+import { setMaster, deleteEntry, updateEntry, reorderEntries, updateEntryPoi, moveEntry, createEntry, createEntries, addAlternate, removeAlternate, reorderAlternates, replaceMasterPoi, copyEntry, moveEntriesBatch, addFavoriteToTrip } from '../../src/lib/entryMutations';
 import { EVENT } from '../../src/lib/events';
 
 function res(status: number, body: unknown = {}) {
@@ -299,5 +299,44 @@ describe('錯誤 body 的對外形狀（遷移 typedApiRaw 前後一致）', () 
     L.off();
     expect((apiFetchRawMock.mock.calls[0] as [string])[0]).toBe('/trips/t1/days/null/entries');
     expect(L.events).toEqual([{ tripId: 't1', entryId: 1 }]);
+  });
+});
+
+describe('createEntries（一次加入多個）', () => {
+  const body = (name: string) => () => ({ name, source: 'google' as const, lat: 26, lng: 127 });
+
+  it('依序 POST，整批只通知一次、重算一次', async () => {
+    const order: string[] = [];
+    apiFetchRawMock.mockImplementation(async (_url: string, init: RequestInit) => {
+      order.push(JSON.parse(String(init.body)).name);
+      return res(201, { id: order.length });
+    });
+    recomputeMock.mockImplementationOnce(() => { order.push('重算'); return Promise.resolve(null); });
+    const L = listen();
+    const onAdded = vi.fn();
+    const r = await createEntries('t1', 2, [body('A'), body('B'), body('C')], onAdded);
+    L.off();
+    expect(order).toEqual(['A', 'B', 'C', '重算']);
+    expect(onAdded.mock.calls).toEqual([[0], [1], [2]]);
+    expect(r.failure).toBeNull();
+    expect(recomputeMock.mock.calls).toEqual([['t1', 2]]);
+    expect(L.events).toEqual([{ tripId: 't1', dayNum: 2 }]);
+  });
+
+  it('中途失敗就停：已加入的仍重算一次，後面的不送', async () => {
+    apiFetchRawMock.mockResolvedValueOnce(res(201, { id: 1 })).mockResolvedValueOnce(res(500));
+    const later = vi.fn(body('C'));
+    const onAdded = vi.fn();
+    const r = await createEntries('t1', 2, [body('A'), body('B'), later], onAdded);
+    expect(onAdded.mock.calls).toEqual([[0]]);
+    expect(r.failure).toMatchObject({ status: 500 });
+    expect(later).not.toHaveBeenCalled();
+    expect(recomputeMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('一個都沒加入就不重算', async () => {
+    apiFetchRawMock.mockResolvedValueOnce(res(500));
+    await createEntries('t1', 2, [body('A'), body('B')], vi.fn());
+    expect(recomputeMock).not.toHaveBeenCalled();
   });
 });

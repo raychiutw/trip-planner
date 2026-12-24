@@ -19,8 +19,6 @@ describe('第三欄底色', () => {
     ['pages/CollabPage.tsx', '.tp-collab-shell'],
     ['pages/TripHealthCheckPage.tsx', '.tp-ai-health-shell'],
     ['pages/TripNotesPage.tsx', '.tp-notes-shell'],
-    ['pages/AddStopPage.tsx', '.tp-add-stop-page-shell'],
-    ['pages/AddEntryPage.tsx', '.tp-add-entry-shell'],
     ['pages/EntryActionPage.tsx', '.tp-entry-action-shell'],
     ['pages/ChangePoiPage.tsx', '.tp-change-poi-page-shell'],
   ])('%s 的 %s 是頁面底，且在第三欄沒有另一套底色', (file, selector) => {

@@ -1,7 +1,7 @@
 /**
  * v2.32.1 fix — LocationPickerMap initialCenter race regression test。
  *
- * Bug context：ChangePoiPage / AddStopPage / AddCustomStopPage 用 useGoogleMap
+ * Bug context：ChangePoiPage 用 useGoogleMap
  * 一 mount 就鎖 initialCenter。原本 customDestinations 初值 []，render 跑
  * `<CustomPoiForm initialCenter={Tokyo-fallback}>`，等 fetch resolve 後 React
  * 重 render，但 useGoogleMap 不接受 dynamic center → 地圖永遠卡 Tokyo。
@@ -16,16 +16,6 @@ import path from 'node:path';
 
 const CHANGE_POI_SRC = readFileSync(
   path.resolve(__dirname, '../../src/pages/ChangePoiPage.tsx'),
-  'utf8',
-);
-
-const ADD_STOP_SRC = readFileSync(
-  path.resolve(__dirname, '../../src/pages/AddStopPage.tsx'),
-  'utf8',
-);
-
-const ADD_CUSTOM_STOP_SRC = readFileSync(
-  path.resolve(__dirname, '../../src/pages/AddCustomStopPage.tsx'),
   'utf8',
 );
 
@@ -50,33 +40,5 @@ describe('ChangePoiPage — destinations init null + render gate', () => {
 
   it('未載入時顯 placeholder loading', () => {
     expect(CHANGE_POI_SRC).toContain('change-poi-custom-loading');
-  });
-});
-
-describe('AddStopPage — destinations init null + render gate', () => {
-  it('customDestinations 初值為 null', () => {
-    expect(ADD_STOP_SRC).toMatch(/const customDestinations = useTripDestinations<TripDestApiLite>\(tripId, !!auth\.user\)/);
-  });
-
-  it('fetch effect 改 mount-gated', () => {
-    expect(ADD_STOP_SRC).not.toMatch(/if \(!auth\.user \|\| !tripId \|\| tab !== 'custom'\) return/);
-  });
-
-  it('<CustomPoiForm> render 等 customDestinations !== null', () => {
-    expect(ADD_STOP_SRC).toMatch(/tab === 'custom' && customDestinations !== null/);
-  });
-
-  it('未載入顯 placeholder loading', () => {
-    expect(ADD_STOP_SRC).toContain('add-stop-custom-loading');
-  });
-});
-
-describe('AddCustomStopPage — destinations init null + render gate', () => {
-  it('destinations 初值為 null', () => {
-    expect(ADD_CUSTOM_STOP_SRC).toMatch(/const destinations: TripDestApi\[\] \| null = bothReady[\s\S]{0,260}: null;/);
-  });
-
-  it('LocationPickerMap render 等 destinations !== null', () => {
-    expect(ADD_CUSTOM_STOP_SRC).toMatch(/destinations === null \?[\s\S]{0,200}<LocationPickerMap/);
   });
 });

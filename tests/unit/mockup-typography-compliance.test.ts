@@ -21,9 +21,6 @@ describe('mockup-parity-qa-fixes typography compliance', () => {
   // 2026-05-03 modal-to-fullpage migration: NewTripModal.tsx 已 DEL，
   // form 移到 src/pages/NewTripPage.tsx，樣式在 tokens.css 的表單視窗區塊。
   const newTripPage = readFile('src/pages/NewTripPage.tsx');
-  // 2026-05-03 modal-to-fullpage migration: AddStopModal.tsx 已 DEL，
-  // form 移到 src/pages/AddStopPage.tsx。
-  const addStopPage = readFile('src/pages/AddStopPage.tsx');
   // rev2「6 條全接」：操作頁 chrome（整頁 TitleBar / 桌機右欄 StackPanelHeader）
   // 由 OperationShell 統一負責，page heading 走它的 title prop。
   const opShell = readFile('src/components/shell/OperationShell.tsx');
@@ -66,13 +63,11 @@ describe('mockup-parity-qa-fixes typography compliance', () => {
     expect(tokens).toMatch(/\.tp-form-bar-title\s*\{[^}]*font-size:\s*var\(--font-size-/);
   });
 
-  it('AddStopPage 經 OperationShell 用共用 StackPanelHeader 處理 page heading (font-weight 700 token 治理)', () => {
+  it('OperationShell 用共用 StackPanelHeader 處理 page heading (font-weight 700 token 治理)', () => {
     // 2026-05-03 modal-to-fullpage：page heading 由 chrome 統一 render，font-weight token 化。
-    // rev2「6 條全接 → 手機也做」（2026-07-18）：AddStopPage 走 <OperationShell title=...>，
+    // rev2「6 條全接 → 手機也做」（2026-07-18）：操作頁走 <OperationShell title=...>，
     // 兩形態（桌機 panel + 手機 drill-down）都用共用 StackPanelHeader（非 TitleBar）。
-    // 驗 AddStopPage → OperationShell → StackPanelHeader 這條鏈 + heading weight 700 token 化。
-    expect(addStopPage).toMatch(/import OperationShell from/);
-    expect(addStopPage).toMatch(/<OperationShell[\s\S]*?title=/);
+    // 驗 OperationShell → StackPanelHeader 這條鏈 + heading weight 700 token 化。
     expect(opShell).toMatch(/import StackPanelHeader from/);
     expect(opShell).toMatch(/<StackPanelHeader\s/);
     // StackPanelHeader 標題 weight 700（操作頁 heading 治理）

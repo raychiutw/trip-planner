@@ -24,7 +24,7 @@ describe('REGION_OPTIONS / CATEGORY_TABS const', () => {
     expect(REGION_OPTIONS).toContain('東京');
     expect(REGION_OPTIONS).toContain('京都');
     expect(REGION_OPTIONS).toContain('首爾');
-    expect(REGION_OPTIONS).toContain('台南');
+    expect(REGION_OPTIONS).toContain('台北');
   });
 
   it('CATEGORY_TABS 5 個 entries 首位為「為你推薦」/ all', () => {

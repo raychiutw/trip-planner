@@ -11,31 +11,8 @@ import path from 'node:path';
 
 const read = (rel: string) => readFileSync(path.resolve(__dirname, '../../', rel), 'utf8');
 const EDIT_ENTRY = read('src/pages/EditEntryPage.tsx');
-const ADD_STOP = read('src/pages/AddStopPage.tsx');
 const CHANGE_POI = read('src/pages/ChangePoiPage.tsx');
 const CHIP = read('src/components/trip/EditableCategoryChip.tsx');
-
-describe('AddStopPage — search result per-result category override', () => {
-  it('imports EditableCategoryChip', () => {
-    expect(ADD_STOP).toMatch(/import \{ EditableCategoryChip \}/);
-  });
-
-  it('selected search card shows an editable chip defaulting to the auto-derived category', () => {
-    expect(ADD_STOP).toMatch(/isSelected && \(/);
-    expect(ADD_STOP).toMatch(/searchCatOverride\[r\.place_id\] \?\? mapGooglePrimaryTypeToPoiType\(r\.category\)/);
-    expect(ADD_STOP).toMatch(/autoValue=\{mapGooglePrimaryTypeToPoiType\(r\.category\)\}/);
-  });
-
-  it('search payload sends the per-result override when set, else the auto-derived poi_type', () => {
-    expect(ADD_STOP).toMatch(/poi_type: searchCatOverride\[r\.place_id\] \?\? mapGooglePrimaryTypeToPoiType\(r\.category\)/);
-  });
-
-  it('clears the per-result override on deselect (no stale manual category on reselect)', () => {
-    // toggleSearch 的 deselect 分支必須 delete searchCatOverride[id]，
-    // 否則重新選取會殘留上次手動選的分類，而非回到 auto-derived 預設。
-    expect(ADD_STOP).toMatch(/setSearchCatOverride\(\(m\) => \{[\s\S]*?delete cleaned\[id\]/);
-  });
-});
 
 describe('EditEntryPage — editable category (master + alternates)', () => {
   it('imports the reusable EditableCategoryChip', () => {

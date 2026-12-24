@@ -96,13 +96,6 @@ describe('#1162 — 操作面板 push 進更深一層時必須帶 depth', () => 
   const read = (rel: string) =>
     readFileSync(resolve(__dirname, '../..', rel), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
-  it('AddEntryPage 的「選來源」push 帶 depth（原本漏了，桌機一進去就沒有 ‹）', () => {
-    const code = read('src/pages/AddEntryPage.tsx');
-    const m = /navigate\(\s*`\/trip\/\$\{encodeURIComponent\(tripId\)\}\/stop\/0\/change-poi[^`]*`\s*,([\s\S]{0,120}?)\)/.exec(code);
-    expect(m, '找不到 AddEntryPage 進 change-poi 的 navigate —— 呼叫形狀改了，守衛要跟著改').not.toBeNull();
-    expect(m![1], 'push 進更深一層卻沒帶 state.depth').toMatch(/depth:\s*2/);
-  });
-
   it('EditEntryPage 三個同型 push 都帶 depth（回歸鎖，不要在重構時掉掉）', () => {
     const code = read('src/pages/EditEntryPage.tsx');
     // ⚠ 逐行比對，不要用 /navigate\([^)]*change-poi[^)]*\)/ —— 呼叫裡有

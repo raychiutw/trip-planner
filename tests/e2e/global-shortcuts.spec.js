@@ -52,7 +52,7 @@ test('行程詳情：⌥⇧N 新增 entry', async ({ page }) => {
   await expect(add).toBeVisible();
   await expect(add).toHaveAttribute('aria-keyshortcuts', 'Alt+Shift+N');
   await page.keyboard.press(NEW);
-  await expect(page).toHaveURL(new RegExp(`/trip/${TRIP}/add-entry`));
+  await expect(page).toHaveURL(new RegExp(`/trip/${TRIP}/add-stop`));
 });
 
 test('收藏、探索：⌥⌘F 聚焦搜尋欄', async ({ page }) => {
