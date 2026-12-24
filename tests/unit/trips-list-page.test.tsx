@@ -135,7 +135,7 @@ describe('TripsListPage', () => {
     vi.stubGlobal('fetch', mockApi([], SAMPLE));
     render(<MemoryRouter initialEntries={['/trips?selected=private-link']}><ActiveTripProvider><NewTripProvider><TripsListPage /></NewTripProvider></ActiveTripProvider></MemoryRouter>);
     await screen.findByTestId('sidebar-trip-okinawa');
-    expect(screen.getByTestId('embedded-trip-page')).toHaveAttribute('data-trip-id', 'private-link');
+    expect(screen.getByTestId(TRIP_MAIN_PORTAL_ID)).toBeInTheDocument();
     expect(screen.getByTestId('titlebar')).toHaveTextContent('private-link');
   });
 
@@ -262,12 +262,11 @@ describe('TripsListPage', () => {
     expect(screen.queryByTestId('embedded-trip-page')).toBeNull();
   });
 
-  it('mobile + ?selected=okinawa: embedded TripPage replaces card grid', async () => {
+  it('手機 + ?selected：行程詳情取代清單，和寬畫面用同一個落點（#1926）', async () => {
     mockMatchMedia(false);
     vi.stubGlobal('fetch', mockApi([{ tripId: 'okinawa' }], SAMPLE));
     render(<MemoryRouter initialEntries={['/trips?selected=okinawa']}><NewTripProvider><TripsListPage /></NewTripProvider></MemoryRouter>);
-    await waitFor(() => expect(screen.queryByTestId('embedded-trip-page')).toBeTruthy());
-    expect(screen.getByTestId('embedded-trip-page').getAttribute('data-trip-id')).toBe('okinawa');
+    expect(await screen.findByTestId(TRIP_MAIN_PORTAL_ID)).toBeInTheDocument();
     // Card grid should NOT render in main (it's been replaced)
     expect(screen.queryByTestId('trips-list-card-okinawa')).toBeNull();
   });
@@ -278,8 +277,7 @@ describe('TripsListPage', () => {
     render(<MemoryRouter initialEntries={['/trips']}><NewTripProvider><TripsListPage /></NewTripProvider></MemoryRouter>);
     await waitFor(() => expect(screen.queryByTestId('trips-list-card-okinawa')).toBeTruthy());
     fireEvent.click(screen.getByTestId('trips-list-card-okinawa'));
-    await waitFor(() => expect(screen.queryByTestId('embedded-trip-page')).toBeTruthy());
-    expect(screen.getByTestId('embedded-trip-page').getAttribute('data-trip-id')).toBe('okinawa');
+    expect(await screen.findByTestId(TRIP_MAIN_PORTAL_ID)).toBeInTheDocument();
   });
 
   it('error state on /api/my-trips 500', async () => {
@@ -405,6 +403,8 @@ describe('TripsListPage — Section 4.7 toolbar (filter/sort/search/owner)', () 
     vi.stubGlobal('fetch', mockApi([{ tripId: 'okinawa' }, { tripId: 'seoul' }, { tripId: 'taipei' }], sample));
     render(<MemoryRouter initialEntries={['/trips']}><NewTripProvider><TripsListPage /></NewTripProvider></MemoryRouter>);
     await screen.findByTestId('trips-list-card-seoul');
+    expect(screen.queryByTestId('trips-list-search-input'), '清單不放第二個搜尋欄').toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '顯示側欄' }));
     const input = screen.getByRole('searchbox', { name: '搜尋行程' });
     expect(input.closest('.tp-sidebar')).toBeTruthy();
     expect(screen.queryByTestId('trips-list-search-condition')).toBeNull();

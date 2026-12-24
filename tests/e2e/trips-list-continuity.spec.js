@@ -46,7 +46,7 @@ test('mobile list selection follows browser back and forward', async ({ page }) 
   await expect(page.getByTestId('trips-list-page')).toBeVisible();
   await page.getByTestId(`trips-list-card-${tripId}`).click();
   await expect(page).toHaveURL(new RegExp(`selected=${tripId}`));
-  await expect(page.getByTestId('trip-main-portal')).toHaveCount(0);
+  await expect(page.getByTestId('trip-hero-trip-title')).toHaveCount(1);
   await expect(page.locator('.tp-embedded-trip .tp-titlebar')).toContainText('釜山三日遊');
   await page.goBack();
   await expect(page.getByTestId(`trips-list-card-${tripId}`)).toBeVisible();

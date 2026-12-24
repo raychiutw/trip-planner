@@ -52,7 +52,6 @@ import FilterCondition from '../components/shared/FilterCondition';
 import { setTripSearch, tripMatchesSearch, useTripSearch } from '../lib/tripSearch';
 import ToastContainer from '../components/shared/Toast';
 import PageErrorState from '../components/shared/PageErrorState';
-import TripPage, { type TripPageHandle } from './TripPage';
 import { useTripPageHandle } from '../contexts/TripPageHandleContext';
 import { useTripMainPortal } from '../contexts/TripMainPortalContext';
 import { TRIP_MAIN_PORTAL_ID } from '../lib/tripStackRoutes';
@@ -620,13 +619,10 @@ export default function TripsListPage() {
     setSearchParams(next, { replace: false });
   }
 
-  // owner 2026-07-21 回報 #2「開關第三欄面板會刷新第二欄」修復：桌機不再 inline
+  // owner 2026-07-21 回報 #2「開關第三欄面板會刷新第二欄」修復：不 inline
   // render <TripPage>（見下方 embedded main JSX）—— main.tsx 的 TripPageHost 是
-  // 唯一持續存在的實例，其 ref 透過 TripPageHandleContext 往下發，這裡 desktop
-  // 用該 ref；手機仍 inline render 自己的 <TripPage>，繼續用 localTripPageRef。
-  const localTripPageRef = useRef<TripPageHandle>(null);
-  const sharedTripPageRef = useTripPageHandle();
-  const tripPageRef = isWide ? sharedTripPageRef : localTripPageRef;
+  // 唯一持續存在的實例，其 ref 透過 TripPageHandleContext 往下發。
+  const tripPageRef = useTripPageHandle();
   // portal placeholder 的 callback ref —— TripPageHost 持有的 <TripPage> 靠這個
   // 知道「現在該把內容 portal 去哪」（push-based，見 TripMainPortalContext 註解）。
   const { setPortalNode } = useTripMainPortal();
@@ -1030,13 +1026,8 @@ export default function TripsListPage() {
           TripPageHost（唯一持續存在的 <TripPage>）會把內容 portal 進來 ——
           路由切換到 /trip/:id/edit 等操作面板時，這個 placeholder 會跟著
           TripsListPage 一起 unmount，但 TripPage 本身（掛在 TripPageHost，
-          <Routes> 之上）不受影響，不會重新抓資料。手機沒有這個機制，維持
-          原本 inline render（tripPageRef 此時是 localTripPageRef）。 */}
-      {isWide ? (
-        <div ref={setPortalNode} data-testid={TRIP_MAIN_PORTAL_ID} />
-      ) : (
-        <TripPage ref={localTripPageRef} tripId={effectiveSelectedId!} noShell />
-      )}
+          <Routes> 之上）不受影響，不會重新抓資料。手機也用同一份（#1926）。 */}
+      <div ref={setPortalNode} data-testid={TRIP_MAIN_PORTAL_ID} />
     </div>
   ) : cardGridMain;
 

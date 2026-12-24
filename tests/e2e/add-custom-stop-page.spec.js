@@ -2,7 +2,7 @@
 /**
  * AddCustomStopPage E2E — mobile fullpage 自訂景點路徑
  *
- * v2.31.94 設計：mobile (≤1023px) 切自訂 tab → 自動 redirect 到
+ * v2.31.94 設計：mobile (≤719px) 切自訂 tab → 自動 redirect 到
  * `/trip/:id/add-custom-stop?day=N`（fullpage IME-safe）。本 spec 鎖 mobile
  * 路徑；desktop inline tab 路徑由 add-stop-page.spec.js 覆蓋。
  *
@@ -18,7 +18,7 @@ test.beforeEach(async ({ page }) => {
 
 test.describe('AddCustomStopPage — mobile fullpage', () => {
   test('mobile-only: page render + 4 form fields + confirm disabled until coord set', async ({ page }, testInfo) => {
-    // MobileOnlyRoute 只 render ≤1023px viewport。Desktop project (1280×800)
+    // MobileOnlyRoute 只 render ≤719px viewport。Desktop project (1280×800)
     // 進來會被 redirect 回 /trips；跳 desktop project 避免 false fail。
     testInfo.skip(!testInfo.project.name.startsWith('mobile-'), 'mobile-only route — desktop redirects to /trips');
 

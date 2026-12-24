@@ -60,7 +60,7 @@ test.describe('AddStopPage — Section 3 (modal-to-fullpage migration)', () => {
   });
 
   test('自訂 tab → form fields render + counter 顯示「已選 0 個」直到 title + coord 雙備齊', async ({ page }, testInfo) => {
-    // v2.31.94 設計：mobile (≤1023px) 切自訂 tab → 自動 redirect 到 /add-custom-stop
+    // v2.31.94 設計：mobile (≤719px) 切自訂 tab → 自動 redirect 到 /add-custom-stop
     // (fullpage IME-safe 路徑)，testid 改 add-custom-stop-* 不是 add-stop-custom-*。
     // 本 spec 鎖 desktop inline tab 路徑；mobile 由 add-custom-stop-*.spec 覆蓋。
     testInfo.skip(testInfo.project.name.startsWith('mobile-'), 'desktop-only inline tab; mobile uses /add-custom-stop fullpage');

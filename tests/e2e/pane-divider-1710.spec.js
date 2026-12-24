@@ -29,28 +29,29 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByTestId('app-shell-sheet')).toBeVisible();
 });
 
-test('分隔線是可聚焦的 separator，有可及名稱，預設 1:1', async ({ page }) => {
+test('分隔線是可聚焦的 separator，有可及名稱，預設右欄 420（#1926）', async ({ page }) => {
   const sep = page.getByRole('separator', { name: NAME });
   await expect(sep).toBeVisible();
   await expect(sep).toHaveAttribute('tabindex', '0');
   await expect(sep).toHaveAttribute('aria-orientation', 'vertical');
-  await expect(sep).toHaveAttribute('aria-valuenow', '50');
+  await expect(sep).toHaveAttribute('aria-valuenow', '60');
   const w = await widths(page);
-  expect(Math.abs(w.main - w.sheet)).toBeLessThanOrEqual(1);
+  expect([w.main, w.sheet]).toEqual([630, 420]);
 });
 
-test('方向鍵 ±2%、雙擊回 1:1', async ({ page }) => {
+test('方向鍵 ±2%、雙擊回預設寬', async ({ page }) => {
   const sep = page.getByRole('separator', { name: NAME });
   await sep.focus();
   await page.keyboard.press('ArrowRight');
-  await expect(sep).toHaveAttribute('aria-valuenow', '52');
+  await expect(sep).toHaveAttribute('aria-valuenow', '62');
   const w = await widths(page);
-  expect(w.main).toBeGreaterThan(w.sheet);
+  expect(Math.abs(w.main - 651)).toBeLessThanOrEqual(1);
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
-  await expect(sep).toHaveAttribute('aria-valuenow', '48');
+  await expect(sep).toHaveAttribute('aria-valuenow', '58');
   await sep.dblclick();
-  await expect(sep).toHaveAttribute('aria-valuenow', '50');
+  await expect(sep).toHaveAttribute('aria-valuenow', '60');
+  expect((await widths(page)).sheet).toBe(420);
 });
 
 test('拖曳改變寬度，且守住最小寬 中欄 400／右欄 360', async ({ page, browserName }) => {
@@ -60,9 +61,9 @@ test('拖曳改變寬度，且守住最小寬 中欄 400／右欄 360', async ({
   test.skip(browserName === 'webkit', 'Linux WebKit 拖過可捲動的地圖錯誤遮罩時不送滑鼠事件（#1719）');
   const sep = page.getByRole('separator', { name: NAME });
   const box = await sep.boundingBox();
-  await drag(page, box.x + 100);
+  await drag(page, box.x - 100);
   const w1 = await widths(page);
-  expect(w1.main).toBeGreaterThan(w1.sheet + 150);
+  expect(Math.abs(w1.sheet - 520)).toBeLessThanOrEqual(8);
   await drag(page, 1275);
   const w2 = await widths(page);
   expect(Math.round(w2.sheet)).toBeGreaterThanOrEqual(360);
@@ -71,6 +72,18 @@ test('拖曳改變寬度，且守住最小寬 中欄 400／右欄 360', async ({
   const w3 = await widths(page);
   expect(Math.round(w3.main)).toBeGreaterThanOrEqual(400);
   expect(Math.round(w3.main)).toBeLessThanOrEqual(401);
+});
+
+test('834 開著右欄時一樣能用方向鍵調寬度，守住右欄 360（#1926）', async ({ page }) => {
+  await page.setViewportSize({ width: 834, height: 1000 });
+  await page.goto('/trip/okinawa-trip-2026-Ray/stop/101/edit');
+  const sep = page.getByRole('separator', { name: NAME });
+  await sep.focus();
+  const before = await widths(page);
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(async () => (await widths(page)).sheet).toBeGreaterThan(before.sheet + 10);
+  for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowRight');
+  expect(Math.round((await widths(page)).sheet)).toBe(360);
 });
 
 test('手機寬度沒有分隔線', async ({ page }) => {

@@ -2,14 +2,14 @@
  * navItems — primary IA（行程 / 地圖 / 收藏 / Bot）單一來源。
  *
  * GlobalBottomNav（手機底部浮動玻璃膠囊）+ DesktopSidebar（桌機 macOS sidebar 頂部，
- * §10.1 owner 2026-07-19；Bot 放側欄最下面）共用同一份 items + active 判定，避免兩份路徑 pattern 漂移。
+ * §10.1 owner 2026-07-19）共用同一份 items + active 判定，避免兩份路徑 pattern 漂移。
  * 帳號 / 登入已移出 tab slot（手機 header 右上圓圈 / 桌機 sidebar 左下 chip）。
  *
  * 純資料 + 純函式模組（無 React / JSX）→ 可被 mock GlobalBottomNav 的測試安全共用。
  */
 
 export interface NavItem {
-  key: 'trips' | 'map' | 'expense' | 'favorites' | 'bot';
+  key: 'trips' | 'map' | 'expense' | 'favorites' | 'explore' | 'bot';
   label: string;
   href: string;
   icon: string;
@@ -19,7 +19,6 @@ export interface NavItem {
   exactOnly?: boolean;
   /** 額外 path 正則（比 prefix 更精確，例：/trip/:id/map 也算「地圖」active） */
   additionalActivePatterns?: readonly RegExp[];
-  sidebarFooter?: boolean;
   tripHref?: (tripId: string) => string;
   rootListsTrips?: boolean;
 }
@@ -40,11 +39,27 @@ export const PRIMARY_NAV_ITEMS: ReadonlyArray<NavItem> = [
   { key: 'map',       label: '地圖', href: '/map',       icon: 'nav-map', iconActive: 'nav-map-fill',   matchPrefixes: ['/map'], exactOnly: true, additionalActivePatterns: MAP_ACTIVE_PATTERNS, tripHref: (id) => `/trip/${encodeURIComponent(id)}/map` },
   { key: 'expense',   label: '分帳', href: '/expense',   icon: 'nav-split', iconActive: 'nav-split-fill', matchPrefixes: ['/expense'], exactOnly: true, additionalActivePatterns: EXPENSE_ACTIVE_PATTERNS, tripHref: (id) => `/trip/${encodeURIComponent(id)}/expense` },
   { key: 'favorites', label: '收藏', href: '/favorites', icon: 'nav-fav', iconActive: 'nav-fav-fill',   matchPrefixes: ['/favorites'], additionalActivePatterns: FAVORITES_ACTIVE_PATTERNS },
-  { key: 'bot',       label: 'Bot',  href: '/bot',       icon: 'nav-bot', iconActive: 'nav-bot-fill',   matchPrefixes: ['/bot'], sidebarFooter: true },
+  { key: 'bot',       label: 'Bot',  href: '/bot',       icon: 'nav-bot', iconActive: 'nav-bot-fill',   matchPrefixes: ['/bot'] },
   // 帳號不在 tab（HIG 4-tab，grill v2 owner 2026-07-23，supersede #1120 五-tab）：
   // 帳號入口＝手機 header 右上 <AccountCircle/> 圓圈 → Account sheet（W1）／桌機 sidebar 左下 chip。
   // 見 docs/plans/apple-hig-compliance/、DESIGN.md :247。
 ];
+
+const EXPLORE_NAV_ITEM: NavItem = { key: 'explore', label: '探索', href: '/explore', icon: 'search', iconActive: 'search', matchPrefixes: ['/explore'] };
+
+/** 側欄的主導覽：底部分頁的五項，加上手機要從收藏進去的「探索」。 */
+export const SIDEBAR_NAV_ITEMS: ReadonlyArray<NavItem> = PRIMARY_NAV_ITEMS.flatMap((item) =>
+  item.key === 'bot' ? [EXPLORE_NAV_ITEM, item] : [item]);
+
+export function sidebarActiveKey(pathname: string): NavItem['key'] | undefined {
+  return isItemActive(pathname, EXPLORE_NAV_ITEM) ? 'explore' : activeNavItem(pathname)?.key;
+}
+
+/** 底部分頁把探索記在「收藏」底下；側欄的「收藏」不能因此又回到探索。 */
+export function sidebarDestination(item: NavItem, remembered: string | null, activeTripId: string | null): string {
+  const inExplore = !!remembered && isItemActive(new URL(remembered, 'http://x').pathname, EXPLORE_NAV_ITEM);
+  return tabDestination(item, inExplore ? null : remembered, activeTripId);
+}
 
 /**
  * tab reselect（spec §1）：點擊「已在該 branch 根」的 tab → 內容捲頂（不清篩選、不重載）。

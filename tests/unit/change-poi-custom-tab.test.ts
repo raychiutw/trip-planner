@@ -88,8 +88,8 @@ describe('CustomPoiForm — shared contract', () => {
     expect(CUSTOM_FORM_SRC).toMatch(/`\$\{testIdPrefix\}-hint`/);
   });
 
-  it('embeds two-pane media query for ≥1024px (mockup C)', () => {
-    expect(CUSTOM_FORM_SRC).toMatch(/@media\s*\(min-width:\s*1024px\)/);
-    expect(CUSTOM_FORM_SRC).toMatch(/grid-template-columns:\s*380px\s+1fr/);
+  it('各寬度都是單欄，右欄 420 放得下（#1926）', () => {
+    expect(CUSTOM_FORM_SRC).not.toMatch(/380px/);
+    expect(CUSTOM_FORM_SRC).toMatch(/\.tp-custom-poi-form-map-pane \{[^}]*flex-direction:\s*column/);
   });
 });

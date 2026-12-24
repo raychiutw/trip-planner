@@ -16,12 +16,13 @@ const SRC = readFileSync(
 );
 
 describe('alt-row mobile responsive layout', () => {
-  it('@media max-width: 640px breakpoint 存在', () => {
-    expect(SRC).toMatch(/@media \(max-width: 640px\) \{[\s\S]*tp-edit-entry-alt-row/);
+  it('以區塊寬度 640px 為分界，手機與右欄（360–420）都會換行（#1926）', () => {
+    expect(SRC).toMatch(/\.tp-edit-entry-alternates \{[^}]*container-type: inline-size/);
+    expect(SRC).toMatch(/@container \(max-width: 640px\) \{[\s\S]*tp-edit-entry-alt-row/);
   });
 
   it('mobile alt-row flex-wrap + align-items flex-start (action drops below)', () => {
-    expect(SRC).toMatch(/@media \(max-width: 640px\)[\s\S]*tp-edit-entry-alt-row \{[\s\S]*flex-wrap: wrap[\s\S]*align-items: flex-start/);
+    expect(SRC).toMatch(/@container \(max-width: 640px\)[\s\S]*tp-edit-entry-alt-row \{[\s\S]*flex-wrap: wrap[\s\S]*align-items: flex-start/);
   });
 
   it('mobile meta flex-basis ~ 100% (扣掉 order 28px) → 取近全寬', () => {

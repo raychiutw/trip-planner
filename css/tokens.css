@@ -1,7 +1,7 @@
 /* ===== tokens.css — V2 Terracotta Design System (single-theme, Inter + Noto Sans TC) ===== */
 
 /* 斷點對應（CSS @media 不能用變數；JS 端單一來源是 src/lib/breakpoints.ts，改值時兩處＋DESIGN.md 一起改）：
- * 720 寬版（BP_WIDE）· 1024 桌機（BP_DESKTOP）· 1200 側欄自動收合（BP_SIDEBAR_AUTO_COLLAPSE，max-width 用 1199.98）。 */
+ * 720 主區＋右欄（BP_WIDE）· 1024 側欄固定（BP_DESKTOP）。 */
 
 /* F004: 讓瀏覽器原生 UI（scrollbar、form element、selection）在 dark mode 下自動跟隨 */
 html { color-scheme: light dark; }
@@ -110,23 +110,21 @@ body:not(.dark) { color-scheme: light; }
     --spacing-8: 32px;
     --spacing-10: 40px;
 
-    /* AppShell layout grid templates.
-     *   ≥1024px: 3-pane rev2 (sidebar 216 / 中欄行程 1fr / 右欄地圖 1fr — owner 2026-07-17)
-     *   720–1023px: 頂部 bar（root tab）+ 左欄行程清單 240px，無右欄（#1713）
-     *   <720px: single-column + 底部浮動玻璃膠囊 tab
+    /* AppShell layout grid templates（#1926，只看可用寬度）。
+     *   ≥1024px: 側欄 230（含左側 12 的間距）／主區／右欄
+     *   720–1023px: 側欄收起，主區／右欄；沒開右欄時主區滿版
+     *   <720px（<1024px 起沒有固定側欄）: 單欄 + 底部浮動玻璃膠囊 tab
+     * 右欄佔主區＋右欄的 45%，最窄 360、最寬 420（和 App 相同）；拖過分隔線後由 usePaneDivider 給寬度。
      */
-    --grid-3pane-desktop: 216px 1fr 1fr;
-    --grid-2pane-desktop: 216px 1fr;
+    --grid-pane-desktop: minmax(0, 1fr) clamp(360px, (100% - 230px) * 0.45, 420px);
+    --grid-pane-medium: minmax(0, 1fr) clamp(360px, 45%, 420px);
     /* #1140 item 8/9（owner 2026-07-24「輸入框/地圖 POI 卡與 root tab 間距過高」）：底部浮動玻璃
      * 膠囊實測 top 距螢幕底 72px（bottom:12px + 膠囊高 60px）。此值＝底部互動元件（聊天 composer /
      * 地圖 POI 卡）為膠囊讓位的高度 → 72 + 8px 呼吸間距 = 80px（原 88 讓 composer 間距 16px、
      * 地圖卡因另疊 12px 達 28px）。消費端見 ChatPage `.tp-chat-composer`、MapPage `.map-page-cards`
      * （後者已同步移除多疊的 12px）。 */
     --nav-height-mobile: 80px;
-    --sidebar-width-desktop: 216px;
-    /* 寬版 720–1023px（#1713）：左欄只放行程清單 240px；頂部 bar 56px（品牌＋root tab）。 */
-    --sidebar-width-wide: 240px;
-    --topbar-height-wide: 56px;
+    --sidebar-width-desktop: 230px;
 
     /* Font size */
     --font-size-large-title: 2.125rem;
@@ -1398,8 +1396,7 @@ body.dark {
 .tp-page-bottom-bar--end { justify-content: flex-end; }
 @media (min-width: 1024px) {
   .tp-page-bottom-bar {
-    /* W5 G16：原 hardcoded 240px 與實際桌機 sidebar 216px（--sidebar-width-desktop）
-     * 差 24px，底部列左緣沒對齊 sidebar 右緣、露出一條中欄。改用同一 token 對齊。 */
+    /* W5 G16：左緣用 --sidebar-width-desktop 對齊 sidebar 右緣，不寫死數字。 */
     left: var(--sidebar-width-desktop);
     padding: 16px 32px max(16px, env(safe-area-inset-bottom, 16px));
   }
@@ -1642,8 +1639,7 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
 /* W2 keep-alive：<Outlet/> 的 portal 落點。用 display:contents 讓這層 wrapper div
  * 不生成 box —— 操作頁內容（OperationShell panel）直接 participate 父層 layout，
  * 完全複製「Outlet 直接當 sheet content / 直接全頁」的原結構，portal 只是換 DOM 家。 */
-.tp-stack-sheet-slot,
-.tp-stack-mobile-host { display: contents; }
+.tp-movable-host { display: contents; }
 
 /* ===== MapEntryCard — horizontal snap-scroll item (V2 Terracotta Map page) ===== */
 .tp-map-entry-cards {
