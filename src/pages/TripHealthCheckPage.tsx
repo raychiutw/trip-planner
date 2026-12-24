@@ -18,12 +18,14 @@ import OperationShell from '../components/shell/OperationShell';
 import GlobalBottomNav from '../components/shell/GlobalBottomNav';
 import Icon from '../components/shared/Icon';
 import AskBotPanel from '../components/bot/AskBotPanel';
+import PoiHealthSection, { POI_HEALTH_LABEL } from '../components/trip/PoiHealthSection';
 import { jsonData, typedApiRaw } from '../lib/api/typed';
 import { formatBotAttribution } from '../lib/botAttribution';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useNavigateBack } from '../hooks/useNavigateBack';
 import { canEditTrip, useMyTrips } from '../hooks/useMyTrips';
+import { useTripPoiHealth } from '../hooks/useTripPoiHealth';
 import { routes } from '../lib/routes';
 
 type Severity = 'high' | 'medium' | 'low';
@@ -119,6 +121,15 @@ const SCOPED_STYLES = `
   color: var(--color-muted);
 }
 .tp-ai-health-hero .meta.is-active { color: var(--color-accent); }
+
+.tp-ai-health-poi-counts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.tp-ai-health-poi-tag {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  background: var(--color-tertiary); color: var(--color-foreground);
+  font-size: var(--font-size-caption); line-height: 16px; font-weight: 600;
+}
 
 /* Empty CTA */
 .tp-ai-health-empty {
@@ -357,7 +368,7 @@ export default function TripHealthCheckPage() {
   const { user } = useCurrentUser();
   const { tripId } = useParams<{ tripId: string }>();
   const { trips: myTrips } = useMyTrips(user?.id);
-  const canAskBot = canEditTrip(myTrips?.find((t) => t.tripId === tripId), user?.id);
+  const canEdit = canEditTrip(myTrips?.find((t) => t.tripId === tripId), user?.id);
   const navigate = useNavigate();
   const handleBack = useNavigateBack(tripId ? routes.tripsSelected(tripId) : routes.trips());
 
@@ -401,6 +412,8 @@ export default function TripHealthCheckPage() {
     }
   }, [tripId]);
 
+  const poiHealth = useTripPoiHealth(tripId, isAuthed);
+
   useEffect(() => { if (isAuthed) void loadReport(); }, [isAuthed, loadReport]);
 
   useEffect(() => {
@@ -424,10 +437,20 @@ export default function TripHealthCheckPage() {
     navigate(`${routes.trip(tripId)}?day=${day}`);
   }, [navigate, tripId]);
 
-  const goToEntry = useCallback((entryId: number) => {
-    if (!tripId) return;
-    navigate(`/trip/${encodeURIComponent(tripId)}/stop/${entryId}/edit`);
-  }, [navigate, tripId]);
+  const entryLink = useCallback((entryId: number, dayNum?: number): { to: string; state?: unknown } => {
+    if (canEdit) return { to: `/trip/${encodeURIComponent(tripId ?? '')}/stop/${entryId}/edit` };
+    const focusDay = dayNum == null ? '' : `&focusDay=${dayNum}`;
+    return {
+      to: `${routes.tripsSelected(tripId ?? '')}&focus=${entryId}${focusDay}`,
+      state: { scrollAnchor: `entry-${entryId}` },
+    };
+  }, [canEdit, tripId]);
+
+  const goToEntry = useCallback((entryId: number, dayNum?: number) => {
+    const { to, state } = entryLink(entryId, dayNum);
+    if (state) navigate(to, { state });
+    else navigate(to);
+  }, [navigate, entryLink]);
 
   if (!auth.user || !tripId) {
     return null;
@@ -477,9 +500,16 @@ export default function TripHealthCheckPage() {
           ) : (
             <div className="meta">尚未有健檢報告</div>
           )}
+          {poiHealth.status === 'ready' && poiHealth.data.closed + poiHealth.data.missing > 0 && (
+            <div className="tp-ai-health-poi-counts" data-testid="ai-health-poi-counts">
+              {(['closed', 'missing'] as const).map((status) => poiHealth.data[status] > 0 && (
+                <span key={status} className="tp-ai-health-poi-tag">{POI_HEALTH_LABEL[status]} {poiHealth.data[status]}</span>
+              ))}
+            </div>
+          )}
         </div>
 
-        {canAskBot && (
+        {canEdit && (
           <AskBotPanel
             command={`幫我健檢『${tripTitle}』`}
             hint="把這句話貼給你的 Bot，它會讀取行程、找出問題，並把報告寫回這裡。"
@@ -500,7 +530,7 @@ export default function TripHealthCheckPage() {
             <div className="icon-bubble" aria-hidden="true">
               <Icon name="sparkle" />
             </div>
-            {canAskBot ? (
+            {canEdit ? (
               <>
                 <h2>尚未健檢過此行程</h2>
                 <div className="sub">請你的 Bot 檢視整份行程，找出時間衝突、距離過遠、漏掉必排景點等問題，報告會顯示在這裡。</div>
@@ -580,7 +610,7 @@ export default function TripHealthCheckPage() {
                               <button
                                 type="button"
                                 className="action is-primary"
-                                onClick={() => goToEntry(f.actionTarget!.entryId!)}
+                                onClick={() => goToEntry(f.actionTarget!.entryId!, f.actionTarget!.day)}
                                 data-testid={`ai-health-finding-goto-entry-${sev}-${idx}`}
                               >
                                 前往景點
@@ -607,6 +637,14 @@ export default function TripHealthCheckPage() {
 
             <div className="tp-ai-health-footnote">僅供參考</div>
           </div>
+        )}
+
+        {!initialLoading && (
+          <PoiHealthSection
+            read={poiHealth}
+            onRetry={() => void poiHealth.reload()}
+            stopLink={(stop) => entryLink(stop.entryId, stop.dayNum)}
+          />
         )}
       </div>
     </>

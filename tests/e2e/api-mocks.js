@@ -1091,6 +1091,10 @@ async function setupApiMocks(page, { ledgers: ledgerSeed } = {}) {
       return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'Not found' }) });
     }
 
+    if (/^\/api\/trips\/[^/]+\/health$/.test(path)) {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ version: 1, closed: 0, missing: 0, items: [] }) });
+    }
+
     // Pattern: /api/trips/:id (trip meta)
     const metaMatch = path.match(/^\/api\/trips\/([^/]+)$/);
     if (metaMatch) {
