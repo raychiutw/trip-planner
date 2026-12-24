@@ -58,6 +58,7 @@
 | `/s/:token` | TripSharePage | 已取證 | 14 | trip-share（mock `GET /api/share/:token`；資料取自既有行程 mock，所以起訖時間顯示「—」、副標的國別是 mock 原值） |
 | `/developer/apps` | DeveloperAppsPage | 已取證 | 5 | developer-apps |
 | `/developer/apps/new` | DeveloperAppNewPage | 已取證 | 3 | developer-apps-new |
+| `/developer/apps/:clientId/edit` | DeveloperAppEditPage | 已取證（#1927 編輯與停用，疊在應用列表上的視窗） | 0 | developer-app-edit、developer-app-edit-bottom（最下方的停用）、developer-app-edit-invalid（欄位錯誤）、developer-app-edit-failed（儲存失敗）、developer-app-edit-load-error（載入失敗）、developer-app-edit-suspended（已停用）、popup-developer-app-suspend（停用確認） |
 | `/oauth/consent` | ConsentPage | 已取證 | 1 | oauth-consent、oauth-consent-unknown-scope、oauth-consent-error |
 | `/oauth/authorize` | OauthAuthorizePage | 已取證 | 0 | oauth-authorize、oauth-authorize-scopes、oauth-authorize-mcp、oauth-authorize-mcp-localhost、oauth-authorize-mcp-step2（MCP OAuth 兩步驟同意頁，#1775）、oauth-authorize-login、oauth-authorize-login-error、oauth-authorize-error（走埠 3001 的建置，憑證種進 IndexedDB） |
 | `/invite` | InvitePage | 已取證 | 1 | invite、invite-invalid |

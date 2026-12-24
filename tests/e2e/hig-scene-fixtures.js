@@ -206,6 +206,18 @@ const openRegionInput = async (page) => {
   await page.getByTestId('explore-region-pill').click();
   await page.getByTestId('explore-region-option-custom').click();
 };
+const DEV_APP = {
+  client_id: 'tp_app', app_name: 'Travel App', client_type: 'public', app_description: '把行程同步到行事曆', app_logo_url: null, homepage_url: 'https://example.com',
+  redirect_uris: ['https://example.com/auth/callback', 'http://localhost:8787/callback'], allowed_scopes: ['openid', 'profile'], status: 'active',
+  created_at: '2026-09-26T00:00:00Z', updated_at: '2026-09-26T00:00:00Z',
+};
+const DEV_APP_EDIT = { path: '/developer/apps/tp_app/edit', scope: '[data-testid="dev-app-edit"]' };
+const stubDevApp = (over = {}, write) => (page) =>
+  page.route(/\/api\/dev\/apps\/tp_app$/, (r) => r.fulfill(r.request().method() === 'GET' ? json({ ...DEV_APP, ...over }) : write));
+const saveDevApp = async (page, uris) => {
+  await page.getByTestId('dev-app-edit-uris').fill(uris);
+  await page.getByTestId('dev-app-edit-submit').click();
+};
 const SESSION_IPHONE = '/account/sessions/iphone';
 const stubSessionRevoke = (response) => (page) =>
   page.route(/\/api\/account\/sessions\/iphone$/, (r) =>
@@ -672,6 +684,13 @@ const SCENES = [
   { name: 'bot-connect-recreate-done', ...BOT_RECREATE, act: connectThrough('done', { mode: null }), proof: 'connect-bot-revoke-old' },
   { name: 'developer-apps', path: '/developer/apps' },
   { name: 'developer-apps-new', path: '/developer/apps/new' },
+  { name: 'developer-app-edit', ...DEV_APP_EDIT, viewports: EVERY, stub: stubDevApp(), proof: 'dev-app-edit-name' },
+  { name: 'developer-app-edit-bottom', ...DEV_APP_EDIT, viewports: SHEET, stub: stubDevApp(), act: (page) => page.getByTestId('dev-app-edit-suspend').scrollIntoViewIfNeeded(), proof: 'dev-app-edit-suspend' },
+  { name: 'developer-app-edit-invalid', ...DEV_APP_EDIT, viewports: SHEET, stub: stubDevApp({}, json({ error: { code: 'DATA_VALIDATION', message: 'redirect_uris[1] 必須是 HTTPS（localhost 例外）' } }, 400)), act: (page) => saveDevApp(page, 'https://example.com/auth/callback\nhttp://example.com/callback'), proofText: '第 2 行不正確：必須是 HTTPS', intended: '400 /api/dev/apps' },
+  { name: 'developer-app-edit-failed', ...DEV_APP_EDIT, stub: stubDevApp({}, json(errBody('SYS_INTERNAL'), 500)), act: (page) => saveDevApp(page, 'https://example.com/new'), proof: 'dev-app-edit-error', proofText: '儲存應用程式失敗', intended: '500 /api/dev/apps' },
+  { name: 'developer-app-edit-load-error', ...DEV_APP_EDIT, stub: (page) => page.route(/\/api\/dev\/apps\/tp_app$/, (r) => r.fulfill(json(errBody('SYS_INTERNAL'), 500))), proof: 'dev-app-edit-load-error', intended: '500 /api/dev/apps' },
+  { name: 'developer-app-edit-suspended', ...DEV_APP_EDIT, stub: stubDevApp({ status: 'suspended' }), act: (page) => page.getByText('已停用').last().scrollIntoViewIfNeeded(), proofText: '已停用', proofAbsent: { selector: '[data-testid="dev-app-edit-suspend"]', why: '已停用的應用不該還能停用' } },
+  { name: 'popup-developer-app-suspend', path: DEV_APP_EDIT.path, viewports: SHEET, stub: stubDevApp(), act: (page) => page.getByTestId('dev-app-edit-suspend').click(), scope: '[data-testid="confirm-modal"]', proof: 'confirm-modal-confirm', proofText: '使用這個應用的人會無法再登入' },
   // ── 認證與帳號類補強（#1565）：變更密碼的各狀態、OAuth 授權與同意 ──
   { name: 'change-password', ...CHANGE_PASSWORD, stub: stubChangePassword(), proof: 'change-password-page' },
   { name: 'change-password-current-invalid', ...CHANGE_PASSWORD, stub: stubChangePassword(pwError('CHANGE_PASSWORD_CURRENT_INVALID', '目前密碼不正確', 403)), act: submitPasswordChange, proofText: '目前密碼不正確', intended: '403 /api/account/password' },

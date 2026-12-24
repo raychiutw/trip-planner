@@ -1,8 +1,9 @@
 import { routes } from './routes';
 
 const CONFLICTS = /^\/trip\/([^/]+)\/expense\/conflicts\/?$/;
-const SHEET_PATHS: readonly RegExp[] = [/^\/trips\/new\/?$/, /^\/trip\/([^/]+)\/edit\/?$/, CONFLICTS];
-const BACKGROUND_PATHS = /^\/(trips|map|expense|favorites|explore|bot|add-to-trip|trip)(\/|$)/;
+const DEVELOPER_APP = /^\/developer\/apps\/([^/]+)\/edit\/?$/;
+const SHEET_PATHS: readonly RegExp[] = [/^\/trips\/new\/?$/, /^\/trip\/([^/]+)\/edit\/?$/, CONFLICTS, DEVELOPER_APP];
+const BACKGROUND_PATHS = /^\/(trips|map|expense|favorites|explore|bot|add-to-trip|trip)(\/|$)|^\/developer\/apps\/?$/;
 
 /** 用視窗畫在前一個畫面上方的網址。 */
 export function isSheetPath(pathname: string): boolean {
@@ -17,6 +18,7 @@ export function canBeSheetBackground(pathname: string): boolean {
 /** 直接打開視窗網址時，下面要放的畫面。 */
 export function defaultSheetBackground(pathname: string): string {
   if (CONFLICTS.test(pathname)) return pathname.replace(/\/conflicts\/?$/, '');
+  if (DEVELOPER_APP.test(pathname)) return routes.developerApps();
   const tripId = /^\/trip\/([^/]+)\/edit\/?$/.exec(pathname)?.[1];
   return tripId ? routes.tripsSelected(decodeURIComponent(tripId)) : routes.trips();
 }

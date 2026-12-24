@@ -41,6 +41,7 @@ export const routes = {
   // Developer
   developerApps: () => '/developer/apps',
   developerAppNew: () => '/developer/apps/new',
+  developerAppEdit: (clientId: string) => `/developer/apps/${encodeURIComponent(clientId)}/edit`,
 
   // Other top-level
   bot: () => '/bot',

@@ -116,16 +116,17 @@ it('被視窗蓋住的頁面不自己轉去登入（視窗的程式可能比它�
 
 describe('哪些網址是視窗', () => {
   it.each([
-    ['/trips/new', true], ['/trip/a/edit', true], ['/trip/a/expense/conflicts', true], ['/trip/a/expense', false], ['/trip/a/stop/1/edit', false], ['/trips', false],
+    ['/trips/new', true], ['/trip/a/edit', true], ['/trip/a/expense/conflicts', true], ['/trip/a/expense', false], ['/trip/a/stop/1/edit', false], ['/trips', false], ['/developer/apps/tp_a/edit', true], ['/developer/apps/new', false], ['/developer/apps', false],
   ])('%s → %s', (path, expected) => expect(isSheetPath(path)).toBe(expected));
 
   it.each([
-    ['/trips', true], ['/trip/a/notes', true], ['/map', true], ['/login', false], ['/account', false], ['/trip/a/print', false], ['/trips/new', false],
+    ['/trips', true], ['/trip/a/notes', true], ['/map', true], ['/login', false], ['/account', false], ['/trip/a/print', false], ['/trips/new', false], ['/developer/apps', true], ['/developer/apps/new', false],
   ])('%s 可以留在下面：%s', (path, expected) => expect(canBeSheetBackground(path)).toBe(expected));
 
   it('預設畫面', () => {
     expect(defaultSheetBackground('/trips/new')).toBe('/trips');
     expect(defaultSheetBackground('/trip/a%20b/edit')).toBe('/trips?selected=a%20b');
     expect(defaultSheetBackground('/trip/a%20b/expense/conflicts')).toBe('/trip/a%20b/expense');
+    expect(defaultSheetBackground('/developer/apps/tp_a/edit')).toBe('/developer/apps');
   });
 });

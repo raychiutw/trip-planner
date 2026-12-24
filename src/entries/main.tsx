@@ -94,6 +94,7 @@ const ForgotPasswordPage = lazyWithRetry(() => import('../pages/ForgotPasswordPa
 const ResetPasswordPage = lazyWithRetry(() => import('../pages/ResetPasswordPage'));
 const VerifyEmailPage = lazyWithRetry(() => import('../pages/VerifyEmailPage'));
 const DeveloperAppsPage = lazyWithRetry(() => import('../pages/DeveloperAppsPage'));
+const DeveloperAppEditPage = lazyWithRetry(() => import('../pages/DeveloperAppEditPage'));
 const DeveloperAppNewPage = lazyWithRetry(() => import('../pages/DeveloperAppNewPage'));
 const SessionsPage = lazyWithRetry(() => import('../pages/SessionsPage'));
 const SessionDetailPage = lazyWithRetry(() => import('../pages/SessionDetailPage'));
@@ -282,6 +283,7 @@ function SheetRoutes() {
         <Route path="/trips/new" element={<NewTripPage />} />
         <Route path="/trip/:tripId/edit" element={<EditTripPage />} />
         <Route path="/trip/:tripId/expense/conflicts" element={<ExpenseConflictsPage />} />
+        <Route path="/developer/apps/:clientId/edit" element={<DeveloperAppEditPage />} />
       </Routes>
     </Suspense>
   );
