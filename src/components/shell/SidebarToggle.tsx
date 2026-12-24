@@ -1,13 +1,15 @@
 /** 側欄切換鈕（#1708）：側欄看得到時在側欄最下面，收起後浮在主區左上（AppShell 渲染 float 版）。 */
+import type { Ref } from 'react';
 import { toggleSidebar, useSidebarState } from '../../lib/sidebarCollapse';
 import { shortcutAttrs, shortcutTitle } from '../../lib/globalShortcuts';
 
-export default function SidebarToggle({ float = false, inert }: { float?: boolean; inert?: boolean }) {
+export default function SidebarToggle({ float = false, inert, ref }: { float?: boolean; inert?: boolean; ref?: Ref<HTMLButtonElement> }) {
   const state = useSidebarState();
   const collapsed = state === 'hidden';
   const label = collapsed ? '顯示側欄' : '隱藏側欄';
   return (
     <button
+      ref={ref}
       type="button"
       id={float ? 'sidebar-toggle' : undefined}
       className={float ? 'tp-sidebar-toggle tp-sidebar-toggle-float' : 'tp-sidebar-toggle'}

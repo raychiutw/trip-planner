@@ -358,13 +358,14 @@ function TripPageInner(
   // 持續記住 .app-shell-main 捲動位置（rAF-throttled），供編輯 / 新增景點 / 子頁返回
   // 時還原（不移動頁面）。不能等 unmount 才讀 — 屆時 timeline 已被移除、scrollTop 被
   // clamp 成 0。scroll listener 只在真的捲動時 fire，fresh mount 停在 0 不會誤存。
+  // 切換行程時容器沿用，內容變短會觸發一次捲動；初始定位完成前不記，免得存成新行程的位置。
   useEffect(() => {
     if (!activeTripId) return;
     const el = document.querySelector<HTMLElement>('.app-shell-main');
     if (!el) return;
     let raf = 0;
     const onScroll = () => {
-      if (raf) return;
+      if (raf || !initialScrollDone.current) return;
       raf = requestAnimationFrame(() => { raf = 0; rememberScroll(activeTripId); });
     };
     el.addEventListener('scroll', onScroll, { passive: true });

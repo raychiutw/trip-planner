@@ -28,7 +28,7 @@ test('desktop filter does not remove an accessible trip from the detail picker',
   await page.goto('/trips');
   await page.getByTestId('trips-list-search-input').fill('沖繩'); // 桌機常駐（#1712）
   await expect(page.getByTestId(`trips-list-card-${tripId}`)).toHaveCount(0);
-  await page.getByRole('navigation', { name: '我的行程' }).getByRole('link', { name: '釜山三日遊' }).click();
+  await page.getByRole('navigation', { name: '行程清單' }).getByRole('link', { name: '釜山三日遊' }).click();
   await expect(page.getByTestId('trip-main-portal')).toBeVisible();
   await page.getByTestId('trip-hero-trip-title').click();
   await expect(page.getByTestId(`trip-hero-trip-pick-${tripId}`)).toHaveAttribute('aria-checked', 'true');
@@ -44,7 +44,7 @@ test('mobile list selection follows browser back and forward', async ({ page }) 
   await expect(page.getByTestId('trips-list-page')).toBeVisible();
   await page.getByTestId(`trips-list-card-${tripId}`).click();
   await expect(page).toHaveURL(new RegExp(`selected=${tripId}`));
-  await expect(page.getByTestId('trip-main-portal')).toHaveCount(0);
+  await expect(page.getByTestId('trip-hero-trip-title')).toHaveCount(1);
   await expect(page.locator('.tp-embedded-trip .tp-titlebar')).toContainText('釜山三日遊');
   await page.goBack();
   await expect(page.getByTestId(`trips-list-card-${tripId}`)).toBeVisible();

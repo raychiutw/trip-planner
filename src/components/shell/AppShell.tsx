@@ -368,7 +368,8 @@ export default function AppShell({ sidebar, main, sheet, sheetPortalId, bottomNa
   const mainRef = useRef<HTMLElement>(null);
   const sidebarState = useSidebarState();
   const drawerOpen = sidebarState === 'drawer';
-  const { panelRef: drawerRef, handlePanelKeyDown } = useSheetBehavior(drawerOpen && !inSheet, closeSidebarDrawer);
+  const sidebarToggleRef = useRef<HTMLButtonElement>(null);
+  const { panelRef: drawerRef, handlePanelKeyDown } = useSheetBehavior(drawerOpen && !inSheet, closeSidebarDrawer, { triggerRef: sidebarToggleRef });
   const sheetRef = useRef<HTMLElement>(null);
   const { gridStyle, dividerProps } = usePaneDivider(mainRef, sheetRef);
   // owner 2026-07-20 起要求底部 tab「保持常駐，滾動不隱藏」——
@@ -416,7 +417,7 @@ export default function AppShell({ sidebar, main, sheet, sheetPortalId, bottomNa
           {sidebar}
         </aside>
         {drawerOpen && <div className="app-shell-scrim" data-testid="app-shell-scrim" onClick={closeSidebarDrawer} />}
-        {sidebarState !== 'inline' && <SidebarToggle float inert={drawerOpen} />}
+        {sidebarState !== 'inline' && <SidebarToggle ref={sidebarToggleRef} float inert={drawerOpen} />}
         <main
           inert={drawerOpen}
           ref={mainRef}
