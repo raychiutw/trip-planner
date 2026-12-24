@@ -33,6 +33,8 @@ const MIN = 44;
 const VIEWPORTS = [
   { key: 'mobile', width: 390, height: 844 },
   { key: 'desktop', width: 1280, height: 800 },
+  { key: 'pad-portrait', width: 834, height: 1194 },
+  { key: 'pad-landscape', width: 1194, height: 834 },
 ];
 const SCHEMES = ['light', 'dark'];
 
@@ -93,7 +95,7 @@ async function tapViolations(page, scope) {
 }
 
 for (const scene of SCENES) {
-  for (const vp of VIEWPORTS.filter((v) => !scene.viewports || scene.viewports.includes(v.key))) {
+  for (const vp of VIEWPORTS.filter((v) => (scene.viewports ?? ['mobile', 'desktop']).includes(v.key))) {
     for (const scheme of SCHEMES) {
       test(`${scene.name} · ${vp.key} · ${scheme}`, async ({ page }) => {
         await page.emulateMedia({ colorScheme: /** @type {'light'|'dark'} */ (scheme) });

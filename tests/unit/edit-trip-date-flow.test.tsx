@@ -8,9 +8,6 @@ const user = vi.hoisted(() => ({ id: 'u1', email: 'owner@example.com' }));
 vi.mock('../../src/lib/apiClient', () => ({ apiFetchRaw: (path: string, init?: RequestInit) => apiFetchRaw(path, init) }));
 vi.mock('../../src/hooks/useRequireAuth', () => ({ useRequireAuth: () => ({ user }) }));
 vi.mock('../../src/hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ user }) }));
-vi.mock('../../src/components/shell/OperationShell', () => ({ default: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
-vi.mock('../../src/components/shell/DesktopSidebarConnected', () => ({ default: () => null }));
-vi.mock('../../src/components/shell/GlobalBottomNav', () => ({ default: () => null }));
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const days = [
@@ -36,22 +33,31 @@ beforeEach(() => {
   Object.defineProperty(window, 'matchMedia', { configurable: true, value: vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })) });
 });
 
+async function pickStart(day: string) {
+  const row = await screen.findByTestId('edit-trip-shift-date-input');
+  fireEvent.click(within(row).getByRole('button', { name: /開始日期/ }));
+  fireEvent.click(within(row).getByRole('button', { name: day }));
+}
+
 describe('EditTripPage 日期變更', () => {
-  it('出發日期對話框有完整名稱，Escape 關閉並返回觸發按鈕', async () => {
+  it('開始日期在欄位下方展開，Escape 只收起日期並把焦點還給欄位', async () => {
     mount();
-    const trigger = await screen.findByTestId('edit-trip-day-shift-btn');
-    trigger.focus();
+    const row = await screen.findByTestId('edit-trip-shift-date-input');
+    const trigger = within(row).getByRole('button', { name: /開始日期/ });
     fireEvent.click(trigger);
-    const dialog = screen.getByRole('dialog', { name: '變更出發日期' });
-    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
-    expect(within(dialog).getByTestId('edit-trip-shift-preview')).toHaveTextContent('4/1');
-    const cancel = within(dialog).getByRole('button', { name: '取消' });
-    cancel.focus();
-    fireEvent.keyDown(dialog, { key: 'Tab' });
-    expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: /變更出發日期/ }));
-    fireEvent.keyDown(dialog, { key: 'Escape' });
-    await waitFor(() => expect(screen.queryByTestId('edit-trip-shift-modal')).not.toBeInTheDocument());
+    const day = within(row).getByRole('button', { name: 'Friday, April 3rd, 2026' });
+    fireEvent.keyDown(day, { key: 'Escape' });
+    expect(within(row).queryByRole('grid')).toBeNull();
     expect(document.activeElement).toBe(trigger);
+    expect(screen.getByTestId('edit-trip-page')).toBeInTheDocument();
+    expect(screen.queryByTestId('edit-trip-shift-preview')).toBeNull();
+  });
+
+  it('選了新日期還沒套用就關閉：先問是否捨棄', async () => {
+    mount();
+    await pickStart('Friday, April 3rd, 2026');
+    fireEvent.click(screen.getByTestId('edit-trip-done'));
+    expect(await screen.findByRole('button', { name: '捨棄變更' })).toBeInTheDocument();
   });
 
   it('日期預覽與提交反映實際平移，失敗時保留選擇與已填表單', async () => {
@@ -71,20 +77,16 @@ describe('EditTripPage 日期變更', () => {
       return json({});
     });
     mount();
-    fireEvent.click(await screen.findByTestId('edit-trip-day-shift-btn'));
-    const dialog = screen.getByRole('dialog', { name: '變更出發日期' });
-    fireEvent.click(within(dialog).getByRole('button', { name: /變更出發日期/ }));
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Friday, April 3rd, 2026' }));
-    expect(within(dialog).getByTestId('edit-trip-shift-preview')).toHaveTextContent('3 天日期將往後平移 2 天');
-    expect(within(dialog).getByTestId('edit-trip-shift-preview')).toHaveTextContent('4/3');
-    fireEvent.click(within(dialog).getByRole('button', { name: '確認變更' }));
+    await pickStart('Friday, April 3rd, 2026');
+    expect(screen.getByTestId('edit-trip-shift-preview')).toHaveTextContent('4/3（五）–4/5（日）');
+    expect(screen.getByTestId('edit-trip-shift-preview')).toHaveTextContent('原本是 4/1（三）–4/3（五），整趟往後 2 天');
+    fireEvent.click(screen.getByRole('button', { name: '套用新日期' }));
     expect(await screen.findByText('暫時無法變更')).toBeInTheDocument();
-    expect(screen.getByRole('dialog', { name: '變更出發日期' })).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: /變更出發日期/ })).toHaveTextContent('2026-04-03');
+    expect(screen.getByRole('button', { name: /開始日期/ })).toHaveTextContent('4 月 3 日（五）');
     expect(screen.getByTestId('edit-trip-desc-input')).toHaveValue('保留的描述');
-    expect(screen.getByRole('radio', { name: '上線' })).toHaveAttribute('aria-checked', 'true');
-    fireEvent.click(within(dialog).getByRole('button', { name: '確認變更' }));
-    await waitFor(() => expect(screen.queryByTestId('edit-trip-shift-modal')).not.toBeInTheDocument());
+    expect(screen.getByRole('switch', { name: '公開行程', hidden: true })).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: '套用新日期' }));
+    await waitFor(() => expect(screen.queryByTestId('edit-trip-shift-preview')).not.toBeInTheDocument());
     expect(screen.getByTestId('edit-trip-day-row-1')).toHaveTextContent('4/3');
     expect(submissions).toBe(2);
   });
@@ -101,7 +103,7 @@ describe('EditTripPage 日期變更', () => {
     mount();
     fireEvent.click(await screen.findByTestId('edit-trip-day-remove-2'));
     const dialog = screen.getByRole('alertdialog', { name: '刪除 Day 2？' });
-    expect(dialog).toHaveTextContent('1 個景點');
+    expect(dialog).toHaveTextContent('1 個停留點');
     expect(dialog).toHaveTextContent('後續天數的 Day 編號會往前遞補');
     const confirm = within(dialog).getByRole('button', { name: '刪除 Day 2' });
     fireEvent.click(confirm);
@@ -114,7 +116,7 @@ describe('EditTripPage 日期變更', () => {
     expect(screen.getByRole('alertdialog', { name: '刪除 Day 2？' })).toBeInTheDocument();
     expect(screen.getByTestId('edit-trip-day-row-2')).toBeInTheDocument();
     expect(screen.getByTestId('edit-trip-desc-input')).toHaveValue('保留的描述');
-    expect(screen.getByRole('radio', { name: '上線' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('switch', { name: '公開行程', hidden: true })).toBeChecked();
   });
 
   it('空白天刪除前也說明後續 Day 編號與日期的影響', async () => {
@@ -152,5 +154,27 @@ describe('EditTripPage 日期變更', () => {
     fireEvent.click(retry);
     await waitFor(() => expect(screen.getByTestId('edit-trip-day-row-2')).toHaveTextContent('4/3'));
     expect(deletes).toBe(1);
+  });
+
+  it('每天一列：名稱或日期、停留點數與里程；中間少一天可以補回來，頭尾可以加天', async () => {
+    const requests: unknown[] = [];
+    const leg = (id: number, distance: number) => ({ id, travel: { type: 'driving', distanceM: distance } });
+    apiFetchRaw.mockImplementation(async (path, init) => {
+      if (path === '/trips/t1') return json({ id: 't1', title: '東京旅行', destinations: [], published: 0 });
+      if (path === '/trips/t1/days?all=1') return json([{ ...days[0], label: '淺草散步', timeline: [leg(11, 0), leg(12, 4600)] }, { ...days[2], dayNum: 2 }]);
+      if (init?.method === 'POST') { requests.push(JSON.parse(String(init.body))); return json({ ok: true, dayNum: 1, date: '2026-04-02' }); }
+      return json({});
+    });
+    mount();
+    expect(await screen.findByTestId('edit-trip-day-row-1')).toHaveTextContent(/淺草散步4\/1（三） · 2 個停留點/);
+    expect(screen.getByTestId('edit-trip-day-row-2')).toHaveTextContent('4/3（五）沒有停留點');
+    fireEvent.click(screen.getByRole('button', { name: '補上 4/2（四）' }));
+    await waitFor(() => expect(requests).toEqual([{ position: 'insert', date: '2026-04-02' }]));
+    await waitFor(() => expect(screen.getByTestId('edit-trip-day-prepend')).toBeEnabled());
+    fireEvent.click(screen.getByTestId('edit-trip-day-prepend'));
+    await waitFor(() => expect(requests.at(-1)).toEqual({ position: 'start' }));
+    await waitFor(() => expect(screen.getByTestId('edit-trip-day-append')).toBeEnabled());
+    fireEvent.click(screen.getByTestId('edit-trip-day-append'));
+    await waitFor(() => expect(requests.at(-1)).toEqual({ position: 'end' }));
   });
 });

@@ -13,8 +13,10 @@ const read = (p: string) => readFileSync(join(__dirname, '../..', p), 'utf8');
 describe('原生控制項不可寫死 color-scheme: light', () => {
   for (const f of [
     'src/components/TripDatePicker.styles.ts',
+    'src/components/TripCalendar.styles.ts',
     'src/components/TripSelect.styles.ts',
     'src/components/TripTimePicker.styles.ts',
+    'src/components/TripTimeColumns.styles.ts',
   ]) {
     it(`${f} 跟著 body 的 color-scheme`, () => {
       expect(read(f)).not.toMatch(/color-scheme:\s*light/);

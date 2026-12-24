@@ -16,7 +16,9 @@ import { join } from 'node:path';
 const FILES = [
   'src/components/TripSelect.styles.ts',
   'src/components/TripDatePicker.styles.ts',
+  'src/components/TripCalendar.styles.ts',
   'src/components/TripTimePicker.styles.ts',
+  'src/components/TripTimeColumns.styles.ts',
   'src/components/shell/AccountCircle.tsx',
   'src/components/shell/AccountSheet.tsx',
 ];

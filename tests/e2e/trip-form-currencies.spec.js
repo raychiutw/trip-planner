@@ -25,7 +25,13 @@ async function stubSettings(page, { patchStatus = 200, patchBody } = {}) {
   return patches;
 }
 
-const travelCodes = (page) => page.getByTestId('trip-currency-field').locator('li[data-code]').evaluateAll((els) => els.map((el) => el.getAttribute('data-code')));
+const travelCodes = (page) => page.getByTestId('trip-currency-travel').locator('[data-testid^="trip-currency-travel-"]').evaluateAll((els) => els.map((el) => el.getAttribute('data-testid').slice(-3)));
+
+async function openCurrencies(page) {
+  await page.goto(`/trip/${TRIP}/edit`);
+  await page.getByTestId('edit-trip-currencies').click();
+  return page.getByTestId('trip-currency-field');
+}
 
 test.beforeEach(async ({ page }) => {
   await setupApiMocks(page);
@@ -34,24 +40,18 @@ test.beforeEach(async ({ page }) => {
 test.describe('桌機', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test('按「編輯」調順序，帶 version 寫入並顯示新順序', async ({ page }) => {
+  test('把另一個幣別設為預設，帶 version 寫入並顯示新順序', async ({ page }) => {
     const patches = await stubSettings(page);
-    await page.goto(`/trip/${TRIP}/edit`);
-    const field = page.getByTestId('trip-currency-field');
-    await expect(field.getByText('日圓 JPY')).toBeVisible();
-    await expect(field.getByRole('button', { name: /移除幣別/ })).toHaveCount(0);
-    await field.getByRole('button', { name: '編輯' }).click();
-    await field.getByRole('button', { name: '下移：日圓 JPY' }).click();
+    const field = await openCurrencies(page);
+    await field.getByRole('button', { name: '設為預設：韓元 KRW' }).click();
     await expect.poll(() => travelCodes(page)).toEqual(['KRW', 'JPY']);
     expect(patches).toEqual([{ expectedVersion: 2, travelCurrencies: ['KRW', 'JPY'] }]);
   });
 
   test('移除使用中的幣別被擋：顯示原因並回復清單', async ({ page }) => {
     await stubSettings(page, { patchStatus: 409, patchBody: { error: { code: 'EXPENSE_CURRENCY_IN_USE', currencies: ['KRW'], message: 'in use' } } });
-    await page.goto(`/trip/${TRIP}/edit`);
-    const field = page.getByTestId('trip-currency-field');
-    await field.getByRole('button', { name: '編輯' }).click();
-    await field.getByRole('button', { name: '移除幣別：韓元 KRW' }).click();
+    const field = await openCurrencies(page);
+    await field.getByTestId('trip-currency-option-KRW').click();
     await expect(field.getByRole('alert')).toContainText('韓元 KRW 已有支出或還款使用，不能移除');
     await expect.poll(() => travelCodes(page)).toEqual(['JPY', 'KRW']);
   });
@@ -60,13 +60,14 @@ test.describe('桌機', () => {
 test.describe('手機', () => {
   test.use({ viewport: { width: 320, height: 640 } });
 
-  test('編輯模式下幣別列不造成水平捲動', async ({ page }) => {
+  test('幣別列不造成水平捲動', async ({ page }) => {
     await stubSettings(page);
-    await page.goto(`/trip/${TRIP}/edit`);
-    const field = page.getByTestId('trip-currency-field');
-    await field.getByRole('button', { name: '編輯' }).click();
-    await expect(field.getByRole('button', { name: '移除幣別：日圓 JPY' })).toBeVisible();
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    const field = await openCurrencies(page);
+    await expect(field.getByRole('button', { name: '設為預設：韓元 KRW' })).toBeVisible();
+    const overflow = await field.evaluate((el) => {
+      const sheet = el.closest('[role="dialog"]').querySelector('.is-step');
+      return Math.max(document.documentElement.scrollWidth - document.documentElement.clientWidth, sheet.scrollWidth - sheet.clientWidth);
+    });
     expect(overflow).toBeLessThanOrEqual(0);
   });
 });

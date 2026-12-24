@@ -36,6 +36,7 @@ import TripPageHost from '../components/trip/TripPageHost';
 import AccountSheet from '../components/shell/AccountSheet';
 import { AccountSheetProvider, useAccountSheet } from '../contexts/AccountSheetContext';
 import { RefreshProvider } from '../contexts/RefreshContext';
+import { SheetBackground, SheetRouteProvider, useBackgroundLocation, useSheetRoute } from '../contexts/SheetRouteContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { activeNavItem } from '../components/shell/navItems';
 import { rememberBranchLocation } from '../lib/branchMemory';
@@ -190,7 +191,7 @@ function StopDetailRedirect() {
  * sheet 內。deep-link（無 flag）→ 主 <Routes> 直接 render /account 全頁（fallback）。
  */
 function AccountModalRoutes({ children }: { children: (loc: ReturnType<typeof useLocation>) => ReactNode }) {
-  const location = useLocation();
+  const location = useBackgroundLocation();
   const { open, bg, closeSheet } = useAccountSheet();
   const showSheet = open && location.pathname.startsWith('/account');
   // 只在「從 /account **離開**到非 account」時收掉 flag（back button）。用 prevPath 判方向 ——
@@ -235,7 +236,7 @@ function AccountModalRoutes({ children }: { children: (loc: ReturnType<typeof us
  * （W1 per-branch stack；nav 元件切 tab 時 navigate 到記住位置）。mount 於 app root、return null。
  */
 function BranchLocationTracker() {
-  const location = useLocation();
+  const location = useBackgroundLocation();
   useEffect(() => {
     const active = activeNavItem(location.pathname);
     if (active) {
@@ -267,6 +268,20 @@ function DocumentTitleTracker() {
   return null;
 }
 
+/** 有網址的表單視窗：畫在前一個畫面上方（#1913）。網址清單在 lib/sheetRoutes.ts。 */
+function SheetRoutes() {
+  const sheet = useSheetRoute()?.sheet;
+  if (!sheet) return null;
+  return (
+    <Suspense fallback={null}>
+      <Routes location={sheet}>
+        <Route path="/trips/new" element={<NewTripPage />} />
+        <Route path="/trip/:tripId/edit" element={<EditTripPage />} />
+      </Routes>
+    </Suspense>
+  );
+}
+
 const el = document.getElementById('reactRoot');
 if (el) {
   // Reuse existing root on Vite HMR to avoid "createRoot on same container" error
@@ -280,6 +295,7 @@ if (el) {
           <AccountSheetProvider>
           <DarkModeInit />
           <OfflineQueueStatusHost />
+          <SheetRouteProvider>
           <BranchLocationTracker />
           <KeyboardInsetTracker />
           <ActiveTripProvider>
@@ -289,8 +305,9 @@ if (el) {
           <LargeTitleProvider>
           {/* owner 2026-07-21 回報 #2「開關第三欄面板會刷新第二欄」修復：TripPageHost
               必須是整個 route table 的祖先（不是子路由），路由在 /trips?selected=X ↔
-              /trip/:id/{edit|...} 之間切換時它才不會被牽連著 unmount —— 見
+              /trip/:id/{notes|...} 之間切換時它才不會被牽連著 unmount —— 見
               src/components/trip/TripPageHost.tsx 檔頭註解。 */}
+          <SheetBackground>
           <TripPageHost>
           <Suspense fallback={<div style={FALLBACK_STYLE}>載入中…</div>}>
             <AccountModalRoutes>{(mainLocation) => (
@@ -350,8 +367,6 @@ if (el) {
               <Route path="/oauth/authorize" element={<OauthAuthorizePage />} />
               <Route path="/invite" element={<InvitePage />} />
               <Route path="/trips" element={<TripsListPage />} />
-              {/* 2026-05-03 modal-to-fullpage migration: NewTripModal → /trips/new */}
-              <Route path="/trips/new" element={<NewTripPage />} />
               {/* 只做轉址的兩條放在 TripLayout 外：放裡面會先抓一次行程，轉到 /trips 後 TripPage 又抓一次。 */}
               <Route path="/trip/:tripId" element={<TripIndexRedirect />} />
               <Route path="/trip/:tripId/stop/:entryId" element={<StopDetailRedirect />} />
@@ -370,8 +385,6 @@ if (el) {
                   * AppShell，導覽過去會讓中欄（含 header）整個被換掉；遷入後改用 OperationShell
                   * bare panel，中欄行程詳情（含新補的 TitleBar）保留。 */}
                 <Route element={<TripStackLayout />}>
-                  {/* 2026-05-03 modal-to-fullpage migration: EditTripModal → /trip/:id/edit */}
-                  <Route path="edit" element={<EditTripPage />} />
                   {/* 2026-05-03 modal-to-fullpage migration: EntryActionPopover → /stop/:eid/(copy|move) */}
                   <Route path="stop/:entryId/copy" element={<EntryActionPage action="copy" />} />
                   <Route path="stop/:entryId/move" element={<EntryActionPage action="move" />} />
@@ -404,10 +417,13 @@ if (el) {
             )}</AccountModalRoutes>
           </Suspense>
           </TripPageHost>
+          </SheetBackground>
+          <SheetRoutes />
           </LargeTitleProvider>
           </RefreshProvider>
           </NewTripProvider>
           </ActiveTripProvider>
+          </SheetRouteProvider>
           </AccountSheetProvider>
   ) }]);
 

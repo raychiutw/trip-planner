@@ -21,19 +21,21 @@
  */
 import { useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useCoveredBySheet } from '../contexts/SheetRouteContext';
 import { useCurrentUser, type UseCurrentUserResult } from './useCurrentUser';
 
 export function useRequireAuth(): UseCurrentUserResult {
   const result = useCurrentUser();
   const navigate = useNavigate();
   const { pathname, search } = useLocation();
+  const covered = useCoveredBySheet();
 
   useEffect(() => {
     // Wait for the userinfo probe to settle (undefined = still loading)
-    if (result.user !== null) return;
+    if (result.user !== null || covered) return;
     const redirectAfter = `${pathname}${search}`;
     navigate(`/login?redirect_after=${encodeURIComponent(redirectAfter)}`, { replace: true });
-  }, [result.user, pathname, search, navigate]);
+  }, [result.user, covered, pathname, search, navigate]);
 
   return result;
 }

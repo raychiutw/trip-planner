@@ -5,7 +5,7 @@ import TripCountryField from '../../src/components/trip/TripCountryField';
 const OPTIONS = ['TW', 'JP', 'KR', 'HK', 'MO', 'CN', 'TH', 'VN', 'SG', 'IS'];
 
 function mount(selected: string[] = [], options: string[] | null = OPTIONS) {
-  render(<TripCountryField selected={selected} options={options} suggested={[]} hasDestinations onAdd={vi.fn()} onRemove={vi.fn()} rowClassName="row" />);
+  render(<TripCountryField selected={selected} options={options} suggested={[]} hasDestinations onAdd={vi.fn()} onRemove={vi.fn()} />);
   return within(screen.getByTestId('trip-country-field'));
 }
 

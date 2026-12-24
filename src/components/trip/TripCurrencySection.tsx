@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react';
-import TripCurrencyField, { currencyLabel } from './TripCurrencyField';
+import TripCurrencyField, { currencyLabel, type TripCurrencyFieldProps } from './TripCurrencyField';
 import type { CurrencyInfo } from '../../hooks/useCurrencies';
 import { useTripExpenseSettings, type TripExpenseSettings } from '../../hooks/useTripExpenseSettings';
 import { suggestTravelCurrencies } from '../../lib/splitCore';
@@ -23,29 +23,29 @@ export function useTripCurrencySettings(
   return { ...settings, suggestion };
 }
 
-interface TripCurrencySectionProps {
+interface CurrencyEditing {
   state: TripCurrencySettings;
   currencies: readonly CurrencyInfo[] | null;
   canEdit: boolean;
   online: boolean;
-  rowClassName: string;
-  footnote?: string;
 }
 
-export default function TripCurrencySection({ state, currencies, canEdit, online, rowClassName, footnote }: TripCurrencySectionProps) {
+/** 分帳頁的區塊與行程表單的「旅行幣別」共用：什麼時候唯讀、停用、要先確認。還沒載入時是 null。 */
+export function currencyFieldProps({ state, currencies, canEdit, online }: CurrencyEditing): Omit<TripCurrencyFieldProps, 'rowClassName' | 'footnote'> | null {
   if (!currencies || !state.draft) return null;
-  return (
-    <TripCurrencyField
-      rowClassName={rowClassName}
-      currencies={currencies}
-      value={state.draft}
-      suggested={state.unconfirmed ? state.suggestion : []}
-      onChange={canEdit ? (next) => void state.save(next) : undefined}
-      disabled={state.saving || !online}
-      notice={currencyNotice(online, state.unconfirmed, canEdit)}
-      error={state.error}
-      onConfirm={canEdit && state.unconfirmed ? () => void state.confirm() : undefined}
-      footnote={footnote}
-    />
-  );
+  return {
+    currencies,
+    value: state.draft,
+    suggested: state.unconfirmed ? state.suggestion : [],
+    onChange: canEdit ? (next) => void state.save(next) : undefined,
+    disabled: state.saving || !online,
+    notice: currencyNotice(online, state.unconfirmed, canEdit),
+    error: state.error,
+    onConfirm: canEdit && state.unconfirmed ? () => void state.confirm() : undefined,
+  };
+}
+
+export default function TripCurrencySection({ rowClassName, footnote, ...editing }: CurrencyEditing & { rowClassName: string; footnote?: string }) {
+  const field = currencyFieldProps(editing);
+  return field && <TripCurrencyField rowClassName={rowClassName} footnote={footnote} {...field} />;
 }

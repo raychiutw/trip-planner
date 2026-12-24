@@ -5,10 +5,9 @@
  * Wraps `react-day-picker` and exposes ISO string ("YYYY-MM-DD") I/O so existing
  * callsites that pass strings stay drop-in compatible.
  */
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { DayPicker } from 'react-day-picker';
-import 'react-day-picker/style.css';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 
+import TripCalendar from './TripCalendar';
 import { TRIP_DATE_PICKER_STYLES } from './TripDatePicker.styles';
 
 export interface TripDatePickerProps {
@@ -22,32 +21,6 @@ export interface TripDatePickerProps {
   ariaLabel?: string;
   className?: string;
   id?: string;
-}
-
-const WEEKDAY_LABELS = ['日', '一', '二', '三', '四', '五', '六'];
-const MONTH_LABELS = [
-  '1 月', '2 月', '3 月', '4 月', '5 月', '6 月',
-  '7 月', '8 月', '9 月', '10 月', '11 月', '12 月',
-];
-
-function parseISO(s: string): Date | undefined {
-  if (!s) return undefined;
-  const parts = s.split('-');
-  if (parts.length !== 3) return undefined;
-  const y = Number.parseInt(parts[0]!, 10);
-  const m = Number.parseInt(parts[1]!, 10);
-  const d = Number.parseInt(parts[2]!, 10);
-  if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) return undefined;
-  const dt = new Date(y, m - 1, d);
-  if (Number.isNaN(dt.getTime())) return undefined;
-  return dt;
-}
-
-function toISO(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${dd}`;
 }
 
 export function TripDatePicker({
@@ -74,11 +47,6 @@ export function TripDatePicker({
    * 必填不用 aria-required（button 角色不允許該屬性，axe critical），改用 aria-describedby 指到隱藏的「必填」說明，
    * 螢幕閱讀器仍會讀到，且不污染 accessible name。 */
   const accessibleName = ariaLabel ? `${visibleText}，${ariaLabel}` : undefined;
-
-  const selected = useMemo(() => parseISO(value), [value]);
-  const fromDate = useMemo(() => parseISO(min ?? ''), [min]);
-  const toDate = useMemo(() => parseISO(max ?? ''), [max]);
-  const defaultMonth = selected ?? fromDate ?? new Date();
 
   const close = useCallback(() => setOpen(false), []);
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -118,9 +86,8 @@ export function TripDatePicker({
     };
   }, [open, close]);
 
-  const handleSelect = (day: Date | undefined) => {
-    if (!day) return;
-    onChange(toISO(day));
+  const handleSelect = (day: string) => {
+    onChange(day);
     close();
     triggerRef.current?.focus();
   };
@@ -157,29 +124,7 @@ export function TripDatePicker({
           aria-label={ariaLabel ?? '選擇日期'}
           className="tp-date-popover"
         >
-          <DayPicker
-            mode="single"
-            selected={selected}
-            defaultMonth={defaultMonth}
-            onSelect={handleSelect}
-            startMonth={fromDate}
-            endMonth={toDate}
-            disabled={[
-              ...(fromDate ? [{ before: fromDate }] : []),
-              ...(toDate ? [{ after: toDate }] : []),
-            ]}
-            showOutsideDays
-            weekStartsOn={0}
-            formatters={{
-              formatWeekdayName: (date: Date) => WEEKDAY_LABELS[date.getDay()] ?? '',
-              formatCaption: (month: Date) =>
-                `${month.getFullYear()} 年 ${MONTH_LABELS[month.getMonth()] ?? ''}`,
-            }}
-            labels={{
-              labelNext: () => '下個月',
-              labelPrevious: () => '上個月',
-            }}
-          />
+          <TripCalendar value={value} min={min} max={max} onSelect={handleSelect} />
         </div>
       )}
     </div>

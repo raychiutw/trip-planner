@@ -3,7 +3,7 @@
  * root-cause 修復。
  *
  * Root cause：`/trips?selected=X`（TripsListPage embedded 詳情，2-pane）與
- * `/trip/:tripId/{edit|add-stop|...}`（TripStackLayout 中欄，3-pane）是兩個
+ * `/trip/:tripId/{add-stop|add-entry|...}`（TripStackLayout 中欄，3-pane）是兩個
  * 完全獨立的頂層 Route element，過去各自 inline render 自己的 <TripPage>。
  * 路由在這兩者之間切換時，React 必然 unmount 一份、mount 另一份 —— TripPage
  * 內部沒有跨 mount 的 cache（無 react-query/SWR），重新 mount = 重新打 API，
@@ -34,9 +34,9 @@
  * null，這裡完全不 render 任何東西。
  */
 import { Suspense, useMemo, useRef, useState, type ForwardRefExoticComponent, type ReactNode, type RefAttributes } from 'react';
-import { useLocation } from 'react-router-dom';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { MQ_DESKTOP, MQ_WIDE } from '../../lib/breakpoints';
+import { useBackgroundLocation } from '../../contexts/SheetRouteContext';
 import { TripPageHandleContext } from '../../contexts/TripPageHandleContext';
 import { TripMainPortalContext } from '../../contexts/TripMainPortalContext';
 import { resolveDesktopMiddleColumnTripId } from '../../lib/tripStackRoutes';
@@ -63,7 +63,7 @@ export interface TripPageHostProps {
 }
 
 export default function TripPageHost({ children }: TripPageHostProps) {
-  const location = useLocation();
+  const location = useBackgroundLocation();
   const isDesktop = useMediaQuery(MQ_DESKTOP);
   // #1713：720–1023 只有 /trips 的「清單＋內容欄」；操作頁（右欄 stack）要 ≥1024，
   // 否則該寬度的整頁操作頁沒有 placeholder 可 portal。

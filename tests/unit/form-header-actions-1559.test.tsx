@@ -4,11 +4,10 @@
  * owner 簽核 5 點：
  *   1 手機也顯示文字 label（不 icon-only）
  *   2 取消「取消」鈕：返回即取消
- *   3 EditTripPage：右側「完成」、摘要列「已自動儲存」、發布狀態搬到內容區頂端卡片
  *   4 StackPanelHeader 新增右側 primary action slot；.tp-page-bottom-bar 對表單頁退役
  *   5 錯誤：標題列正下方 role="alert" 橫幅，主要動作恢復可點；送出中 busy + spinner + disabled，返回也停用
  *
- * 五頁（NewTrip / AddStop / ChangePoi / EntryAction / EditTrip）逐頁驗證：
+ * 三頁（AddStop / ChangePoi / EntryAction）逐頁驗證：
  *   - 主要動作在標題列內、沒有 .tp-page-bottom-bar、沒有取消鈕
  *   - 錯誤橫幅緊貼標題列（中間只允許摘要列）
  *   - 送出中 busy / disabled，返回鈕停用；失敗後動作恢復可點
@@ -26,6 +25,7 @@ import NewTripPage from '../../src/pages/NewTripPage';
 import StackPanelHeader from '../../src/components/shell/StackPanelHeader';
 import TitleBarPrimaryAction from '../../src/components/shell/TitleBarPrimaryAction';
 import { resetToasts } from '../../src/lib/toastBus';
+import { addDestination } from './__helpers__/tripForm';
 
 const { apiFetch, apiFetchRaw } = vi.hoisted(() => ({
   apiFetch: vi.fn<(path: string) => Promise<unknown>>(),
@@ -230,45 +230,97 @@ describe('EntryActionPage', () => {
   });
 });
 
-describe('EditTripPage（auto-save，owner 點 3）', () => {
-  it('右側「完成」在標題列、摘要列顯示「已自動儲存」、發布狀態在內容區頂端卡片、無底部列', async () => {
+describe('EditTripPage（自動儲存，#1913）', () => {
+  it('標題列只有 ✓（讀作「完成」），沒有 ✕、底部列', async () => {
     mount('/trip/t1/edit');
-    const done = await waitFor(() => within(headerOf()).getByTestId('edit-trip-done'));
-    expect(done).toHaveTextContent('完成');
+    await screen.findByTestId('edit-trip-title-input');
+    const bar = screen.getByTestId('form-title-bar');
+    expect(within(bar).getAllByRole('button')).toEqual([screen.getByTestId('edit-trip-done')]);
+    expect(within(bar).getByRole('button', { name: '完成' })).toHaveAttribute('title', '完成');
     expectNoBottomBar();
-    expect(screen.queryByTestId('edit-trip-back')).toBeNull();
-    expect(document.querySelector('.tp-form-summary')).toHaveTextContent('已自動儲存');
-    const card = screen.getByTestId('edit-trip-publish-card');
-    expect(headerOf().contains(card)).toBe(false);
-    expect(within(card).getByRole('radiogroup', { name: '發布狀態' })).toBeInTheDocument();
-    // 卡片是表單內第一個區塊
-    expect(card.nextElementSibling?.tagName === 'P' || card.parentElement?.firstElementChild === card).toBe(true);
   });
 
-  it('草稿與上線都說明公開範圍，並和發布狀態一起讀出（#1912）', async () => {
-    const note = '上線後，任何知道網址的人都能看到完整行程，包含訂位資訊、備註與緊急聯絡人。';
+  it('開關都說明公開範圍，並和開關所在的分組一起讀出（#1912）', async () => {
+    const note = /任何知道網址的人都能看到完整行程，包含訂位資訊、備註與緊急聯絡人。/;
     mount('/trip/t1/edit');
-    const group = await screen.findByRole('radiogroup', { name: '發布狀態' });
-    expect(within(group).getByRole('radio', { name: '上線' })).toBeChecked();
-    expect(screen.getByText(note)).toBeInTheDocument();
+    const group = await screen.findByRole('group', { name: '發布' });
+    const toggle = within(group).getByRole('switch', { name: '公開行程' });
+    expect(toggle).toBeChecked();
     expect(group).toHaveAccessibleDescription(note);
 
-    fireEvent.click(within(group).getByRole('radio', { name: '草稿' }));
-    expect(within(group).getByRole('radio', { name: '草稿' })).toBeChecked();
-    expect(screen.getByText(note)).toBeInTheDocument();
+    fireEvent.click(toggle);
+    expect(toggle).not.toBeChecked();
+    expect(group).toHaveAccessibleDescription(/目前只有旅伴看得到/);
     expect(group).toHaveAccessibleDescription(note);
-    expect(document.body).not.toHaveTextContent('上線後旅伴可見');
+  });
+
+  it('按 ✓ 時還有沒存的變更：先存完才關；存不起來就留在原地並說明原因', async () => {
+    const puts: unknown[] = [];
+    let ok = false;
+    const load = apiFetchRaw.getMockImplementation()!;
+    apiFetchRaw.mockImplementation(async (path, init) => {
+      if (init?.method !== 'PUT') return load(path, init);
+      puts.push(JSON.parse(String(init.body)));
+      return ok ? json({ ok: true }) : json({ error: { code: 'SYS_INTERNAL', message: '伺服器錯誤' } }, 500);
+    });
+    mount('/trip/t1/edit');
+    fireEvent.change(await screen.findByTestId('edit-trip-title-input'), { target: { value: '改名' } });
+    fireEvent.click(screen.getByTestId('edit-trip-done'));
+    expect(await screen.findByTestId('edit-trip-error')).toHaveTextContent('伺服器錯誤');
+    expect(screen.getByTestId('edit-trip-title-input')).toHaveValue('改名');
+    ok = true;
+    fireEvent.click(screen.getByTestId('edit-trip-page-discard-scrim'));
+    fireEvent.click(screen.getByTestId('edit-trip-done'));
+    await waitFor(() => expect(screen.queryByTestId('edit-trip-page')).toBeNull());
+    expect(puts).toEqual([{ title: '改名' }, { title: '改名' }]);
   });
 });
 
-describe('NewTripPage', () => {
-  it('建立在標題列（手機也有文字）、無底部列、無取消鈕、摘要在摘要列、尚未選目的地停用', () => {
+describe('NewTripPage（按 ✓ 才建立，#1913）', () => {
+  it('左 ✕（取消）、右 ✓（建立）；還沒選目的地時 ✓ 停用但留在原位', () => {
     mount('/trips/new');
-    const submit = within(headerOf()).getByTestId('new-trip-submit');
-    expect(submit).toHaveTextContent('建立');
-    expect(submit).toBeDisabled();
+    const bar = screen.getByTestId('form-title-bar');
+    expect(within(bar).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['取消', '建立']);
+    expect(screen.getByTestId('new-trip-submit')).toBeDisabled();
+    expect(screen.getByTestId('new-trip-submit')).toHaveAttribute('title', '建立');
     expectNoBottomBar();
-    expect(screen.queryByTestId('new-trip-cancel')).toBeNull();
-    expect(document.querySelector('.tp-form-summary')).toHaveTextContent('請先選擇目的地');
+  });
+
+  it('沒改過直接關閉；改過先問是否捨棄', async () => {
+    const first = mount('/trips/new');
+    fireEvent.click(screen.getByTestId('new-trip-page-cancel'));
+    await waitFor(() => expect(screen.queryByTestId('new-trip-page')).toBeNull());
+    first.unmount();
+
+    mount('/trips/new');
+    fireEvent.change(screen.getByTestId('new-trip-title-input'), { target: { value: '家庭旅行' } });
+    fireEvent.click(screen.getByTestId('new-trip-page-cancel'));
+    fireEvent.click(await screen.findByRole('button', { name: '捨棄變更' }));
+    await waitFor(() => expect(screen.queryByTestId('new-trip-page')).toBeNull());
+  });
+
+  it('送出中不能再按；失敗時保留輸入', async () => {
+    let answer!: (r: Response) => void;
+    const load = apiFetchRaw.getMockImplementation()!;
+    apiFetchRaw.mockImplementation((path, init) => path === '/trips' && init?.method === 'POST'
+      ? new Promise<Response>((resolve) => { answer = resolve; })
+      : load(path, init));
+    mount('/trips/new');
+    await addDestination('new-trip', 'place-1');
+    fireEvent.change(screen.getByTestId('new-trip-title-input'), { target: { value: '家庭旅行' } });
+    fireEvent.click(screen.getByTestId('new-trip-date-mode-flexible'));
+    const submit = screen.getByTestId('new-trip-submit');
+    fireEvent.click(submit);
+    expect(submit).toBeDisabled();
+    expect(submit).toHaveAttribute('aria-busy', 'true');
+    fireEvent.click(submit);
+    const posts = apiFetchRaw.mock.calls.filter(([path, init]) => path === '/trips' && init?.method === 'POST');
+    expect(posts).toHaveLength(1);
+    expect(JSON.parse(String(posts[0]![1]!.body))).toMatchObject({ name: '東京塔', title: '家庭旅行' });
+    answer(json({ error: { code: 'SYS_INTERNAL', message: 'x', detail: '伺服器忙線' } }, 500));
+    expect(await screen.findByTestId('new-trip-error')).toHaveTextContent('伺服器忙線');
+    expect(submit).toBeEnabled();
+    expect(screen.getByTestId('new-trip-title-input')).toHaveValue('家庭旅行');
+    expect(screen.getByTestId('new-trip-destinations')).toHaveTextContent('東京塔');
   });
 });
