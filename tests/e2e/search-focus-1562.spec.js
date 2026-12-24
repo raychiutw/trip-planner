@@ -18,17 +18,16 @@ for (const [vpName, vp] of [['手機 390', { width: 390, height: 844 }], ['桌�
       await page.emulateMedia({ colorScheme: /** @type {'light'|'dark'} */ (scheme) });
       await setupApiMocks(page);
       await page.goto('/trips');
-      if (vp.width < 720) await page.getByTestId('trips-list-search-toggle').click(); // 桌機常駐（#1712）
-      else await page.getByTestId('trips-list-search-input').focus();
-      const input = page.getByTestId('trips-list-search-input');
+      const input = page.getByTestId(vp.width < 720 ? 'trips-list-search-input' : 'sidebar-trips-filter');
+      await input.focus();
       await expect(input).toBeFocused();
       // 從輸入框 Shift+Tab 再 Tab 回來 = 真的用鍵盤 Tab 進搜尋框
       await page.keyboard.press('Shift+Tab');
       await page.keyboard.press('Tab');
       await expect(input).toBeFocused();
-      await page.waitForTimeout(300); // 等膠囊展開動畫（width 160ms）
+      await page.waitForTimeout(300);
       const m = await input.evaluate((el) => {
-        const box = /** @type {HTMLElement} */ (el.closest('.tp-trips-search'));
+        const box = /** @type {HTMLElement} */ (el.closest('.tp-search-pill'));
         const cs = getComputedStyle(box);
         return {
           fontSize: parseFloat(getComputedStyle(el).fontSize),

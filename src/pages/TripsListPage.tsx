@@ -47,6 +47,9 @@ import ShareLinkModal from '../components/share/ShareLinkModal';
 import TripActionsMenu from '../components/trip/TripActionsMenu';
 // v2.18.0:CollabSheet → CollabPage(獨立路由),InfoSheet wrapper 移除
 import Icon from '../components/shared/Icon';
+import SearchField from '../components/shared/SearchField';
+import FilterCondition from '../components/shared/FilterCondition';
+import { setTripSearch, tripMatchesSearch, useTripSearch } from '../lib/tripSearch';
 import ToastContainer from '../components/shared/Toast';
 import PageErrorState from '../components/shared/PageErrorState';
 import TripPage, { type TripPageHandle } from './TripPage';
@@ -295,59 +298,8 @@ const SCOPED_STYLES = `
    *   tests/unit/trips-list-accent-text.test.ts。 */
   color: var(--color-accent-text);
 }
-.tp-trips-search {
-  display: inline-flex; align-items: center; gap: 6px;
-  background: var(--color-secondary);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-full);
-  min-height: var(--spacing-tap-min);
-  transition: width 160ms ease;
-  overflow: hidden;
-  /* rev2 D-review #2：collapsed = 44×44 圓、icon 置中。原 36px 寬 + padding 10+8=18px
-     內容區塞不下 24px toggle → overflow:hidden 把 icon 裁掉、偏左上（破版）。 */
-  width: var(--spacing-tap-min);
-  justify-content: center;
-  padding: 0;
-}
-.tp-trips-search.is-open {
-  width: 220px;
-  justify-content: flex-start;
-  padding: 4px 8px 4px 10px;
-}
-.tp-trips-search.is-persistent {
-  flex: 1 1 220px; min-width: 220px; max-width: 360px;
-  width: auto; justify-content: flex-start;
-  padding: 4px 12px; color: var(--color-muted);
-}
-/* 快捷鍵提示只給有實體鍵盤／指標裝置的人；觸控裝置隱藏 */
-.tp-trips-toolbar:has(.is-persistent) .tp-trips-tabs { margin-left: auto; }
-.tp-trips-search-hint {
-  font: inherit; font-size: var(--font-size-caption2); color: var(--color-muted);
-  white-space: nowrap;
-}
-@media (hover: none), (pointer: coarse) { .tp-trips-search-hint { display: none; } }
-.tp-trips-search input {
-  flex: 1; min-width: 0;
-  border: 0; background: transparent;
-  /* 16px：iOS Safari 對 <16px 的 input 聚焦會自動放大頁面 */
-  font: inherit; font-size: var(--font-size-body); outline: none;
-  color: var(--color-foreground);
-}
-/* input 自己沒有框，焦點畫在外層膠囊；用 :has 限定 input 聚焦，免得 toggle 鈕聚焦時與它自己的 focus ring 疊成兩圈 */
-.tp-trips-search:has(input:focus-visible) {
-  outline: 2px solid var(--color-focus-ring); outline-offset: 2px;
-}
-.tp-trips-search-toggle {
-  border: 0; background: transparent; cursor: pointer;
-  display: grid; place-items: center;
-  width: 24px; height: 24px;
-  color: var(--color-muted); flex-shrink: 0;
-}
-.tp-trips-search-toggle:hover { color: var(--color-foreground); }
-.tp-trips-search-toggle .svg-icon { width: 16px; height: 16px; }
-.tp-trips-search-count {
-  font-size: var(--font-size-caption2); color: var(--color-muted);
-}
+.tp-trips-list-search,
+.tp-trips-condition { margin-top: 12px; }
 
 /* Section 4.7：owner avatar — 32x32 circle with first letter fallback。 */
 .tp-trip-card-avatar {
@@ -566,10 +518,7 @@ export default function TripsListPage() {
   // mockup-parity-qa-fixes: 加「已歸檔」第 4 顆 filter tab
   const [filterTab, setFilterTab] = useState<'all' | 'mine' | 'collab' | 'archived'>('all');
   const [sortBy, setSortBy] = useState<TripsSort>('default');
-  // #1712：≥720px 搜尋欄常駐在工具列最左（原型 #1705 變體 A）；窄螢幕維持點開才展開。
-  const searchPersistent = useMediaQuery(MQ_WIDE);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [searchTerm, setSearchTerm] = useState('');
+  const searchTerm = useTripSearch();
   const userEmail = (user?.email ?? '').toLowerCase();
 
   // userEmail 空（未登入）時一律不算「我的」。少了 !!userEmail 這道，未登入時
@@ -595,13 +544,7 @@ export default function TripsListPage() {
         list = list.filter((t) => !isOwnedByUser(t));
       }
     }
-    const term = searchTerm.trim().toLowerCase();
-    if (term) {
-      list = list.filter((t) => {
-        const haystack = `${t.title ?? ''} ${t.name ?? ''} ${t.countries ?? ''}`.toLowerCase();
-        return haystack.includes(term);
-      });
-    }
+    list = list.filter((t) => tripMatchesSearch(t, searchTerm));
     if (sortBy === 'name') {
       list.sort((a, b) => (a.title || a.name || '').localeCompare(b.title || b.name || ''));
     } else if (sortBy === 'start') {
@@ -624,53 +567,6 @@ export default function TripsListPage() {
   const otherTrips = useMemo(
     () => (nextTrip ? visibleTrips.filter((t) => t !== nextTrip.trip) : visibleTrips),
     [visibleTrips, nextTrip],
-  );
-
-  const searchField = (
-    <div className={`tp-trips-search ${searchPersistent ? 'is-persistent' : searchOpen ? 'is-open' : ''}`}>
-      {searchPersistent ? (
-        <Icon name="search" />
-      ) : (
-      <button
-        type="button"
-        className="tp-trips-search-toggle"
-        onClick={() => {
-          setSearchOpen((o) => {
-            if (o) setSearchTerm('');
-            return !o;
-          });
-        }}
-        aria-label={searchOpen ? '關閉搜尋' : '開啟搜尋'}
-        title={searchOpen ? undefined : shortcutTitle('搜尋', 'search')}
-        data-testid="trips-list-search-toggle"
-        {...(searchOpen ? {} : shortcutAttrs('search'))}
-      >
-        <Icon name={searchOpen ? 'x-mark' : 'search'} />
-      </button>
-      )}
-      {(searchPersistent || searchOpen) && (
-        <>
-          <input
-            type="text"
-            placeholder="搜尋行程名稱或地區"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            autoFocus={!searchPersistent}
-            data-testid="trips-list-search-input"
-            title={searchPersistent ? shortcutTitle('搜尋', 'search') : undefined}
-            {...shortcutAttrs('search')}
-            aria-label="搜尋行程"
-          />
-          {searchTerm ? (
-            <span className="tp-trips-search-count" data-testid="trips-list-search-count">
-              {visibleTrips.length} 筆
-            </span>
-          ) : searchPersistent && (
-            <kbd className="tp-trips-search-hint" aria-hidden="true" data-testid="trips-list-search-hint">⌥⌘F</kbd>
-          )}
-        </>
-      )}
-    </div>
   );
 
   // For badge counts shown on filter subtabs — counts on the unfiltered set.
@@ -848,9 +744,19 @@ export default function TripsListPage() {
             />
           )}
 
+          {!loading && !error && myTrips.length > 0 && !isWide && (
+            <SearchField
+              className="tp-trips-list-search"
+              label="搜尋行程"
+              value={searchTerm}
+              onChange={setTripSearch}
+              shortcut
+              data-testid="trips-list-search-input"
+            />
+          )}
+
           {!loading && !error && myTrips.length > 0 && (
             <div className="tp-trips-toolbar" data-testid="trips-list-toolbar">
-              {searchPersistent && searchField}
               <div className="tp-trips-tabs tp-segment" role="group" aria-label="行程分類">
                 {([
                   { key: 'all', label: '全部', count: tabCounts.all },
@@ -871,7 +777,12 @@ export default function TripsListPage() {
                   </button>
                 ))}
               </div>
-              {!searchPersistent && searchField}
+            </div>
+          )}
+
+          {!loading && !error && myTrips.length > 0 && isWide && searchTerm.trim() && (
+            <div className="tp-filter-conditions tp-trips-condition">
+              <FilterCondition label={`搜尋「${searchTerm.trim()}」`} onClear={() => setTripSearch('')} testId="trips-list-search-condition" />
             </div>
           )}
 

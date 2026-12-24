@@ -16,6 +16,8 @@ import { getRememberedBranchLocation } from '../../lib/branchMemory';
 import clsx from 'clsx';
 import type { MyTrip, MyTripsState } from '../../hooks/useMyTrips';
 import Icon from '../shared/Icon';
+import SearchField from '../shared/SearchField';
+import { setTripSearch, tripMatchesSearch, useTripSearch } from '../../lib/tripSearch';
 import SidebarToggle from './SidebarToggle';
 import TripCardMenu, { type TripCardMenuProps } from '../trip/TripCardMenu';
 import { PRIMARY_NAV_ITEMS, isItemActive, scrollBranchToTop, tabDestination, tripDestination, type NavItem } from './navItems';
@@ -91,13 +93,7 @@ const SCOPED_STYLES = `
   display: flex; flex-direction: column; gap: 2px;
   overflow-y: auto; flex: 1; min-height: 0;
 }
-.tp-sidebar-trips-filter {
-  flex-shrink: 0; width: 100%; box-sizing: border-box; margin: 0 0 4px;
-  padding: 6px 10px; border-radius: var(--radius-md);
-  border: 1px solid var(--color-border); background: var(--color-secondary);
-  color: var(--color-foreground); font: inherit; font-size: var(--font-size-body); /* iOS 聚焦 <16px 會放大 */
-}
-.tp-sidebar-trips-filter:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 1px; }
+.tp-sidebar-trips > .tp-search { flex-shrink: 0; margin: 4px 4px 8px; }
 .tp-sidebar-past-toggle { margin-top: 6px; }
 .tp-trip-item {
   flex-shrink: 0; /* #1704：列變高時不被 flex column 壓扁 */
@@ -230,8 +226,7 @@ function todayLocal(): string {
 
 /** 已歸檔不列入；結束日（缺則起始日）早於今天 = 過去；沒日期的視為即將出發。 */
 export function groupSidebarTrips(trips: MyTrip[], query: string, today = todayLocal()) {
-  const q = query.trim().toLowerCase();
-  const shown = trips.filter((t) => t.archivedAt == null && (!q || `${t.name} ${t.title ?? ''}`.toLowerCase().includes(q)));
+  const shown = trips.filter((t) => t.archivedAt == null && tripMatchesSearch(t, query));
   const isPast = (t: MyTrip) => { const end = t.endDate ?? t.startDate; return !!end && end < today; };
   return { current: shown.filter((t) => !isPast(t)), past: shown.filter(isPast) };
 }
@@ -286,7 +281,7 @@ export default function DesktopSidebar({ user, trips, tripsStatus, activeTripId,
   const { pathname } = location;
   const navigate = useNavigate();
   const [tripsOpen, setTripsOpen] = useState(true);
-  const [query, setQuery] = useState('');
+  const query = useTripSearch();
   const [pastOpen, setPastOpen] = useState(false);
   const { openSheet } = useAccountSheet();
   const { activeTripId: contextTripId, setActiveTrip } = useActiveTrip();
@@ -362,10 +357,9 @@ export default function DesktopSidebar({ user, trips, tripsStatus, activeTripId,
             const pastShown = pastOpen || (query.trim() !== '' && past.length > 0); // 過濾命中過去行程時自動展開
             return (
               <>
-                <input
-                  type="search" className="tp-sidebar-trips-filter" data-testid="sidebar-trips-filter"
-                  placeholder="搜尋行程名稱" aria-label="搜尋行程名稱"
-                  value={query} onChange={(e) => setQuery(e.target.value)}
+                <SearchField
+                  label="搜尋行程" value={query} onChange={setTripSearch}
+                  shortcut={pathname === '/trips'} data-testid="sidebar-trips-filter"
                 />
                 {current.length === 0 && past.length === 0 && <div className="tp-sidebar-trips-empty" data-testid="sidebar-trips-no-match">{query.trim() ? '找不到符合的行程' : '尚無行程'}</div>}
                 {current.map(row)}

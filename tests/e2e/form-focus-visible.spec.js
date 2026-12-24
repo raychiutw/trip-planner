@@ -24,13 +24,13 @@ test.beforeEach(async ({}, testInfo) => {
  * @type {Case[]}
  */
 const CASES = [
-  { name: 'AddStop 搜尋框', url: `/trip/${TRIP}/add-stop?day=1`, field: '.tp-add-stop-search-input' },
-  { name: 'ChangePoi 搜尋框', url: `/trip/${TRIP}/stop/101/change-poi`, field: '.tp-change-poi-search input' },
+  { name: 'AddStop 搜尋框', url: `/trip/${TRIP}/add-stop?day=1`, field: '[data-testid="add-stop-search-input"]', ring: '.tp-search-pill' },
+  { name: 'ChangePoi 搜尋框', url: `/trip/${TRIP}/stop/101/change-poi`, field: '[data-testid="change-poi-search-input"]', ring: '.tp-search-pill' },
   { name: 'CustomPoiForm input（ChangePoi 自訂）', url: `/trip/${TRIP}/stop/101/change-poi?tab=custom`, field: '.tp-custom-poi-form-field input' },
   { name: 'EditEntry 說明 textarea', url: `/trip/${TRIP}/stop/101/edit`, field: '.tp-edit-entry-desc-input' },
   { name: 'Collab 邀請輸入', url: `/trip/${TRIP}/collab`, field: '.tp-collab-add-input' },
-  { name: 'Explore 搜尋框', url: '/explore', field: '.explore-search input', ring: '.explore-search' },
-  { name: 'Favorites 搜尋框', url: '/favorites', field: '.favorites-search input', ring: '.favorites-search',
+  { name: 'Explore 搜尋框', url: '/explore', field: '[data-testid="explore-search-input"]', ring: '.tp-search-pill' },
+  { name: 'Favorites 搜尋框', url: '/favorites', field: '[data-testid="favorites-search-input"]', ring: '.tp-search-pill',
     // 空收藏不會顯示搜尋框：先對 mock 建一筆收藏再重載
     prepare: async (p) => { await p.evaluate(() => fetch('/api/poi-favorites', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ poiId: 1 }) })); await p.reload(); } },
   { name: 'NewTrip 欄位', url: '/trips/new', field: '[data-testid="new-trip-title-input"]' },

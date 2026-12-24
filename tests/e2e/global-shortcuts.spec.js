@@ -23,15 +23,15 @@ test.beforeEach(async ({ page }) => {
   }));
 });
 
-test('行程清單：⌥⌘F 聚焦常駐搜尋、⌥⇧N 開新增行程', async ({ page }) => {
+test('行程清單：⌥⌘F 聚焦側欄搜尋、⌥⇧N 開新增行程', async ({ page }) => {
   await page.goto('/trips');
-  await expect(page.getByTestId('trips-list-search-input')).toBeVisible();
+  await expect(page.getByTestId('sidebar-trips-filter')).toBeVisible();
   await page.keyboard.press(SEARCH);
-  await expect(page.getByTestId('trips-list-search-input')).toBeFocused();
+  await expect(page.getByTestId('sidebar-trips-filter')).toBeFocused();
   // ⌥⇧N 不帶 ⌘：焦點在輸入框時不攔截（Mac 特殊字元），先離開搜尋欄
   await page.keyboard.press(NEW);
   await expect(page).toHaveURL(/\/trips$/);
-  await page.getByTestId('trips-list-search-input').blur();
+  await page.getByTestId('sidebar-trips-filter').blur();
   await page.keyboard.press(NEW);
   await expect(page).toHaveURL(/\/trips\/new/);
 });
@@ -41,7 +41,7 @@ test('行程清單按鈕帶 aria-keyshortcuts，tooltip 寫出快捷鍵', async 
   const add = page.getByTestId('trips-list-new-trip-titlebar');
   await expect(add).toHaveAttribute('aria-keyshortcuts', 'Alt+Shift+N');
   await expect(add).toHaveAttribute('title', /新增行程.*⌥⇧N/);
-  const search = page.getByTestId('trips-list-search-input');
+  const search = page.getByTestId('sidebar-trips-filter');
   await expect(search).toHaveAttribute('aria-keyshortcuts', 'Alt+Meta+F');
   await expect(search).toHaveAttribute('title', /搜尋.*⌥⌘F/);
 });
@@ -64,6 +64,17 @@ test('收藏、探索：⌥⌘F 聚焦搜尋欄', async ({ page }) => {
   await expect(page.getByTestId('explore-search-input')).toBeVisible();
   await page.keyboard.press(SEARCH);
   await expect(page.getByTestId('explore-search-input')).toBeFocused();
+});
+
+test('側欄收起時，⌥⌘F 先叫出側欄再聚焦搜尋', async ({ page }) => {
+  await page.goto('/trips');
+  const input = page.getByTestId('sidebar-trips-filter');
+  await expect(input).toBeVisible();
+  await page.keyboard.press('Alt+Shift+s');
+  await expect(input).toBeHidden();
+  await page.keyboard.press(SEARCH);
+  await expect(input).toBeVisible();
+  await expect(input).toBeFocused();
 });
 
 test('沒有對應動作的頁面不做事', async ({ page }) => {

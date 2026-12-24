@@ -32,13 +32,13 @@ beforeEach(() => {
 
 async function open() {
   const page = render(<MemoryRouter><ExplorePage /></MemoryRouter>);
-  await waitFor(() => expect((screen.getByTestId('explore-search-submit') as HTMLButtonElement).disabled).toBe(false));
+  await waitFor(() => expect(screen.getByTestId('explore-search-status').textContent).toBe(''));
   return page;
 }
 
 function search(q: string) {
   fireEvent.change(screen.getByTestId('explore-search-input'), { target: { value: q } });
-  fireEvent.click(screen.getByTestId('explore-search-submit'));
+  fireEvent.keyDown(screen.getByTestId('explore-search-input'), { key: 'Enter' });
 }
 
 /**
@@ -68,7 +68,7 @@ describe('Explore search recovery', () => {
     search('first');
     await screen.findByText('first');
     search('second');
-    await waitFor(() => expect(screen.getByTestId('explore-search-submit').textContent).toBe('搜尋'));
+    await waitFor(() => expect(screen.getByTestId('explore-search-status').textContent).toBe(''));
     expect(screen.getByText('first')).toBeTruthy();
     expect((screen.getByTestId('explore-search-input') as HTMLInputElement).value).toBe('second');
     expect(screen.getByRole('alert').textContent).toContain('仍顯示先前結果');
@@ -171,7 +171,7 @@ describe('Explore search recovery', () => {
     await screen.findByText('first');
     await loadMoreUntil(() => { screen.getByText('載入更多…'); });
     search('second');
-    await waitFor(() => expect(screen.getByTestId('explore-search-submit').textContent).toBe('搜尋'));
+    await waitFor(() => expect(screen.getByTestId('explore-search-status').textContent).toBe(''));
     expect(screen.getByText('first')).toBeTruthy();
     expect(screen.queryByText('載入更多…')).toBeNull();
   });
@@ -190,6 +190,28 @@ describe('Explore search recovery', () => {
     await loadMoreUntil(() => { screen.getByText('second'); });
     expect(apiFetchMock.mock.calls.map((c) => c[0])).toContain('/poi-search?q=first&limit=20&pageToken=next');
     expect(screen.getAllByText('first')).toHaveLength(1);
+  });
+
+  it('清空文字：放棄還沒回來的查詢，不重新查就回到推薦景點', async () => {
+    let finishSecond: (v: unknown) => void = () => {};
+    apiFetchMock.mockImplementation((path) => {
+      if (path === '/poi-favorites') return Promise.resolve([]);
+      if (path.includes('q=first')) return Promise.resolve({ results: [poi('first')] });
+      if (path.includes('q=second')) return new Promise((resolve) => { finishSecond = resolve; });
+      return Promise.resolve({ results: [poi('landing')] });
+    });
+    await open();
+    search('first');
+    await screen.findByText('first');
+    search('second');
+    const calls = apiFetchMock.mock.calls.length;
+    fireEvent.click(screen.getByRole('button', { name: '清除文字' }));
+    expect(screen.getByText('landing')).toBeTruthy();
+    expect(screen.queryByText('first')).toBeNull();
+    await act(async () => { finishSecond({ results: [poi('second')] }); });
+    expect(screen.queryByText('second')).toBeNull();
+    expect(screen.getByTestId('explore-search-status').textContent).toBe('');
+    expect(apiFetchMock.mock.calls.length).toBe(calls);
   });
 
   it('restores read results and query when returning from add-to-trip', async () => {

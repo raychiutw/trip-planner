@@ -388,7 +388,7 @@ POI 類型 → tone，由 `deriveTypeMeta`／`poiTypeToTone`（`src/lib/timeline
 
 ### 對齊 Apple 內建 App（iOS 27）（[ADR-0021](docs/adr/0021-form-chrome-follows-apple-built-in-apps.md)、[ADR-0022](docs/adr/0022-app-and-web-share-one-look.md)）
 
-> **隨 #1908 實作。** 色彩與按鈕已由 #1925 實作；標題列、搜尋、寬版 720–1023px 與表單由後續票實作。與本文件其他段落衝突時以本段為準。參考畫面與尺寸見[研究](docs/research/2026-12-24-apple-app-conventions-iphone-ipad.md)。App 版的同一套規則在 trip-planner.flutter 的 `DESIGN.md` §4.3。
+> **隨 #1908 實作。** 色彩與按鈕已由 #1925 實作；搜尋由 #1914 實作；標題列、寬版 720–1023px 與表單由後續票實作。與本文件其他段落衝突時以本段為準。參考畫面與尺寸見[研究](docs/research/2026-12-24-apple-app-conventions-iphone-ipad.md)。App 版的同一套規則在 trip-planner.flutter 的 `DESIGN.md` §4.3。
 
 **色彩（App 與 Web 相同）**
 
@@ -466,6 +466,8 @@ POI 類型 → tone，由 `deriveTypeMeta`／`poiTypeToTone`（`src/lib/timeline
 - 用鍵盤送出，不放搜尋按鈕。能即時篩選的清單就邊打邊篩。
 - 篩選套用時，清單上方寫出條件並可清除。
 - iPad 與桌機：行程過濾放側欄頂部；探索放內容頂部。
+- 實作是 `components/shared/SearchField.tsx`（樣式 `.tp-search`）與 `FilterCondition.tsx`，每一頁都用同一個，不另寫。✕ 清空文字並離開欄位；Escape 先清文字，沒有文字時才輪到外層的視窗或選單；觸控裝置按 Enter 會收起鍵盤。
+- 行程搜尋的文字是共用的（`lib/tripSearch.ts`）：720 以下在清單上方輸入，以上在側欄輸入，側欄與清單一起篩，清單上方只寫條件。側欄收起時 `⌥⌘F` 會先叫出側欄。
 
 **選單**
 
@@ -566,7 +568,7 @@ POI 類型 → tone，由 `deriveTypeMeta`／`poiTypeToTone`（`src/lib/timeline
 - **材質＝實底（#1689，owner 2026-11-13 簽核 B，取代先前 vibrancy 半透明毛玻璃）**：`background: var(--color-secondary)` + 右側 `1px solid var(--color-border)` 分隔線；不用半透明、不掛 `tp-glass`；寬度維持 216px、不做 icon rail。文字/hover/border 走主 app token → 自動 light/dark adapt。主導覽**不再**包 `--tabbar-*` 浮動框線卡片（該材質回歸只給手機底部膠囊）。
 - Active state（#1707，ADR-0013）：**主導覽**＝`--color-accent-bg` 底 + `--color-selected-fg` 文字與實心 icon，未選 icon／文字 `--color-muted`；**我的行程目前項目為次**＝無底、`--color-foreground`、字重 700、左側 3px `--color-accent` 短條（地圖頁「地圖」為主、行程為脈絡；`/trips?selected=` 同理）。
 - 「我的行程」分區標題是 disclosure button（`aria-expanded`，預設展開，摺疊狀態不持久化）；帳號列同時顯示姓名與信箱。
-- 「我的行程」清單（#1709，#1704 變體 A）：頂端常駐過濾欄（placeholder「搜尋行程名稱」，即時篩選）；單行列分兩組——「進行中／即將出發」（結束日 ≥ 今天或無日期，不折疊）與「過去」（可折疊、預設折疊、標題顯示筆數；過濾命中過去行程時自動展開）；已歸檔不列入。`.tp-trip-item` 帶 `flex-shrink:0` 避免列被壓扁。
+- 「我的行程」清單（#1709，#1704 變體 A）：常駐搜尋欄（`SearchField`，即時篩選，與行程清單共用文字，#1914）；單行列分兩組——「進行中／即將出發」（結束日 ≥ 今天或無日期，不折疊）與「過去」（可折疊、預設折疊、標題顯示筆數；過濾命中過去行程時自動展開）；已歸檔不列入。`.tp-trip-item` 帶 `flex-shrink:0` 避免列被壓扁。
 - `/trip/:id/map` 與 `/trip/:id/stop/:eid/map` active item = 地圖；其他 `/trip/:id/*` active item = 行程。
 - 不和 page titlebar 重複放頁面說明文字。
 
@@ -987,7 +989,7 @@ Alert（不可逆）MUST 具備三件事：
 | undo | `⌘Z` / 底部 toast |
 | 批次 | `⌘`／`⇧` 多選 + toolbar／選單刪除（僅永久刪除才再 Alert 確認） |
 
-**行程清單常駐搜尋欄（#1712，原型 #1705 變體 A）**：viewport ≥720px 時搜尋欄常駐在 `.tp-trips-toolbar` 最左（彈性寬 220–360，分類 tab 靠右），placeholder「搜尋行程名稱或地區」，輸入時右側顯示筆數、未輸入時顯示 `⌥⌘F` 提示（`(hover: none), (pointer: coarse)` 觸控裝置隱藏）；<720px 維持 44px 放大鏡、點了才展開。`⌥⌘F` 直接聚焦常駐 input（`shortcutAttrs('search')`）。
+**行程清單搜尋（#1914，取代 #1712）**：720 以下搜尋欄常駐在分類上方，不再收成放大鏡；720 以上搜尋欄在側欄，清單上方以『搜尋「東京」✕』寫出條件。`⌥⌘F` 聚焦目前寬度的那一個（`SearchField` 的 `shortcut`）。
 
 **全域快捷鍵（#1697，`src/lib/globalShortcuts.ts`）**：聚焦搜尋 `⌥⌘F`、新增 `⌥⇧N`，一律帶修飾鍵避開瀏覽器保留鍵（`⌘N` 等）。頁面把目標元素標 `shortcutAttrs(action)`（`data-shortcut` + `aria-keyshortcuts`），沒標的頁面按了不做事；tooltip 用 `shortcutTitle` 寫「說明（快捷鍵）」。上表的 `⌘N` 與 `⌘Z` 不採用：`⌘N` 被瀏覽器保留，產品沒有 Undo。
 
@@ -1424,7 +1426,7 @@ email → user_id 完整切換。
 - region pill row + type filter row 用 `role="group"` + 每個 chip `aria-pressed="true|false"`（**不用** `role="tablist"` — 並非 tab 切換語意，是 OR-filter）
 - 每個 card 含 checkbox 時，checkbox `aria-label` 形如「選擇『五十嵐拉麵』收藏」（含 POI 名稱不只「選擇」）
 - optimistic-delete + bulk-action-busy state 用 `aria-live="polite"` announce 變動
-- search input `<input type="search">` + `aria-label="搜尋收藏"`，無 label 時加 visually-hidden label
+- 搜尋用 `SearchField`（`label="搜尋收藏"`）
 
 **ExplorePage 變動（v2.21.0 同 PR）**
 

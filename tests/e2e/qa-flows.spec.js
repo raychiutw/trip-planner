@@ -120,7 +120,7 @@ test.describe('QA Flow 3 — 搜尋景點加入收藏', () => {
 
     // 搜尋
     await page.getByTestId('explore-search-input').fill('沖繩');
-    await page.getByTestId('explore-search-submit').click();
+    await page.getByTestId('explore-search-input').press('Enter');
 
     // mock results → place_id ChIJPZ5hUjH65DQR_p_dD3CmCOo 卡片
     const heartBtn = page.getByTestId('explore-save-btn-ChIJPZ5hUjH65DQR_p_dD3CmCOo');
@@ -152,7 +152,7 @@ test.describe('QA Flow 4 — 移除收藏 (v2.22.0 PoiFavoritesPage)', () => {
     // Step 1: 先 explore 加一個收藏
     await page.goto('/explore');
     await page.getByTestId('explore-search-input').fill('沖繩');
-    await page.getByTestId('explore-search-submit').click();
+    await page.getByTestId('explore-search-input').press('Enter');
     await Promise.all([
       page.waitForResponse((res) => /\/api\/poi-favorites$/.test(res.url()) && res.request().method() === 'POST'),
       page.getByTestId('explore-save-btn-ChIJPZ5hUjH65DQR_p_dD3CmCOo').click(),

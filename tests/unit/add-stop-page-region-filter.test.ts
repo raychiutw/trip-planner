@@ -40,7 +40,7 @@ describe('mockup-parity-qa-fixes AddStopPage region + filter + DAY format', () =
   });
 
   it('filter button trailing search input 含 filter icon + 篩選 label', () => {
-    expect(SRC).toMatch(/className="tp-add-stop-filter-btn tp-btn[^"]*"/);
+    expect(SRC).toMatch(/trailing=\{\(\s*<button\s+type="button"\s+className="tp-btn tp-btn-inline"/);
     expect(SRC).toMatch(/data-testid="add-stop-filter-btn"/);
     expect(SRC).toMatch(/<Icon name="filter" \/>/);
     expect(SRC).toMatch(/<span>篩選<\/span>/);

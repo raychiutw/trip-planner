@@ -312,8 +312,6 @@ describe('ChangePoiPage — master search mode', () => {
     renderPage('/trip/okinawa-2026/stop/42/change-poi');
 
     const input = screen.getByTestId('change-poi-search-input') as HTMLInputElement;
-    expect(input.type).toBe('text');
-    expect(input.closest('.tp-change-poi-search')).toBeTruthy();
     fireEvent.change(input, { target: { value: '美國村' } });
     expect(input.value).toBe('美國村');
 
