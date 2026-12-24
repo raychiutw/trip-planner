@@ -9,6 +9,7 @@
  */
 
 import { dayPolylineStyle, DAY_PALETTE, DAY_TEXT_ON_WHITE } from './dayPalette';
+import type { Point } from './mapClusters';
 import type { MapPin, Coord } from './mapTypes';
 
 /* ===== Marker styling ===== */
@@ -147,7 +148,20 @@ export function markerContent(style: MarkerStyle): HTMLDivElement {
     position: relative;
     ${isFocused ? 'z-index: 1000;' : ''}
   `;
+  const tap = document.createElement('span');
+  tap.className = 'tp-marker-tap';
+  tap.style.cssText = 'position: absolute; top: 50%; left: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%);';
+  div.append(tap);
   return div;
+}
+
+export function setMarkerTapArea(content: Node | null | undefined, area: Point[]): void {
+  const tap = (content as Element | null | undefined)?.querySelector<HTMLElement>('.tp-marker-tap');
+  if (!tap) return;
+  const size = Math.max(44, ...area.map(({ x, y }) => 2 * Math.max(Math.abs(x), Math.abs(y))));
+  tap.style.width = tap.style.height = `${size.toFixed(2)}px`;
+  const points = area.map(({ x, y }) => `calc(50% + ${x.toFixed(2)}px) calc(50% + ${y.toFixed(2)}px)`);
+  tap.style.clipPath = `polygon(${points.join(', ') || '0 0'})`;
 }
 
 /* ===== Segment (polyline) styling ===== */
