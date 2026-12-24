@@ -244,6 +244,21 @@ describe('EditTripPage（auto-save，owner 點 3）', () => {
     // 卡片是表單內第一個區塊
     expect(card.nextElementSibling?.tagName === 'P' || card.parentElement?.firstElementChild === card).toBe(true);
   });
+
+  it('草稿與上線都說明公開範圍，並和發布狀態一起讀出（#1912）', async () => {
+    const note = '上線後，任何知道網址的人都能看到完整行程，包含訂位資訊、備註與緊急聯絡人。';
+    mount('/trip/t1/edit');
+    const group = await screen.findByRole('radiogroup', { name: '發布狀態' });
+    expect(within(group).getByRole('radio', { name: '上線' })).toBeChecked();
+    expect(screen.getByText(note)).toBeInTheDocument();
+    expect(group).toHaveAccessibleDescription(note);
+
+    fireEvent.click(within(group).getByRole('radio', { name: '草稿' }));
+    expect(within(group).getByRole('radio', { name: '草稿' })).toBeChecked();
+    expect(screen.getByText(note)).toBeInTheDocument();
+    expect(group).toHaveAccessibleDescription(note);
+    expect(document.body).not.toHaveTextContent('上線後旅伴可見');
+  });
 });
 
 describe('NewTripPage', () => {
