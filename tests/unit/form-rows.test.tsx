@@ -27,7 +27,7 @@ describe('日期與時間在欄位下方展開', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
     expect(row.querySelector('.tp-calendar')).not.toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
-    fireEvent.click(within(row).getByRole('button', { name: /July 3rd, 2026/ }));
+    fireEvent.click(within(row).getByRole('button', { name: '2026 年 7 月 3 日 星期五' }));
     expect(trigger).toHaveTextContent('7 月 3 日（五）');
     expect(row.querySelector('.tp-calendar')).toBeNull();
   });
@@ -45,7 +45,7 @@ describe('日期與時間在欄位下方展開', () => {
     const trigger = within(screen.getByTestId('end')).getByRole('button', { name: '選擇，結束' });
     fireEvent.click(trigger);
     fireEvent.click(screen.getByRole('button', { name: '上個月' }).closest('button')!);
-    expect(within(screen.getByTestId('end')).getByRole('button', { name: /July 1st, 2026/ })).toBeEnabled();
+    expect(within(screen.getByTestId('end')).getByRole('button', { name: /^2026 年 7 月 1 日 星期三/ })).toBeEnabled();
   });
 
   it('Esc 只收起月曆，不傳到外層', () => {

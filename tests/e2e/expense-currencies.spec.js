@@ -45,7 +45,7 @@ test.describe('手機', () => {
     const patches = settingsPatches(page);
     await page.goto(`/trip/${TRIP}/expense?op=settle`);
     await page.getByRole('radio', { name: '合併' }).click();
-    await expect(page.getByRole('button', { name: '儲存匯率' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: '儲存' })).toHaveCount(0);
     await page.getByTestId('settle-view').getByRole('button', { name: '確認幣別' }).click();
     await expect(page.getByTestId('expense-op-currencies')).toContainText('確認後才能設定結算幣別與匯率');
     expect(patches).toHaveLength(0);
@@ -66,7 +66,7 @@ test.describe('桌機', () => {
     await expect(pane.getByTestId('trip-currency-field')).toContainText('日圓 JPY');
     await expect(pane.getByRole('button', { name: '移除幣別：日圓 JPY' })).toHaveCount(0);
     await pane.getByRole('textbox', { name: '1 日圓 換多少新台幣' }).fill('0.21');
-    await pane.getByRole('button', { name: '儲存匯率' }).click();
+    await pane.getByRole('button', { name: '儲存' }).click();
     await expect.poll(() => patches.length).toBe(1);
     expect(patches[0]).toEqual({ expectedVersion: 1, settlementCurrency: 'TWD', rates: { JPY: '0.21' } });
   });

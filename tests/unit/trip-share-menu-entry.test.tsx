@@ -4,8 +4,7 @@
  * - TripCardMenu (行程一覽卡片 ⋯): renders 分享 when onShare provided, not when
  *   omitted; click → onShare(tripId).
  * - TripActionsMenu (行程頁右上角 ⋯, src/components/trip/TripActionsMenu.tsx,
- *   v2.57.x 抽出供 TripStackLayout 共用) + the host wiring
- *   (onShare on both menus + ShareLinkModal mount) — source-grep (rendering the
+ *   v2.57.x 抽出供 TripStackLayout 共用) — source-grep (rendering the
  *   embedded menu in isolation needs the whole page).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -45,14 +44,8 @@ describe('TripCardMenu — 分享 entry', () => {
 describe('TripActionsMenu wiring (source contracts)', () => {
   const src = readFileSync(join(__dirname, '..', '..', 'src/pages/TripsListPage.tsx'), 'utf8');
 
-  it('卡片與詳情的選單共用同一份動作，分享打開 ShareLinkModal', () => {
-    expect(src).toMatch(/useTripMenuActions\(\{[^}]*onShare: setShareTripId/);
+  it('卡片與詳情的選單共用同一份動作', () => {
     expect(src).toMatch(/tripMenuActions\(t\)/);
     expect(src).toMatch(/<TripActionsMenu [^>]*\.\.\.tripMenuActions\(/);
-  });
-
-  it('mounts ShareLinkModal gated on shareTripId', () => {
-    expect(src).toMatch(/import ShareLinkModal from/);
-    expect(src).toMatch(/shareTripId && \(\s*<ShareLinkModal tripId=\{shareTripId\} open onClose/);
   });
 });

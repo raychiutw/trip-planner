@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import CollabPage from '../../src/pages/CollabPage';
 import { resetToasts } from '../../src/lib/toastBus';
@@ -23,6 +23,7 @@ function mount() {
         <Routes>
           <Route path="/trip/:tripId/collab" element={<CollabPage />} />
           <Route path="/trips" element={<TripsMarker />} />
+          <Route path="/trip/:tripId/share" element={<div data-testid="share-page" />} />
         </Routes>
       </ActiveTripProvider>
     </MemoryRouter>,
@@ -51,7 +52,7 @@ describe('CollabPage permission and trip identity', () => {
     expect(await screen.findByRole('heading', { name: '京都旅行' })).toBeTruthy();
     expect(screen.getByText(/擁有者.*邀請.*移除/)).toBeTruthy();
     expect(await screen.findByTestId('collab-add-email')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /返回/ }));
+    fireEvent.click(screen.getByRole('button', { name: '返回行程' }));
     expect((await screen.findByTestId('trips-page')).textContent).toBe('?selected=trip-1');
   });
 
@@ -69,6 +70,47 @@ describe('CollabPage permission and trip identity', () => {
     expect(screen.getByText(message)).toBeTruthy();
     expect(screen.queryByTestId('collab-add-email')).toBeNull();
     expect(fetcher.mock.calls.some(([path]) => String(path).startsWith('/api/permissions'))).toBe(false);
+  });
+
+  it('子頁只有 ‹；成員寫名稱與信箱，擁有者不能改角色；下方可以進分享連結（#1922）', async () => {
+    fetcher.mockImplementation(async (input: string) => {
+      if (input === '/api/oauth/userinfo') return reply(user);
+      if (input === '/api/my-trips') return reply([trip]);
+      if (input.startsWith('/api/permissions?')) return reply([
+        { id: 1, email: 'owner@example.com', displayName: 'Owner', tripId: 'trip-1', role: 'owner' },
+        { id: 7, email: 'mei@example.com', displayName: '小美', tripId: 'trip-1', role: 'viewer' },
+        { id: 8, email: 'noname@example.com', displayName: null, tripId: 'trip-1', role: 'member' },
+      ]);
+      if (input.startsWith('/api/invitations?')) return reply({ items: [] });
+      throw new Error(`Unexpected request: ${input}`);
+    });
+    mount();
+    expect(await screen.findByTestId('collab-row-1')).toHaveTextContent('Owner（你）');
+    expect(screen.getByRole('heading', { level: 1, name: '共編' })).toBeTruthy();
+    expect(within(screen.getByTestId('titlebar')).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['返回行程']);
+    expect(screen.getByTestId('collab-row-1')).toHaveTextContent('擁有者');
+    expect(within(screen.getByTestId('collab-row-1')).queryByRole('button')).toBeNull();
+    expect(screen.getByTestId('collab-row-7')).toHaveTextContent('小美mei@example.com');
+    expect(screen.getByRole('button', { name: '小美的角色 檢視成員' })).toBeTruthy();
+    expect(screen.getByTestId('collab-row-8')).toHaveTextContent('noname@example.com');
+    fireEvent.click(screen.getByRole('button', { name: '分享連結' }));
+    expect(await screen.findByTestId('share-page')).toBeTruthy();
+  });
+
+  it('改角色立即送出', async () => {
+    fetcher.mockImplementation(async (input: string, options?: RequestInit) => {
+      if (input === '/api/oauth/userinfo') return reply(user);
+      if (input === '/api/my-trips') return reply([trip]);
+      if (input.startsWith('/api/permissions?')) return reply([{ id: 7, email: 'mei@example.com', displayName: '小美', tripId: 'trip-1', role: 'viewer' }]);
+      if (input.startsWith('/api/invitations?')) return reply({ items: [] });
+      if (input === '/api/permissions/7' && options?.method === 'PATCH') return reply({ ok: true });
+      throw new Error(`Unexpected request: ${input}`);
+    });
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: '小美的角色 檢視成員' }));
+    fireEvent.click(await screen.findByRole('option', { name: '共編成員' }));
+    await waitFor(() => expect(fetcher.mock.calls.some(([path, options]) =>
+      path === '/api/permissions/7' && String((options as RequestInit | undefined)?.body).includes('member'))).toBe(true));
   });
 
   it('never labels an unknown trip as the management target and offers retry', async () => {

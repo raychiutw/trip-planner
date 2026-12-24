@@ -356,18 +356,37 @@ describe('分帳成員', () => {
   it('改名、取消預設包含、改預設份數，送出 expenseMember.patch', async () => {
     const { submit } = setup({}, `/trip/t1/expense?op=members&sel=${C}`);
     fireEvent.change(screen.getByRole('textbox', { name: '名字' }), { target: { value: '小宇（小孩）' } });
-    fireEvent.click(screen.getByRole('switch', { name: '新支出預設包含' }));
-    fireEvent.change(screen.getByRole('spinbutton', { name: '預設份數' }), { target: { value: '2' } });
-    fireEvent.click(screen.getByRole('button', { name: '完成' }));
+    fireEvent.click(screen.getByRole('switch', { name: '預設包含' }));
+    fireEvent.click(screen.getByRole('button', { name: '預設份數 加 1 份' }));
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }));
     await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
     expect(submit.mock.calls[0]![0]).toEqual({ type: 'expenseMember.patch', id: C, expectedVersion: 1, body: { name: '小宇（小孩）', defaultIncluded: false, defaultShares: 2 } });
   });
 
   it('只有名字的成員可以對應到旅伴的帳號；已對應的可以取消對應', async () => {
     const { submit } = setup({}, `/trip/t1/expense?op=members&sel=${C}`);
-    fireEvent.change(screen.getByRole('combobox', { name: '對應帳號' }), { target: { value: 'u1' } });
-    fireEvent.click(screen.getByRole('button', { name: '完成' }));
+    fireEvent.click(screen.getByRole('button', { name: /^對應帳號/ }));
+    fireEvent.click(screen.getByRole('option', { name: '阿明' }));
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }));
     await vi.waitFor(() => expect(submit).toHaveBeenCalledWith({ type: 'expenseMember.patch', id: C, expectedVersion: 1, body: { userId: 'u1' } }));
+  });
+
+  it('編輯成員是 ✕ 與 ✓ 的視窗，下面還看得到成員清單；改過內容按 ✕ 先問', () => {
+    setup({}, `/trip/t1/expense?op=members&sel=${C}`);
+    const sheet = screen.getByRole('dialog', { name: '編輯分帳成員' });
+    expect(screen.getByTestId('expense-members')).toBeTruthy();
+    fireEvent.click(within(sheet).getByRole('switch', { name: '預設包含' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: '取消' }));
+    fireEvent.click(screen.getByRole('button', { name: '捨棄變更' }));
+    expect(screen.queryByRole('dialog', { name: '編輯分帳成員' })).toBeNull();
+  });
+
+  it('viewer 打開成員只能看，只有一顆 ✕', () => {
+    setup({ ledger: ledger({ canWrite: false }) }, `/trip/t1/expense?op=members&sel=${C}`);
+    const sheet = screen.getByRole('dialog', { name: '分帳成員' });
+    expect(within(sheet).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['關閉']);
+    fireEvent.click(within(sheet).getByRole('button', { name: '關閉' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('viewer 只能看成員，沒有新增與修改', () => {
@@ -596,7 +615,7 @@ describe('結算畫面', () => {
     expect(screen.getByRole('status')).toHaveTextContent('還缺日圓的匯率，補上後才能合併結算。');
     fireEvent.click(screen.getByRole('button', { name: '填匯率' }));
     fireEvent.change(screen.getByRole('textbox', { name: '1 日圓 換多少新台幣' }), { target: { value: '0.21' } });
-    fireEvent.click(screen.getByRole('button', { name: '儲存匯率' }));
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }));
     await vi.waitFor(() => expect(saveSettings).toHaveBeenCalledWith({ settlementCurrency: 'TWD', rates: { JPY: '0.21' } }));
   });
 
@@ -632,7 +651,7 @@ describe('幣別與匯率', () => {
     const page = screen.getByTestId('expense-op-currencies');
     expect(within(page).getByTestId('currency-section')).toBeTruthy();
     fireEvent.change(within(page).getByRole('textbox', { name: '1 日圓 換多少新台幣' }), { target: { value: '0.21' } });
-    fireEvent.click(within(page).getByRole('button', { name: '儲存匯率' }));
+    fireEvent.click(within(page).getByRole('button', { name: '儲存' }));
     await vi.waitFor(() => expect(saveSettings).toHaveBeenCalledWith({ settlementCurrency: 'TWD', rates: { JPY: '0.21' } }));
   });
 
@@ -663,7 +682,7 @@ describe('幣別與匯率', () => {
     const saveSettings = vi.fn().mockResolvedValue(null);
     setup({ ledger: ledger({ settings: unconfirmed }), currencySection: section, saveSettings }, '/trip/t1/expense?op=settle');
     fireEvent.click(screen.getByRole('radio', { name: '合併' }));
-    expect(screen.queryByRole('button', { name: '儲存匯率' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '儲存' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '確認幣別' }));
     expect(within(screen.getByTestId('expense-op-currencies')).getByTestId('currency-section')).toBeTruthy();
     expect(saveSettings).not.toHaveBeenCalled();

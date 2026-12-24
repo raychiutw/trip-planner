@@ -17,9 +17,9 @@ test('自助註冊只顯示 API 接受的 scopes，選取離線存取後送出',
     });
   });
   await page.goto('/developer/apps/new');
-  const scopes = page.getByRole('group', { name: '申請的 scopes' });
+  const scopes = page.getByRole('group', { name: '申請的權限' });
   await expect(scopes.getByRole('checkbox')).toHaveCount(4);
-  await scopes.getByRole('checkbox', { name: 'offline_access — 離線存取' }).check();
+  await scopes.getByRole('checkbox', { name: 'offline_access' }).check();
   await page.getByTestId('dev-app-new-name').fill('My App');
   await page.getByTestId('dev-app-new-uris').fill('https://example.com/cb');
   await page.getByTestId('dev-app-new-submit').click();
@@ -34,8 +34,8 @@ test('URI 錯誤指出行數，保留名稱、類型和 URI 供修正', async ({
     body: JSON.stringify({ error: { code: 'DATA_VALIDATION', message: 'redirect_uris[1] 必須是 HTTPS（localhost 例外）' } }),
   }));
   await page.goto('/developer/apps/new');
-  await expect(page.getByRole('radiogroup', { name: '類型' })).toBeVisible();
-  await expect(page.getByRole('group', { name: '申請的 scopes' })).toBeVisible();
+  await expect(page.getByRole('group', { name: '類型' })).toBeVisible();
+  await expect(page.getByRole('group', { name: '申請的權限' })).toBeVisible();
   await page.getByTestId('dev-app-new-name').fill('My App');
   await page.getByTestId('dev-app-new-type-confidential').check();
   await page.getByTestId('dev-app-new-uris').fill('https://good.test/cb\n\nhttp://bad.test/cb');

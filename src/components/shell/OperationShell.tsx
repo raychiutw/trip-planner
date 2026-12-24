@@ -3,7 +3,7 @@
  *
  * 取代操作頁（加景點/換景點/編輯 entry/複製移動/新增/編輯行程）各自 hardcode 的
  * `<AppShell> + <TitleBar>` 外殼。**兩形態都用共用 drill-down header**（`StackPanelHeader`
- * = `‹` 前一頁 / `✕` 整個關閉，mockup `.layer-h`/`.dd-top` 同一套）：
+ * 左上只有一顆：右欄第一層 `✕`，更深一層與手機 `‹`）：
  *
  *   - 720 以上（inStack）：bare panel 塞右欄 sheet，中欄仍顯行程詳情。
  *   - 手機（!inStack）：整頁 `<AppShell>` 包同一 panel（drill-down 全頁下鑽）。
@@ -19,6 +19,7 @@ import { MovableSlot, useMovableHost } from './MovableHost';
 import DesktopSidebarConnected from './DesktopSidebarConnected';
 import StackPanelHeader from './StackPanelHeader';
 import { useSheetStack } from '../../contexts/SheetStackContext';
+import { useReturnFocus } from '../../hooks/useReturnFocus';
 import { isAnySheetOpen } from '../../hooks/useSheetBehavior';
 
 export interface OperationShellProps {
@@ -49,6 +50,11 @@ export interface OperationShellProps {
    * 不要改」）。桌機（inStack）不吃此 prop —— 桌機底部 nav 一律由 TripStackLayout 提供。
    */
   bottomNav?: ReactNode;
+  /** 整條換掉標題列（同一頁裡的填表與完成步驟）；Escape 改呼叫 onLeave。 */
+  header?: ReactNode;
+  onLeave?: () => void;
+  /** 標題列右側的主要動作。 */
+  primaryAction?: ReactNode;
   children: ReactNode;
 }
 
@@ -61,17 +67,21 @@ export default function OperationShell({
   confirmBeforeBack,
   scopedStyles,
   bottomNav,
+  header,
+  onLeave,
+  primaryAction,
   children,
 }: OperationShellProps) {
   const { inStack, closeStack } = useSheetStack();
   const location = useLocation();
   const navigate = useNavigate();
   const panelRef = useRef<HTMLDivElement>(null);
+  useReturnFocus();
   const panelHost = useMovableHost();
 
   // rev2 Section 01 堆疊語意（mockup 桌機 .layer.l2/.l3）：
-  //   桌機第一層（從 timeline 進的操作，如 ⋯「編輯景點」）= L2 → depth 1 → 右上「✕」only、不給「‹」。
-  //   從另一操作 push 進來（如 編輯景點 →「變更景點」）= L3+ → push 時帶 state.depth=+1 →「‹」+「✕」。
+  //   桌機第一層（從 timeline 進的操作，如 ⋯「編輯景點」）= L2 → depth 1 → 只有「✕」。
+  //   從另一操作 push 進來（如 編輯景點 →「變更景點」）= L3+ → push 時帶 state.depth=+1 → 只有「‹」。
   //   手機全頁下鑽（!inStack，mockup Section 03 .dd-top）一律顯「‹」，但 L2 的 ‹ 走 explicit back（回 trip）。
   //
   // G-S1（Back moves one level）：depth 由 push 端存 location.state（route-swap 無真 component stack）。
@@ -125,18 +135,19 @@ export default function OperationShell({
         /* jsdom 不支援 :popover-open → 視為無 native popover 開啟 */
       }
       e.preventDefault();
-      if (showBack) handleBack();
+      if (onLeave) onLeave();
+      else if (showBack) handleBack();
       else (close ?? closeStack)();
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [inStack, showBack, handleBack, close, closeStack]);
+  }, [inStack, showBack, handleBack, close, closeStack, onLeave]);
 
-  // 共用 drill-down panel（‹ 前一頁 / ✕ 整個關閉）— 桌機右欄 + 手機全頁同一套。
+  // 共用 drill-down panel — 桌機右欄 + 手機全頁同一套。
   const panel = (
     <div className={shellClassName} data-testid={testId} ref={panelRef} tabIndex={-1}>
       {scopedStyles && <style>{scopedStyles}</style>}
-      <StackPanelHeader title={title} onBack={showBack ? handleBack : undefined} onClose={close ?? closeStack} headingLevel={inStack ? 2 : 1} />
+      {header ?? <StackPanelHeader title={title} onBack={showBack ? handleBack : undefined} onClose={close ?? closeStack} headingLevel={inStack ? 2 : 1} primaryAction={primaryAction} />}
       {children}
     </div>
   );

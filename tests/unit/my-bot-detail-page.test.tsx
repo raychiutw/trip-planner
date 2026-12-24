@@ -95,6 +95,9 @@ describe('我的 Bot 詳情頁：存取權杖', () => {
     expect(page.textContent).not.toContain('即將到期');
     expect(screen.getByRole('link', { name: '重新建立' }).getAttribute('href')).toBe('/bot/connect?from=at_1');
     expect(screen.getByRole('button', { name: '撤銷' })).toBeTruthy();
+    expect(within(screen.getByTestId('my-bot-facts')).getByText('到期日')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '撤銷' }).className).toContain('is-danger');
+    expect(screen.getByRole('link', { name: '重新建立' }).closest('.tp-form-group')).not.toBe(screen.getByRole('button', { name: '撤銷' }).closest('.tp-form-group'));
   });
 
   it('全部行程寫明包含之後新建的行程；到期前 7 天標「即將到期」並提示重新建立', async () => {

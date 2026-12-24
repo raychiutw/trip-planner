@@ -15,7 +15,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import EntryActionPage from '../../src/pages/EntryActionPage';
 import EditTripPage from '../../src/pages/EditTripPage';
@@ -90,17 +90,19 @@ beforeEach(() => {
 });
 
 describe('StackPanelHeader primary action slot（owner 點 4）', () => {
-  it('primaryAction 渲染在右側、在 ✕ 之前', () => {
+  it('primaryAction 渲染在右側、在 ✕ 之後（#1922：✕ 在左）', () => {
     render(<StackPanelHeader title="標題" onClose={() => {}} primaryAction={<button type="button">完成</button>} />);
     const head = screen.getByTestId('stack-panel-header');
     const done = within(head).getByRole('button', { name: '完成' });
     const close = within(head).getByTestId('stack-panel-close');
-    expect(done.compareDocumentPosition(close) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(close.compareDocumentPosition(done) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('busy：返回與 ✕ 都停用（owner 點 5）', () => {
     render(<StackPanelHeader title="標題" onBack={() => {}} onClose={() => {}} busy primaryAction={<button type="button">建立</button>} />);
     expect(screen.getByTestId('stack-panel-back')).toBeDisabled();
+    cleanup();
+    render(<StackPanelHeader title="標題" onClose={() => {}} busy />);
     expect(screen.getByTestId('stack-panel-close')).toBeDisabled();
   });
 });

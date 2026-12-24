@@ -65,8 +65,8 @@ const connectThrough = (until, { mode = 'token' } = {}) => async (page) => {
 };
 const leaveConnect = async (page) => {
   await connectThrough('scopes-write')(page);
-  await page.getByRole('button', { name: '返回' }).click();
-  await page.getByRole('button', { name: '返回' }).click();
+  await page.getByRole('button', { name: '返回上一步' }).click();
+  await page.getByRole('button', { name: '取消' }).click();
 };
 const CLAUDE_BOT_PATH = `/bot/oauth/${encodeURIComponent('https://claude.ai/oauth/mcp-client-metadata')}`;
 
@@ -176,10 +176,32 @@ const stubTripsError = (page) =>
 // ── 彈出層場景（#1565～#1568）：每個都從使用者實際走得到的操作打開彈出層 ──
 const openAccountSheet = (page) =>
   page.getByTestId('titlebar-account').filter({ visible: true }).first().click();
-const SHARE_ROW = { id: 1, label: '給爸媽', visibleSections: '["flights","lodgings"]', expiresAt: null, viewCount: 3, anonymous: 0, createdBy: 'ray@example.com', createdAt: '2026-10-20T08:00:00Z', revokedAt: null };
-const stubShares = (page) =>
-  page.route(new RegExp(`/api/trips/${TRIP}/shares$`), (r) =>
-    r.request().method() === 'GET' ? r.fulfill(json({ shares: [SHARE_ROW] })) : r.fallback());
+const SHARE_ROW = { id: 1, label: '給爸媽', visibleSections: '["flights","lodgings"]', expiresAt: null, viewCount: 3, anonymous: 0, createdBy: 'owner@example.com', createdAt: '2026-10-20T08:00:00Z', revokedAt: null };
+const SHARE_ROWS = [
+  SHARE_ROW,
+  { ...SHARE_ROW, id: 2, label: '', visibleSections: '[]', expiresAt: Date.UTC(2026, 10, 13, 4), viewCount: 0, anonymous: 1 },
+  { ...SHARE_ROW, id: 3, label: '旅行社', expiresAt: Date.UTC(2026, 10, 1, 4), viewCount: 12 },
+  { ...SHARE_ROW, id: 4, label: '舊連結', viewCount: 5, revokedAt: '2026-10-25T08:00:00Z' },
+];
+const SHARE_CREATED = { id: 5, token: 'demo-share', url: '/s/demo-share', label: '給爸媽', visibleSections: [], expiresAt: null, anonymous: 0 };
+const stubShares = (shares = SHARE_ROWS) => async (page) => {
+  await freezeToday(page);
+  await page.route(new RegExp(`/api/trips/${TRIP}/shares$`), (r) =>
+    r.fulfill(r.request().method() === 'GET' ? json({ shares }) : json(SHARE_CREATED, 201)));
+};
+const newShare = (page) => page.getByTestId('share-create').click();
+const pickShareDate = async (page) => {
+  await newShare(page);
+  await page.getByTestId('share-expiry-custom').click();
+  await page.getByTestId('share-expiry-date').locator('button').first().click();
+  await page.getByRole('grid').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+};
+const createShareLink = async (page) => {
+  await newShare(page);
+  await page.getByTestId('share-label').fill('給爸媽');
+  await page.getByTestId('share-submit').click();
+};
+const openShareMenu = (page) => page.getByTestId('share-menu-trigger-1').click();
 const FAVORITE = { id: 8001, poiId: 1, poiName: '首里城', poiAddress: '沖繩縣那霸市首里金城町 1-2', poiType: 'attraction', favoritedAt: '2026-10-01T00:00:00Z', note: null, poiLat: 26.217, poiLng: 127.719 };
 // 真實契約（functions/api/poi-favorites/[id]/add-to-trip.ts）：時段重疊回 409，body 是 { error: 'CONFLICT', conflictWith }。
 const stubFavoriteConflict = async (page) => {
@@ -364,11 +386,6 @@ const failStopNote = async (page) => {
 const openTripSelect = (page) => page.getByTestId('favorites-add-to-trip-trip').locator('button').first().click();
 // 日期面板的格子標籤帶著星期與月份，固定「今天」才能讓違規清單穩定（否則每天都變）。
 const freezeToday = (page) => page.clock.setFixedTime(new Date('2026-11-06T12:00:00Z'));
-const openDatePicker = async (page) => {
-  await page.getByTestId('trip-print-share').click();
-  await page.getByTestId('share-expiry-custom').click();
-  await page.locator('.tp-date-trigger').first().click();
-};
 // 新增／編輯行程是疊在行程畫面上的視窗（#1913）：三種寬度的外形不同，都要拍。
 const NEW_TRIP = '[data-testid="new-trip-page"]';
 const EDIT_TRIP = '[data-testid="edit-trip-page"]';
@@ -875,6 +892,7 @@ const expectSameSpotSelectable = async (page) => {
  * intended：這個場景刻意讓某端點回 4xx／5xx（`狀態碼 路徑`），不算「沒有 mock」。
  */
 /** @type {Scene[]} */
+const SHARE_SCENE = { path: `/trip/${TRIP}/share`, viewports: SHEET, stub: stubShares() };
 const SCENES = [
   { name: 'landing', path: '/', loggedIn: false },
   { name: 'login', path: '/login', loggedIn: false },
@@ -907,9 +925,10 @@ const SCENES = [
   { name: 'expense-settle', path: `${EXPENSE_PATH}?op=settle`, viewports: EVERY, stub: stubLedgerForSettlement, proof: 'settle-card-JPY', proofText: '建議轉帳' },
   { name: 'expense-settle-done', path: `${EXPENSE_PATH}?op=settle`, viewports: SHEET, stub: stubLedgerSettled, proof: 'settle-view', proofText: '已結清' },
   { name: 'expense-settle-combined', path: `${EXPENSE_PATH}?op=settle`, stub: stubLedgerForSettlement, act: (page) => page.getByTestId('settle-mode-combined').click(), proof: 'settle-view', proofText: '還缺日圓的匯率' },
-  { name: 'expense-currencies', path: `${EXPENSE_PATH}?op=currencies`, stub: stubCurrencySettings, proof: 'trip-currency-field', proofText: '日圓 JPY' },
-  { name: 'expense-members', path: `${EXPENSE_PATH}?op=members`, stub: stubLedgerWithExpenses, proof: 'expense-members', proofText: '阿明的媽媽' },
-  { name: 'expense-member-edit', path: `${EXPENSE_PATH}?op=members&sel=6a2f1c3e-0000-5000-8000-000000000004`, stub: stubLedgerWithExpenses, proof: 'expense-member-editor' },
+  { name: 'expense-currencies', path: `${EXPENSE_PATH}?op=currencies`, viewports: SHEET, stub: stubCurrencySettings, proof: 'trip-currency-field', proofText: '日圓 JPY' },
+  { name: 'expense-members', path: `${EXPENSE_PATH}?op=members`, viewports: SHEET, stub: stubLedgerWithExpenses, proof: 'expense-members', proofText: '阿明的媽媽' },
+  { name: 'expense-member-edit', path: `${EXPENSE_PATH}?op=members&sel=6a2f1c3e-0000-5000-8000-000000000004`, viewports: SHEET, stub: stubLedgerWithExpenses, proof: 'expense-member-editor' },
+  { name: 'expense-member-viewer', path: `${EXPENSE_PATH}?op=members&sel=${MOCK_LEDGER_MEMBERS[1].id}`, viewports: SHEET, stub: async (page) => { await asViewer(page); await stubLedger({ canWrite: false })(page); }, proof: 'expense-member-editor', proofAbsent: { selector: '[data-testid="expense-member-save"], [data-testid="expense-member-delete"]', why: '檢視成員只能看' } },
   { name: 'account', path: '/account' },
   { name: 'account-appearance', path: '/account/appearance' },
   { name: 'account-notifications', path: '/account/notifications' },
@@ -972,7 +991,13 @@ const SCENES = [
   { name: 'trip-notes-pretrip', path: `/trip/${TRIP}/notes/pretrip`, viewports: SHEET, proof: 'note-row-1', proofText: '由 MuseBot 產生於 2026/12/10' },
   { name: 'trip-notes-emergency', path: `/trip/${TRIP}/notes/emergency`, viewports: SHEET, proof: 'note-row-1', proofText: '沖繩縣警察' },
   { name: 'trip-print', path: `/trip/${TRIP}/print` },
-  { name: 'trip-collab', path: `/trip/${TRIP}/collab` },
+  { name: 'trip-collab', path: `/trip/${TRIP}/collab`, viewports: EVERY, proof: 'collab-share' },
+  { name: 'trip-share-links', ...SHARE_SCENE, viewports: EVERY, proof: 'share-row-1', proofText: '已撤銷' },
+  { name: 'trip-share-links-empty', ...SHARE_SCENE, stub: stubShares([]), proof: 'share-create' },
+  { name: 'trip-share-new', ...SHARE_SCENE, act: newShare, proof: 'share-submit' },
+  { name: 'trip-share-date', ...SHARE_SCENE, act: pickShareDate, proofText: '2026 年 11 月' },
+  { name: 'trip-share-done', ...SHARE_SCENE, act: createShareLink, proof: 'share-url' },
+  { name: 'popup-share-link-menu', ...SHARE_SCENE, act: openShareMenu, scope: '[data-testid="share-menu-1"]', proof: 'share-revoke-1' },
   { name: 'trip-health', path: `/trip/${TRIP}/health`, proof: 'ai-health-poi', proofText: '景點狀態看起來正常' },
   { name: 'trip-health-report', path: `/trip/${TRIP}/health`, stub: stubHealthReport(HEALTH_FINDINGS), proof: 'ai-health-hero', proofText: '3 件事可以調整' },
   { name: 'trip-health-no-findings', path: `/trip/${TRIP}/health`, stub: stubHealthReport([]), proof: 'ai-health-hero', proofText: '看起來沒有問題' },
@@ -1031,7 +1056,6 @@ const SCENES = [
   { name: 'popup-stop-place-menu', path: `${STOP}/places`, viewports: SHEET, act: openStopPlaceMenu, scope: '[role="menu"].tp-rail-menu:popover-open', proofText: '移除備選' },
   // ── 彈出層（Sheet／Modal／Dialog／Banner／Toast）──
   { name: 'popup-account-sheet', path: '/trips', act: openAccountSheet, scope: '[role="dialog"][aria-label="帳號"]', proof: 'account-page' },
-  { name: 'popup-share-link-modal', path: `/trip/${TRIP}/print`, stub: stubShares, act: (page) => page.getByTestId('trip-print-share').click(), scope: '[data-testid="share-modal"]', proof: 'share-link-row' },
   { name: 'popup-expense-sheet', path: EXPENSE_PATH, viewports: EVERY, stub: stubLedgerWithExpenses, act: (page) => page.getByTestId('expense-add').click(), scope: EXPENSE_SHEET, proof: 'expense-split-rows', proofText: '記支出' },
   { name: 'popup-expense-sheet-exact', path: `${EXPENSE_PATH}?op=expense`, viewports: SHEET, stub: stubLedgerBlank, act: fillExpense('金額', ['2000', '1600', '1500']), scope: EXPENSE_SHEET, proof: 'expense-split-rows', proofText: '超出 NT$300' },
   { name: 'popup-expense-sheet-percent', path: `${EXPENSE_PATH}?op=expense`, viewports: SHEET, stub: stubLedgerBlank, act: fillExpense('比例', ['50', '30', '20']), scope: EXPENSE_SHEET, proof: 'expense-split-rows', proofText: '100%' },
@@ -1100,7 +1124,6 @@ const SCENES = [
   { name: 'popup-rail-row-hold', path: `/trip/${TRIP}`, viewports: ['mobile', 'pad-portrait'], act: holdOn('timeline-rail-row-102', '#rail-menu-102'), scope: '[role="menu"].tp-rail-menu:popover-open', proofText: '移到其他天' },
   { name: 'trip-sort', path: `/trip/${TRIP}`, viewports: SHEET, act: startSort, proof: 'trip-sort-done' },
   { name: 'popup-trip-select', path: DIRECT_ADD_PATH, act: openTripSelect, scope: '.tp-select-list', proofText: '沖繩' },
-  { name: 'popup-trip-date-picker', path: `/trip/${TRIP}/print`, stub: async (page) => { await freezeToday(page); await stubShares(page); }, act: openDatePicker, scope: '.tp-date-picker [role="dialog"]', proofText: /\d{4}/ },
   { name: 'popup-trip-time-picker', path: DIRECT_ADD_PATH, act: openTimePicker, scope: '.tp-time-popover', proofText: '23' },
   // iPad 寬度（#1926）：834×1194 側欄收起、1194×834 側欄固定。
   { name: 'pad-trips-list', path: '/trips', viewports: PAD, act: showTripsList, proof: 'trips-list-page' },

@@ -15,6 +15,7 @@
  */
 import { useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import AuthTitleBar from '../components/auth/AuthTitleBar';
 import ErrorBanner from '../components/shared/ErrorBanner';
 import PasswordToggle, { usePasswordVisibility } from '../components/auth/PasswordToggle';
 import McpConsent from '../components/auth/McpConsent';
@@ -23,7 +24,7 @@ import { BIOMETRIC_BUTTON, parseBiometricHint } from '../lib/auth/authorizeContr
 import { scopeDescription, scopeLabel } from '../lib/accessScopes';
 
 const SCOPED_STYLES = `
-.tp-authz-shell { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; padding: 32px 20px; background: var(--color-background); color: var(--color-foreground); }
+.tp-authz-shell { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; padding: calc(var(--titlebar-h) + env(safe-area-inset-top, 0px) + 16px) 20px 32px; background: var(--color-background); color: var(--color-foreground); }
 .tp-authz-wrap { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 20px; }
 .tp-authz-wrap-wide { max-width: 480px; }
 .tp-authz-shell:has(.tp-authz-wrap-wide) { background: var(--color-background); }
@@ -105,6 +106,7 @@ export default function OauthAuthorizePage() {
   return (
     <main className="tp-authz-shell" data-testid="oauth-authorize-page">
       <style>{SCOPED_STYLES}</style>
+      <AuthTitleBar title={view.kind === 'login' ? '登入' : '授權請求'} />
       <div className={mcpView ? 'tp-authz-wrap tp-authz-wrap-wide' : 'tp-authz-wrap'}>
         {!mcpView && <div className="tp-authz-brand">Tripline</div>}
 
@@ -128,7 +130,7 @@ export default function OauthAuthorizePage() {
 
         {view.kind === 'login' && (
           <>
-            <h1 className="tp-authz-title">登入以繼續使用 Tripline App</h1>
+            <h2 className="tp-authz-title">登入以繼續使用 Tripline App</h2>
             <form className="tp-authz-card" onSubmit={onLogin} data-testid="authz-login-form">
               {view.error && <ErrorBanner message={view.error} testId="authz-login-error" />}
               <label className="tp-authz-field"><span className="tp-authz-label">電子郵件</span>
@@ -157,9 +159,9 @@ export default function OauthAuthorizePage() {
 
         {view.kind === 'confirm' && !mcpView && (
           <>
-            <h1 className="tp-authz-title" data-testid="authz-title">
+            <h2 className="tp-authz-title" data-testid="authz-title">
               以 {view.email.split('@')[0] || '此帳號'} 的身分繼續？
-            </h1>
+            </h2>
             <div className="tp-authz-card">
               <div className="tp-authz-chip" data-testid="authz-account">
                 <div className="tp-authz-avatar" aria-hidden="true">{(view.email[0] ?? '?').toUpperCase()}</div>

@@ -20,7 +20,7 @@ test.describe('AccountPage — Section 2', () => {
     await expect(hero).toBeVisible();
     // displayName = 'Ray', initial = 'R'
     await expect(hero).toContainText('Ray');
-    await expect(hero).toContainText('lean.lean@gmail.com');
+    await expect(hero).toContainText('demo@example.com');
     // 3 stats from /api/account/stats mock: 5 個行程 / 12 天旅程 / 3 位旅伴
     await expect(hero).toContainText('5');
     await expect(hero).toContainText('12');
@@ -50,23 +50,23 @@ test.describe('AccountPage — Section 2', () => {
     await page.goto('/account/appearance');
     const light = page.getByTestId('appearance-theme-light');
     await light.focus();
-    await page.keyboard.press('Enter');
+    await page.keyboard.press('Space');
     await expect(light).toBeFocused();
-    await expect(light).toHaveAttribute('aria-pressed', 'true');
+    await expect(light).toBeChecked();
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.waitForTimeout(100);
     await expect(page.locator('body')).not.toHaveClass(/\bdark\b/);
     await page.reload();
-    await expect(page.getByTestId('appearance-theme-light')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('appearance-theme-light')).toBeChecked();
     await expect(page.locator('body')).not.toHaveClass(/\bdark\b/);
   });
 
   test('三種外觀選項說明系統跟隨與固定模式', async ({ page }) => {
     await page.goto('/account/appearance');
     const group = page.getByRole('group', { name: '深淺模式' });
-    await expect(group.getByRole('button', { name: '淺色' })).toBeVisible();
-    await expect(group.getByRole('button', { name: '跟隨系統' })).toBeVisible();
-    await expect(group.getByRole('button', { name: '深色' })).toBeVisible();
+    await expect(group.getByRole('radio', { name: '淺色' })).toBeVisible();
+    await expect(group.getByRole('radio', { name: '跟隨系統' })).toBeVisible();
+    await expect(group.getByRole('radio', { name: '深色' })).toBeVisible();
     await expect(page.getByText('跟隨系統會依裝置設定切換；淺色與深色會固定顯示。')).toBeVisible();
   });
 
@@ -75,7 +75,7 @@ test.describe('AccountPage — Section 2', () => {
     await page.goto('/account/appearance');
     const auto = page.getByTestId('appearance-theme-auto');
     await auto.click();
-    await expect(auto).toHaveAttribute('aria-pressed', 'true');
+    await expect(auto).toBeChecked();
     await expect(page.locator('body')).not.toHaveClass(/\bdark\b/);
     await page.emulateMedia({ colorScheme: 'dark' });
     await expect(page.locator('body')).toHaveClass(/\bdark\b/);
@@ -84,7 +84,7 @@ test.describe('AccountPage — Section 2', () => {
 
     const dark = page.getByTestId('appearance-theme-dark');
     await dark.click();
-    await expect(dark).toHaveAttribute('aria-pressed', 'true');
+    await expect(dark).toBeChecked();
     await expect(page.locator('body')).toHaveClass(/\bdark\b/);
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.emulateMedia({ colorScheme: 'light' });
@@ -99,9 +99,9 @@ test.describe('AccountPage — Section 2', () => {
     await sheet.getByTestId('account-row-appearance').click();
     const dark = sheet.getByTestId('appearance-theme-dark');
     await dark.focus();
-    await page.keyboard.press('Enter');
+    await page.keyboard.press('Space');
     await expect(dark).toBeFocused();
-    await expect(dark).toHaveAttribute('aria-pressed', 'true');
+    await expect(dark).toBeChecked();
     await expect(page.locator('body')).toHaveClass(/\bdark\b/);
     await page.keyboard.press('Escape');
     await expect(sheet).toHaveCount(0);
@@ -113,12 +113,12 @@ test.describe('AccountPage — Section 2', () => {
     await expect(page.getByTestId('account-row-notifications')).toContainText('尚未開放');
     await page.getByTestId('account-row-notifications').click();
     await expect(page).toHaveURL(/\/account\/notifications$/);
-    await expect(page.getByRole('heading', { name: '通知功能尚未開放' })).toBeVisible();
-    await expect(page.getByText('以下是規劃中的通知類型，目前無法設定或接收通知。')).toBeVisible();
-    await expect(page.getByRole('list', { name: '規劃中的通知類型' }).getByRole('listitem')).toHaveCount(3);
+    await expect(page.getByRole('heading', { name: '通知設定' })).toBeVisible();
+    await expect(page.getByText('通知功能尚未開放，目前無法設定或接收通知。')).toBeVisible();
+    await expect(page.getByRole('group', { name: '規劃中的通知類型' }).getByText('規劃中', { exact: true })).toHaveCount(3);
     await expect(page.getByRole('switch')).toHaveCount(0);
     await expect(page.getByRole('checkbox')).toHaveCount(0);
-    await page.getByRole('button', { name: '返回' }).click();
+    await page.getByRole('button', { name: /^返回/ }).click();
     await expect(page).toHaveURL(/\/account$/);
   });
 

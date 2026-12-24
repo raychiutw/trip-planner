@@ -127,6 +127,7 @@ const EditEntryPage = lazyWithRetry(() => import('../pages/EditEntryPage'));
 const TripHealthCheckPage = lazyWithRetry(() => import('../pages/TripHealthCheckPage'));
 const TripNotesPage = lazyWithRetry(() => import('../pages/TripNotesPage'));
 const TripHistoryPage = lazyWithRetry(() => import('../pages/TripHistoryPage'));
+const ShareLinksPage = lazyWithRetry(() => import('../pages/ShareLinksPage'));
 const TripPrintPage = lazyWithRetry(() => import('../pages/TripPrintPage'));
 // v2.39.0: 無登入公開分享頁 /s/:token（不呼叫 useRequireAuth）
 const TripSharePage = lazyWithRetry(() => import('../pages/TripSharePage'));
@@ -395,11 +396,12 @@ if (el) {
                 {/* v2.36.0 列印文件 — 資料驅動全展開文件（取代 usePrintMode 收合列印） */}
                 <Route path="print" element={<TripPrintPage />} />
                 <Route path="notes/:section?" element={<TripNotesPage />} />
+                <Route path="collab" element={<CollabPage />} />
                 <Route path="health" element={<TripHealthCheckPage />} />
                 {/* rev2 owner 2026-07-18「6 條全接」：6 條操作路由包進 TripStackLayout。
                   * 桌機 → 右欄 bare panel 疊在中欄行程詳情上（‹ 前一頁 / ✕ 整個關閉）；
                   * 手機 → 各頁整頁（OperationShell inStack=false，既有行為）。
-                  * v2.57.x：共編設定也遷入本 layout（owner 2026-07-21
+                  * v2.57.x：異動紀錄與分享連結也在本 layout（owner 2026-07-21
                   * 「桌機三欄 shell panel 化」）—— 原本是 TripLayout 直接子路由，獨立整頁
                   * AppShell，導覽過去會讓中欄（含 header）整個被換掉；遷入後改用 OperationShell
                   * bare panel，中欄行程詳情（含新補的 TitleBar）保留。 */}
@@ -411,9 +413,8 @@ if (el) {
                   <Route path="stop/:entryId/places" element={<SheetPane />} />
                   <Route path="stop/:entryId/place-info" element={<SheetPane />} />
                   <Route path="stop/:entryId/edit" element={<SheetPane />} />
-                  {/* v2.18.0:共編設定(取代 ?sheet=collab bottom-sheet)。v2.57.x 遷入 TripStackLayout。 */}
-                  <Route path="collab" element={<CollabPage />} />
                   <Route path="history" element={<TripHistoryPage />} />
+                  <Route path="share" element={<ShareLinksPage />} />
                 </Route>
               </Route>
               <Route path="*" element={<LegacyRedirect />} />

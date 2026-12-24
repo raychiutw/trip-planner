@@ -12,6 +12,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import AuthTitleBar from '../components/auth/AuthTitleBar';
 import ErrorBanner from '../components/shared/ErrorBanner';
 import PasswordToggle, { usePasswordVisibility } from '../components/auth/PasswordToggle';
 import { jsonData, typedApiRaw } from '../lib/api/typed';
@@ -26,10 +27,7 @@ const SCOPED_STYLES = `
   background: var(--color-background);
   /* mobile fallback: single-column centered */
   display: flex; align-items: center; justify-content: center;
-  padding: 48px 24px;
-  /* .tp-login-home 的定位基準。沒有這行，絕對定位會往上找到 viewport 或任何
-     帶 transform 的祖先，左上角就跑掉了。 */
-  position: relative;
+  padding: calc(var(--titlebar-h) + env(safe-area-inset-top, 0px) + 16px) 24px 48px;
 }
 .tp-login-form-side {
   width: 100%;
@@ -53,7 +51,7 @@ const SCOPED_STYLES = `
     padding: 0;
   }
   .tp-login-form-side {
-    padding: 48px;
+    padding: calc(var(--titlebar-h) + 16px) 48px 48px;
   }
 }
 
@@ -145,29 +143,7 @@ const SCOPED_STYLES = `
 }
 .tp-login-brand-dot { color: var(--color-accent-text); }
 
-/* 左上角回首頁（owner 2026-07-21）。/login 先前沒有任何回首頁的出口 ——
- * 未登入訪客從搜尋或分享連結落到這裡，只能登入或關掉。
- * absolute 而非塞進表單流：不動既有的置中品牌與表單版面。 */
-.tp-login-home {
-  position: absolute;
-  top: max(8px, env(safe-area-inset-top, 0px));
-  left: max(8px, env(safe-area-inset-left, 0px));
-  z-index: 3;
-  display: inline-flex; align-items: center; gap: 6px;
-  min-height: 44px; padding: 0 12px;
-  border-radius: var(--radius-full);
-  font-size: var(--font-size-subheadline); font-weight: 800;
-  letter-spacing: -0.02em;
-  color: var(--color-foreground);
-  text-decoration: none;
-}
-.tp-login-home:hover { background: var(--color-hover); }
-.tp-login-home-dot { color: var(--color-accent-text); }
 .tp-login-headline { text-align: center; margin-bottom: 24px; }
-.tp-login-headline h1 {
-  font-size: var(--font-size-title2); font-weight: 800;
-  letter-spacing: -0.01em; margin: 0 0 6px;
-}
 .tp-login-headline p {
   color: var(--color-muted); font-size: var(--font-size-subheadline);
   margin: 0;
@@ -361,10 +337,11 @@ export default function LoginPage() {
     return (
       <main
         className="tp-login-shell"
-        style={{ display: 'flex', gridTemplateColumns: 'unset', padding: '48px 24px' }}
+        style={{ display: 'flex', gridTemplateColumns: 'unset', padding: 'calc(var(--titlebar-h) + env(safe-area-inset-top, 0px) + 16px) 24px 48px' }}
         data-testid="login-page-locked"
       >
         <style>{SCOPED_STYLES}</style>
+        <AuthTitleBar title="登入" leading={{ kind: 'close', href: '/', label: '回 Tripline 首頁' }} />
         <div className="tp-login-card" style={{ textAlign: 'center' }}>
           <div className="tp-login-brand">
             <span className="tp-login-brand-dot" aria-hidden="true">●</span>
@@ -385,7 +362,7 @@ export default function LoginPage() {
               <path d="M7 11V7a5 5 0 0 1 10 0v4" />
             </svg>
           </div>
-          <h1 ref={lockoutHeadingRef} tabIndex={-1} className="tp-login-headline" style={{ margin: '0 0 8px' }}>登入嘗試太多次</h1>
+          <h2 ref={lockoutHeadingRef} tabIndex={-1} className="tp-login-headline" style={{ margin: '0 0 8px' }}>登入嘗試太多次</h2>
           <p style={{ color: 'var(--color-muted)', fontSize: 'var(--font-size-subheadline)', margin: '0 0 16px' }}>
             為了保護帳號安全，我們暫時鎖定了登入功能。
           </p>
@@ -417,11 +394,7 @@ export default function LoginPage() {
   return (
     <main className="tp-login-shell" data-testid="login-page">
       <style>{SCOPED_STYLES}</style>
-      {/* anchor 而非 navigate('/')：品牌連結該支援中鍵／右鍵開新分頁。 */}
-      <a className="tp-login-home" href="/" data-testid="login-home-link" aria-label="回 Tripline 首頁">
-        <span className="tp-login-home-dot" aria-hidden="true">●</span>
-        <span>Tripline</span>
-      </a>
+      <AuthTitleBar title="登入" leading={{ kind: 'close', href: '/', label: '回 Tripline 首頁', testId: 'login-home-link' }} split />
       <div className="tp-login-form-side">
         <div className="tp-login-card">
         <div className="tp-login-brand">
@@ -429,7 +402,6 @@ export default function LoginPage() {
           <span>Tripline</span>
         </div>
         <div className="tp-login-headline">
-          <h1>登入</h1>
           <p>歡迎回來</p>
         </div>
 

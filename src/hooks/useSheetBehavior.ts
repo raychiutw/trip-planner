@@ -97,6 +97,38 @@ export function findReplacement(opener: HTMLElement): HTMLElement | null {
   return testid ? document.querySelector<HTMLElement>(`[data-testid=${JSON.stringify(testid)}]`) : null;
 }
 
+/** 焦點回到開啟者；它不在畫面上時找回同一顆，還沒重畫就等它出現。 */
+export function restoreFocus(target: HTMLElement, fallback: HTMLElement | null = null) {
+  if (target.isConnected) {
+    target.focus();
+    return;
+  }
+  const focusFallback = () => {
+    if (fallback?.isConnected && document.activeElement === document.body) {
+      if (!fallback.hasAttribute('tabindex')) fallback.tabIndex = -1;
+      fallback.focus();
+    }
+  };
+  // A route may remove the opener and mount its replacement only after userinfo loads.
+  // Observe a stable ID when one exists; otherwise return to the surviving landmark.
+  const replacement = findReplacement(target);
+  if (replacement) {
+    replacement.focus();
+  } else if (target.id || target.dataset.testid) {
+    const observer = new MutationObserver(() => {
+      const next = findReplacement(target);
+      if (!next) return;
+      observer.disconnect();
+      window.clearTimeout(timeout);
+      if (document.activeElement === document.body) next.focus();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    const timeout = window.setTimeout(() => { observer.disconnect(); focusFallback(); }, 5000);
+  } else {
+    focusFallback();
+  }
+}
+
 /**
  * 是否有任何 engine sheet/modal 開啟中（ConfirmModal / AiConsent 等只在開啟時
  * 註冊）。給 OperationShell 桌機 Escape 判斷「內層有 modal 開著就別關整個 panel」——比掃 DOM
@@ -182,35 +214,7 @@ export function useSheetBehavior(
       cancelAnimationFrame(frame);
       // Also runs when a route removes an open sheet without an open=false render.
       const target = (!restorePreviousFocus && connectedTrigger(triggerRef)) || previousFocusRef.current;
-      if (target instanceof HTMLElement && target.isConnected) {
-        target.focus();
-      } else if (target instanceof HTMLElement) {
-        const fallback = fallbackFocusRef.current;
-        const focusFallback = () => {
-          if (fallback?.isConnected && document.activeElement === document.body) {
-            if (!fallback.hasAttribute('tabindex')) fallback.tabIndex = -1;
-            fallback.focus();
-          }
-        };
-        // A route may remove the opener and mount its replacement only after userinfo loads.
-        // Observe a stable ID when one exists; otherwise return to the surviving landmark.
-        const replacement = findReplacement(target);
-        if (replacement) {
-          replacement.focus();
-        } else if (target.id || target.dataset.testid) {
-          const observer = new MutationObserver(() => {
-            const next = findReplacement(target);
-            if (!next) return;
-            observer.disconnect();
-            window.clearTimeout(timeout);
-            if (document.activeElement === document.body) next.focus();
-          });
-          observer.observe(document.body, { childList: true, subtree: true });
-          const timeout = window.setTimeout(() => { observer.disconnect(); focusFallback(); }, 5000);
-        } else {
-          focusFallback();
-        }
-      }
+      if (target instanceof HTMLElement) restoreFocus(target, fallbackFocusRef.current);
       previousFocusRef.current = null;
       fallbackFocusRef.current = null;
     };

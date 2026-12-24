@@ -73,7 +73,7 @@ export default function SessionDetailPage() {
                   <FormGroup testId="session-detail-card">
                     <FormRow label={<b>{sessionName(session)}</b>} value={session.is_current ? '目前裝置' : undefined} />
                     {session.last_seen_at && (
-                      <FormRow label="最近活動" detail={relativeTime(session.last_seen_at)} value={localDateTime(session.last_seen_at)} />
+                      <FormRow label="最近活動" detail={relativeTime(session.last_seen_at) ?? undefined} value={localDateTime(session.last_seen_at)} />
                     )}
                     {session.created_at && session.created_at !== session.last_seen_at && (
                       <FormRow label="首次登入" value={localDateTime(session.created_at)} />

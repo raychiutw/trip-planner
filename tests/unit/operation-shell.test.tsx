@@ -71,7 +71,7 @@ describe('OperationShell — 雙形態外殼', () => {
     expect(document.activeElement).toBe(getByTestId('op-x-page'));
   });
 
-  it('inStack=true 預設（從 timeline，L2 modal）→ 只「✕」closeStack、無「‹」（mockup layer.l2 右上關閉）', () => {
+  it('inStack=true 預設（從 timeline，L2 modal）→ 只「✕」closeStack、無「‹」（#1922 左上關閉）', () => {
     const back = vi.fn();
     const closeStack = vi.fn();
     const { getByTestId, queryByTestId } = renderStack(
@@ -87,10 +87,10 @@ describe('OperationShell — 雙形態外殼', () => {
     expect(back).not.toHaveBeenCalled();
   });
 
-  it('inStack=true + depth>1（L3 push）→ 「‹」= navigate(-1) pop 一層（非跳回 trip），「✕」= closeStack', () => {
+  it('inStack=true + depth>1（L3 push）→ 只有「‹」= navigate(-1) pop 一層（非跳回 trip）', () => {
     const back = vi.fn();
     const closeStack = vi.fn();
-    const { getByTestId } = render(
+    const { getByTestId, queryByTestId } = render(
       <MemoryRouter initialEntries={[{ pathname: '/x', state: { opStacked: true, depth: 2 } }]}>
         <SheetStackProvider value={{ inStack: true, closeStack }}>
           <OperationShell shellClassName="tp-op-x" title="換景點" back={back}>
@@ -103,8 +103,8 @@ describe('OperationShell — 雙形態外殼', () => {
     // G-S1：L3 的 ‹ 走 navigate(-1) 退回上一操作頁，不呼叫頁自帶 back（那會跳回 trip、跳過中間頁）
     expect(mockNavigate).toHaveBeenCalledWith(-1);
     expect(back).not.toHaveBeenCalled();
-    (getByTestId('stack-panel-close') as HTMLButtonElement).click();
-    expect(closeStack).toHaveBeenCalledTimes(1);
+    expect(queryByTestId('stack-panel-close')).toBeNull();
+    expect(closeStack).not.toHaveBeenCalled();
   });
 
   it('W1d：depth>1 + confirmBeforeBack → ‹ 先過未存確認 gate、確認才 pop（不再盲目 navigate(-1)）', () => {
@@ -160,8 +160,8 @@ describe('OperationShell — 雙形態外殼', () => {
     expect(mockNavigate).not.toHaveBeenCalledWith(-1);
   });
 
-  it('inStack=false（手機全頁下鑽）→ 整頁 AppShell + 共用 StackPanelHeader（‹/✕），無 TitleBar', () => {
-    // rev2「手機也做」：手機操作頁也用共用 drill-down header（.dd-top ‹/✕），非 TitleBar。
+  it('inStack=false（手機全頁下鑽）→ 整頁 AppShell + 共用 StackPanelHeader（只有 ‹），無 TitleBar', () => {
+    // rev2「手機也做」：手機操作頁也用共用 drill-down header，非 TitleBar。
     const { getByTestId, queryByTestId, getByText } = render(
       <MemoryRouter>
         <OperationShell
@@ -176,6 +176,7 @@ describe('OperationShell — 雙形態外殼', () => {
     );
     expect(getByTestId('app-shell')).toBeTruthy();
     expect(getByTestId('stack-panel-header')).toBeTruthy();
+    expect(queryByTestId('stack-panel-close')).toBeNull();
     expect(getByText('面板內容')).toBeTruthy();
     // 手機全頁也無 TitleBar（header 一律是 StackPanelHeader，完成鈕走它的 primaryAction slot）
     expect(queryByTestId('titlebar')).toBeNull();

@@ -77,9 +77,21 @@ describe('ChangePasswordPage', () => {
     renderPage();
     const action = screen.getByTestId('change-password-submit');
     expect(action.closest('form')).toBeNull();
-    expect(action.className).toContain('tp-titlebar-action');
+    expect(screen.getByTestId('titlebar').contains(action)).toBe(true);
+    expect(action).toHaveAccessibleName('儲存');
+    expect(screen.getByRole('button', { name: '取消' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /返回/ })).toBeNull();
     const form = screen.getByTestId('change-password-page').querySelector('form')!;
     expect(form.querySelector('button[type="submit"]')).not.toBeNull();
+  });
+
+  it('填了內容後按 ✕ 先問是否捨棄；沒有內容直接離開（#1922）', () => {
+    renderPage();
+    fill(OLD, '');
+    fireEvent.click(screen.getByRole('button', { name: '取消' }));
+    expect(navigateMock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: '捨棄變更' }));
+    expect(navigateMock).toHaveBeenCalledWith('/account');
   });
 
   it('Enter 鍵（表單 submit）送出：與按標題列動作相同', async () => {

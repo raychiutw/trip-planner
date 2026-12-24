@@ -45,7 +45,7 @@ describe('EditTripPage 日期變更', () => {
     const row = await screen.findByTestId('edit-trip-shift-date-input');
     const trigger = within(row).getByRole('button', { name: /開始日期/ });
     fireEvent.click(trigger);
-    const day = within(row).getByRole('button', { name: 'Friday, April 3rd, 2026' });
+    const day = within(row).getByRole('button', { name: '2026 年 4 月 3 日 星期五' });
     fireEvent.keyDown(day, { key: 'Escape' });
     expect(within(row).queryByRole('grid')).toBeNull();
     expect(document.activeElement).toBe(trigger);
@@ -55,7 +55,7 @@ describe('EditTripPage 日期變更', () => {
 
   it('選了新日期還沒套用就關閉：先問是否捨棄', async () => {
     mount();
-    await pickStart('Friday, April 3rd, 2026');
+    await pickStart('2026 年 4 月 3 日 星期五');
     fireEvent.click(screen.getByTestId('edit-trip-done'));
     expect(await screen.findByRole('button', { name: '捨棄變更' })).toBeInTheDocument();
   });
@@ -77,7 +77,7 @@ describe('EditTripPage 日期變更', () => {
       return json({});
     });
     mount();
-    await pickStart('Friday, April 3rd, 2026');
+    await pickStart('2026 年 4 月 3 日 星期五');
     expect(screen.getByTestId('edit-trip-shift-preview')).toHaveTextContent('4/3（五）–4/5（日）');
     expect(screen.getByTestId('edit-trip-shift-preview')).toHaveTextContent('原本是 4/1（三）–4/3（五），整趟往後 2 天');
     fireEvent.click(screen.getByRole('button', { name: '套用新日期' }));

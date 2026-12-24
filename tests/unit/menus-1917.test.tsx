@@ -42,7 +42,7 @@ const trip = (role: MyTrip['role'], extra: Partial<MyTrip> = {}): MyTrip => ({ t
 function Loc() { const l = useLocation(); return <output data-testid="loc">{l.pathname}{l.search}</output>; }
 
 function Detail({ t }: { t: MyTrip }) {
-  const actions = useTripMenuActions({ userId: 'u1', onShare: vi.fn(), onArchive: vi.fn(), onDelete: vi.fn() })(t);
+  const actions = useTripMenuActions({ userId: 'u1', onArchive: vi.fn(), onDelete: vi.fn() })(t);
   return <TripActionsMenu tripId="t1" {...actions} />;
 }
 function openDetail(t: MyTrip) {
@@ -52,7 +52,7 @@ function openDetail(t: MyTrip) {
 }
 function Card({ t }: { t: MyTrip }) {
   const ref = useRef<HTMLDivElement>(null);
-  const actions = useTripMenuActions({ userId: 'u1', onShare: vi.fn(), onArchive: vi.fn(), onDelete: vi.fn() })(t);
+  const actions = useTripMenuActions({ userId: 'u1', onArchive: vi.fn(), onDelete: vi.fn() })(t);
   return <div ref={ref} data-testid="card">沖繩<TripCardMenu tripId="t1" contextTargetRef={ref} {...actions} /></div>;
 }
 function openCard(t: MyTrip) {

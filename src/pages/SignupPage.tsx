@@ -14,6 +14,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import AuthTitleBar from '../components/auth/AuthTitleBar';
 import AuthBrandHero, { AUTH_LAYOUT_STYLES } from '../components/auth/AuthBrandHero';
 import { jsonData, typedApiRaw } from '../lib/api/typed';
 import InlineError from '../components/shared/InlineError';
@@ -22,7 +23,7 @@ import PasswordToggle, { usePasswordVisibility } from '../components/auth/Passwo
 const SCOPED_STYLES = `
 .tp-auth-shell {
   display: flex; align-items: center; justify-content: center;
-  min-height: 100dvh; padding: 48px 24px;
+  min-height: 100dvh; padding: calc(var(--titlebar-h) + env(safe-area-inset-top, 0px) + 16px) 24px 48px;
   background: var(--color-background);
 }
 ${AUTH_LAYOUT_STYLES}
@@ -65,10 +66,6 @@ ${AUTH_LAYOUT_STYLES}
 }
 .tp-auth-brand-dot { color: var(--color-accent-text); }
 .tp-auth-headline { text-align: center; margin-bottom: 28px; }
-.tp-auth-headline h1 {
-  font-size: var(--font-size-title2); font-weight: 800;
-  letter-spacing: -0.01em; margin: 0 0 6px;
-}
 .tp-auth-headline p {
   color: var(--color-muted);
   font-size: var(--font-size-subheadline);
@@ -244,6 +241,7 @@ export default function SignupPage() {
   return (
     <main className="tp-auth-shell" data-testid="signup-page">
       <style>{SCOPED_STYLES}</style>
+      <AuthTitleBar title="建立帳號" leading={{ kind: 'back', href: invitationToken ? `/login?invitation=${encodeURIComponent(invitationToken)}` : '/login', label: '返回登入' }} split />
       <div className="tp-auth-form-side">
         <div className="tp-auth-card">
         <div className="tp-auth-brand">
@@ -251,7 +249,6 @@ export default function SignupPage() {
           <span>Tripline</span>
         </div>
         <div className="tp-auth-headline">
-          <h1>建立帳號</h1>
           <p>用電子郵件 + 密碼註冊，開始規劃你的旅行</p>
         </div>
 

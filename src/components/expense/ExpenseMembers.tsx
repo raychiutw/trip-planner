@@ -1,4 +1,7 @@
-import Icon from '../shared/Icon';
+import { useState } from 'react';
+import FormSheet from '../form/FormSheet';
+import { FormGroup, FormRow, FormStepperRow, FormSwitchRow, FormTextRow } from '../form/FormRows';
+import { TripSelect } from '../TripSelect';
 import { Avatar } from './ExpenseDetail';
 import { visibleMembers } from '../../lib/expense/expenseDraft';
 import type { ExpenseLedger, ExpenseMember } from '../../lib/expense/types';
@@ -7,18 +10,18 @@ export interface MemberDraft {
   name: string;
   userId: string;
   defaultIncluded: boolean;
-  defaultShares: string;
+  defaultShares: number;
 }
 
 export function memberDraftOf(member: ExpenseMember | null): MemberDraft {
   return member
-    ? { name: member.name, userId: member.userId ?? '', defaultIncluded: member.defaultIncluded, defaultShares: String(member.defaultShares) }
-    : { name: '', userId: '', defaultIncluded: true, defaultShares: '1' };
+    ? { name: member.name, userId: member.userId ?? '', defaultIncluded: member.defaultIncluded, defaultShares: member.defaultShares }
+    : { name: '', userId: '', defaultIncluded: true, defaultShares: 1 };
 }
 
 export function memberDraftValid(draft: MemberDraft): boolean {
   const name = draft.name.trim();
-  return name.length >= 1 && [...name].length <= 50 && /^[1-9]\d{0,5}$/.test(draft.defaultShares.trim());
+  return name.length >= 1 && [...name].length <= 50;
 }
 
 export function linkableAccounts(ledger: ExpenseLedger, member: ExpenseMember | null): { userId: string; name: string }[] {
@@ -29,74 +32,93 @@ export function linkableAccounts(ledger: ExpenseLedger, member: ExpenseMember | 
   return out;
 }
 
-export function MemberList({ ledger, onOpen }: { ledger: ExpenseLedger; onOpen: (id: string) => void }) {
+export function MemberList({ ledger, onOpen, missing }: { ledger: ExpenseLedger; onOpen: (id: string) => void; missing: boolean }) {
   return (
     <div className="tp-xp-op" data-testid="expense-members">
-      <div className="tp-xp-group">
+      {missing && <p className="tp-form-status" role="status">找不到這位成員，可能已被刪除。</p>}
+      <FormGroup note="行程的擁有者與旅伴會自動加入。沒有帳號的同行者可以只用名字新增。">
         {visibleMembers(ledger).map((m) => (
-          <div className="tp-xp-swipe" key={m.id}>
-            <button type="button" className="tp-xp-row" onClick={() => onOpen(m.id)} data-testid="expense-member-row">
-              <Avatar name={m.name} linked={!!m.userId} />
-              <span className="tp-xp-row-main">
-                <span style={{ display: 'block' }}>{m.name}{m.id === ledger.myMemberId ? '（你）' : ''}</span>
-                <span className="tp-xp-sub" style={{ display: 'block' }}>
-                  {m.userId ? '已對應帳號' : '只有名字'}{m.defaultIncluded ? '' : ' · 新支出不預設包含'}{m.defaultShares !== 1 ? ` · 預設 ${m.defaultShares} 份` : ''}
-                </span>
-              </span>
-              <Icon name="chevron-right" />
-            </button>
-          </div>
+          <FormRow
+            key={m.id}
+            testId="expense-member-row"
+            leading={<Avatar name={m.name} linked={!!m.userId} />}
+            label={`${m.name}${m.id === ledger.myMemberId ? '（你）' : ''}`}
+            detail={`${m.userId ? '行程成員' : '沒有帳號'}${m.defaultIncluded ? '' : ' · 新支出不預設包含'}`}
+            value={`${m.defaultShares} 份`}
+            onPress={() => onOpen(m.id)}
+          />
         ))}
-      </div>
-      <div className="tp-xp-sub" style={{ margin: '0 4px' }}>行程的 owner 與旅伴會自動加入。沒有帳號的同行者可以只用名字新增。</div>
+      </FormGroup>
     </div>
   );
 }
 
-export function MemberEditor({ ledger, member, draft, onChange, readOnly, onDelete }: {
+const NOT_LINKED = 'none';
+const MAX_SHARES = 999_999;
+
+export function MemberSheet({ ledger, member, readOnly, unsynced, onSubmit, onClose, onDelete }: {
   ledger: ExpenseLedger;
   member: ExpenseMember | null;
-  draft: MemberDraft;
-  onChange: (next: MemberDraft) => void;
   readOnly: boolean;
+  unsynced: boolean;
+  onSubmit: (draft: MemberDraft) => Promise<boolean>;
+  onClose: () => void;
   onDelete?: () => void;
 }) {
+  const [initial] = useState(() => memberDraftOf(member));
+  const [draft, setDraft] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const set = (patch: Partial<MemberDraft>) => setDraft({ ...draft, ...patch });
   const accounts = linkableAccounts(ledger, member);
+  const accountName = accounts.find((a) => a.userId === draft.userId)?.name ?? '不對應';
+  const submit = async () => {
+    if (busy || !memberDraftValid(draft)) return;
+    setBusy(true);
+    setError(null);
+    if (await onSubmit(draft)) return;
+    setBusy(false);
+    setError('沒有存到，你沒有這趟行程分帳的修改權限。');
+  };
+
+  if (readOnly) {
+    return (
+      <FormSheet title="分帳成員" testId="expense-member-editor" onClose={onClose}>
+        <FormGroup note={unsynced ? '這位成員還沒同步，同步後才能修改。' : undefined}>
+          <FormRow label="名字" value={draft.name} />
+          <FormRow label="對應帳號" value={accountName} />
+        </FormGroup>
+        <FormGroup title="新支出">
+          <FormRow label="預設包含" value={draft.defaultIncluded ? '是' : '否'} />
+          <FormRow label="預設份數" value={`${draft.defaultShares} 份`} />
+        </FormGroup>
+      </FormSheet>
+    );
+  }
+
   return (
-    <div className="tp-xp-op" data-testid="expense-member-editor">
-      <div className="tp-xp-group">
-        <div className="tp-xp-field">
-          <label htmlFor="tp-xp-member-name">名字</label>
-          <input id="tp-xp-member-name" className="tp-xp-text" maxLength={50} value={draft.name} readOnly={readOnly}
-            onChange={(e) => onChange({ ...draft, name: e.target.value })} data-testid="expense-member-name" />
-        </div>
-        <div className="tp-xp-field">
-          <span className="tp-xp-label">對應帳號</span>
-          <select className="tp-xp-pop" aria-label="對應帳號" value={draft.userId} disabled={readOnly || !member}
-            onChange={(e) => onChange({ ...draft, userId: e.target.value })}>
-            <option value="">不對應</option>
-            {accounts.map((a) => <option key={a.userId} value={a.userId}>{a.name}</option>)}
-          </select>
-        </div>
-      </div>
-      <div className="tp-xp-group">
-        <div className="tp-xp-field">
-          <label htmlFor="tp-xp-member-included">新支出預設包含</label>
-          <input id="tp-xp-member-included" type="checkbox" role="switch" className="tp-xp-switch" checked={draft.defaultIncluded} disabled={readOnly}
-            onChange={(e) => onChange({ ...draft, defaultIncluded: e.target.checked })} />
-        </div>
-        <div className="tp-xp-field">
-          <label htmlFor="tp-xp-member-shares">預設份數</label>
-          <input id="tp-xp-member-shares" type="number" min={1} step={1} inputMode="numeric" className="tp-xp-num" value={draft.defaultShares} readOnly={readOnly}
-            onChange={(e) => onChange({ ...draft, defaultShares: e.target.value })} />
-        </div>
-      </div>
-      {member && !readOnly && <div className="tp-xp-sub" style={{ margin: '0 4px' }}>對應到旅伴的帳號後，這位成員記的帳會算在那位旅伴身上；行程自動帶入的同一人會合併成這一位。</div>}
-      {onDelete && (
-        <div className="tp-xp-group">
-          <button type="button" className="tp-xp-destructive tp-btn tp-btn-destructive tp-btn-block" onClick={onDelete} data-testid="expense-member-delete">刪除成員</button>
-        </div>
-      )}
-    </div>
+    <FormSheet
+      title={member ? '編輯分帳成員' : '新增分帳成員'}
+      testId="expense-member-editor"
+      onClose={onClose}
+      submit={{ label: member ? '儲存' : '加入', onSubmit: () => void submit(), disabled: !memberDraftValid(draft), busy, testId: 'expense-member-save' }}
+      dirty={JSON.stringify(draft) !== JSON.stringify(initial)}
+      error={error}
+    >
+      <FormGroup note={member ? '對應到旅伴的帳號後，這位成員記的帳會算在那位旅伴身上；行程自動帶入的同一人會合併成這一位。' : undefined}>
+        <FormTextRow label="名字" placeholder="名字" maxLength={50} autoComplete="off" value={draft.name} onChange={(name) => set({ name })} testId="expense-member-name" />
+        {member && (
+          <FormRow label="對應帳號" accessory={
+            <TripSelect variant="menu" ariaLabel="對應帳號" value={draft.userId || NOT_LINKED} options={[{ value: NOT_LINKED, label: '不對應' }, ...accounts.map((a) => ({ value: a.userId, label: a.name }))]}
+              onChange={(value) => set({ userId: value === NOT_LINKED ? '' : value })} />
+          } />
+        )}
+      </FormGroup>
+      <FormGroup title="新支出" note="用「份數」分攤時的起始值，例如一家三口設 3。">
+        <FormSwitchRow label="預設包含" checked={draft.defaultIncluded} onChange={(defaultIncluded) => set({ defaultIncluded })} />
+        <FormStepperRow label="預設份數" unit="份" min={1} max={MAX_SHARES} value={draft.defaultShares} onChange={(defaultShares) => set({ defaultShares })} />
+      </FormGroup>
+      {onDelete && <FormGroup><FormRow label="刪除這位成員" action danger onPress={onDelete} testId="expense-member-delete" /></FormGroup>}
+    </FormSheet>
   );
 }

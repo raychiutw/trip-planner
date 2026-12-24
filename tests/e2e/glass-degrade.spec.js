@@ -29,18 +29,19 @@ test.describe.configure({ mode: 'parallel' });
 const TRIP = 'okinawa-trip-2026-Ray';
 // 登入後的頁面：每頁都有已知的玻璃面（桌機 sidebar／titlebar、手機底部 nav、stack 標頭…）。
 const PAGES = [
-  '/trips', '/bot', '/explore', '/favorites', '/privacy',
-  '/account', '/account/appearance', '/account/notifications', '/account/sessions', '/bot/token/at-1',
+  '/trips', '/bot', '/favorites', '/privacy',
+  '/account/appearance', '/account/notifications', '/account/sessions', '/bot/token/at-1',
   `/trip/${TRIP}/map?day=all`, `/trip/${TRIP}/add-stop`, `/trip/${TRIP}/edit`,
   `/trip/${TRIP}/collab`, `/trip/${TRIP}/health`, `/trip/${TRIP}/notes`,
   `/trip/${TRIP}/stop/101/edit`, `/trip/${TRIP}/stop/101/places`, `/trip/${TRIP}/stop/101/copy`, `/trip/${TRIP}/stop/101/move`, `/trip/${TRIP}/stop/101/change-poi`,
-].map((p) => ({ p, anon: false, expectGlass: true }));
+].map((p) => ({ p, anon: false, expectGlass: true, phoneOnly: false }))
+  .concat(['/explore', '/account'].map((p) => ({ p, anon: false, expectGlass: true, phoneOnly: true })));
 // 匿名頁面（userinfo 回 401）：落地頁的頂列是玻璃面（LandingPage），過去只有原始碼證據、沒有執行期驗證；
 // 登入／註冊沒有玻璃面，但仍要掃，確保日後新增時也被涵蓋。
 const ANON_PAGES = [
-  { p: '/', anon: true, expectGlass: true },
-  { p: '/login', anon: true, expectGlass: false },
-  { p: '/signup', anon: true, expectGlass: false },
+  { p: '/', anon: true, expectGlass: true, phoneOnly: false },
+  { p: '/login', anon: true, expectGlass: false, phoneOnly: false },
+  { p: '/signup', anon: true, expectGlass: false, phoneOnly: false },
 ];
 const ALL_PAGES = [...PAGES, ...ANON_PAGES];
 const VIEWPORTS = [[390, 844], [1440, 900]];
@@ -114,10 +115,10 @@ for (const scheme of ['light', 'dark']) {
       test.setTimeout(180000);
       await page.setViewportSize({ width: w, height: h });
       await page.emulateMedia({ colorScheme: scheme });
-      for (const { p: path, anon, expectGlass } of ALL_PAGES) {
+      for (const { p: path, anon, expectGlass, phoneOnly } of ALL_PAGES) {
         await open(page, path, anon);
         await expect(page.locator('body')).toHaveClass(scheme === 'dark' ? /dark/ : /^(?!.*dark)/);
-        if (!expectGlass) continue;
+        if (!expectGlass || (phoneOnly && w > 760)) continue;
         const glass = (await glassElements(page)).filter((g) => g.alpha < 1);
         expect(glass.length, `${path} 一般模式找不到任何玻璃面 — 掃描可能壞了`).toBeGreaterThan(0);
       }

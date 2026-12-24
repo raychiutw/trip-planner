@@ -36,7 +36,7 @@ export interface FormSheetProps {
   title: string;
   testId: string;
   onClose: () => void;
-  /** 按 ✓ 才送出的表單：左 ✕ 右 ✓。 */
+  /** 按 ✓ 才送出的表單：左 ✕ 右 ✓。submit 與 autosave 都沒給＝只供檢視，只有右上一顆 ✕。 */
   submit?: { label: string; onSubmit: () => void; disabled?: boolean; busy?: boolean; testId?: string; text?: boolean };
   /** 自動儲存的表單：只有 ✓（讀作「完成」）。 */
   autosave?: FormAutosave & { testId?: string };
@@ -61,7 +61,7 @@ interface Leave {
   stepOnly?: boolean;
 }
 
-function BackGuard({ shouldBlock, onBack }: { shouldBlock: BlockerFunction; onBack: (blocker: Blocker) => void }) {
+export function BackGuard({ shouldBlock, onBack }: { shouldBlock: BlockerFunction; onBack: (blocker: Blocker) => void }) {
   const shouldBlockRef = useRef(shouldBlock);
   shouldBlockRef.current = shouldBlock;
   const blocker = useBlocker(useCallback((args: Parameters<BlockerFunction>[0]) => shouldBlockRef.current(args), []));
@@ -257,6 +257,7 @@ export default function FormSheet({ title, testId, onClose, submit, autosave, cl
             leading={submit
               ? { kind: 'cancel', label: '取消', onPress: close, disabled: busy, testId: `${testId}-cancel` }
               : closeAt === 'start' ? { kind: 'cancel', label: '關閉', onPress: close, testId: `${testId}-close` } : undefined}
+            action={submit || autosave || closeAt === 'start' ? undefined : { icon: 'x-mark', label: '關閉', onPress: close, testId: `${testId}-close` }}
             confirm={submit
               ? { label: submit.label, disabled: submit.disabled, busy, testId: submit.testId, text: submit.text }
               : autosave && { label: '完成', onPress: close, busy, testId: autosave.testId }}

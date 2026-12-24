@@ -9,9 +9,9 @@ import RepaymentSheet from './RepaymentSheet';
 import { draftFromRepayment, newRepaymentDraft, repaymentBody, type RepaymentDraft, type RepaymentSuggestion } from '../../lib/expense/repaymentDraft';
 import ExpenseDetail from './ExpenseDetail';
 import { ExpenseMenu, LedgerList, LedgerTable, type MenuItem } from './ExpenseLedgerViews';
-import { MemberEditor, MemberList, memberDraftOf, memberDraftValid, type MemberDraft } from './ExpenseMembers';
+import { MemberList, MemberSheet, type MemberDraft } from './ExpenseMembers';
 import { EXPENSE_STYLES } from './expenseStyles';
-import { CurrencySettingsView, ExpenseHero, HomeSummary, SettlementView, type RepayHandler, type SaveSettlementSettings } from './ExpenseSettlement';
+import { CurrencySheet, ExpenseHero, HomeSummary, SettlementView, type RepayHandler, type SaveSettlementSettings } from './ExpenseSettlement';
 import { ledgerSettlement } from '../../lib/expense/settlementView';
 import { isPaneOp, useExpenseUrlState, type ExpenseOp } from './useExpenseUrlState';
 import { useExpenseShortcuts } from './useExpenseShortcuts';
@@ -86,7 +86,7 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
     void save(op).then((saved) => { if (!saved) showToast('沒有存到，你沒有這趟行程分帳的修改權限。', 'error', 5000); });
   }, [save]);
 
-  const pageOp: ExpenseOp = (op === 'edit' || op === 'expense') && expenseById(sel) ? 'detail' : op;
+  const pageOp: ExpenseOp = (op === 'edit' || op === 'expense') && expenseById(sel) ? 'detail' : op === 'currencies' && params.get('under') === 'settle' ? 'settle' : op;
   const openNew = useCallback(() => { if (canWrite) go({ op: 'expense', copy: null }); }, [canWrite, go]);
 
   useExpenseShortcuts({ desktop, canWrite, op, repayOpen: !!params.get('repay'), overlayOpen: !!menu || !!confirm, openNew, closeAll });
@@ -150,8 +150,6 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
 
   const memberKey = op === 'members' && sel ? sel : null;
   const editingMember = memberKey && memberKey !== NEW_MEMBER ? memberById(memberKey) : null;
-  const [memberState, setMemberState] = useState<{ key: string; draft: MemberDraft } | null>(null);
-  const memberDraft = memberKey ? (memberState?.key === memberKey ? memberState.draft : memberDraftOf(editingMember)) : null;
   const memberReadOnly = !canWrite || locked(editingMember);
 
   const submitExpense = async (draft: ExpenseDraft, evaluation: DraftEvaluation): Promise<boolean> => {
@@ -183,19 +181,18 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
     return true;
   };
 
-  const submitMember = () => {
-    if (!memberDraft || !memberDraftValid(memberDraft)) return;
-    const payload = { name: memberDraft.name.trim(), userId: memberDraft.userId || null, defaultIncluded: memberDraft.defaultIncluded, defaultShares: Number(memberDraft.defaultShares.trim()) };
+  const submitMember = async (draft: MemberDraft): Promise<boolean> => {
+    const payload = { name: draft.name.trim(), userId: draft.userId || null, defaultIncluded: draft.defaultIncluded, defaultShares: draft.defaultShares };
     if (editingMember) {
       const before = { name: editingMember.name, userId: editingMember.userId, defaultIncluded: editingMember.defaultIncluded, defaultShares: editingMember.defaultShares };
       const diff = changedFields(before, payload);
-      if (Object.keys(diff).length > 0) run({ type: 'expenseMember.patch', id: editingMember.id, expectedVersion: editingMember.version, body: diff });
+      if (Object.keys(diff).length > 0 && !await save({ type: 'expenseMember.patch', id: editingMember.id, expectedVersion: editingMember.version, body: diff })) return false;
     } else {
       const { userId: _userId, ...body } = payload;
-      run({ type: 'expenseMember.put', id: newClientId(), body });
+      if (!await save({ type: 'expenseMember.put', id: newClientId(), body })) return false;
     }
-    setMemberState(null);
     close({ sel: null });
+    return true;
   };
 
   const askDelete = (id: string) => {
@@ -221,14 +218,14 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
     ? (t) => go({ repay: '1', from: t.fromId, to: t.toId, cur: t.currency, amt: String(t.amount) })
     : undefined;
   const openSettle = () => go({ op: 'settle', sel: null });
-  const openCurrencies = () => go({ op: 'currencies', sel: null });
+  const openCurrencies = () => go({ op: 'currencies', sel: null, under: op === 'settle' ? 'settle' : null });
+  const closeCurrencies = () => close({ op: params.get('under') === 'settle' ? 'settle' : null, under: null });
 
   const openRepayFix = canWrite ? (id: string) => go({ repay: id }) : undefined;
 
   const selected = pageOp === 'detail' ? expenseById(sel) : null;
-  const headBtn = (label: string, onClick: () => void, opts: { disabled?: boolean; testId?: string; ariaLabel?: string } = {}) => (
-    <button type="button" className={desktop ? 'tp-xp-headbtn tp-btn' : `tp-titlebar-action tp-titlebar-action--labeled${label === '完成' ? ' tp-titlebar-action--done' : ''}`} onClick={onClick} disabled={opts.disabled}
-      aria-label={opts.ariaLabel ?? (!desktop && label === '完成' ? '完成' : undefined)} data-testid={opts.testId}>{!desktop && label === '完成' && <Icon name="check" />}{!desktop && label === '完成' ? <span className="tp-titlebar-action-label">{label}</span> : label}</button>
+  const editAction = (onClick: () => void) => (
+    <button type="button" className={desktop ? 'tp-xp-headbtn tp-btn' : 'tp-titlebar-action tp-titlebar-action--labeled'} onClick={onClick} data-testid="expense-edit">編輯</button>
   );
 
   let opTitle: string | null = null;
@@ -241,39 +238,23 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
       opBody = <ExpenseDetail expense={selected} ledger={ledger} currencies={currencies ?? []} pending={pendingIds.includes(selected.id)} canWrite={canWrite}
         onCopy={canWrite ? () => go({ op: 'expense', copy: selected.id }) : undefined}
         onDelete={editable(selected) ? () => askDelete(selected.id) : undefined} />;
-      if (editable(selected)) opAction = headBtn('編輯', () => go({ op: 'edit', sel: selected.id }), { testId: 'expense-edit' });
+      if (editable(selected)) opAction = editAction(() => go({ op: 'edit', sel: selected.id }));
     } else {
       opBody = <div className="tp-xp-op"><p className="tp-xp-sub">找不到這筆支出，可能已被刪除。</p></div>;
     }
     opBack = () => close({ op: null, sel: null });
-  } else if (op === 'settle') {
+  } else if (pageOp === 'settle') {
     opTitle = '結算';
     opBody = <SettlementView ledger={ledger} currencies={currencies ?? []} settlement={settlement} canWrite={canWrite} onRepay={openRepay} onOpenRepayment={openRepayFix} onOpenCurrencies={openCurrencies} />;
     opBack = () => close({ op: null, sel: null });
-  } else if (op === 'currencies') {
-    opTitle = '幣別與匯率';
-    opBody = <CurrencySettingsView ledger={ledger} currencies={currencies ?? []} section={currencySection} saveSettings={canWrite ? saveSettings : undefined} />;
-    opBack = () => close({ op: null, sel: null });
   } else if (op === 'members') {
-    if (memberKey && memberDraft) {
-      opTitle = editingMember ? editingMember.name : '新增成員';
-      if (memberKey !== NEW_MEMBER && !editingMember) {
-        opBody = <div className="tp-xp-op"><p className="tp-xp-sub">找不到這位成員，可能已被刪除。</p></div>;
-      } else {
-        const canDelete = canWrite && !!editingMember && !memberReadOnly && !referenced(ledger, editingMember.id);
-        opBody = <MemberEditor ledger={ledger} member={editingMember} draft={memberDraft} readOnly={memberReadOnly}
-          onChange={(draft) => setMemberState({ key: memberKey, draft })}
-          onDelete={canDelete ? () => setConfirm({ kind: 'member', member: editingMember! }) : undefined} />;
-        if (canWrite && locked(editingMember)) opBody = <>{opBody}<p className="tp-xp-sub" style={{ margin: '0 20px' }}>這位成員還沒同步，同步後才能修改。</p></>;
-        if (!memberReadOnly) opAction = headBtn(editingMember ? '完成' : '加入', submitMember, { disabled: !memberDraftValid(memberDraft), testId: 'expense-member-save' });
-      }
-      opBack = () => { setMemberState(null); close({ sel: null }); };
-    } else {
-      opTitle = '分帳成員';
-      opBody = <MemberList ledger={ledger} onOpen={(id) => go({ sel: id })} />;
-      if (canWrite) opAction = headBtn(desktop ? '新增' : '新增', () => go({ sel: NEW_MEMBER }), { ariaLabel: '新增成員', testId: 'expense-member-add' });
-      opBack = () => close({ op: null, sel: null });
-    }
+    opTitle = '分帳成員';
+    opBody = <MemberList ledger={ledger} onOpen={(id) => go({ sel: id })} missing={!!memberKey && memberKey !== NEW_MEMBER && !editingMember} />;
+    if (canWrite) opAction = (
+      <button type="button" className={desktop ? 'tp-form-bar-btn tp-btn tp-btn-circle' : 'tp-titlebar-action tp-titlebar-action--icon-only'} aria-label="新增成員" title="新增成員"
+        onClick={() => go({ sel: NEW_MEMBER })} data-testid="expense-member-add"><Icon name="plus" /></button>
+    );
+    opBack = () => close({ op: null, sel: null });
   }
 
   const inPane = desktop && isPaneOp(pageOp);
@@ -332,7 +313,7 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
   const pane = inPane ? (
     <div className="tp-xp-pane" data-testid={`expense-op-${pageOp}`}>
       <style>{EXPENSE_STYLES}</style>
-      <StackPanelHeader title={opTitle ?? ''} onBack={op === 'members' && memberKey ? opBack ?? undefined : undefined} onClose={() => { setMemberState(null); closeAll(); }} primaryAction={opAction} />
+      <StackPanelHeader title={opTitle ?? ''} onClose={closeAll} primaryAction={opAction} />
       <div className="tp-xp-pane-body">{opBody}</div>
     </div>
   ) : null;
@@ -370,6 +351,14 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
         <RepaymentSheet key={repayKey} mode={repayId ? 'fix' : 'new'} initialDraft={repayDraft} suggestedCurrency={repaySuggestion?.currency ?? null} ledger={ledger} currencies={currencies}
           onSubmit={submitRepayment} onClose={closeRepay} />
       )}
+      {memberKey && (editingMember || (memberKey === NEW_MEMBER && canWrite)) && (
+        <MemberSheet key={memberKey} ledger={ledger} member={editingMember} readOnly={memberReadOnly} unsynced={canWrite && locked(editingMember)}
+          onSubmit={submitMember} onClose={() => close({ sel: null })}
+          onDelete={editingMember && !memberReadOnly && !referenced(ledger, editingMember.id) ? () => setConfirm({ kind: 'member', member: editingMember }) : undefined} />
+      )}
+      {op === 'currencies' && (
+        <CurrencySheet ledger={ledger} currencies={currencies ?? []} section={currencySection} saveSettings={canWrite ? saveSettings : undefined} onClose={closeCurrencies} />
+      )}
       {menu && (
         <ExpenseMenu at={menu} label={menu.id ? '支出動作' : '更多'} onClose={() => setMenu(null)}
           items={menu.id ? menuItems(menu.id) : moreItems} />
@@ -386,7 +375,6 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
             if (op === 'detail' && sel === confirm.expense.id) close({ op: null, sel: null });
           } else if (confirm?.kind === 'member') {
             run({ type: 'expenseMember.delete', id: confirm.member.id, expectedVersion: confirm.member.version });
-            setMemberState(null);
             close({ sel: null });
           }
           setConfirm(null);

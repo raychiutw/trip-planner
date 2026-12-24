@@ -30,16 +30,16 @@ async function open(page, name, vp) {
 // 發現 1：帳號子頁上方小標緊貼固定頁首（無間距、被壓住）
 for (const name of ['account-sessions', 'developer-apps']) {
   for (const [vpName, vp] of [['手機', MOBILE], ['桌機', DESKTOP]]) {
-    test(`小標不被固定頁首壓住：${name} · ${vpName}`, async ({ page }) => {
+    test(`內容不被固定頁首壓住：${name} · ${vpName}`, async ({ page }) => {
       await open(page, name, vp);
       const m = await page.evaluate(() => {
         const bar = document.querySelector('.tp-titlebar');
-        const eyebrow = document.querySelector('.tp-page-eyebrow');
-        if (!bar || !eyebrow) return null;
-        return { barBottom: bar.getBoundingClientRect().bottom, eyebrowTop: eyebrow.getBoundingClientRect().top };
+        const first = [...document.querySelectorAll('main p, main h2, main a, main .tp-form-card, .app-shell-main p, .app-shell-main h2, .app-shell-main a')].find((el) => !el.closest('.tp-titlebar') && el.getBoundingClientRect().height > 0);
+        if (!bar || !first) return null;
+        return { barBottom: bar.getBoundingClientRect().bottom, firstTop: first.getBoundingClientRect().top };
       });
-      expect(m, '找不到 .tp-titlebar 或 .tp-page-eyebrow').not.toBeNull();
-      expect(m.eyebrowTop - m.barBottom, '小標與固定頁首的間距（px）').toBeGreaterThanOrEqual(12);
+      expect(m, '找不到 .tp-titlebar 或內容').not.toBeNull();
+      expect(m.firstTop - m.barBottom, '內容與固定頁首的間距（px）').toBeGreaterThanOrEqual(12);
     });
   }
 }
@@ -140,13 +140,24 @@ test('Toast 位置：桌機在右上、titlebar 下方', async ({ page }) => {
   expect(DESKTOP.width - (r.x + r.width), 'Toast 靠右').toBeLessThanOrEqual(32);
 });
 
-// 19：手機寬有效期限分段控制不折行
-test('分享對話框有效期限五個選項同一列：手機', async ({ page }) => {
-  await open(page, 'popup-share-link-modal', MOBILE);
-  await SCENES.find((s) => s.name === 'popup-share-link-modal').act(page);
-  const tops = await page.evaluate(() => [...document.querySelectorAll('[data-testid^="share-expiry-"]')].map((b) => Math.round(b.getBoundingClientRect().top)));
-  expect(tops).toHaveLength(5);
-  expect(new Set(tops).size, `各選項上緣 ${tops}`).toBe(1);
+// 19：自訂期限的月曆在欄位正下方展開，日期格都有 44，讀音是中文
+test('分享連結的到期日月曆展開在欄位下方，日期格 44 以上：手機', async ({ page }) => {
+  await open(page, 'trip-share-date', MOBILE);
+  await SCENES.find((s) => s.name === 'trip-share-date').act(page);
+  const row = await page.getByTestId('share-expiry-date').boundingBox();
+  const grid = page.getByRole('grid');
+  await expect(grid).toBeVisible();
+  expect((await grid.boundingBox()).y).toBeGreaterThan(row.y);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  const days = await grid.getByRole('button').evaluateAll((els) => els.map((el) => {
+    const r = el.getBoundingClientRect();
+    return { name: el.getAttribute('aria-label') ?? '', side: Math.min(r.width, r.height) };
+  }));
+  expect(days.length).toBeGreaterThanOrEqual(28);
+  for (const d of days) {
+    expect(d.side, d.name).toBeGreaterThanOrEqual(44);
+    expect(d.name).toMatch(/\d{4} 年 \d+ 月 \d+ 日 星期[一二三四五六日]/);
+  }
 });
 
 // ── #1588 審查補強 ────────────────────────────────────────────────────────

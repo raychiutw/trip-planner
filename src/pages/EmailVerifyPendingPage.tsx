@@ -13,13 +13,14 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import AuthTitleBar from '../components/auth/AuthTitleBar';
 import AuthBrandHero, { AUTH_LAYOUT_STYLES } from '../components/auth/AuthBrandHero';
 import { typedApiRaw } from '../lib/api/typed';
 
 const SCOPED_STYLES = `
 .tp-verify-shell {
   display: flex; align-items: center; justify-content: center;
-  min-height: 100dvh; padding: 48px 24px;
+  min-height: 100dvh; padding: calc(var(--titlebar-h) + env(safe-area-inset-top, 0px) + 16px) 24px 48px;
   background: var(--color-background);
 }
 ${AUTH_LAYOUT_STYLES}
@@ -182,6 +183,7 @@ export default function EmailVerifyPendingPage() {
   return (
     <main className="tp-verify-shell" data-testid="verify-pending-page">
       <style>{SCOPED_STYLES}</style>
+      <AuthTitleBar title="查看信箱" leading={{ kind: 'back', href: '/login', label: '返回登入' }} split />
       <div className="tp-verify-form-side">
         <div className="tp-verify-card">
         <div className="tp-verify-icon-circle">
@@ -190,7 +192,7 @@ export default function EmailVerifyPendingPage() {
             <polyline points="22,6 12,13 2,6" />
           </svg>
         </div>
-        <h1 className="tp-verify-title">{hasSentContext ? '查看你的信箱' : '重新取得驗證信'}</h1>
+        <h2 className="tp-verify-title">{hasSentContext ? '查看你的信箱' : '重新取得驗證信'}</h2>
         <p className="tp-verify-subtitle">{hasSentContext ? '我們已寄出驗證信到' : '輸入註冊時使用的電子郵件，重新取得驗證信'}</p>
         <p className="tp-verify-email" data-testid="verify-email">{safeEmail || '（沒有電子郵件）'}</p>
 

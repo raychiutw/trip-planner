@@ -16,12 +16,13 @@
  */
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import AuthTitleBar from '../components/auth/AuthTitleBar';
 import ErrorBanner from '../components/shared/ErrorBanner';
 
 const SCOPED_STYLES = `
 .tp-consent-shell {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  min-height: 100dvh; padding: 48px 24px; gap: 32px;
+  min-height: 100dvh; padding: calc(var(--titlebar-h) + env(safe-area-inset-top, 0px) + 16px) 24px 48px; gap: 32px;
 }
 .tp-consent-card {
   max-width: 480px; width: 100%;
@@ -33,11 +34,6 @@ const SCOPED_STYLES = `
 }
 .tp-consent-header {
   display: flex; flex-direction: column; gap: 6px; text-align: center;
-}
-.tp-consent-eyebrow {
-  font-size: var(--font-size-eyebrow); font-weight: 700;
-  letter-spacing: 0.22em; text-transform: uppercase;
-  color: var(--color-muted);
 }
 .tp-consent-title {
   font-size: var(--font-size-title2); font-weight: 700;
@@ -165,6 +161,7 @@ export default function ConsentPage() {
     return (
       <main className="tp-consent-shell" data-testid="consent-page">
         <style>{SCOPED_STYLES}</style>
+        <AuthTitleBar title="授權請求" />
         <div className="tp-consent-card">
           <ErrorBanner message={error} testId="consent-error" />
         </div>
@@ -176,6 +173,7 @@ export default function ConsentPage() {
     return (
       <main className="tp-consent-shell" data-testid="consent-page">
         <style>{SCOPED_STYLES}</style>
+        <AuthTitleBar title="授權請求" />
         <div className="tp-consent-card">載入中…</div>
       </main>
     );
@@ -184,14 +182,14 @@ export default function ConsentPage() {
   return (
     <main className="tp-consent-shell" data-testid="consent-page">
       <style>{SCOPED_STYLES}</style>
+      <AuthTitleBar title="授權請求" />
       <div className="tp-consent-card">
         <div className="tp-consent-header">
-          <div className="tp-consent-eyebrow">授權請求</div>
-          <h1 className="tp-consent-title">
+          <h2 className="tp-consent-title">
             <span className="tp-consent-app-name">{clientInfo.info.app_name}</span>
             <br />
             想要存取您的帳號
-          </h1>
+          </h2>
         </div>
 
         <div className="tp-consent-scopes" role="group" aria-label="要求以下權限" data-testid="consent-scopes">

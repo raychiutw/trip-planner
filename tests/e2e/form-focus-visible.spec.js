@@ -28,7 +28,7 @@ const CASES = [
   { name: 'ChangePoi 搜尋框', url: `/trip/${TRIP}/stop/101/change-poi`, field: '[data-testid="change-poi-search-input"]', ring: '.tp-search-pill' },
   { name: 'ChangePoi 自訂地點名稱', url: `/trip/${TRIP}/stop/101/change-poi?tab=custom`, field: '[data-testid="add-stop-custom-name"]' },
   { name: 'EditEntry 說明 textarea', url: `/trip/${TRIP}/stop/101/edit`, field: '[data-testid="edit-entry-description-input"]' },
-  { name: 'Collab 邀請輸入', url: `/trip/${TRIP}/collab`, field: '.tp-collab-add-input' },
+  { name: 'Collab 邀請輸入', url: `/trip/${TRIP}/collab`, field: '[data-testid="collab-add-email"]' },
   { name: 'Explore 搜尋框', url: '/explore', field: '[data-testid="explore-search-input"]', ring: '.tp-search-pill' },
   { name: 'Favorites 搜尋框', url: '/favorites', field: '[data-testid="favorites-search-input"]', ring: '.tp-search-pill',
     // 空收藏不會顯示搜尋框：先對 mock 建一筆收藏再重載

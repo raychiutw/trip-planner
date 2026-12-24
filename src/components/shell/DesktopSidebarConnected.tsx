@@ -8,14 +8,13 @@
  *
  * Loading state：trips 還沒 resolve 時保持 neutral skeleton，避免清單 flicker。
  */
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import DesktopSidebar, { type DesktopSidebarProps, type SidebarTripMenu } from './DesktopSidebar';
 import { useTripLifecycleConfirm } from '../../hooks/useTripLifecycleConfirm';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { useTripMenuActions } from '../../hooks/useTripMenuActions';
 import { useTripSelection } from '../../hooks/useMyTrips';
-import ShareLinkModal from '../share/ShareLinkModal';
 
 export type DesktopSidebarConnectedProps = Omit<DesktopSidebarProps, 'trips' | 'tripsStatus' | 'activeTripId' | 'tripMenu'>;
 
@@ -38,11 +37,9 @@ export default function DesktopSidebarConnected(props: DesktopSidebarConnectedPr
   });
 
   // #1695：行程列右鍵選單 = 行程卡 ⋯ 同一個 TripCardMenu；刪除 / 歸檔 owner-only（沒傳＝選單項與 Delete 鍵都沒有）。
-  const [shareTripId, setShareTripId] = useState<string | null>(null);
   const labelOf = (id: string) => { const t = trips?.find((x) => x.tripId === id); return t?.title || t?.name || id; };
   const tripMenuActions = useTripMenuActions({
     userId: user?.id,
-    onShare: setShareTripId,
     onArchive: (id) => requestArchive(id, labelOf(id), trips?.find((t) => t.tripId === id)?.archivedAt != null),
     onDelete: (id) => requestDelete(id, labelOf(id)),
   });
@@ -54,7 +51,6 @@ export default function DesktopSidebarConnected(props: DesktopSidebarConnectedPr
   return (
     <>
       {dialog}
-      {shareTripId && <ShareLinkModal tripId={shareTripId} open onClose={() => setShareTripId(null)} />}
       <DesktopSidebar {...props} trips={trips} tripsStatus={tripsStatus} activeTripId={activeTripId} tripMenu={tripMenu} />
     </>
   );
