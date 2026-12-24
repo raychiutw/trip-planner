@@ -250,7 +250,7 @@ for (const [name, vp, vpName] of [['trip-detail', MOBILE, '手機'], ['trip-deta
 for (const [vpName, vp] of [['手機', MOBILE], ['桌機', DESKTOP]]) {
   test(`每天的「更多動作」觸控目標 ≥44：trip-edit · ${vpName}`, async ({ page }) => {
     await open(page, 'trip-edit', vp);
-    const btns = page.locator('.tp-edit-day-menu');
+    const btns = page.locator('.tp-form-line-menu');
     const n = await btns.count();
     expect(n, '找不到任何天的「更多動作」').toBeGreaterThan(1);
     for (let i = 0; i < n; i++) {

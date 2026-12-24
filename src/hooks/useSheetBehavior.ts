@@ -74,12 +74,24 @@ function connectedTrigger(ref?: React.RefObject<HTMLElement | null>): HTMLElemen
   return ref?.current?.isConnected ? ref.current : null;
 }
 
-function hasOpenPopover(panel: HTMLElement | null): boolean {
+function hasOpenPopover(root: ParentNode | null): boolean {
   try {
-    return !!panel?.querySelector(':popover-open');
+    return !!root?.querySelector(':popover-open');
   } catch {
     return false; // 環境不支援 :popover-open
   }
+}
+
+function isTypingOutside(panel: HTMLElement | null): boolean {
+  const el = document.activeElement;
+  return !!el && !panel?.contains(el) && el.matches('input, textarea, select, [contenteditable="true"]');
+}
+
+/** 開啟者可能被換掉（換版面時重新掛載）：用 id 或 data-testid 找回同一顆按鈕。 */
+function findReplacement(opener: HTMLElement): HTMLElement | null {
+  const { testid } = opener.dataset;
+  if (opener.id) return document.getElementById(opener.id);
+  return testid ? document.querySelector<HTMLElement>(`[data-testid=${JSON.stringify(testid)}]`) : null;
 }
 
 /**
@@ -176,14 +188,13 @@ export function useSheetBehavior(
         };
         // A route may remove the opener and mount its replacement only after userinfo loads.
         // Observe a stable ID when one exists; otherwise return to the surviving landmark.
-        const id = target.id;
-        const replacement = id ? document.getElementById(id) : null;
-        if (replacement instanceof HTMLElement) {
+        const replacement = findReplacement(target);
+        if (replacement) {
           replacement.focus();
-        } else if (id) {
+        } else if (target.id || target.dataset.testid) {
           const observer = new MutationObserver(() => {
-            const next = document.getElementById(id);
-            if (!(next instanceof HTMLElement)) return;
+            const next = findReplacement(target);
+            if (!next) return;
             observer.disconnect();
             window.clearTimeout(timeout);
             if (document.activeElement === document.body) next.focus();
@@ -205,7 +216,8 @@ export function useSheetBehavior(
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       if (e.defaultPrevented) return;
-      if (hasOpenPopover(panelRef.current)) return; // 內層選單先關，瀏覽器會處理
+      if (hasOpenPopover(modal ? panelRef.current : document)) return; // 內層選單先關，瀏覽器會處理
+      if (!modal && isTypingOutside(panelRef.current)) return;
       if (e.isComposing) return; // IME 組字中的 Escape 交給輸入法取消 composition，不關 sheet
       if (!isTopSheet(idRef.current)) return; // 巢狀時只有最上層回應
       if (!canDismiss) return; // busy（送出中）鎖住
@@ -218,7 +230,7 @@ export function useSheetBehavior(
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose, onEscape, restorePreviousFocus, triggerRef, canDismiss]);
+  }, [isOpen, onClose, onEscape, restorePreviousFocus, triggerRef, canDismiss, modal]);
 
   /* 5. Focus trap on Tab key */
   const handlePanelKeyDown = useCallback((e: React.KeyboardEvent) => {

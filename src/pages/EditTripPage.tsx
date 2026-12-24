@@ -105,15 +105,6 @@ interface TripApi {
 const SCOPED_STYLES = `
 .tp-edit-status { margin: 0; padding: 20px 16px; text-align: center; color: var(--color-muted); font-size: var(--font-size-body); }
 .tp-edit-status .tp-btn { display: flex; margin: 12px auto 0; }
-.tp-edit-day-menu {
-  display: grid; place-items: center; flex: none;
-  width: 44px; height: 44px; margin: -4px -10px -4px 0;
-  border: 0; border-radius: var(--radius-full);
-  background: transparent; color: var(--color-foreground); cursor: pointer;
-}
-.tp-edit-day-menu:hover { background: var(--color-hover); }
-.tp-edit-day-menu:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
-.tp-edit-day-menu .svg-icon { width: 20px; height: 20px; }
 `;
 
 /** v2.33.7: 算兩個 ISO date 之間相差幾天（正整數，可能為 0）。 */
@@ -520,7 +511,7 @@ export default function EditTripPage() {
           <RailRowMenu
             menuId={`edit-trip-day-menu-${d.id}`}
             label={`Day ${d.dayNum}`}
-            triggerClassName="tp-edit-day-menu"
+            triggerClassName="tp-form-line-menu"
             testid={`edit-trip-day-menu-${d.dayNum}`}
             items={[{ kind: 'item', label: `刪除 Day ${d.dayNum}`, icon: 'trash', danger: true, onSelect: () => handleRequestDelete(d), testid: `edit-trip-day-remove-${d.dayNum}` }]}
           />

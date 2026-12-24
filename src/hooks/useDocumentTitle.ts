@@ -14,10 +14,11 @@ const APP = 'Tripline';
 
 /** 依序比對，第一個命中者為頁名；`trip` 表示標題要帶行程名。 */
 const PAGES_BEFORE_TABS: ReadonlyArray<[RegExp, string, boolean]> = [
-  [/^\/trip\/[^/]+\/stop\/[^/]+\/copy/, '複製景點', true],
-  [/^\/trip\/[^/]+\/stop\/[^/]+\/move/, '移動景點', true],
-  [/^\/trip\/[^/]+\/stop\/[^/]+\/change-poi/, '更換景點', true],
-  [/^\/trip\/[^/]+\/stop\/[^/]+\/edit/, '編輯景點', true],
+  [/^\/trip\/[^/]+\/stop\/[^/]+\/copy/, '複製停留點', true],
+  [/^\/trip\/[^/]+\/stop\/[^/]+\/move/, '移動停留點', true],
+  [/^\/trip\/[^/]+\/stop\/[^/]+\/change-poi/, '換景點', true],
+  [/^\/trip\/[^/]+\/stop\/[^/]+\/edit/, '編輯停留點', true],
+  [/^\/trip\/[^/]+\/stop\/[^/]+\/places/, '管理地點', true],
   [/^\/trip\/[^/]+\/edit/, '編輯行程', true],
   [/^\/trip\/[^/]+\/add-stop/, '加入景點', true],
   [/^\/trip\/[^/]+\/add-entry/, '新增景點', true],

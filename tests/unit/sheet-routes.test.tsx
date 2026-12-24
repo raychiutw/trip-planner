@@ -1,9 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useEffect } from 'react';
 import { createMemoryRouter, Link, Route, RouterProvider, Routes, useLocation, useNavigate } from 'react-router-dom';
 import FormSheet from '../../src/components/form/FormSheet';
-import { SheetBackground, SheetRouteProvider, useBackgroundLocation, useCloseSheet, useSheetRoute } from '../../src/contexts/SheetRouteContext';
+import { SheetBackground, SheetRouteProvider, useBackgroundLocation, SheetPane, useCloseSheet, useSheetRoute, useSheetStepBack } from '../../src/contexts/SheetRouteContext';
 import { canBeSheetBackground, defaultSheetBackground, isSheetPath } from '../../src/lib/sheetRoutes';
 import { useRequireAuth } from '../../src/hooks/useRequireAuth';
 
@@ -116,7 +116,9 @@ it('被視窗蓋住的頁面不自己轉去登入（視窗的程式可能比它�
 
 describe('哪些網址是視窗', () => {
   it.each([
-    ['/trips/new', true], ['/trip/a/edit', true], ['/trip/a/stop/1/edit', false], ['/trips', false],
+    ['/trips/new', true], ['/trip/a/edit', true], ['/trips', false],
+    ['/trip/a/stop/1/edit', true], ['/trip/a/stop/1/places', true], ['/trip/a/stop/1/move', true], ['/trip/a/stop/1/copy', true], ['/trip/a/stop/1/change-poi', true],
+    ['/trip/a/stop/0/change-poi', false], ['/trip/a/stop/1/map', false], ['/trip/a/stop/1', false],
   ])('%s → %s', (path, expected) => expect(isSheetPath(path)).toBe(expected));
 
   it.each([
@@ -126,5 +128,114 @@ describe('哪些網址是視窗', () => {
   it('預設畫面', () => {
     expect(defaultSheetBackground('/trips/new')).toBe('/trips');
     expect(defaultSheetBackground('/trip/a%20b/edit')).toBe('/trips?selected=a%20b');
+    expect(defaultSheetBackground('/trip/a/stop/1/move')).toBe('/trips?selected=a');
+  });
+});
+
+describe('停留點的操作：手機疊在前一頁上，720 以上在右欄', () => {
+  let setWide: (wide: boolean) => void;
+  beforeEach(() => {
+    let wide = false;
+    const listeners = new Set<(e: { matches: boolean }) => void>();
+    vi.stubGlobal('matchMedia', () => ({
+      get matches() { return wide; },
+      addEventListener: (_: string, fn: (e: { matches: boolean }) => void) => listeners.add(fn),
+      removeEventListener: (_: string, fn: (e: { matches: boolean }) => void) => listeners.delete(fn),
+    }));
+    setWide = (next) => { wide = next; act(() => listeners.forEach((fn) => fn({ matches: next }))); };
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  function StopPage() {
+    const close = useCloseSheet();
+    const back = useSheetStepBack();
+    const navigate = useNavigate();
+    const { pathname } = useLocation();
+    const places = pathname.endsWith('/places');
+    return (
+      <FormSheet
+        routed
+        title="編輯停留點"
+        testId="stop"
+        onClose={close}
+        autosave={{ pending: false, flush: async () => true }}
+        step={places ? { title: '管理地點', onBack: () => back('/trip/t1/stop/1/edit'), content: null, routed: true } : null}
+      >
+        <textarea aria-label="說明" />
+        <button type="button" onClick={() => navigate('/trip/t1/stop/1/places', { state: { depth: 2 } })}>管理地點</button>
+        <button type="button" onClick={() => navigate('/trip/t1/stop/1/copy', { replace: true })}>換網址</button>
+      </FormSheet>
+    );
+  }
+  function Page() {
+    const { pathname, search } = useLocation();
+    return <main>{`主畫面 ${pathname}${search}`}<Link to="/trip/t1/stop/1/edit">編輯</Link></main>;
+  }
+  function StopMain() {
+    return (
+      <SheetBackground>
+        <Routes location={useBackgroundLocation()}>
+          <Route path="/trip/:tripId/stop/:entryId/:action" element={<><Page /><aside><SheetPane /></aside></>} />
+          <Route path="*" element={<Page />} />
+        </Routes>
+      </SheetBackground>
+    );
+  }
+  function StopOverlay() {
+    return useSheetRoute()?.sheet ? <StopPage /> : null;
+  }
+  function openStop(entries: string[]) {
+    const router = createMemoryRouter([{ path: '*', element: <SheetRouteProvider><StopMain /><StopOverlay /></SheetRouteProvider> }], { initialEntries: entries });
+    render(<RouterProvider router={router} />);
+    return { router, at: () => router.state.location.pathname + router.state.location.search };
+  }
+  const press = (name: string) => act(async () => { fireEvent.click(screen.getByRole('button', { name })); });
+  const openEdit = () => act(async () => { fireEvent.click(screen.getByText('編輯')); });
+
+  it('手機：視窗疊在行程上，跨過 720 移到右欄，輸入中的內容還在', async () => {
+    openStop(['/trips?selected=t1']);
+    await openEdit();
+    expect(screen.getByText(/主畫面 \/trips\?selected=t1/)).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toHaveAttribute('aria-modal', 'true');
+    fireEvent.change(screen.getByLabelText('說明'), { target: { value: '寫到一半' } });
+    setWide(true);
+    expect(screen.getByText(/主畫面 \/trip\/t1\/stop\/1\/edit/)).toBeInTheDocument();
+    expect(document.querySelector('aside')).toContainElement(screen.getByRole('dialog'));
+    expect(screen.getByRole('dialog')).not.toHaveAttribute('aria-modal');
+    expect(screen.getByLabelText('說明')).toHaveValue('寫到一半');
+    setWide(false);
+    expect(document.querySelector('aside')).toBeNull();
+    expect(screen.getByLabelText('說明')).toHaveValue('寫到一半');
+  });
+
+  it.each([false, true])('推進下一步與換網址之後，完成仍一次回到原本那頁（寬版：%s）', async (wide) => {
+    setWide(wide);
+    const { router, at } = openStop(['/map', '/trips?selected=t1']);
+    await openEdit();
+    await press('管理地點');
+    expect(at()).toBe('/trip/t1/stop/1/places');
+    await act(async () => { await router.navigate(-1); });
+    expect(at()).toBe('/trip/t1/stop/1/edit');
+    await press('換網址');
+    await press('完成');
+    expect(at()).toBe('/trips?selected=t1');
+    await act(async () => { await router.navigate(-1); });
+    expect(at()).toBe('/map');
+  });
+
+  it('從下一步返回：推進來的退一頁，直接打開的回到上一層網址', async () => {
+    const { at } = openStop(['/trip/t1/stop/1/places']);
+    await press('返回');
+    expect(at()).toBe('/trip/t1/stop/1/edit');
+    await press('完成');
+    expect(at()).toBe('/trips?selected=t1');
+  });
+
+  it('從新增流程過來：關閉後回到行程，不回到新增頁', async () => {
+    const { router, at } = openStop(['/trip/t1/stop/0/change-poi?mode=new']);
+    await act(async () => { await router.navigate('/trip/t1/stop/1/edit', { replace: true }); });
+    expect(screen.getByText(/主畫面 \/trips\?selected=t1/)).toBeInTheDocument();
+    await press('完成');
+    expect(at()).toBe('/trips?selected=t1');
   });
 });

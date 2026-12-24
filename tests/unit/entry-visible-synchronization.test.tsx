@@ -213,7 +213,7 @@ describe('entry 變更的可見資料協調', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('/trip/t1/stop/11/move');
     expect(within(day(1)).getByText('甲景點1')).toBeInTheDocument();
     expect(within(day(2)).queryByText('甲景點1')).not.toBeInTheDocument();
-    expect(screen.queryByText('景點已移動')).not.toBeInTheDocument();
+    expect(screen.queryByText('已移動到 Day 2')).not.toBeInTheDocument();
     expect(recomputes).toEqual([]);
   });
 
@@ -227,7 +227,7 @@ describe('entry 變更的可見資料協調', () => {
     expect(within(day(1)).queryByText('甲景點1')).not.toBeInTheDocument();
     await within(day(2)).findByText('車程待更新');
     expect(writes).toEqual(['t1:entries/11']);
-    await screen.findByText(/景點已儲存，但交通更新失敗/);
+    await screen.findByText(/停留點已儲存，但交通更新失敗/);
     recomputeStatus = 200;
     fireEvent.click(screen.getByText('重試更新交通'));
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/trips?selected=t1'));
@@ -272,7 +272,7 @@ describe('entry 變更的可見資料協調', () => {
     await screen.findByText('乙景點1');
     await act(async () => { release(); });
     expect(screen.getByTestId('location')).toHaveTextContent('/trip/t2/stop/111/move');
-    expect(screen.queryByText('景點已移動')).not.toBeInTheDocument();
+    expect(screen.queryByText('已移動到 Day 2')).not.toBeInTheDocument();
     expect(within(day(1)).getByText('乙景點1')).toBeInTheDocument();
     expect(dayReads.filter((r) => r.startsWith('t2:'))).toEqual([]);
   });

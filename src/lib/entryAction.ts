@@ -15,19 +15,13 @@ export interface DayOption {
   swatchColor?: string;
 }
 
-export interface EntryActionConfirmPayload {
-  targetDayId: number;
-  /** key from TIME_SLOTS — caller decides how to map to time string. */
-  timeSlot: string;
-}
-
 /**
  * dayId → dayNum lookup（2026-07-06 車程重算：day-scoped recompute 的 scope
  * 解析，TimelineRail ×3 與 EntryActionPage ×2 共用）。找不到 → null（caller
  * fallback 全 trip recompute）。
  */
 export function dayNumFromId(
-  days: DayOption[] | null | undefined,
+  days: ReadonlyArray<Pick<DayOption, 'dayId' | 'dayNum'>> | null | undefined,
   dayId: number | null | undefined,
 ): number | null {
   if (dayId == null || days == null) return null;
@@ -51,9 +45,11 @@ export function shortenDateLabel(label: string): string {
 
 export const ENTRY_ACTION_TIME_SLOTS = [
   { key: 'same', label: '同原時段' },
-  { key: 'morning', label: '09:00 — 11:30（早上第一站）' },
-  { key: 'noon', label: '12:00 — 13:30（午餐）' },
-  { key: 'afternoon', label: '14:00 — 16:30（午後）' },
-  { key: 'evening', label: '18:00 — 20:00（晚餐）' },
-  { key: 'custom', label: '自訂時段⋯' },
+  { key: 'morning', label: '09:00–11:30 早上第一站', time: { start: '09:00', end: '11:30' } },
+  { key: 'noon', label: '12:00–13:30 午餐', time: { start: '12:00', end: '13:30' } },
+  { key: 'afternoon', label: '14:00–16:30 午後', time: { start: '14:00', end: '16:30' } },
+  { key: 'evening', label: '18:00–20:00 晚餐', time: { start: '18:00', end: '20:00' } },
+  { key: 'custom', label: '自訂時間' },
 ] as const;
+
+export type EntryActionTimeSlot = (typeof ENTRY_ACTION_TIME_SLOTS)[number]['key'];

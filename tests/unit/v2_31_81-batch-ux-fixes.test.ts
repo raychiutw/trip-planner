@@ -52,7 +52,6 @@ describe('v2.33.17 (was v2.31.81 #3): native selects 全部遷移到 TripSelect'
   const callsites = [
     'src/pages/AddPoiFavoriteToTripPage.tsx',
     'src/pages/EditTripPage.tsx',
-    'src/pages/EntryActionPage.tsx',
     'src/pages/AddEntryPage.tsx',
   ];
   for (const file of callsites) {
