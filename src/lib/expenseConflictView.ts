@@ -108,7 +108,8 @@ function rejectionMessage(c: ConflictRecord, fields: Fields): string {
 function editHrefFor(c: ConflictRecord, tripId: string | null, entity: ConflictEntity | null, entityId: string | null): string | null {
   if (!tripId || !entity || !entityId || c.method === 'DELETE') return null;
   if (c.errorCode === 'DATA_NOT_FOUND' && c.method !== 'PUT') return null;
-  const op = entity === 'expense' ? 'edit' : entity === 'expenseMember' ? 'members' : 'repay';
+  if (entity === 'repayment') return `/trip/${encodeURIComponent(tripId)}/expense?repay=${encodeURIComponent(entityId)}&conflict=${c.id}`;
+  const op = entity === 'expense' ? 'edit' : 'members';
   return `/trip/${encodeURIComponent(tripId)}/expense?op=${op}&sel=${encodeURIComponent(entityId)}&conflict=${c.id}`;
 }
 

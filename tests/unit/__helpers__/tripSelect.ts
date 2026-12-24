@@ -5,7 +5,7 @@
  * with native <select>. With TripSelect, the value is set by clicking the
  * trigger button to open the listbox + clicking the matching option.
  */
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 
 export function openTripSelect(wrapperTestId: string): HTMLElement {
   const wrapper = screen.getByTestId(wrapperTestId);
@@ -35,4 +35,10 @@ export async function pickFromTripSelect(
     );
   }
   fireEvent.click(opt);
+}
+
+/** 表單列裡的選單：用欄位名稱找按鈕，再點選項。 */
+export function pickMenu(container: HTMLElement, field: RegExp, option: string | RegExp): void {
+  fireEvent.click(within(container).getByRole('button', { name: field }));
+  fireEvent.click(screen.getByRole('option', { name: option }));
 }

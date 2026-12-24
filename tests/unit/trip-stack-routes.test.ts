@@ -82,7 +82,7 @@ describe('TRIP_STACK_OPERATION_PATTERNS cross-check against main.tsx route 表',
 
   it('編輯行程與新增行程由 SheetRoutes 畫成視窗，不在主路由表', () => {
     const block = MAIN.match(/function SheetRoutes\(\)([\s\S]*?)\n}/)?.[1] ?? '';
-    expect([...block.matchAll(/path="([^"]+)"/g)].map((m) => m[1])).toEqual(['/trips/new', '/trip/:tripId/edit', '/trip/:tripId/stop/:entryId/:action']);
+    expect([...block.matchAll(/path="([^"]+)"/g)].map((m) => m[1])).toEqual(['/trips/new', '/trip/:tripId/edit', '/trip/:tripId/stop/:entryId/:action', '/trip/:tripId/expense/conflicts']);
     expect(MAIN.match(/<EditTripPage \/>/g)).toHaveLength(1);
     expect(MAIN.match(/<NewTripPage \/>/g)).toHaveLength(1);
   });

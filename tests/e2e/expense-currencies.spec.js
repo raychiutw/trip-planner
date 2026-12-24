@@ -46,7 +46,7 @@ test.describe('手機', () => {
     await page.goto(`/trip/${TRIP}/expense?op=settle`);
     await page.getByRole('radio', { name: '合併' }).click();
     await expect(page.getByRole('button', { name: '儲存匯率' })).toHaveCount(0);
-    await page.getByTestId('settle-confirm-currencies-open').click();
+    await page.getByTestId('settle-view').getByRole('button', { name: '確認幣別' }).click();
     await expect(page.getByTestId('expense-op-currencies')).toContainText('確認後才能設定結算幣別與匯率');
     expect(patches).toHaveLength(0);
   });

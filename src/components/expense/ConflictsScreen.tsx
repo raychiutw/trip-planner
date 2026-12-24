@@ -1,137 +1,105 @@
 import { useMemo, useState, useSyncExternalStore } from 'react';
-import Icon from '../shared/Icon';
-import { Link, useNavigate } from 'react-router-dom';
-import TitleBar from '../shell/TitleBar';
+import { useNavigate } from 'react-router-dom';
+import FormSheet from '../form/FormSheet';
+import { FormCheckRow, FormChoiceRow, FormGroup, FormRow } from '../form/FormRows';
+import ExpenseState from './ExpenseState';
+import { EXPENSE_STATE_STYLES } from './expenseStyles';
+import { useCloseSheet } from '../../contexts/SheetRouteContext';
 import { describeConflict, parseConflictPath, type ConflictView, type ConflictViewContext } from '../../lib/expenseConflictView';
 import type { ConflictChoice, ConflictInbox } from '../../lib/offline/conflictInbox';
-import { showToast } from '../../lib/toastBus';
-import { tripDestination } from '../shell/navItems';
 
 const STYLES = `
-.tp-conflicts { min-height: 100%; background: var(--color-background); }
-.tp-conflicts-body { max-width: 760px; margin: 0 auto; padding: 16px 16px calc(24px + var(--nav-overlay-h)); display: flex; flex-direction: column; gap: 12px; }
-.tp-conflicts-intro { margin: 0; color: var(--color-muted); font-size: var(--font-size-footnote); line-height: 1.5; }
-.tp-conflict-card { background: var(--color-secondary); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: 16px; }
-.tp-conflict-kind { font-size: var(--font-size-caption); color: var(--color-muted); }
-.tp-conflict-kind[data-danger="true"] { color: var(--color-destructive); }
-.tp-conflict-card h3 { margin: 2px 0 10px; font-size: var(--font-size-headline); }
-.tp-conflict-sub { color: var(--color-muted); font-size: var(--font-size-footnote); }
-.tp-conflict-group-label { margin: 0 0 6px; }
-.tp-conflict-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; border: 0; padding: 0; margin: 0; }
-.tp-conflict-choice { display: flex; gap: 8px; align-items: flex-start; padding: 10px; border-radius: var(--radius-md); background: var(--color-tertiary); cursor: pointer; min-height: var(--spacing-tap-min); }
-.tp-conflict-choice:has(input:checked) { outline: 2px solid var(--color-accent); }
-.tp-conflict-choice input { margin-top: 3px; }
-.tp-conflict-values { display: flex; flex-direction: column; }
-.tp-conflict-merged { margin-top: 8px; }
-.tp-conflict-message { margin: 8px 0 0; line-height: 1.5; }
-.tp-conflict-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
-.tp-conflicts-empty { text-align: center; color: var(--color-muted); padding: 36px 16px; }
+.tp-conflicts-intro { margin: 0 16px 16px; color: var(--color-muted); font-size: var(--font-size-callout); line-height: 1.5; }
+.tp-conflicts-count { margin: 0; text-align: center; color: var(--color-muted); font-size: var(--font-size-footnote); }
 `;
 
-const CHOICE_LABEL: Record<ConflictChoice, string> = { mine: '你的', theirs: '', discard: '放棄這次修改' };
+interface GroupProps {
+  view: ConflictView;
+  chosen: ConflictChoice | undefined;
+  onChoose: (choice: ConflictChoice | undefined) => void;
+  onFix: () => void;
+}
 
-function ChoiceOptions({ view, chosen, onChoose }: { view: ConflictView; chosen: ConflictChoice | undefined; onChoose: (c: ConflictChoice) => void }) {
-  const group = view.groups[0];
-  const lines = (choice: ConflictChoice): string[] => {
-    if (choice === 'discard') return ['保留雲端版本，你的變更都不送出'];
-    if (!group) return [choice === 'mine' ? '用你的版本覆蓋' : '用雲端的版本'];
-    return choice === 'mine' ? group.mine : group.theirs;
-  };
+function RejectedGroup({ view, chosen, onChoose, onFix }: GroupProps) {
   return (
-    <div role="radiogroup" aria-label={`${view.title}：選一個版本`} className="tp-conflict-choices">
-      {view.choices.map((choice) => (
-        <label key={choice} className="tp-conflict-choice">
-          <input type="radio" name={`conflict-${view.id}`} checked={chosen === choice} onChange={() => onChoose(choice)} />
-          <span className="tp-conflict-values">
-            <span className="tp-conflict-sub">{choice === 'theirs' ? view.theirsLabel : CHOICE_LABEL[choice]}</span>
-            {lines(choice).map((line, i) => <span key={i}>{line}</span>)}
-          </span>
-        </label>
-      ))}
-    </div>
+    <FormGroup title={`${view.title} · 被拒絕、請修正`} note={view.message} testId="expense-conflict">
+      {view.summary && <FormRow label={view.summary} detail="你離線時記的" />}
+      {view.editHref && <FormRow action label="修正…" onPress={onFix} />}
+      <FormCheckRow label="捨棄這筆" checked={chosen === 'discard'} onChange={(on) => onChoose(on ? 'discard' : undefined)} />
+    </FormGroup>
   );
 }
 
-function ConflictCard({ view, chosen, onChoose }: { view: ConflictView; chosen: ConflictChoice | undefined; onChoose: (c: ConflictChoice) => void }) {
-  const headingId = `conflict-${view.id}-title`;
+function ChoiceGroup({ view, chosen, onChoose }: GroupProps) {
+  const deleted = view.groups[0]?.mine[0] === '刪除這筆';
+  const [first, ...rest] = view.groups;
+  const row = (choice: ConflictChoice) => {
+    if (choice === 'discard') return { label: '放棄這次修改', detail: '保留雲端版本，你的變更都不送出' };
+    const lines = (choice === 'mine' ? first?.mine : first?.theirs) ?? [];
+    if (deleted) return choice === 'mine' ? { label: '仍要刪除' } : { label: `保留${view.theirsLabel}`, detail: lines.join('，') };
+    const others = rest.map((g) => `${g.label}：${(choice === 'mine' ? g.mine : g.theirs).join('，')}`);
+    const who = choice === 'mine' ? '你的' : view.theirsLabel;
+    return { label: `${who}：${lines.join('，') || (choice === 'mine' ? '覆蓋雲端版本' : '用雲端的版本')}`, detail: others.join('；') || undefined };
+  };
+  const what = deleted ? '刪除與修改衝突' : first?.label || '雙方都改到';
   return (
-    <article className="tp-conflict-card" aria-labelledby={headingId} data-testid="expense-conflict">
-      <div className="tp-conflict-kind" data-danger={view.danger ? 'true' : undefined}>{view.kindLabel}</div>
-      <h3 id={headingId}>{view.title}</h3>
-      {view.danger ? (
-        <>
-          {view.summary && <div><div className="tp-conflict-sub">你離線時記的</div><div>{view.summary}</div></div>}
-          <p className="tp-conflict-message">{view.message}</p>
-          <div className="tp-conflict-actions">
-            <button type="button" className="tp-btn" aria-pressed={chosen === 'discard'} onClick={() => onChoose('discard')}>捨棄</button>
-            {view.editHref && <Link className="tp-btn" to={view.editHref}>修正…</Link>}
-          </div>
-        </>
-      ) : (
-        <>
-          {view.groups[0]?.label && <div className="tp-conflict-sub tp-conflict-group-label">{view.groups[0].label}</div>}
-          {view.groups.length === 0 && <p className="tp-conflict-sub tp-conflict-group-label">這筆在你離線時被別人改過。</p>}
-          <ChoiceOptions view={view} chosen={chosen} onChoose={onChoose} />
-          {view.groups.slice(1).map((g) => (
-            <div key={g.label} className="tp-conflict-sub tp-conflict-merged">{g.label}：你的「{g.mine.join(' ')}」，{view.theirsLabel}「{g.theirs.join(' ')}」，一起依上面的選擇。</div>
-          ))}
-          {view.autoMerged && <div className="tp-conflict-sub tp-conflict-merged">{view.autoMerged}</div>}
-        </>
-      )}
-    </article>
+    <FormGroup title={`${view.title} · ${what}`} note={view.autoMerged} testId="expense-conflict">
+      {view.choices.filter((c) => c !== 'discard' || view.autoMerged).map((choice) => (
+        <FormChoiceRow key={choice} name={`conflict-${view.id}`} {...row(choice)} checked={chosen === choice} onSelect={() => onChoose(choice)} />
+      ))}
+    </FormGroup>
   );
 }
 
 export default function ConflictsScreen({ inbox, tripId, ctx }: { inbox: ConflictInbox; tripId: string; ctx: ConflictViewContext }) {
   const navigate = useNavigate();
+  const close = useCloseSheet();
   const snapshot = useSyncExternalStore(inbox.subscribe, inbox.getSnapshot);
-  const [choices, setChoices] = useState<Record<number, ConflictChoice>>({});
-  const [busy, setBusy] = useState(false);
-  const back = () => navigate(tripDestination('/expense', tripId));
+  const [choices, setChoices] = useState<Record<number, ConflictChoice | undefined>>({});
+  const [error, setError] = useState<string | null>(null);
 
   const views = useMemo(
     () => snapshot.items.filter((c) => parseConflictPath(c.path).tripId === tripId).map((c) => describeConflict(c, ctx)),
     [snapshot.items, tripId, ctx],
   );
+  const picked = views.filter((v) => choices[v.id]);
 
-  const done = async () => {
-    const picked = views.filter((v) => choices[v.id]);
-    if (picked.length === 0) { back(); return; }
-    setBusy(true);
+  const apply = async (): Promise<boolean> => {
+    setError(null);
     try {
       for (const v of picked) await inbox.resolve(v.id, choices[v.id]!);
+      return true;
     } catch {
-      showToast('有變更沒處理成功，請再試一次', 'error');
-      setBusy(false);
-      return;
+      setError('有變更沒處理成功，請再試一次。');
+      return false;
     }
-    setBusy(false);
-    setChoices({});
-    if (picked.length === views.length) back();
   };
+  const fix = async (href: string) => { if (await apply()) navigate(href, { replace: true }); };
 
   return (
-    <div className="tp-conflicts" data-testid="expense-conflicts-page">
+    <FormSheet
+      routed
+      title="同步衝突"
+      testId="expense-conflicts"
+      onClose={close}
+      autosave={{ pending: picked.length > 0, flush: apply, testId: 'expense-conflicts-done' }}
+      error={error}
+      errorTestId="expense-conflicts-error"
+    >
       <style>{STYLES}</style>
-      <TitleBar
-        title="同步衝突"
-        back={back}
-        backLabel="分帳"
-        backLabelVisible
-        actions={<button type="button" className="tp-titlebar-action tp-titlebar-action--labeled tp-titlebar-action--done is-primary" aria-label="完成" onClick={() => { void done(); }} disabled={busy}><Icon name="check" /><span className="tp-titlebar-action-label">完成</span></button>}
-      />
-      <main className="tp-conflicts-body">
-        {views.length === 0 ? (
-          <p className="tp-conflicts-empty">沒有需要處理的同步衝突。</p>
-        ) : (
-          <>
-            <p className="tp-conflicts-intro">這些離線時的變更跟雲端版本不一致。每筆選一個版本，選好後按「完成」。</p>
-            {views.map((view) => (
-              <ConflictCard key={view.id} view={view} chosen={choices[view.id]} onChoose={(c) => setChoices((prev) => ({ ...prev, [view.id]: c }))} />
-            ))}
-          </>
-        )}
-      </main>
-    </div>
+      <style>{EXPENSE_STATE_STYLES}</style>
+      {views.length === 0 ? (
+        <ExpenseState icon="check" title="沒有待處理的衝突" text="所有變更都已同步。" testId="expense-conflicts-empty" />
+      ) : (
+        <>
+          <p className="tp-conflicts-intro">這些變更和雲端版本不同，請逐筆選要保留哪一邊。還沒選的會留到下次。</p>
+          {views.map((view) => {
+            const Group = view.danger ? RejectedGroup : ChoiceGroup;
+            return <Group key={view.id} view={view} chosen={choices[view.id]} onChoose={(c) => setChoices((prev) => ({ ...prev, [view.id]: c }))} onFix={() => void fix(view.editHref!)} />;
+          })}
+          <p className="tp-conflicts-count" role="status">已選 {picked.length} / {views.length} 筆</p>
+        </>
+      )}
+    </FormSheet>
   );
 }

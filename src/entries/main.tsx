@@ -283,6 +283,7 @@ function SheetRoutes() {
         <Route path="/trips/new" element={<NewTripPage />} />
         <Route path="/trip/:tripId/edit" element={<EditTripPage />} />
         <Route path="/trip/:tripId/stop/:entryId/:action" element={<StopSheet />} />
+        <Route path="/trip/:tripId/expense/conflicts" element={<ExpenseConflictsPage />} />
       </Routes>
     </Suspense>
   );
@@ -377,7 +378,6 @@ if (el) {
               <Route path="/trip/:tripId" element={<TripIndexRedirect />} />
               <Route path="/trip/:tripId/stop/:entryId" element={<StopDetailRedirect />} />
               <Route path="/trip/:tripId/expense" element={<ExpensePage />} />
-              <Route path="/trip/:tripId/expense/conflicts" element={<ExpenseConflictsPage />} />
               <Route path="/trip/:tripId" element={<TripLayout />}>
                 <Route path="map" element={<MapPage />} />
                 <Route path="stop/:entryId/map" element={<MapPage />} />
