@@ -154,11 +154,11 @@ test('收藏：篩選選中是淡柔褐底、選中前景色', async ({ page }) 
   await open(page, 'favorites');
   await page.getByTestId('favorites-filter-titlebar').click();
   const c = await accentColors(page);
-  const all = page.getByRole('group', { name: '景點類型篩選' }).getByRole('button', { name: '全部' });
+  const all = page.getByRole('group', { name: '類型' }).getByRole('button', { name: '全部' });
   await expect(all).toHaveAttribute('aria-pressed', 'true');
   const s = await all.evaluate((el) => ({ bg: getComputedStyle(el).backgroundColor, fg: getComputedStyle(el).color }));
   expect(s).toEqual({ bg: c.bg, fg: c.selectedFg });
-  const other = page.getByRole('group', { name: '景點類型篩選' }).getByRole('button', { name: '景點' });
+  const other = page.getByRole('group', { name: '類型' }).getByRole('button', { name: '景點' });
   const o = await other.evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(o).not.toBe(c.bg);
 });
@@ -168,7 +168,7 @@ for (const scheme of ['light', 'dark']) {
     await open(page, 'favorites', MOBILE, { scheme });
     if (scheme === 'dark') await expect(page.locator('body')).toHaveClass(/\bdark\b/);
     await page.getByTestId('favorites-filter-titlebar').click();
-    const other = page.getByRole('group', { name: '景點類型篩選' }).getByRole('button', { name: '景點' });
+    const other = page.getByRole('group', { name: '類型' }).getByRole('button', { name: '景點' });
     await expect(other).toHaveAttribute('aria-pressed', 'false');
     const s = await other.evaluate((el) => {
       const probe = document.createElement('span');

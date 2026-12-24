@@ -305,7 +305,7 @@ POI 類型 → tone，由 `deriveTypeMeta`／`poiTypeToTone`（`src/lib/timeline
 > **⚠️ rev2 owner 2026-07-19（桌機 macOS sidebar，§10.1；mockup `docs/design-sessions/2026-07-19-rev2-desktop-macos-sidebar.html` sign-off）**：桌機 primary nav（聊天/行程/地圖/收藏）**搬回左欄 sidebar 頂部**（macOS Music/Mail 形制），**桌機隱藏底部浮動玻璃膠囊**（`AppShell` @≥1024 `.app-shell-bottom-nav display:none`）。sidebar 結構＝品牌 → **主導覽**（現為 5-tab，ADR-0017）→ 「我的行程」清單 → 帳號 chip 左下。**sidebar 材質改 vibrancy 半透明毛玻璃**（暖奶油：`color-mix(--color-background 72%)` + `backdrop-filter: blur(30px)`，走主 app token 自動 light/dark adapt，取代舊固定深棕 `--color-sidebar-*`）〔2026-11-13 更正：材質已改實底 tint source list（#1689），現行描述見 §Desktop Sidebar〕。primary IA + active 判定抽到 `navItems.ts` 單一來源（`GlobalBottomNav` 手機膠囊 + `DesktopSidebar` 共用，無漂移）。三欄 grid `216px 1fr 1fr`（`--grid-3pane-desktop`）。
 - **Primary IA:** 行程 / 地圖 / 分帳 / 收藏 / Bot —— **5-tab**（#1847，[ADR-0017](docs/adr/0017-five-root-tabs-with-expense.md) 取代「固定四個」；分帳字符 `nav-split`／`nav-split-fill` 以 App 的 `CupertinoIcons.arrow_right_arrow_left_circle_fill` 為準，#1828），預設停在行程（單一來源 `navItems.ts` `PRIMARY_NAV_ITEMS`，手機膠囊與桌機 sidebar 共用；Bot 在手機最後一格；側欄另外多一項「探索」，排在收藏與 Bot 之間，`SIDEBAR_NAV_ITEMS`，#1926）。**帳號移出 tab slot**：每個寬度都在標題列右上 `person.crop.circle` 圓圈 → 開有自己 Navigation Stack 的 **Account sheet**（關閉回原頁原狀態、deep-link 相容）。**720 以上：primary nav 在側欄頂部**（下面接行程搜尋與行程清單）；**手機（<720）：底部浮動玻璃膠囊**（`GlobalBottomNav`）。
   - ✅ **帳號入口＝Account sheet（2026-07-23 grill v2 owner 拍板，鏡像 app #82）**：帳號**移出 tab**（當時為 4-tab，現為 5-tab），改 header `person.crop.circle` 圓圈 → Account sheet。圓圈內是人像圖示（`nav-account`，比照 App，不再顯示姓名首字），可及名稱維持「帳號」；側欄不放帳號（#1926）。「行程」root tab 圖示是行李箱（`nav-suitcase`，描邊；`nav-suitcase-fill` 實心版供選取樣式用，2026-11-14 #1701，比照 App），不再是房子。**此決策 supersede 同日稍早 #1120 的「帳號保留第 5 tab」裁定** —— owner 於 grill v2 選定 app #82 的 4-tab + sheet 模型（profile-circle 慣例、釋出 tab slot）。〔實作（W1）：`navItems.ts` 移除 `account` item（5→4）；`AccountCircle` 從導向 `/account` 改為開 Account sheet 容器（自有 nav stack）；圓圈 hit area 放大到 44 CSS px（原視覺尺寸 30×30 過小）。桌機 sidebar 左下 chip 同步指向 sheet。〕
-- **Operation drill-down（rev2，v2.55.97）:** 操作頁（見上 Operation stacking）桌機右欄 panel + **手機全頁下鑽**都用共用 `StackPanelHeader`（`‹` 前一頁 / `✕` 整個關閉，iOS Apple One `.dd-top`），非 TitleBar。完成鈕走標題列右側：`StackPanelHeader` 有右側 primary action slot（`primaryAction`，放在 `✕` 之前），見「Form Pages > 表單頁主要動作」。「探索」自 v2.21.0 起降為 `/favorites` 頁右上 secondary action（#1892 起是膠囊左邊的「新增收藏」），保留路由 `/explore` 為次要 entry。`/explore` TitleBar 含**左側返回 button**（v2.23.7）→ `/favorites`；history-aware fallback `/favorites`。
+- **Operation drill-down（rev2，v2.55.97）:** 操作頁（見上 Operation stacking）桌機右欄 panel + **手機全頁下鑽**都用共用 `StackPanelHeader`（`‹` 前一頁 / `✕` 整個關閉，iOS Apple One `.dd-top`），非 TitleBar。完成鈕走標題列右側：`StackPanelHeader` 有右側 primary action slot（`primaryAction`，放在 `✕` 之前），見「Form Pages > 表單頁主要動作」。「探索」自 v2.21.0 起降為 `/favorites` 頁右上 secondary action（#1892 起是膠囊左邊的「新增收藏」），保留路由 `/explore` 為次要 entry。`/explore` TitleBar 的「‹ 收藏」只在從收藏進來時出現；從側欄進來沒有。手機沒有側欄，一律有（#1921）。
 - **iPad 與桌機的版面（#1926，照 #1911 原型）:** 1024 以上三欄：側欄 230（圓角浮起，左、上、下留 12）｜主區｜右欄。沒開操作時右欄放地圖。720 到 1023 收起側欄，留主區與右欄。右欄佔主區＋右欄的 45%，最窄 360、最寬 420（`--grid-pane-desktop`／`--grid-pane-medium`）。720 以上沒有底部膠囊。 **側欄點行程（#1693）**：留在目前的 root tab——地圖→該行程地圖、分帳→該行程分帳、其他→行程詳情；判斷集中在 `navItems.ts` 的 `tripDestination`，與地圖頁 trip switcher 共用。
 - **中欄／右欄分隔線（#1710，owner 2026-11-14 簽核原型 #1704 變體 A）:** 720 以上開著右欄時，右欄左緣有 `role="separator"`（`aria-label="調整中欄與右欄寬度"`、`tabindex=0`、`aria-valuenow`＝中欄百分比）。平時 1px `--color-border`，hover／拖曳／鍵盤聚焦變 3px `--color-accent`；拖曳（Pointer Events）、方向鍵 ±2%、雙擊回預設寬度；最小寬 中欄 400／右欄 360。寬度只存在 React state（不持久化）；手機（<720）與列印隱藏。
 - **子頁 toolbar 返回（rev2 §10.5）:** collab / explore 等從某頁進入的子頁，`TitleBar` 用 `backLabelVisible` → macOS toolbar 式「`‹` <backLabel>」可見文字返回（chevron + `--color-accent-text` 文字，`.tp-titlebar-back--labeled`；實作用同值的 `--color-accent-deep`）；行程詳情維持 icon-only 44×44 back（`backLabelVisible` 預設 false）。
@@ -516,11 +516,11 @@ POI 類型 → tone，由 `deriveTypeMeta`／`poiTypeToTone`（`src/lib/timeline
   - 右側: 見下「主分頁右上按鈕」
 
 **主分頁標題列（#1892，owner 2026-12-22；[ADR-0019](docs/adr/0019-root-tab-toolbar-group-no-large-title.md)，取代 #1884 的大標題）**
-- **右上按鈕**：兩顆圈成同一顆玻璃膠囊（`.tp-titlebar-group`），左邊「新增」、右邊「…」或篩選；帳號鈕獨立一顆 44px 玻璃圓鈕，與膠囊同一材質，在最右（手機，#1895）。行程一覽＝新增行程｜…（匯入行程 JSON，分隔線下是排序單選：預設順序／名稱 A→Z／最新編輯／出發日，與 App 相同；頁面上沒有排序下拉，#1895）；分帳＝新增支出｜…；收藏＝新增收藏（→ `/explore`）｜篩選。「＋」是玻璃上的圖示，不是實心柔褐。viewer 沒有「新增」時膠囊只剩一顆。
+- **右上按鈕**：兩顆圈成同一顆玻璃膠囊（`.tp-titlebar-group`），左邊「新增」、右邊「…」或篩選；帳號鈕獨立一顆 44px 玻璃圓鈕，與膠囊同一材質，在最右（手機，#1895）。行程一覽＝新增行程｜…（匯入行程 JSON，分隔線下是排序單選：預設順序／名稱 A→Z／最新編輯／出發日，與 App 相同；頁面上沒有排序下拉，#1895）；分帳＝新增支出｜…；收藏＝新增收藏（→ `/explore`）｜篩選（只有手機）｜…（排序、選取，#1921）。「＋」是玻璃上的圖示，不是實心柔褐。viewer 沒有「新增」時膠囊只剩一顆。
 - **桌機**：同樣的順序與膠囊，按鈕保留文字 label；標題列的頁面名稱維持單行顯示。
 - **手機（≤760px）沒有可見的頁面標題**：捲動前後都不顯示，`TitleBar` 的 `rootTab` 把 h1 留給讀屏（`.sr-only`）。
 - **行程下拉置頂**：分帳用 `TitleBar` 的 `switcher` 放在標題列左側，h1 固定是「分帳」（讀屏用）；手機的分帳與地圖用同一個 `TripTitleSwitcher` 玻璃膠囊（材質同按鈕膠囊），長名稱截斷。收藏沒有行程下拉。
-- **收藏的篩選鈕**：開合「地區／類型」兩排 chip，手機預設收合、>760px 預設展開；收合且有套用條件時，圖示用選中前景色、`aria-label` 寫出條件，清單上方顯示「篩選：…」與「清除篩選」。沒有收藏時停用。
+- **收藏的篩選與「…」（#1921）**：手機的篩選鈕在膠囊中間，開底部視窗「篩選收藏」；720 以上沒有篩選鈕，類型與地區的標籤直接放在清單上方。套用時圖示用選中前景色、`aria-label` 寫出條件，清單上方逐項寫出並可清除。沒有收藏時停用。「…」是排序單選（最近加入／最早加入／名稱／地區），分隔線下是「選取」。
 - 行程頁（非主分頁）的 `largeTitle="external"` 不變：hero 的 h1 捲走後標題列才顯示行程名稱。
 - 第二層 (settings 子頁 / 從某頁進入的獨立子頁如 collab / explore):
   - 左側: 36×36 chevron-left back button + `aria-label`（或 §10.5 的 labeled 返回）
@@ -1329,7 +1329,7 @@ email → user_id 完整切換。
 - **單一收藏池**：每個 user 一個 `poi_favorites` 池。`(user_id, poi_id)` UNIQUE — 不能重複收藏同 POI。
 - **跨 trip 反查**：透過 `poi_favorites.poi_id` 對 **`trip_entry_pois`** JOIN（住宿也是一般停留點），每筆收藏即時可知「目前在哪些 trip / 哪天 / 哪 entry 出現」。
   > ⚠️ **2026-07-26 更正**：原寫 `trip_pois.poi_id`。`trip_pois` 在 v2.29.0 **整表 DROP**，`GLOSSARY.md` 的「已退場的名字」表列它為 hard cutover、無 alias —— 照原文寫 SQL 會撞 no such table，而且會漏掉住宿那一路（住宿不在 entry 上，在 `trip_days.hotel_poi_id`）。後端 GET 用 `json_group_array` 一次查（避 N+1），usages 隨收藏 POI row 一起回。
-- **「目前在 N 個行程」徽章**：收藏 POI card 在 POI 名稱下方加一行 `--font-size-footnote --color-muted` 文字，內容例「目前在 3 個行程」。N=0 時不渲染（避免「0 個行程」噪音）。
+- **「用於 N 個行程」**：收藏列的分類標籤後面加一段 `--font-size-footnote --color-muted` 文字，例「用於 3 個行程」，與 App 同字（#1921）。N=0 時不渲染（避免「0 個行程」噪音）。
 - **進行程不刪收藏**：「搬」 = 複製；poi_favorites 是「跨 trip 願望清單」，進行程不代表不想再去（同景點可能不同 trip 都想去）。
 
 ### 加入行程 fast-path（route `/favorites/:id/add-to-trip`）
@@ -1385,43 +1385,39 @@ email → user_id 完整切換。
 
 | Slot | Content |
 |------|---------|
-| TitleBar | 中=「收藏」（per L298 統一 label，ownership 語意由 hero eyebrow 補回）, 右=「新增收藏」（→ `/explore`）｜「篩選」膠囊；手機不顯示標題（#1892，見 §Page Titlebar） |
-| Hero | `tp-page-eyebrow`「我的收藏」+ count meta「N 個收藏 POI」+ region pill row（`role="group"` + `aria-pressed`，reuse ExplorePage L470-885 邏輯）+ type filter row（餐廳 / 景點 / 飯店 / 購物 / 其他）（兩排由標題列篩選鈕開合，手機預設收合，#1892）+ search-within-favorites (`<input type="search">` client-side filter，200+ POIs 必須能搜) |
-| Body | 收藏 POI grid + 「目前在 N 個行程」usage badges + per-card「加入行程 →」link to `/favorites/:id/add-to-trip` |
-| Batch toolbar | sticky bottom toolbar（multi-select 啟動時顯示）：「全選 / 取消 / 刪除」三 action — **不支援 batch add-to-trip**（per-card link 才是加入行程入口，batch 僅刪除） |
-| 桌機多選（#1714） | 與 checkbox 共用同一份選取狀態：⌘／Ctrl-click 卡片加減單張、⇧-click 從最近一次勾選或 ⌘-click 的卡片（錨點）選到該卡；一般點擊不變。Mac 的 Ctrl-click 是右鍵，修飾鍵以 ⌘ 為準 |
+| TitleBar | 「新增收藏」（→ `/explore`）｜「篩選」（只有手機）｜「…」（排序與選取，#1921）；手機不顯示標題（#1892，見 §Page Titlebar） |
+| Hero | 搜尋欄下方：「我的收藏」、「N 個地點」、前三個地區的數量 |
+| 篩選（#1921） | 720 以上：「類型」（全部／餐廳／景點／購物／住宿）與「地區」兩排標籤（`role="group"` + `aria-pressed`），只有一區時不顯示地區。手機：視窗「篩選收藏」，類型是標籤、地區是單選清單並寫出數量，最下面「重設」；✓ 讀作「套用」，按了才生效 |
+| 排序（#1921） | 最近加入（預設）／最早加入／名稱／地區（同區再依名稱），文字與 App 相同；和搜尋、篩選同時成立，對全部收藏排序後才分頁 |
+| Body | 小標「最近加入 · 5 個地點」（搜尋時是「搜尋結果 · N 個地點」）＋一張分組卡片，每個寬度都一列一筆：類型圖示、名稱、地址、分類標籤・評分・用於 N 個行程、備註。列尾「…」與長按／右鍵：加入行程、選取｜移除 |
+| 多選（#1921） | 從「…」或某一列的「選取」進入。標題列換成「全選／取消全選」｜選取收藏｜（手機的篩選）✓「完成」，hero 與底部分頁收起；整列可勾。底部固定一條「已選 N 個（含目前未顯示的 M 個）」＋「移除」。**不支援 batch add-to-trip** |
+| 桌機多選（#1714） | 與 checkbox 共用同一份選取狀態：⌘／Ctrl-click 一列進入多選並加減單張、⇧-click 從最近一次勾選或 ⌘-click 的那列（錨點）選到該列；不在多選時一般點擊不變。Mac 的 Ctrl-click 是右鍵，修飾鍵以 ⌘ 為準 |
 
 **Batch flow（DUC1 sign-off — delete-only）**
 
-- per-card：永遠顯示「加入行程 →」link（單一 add-to-trip 入口）
-- multi-select 模式：點 card checkbox 觸發 → sticky bottom toolbar 顯示 → 僅「全選 / 取消 / 刪除」三 action
+- 每一列「…」的「加入行程」→ `/favorites/:id/add-to-trip`（單一 add-to-trip 入口）
+- 多選：只有「全選 / 完成 / 移除」三 action；全部移除後自動離開，部分失敗時留在多選並保留失敗的
 - 為何不支援 batch add-to-trip：每筆收藏的 day / startTime / endTime 必為個別決策，batch 強迫一致會破壞 form 純時間驅動 schema（4 fields）
 
 **8-state matrix（必涵蓋，replaces 原 5-state）**
 
 | State | UI |
 |-------|----|
-| loading | `tp-skel` 3-card grid skeleton |
+| loading | 三列骨架 |
 | empty-pool | 品牌 hero 照樣顯示「0 個地點」（沒有地區分布，#1879）＋下方 `tp-empty-cta` block + 「還沒有收藏。去探索找景點」 CTA → `/explore` |
-| filter-no-results | hero filters + body 「目前的篩選沒有符合的收藏」+ 「清除篩選」secondary action |
+| filter-no-results | 「目前的篩選沒有符合的收藏」+ 「清除篩選」secondary action |
 | error | `PageErrorState` + retry button (fetch /api/poi-favorites 失敗) |
-| data | grid + usage badges + per-card add-to-trip link |
-| optimistic-delete | 刪除中 card opacity 0.5 + 「移除中…」label + `aria-live="polite"` |
-| bulk-action-busy | sticky toolbar 「刪除中 N 筆…」+ 全卡片 disable 防重 click |
-| pagination | data 滿 24 筆 → 底部 sticky search 條 + 載入更多 button（200+ POIs 才出現） |
+| data | 分組清單，操作在列尾「…」 |
+| optimistic-delete | 移除中的列 opacity 0.5 + 「移除中…」label + `aria-live="polite"` |
+| bulk-action-busy | 底部「移除中 N 筆…」+ 所有列 disable 防重 click |
+| pagination | 200 筆以上才分頁，每頁 24 筆：‹「1-24 / 241」「第 1 / 11 頁」›；換頁回到清單頂端，換排序、篩選或搜尋回到第一頁 |
 
-**Viewport breakpoints**
-
-| Viewport | Grid columns | 行為 |
-|----------|--------------|------|
-| ≥1024px | 3-col | desktop sidebar + content max-width 1040px + 3-col grid |
-| 640-1023px | 2-col | compact + 2-col grid |
-| <430px | 1-col | phone + 1-col stack |
+**寬度**：每個寬度都是一欄清單，內容最寬 720。
 
 **Accessibility 規範**
 
 - region pill row + type filter row 用 `role="group"` + 每個 chip `aria-pressed="true|false"`（**不用** `role="tablist"` — 並非 tab 切換語意，是 OR-filter）
-- 每個 card 含 checkbox 時，checkbox `aria-label` 形如「選擇『五十嵐拉麵』收藏」（含 POI 名稱不只「選擇」）
+- 多選時 checkbox `aria-label` 形如「選取 五十嵐拉麵 收藏」（含 POI 名稱不只「選取」）
 - optimistic-delete + bulk-action-busy state 用 `aria-live="polite"` announce 變動
 - 搜尋用 `SearchField`（`label="搜尋收藏"`）
 

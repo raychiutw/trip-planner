@@ -32,6 +32,7 @@ vi.mock('react-router-dom', async () => {
   return { ...actual, useNavigate: () => vi.fn() };
 });
 
+import { chooseFavorite, startSelecting } from './__helpers__/favorites';
 import PoiFavoritesPage from '../../src/pages/PoiFavoritesPage';
 
 function makeRow(id: number, name = `POI ${id}`) {
@@ -76,7 +77,8 @@ describe('PoiFavoritesPage — a11y', () => {
       makeRow(2, '美麗海水族館'),
     ]);
     renderPage();
-    await waitFor(() => expect(screen.getByTestId('favorites-check-1')).toBeTruthy());
+    await screen.findByTestId('favorites-card-1');
+    startSelecting();
     expect(screen.getByTestId('favorites-check-1').getAttribute('aria-label'))
       .toBe('選取 五十嵐拉麵 收藏');
     expect(screen.getByTestId('favorites-check-2').getAttribute('aria-label'))
@@ -103,7 +105,7 @@ describe('PoiFavoritesPage — a11y', () => {
     apiFetchMock.mockResolvedValue([makeRow(1)]);
     renderPage();
     await waitFor(() => expect(screen.getByTestId('favorites-card-1')).toBeTruthy());
-    fireEvent.click(screen.getByTestId('favorites-check-1'));
+    chooseFavorite(1);
     const toolbar = screen.getByTestId('favorites-toolbar');
     expect(toolbar.getAttribute('role')).toBe('region');
     expect(toolbar.getAttribute('aria-label')).toBe('批次操作');

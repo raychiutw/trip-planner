@@ -12,8 +12,8 @@ export interface FormTitleBarProps {
   title: string;
   titleId?: string;
   headingLevel?: 'h1' | 'h2';
-  /** cancel＝✕；back＝‹ */
-  leading?: FormTitleBarButton & { kind: 'cancel' | 'back' };
+  /** cancel＝✕；back＝‹；text＝直接寫出 label 的膠囊（例如「全選」） */
+  leading?: FormTitleBarButton & { kind: 'cancel' | 'back' | 'text' };
   /** ✓。沒給 onPress 時是所在 form 的送出按鈕。text＝直接寫出 label 的膠囊（例如「移動」）。 */
   confirm?: FormTitleBarButton & { busy?: boolean; text?: boolean };
   /** 沒有 ✓ 的頁面，右上角放一個動作（例如 ＋）。 */
@@ -32,14 +32,14 @@ export default function FormTitleBar({ title, titleId, headingLevel: Heading = '
         {leading && (
           <button
             type="button"
-            className="tp-form-bar-btn tp-btn tp-btn-circle"
+            className={`tp-form-bar-btn tp-btn${leading.kind === 'text' ? '' : ' tp-btn-circle'}`}
             aria-label={leading.label}
             title={leading.label}
             disabled={leading.disabled}
             onClick={leading.onPress}
             data-testid={leading.testId}
           >
-            <Icon name={leading.kind === 'back' ? 'chevron-left' : 'x-mark'} />
+            {leading.kind === 'text' ? leading.label : <Icon name={leading.kind === 'back' ? 'chevron-left' : 'x-mark'} />}
           </button>
         )}
       </span>

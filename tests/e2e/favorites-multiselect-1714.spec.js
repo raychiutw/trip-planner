@@ -26,45 +26,52 @@ test.beforeEach(async ({ page }, testInfo) => {
 
 const card = (page, n) => page.getByTestId(`favorites-card-${9000 + n}`);
 const check = (page, n) => page.getByTestId(`favorites-check-${9000 + n}`);
-const title = (page, n) => card(page, n).locator('.poi-name');
 
 test('一般點卡片不選取', async ({ page }) => {
-  await title(page, 1).click();
-  await expect(check(page, 1)).not.toBeChecked();
+  await card(page, 1).click();
+  await expect(page.getByTestId('favorites-toolbar')).toHaveCount(0);
 });
 
 test('⌘-click 加選與取消（Ctrl-click 在 Mac 是右鍵不發 click，故用 Meta）', async ({ page }) => {
-  await title(page, 1).click({ modifiers: ['Meta'] });
-  await title(page, 3).click({ modifiers: ['Meta'] });
+  await card(page, 1).click({ modifiers: ['Meta'] });
+  await card(page, 3).click({ modifiers: ['Meta'] });
   await expect(check(page, 1)).toBeChecked();
   await expect(check(page, 2)).not.toBeChecked();
   await expect(check(page, 3)).toBeChecked();
   await expect(page.getByText('已選 2 個')).toBeVisible();
-  await title(page, 1).click({ modifiers: ['Meta'] });
+  await card(page, 1).click({ modifiers: ['Meta'] });
   await expect(check(page, 1)).not.toBeChecked();
   await expect(page.getByText('已選 1 個')).toBeVisible();
 });
 
+const startSelecting = async (page) => {
+  await page.getByTestId('favorites-more-trigger').click();
+  await page.getByTestId('favorites-select-trigger').click();
+  await expect(page.getByTestId('favorites-toolbar')).toContainText('已選 0 個');
+};
+
 test('Meta-click 同樣加選', async ({ page }) => {
-  await title(page, 2).click({ modifiers: ['Meta'] });
+  await card(page, 2).click({ modifiers: ['Meta'] });
   await expect(check(page, 2)).toBeChecked();
 });
 
 test('Shift-click 從錨點選到該卡的範圍', async ({ page }) => {
+  await startSelecting(page);
   await check(page, 2).check(); // 既有勾選模式設下錨點
-  await title(page, 4).click({ modifiers: ['Shift'] });
+  await card(page, 4).click({ modifiers: ['Shift'] });
   for (const n of [2, 3, 4]) await expect(check(page, n)).toBeChecked();
   for (const n of [1, 5]) await expect(check(page, n)).not.toBeChecked();
   await expect(page.getByText('已選 3 個')).toBeVisible();
 });
 
 test('Shift-click 沒有錨點時只選該卡', async ({ page }) => {
-  await title(page, 3).click({ modifiers: ['Shift'] });
+  await card(page, 3).click({ modifiers: ['Shift'] });
   await expect(page.getByText('已選 1 個')).toBeVisible();
   await expect(page).toHaveURL(/\/favorites$/);
 });
 
 test('⌘-click 勾選框本身只切一次（勾選框 onChange 與卡片 click 不互相抵銷）', async ({ page }) => {
+  await startSelecting(page);
   await check(page, 2).click({ modifiers: ['Meta'] });
   await expect(check(page, 2)).toBeChecked();
   await expect(page.getByText('已選 1 個')).toBeVisible();
@@ -73,6 +80,7 @@ test('⌘-click 勾選框本身只切一次（勾選框 onChange 與卡片 click
 });
 
 test('⇧-click 勾選框同樣只切一次', async ({ page }) => {
+  await startSelecting(page);
   await check(page, 3).click({ modifiers: ['Shift'] });
   await expect(check(page, 3)).toBeChecked();
   await expect(page.getByText('已選 1 個')).toBeVisible();

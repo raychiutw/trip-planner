@@ -465,11 +465,38 @@ const searchTripSwitcher = async (page) => {
   await page.getByTestId('map-trip-search').fill('東京');
 };
 const filterFavorites = async (page) => {
-  const toggle = page.getByTestId('favorites-filter-titlebar');
-  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+  await page.getByTestId('favorites-more-trigger').click();
+  await page.getByTestId('favorites-sort-oldest').click();
+  const phone = await page.getByTestId('favorites-filter-titlebar').isVisible();
+  if (phone) await page.getByTestId('favorites-filter-titlebar').click();
   await page.getByTestId('favorites-type-attraction').click();
-  await toggle.click();
+  if (phone) await page.getByTestId('favorites-filter-apply').click();
+  await expect(page.getByTestId('favorites-filter-sheet')).toHaveCount(0);
   await typeSearch('首里')(page);
+};
+const FAVORITE_ROWS = [
+  { ...FAVORITE, poiRating: 4.5, usages: [{ tripId: TRIP, tripName: '沖繩', dayNum: 1, dayDate: null, entryId: 1 }] },
+  { ...FAVORITE, id: 8002, poiId: 2, poiName: '暖暮拉麵 牧志店', poiAddress: '沖繩縣那霸市牧志 2-16-10', poiType: 'restaurant', favoritedAt: '2026-10-05T00:00:00Z', note: '人多時要排隊，先抽號碼牌' },
+  { ...FAVORITE, id: 8003, poiId: 3, poiName: '海之家飯店', poiAddress: '沖繩縣中頭郡北谷町', poiType: 'hotel', favoritedAt: '2026-10-04T00:00:00Z' },
+  { ...FAVORITE, id: 8004, poiId: 4, poiName: '淺草寺', poiAddress: '東京都台東區淺草 2-3-1', favoritedAt: '2026-10-03T00:00:00Z' },
+  { ...FAVORITE, id: 8005, poiId: 5, poiName: '第一牧志公設市場', poiAddress: null, poiType: 'shopping', favoritedAt: '2026-10-02T00:00:00Z' },
+];
+const stubFavorites = (page) => page.route(/\/api\/poi-favorites$/, (r) => r.fulfill(json(FAVORITE_ROWS)));
+const stubManyFavorites = (page) => page.route(/\/api\/poi-favorites$/, (r) =>
+  r.fulfill(json(Array.from({ length: 241 }, (_, i) => ({ ...FAVORITE_ROWS[i % 5], id: 9001 + i, poiName: `${FAVORITE_ROWS[i % 5].poiName} ${i + 1}` })))));
+const lastFavoritesPage = async (page) => {
+  for (let i = 0; i < 10; i++) await page.getByRole('button', { name: '下一頁' }).click();
+  await expect(page.getByTestId('favorites-page-summary')).toContainText('第 11 / 11 頁');
+};
+const selectFavorites = async (page) => {
+  await page.getByTestId('favorites-more-8001').click();
+  await page.getByTestId('favorites-menu-select-8001').click();
+  await page.getByTestId('favorites-check-8003').check();
+  await expect(page.getByTestId('favorites-toolbar')).toContainText('已選 2 個');
+};
+const openFavoritesFilter = async (page) => {
+  await page.getByTestId('favorites-filter-titlebar').click();
+  await page.getByTestId('favorites-type-attraction').click();
 };
 const PAD = ['pad-portrait', 'pad-landscape'];
 const pickDestination = async (page) => {
@@ -1018,9 +1045,14 @@ const SCENES = [
   { name: 'add-to-trip', path: DIRECT_ADD_PATH, act: pickTripOnly, proof: 'favorites-add-to-trip-submit', proofText: '首里城', proofPath: '/add-to-trip' },
   { name: 'favorite-add-to-trip', path: '/favorites/8001/add-to-trip', stub: stubFavoriteList, act: pickTripOnly, proof: 'favorites-add-to-trip-submit', proofText: '首里城', proofPath: '/favorites/8001/add-to-trip' },
   // 收藏頁有資料的樣子（既有 favorites 場景只拍到空狀態）。
-  { name: 'favorites-list', path: '/favorites', stub: stubFavoriteList, proof: 'favorites-add-to-trip-8001', proofText: '首里城' },
+  { name: 'favorites-list', path: '/favorites', viewports: EVERY, stub: stubFavorites, proof: 'favorites-more-8001', proofText: '首里城' },
+  { name: 'favorites-pages', path: '/favorites', viewports: SHEET, stub: stubManyFavorites, act: lastFavoritesPage, proof: 'favorites-pagination' },
+  { name: 'favorites-selecting', path: '/favorites', viewports: SHEET, stub: stubFavorites, act: selectFavorites, proof: 'favorites-delete-selected', proofAbsent: { selector: '.app-shell-bottom-nav, [data-testid^="favorites-more-"]', why: '多選時底部分頁與每列的「…」都讓位' } },
+  { name: 'popup-favorites-filter', path: '/favorites', viewports: ['mobile'], stub: stubFavorites, act: openFavoritesFilter, scope: '[data-testid="favorites-filter-sheet"]', proof: 'favorites-region-東京' },
+  { name: 'popup-favorites-sort-menu', path: '/favorites', viewports: SHEET, stub: stubFavorites, act: (page) => page.getByTestId('favorites-more-trigger').click(), scope: '#favorites-more-menu', proof: 'favorites-sort-region' },
+  { name: 'popup-favorite-row-menu', path: '/favorites', viewports: SHEET, stub: stubFavorites, act: (page) => page.getByTestId('favorites-more-8001').click(), scope: '#fav-menu-8001', proof: 'favorites-menu-remove-8001' },
   { name: 'trips-list-search', path: '/trips', viewports: EVERY, act: typeSearch('釜山'), proof: 'trips-list-card-busan-trip-2026-Demo', proofAbsent: { selector: `[data-testid="trips-list-card-${TRIP}"]`, why: '邊打邊篩，不符合的行程不該還在' } },
-  { name: 'favorites-search', path: '/favorites', viewports: SHEET, stub: stubFavoriteList, act: filterFavorites, proof: 'favorites-filter-summary', proofText: '景點' },
+  { name: 'favorites-search', path: '/favorites', viewports: SHEET, stub: stubFavorites, act: filterFavorites, proof: 'favorites-filter-summary', proofText: '景點' },
   { name: 'explore-search', path: '/explore', viewports: SHEET, act: async (page) => { await typeSearch('沖繩')(page); await page.keyboard.press('Enter'); }, proof: 'explore-results', proofText: '搜尋結果' },
   { name: 'trip-switcher-search', path: '/map', stub: stubManyTrips, act: searchTripSwitcher, scope: '.tp-titlebar-trip-dropdown', proof: 'map-trip-pick-demo-trip-5' },
   { name: 'popup-trip-card-menu', path: '/trips', viewports: SHEET, act: openTripCardMenu, scope: `[data-testid="trip-card-menu-${TRIP}"]`, proof: `trip-card-menu-delete-${TRIP}` },
