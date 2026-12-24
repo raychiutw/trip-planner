@@ -1153,9 +1153,9 @@ export default function EditTripPage() {
                 <div className="tp-edit-publish-card" data-testid="edit-trip-publish-card">
                   <div className="tp-edit-publish-card-text">
                     <b>發布狀態</b>
-                    <small>上線後旅伴可見</small>
+                    <small id="edit-trip-publish-note">上線後，任何知道網址的人都能看到完整行程，包含訂位資訊、備註與緊急聯絡人。</small>
                   </div>
-                  <div className="tp-edit-actions-publish" role="radiogroup" aria-label="發布狀態">
+                  <div className="tp-edit-actions-publish" role="radiogroup" aria-label="發布狀態" aria-describedby="edit-trip-publish-note">
                     <button
                       type="button"
                       role="radio"
