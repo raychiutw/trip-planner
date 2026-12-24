@@ -10,7 +10,7 @@ vi.mock('../../src/lib/apiClient', () => ({ apiFetchRaw: (...a: unknown[]) => ap
 const recomputeMock = vi.fn(() => Promise.resolve(null));
 vi.mock('../../src/lib/travelRecompute', () => ({ requestTravelRecompute: (...a: unknown[]) => recomputeMock(...a) }));
 
-import { setMaster, deleteEntry, updateEntry, reorderEntries, updateEntryPoi, moveEntry, createEntry, createEntries, addAlternate, removeAlternate, reorderAlternates, replaceMasterPoi, copyEntry, moveEntriesBatch, addFavoriteToTrip } from '../../src/lib/entryMutations';
+import { setMaster, deleteEntry, updateEntry, reorderEntries, updateEntryPoi, moveEntry, createEntry, createEntries, addAlternate, removeAlternate, reorderAlternates, replaceMasterPoi, copyEntry, addFavoriteToTrip } from '../../src/lib/entryMutations';
 import { EVENT } from '../../src/lib/events';
 
 function res(status: number, body: unknown = {}) {
@@ -244,15 +244,6 @@ describe('#1261 新增動詞', () => {
     apiFetchRawMock.mockResolvedValueOnce(res(200));
     await copyEntry('t1', 42, { targetDayId: 300, targetDayNum: 3, before: [5, 6], after: [], time: { start: '09:00', end: '11:30' } });
     expect(JSON.parse(String((apiFetchRawMock.mock.calls[0] as [string, RequestInit])[1].body))).toEqual({ targetDayId: 300, time: '09:00 - 11:30' });
-  });
-
-  it('moveEntriesBatch：PATCH /entries/batch，來源日與目標日各重算一次、各 emit 一次', async () => {
-    apiFetchRawMock.mockResolvedValueOnce(res(200));
-    const L = listen();
-    await moveEntriesBatch('t1', [{ id: 1, day_id: 300, sort_order: 0 }], { fromDayNum: 1, toDayNum: 3 });
-    L.off();
-    expect(recomputeMock.mock.calls).toEqual([['t1', 3], ['t1', 1]]);
-    expect(L.events).toEqual([{ tripId: 't1', dayNum: 3 }, { tripId: 't1', dayNum: 1 }]);
   });
 
   it('addFavoriteToTrip：POST /poi-favorites/:id/add-to-trip，重算該日、emit 帶 entryId', async () => {

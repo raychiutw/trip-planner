@@ -1,78 +1,71 @@
-/**
- * buildCrossDayMoves — 跨天拖拉 batch payload 計算（2026-07-07）
- *
- * 驗：插中間（over item）/ 插末尾（rail container null）/ over 找不到 fallback
- * 末尾 / 防呆 target 列表含 active。sort_order 0-based 對齊 rail reorder 慣例。
- */
 import { describe, it, expect } from 'vitest';
-import { buildCrossDayMoves, railItemsFirstCollision } from '../../src/lib/crossDayMove';
+import { dropSlot, railCollision } from '../../src/lib/crossDayMove';
 
-describe('buildCrossDayMoves', () => {
-  it('drop 在目標日某 entry 上 → 插該位，之後的依序 +1', () => {
-    expect(buildCrossDayMoves(99, 7, [10, 20, 30], 20)).toEqual([
-      { id: 99, day_id: 7, sort_order: 1 },
-      { id: 20, sort_order: 2 },
-      { id: 30, sort_order: 3 },
-    ]);
+describe('dropSlot（拖到另一天的插入位置）', () => {
+  it('拖到某個停留點上就排在它前面', () => {
+    expect(dropSlot(99, [10, 20, 30], 20)).toEqual({ before: [10], after: [20, 30] });
+    expect(dropSlot(99, [10, 20], 10)).toEqual({ before: [], after: [10, 20] });
   });
 
-  it('drop 在 rail container（空白處/空日）→ 插末尾，不動既有', () => {
-    expect(buildCrossDayMoves(99, 7, [10, 20], null)).toEqual([
-      { id: 99, day_id: 7, sort_order: 2 },
-    ]);
+  it('拖到空白處、空的那天，或目標已經不在時排在最後', () => {
+    expect(dropSlot(99, [10, 20], null)).toEqual({ before: [10, 20], after: [] });
+    expect(dropSlot(99, [], null)).toEqual({ before: [], after: [] });
+    expect(dropSlot(99, [10], 555)).toEqual({ before: [10], after: [] });
   });
 
-  it('空日 → sort_order 0', () => {
-    expect(buildCrossDayMoves(99, 7, [], null)).toEqual([
-      { id: 99, day_id: 7, sort_order: 0 },
-    ]);
-  });
-
-  it('overEntryId 不在目標列表（stale over）→ fallback 末尾', () => {
-    expect(buildCrossDayMoves(99, 7, [10], 555)).toEqual([
-      { id: 99, day_id: 7, sort_order: 1 },
-    ]);
-  });
-
-  it('防呆：target 列表意外含 active → 先排除再算（不產生自我 +1）', () => {
-    expect(buildCrossDayMoves(99, 7, [10, 99, 20], 20)).toEqual([
-      { id: 99, day_id: 7, sort_order: 1 },
-      { id: 20, sort_order: 2 },
-    ]);
-  });
-
-  it('插第一位（over 目標日第一個 entry）', () => {
-    expect(buildCrossDayMoves(99, 7, [10, 20], 10)).toEqual([
-      { id: 99, day_id: 7, sort_order: 0 },
-      { id: 10, sort_order: 1 },
-      { id: 20, sort_order: 2 },
-    ]);
+  it('目標日的清單已含這個停留點時不重複', () => {
+    expect(dropSlot(99, [10, 99, 20], 20)).toEqual({ before: [10], after: [20] });
   });
 });
 
-describe('railItemsFirstCollision（codex review P1：body droppable 蓋 rows 的 collision 修正）', () => {
-  type C = { id: string; data: { current?: { railContainer?: boolean } } };
-  const item = (id: string): C => ({ id, data: { current: {} } });
-  const rail = (id: string): C => ({ id, data: { current: { railContainer: true } } });
-  // fake closest：回傳「傳入的 containers」照序（模擬全部命中）
-  const fakeClosest = (args: { droppableContainers: C[] }) =>
-    args.droppableContainers.map((c) => ({ id: c.id }));
+describe('railCollision（拖曳落點）', () => {
+  type C = { id: string | number; data: { current?: { dayId?: number; railContainer?: boolean } } };
+  const box = (top: number, height: number) => ({ top, left: 0, width: 300, height });
+  const rects = new Map<string | number, ReturnType<typeof box>>([
+    ['day-1', box(0, 110)], [11, box(0, 50)], [12, box(50, 50)],
+    ['day-2', box(200, 110)], [21, box(200, 50)], [22, box(250, 50)],
+    ['day-3', box(400, 56)],
+  ]);
+  const rail = (dayId: number): C => ({ id: `day-${dayId}`, data: { current: { dayId, railContainer: true } } });
+  const item = (id: number): C => ({ id, data: { current: { dayId: Math.floor(id / 10) } } });
+  const containers = [rail(1), item(11), item(12), rail(2), item(21), item(22), rail(3)];
+  const hits = (y: number, { from = 1, keyboard = false } = {}) => railCollision(
+    (args: { droppableContainers: C[] }) => args.droppableContainers.map((c) => c.id),
+    {
+      active: { data: { current: { dayId: from } } },
+      collisionRect: box(y - 25, 50),
+      droppableRects: rects,
+      droppableContainers: containers,
+      pointerCoordinates: keyboard ? null : { x: 20, y },
+    },
+  );
 
-  it('有 sortable item 命中 → 只回 items（rail container 永不搶 tie）', () => {
-    const hits = railItemsFirstCollision(fakeClosest, {
-      droppableContainers: [rail('rail-1'), item('20'), item('30')],
-    });
-    expect(hits.map((h) => h.id)).toEqual(['20', '30']);
+  it('在別天的停留點上：只比那一天的停留點', () => {
+    expect(hits(260)).toEqual([21, 22]);
   });
 
-  it('無 item（空日）→ fallback rail containers', () => {
-    const hits = railItemsFirstCollision(fakeClosest, {
-      droppableContainers: [rail('rail-1'), rail('rail-2')],
-    });
-    expect(hits.map((h) => h.id)).toEqual(['rail-1', 'rail-2']);
+  it('在別天最後一個停留點下方的空白處：回傳那一天', () => {
+    expect(hits(305)).toEqual(['day-2']);
+    expect(hits(320)).toEqual(['day-2']);
   });
 
-  it('皆無 → 空陣列', () => {
-    expect(railItemsFirstCollision(fakeClosest, { droppableContainers: [] })).toEqual([]);
+  it('在兩天之間、比較靠近下一天時：排進下一天', () => {
+    expect(hits(190)).toEqual([21, 22]);
+  });
+
+  it('還沒有停留點的那天也能放', () => {
+    expect(hits(420)).toEqual(['day-3']);
+    expect(hits(420, { keyboard: true })).toEqual(['day-3']);
+  });
+
+  it('自己那天的空白處仍算在停留點上，才能排到最後', () => {
+    expect(hits(108)).toEqual([11, 12]);
+  });
+
+  it('沒有任何一天可放時只比停留點', () => {
+    expect(railCollision(
+      (args: { droppableContainers: C[] }) => args.droppableContainers.map((c) => c.id),
+      { active: { data: {} }, collisionRect: box(0, 50), droppableRects: rects, droppableContainers: [item(11)], pointerCoordinates: null },
+    )).toEqual([11]);
   });
 });
