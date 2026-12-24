@@ -74,6 +74,14 @@ function connectedTrigger(ref?: React.RefObject<HTMLElement | null>): HTMLElemen
   return ref?.current?.isConnected ? ref.current : null;
 }
 
+function hasOpenPopover(panel: HTMLElement | null): boolean {
+  try {
+    return !!panel?.querySelector(':popover-open');
+  } catch {
+    return false; // 環境不支援 :popover-open
+  }
+}
+
 /**
  * 是否有任何 engine sheet/modal 開啟中（ConfirmModal / AiConsent 等只在開啟時
  * 註冊）。給 OperationShell 桌機 Escape 判斷「內層有 modal 開著就別關整個 panel」——比掃 DOM
@@ -197,6 +205,7 @@ export function useSheetBehavior(
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       if (e.defaultPrevented) return;
+      if (hasOpenPopover(panelRef.current)) return; // 內層選單先關，瀏覽器會處理
       if (e.isComposing) return; // IME 組字中的 Escape 交給輸入法取消 composition，不關 sheet
       if (!isTopSheet(idRef.current)) return; // 巢狀時只有最上層回應
       if (!canDismiss) return; // busy（送出中）鎖住

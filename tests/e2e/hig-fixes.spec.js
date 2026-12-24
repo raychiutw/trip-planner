@@ -203,6 +203,8 @@ for (const name of ['explore', 'trips-list', 'favorites', 'trip-detail', 'trips-
       const out = [];
       for (const el of document.querySelectorAll('button, a[href], input, textarea, select, [role=button], [role=tab]')) {
         if (region.contains(el)) continue;
+        const modal = document.querySelector('[aria-modal="true"]');
+        if (modal && !modal.contains(el)) continue;
         if (el.closest('.tp-form-sheet-content')) continue;
         let persistent = false;
         for (let n = el; n && n !== document.documentElement; n = n.parentElement) {

@@ -103,11 +103,6 @@ export function RailRowMenu({ menuId, label, items, testid, contextTargetRef, on
           menuRef.current?.querySelector<HTMLButtonElement>('[role^="menuitem"]')?.focus();
         }}
         onKeyDown={(e) => {
-          if (e.key === 'Escape') {
-            e.preventDefault();
-            try { menuRef.current?.hidePopover(); } catch { /* popover 未開 / 環境不支援 */ }
-            return;
-          }
           const items = menuRef.current?.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]');
           if (!items || items.length === 0) return;
           const arr = Array.from(items);
