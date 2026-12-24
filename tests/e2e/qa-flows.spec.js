@@ -217,11 +217,11 @@ test.describe('QA Flow 6 — 編輯停留點 (note inline, v2.33.108 auto-save)'
 });
 
 test.describe('QA Flow 7 — 移動停留點 (cross-day)', () => {
-  test('開 ⋯ menu → 移到其他天 → 選 day 2 → 確認 → PATCH { day_id }', async ({ page }) => {
+  test('開 ⋯ menu → 移到其他天 → 選 day 2 → 確認 → 依開始時間排進 Day 2', async ({ page }) => {
     /** @type {Array<{url: string, body: string | null}>} */
     const patches = [];
     page.on('request', (req) => {
-      if (req.method() === 'PATCH' && /\/api\/trips\/[^/]+\/entries\/\d+$/.test(req.url())) {
+      if (req.method() === 'PATCH' && /\/api\/trips\/[^/]+\/entries\/batch$/.test(req.url())) {
         patches.push({ url: req.url(), body: req.postData() });
       }
     });
@@ -246,7 +246,9 @@ test.describe('QA Flow 7 — 移動停留點 (cross-day)', () => {
     // ALLOWED_FIELDS (functions/api/trips/[id]/entries/[eid].ts:28 + `'day_id' in body`).
     // The prior `dayId` (camelCase) was never read by the backend → move was a no-op;
     // this mock-API test asserted the broken shape and passed as a false green.
-    expect(body.day_id).toBe(2);
+    expect(patches).toHaveLength(1);
+    expect(body.updates.filter((u) => 'day_id' in u)).toEqual([{ id: 101, day_id: 2, sort_order: expect.any(Number) }]);
+    expect(body.updates.map((u) => u.sort_order)).toEqual(body.updates.map((_, i) => i));
   });
 });
 
