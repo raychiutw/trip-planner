@@ -188,6 +188,7 @@ body:not(.dark) { color-scheme: light; }
 
     /* Z-index */
     --z-sticky-nav: 200;
+    --z-drawer: 900;
     /* modal 必須高過所有 sticky (sticky-nav 200 / fab 300 / quick-panel 350 /
      * info-sheet 401)。9000 留 buffer 給未來 emergency banner / toast。 */
     --z-modal: 9000;

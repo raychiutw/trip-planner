@@ -219,7 +219,7 @@ export const APP_SHELL_STYLES = `
   .app-shell-sheet, .app-shell-divider { grid-column: 2; grid-row: 1; }
   .app-shell-sidebar {
     position: absolute; top: 0; bottom: 0; left: 0;
-    z-index: 901;
+    z-index: calc(var(--z-drawer) + 1);
     transition: transform var(--transition-duration-normal, 250ms) var(--transition-timing-function-apple, cubic-bezier(0.2, 0.8, 0.2, 1));
   }
   .app-shell[data-sidebar="hidden"] > .app-shell-sidebar {
@@ -233,7 +233,7 @@ export const APP_SHELL_STYLES = `
   position: absolute; bottom: 12px; opacity: 0; pointer-events: none;
 }
 .app-shell-scrim {
-  position: absolute; inset: 0; z-index: 900;
+  position: absolute; inset: 0; z-index: var(--z-drawer);
   background: var(--color-overlay);
   animation: app-shell-scrim-in var(--transition-duration-normal, 250ms) ease-out;
 }
