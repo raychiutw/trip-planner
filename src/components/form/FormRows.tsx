@@ -14,7 +14,7 @@ function useExpanded(id: string) {
   return { open: openId === id, setOpen: (open: boolean) => setOpenId(open ? id : null) };
 }
 
-export function FormGroup({ title, note, children, testId }: { title?: string; note?: ReactNode; children: ReactNode; testId?: string }) {
+export function FormGroup({ title, note, noteTone, children, testId }: { title?: string; note?: ReactNode; noteTone?: 'error'; children: ReactNode; testId?: string }) {
   const id = useId();
   const [openId, setOpenId] = useState<string | null>(null);
   const expanded = useMemo(() => ({ openId, setOpenId }), [openId]);
@@ -30,7 +30,7 @@ export function FormGroup({ title, note, children, testId }: { title?: string; n
       <div className="tp-form-group-card">
         <ExpandedRowContext.Provider value={expanded}>{children}</ExpandedRowContext.Provider>
       </div>
-      {note && <p id={`${id}-note`} className="tp-form-group-note">{note}</p>}
+      {note && <p id={`${id}-note`} className={`tp-form-group-note${noteTone ? ' is-error' : ''}`} role={noteTone ? 'alert' : undefined}>{note}</p>}
     </section>
   );
 }
@@ -49,11 +49,13 @@ export interface FormRowProps {
   onPress?: () => void;
   /** 整列是動作（例如「加到最後」）：柔褐字、沒有 ›。 */
   action?: boolean;
+  /** 和 action 一起用：刪除等無法復原的動作，紅字。 */
+  danger?: boolean;
   disabled?: boolean;
   testId?: string;
 }
 
-export function FormRow({ label, detail, value, accessory, leading, onPress, action = false, disabled, testId }: FormRowProps) {
+export function FormRow({ label, detail, value, accessory, leading, onPress, action = false, danger = false, disabled, testId }: FormRowProps) {
   const content = (
     <>
       {leading}
@@ -65,7 +67,7 @@ export function FormRow({ label, detail, value, accessory, leading, onPress, act
   );
   if (!onPress) return <div className="tp-form-line" data-testid={testId}>{content}</div>;
   return (
-    <button type="button" className={`tp-form-line${action ? ' is-action' : ''}`} onClick={onPress} disabled={disabled} data-testid={testId}>
+    <button type="button" className={`tp-form-line${action ? ' is-action' : ''}${danger ? ' is-danger' : ''}`} onClick={onPress} disabled={disabled} data-testid={testId}>
       {content}
     </button>
   );
@@ -202,6 +204,18 @@ export function FormCheckRow({ label, detail, checked, onChange, disabled, testI
       <input type="checkbox" className="tp-form-check" aria-label={label} checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} data-testid={testId} />
       <span className="tp-form-check-mark" aria-hidden="true"><Icon name="check" /></span>
       <span className="tp-form-line-label">{label}{detail && <small>{detail}</small>}</span>
+    </label>
+  );
+}
+
+/** 單選清單的一列；同一組給同樣的 name，選中時右側有 ✓。 */
+export function FormChoiceRow({ name, label, detail, value, checked, onSelect, disabled, testId }: { name: string; label: ReactNode; detail?: ReactNode; value?: ReactNode; checked: boolean; onSelect: () => void; disabled?: boolean; testId?: string }) {
+  return (
+    <label className={`tp-form-line${disabled ? ' is-disabled' : ''}`}>
+      <input type="radio" name={name} className="tp-form-check" checked={checked} disabled={disabled} onChange={onSelect} data-testid={testId} />
+      <span className="tp-form-line-label">{label}{detail && <small>{detail}</small>}</span>
+      {value != null && <>{' '}<span className="tp-form-line-value">{value}</span></>}
+      <span className="tp-form-choice-mark" aria-hidden="true"><Icon name="check" /></span>
     </label>
   );
 }

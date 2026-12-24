@@ -116,7 +116,7 @@ it('被視窗蓋住的頁面不自己轉去登入（視窗的程式可能比它�
 
 describe('哪些網址是視窗', () => {
   it.each([
-    ['/trips/new', true], ['/trip/a/edit', true], ['/trip/a/stop/1/edit', false], ['/trips', false],
+    ['/trips/new', true], ['/trip/a/edit', true], ['/trip/a/expense/conflicts', true], ['/trip/a/expense', false], ['/trip/a/stop/1/edit', false], ['/trips', false],
   ])('%s → %s', (path, expected) => expect(isSheetPath(path)).toBe(expected));
 
   it.each([
@@ -126,5 +126,6 @@ describe('哪些網址是視窗', () => {
   it('預設畫面', () => {
     expect(defaultSheetBackground('/trips/new')).toBe('/trips');
     expect(defaultSheetBackground('/trip/a%20b/edit')).toBe('/trips?selected=a%20b');
+    expect(defaultSheetBackground('/trip/a%20b/expense/conflicts')).toBe('/trip/a%20b/expense');
   });
 });

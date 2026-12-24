@@ -42,7 +42,7 @@ async function seedConflicts(page) {
 test.describe('桌機', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test('分帳頁顯示待處理筆數；衝突頁全頁顯示、重新整理後還在；選好按「完成」送出', async ({ page }) => {
+  test('分帳頁顯示待處理筆數；衝突視窗疊在分帳上、重新整理後還在；選好按「完成」送出', async ({ page }) => {
     await setupApiMocks(page);
     const sent = [];
     await page.route(/\/api\/trips\/[^/]+\/expenses\/[^/?]+/, async (route) => {
@@ -54,20 +54,21 @@ test.describe('桌機', () => {
     await seedConflicts(page);
     await page.reload();
 
-    await page.getByTestId('expense-conflicts-entry').click();
+    await page.getByTestId('expense-conflicts-entry').getByRole('button', { name: '檢視' }).click();
     await expect(page).toHaveURL(new RegExp(`/trip/${TRIP}/expense/conflicts$`));
     await expect(page).toHaveTitle(/^同步衝突/);
     await expect(page.getByTestId('expense-conflict')).toHaveCount(2);
-    await expect(page.getByTestId('sidebar-nav-expense')).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByTestId('expense-page')).toBeAttached();
 
     await page.reload();
+    await expect(page.getByRole('dialog', { name: '同步衝突' })).toBeVisible();
     const [stale, rejected] = [page.getByTestId('expense-conflict').nth(0), page.getByTestId('expense-conflict').nth(1)];
-    await expect(stale.getByText('雙方都改到 · 支出')).toBeVisible();
+    await expect(stale.getByText('居酒屋 · 金額與分攤（一起選）')).toBeVisible();
     await expect(stale.getByRole('radio', { name: /^你的.*12,500/ })).toBeVisible();
     await expect(rejected.getByText(/幣別「KRW」已不在/)).toBeVisible();
 
     await stale.getByRole('radio', { name: /^你的/ }).check();
-    await rejected.getByRole('button', { name: '捨棄' }).click();
+    await rejected.getByRole('checkbox', { name: '捨棄這筆' }).check();
     await page.getByRole('button', { name: '完成' }).click();
 
     await expect(page).toHaveURL(new RegExp(`/trip/${TRIP}/expense$`));

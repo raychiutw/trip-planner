@@ -25,6 +25,18 @@ export function categoryLabel(value: string | null): string | null {
   return CATEGORIES.find((c) => c.value === value)?.label ?? null;
 }
 
+const CATEGORY_LOOK: Record<string, { icon: string; tone: 'accent' | 'caramel' | 'cocoa' }> = {
+  food: { icon: 'utensils', tone: 'cocoa' },
+  transport: { icon: 'car', tone: 'caramel' },
+  lodging: { icon: 'hotel', tone: 'caramel' },
+  ticket: { icon: 'ticket', tone: 'accent' },
+  shopping: { icon: 'shopping', tone: 'accent' },
+};
+
+export function categoryLook(value: string | null): { icon: string; tone: 'accent' | 'caramel' | 'cocoa' } {
+  return CATEGORY_LOOK[value ?? ''] ?? { icon: 'wallet', tone: 'accent' };
+}
+
 export function splitSummary(expense: Pick<LedgerExpense, 'splitMethod' | 'splits'>): string {
   return `${expense.splits.length} 人${METHOD_SUMMARY[expense.splitMethod]}`;
 }
@@ -42,16 +54,24 @@ export function memberName(ledger: ExpenseLedger, id: string): string {
   return ledger.members.find((m) => m.id === id)?.name ?? '已移除的成員';
 }
 
+export function nameWithMe(ledger: ExpenseLedger, id: string): string {
+  return `${memberName(ledger, id)}${id === ledger.myMemberId ? '（你）' : ''}`;
+}
+
 export function userName(ledger: ExpenseLedger, userId: string | null): string | null {
   if (!userId) return null;
   return ledger.members.find((m) => m.userId === userId)?.name ?? null;
+}
+
+export function myShare(expense: LedgerExpense, myMemberId: string | null): number {
+  return myMemberId ? apportion(expense).find((s) => s.memberId === myMemberId)?.amount ?? 0 : 0;
 }
 
 export type MyPart = { kind: 'lent'; amount: number } | { kind: 'share'; amount: number } | null;
 
 export function myPart(expense: LedgerExpense, myMemberId: string | null): MyPart {
   if (!myMemberId) return null;
-  const share = apportion(expense).find((s) => s.memberId === myMemberId)?.amount ?? 0;
+  const share = myShare(expense, myMemberId);
   if (expense.payerId === myMemberId) return { kind: 'lent', amount: expense.amount - share };
   return share > 0 ? { kind: 'share', amount: share } : null;
 }

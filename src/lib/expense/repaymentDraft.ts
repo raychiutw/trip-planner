@@ -1,6 +1,6 @@
 import { formatMinorUnits, toMinorUnits, validateRepayment, type Currency, type Repayment, type RepaymentError } from '../splitCore';
 import { allowedCurrencies, defaultCurrency, visibleMembers } from './expenseDraft';
-import type { ExpenseLedger } from './types';
+import type { ExpenseLedger, LedgerRepayment } from './types';
 
 export interface RepaymentDraft {
   id: string;
@@ -38,6 +38,19 @@ export function newRepaymentDraft(ledger: ExpenseLedger, id: string, today: stri
   const fromId = members.some((m) => m.id === ledger.myMemberId) ? ledger.myMemberId! : members[0]?.id ?? '';
   const toId = members.find((m) => m.id !== fromId)?.id ?? '';
   return { id, fromId, toId, currency: defaultCurrency(ledger), amount: '', date: today, note: '' };
+}
+
+export function draftFromRepayment(repayment: LedgerRepayment, currencies: readonly Currency[]): RepaymentDraft {
+  const currency = currencies.find((c) => c.code === repayment.currency);
+  return {
+    id: repayment.id,
+    fromId: repayment.fromId,
+    toId: repayment.toId,
+    currency: repayment.currency,
+    amount: currency ? formatMinorUnits(repayment.amount, currency) : String(repayment.amount),
+    date: repayment.date ?? '',
+    note: repayment.note ?? '',
+  };
 }
 
 export function evaluateRepayment(draft: RepaymentDraft, ledger: ExpenseLedger, currencies: readonly Currency[]): { repayment: Repayment | null; error: RepaymentDraftError | null } {
