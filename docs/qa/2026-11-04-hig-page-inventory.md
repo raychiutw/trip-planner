@@ -1,6 +1,6 @@
 # web 頁面完整清單與 mock 場景對照（HIG 取證用）
 
-**目前數字**（#1568 彙整，以 `SCENES` 與路由表為準）：113 個場景、448 張截圖（2026-12-24 健檢列出已歇業與缺少資料的景點，新增 3 個 `trip-health-*` 場景，#1929；2026-12-24 地圖標記合併，新增 3 個用假 Google 地圖的 `trip-map-merged*` 場景，#1931；2026-11-08 扣除隨 Google 登入移除的 `/auth/callback`／`auth-callback`，#1643；2026-12-11 聊天退場，`chat` 換成 `bot`、移除兩個 AI 同意彈出層場景，#1791；2026-12-12 AI 閘門退場，刪除 `AiConsentSheet`、`AiDataConsentSheet` 兩個元件，#1793；2026-12-12 已排除項目退場，刪除 `NoteAiExclusionsDialog` 與 `popup-note-ai-exclusions-dialog` 場景；2026-12-12 接上新的 Bot，新增 `/bot/connect` 與 12 個場景，移除存取權杖建立表單與明文對話框的 3 個場景，#1799；2026-12-12 存取權杖與已連結的應用程式移到 Bot 分頁的「我的 Bot」，舊頁改為轉址，刪除 `account-connected-apps`、`account-access-tokens`、`account-access-tokens-guide` 場景，新增 `bot-*` 詳情與狀態場景及 `popup-bot-revoke-confirm`，#1798；2026-12-14 接上新的 Bot 只講操作，刪除 `bot-guide-open`、`bot-connect-audience` 場景，#1817；2026-12-20 分帳 tab 外殼，新增 `/expense`、`/trip/:tripId/expense` 與 `expense`、`expense-no-trips` 場景，#1847；2026-12-20 分帳的衝突待處理新增 `/trip/:tripId/expense/conflicts`（缺口），#1846；2026-12-20 帳本、明細、分帳成員與記支出 sheet、⋯ 選單，新增 `expense-ledger`、`expense-detail`、`expense-members`、`expense-member-edit`、`popup-expense-sheet`、`popup-expense-menu` 場景，#1850；2026-12-20 結算與還款，新增 `expense-settle`、`expense-settle-combined`、`popup-repayment-sheet` 場景，#1851；2026-12-20 分帳「⋯」加入幣別與匯率，新增 `expense-currencies` 場景，#1827 審查修正）；路由表 61 條：已取證 47、已排除 12、缺口 2；彈出層 22 個：已取證 19、缺口 3。逐項對照與覆蓋率見 review 報告文末「覆蓋率」。
+**目前數字**（#1568 彙整，以 `SCENES` 與路由表為準）：124 個場景、512 張截圖（2026-12-24 共用搜尋欄，新增 `trips-list-search`、`favorites-search`、`explore-search`、`trip-switcher-search` 場景，#1914；2026-12-24 健檢列出已歇業與缺少資料的景點，新增 3 個 `trip-health-*` 場景，#1929；2026-12-24 地圖標記合併，新增 3 個用假 Google 地圖的 `trip-map-merged*` 場景，#1931；2026-11-08 扣除隨 Google 登入移除的 `/auth/callback`／`auth-callback`，#1643；2026-12-11 聊天退場，`chat` 換成 `bot`、移除兩個 AI 同意彈出層場景，#1791；2026-12-12 AI 閘門退場，刪除 `AiConsentSheet`、`AiDataConsentSheet` 兩個元件，#1793；2026-12-12 已排除項目退場，刪除 `NoteAiExclusionsDialog` 與 `popup-note-ai-exclusions-dialog` 場景；2026-12-12 接上新的 Bot，新增 `/bot/connect` 與 12 個場景，移除存取權杖建立表單與明文對話框的 3 個場景，#1799；2026-12-12 存取權杖與已連結的應用程式移到 Bot 分頁的「我的 Bot」，舊頁改為轉址，刪除 `account-connected-apps`、`account-access-tokens`、`account-access-tokens-guide` 場景，新增 `bot-*` 詳情與狀態場景及 `popup-bot-revoke-confirm`，#1798；2026-12-14 接上新的 Bot 只講操作，刪除 `bot-guide-open`、`bot-connect-audience` 場景，#1817；2026-12-20 分帳 tab 外殼，新增 `/expense`、`/trip/:tripId/expense` 與 `expense`、`expense-no-trips` 場景，#1847；2026-12-20 分帳的衝突待處理新增 `/trip/:tripId/expense/conflicts`（缺口），#1846；2026-12-20 帳本、明細、分帳成員與記支出 sheet、⋯ 選單，新增 `expense-ledger`、`expense-detail`、`expense-members`、`expense-member-edit`、`popup-expense-sheet`、`popup-expense-menu` 場景，#1850；2026-12-20 結算與還款，新增 `expense-settle`、`expense-settle-combined`、`popup-repayment-sheet` 場景，#1851；2026-12-20 分帳「⋯」加入幣別與匯率，新增 `expense-currencies` 場景，#1827 審查修正）；路由表 61 條：已取證 47、已排除 12、缺口 2；彈出層 22 個：已取證 19、缺口 3。逐項對照與覆蓋率見 review 報告文末「覆蓋率」。
 
 來源：flutter#531、trip-planner#1564。日期：2026-11-04，依 `src/entries/main.tsx` 的路由表產生。
 
@@ -38,12 +38,12 @@
 | `/bot` | BotPage | 已取證 | 6 | bot（我的 Bot 清單）、bot-empty（空清單）、bot-logged-out（未登入） |
 | `/bot/:kind/:id` | MyBotDetailPage | 已取證（#1798） | 1 | bot-token-detail、bot-token-expiring（即將到期）、bot-oauth-detail、popup-bot-revoke-confirm（撤銷確認） |
 | `/bot/connect` | ConnectBotPage | 已取證（#1799 接上新的 Bot，逐步流程） | 6 | bot-connect-mode、bot-connect-oauth、bot-connect-scopes、bot-connect-scopes-write、bot-connect-trips、bot-connect-details、bot-connect-done、bot-connect-recreate、bot-connect-recreate-done、popup-bot-connect-leave（放棄這次設定？）、popup-bot-connect-revoke-old（撤銷舊權杖確認） |
-| `/map` | GlobalMapPage | 已取證（場景限制：地圖被擋，畫面是「地圖暫停服務」，不是真實地圖） | 9 | map |
+| `/map` | GlobalMapPage | 已取證（場景限制：地圖被擋，畫面是「地圖暫停服務」，不是真實地圖） | 9 | map、trip-switcher-search（切換行程的搜尋） |
 | `/expense` | ExpensePage | 已取證（#1847 分帳 tab 外殼；有行程時轉到目前行程的分帳） | 1 | expense-no-trips（沒有任何行程時的建立引導） |
 | `/trip/:tripId/expense` | ExpensePage | 已取證（#1847 分帳 tab 外殼；不掛在 TripLayout 下；#1850 帳本、明細、分帳成員，桌機明細與成員開在右欄；#1851 我的收支、結算；#1827 審查修正：幣別與匯率、舊行程確認旅行幣別） | 8 | expense（空帳本，分帳設定未確認時帳本上方提示確認旅行幣別）、expense-ledger（有支出：手機清單、桌機表格，含我的收支）、expense-detail（`?op=detail`）、expense-settle（`?op=settle` 分開）、expense-settle-combined（合併、缺匯率）、expense-currencies（`?op=currencies` 幣別與匯率）、expense-members（`?op=members`）、expense-member-edit（只有名字的成員） |
 | `/trip/:tripId/expense/conflicts` | ExpenseConflictsPage | 缺口 | 0 | 無場景：衝突待處理只在離線寫入被伺服器拒絕或撞到版本衝突後才有內容，要先在 IndexedDB 放好衝突記錄；行為由 tests/e2e/expense-conflicts.spec.js 驗（#1846） |
-| `/explore` | ExplorePage | 已取證 | 4 | explore |
-| `/favorites` | PoiFavoritesPage | 已取證 | 8 | favorites（空狀態）、favorites-list（有一筆收藏） |
+| `/explore` | ExplorePage | 已取證 | 4 | explore、explore-search |
+| `/favorites` | PoiFavoritesPage | 已取證 | 8 | favorites（空狀態）、favorites-list（有一筆收藏）、favorites-search（篩選與搜尋） |
 | `/favorites/:id/add-to-trip` | AddPoiFavoriteToTripPage | 已取證 | 0 | favorite-add-to-trip（選好行程、載入天數後的表單；`popup-conflict-modal` 另以此頁為背景） |
 | `/add-to-trip` | AddPoiFavoriteToTripPage | 已取證 | 4 | add-to-trip（direct mode：帶 place_id／name／lat／lng／address／category 的 query，選行程後載入天數；缺 query 會是「景點資料缺漏」錯誤態，未另取證） |
 | `/privacy` | PrivacyPage | 已取證 | 3 | privacy |
@@ -59,7 +59,7 @@
 | `/oauth/consent` | ConsentPage | 已取證 | 1 | oauth-consent、oauth-consent-unknown-scope、oauth-consent-error |
 | `/oauth/authorize` | OauthAuthorizePage | 已取證 | 0 | oauth-authorize、oauth-authorize-scopes、oauth-authorize-mcp、oauth-authorize-mcp-localhost、oauth-authorize-mcp-step2（MCP OAuth 兩步驟同意頁，#1775）、oauth-authorize-login、oauth-authorize-login-error、oauth-authorize-error（走埠 3001 的建置，憑證種進 IndexedDB） |
 | `/invite` | InvitePage | 已取證 | 1 | invite、invite-invalid |
-| `/trips` | TripsListPage | 已取證 | 21 | trips-list、trips-list-empty、trips-list-error |
+| `/trips` | TripsListPage | 已取證 | 21 | trips-list、trips-list-search、trips-list-empty、trips-list-error |
 | `/trips/new` | NewTripPage | 已取證 | 2 | trips-new、trips-new-filled（大概時間、已選目的地）、trips-new-destinations（選目的地）、trips-new-date（日期展開）、trips-new-discard（捨棄確認）、trips-new-saving（送出中）、trips-new-error（送出失敗） |
 | `/trip/:tripId` | TripLayout | 已取證 | 26 | trip-detail |
 | `map` | MapPage | 已取證（場景限制：地圖被擋，畫面是「地圖暫停服務」，不是真實地圖；標記合併的場景用假 Google 地圖） | 19 | trip-map、trip-map-merged（重疊的標記合併）、trip-map-merged-split（點了放大分開）、trip-map-merged-selected（同一點仍選得到） |
