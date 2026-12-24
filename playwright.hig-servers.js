@@ -5,7 +5,7 @@
 // 主站（埠 3000）：多數場景用 page.route 回罐頭資料、驗畫面不驗認證，所以建置時把 auth 換成穿透版
 // （E2E_AUTH_PASSTHROUGH=1，見 vite.config.ts 的 authPassthrough；請求仍是同源 /api/...，罐頭照常攔截）。
 // 一律另建 dist-e2e：CI 的 Build 步驟建的是正式設定（API 網址指向 production），不能拿來跑 e2e。
-const MAIN_CMD = 'E2E_AUTH_PASSTHROUGH=1 npx vite build --outDir dist-e2e && npx vite preview --outDir dist-e2e --port 3000';
+const MAIN_CMD = 'E2E_AUTH_PASSTHROUGH=1 VITE_GOOGLE_MAPS_BROWSER_KEY=hig-fake-key npx vite build --outDir dist-e2e && npx vite preview --outDir dist-e2e --port 3000';
 
 // 真 auth 的建置（埠 3001）：變更密碼、/oauth/authorize、/auth/callback 要真的 auth client（憑證由場景種進 IndexedDB、
 // token 端點由場景攔截；「沒有憑證 → 顯示登入表單」這類場景也要真的還原邏輯），所以不套穿透版。
