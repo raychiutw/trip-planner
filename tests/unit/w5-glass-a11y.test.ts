@@ -6,8 +6,8 @@
  *   G15：使用者開「降低透明度 / 提高對比」時，**全玻璃面**（不只 tab bar）都要降級 ——
  *        `--blur-glass:0` 關掉兩條走 --blur-glass 的模糊、glass tint 轉不透明、兩底部列
  *        的 color-mix 半透明底顯式蓋成全不透明。
- *   G16：桌機底部列 `left` 從 hardcoded 240px 改用 `--sidebar-width-desktop`（實際 216px），
- *        對齊 sidebar 右緣（原本差 24px 露出一條中欄）。
+ *   G16：桌機底部列 `left` 從 hardcoded 240px 改用 `--sidebar-width-desktop`，
+ *        對齊 sidebar 右緣。
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -56,8 +56,8 @@ describe('W5 G16 — 桌機底部列 offset 對齊 sidebar', () => {
     expect(m![1]!.trim()).toBe('var(--sidebar-width-desktop)');
   });
 
-  it('--sidebar-width-desktop 與 grid sidebar 欄同值（216px）', () => {
-    expect(CSS).toMatch(/--sidebar-width-desktop:\s*216px/);
-    expect(CSS).toMatch(/--grid-3pane-desktop:\s*216px/);
+  it('--sidebar-width-desktop 與算右欄時扣掉的側欄同值（230px）', () => {
+    expect(CSS).toMatch(/--sidebar-width-desktop:\s*230px/);
+    expect(CSS).toMatch(/--grid-pane-desktop:[^;]*100% - 230px/);
   });
 });

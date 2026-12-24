@@ -2,7 +2,7 @@
 /**
  * AddCustomStopPage 備註 textarea 焦點（trip-planner#1628）：鍵盤 Tab 進 textarea 要有可見焦點外框，
  * 對比 ≥3:1，字級 ≥16px（iOS Safari 聚焦不自動放大）。jsdom 不計算 CSS，所以用真瀏覽器量。
- * 此路由只在 ≤1023px 渲染（MobileOnlyRoute），故用 390 寬。
+ * 此路由只在 ≤719px 渲染（MobileOnlyRoute），故用 390 寬。
  * 執行：npx playwright test tests/e2e/textarea-focus-1628.spec.js --project=chromium
  */
 import { test, expect } from '@playwright/test';

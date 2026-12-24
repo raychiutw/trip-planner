@@ -5,7 +5,7 @@
  * `<AppShell> + <TitleBar>` 外殼。**兩形態都用共用 drill-down header**（`StackPanelHeader`
  * = `‹` 前一頁 / `✕` 整個關閉，mockup `.layer-h`/`.dd-top` 同一套）：
  *
- *   - 桌機（inStack）：bare panel 塞右欄 sheet，中欄仍顯行程詳情。
+ *   - 720 以上（inStack）：bare panel 塞右欄 sheet，中欄仍顯行程詳情。
  *   - 手機（!inStack）：整頁 `<AppShell>` 包同一 panel（drill-down 全頁下鑽）。
  *
  * children / shellClassName / scopedStyles 兩形態共用；只有外層（bare vs AppShell）不同。
@@ -14,8 +14,10 @@
  * `closeStack` 由 TripStackLayout 於桌機+手機兩支都注入（回行程詳情）。
  */
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 import AppShell from './AppShell';
+import { MovableSlot, useMovableHost } from './MovableHost';
 import DesktopSidebarConnected from './DesktopSidebarConnected';
 import StackPanelHeader from './StackPanelHeader';
 import { FormErrorBanner, FormSummaryBar } from './FormHeaderExtras';
@@ -83,6 +85,7 @@ export default function OperationShell({
   const location = useLocation();
   const navigate = useNavigate();
   const panelRef = useRef<HTMLDivElement>(null);
+  const panelHost = useMovableHost();
 
   // rev2 Section 01 堆疊語意（mockup 桌機 .layer.l2/.l3）：
   //   桌機第一層（從 timeline 進的操作，如 ⋯「編輯景點」）= L2 → depth 1 → 右上「✕」only、不給「‹」。
@@ -158,16 +161,14 @@ export default function OperationShell({
     </div>
   );
 
-  // 桌機：bare panel 塞右欄 sheet（中欄詳情由 TripStackLayout 保留）。
-  if (inStack) return panel;
-
+  // 右欄：panel 直接進右欄（主區由 TripStackLayout 保留）。
   // 手機：整頁 drill-down（focused task）— **不顯底部 nav**（比照 mockup .dd-top 全頁下鑽
   // 與 iOS pushed-detail 隱藏 tab bar；避免浮動膠囊壓在操作 bottom bar「完成」上）。
+  const slot = <MovableSlot host={panelHost} />;
   return (
-    <AppShell
-      sidebar={<DesktopSidebarConnected />}
-      main={panel}
-      bottomNav={bottomNav}
-    />
+    <>
+      {inStack ? slot : <AppShell sidebar={<DesktopSidebarConnected />} main={slot} bottomNav={bottomNav} />}
+      {createPortal(panel, panelHost)}
+    </>
   );
 }

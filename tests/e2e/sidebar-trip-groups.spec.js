@@ -44,7 +44,7 @@ test('進行中與即將出發同組、過去預設折疊並顯示筆數、已�
 
 test('過濾欄即時篩選、placeholder 寫明範圍，命中過去行程會自動展開', async ({ page }) => {
   const input = page.getByTestId('sidebar-trips-filter');
-  await expect(input).toHaveAttribute('placeholder', '搜尋行程名稱');
+  await expect(input).toHaveAttribute('placeholder', '搜尋行程');
   await input.fill('京都');
   await expect(page.getByTestId('sidebar-trip-old1')).toBeVisible();
   await expect(page.getByTestId('sidebar-trip-now')).toBeHidden();

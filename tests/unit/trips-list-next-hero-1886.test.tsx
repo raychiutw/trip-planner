@@ -12,6 +12,7 @@ vi.mock('../../src/hooks/useCurrentUser', () => ({
 }));
 vi.mock('../../src/pages/TripPage', () => ({ default: () => <div data-testid="embedded-trip-page" /> }));
 
+import { TRIP_MAIN_PORTAL_ID } from '../../src/lib/tripStackRoutes';
 import TripsListPage from '../../src/pages/TripsListPage';
 
 function mockMatchMedia(isDesktop: boolean) {
@@ -73,7 +74,7 @@ describe('行程一覽：下一趟 hero（#1886）', () => {
     renderWith([SEOUL, OKINAWA]);
     const hero = await screen.findByTestId('trips-list-next-hero');
     fireEvent.click(within(hero).getByRole('button', { name: '2026 沖繩自駕五日遊' }));
-    expect(await screen.findByTestId('embedded-trip-page')).toBeInTheDocument();
+    expect(await screen.findByTestId(TRIP_MAIN_PORTAL_ID)).toBeInTheDocument();
   });
 
   it('進行中的行程優先當下一趟，倒數顯示第 N 天', async () => {

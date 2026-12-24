@@ -4,7 +4,7 @@
  * 在 390 寬掃每個頁面所有「可輸入文字」的 input／textarea／select（排除 checkbox／radio／button／hidden 等），
  * 量 computed font-size，要求 ≥16px。計算字級不等於真機驗證（iOS 是否仍放大須真機確認）。
  * 無法在 mock 下到達的欄位（需 hasPassword／OAuth 參數／>8 筆行程／可編輯的車程膠囊等特殊狀態）改由 tests/unit/field-font-size-1633.test.ts 靜態守。
- * MobileOnlyRoute 路由只在 ≤1023px 渲染，故用 390 寬。
+ * MobileOnlyRoute 路由只在 ≤719px 渲染，故用 390 寬。
  * 執行：npx playwright test tests/e2e/field-font-size-1633.spec.js --project=chromium
  */
 import { test, expect } from '@playwright/test';

@@ -8,8 +8,7 @@ for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     await setupApiMocks(page);
     await page.goto('/trips');
-    const trigger = page.getByTestId('titlebar-account')
-      .or(page.getByTestId('sidebar-account-card')).filter({ visible: true });
+    const trigger = page.getByTestId('titlebar-account');
     await expect(trigger).toHaveCount(1);
     await trigger.focus();
     await openByActivation(trigger, page, browserName);

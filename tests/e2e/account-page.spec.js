@@ -92,13 +92,9 @@ test.describe('AccountPage — Section 2', () => {
     await expect(page.locator('body')).toHaveClass(/\bdark\b/);
   });
 
-  test('帳號 sheet 的外觀選擇會立即套用並保留鍵盤焦點', async ({ page, viewport }) => {
+  test('帳號 sheet 的外觀選擇會立即套用並保留鍵盤焦點', async ({ page }) => {
     await page.goto('/trips');
-    if (viewport && viewport.width < 1024) {
-      await page.getByTestId('titlebar-account').click();
-    } else {
-      await page.getByTestId('sidebar-account-card').click();
-    }
+    await page.getByTestId('titlebar-account').click();
     const sheet = page.getByRole('dialog', { name: '帳號' });
     await sheet.getByTestId('account-row-appearance').click();
     const dark = sheet.getByTestId('appearance-theme-dark');
@@ -151,13 +147,9 @@ test.describe('AccountPage — Section 2', () => {
     await expect(page).toHaveURL(/\/account$/);
   });
 
-  test('sidebar 點 account chip → 已在 /account', async ({ page, viewport }) => {
-    if (!viewport || viewport.width < 1024) {
-      // sidebar 在 mobile 隱藏；只跑 desktop
-      test.skip();
-    }
+  test('標題列點帳號鈕 → 已在 /account', async ({ page }) => {
     await page.goto('/trips');
-    await page.getByTestId('sidebar-account-card').click();
+    await page.getByTestId('titlebar-account').click();
     await expect(page).toHaveURL(/\/account$/);
   });
 });

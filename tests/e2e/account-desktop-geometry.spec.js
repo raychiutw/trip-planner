@@ -2,7 +2,7 @@
 /**
  * 帳號頁桌機版面 A 與側邊欄 B 的「量得到」守門（#1688／#1689 code-review）。
  * jsdom 不計算 CSS，單元測試只能擋 CSS 字串；這裡用真瀏覽器量幾何：
- * 個人卡與設定格左右邊緣對齊、容器固定約 1040 且 1440／1920 同寬、側邊欄 216px、1024 個人卡不換行、手機版不變。
+ * 個人卡與設定格左右邊緣對齊、容器固定約 1040 且 1440／1920 同寬、側欄 218px、1024 個人卡不換行、手機版不變。
  * 設 SHOTS_DIR 時另外截圖（供人工檢視，不是斷言）。
  */
 import { test, expect } from '@playwright/test';
@@ -12,8 +12,8 @@ const TRIP_ID = 'okinawa-trip-2026-Ray';
 const EPS = 1.5;
 
 /** @param {import('@playwright/test').Page} page */
-async function measure(page, skipGoto = false) {
-  if (!skipGoto) await page.goto('/account');
+async function measure(page) {
+  await page.goto('/account');
   await page.getByTestId('account-hero').waitFor();
   await page.getByTestId('account-hero').getByText('個行程').waitFor();
   await page.waitForLoadState('networkidle');
@@ -43,7 +43,7 @@ test.describe('帳號頁桌機版面 A／側邊欄 B 幾何', () => {
   /** @type {Record<number, number>} */
   const innerWidths = {};
   for (const width of [1440, 1920]) {
-    test(`${width}px：個人卡與設定格左右邊緣對齊、容器約 1040、側邊欄 216`, async ({ page }) => {
+    test(`${width}px：個人卡與設定格左右邊緣對齊、容器約 1040、側欄 218`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       const m = await measure(page);
       expect(m.rows.length).toBe(3);
@@ -54,7 +54,7 @@ test.describe('帳號頁桌機版面 A／側邊欄 B 幾何', () => {
       expect(Math.abs(m.inner.width - 1040), `容器寬 ${m.inner.width}`).toBeLessThan(EPS);
       expect(m.heroDirection, '個人卡應為橫式（桌機版面 A）').toBe('row');
       expect(m.stats.left, '統計在文字右側').toBeGreaterThanOrEqual(m.text.right - EPS);
-      expect(Math.abs(m.sidebar.width - 216), `側邊欄寬 ${m.sidebar.width}`).toBeLessThan(EPS);
+      expect(Math.abs(m.sidebar.width - 218), `側邊欄寬 ${m.sidebar.width}`).toBeLessThan(EPS);
       innerWidths[width] = m.inner.width;
       if (innerWidths[1440] && innerWidths[1920]) expect(Math.abs(innerWidths[1440] - innerWidths[1920])).toBeLessThan(EPS);
     });
@@ -62,14 +62,10 @@ test.describe('帳號頁桌機版面 A／側邊欄 B 幾何', () => {
 
   test('1024px：容器填滿可用寬度、個人卡與設定格同寬、個人卡橫式不換行', async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 900 });
-    // #1708：<1200 側欄預設收合；本案要量「側欄展開時」的 1024 版面，先展開並等 220ms 欄寬過場結束
-    await page.goto('/account');
-    await page.getByRole('button', { name: '顯示側欄' }).last().click();
-    await expect.poll(async () => (await page.getByTestId('desktop-sidebar').boundingBox())?.width).toBeCloseTo(216, 0);
-    const m = await measure(page, true);
-    expect(Math.abs(m.sidebar.width - 216)).toBeLessThan(EPS);
-    // 填滿捲動容器的可視寬（扣掉 216px 側邊欄；捲軸寬度因平台而異，所以以 clientWidth 為準）
-    expect(m.shellClientWidth).toBeGreaterThan(1024 - 216 - 20);
+    const m = await measure(page);
+    expect(Math.abs(m.sidebar.width - 218)).toBeLessThan(EPS);
+    // 填滿捲動容器的可視寬（扣掉側欄與間距 230px；捲軸寬度因平台而異，所以以 clientWidth 為準）
+    expect(m.shellClientWidth).toBeGreaterThan(1024 - 230 - 20);
     expect(Math.abs(m.inner.width - m.shellClientWidth), `容器寬 ${m.inner.width}`).toBeLessThan(EPS);
     for (const row of m.rows) {
       expect(Math.abs(row.left - m.hero.left)).toBeLessThan(EPS);
