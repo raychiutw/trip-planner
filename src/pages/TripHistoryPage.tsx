@@ -9,7 +9,7 @@ import { useNavigateBack } from '../hooks/useNavigateBack';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { typedApiRaw } from '../lib/api/typed';
 import { routes } from '../lib/routes';
-import { AUDIT_LIMIT, auditLines, auditTitle, groupAuditByDay, type TripAuditEntry } from '../lib/tripAudit';
+import { AUDIT_LIMIT, auditActor, auditLines, auditTitle, groupAuditByDay, type TripAuditEntry } from '../lib/tripAudit';
 
 const SCOPED_STYLES = `
 .tp-history-shell { min-height: 100%; background: var(--color-background); }
@@ -106,7 +106,7 @@ export default function TripHistoryPage() {
                     label={<b>{auditTitle(entry)}</b>}
                     detail={(
                       <>
-                        <span className="tp-history-lines">{entry.changedBy || '系統'}</span>
+                        <span className="tp-history-lines">{auditActor(entry.changedBy)}</span>
                         {auditLines(entry).map((line, i) => <span key={i} className="tp-history-lines">{line}</span>)}
                       </>
                     )}
