@@ -92,3 +92,44 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 800 
     expect(reachable, '停留點被標題列或底部分頁列蓋住').toBe(true);
   });
 }
+
+const ALL_DAYS = [1, 2, 3].map((day) => ({ severity: 'medium', dimension: 'timing', title: `Day ${day} 太滿`, description: '', actionTarget: { day } }));
+const stubReport = (page, findings) => page.route(new RegExp(`/api/trips/${TRIP_ID}/health-check$`), (route) =>
+  route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ report: { ...REPORT, findings } }) }));
+const openHealth = async (page) => {
+  await page.goto(`/trips?selected=${TRIP_ID}`);
+  await expect(page.locator('#day3')).toBeAttached({ timeout: 10000 });
+  await page.locator('.app-shell-main').evaluate((el) => { el.scrollTop = 40; });
+  await page.waitForTimeout(800);
+  await page.getByTestId('trips-embedded-menu-trigger').click();
+  await page.getByTestId(`trip-embedded-menu-health-${TRIP_ID}`).click();
+  await expect(page).toHaveURL(/\/health$/);
+};
+
+for (const viewport of [{ width: 390, height: 844 }, { width: 834, height: 1194 }, { width: 1280, height: 800 }]) {
+  test(`「前往 Day 3」捲到 Day 3，不回到上次的位置（${viewport.width}）`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await stubReport(page, ALL_DAYS);
+    await openHealth(page);
+    await page.getByRole('button', { name: /前往 Day 3/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/trips\\?selected=${TRIP_ID}#day3$`));
+    await expect(page.locator('#day3')).toBeInViewport({ ratio: 0.99 });
+    await page.waitForTimeout(1200);
+    await expect(page.locator('#day3')).toBeInViewport({ ratio: 0.99 });
+    await expect(page).toHaveURL(/#day3$/);
+  });
+
+  test(`從健檢編輯停留點，完成後回到健檢並把焦點放回那一項（${viewport.width}）`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await stubReport(page, [{ ...ALL_DAYS[0], actionTarget: { day: 1, entryId: 101 } }]);
+    await openHealth(page);
+    const finding = page.getByRole('button', { name: /前往停留點/ });
+    await finding.click();
+    await expect(page).toHaveURL(/\/stop\/101\/edit/);
+    await page.getByRole('button', { name: '完成' }).click();
+    await expect(page).toHaveURL(/\/health$/);
+    await expect(finding).toBeFocused();
+    await page.getByRole('button', { name: '返回行程' }).click();
+    await expect(page).toHaveURL(new RegExp(`/trips\\?selected=${TRIP_ID}`));
+  });
+}

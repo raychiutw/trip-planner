@@ -262,7 +262,10 @@ function TripPage({ tripId: propTripId, noShell = false, usePortalMain = false, 
   const scrollAnchorRef = useRef<string | undefined>(undefined);
   const coveredRef = useRef(false);
   coveredRef.current = useCoveredBySheet();
-  scrollAnchorRef.current = (useLocation().state as ScrollAnchorState | null)?.scrollAnchor;
+  const jumpToDayRef = useRef(false);
+  const locationState = useLocation().state as (ScrollAnchorState & { jumpToDay?: boolean }) | null;
+  scrollAnchorRef.current = locationState?.scrollAnchor;
+  jumpToDayRef.current = !!locationState?.jumpToDay;
 
   /* --- Online status + offline/reconnect toasts --- */
   const isOnline = useOnlineStatus();
@@ -550,7 +553,7 @@ function TripPage({ tripId: propTripId, noShell = false, usePortalMain = false, 
     // module-map 有值 = 本 session 在 SPA 內導航返回；冷開 / reload 沒值 → 落到下面
     // 的 ?focus / hash / auto-locate 預設行為。?focus 的 entry 展開由 TimelineRail
     // 自行讀 ?focus= 處理，這裡只負責「不捲走」。
-    const savedTop = activeTripId && !scrollAnchorRef.current ? recallScroll(activeTripId) : undefined;
+    const savedTop = activeTripId && !scrollAnchorRef.current && !jumpToDayRef.current ? recallScroll(activeTripId) : undefined;
     if (savedTop != null) {
       const returnParams = new URLSearchParams(window.location.search);
       const fDay = parseInt(returnParams.get('focusDay') ?? '', 10);

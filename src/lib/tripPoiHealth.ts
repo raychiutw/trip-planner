@@ -16,7 +16,8 @@ export interface PoiHealthItem {
 }
 
 export interface TripPoiHealth {
-  hasStops: boolean;
+  dayCount: number;
+  stopCount: number;
   closed: number;
   missing: number;
   items: PoiHealthItem[];
@@ -58,7 +59,8 @@ export function buildTripPoiHealth(raw: RawPoiHealth, days: RawHealthDay[]): Tri
     });
   }
   return {
-    hasStops: days.some((day) => (day.timeline?.length ?? 0) > 0),
+    dayCount: days.length,
+    stopCount: days.reduce((sum, day) => sum + (day.timeline?.length ?? 0), 0),
     closed: raw.closed,
     missing: raw.missing,
     items: raw.items.map((item) => ({

@@ -285,6 +285,18 @@ const stubPoiHealth = ({ viewer = false, fails = false } = {}) => async (page) =
       r.fulfill(json(MOCK_TRIPS_LIST.map((t) => ({ ...t, role: 'viewer', ownerUserId: 'someone-else' })))));
   }
 };
+const HEALTH_FINDINGS = [
+  { severity: 'high', dimension: 'timing', title: 'Day 3 的水族館離下一站只有 30 分', description: '停車與步行可能不夠', suggestion: '把下一站往後移 30 分鐘', actionTarget: { day: 3, entryId: 301 } },
+  { severity: 'medium', dimension: 'meals', title: 'Day 1 沒有安排午餐', description: '11:30–14:30 都在景點', actionTarget: { day: 1 } },
+  { severity: 'low', dimension: 'distance', title: 'Day 4 車程約 31 km', description: '這天的距離最長', actionTarget: { day: 4 } },
+];
+const stubHealthReport = (findings) => async (page) => {
+  await stubPoiHealth()(page);
+  await page.route(new RegExp(`/api/trips/${TRIP}/health-check$`), (r) => r.fulfill(json({ report: {
+    tripId: TRIP, userId: 'u1', status: 'completed', findings, sourceBotName: 'MuseBot',
+    createdAt: '2026-12-10 04:00:00', completedAt: '2026-12-10 04:00:00', generatedAt: '2026-12-10 04:00:00',
+  } })));
+};
 const showPoiHealthLinks = (count, target) => async (page) => {
   const section = page.getByTestId('ai-health-poi');
   await section.scrollIntoViewIfNeeded();
@@ -917,6 +929,9 @@ const SCENES = [
   { name: 'trip-print', path: `/trip/${TRIP}/print` },
   { name: 'trip-collab', path: `/trip/${TRIP}/collab` },
   { name: 'trip-health', path: `/trip/${TRIP}/health`, proof: 'ai-health-poi', proofText: '景點狀態看起來正常' },
+  { name: 'trip-health-report', path: `/trip/${TRIP}/health`, stub: stubHealthReport(HEALTH_FINDINGS), proof: 'ai-health-hero', proofText: '3 件事可以調整' },
+  { name: 'trip-health-no-findings', path: `/trip/${TRIP}/health`, stub: stubHealthReport([]), proof: 'ai-health-hero', proofText: '看起來沒有問題' },
+  { name: 'pad-trip-health-report', path: `/trip/${TRIP}/health`, viewports: PAD, stub: stubHealthReport(HEALTH_FINDINGS), proof: 'ai-health-hero', proofText: '3 件事可以調整' },
   { name: 'trip-health-issues', path: `/trip/${TRIP}/health`, stub: stubPoiHealth(), act: showPoiHealthLinks(4, '/edit'), proof: 'ai-health-poi', proofText: '已永久歇業' },
   { name: 'trip-health-issues-viewer', path: `/trip/${TRIP}/health`, stub: stubPoiHealth({ viewer: true }), act: showPoiHealthLinks(4, 'focus='), proof: 'ai-health-poi', proofText: '尚未有健檢報告', proofAbsent: { selector: 'a[href*="/edit"], [data-testid="ai-health-ask-bot"]', why: '檢視成員不該有編輯入口' } },
   { name: 'trip-health-error', path: `/trip/${TRIP}/health`, stub: stubPoiHealth({ fails: true }), act: showPoiHealthLinks(0), proof: 'ai-health-poi', proofText: '無法讀取景點狀態', intended: `500 /api/trips/${TRIP}/health` },

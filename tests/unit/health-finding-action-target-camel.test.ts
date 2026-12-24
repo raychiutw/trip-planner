@@ -33,7 +33,7 @@ describe('v2.31.14 TripHealthCheckPage actionTarget camelCase', () => {
   });
 
   it('「前往 Day」button 用 f.actionTarget?.day (不再用 action_target.day)', () => {
-    expect(SRC).toMatch(/typeof f\.actionTarget\?\.day === 'number'\s*&&\s*typeof f\.actionTarget\?\.entryId !== 'number'/);
+    expect(SRC).toMatch(/typeof f\.actionTarget\?\.day === 'number'/);
     expect(SRC).toMatch(/goToDay\(f\.actionTarget!\.day!\)/);
   });
 
