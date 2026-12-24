@@ -44,9 +44,9 @@ vi.mock('../../src/components/shell/GlobalBottomNav', () => ({ default: () => nu
 const json = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status });
 const searchRow = { place_id: 'place-1', name: '東京塔', lat: 35.65, lng: 139.75, category: 'attraction' };
 
-/** 標題列：OperationShell 的 StackPanelHeader 或 TitleBar。 */
+/** 標題列：OperationShell 的 StackPanelHeader、視窗的 FormTitleBar 或 TitleBar。 */
 const headerOf = () =>
-  (screen.queryByTestId('stack-panel-header') ?? screen.getByTestId('titlebar')) as HTMLElement;
+  (screen.queryByTestId('stack-panel-header') ?? screen.queryByTestId('form-title-bar') ?? screen.getByTestId('titlebar')) as HTMLElement;
 
 /** 錯誤橫幅必須緊貼標題列：中間最多只隔一條摘要列。 */
 function expectAlertRightBelowHeader(message: RegExp | string) {
@@ -136,7 +136,7 @@ describe('ChangePoiPage', () => {
   it('確認在標題列、無底部列、無取消鈕、摘要列有已選計數', async () => {
     mount('/trip/t1/stop/42/change-poi?mode=master');
     const submit = within(headerOf()).getByTestId('change-poi-submit');
-    expect(submit).toHaveTextContent('置換景點');
+    expect(submit).toHaveTextContent('換景點');
     expectNoBottomBar();
     expect(screen.queryByTestId('change-poi-cancel')).toBeNull();
     expect(screen.getByTestId('change-poi-counter').closest('.tp-form-summary')).not.toBeNull();
@@ -168,12 +168,13 @@ describe('ChangePoiPage', () => {
 });
 
 describe('EntryActionPage', () => {
-  it('確認在標題列、無底部列、無取消鈕', async () => {
+  it('左 ✕、右文字膠囊；還沒選日期時停用但留在原位', async () => {
     mount('/trip/t1/stop/42/copy');
     const confirm = await waitFor(() => within(headerOf()).getByTestId('entry-action-confirm'));
     expect(confirm).toHaveTextContent('複製');
     expectNoBottomBar();
-    expect(screen.queryByTestId('entry-action-cancel')).toBeNull();
+    expect(within(headerOf()).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['取消', '複製']);
+    expect(confirm).toBeDisabled();
   });
 
   it('送出失敗：role=alert 橫幅緊貼標題列（不再埋在清單後面）、確認恢復可點', async () => {

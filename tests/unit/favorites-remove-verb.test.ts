@@ -62,15 +62,16 @@ describe('收藏／備選的動作動詞（#1187）', () => {
     expect(favorites).toContain('favorites-delete-selected');
   });
 
-  it('備選的移除鈕 aria-label 與它的確認框同一個動詞', () => {
+  it('備選選單的移除與它的確認框同一個動詞', () => {
     const edit = stripComments(readFileSync(resolve(root, 'src/pages/EditEntryPage.tsx'), 'utf-8'));
     // 備選解除的是 entry↔poi 關聯，POI 仍在 → 同樣走「移除」。
-    // 這裡不掃整份 EditEntryPage —— 同檔的「刪除整個停留點」是**真的**銷毀 trip_entries，
+    // 這裡不掃整份 EditEntryPage —— 同檔的「刪除停留點」是**真的**銷毀 trip_entries，
     // 那個「刪除」是正確用字，不能一起禁掉。
-    expect(edit, '備選移除鈕的 aria-label 仍寫「刪除」，與確認框的「移除備選」不一致')
-      .toMatch(/aria-label=\{`移除備選 \$\{alt\.name\}`\}/);
+    const places = stripComments(readFileSync(resolve(root, 'src/components/trip/StopPlaces.tsx'), 'utf-8'));
+    expect(places, '備選選單的動作與確認框的「移除備選」不一致').toMatch(/label: '移除備選'/);
+    expect(places).not.toMatch(/刪除/);
     expect(edit, '備選確認框').toMatch(/confirmLabel="移除備選"/);
-    expect(edit, '「刪除整個停留點」是真的銷毀資料，動詞正確，不該被改掉')
+    expect(edit, '「刪除停留點」是真的銷毀資料，動詞正確，不該被改掉')
       .toMatch(/confirmLabel="刪除停留點"/);
   });
 });

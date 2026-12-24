@@ -18,6 +18,7 @@ describe('resolvePage 路由對應頁名', () => {
     ['/trip/abc/expense', '分帳', true],
     ['/trip/abc/expense/conflicts', '同步衝突', true],
     ['/trip/abc/stop/9/edit', '編輯停留點', true],
+    ['/trip/abc/stop/9/places', '管理地點', true],
     ['/trip/abc/stop/9', '行程', true],
     ['/trips', '行程', false],
     ['/trips/', '行程', false],

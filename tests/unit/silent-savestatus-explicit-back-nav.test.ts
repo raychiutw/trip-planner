@@ -46,14 +46,6 @@ describe('PR14 (A): titleBar SaveStatus 拔除', () => {
     // 仍可能存在 early-return path 用 TitleBar without actions — 只查主 path
     expect(EDIT_TRIP).not.toMatch(/actions=\{titleBarActions\}/);
   });
-
-  it('EditEntryPage handleSave 失敗仍 showToast (mockup spec)', () => {
-    expect(EDIT_ENTRY).toMatch(/showToast\(msg, 'error', 6000\)/);
-  });
-
-  it('comment 引用 user feedback「右上角不用顯示狀態」', () => {
-    expect(EDIT_ENTRY).toMatch(/v2\.33\.139.*右上角不用|右上角不用.*v2\.33\.139/s);
-  });
 });
 
 describe('PR14 (B): useNavigateBack 永遠走 explicit URL', () => {

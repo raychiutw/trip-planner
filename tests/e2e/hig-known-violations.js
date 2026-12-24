@@ -59,6 +59,11 @@ module.exports = {
     "trip-stop-move": [],
     "trip-stop-change-poi": [],
     "trip-stop-edit": [],
+    "trip-stop-edit-time": [],
+    "trip-stop-edit-discard": [],
+    "trip-stop-places": [],
+    "popup-stop-place-menu": [],
+    "trip-stop-move-custom-time": [],
     // ── 彈出層場景（只量彈出層本身，不含背景頁面；以 Linux 容器的量測為準）──
     "popup-account-sheet": [],
     // #1587 20：分享對話框的觸控目標已補到 44（✕、區塊 pill、期限分段、輸入框、建立、編輯／重新產生／關閉連結／刪除）。
