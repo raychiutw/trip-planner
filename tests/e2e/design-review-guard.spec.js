@@ -55,20 +55,15 @@ const NO_TAB_OVERLAP_PAGES = [
 
 /**
  * 文字對比與連結辨識（axe color-contrast + link-in-text-block）要掃的頁面，淺深色都跑。
- * F1：登入裝置頁「已連結的應用」連結是瀏覽器預設藍，深色 1.64:1。F12：行程筆記急難電話 110／119 深色 3.95:1。
+ * F1：登入裝置頁「已連結的應用」連結是瀏覽器預設藍，深色 1.64:1。F12：行程筆記急難電話（撥打鈕）深色 3.95:1。
  * 既有 a11y-axe.spec.js 只掃預設（淺色）狀態，所以深色下的對比缺陷它看不到。
  */
 const CONTRAST_PAGES = [
   { name: 'sessions', path: '/account/sessions' },
   {
     name: 'notes',
-    path: `/trip/${TRIP_ID}/notes`,
-    // 急難電話在「緊急聯絡」區塊內，預設收合，要展開才進 DOM／被量到。
-    prepare: async (page) => {
-      const head = page.getByTestId('trip-notes-section-head-emergency');
-      await head.waitFor();
-      if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
-    },
+    path: `/trip/${TRIP_ID}/notes/emergency`,
+    prepare: (page) => page.getByRole('link', { name: /^撥打/ }).first().waitFor(),
   },
   { name: 'account', path: '/account' },
   { name: 'bot-token-detail', path: '/bot/token/at-2' },

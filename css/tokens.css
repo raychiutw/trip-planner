@@ -2140,6 +2140,16 @@ button.tp-form-line.is-danger:hover:not(:disabled) .tp-form-line-label { color: 
 }
 textarea.tp-form-input { min-height: 96px; resize: none; field-sizing: content; }
 .tp-form-input::placeholder { color: var(--color-muted); opacity: 1; }
+.tp-form-input-label { flex: none; min-width: 76px; max-width: 45%; overflow-wrap: anywhere; }
+.tp-form-input-line { padding-block: 4px; }
+.tp-form-input-line > input {
+  flex: 1; min-width: 0; width: 100%; min-height: 44px; padding: 0;
+  border: 0; outline: 0; background: transparent;
+  color: var(--color-foreground); font: inherit;
+}
+.tp-form-input-line > input::placeholder { color: var(--color-muted); opacity: 1; }
+.tp-form-line-icon { display: inline-flex; flex: none; color: var(--color-foreground); }
+.tp-form-line-icon .svg-icon { width: 22px; height: 22px; }
 .tp-form-picker-trigger { color: var(--color-accent-text); }
 .tp-form-picker-trigger.is-placeholder { color: var(--color-muted); }
 .tp-form-picker-panel { padding: 4px 16px 14px; }

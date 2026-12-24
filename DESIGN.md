@@ -666,9 +666,9 @@ Trip detail 與 Map page 共用同一個 underline tab primitive — `<MapDayTab
 
 owner 2026-07-18「6 條全接」+ 2026-07-21「桌機三欄 shell panel 化」。所有「從行程詳情鑽進去的操作／設定頁」共用同一套 host（`/trip/:tripId/*` 下 pathless layout route `TripStackLayout`）：
 
-- **涵蓋路由**：加景點 / 新增景點 wizard（編輯行程自 #1913、停留點操作自 #1915 起是視窗；停留點操作的內容由 `SheetPane` 接進右欄）+ **共編設定 / AI 健檢 / 行程筆記**（v2.57.x 遷入）。
+- **涵蓋路由**：加景點 / 新增景點 wizard（編輯行程自 #1913、停留點操作自 #1915 起是視窗；停留點操作的內容由 `SheetPane` 接進右欄）+ **共編設定 / AI 健檢**（v2.57.x 遷入）。行程筆記自 #1919 起是主區整頁。
 - **720 以上**：側欄（1024 以下收起）｜中欄（`TitleBar` 行程名稱 + 返回 ｜ `<TripPage noShell>` 行程詳情）｜右欄 `OperationShell` bare panel（共用 `StackPanelHeader`：`‹` 前一頁 / `✕` 整個關閉）。中欄 TitleBar 的「返回」與右欄「✕」同語意，都導回 `/trips?selected=:id`。
-- **手機（<1024px）**：`OperationShell` render 自己整頁（`AppShell` + `StackPanelHeader`，無 TitleBar）；共編設定/AI 健檢/行程筆記這 3 頁另帶 `GlobalBottomNav`（`OperationShell` 的 optional `bottomNav` prop —— 既有 6 條操作路由手機版本來就無底部 tab，維持不變）。
+- **手機（<1024px）**：`OperationShell` render 自己整頁（`AppShell` + `StackPanelHeader`，無 TitleBar）；共編設定/AI 健檢這 2 頁另帶 `GlobalBottomNav`（`OperationShell` 的 optional `bottomNav` prop —— 既有 6 條操作路由手機版本來就無底部 tab，維持不變）。
 - **已知取捨**：從 `/trips?selected=X`（`TripsListPage` 內嵌行程檢視）導覽進任一條堆疊路由，仍會切換到不同頂層 route（`TripsListPage` unmount，`TripStackLayout` 掛一份新的 `<TripPage noShell>`）—— 不是同一個 component instance 保留，而是「沒有整頁 reload、中欄 header 全程可見、行程資料重新抓一次」。
 - Mockup：`docs/design-sessions/2026-07-21-desktop-third-column-panelization.html`（2026-07-21，待 owner sign-off）。
 
@@ -772,14 +772,21 @@ owner 2026-07-18「6 條全接」+ 2026-07-21「桌機三欄 shell panel 化」�
 - **卡片底不分類**：`--color-secondary` 底，類型只上在分類標籤（見 Stop Type Color Convention）。`data-now="true"` → 編號 node accent 實心；`data-past="true"` → opacity 0.55。
 
 ### Travel Connector
-- Stop 之間的交通段（travel pill）：內容膠囊（高 36、字 15），焦糖淡底、文字與圖示。
+- Stop 之間的交通段（travel pill）：內容膠囊（高 36、字 15），焦糖淡底、文字與圖示。可點的膠囊不加箭頭（縮小後看起來像多一個「·」）。
 - 縮排 40px，對齊停留點卡片左緣。
+- **交通方式視窗（#1919）**：點膠囊開 `FormSheet`，手機底部、iPad 與桌機置中，自動儲存所以只有 ✓「完成」。由上而下：
+  1. 路程：「A → B」、小字「5.3 km · 自動計算」（手動填寫／計算中…／還沒有存到）、右側「11 分」或「—」
+  2. 「方式」：八種，左邊圖示、目前的打勾（`FormChoiceRow`）。選了就存、重新計算
+  3. 選「其他」才有「方式名稱」；名稱與分鐘都填好才存
+  4. 「時間」：開關「手動填分鐘」（1–1440），離開欄位時存；已手動的多一列「恢復自動計算」
+  5. 「不需計算路程」自成一組，和八種方式是同一組單選
+  - 存不了時原因寫在視窗裡，再按一次 ✓ 就是重試；還是不行才出現「捨棄變更」。
 
 #### 同一地點 / 免交通 state（v2.55.46）
 - 使用者可把一段連續同地停靠（如同一機場內兩停靠點：那覇機場 → 牛排屋88 機場店）手動標記為「免交通」→ travel pill **收合成「同一地點」marker**，不顯示自動算出的荒謬車程（直線略過 1km walk/drive gate → 被算成開車 9.4 km／21 分）。
-- **收合 marker = 中性描邊膠囊（v2.55.48）** — 形狀對齊交通膠囊（`.tp-travel-pill` 同 `--radius-full` + `padding:5px 14px`），但 tone 用中性 `--color-line-strong` 邊 + `--color-muted` 字，不用焦糖（焦糖代表「有移動」；免交通要 recede）。`location-pin` icon（13px、opacity 0.7）+ caption（12px）「同一地點」。互動 timeline 上是 button（tap 開對話框改回交通方式；hover = `--color-hover` 暖中性底）。此中性膠囊與對話框同一地點選項（下方 `--color-line-strong` 邊）同語言 → timeline↔對話框↔編輯頁三面一致。〔v2.55.46 初版為裸 muted 圖釘（無膠囊容器），與交通膠囊並排視覺不一致，v2.55.48 改膠囊化。〕
+- **收合 marker = 中性描邊膠囊（v2.55.48）** — 形狀對齊交通膠囊（`.tp-travel-pill` 同 `--radius-full` + `padding:5px 14px`），但 tone 用中性 `--color-line-strong` 邊 + `--color-muted` 字，不用焦糖（焦糖代表「有移動」；免交通要 recede）。`location-pin` icon（13px、opacity 0.7）+ caption（12px）「同一地點」。互動 timeline 上是 button（tap 開對話框改回交通方式；hover = `--color-hover` 暖中性底）。〔v2.55.46 初版為裸 muted 圖釘（無膠囊容器），與交通膠囊並排視覺不一致，v2.55.48 改膠囊化。〕
 - **標記入口**（編輯停留點自 #1915 起不放交通方式）：
-  - **對話框（V1）**：TravelPill 8-方式晶片格下方，分隔線「或」後一整列「同一地點・免交通」。**非第 9 個晶片**（它不是交通方式）→ 中性選取態（暖中性底 + `--color-line-strong` 邊），與交通方式晶片區隔。
+  - **交通方式視窗（V1）**：八種方式下面自成一組的「不需計算路程」，小字「這一段不顯示交通時間」，選中一樣打勾。
 - 資料：`trip_segments.no_travel`（additive nullable，migration 0084）。`1` = 免交通、`NULL` = 正常段。recompute 見 `no_travel=1` 跳過不覆寫（同 manual-lock）；read path（days/_merge、segments GET）吐 `sameplace` marker。列印/分享面（tripPrintData）顯「同一地點」。AI 健檢餵「同一地點（免交通，刻意無移動）」給 Claude，非「移動時間未記錄」。import 邊界強制 `no_travel=1 ⟹ min/dist/source NULL`。
 - **端點失效**：換掉某停靠點的 master POI（真正 swap，非 no-op drift-repair）→ 相鄰段 `no_travel` 一併清 `NULL` → recompute 重算（「同一地點」前提隨端點改變而失效）。取捨：若只是重選「同機場另一航廈」這種仍同地點的 POI，會被重算成短程開車，需再標一次免交通。
 - **交通說明**：一般段與免交通段都接在膠囊後面，用 `--color-muted` 內文；放不下就換到下一行並完整折行，不截斷。沒有說明時不佔位。
@@ -807,7 +814,7 @@ owner 2026-07-18「6 條全接」+ 2026-07-21「桌機三欄 shell panel 化」�
 - 可寫入的成員點了到編輯停留點；檢視成員點了回到行程並捲到該停留點。報告裡的「前往景點」相同。
 - 沒有問題顯示「景點狀態看起來正常」；行程還沒有停留點時整段不顯示；讀取失敗顯示「重試讀取景點狀態」，不影響報告。
 
-**請你的 Bot 處理**：hero 下方 `AskBotPanel`，展開後顯示可複製的指令（「幫我健檢『行程名』」）與「還沒接 Bot？」連結到 `/bot`。檢視成員（viewer）不能寫入，不顯示。
+**請你的 Bot 處理**：hero 下方 `AskBotPanel` 卡片：標題、小字「把這句話貼給你的 Bot」、可複製的指令（「幫我健檢『行程名』」）與「還沒接 Bot？」連結到 `/bot`。檢視成員（viewer）不能寫入，不顯示。
 
 **Severity 顏色**：用既有 `--color-priority-{high,medium,low}-{bg,dot}` token（不用 柔褐 — accent 仍保留給 chrome / CTA / sight-food icon）。finding card 是一般卡片、沒有左側色條；嚴重度由分組標題的 count chip（圓點＋文字）表達，bg = priority 半透明色、圓點 = priority dot、文字用前景色。
 
@@ -830,51 +837,31 @@ owner 2026-07-18「6 條全接」+ 2026-07-21「桌機三欄 shell panel 化」�
 
 ### Trip Notes Page (`tp-notes-*`)
 
-行程筆記全頁（v2.34.x）。Route `/trip/:tripId/notes`。5 section accordion（航班 / 住宿 / 預訂 / 行前須知 / 緊急聯絡）；五類都可由使用者的 Bot 透過公開 MCP 寫入（ADR-0015）。
+行程筆記（#1919 照 #1911 原型改版）。主區整頁，不佔右欄：手機從右推入，iPad 與桌機在主區推入。航班、住宿、預訂、行前須知、緊急聯絡五類都可由使用者的 Bot 透過公開 MCP 寫入（ADR-0015）。
 
-**入口**：
-- TripCardMenu「行程筆記」menu item (PR14)
-- EmbeddedActionMenu「行程筆記」menu item (PR14)
+**總覽** `/trip/:tripId/notes`：
+- 五個方塊：圖示、數量、類名、第一筆的名稱（沒有時「還沒有資料」）。手機 2 欄，內容寬 560 以上 3 欄。
+- 顏色：航班、住宿焦糖，預訂可可，行前須知柔褐，緊急聯絡用 `--color-destructive`（語意例外）。
+- 方塊下面是 `AskBotPanel`，指令「幫我整理『行程名』的行程筆記」；檢視成員不顯示。
 
-**Accordion**：
-- Mobile (compact)：default 只 航班 expanded
-- Desktop ≥768px：5 個 section 全 expanded
-- `matchMedia('(min-width: 768px)')` listener 動態切換
-- `<button>` head + `aria-expanded` + `aria-controls` 給 screen reader
+**單類清單** `/trip/:tripId/notes/:section`：
+- 每列是標題與一行重點（最多 2 行），點了開編輯視窗；最後一列與標題列右上都可以新增。緊急聯絡右側是撥打鈕（44×44，和編輯分開）。
+- 兩筆以上才有排序把手：桌機 hover 或聚焦時顯示，觸控常駐。
+- 檢視成員：列不能點，直接列出每個有填的欄位；沒有新增、排序。
+- 空白時寫「還沒有資料」並提供新增。
 
-**頁面 state**：
-
-| State | UI |
-|-------|----|
-| loading | 3 row shimmer skeleton (`prefers-reduced-motion` 停 animation) |
-| error | `<AlertPanel variant="error">` + actionLabel「重試」(對齊 L549) |
-| empty (counts=0) | hero「建立行程筆記」+ 5 dot progress + 航班 is-suggested accent border + 「建議先填 · 可請 Bot 代寫」warn meta；其他空 section meta「空 · 可請 Bot 代寫」 |
-| hasData | 5 section accordion + meta count |
-
-**請你的 Bot 處理**：
-- section 列表上方 `AskBotPanel`，可複製的指令（「幫我整理『行程名』的行程筆記」）涵蓋五類筆記；檢視成員（viewer）不能寫入，不顯示
+**編輯視窗**（`NoteSheet`，手機底部、iPad 與桌機置中）：
+- 左 ✕ 右 ✓，✓ 讀作「加入」或「儲存」。**按 ✓ 才存**，只送改過的欄位；改過才問「捨棄變更」。
+- 欄位、順序、清單文字的唯一來源是 `src/lib/noteForms.ts`。日期與時間在欄位下方展開，可以清除。
+- 行前須知不顯示「分類」；舊資料的分類不會因為編輯被清掉。
+- 旅伴先改過同一則（409）：保留輸入並說明，再按一次 ✓ 以自己的內容為準。
+- 最下面「刪除航班」等紅字，走 ConfirmModal，完成後 toast「已刪除」。
 
 **Bot 來源與維護權**：
 - Bot 寫入的項目在內容下方標示「由 〈Bot〉 產生於 〈日期〉」（`NoteBotSource`）
-- Bot 維護中的行前須知、緊急聯絡另顯示「Bot 維護」chip
-- 第一次進入編輯 Bot 來源項目即轉人工維護，之後 Bot 不能修改或刪除
-- Bot 來源但已人工維護的行前須知、緊急聯絡在編輯 actions 顯示「交還 Bot 維護」
-- 刪除行前須知、緊急聯絡一律走 ConfirmModal（「此操作無法復原」），完成後 toast「已刪除」；不留排除紀錄，沒有「已排除項目」清單或恢復
-
-**Visual specs**：
-- Section card: 12px gap + 1px hairline border + secondary bg + `tp-notes-section.is-open` border 改 `line-strong`
-- Section icon box: 36×36 + radius-md + `is-accent` variant accent-bg + accent-text color
-- Row hover: bg → `--color-background` + grip handle (1.5×14 SVG) 顯示
-- Edit mode: 2px accent box-shadow + 6/8/12 margin + 2-col edit grid
-- ConfirmModal delete: 對齊 DESIGN.md「Destructive 必走 ConfirmModal」
-
-**autosave (對齊 v2.33.108 OCC)**：
-- field blur → PATCH `/api/trips/:id/notes/{section}/:rowId` with `expectedVersion`
-- 成功 silent
-- 失敗 → AlertPanel error 持續可見 + 「重試」action
-- 409 STALE_ENTRY → refresh + retry
-
-**Stop Type Color exception**：emergency contacts kind icon 用 semantic 色（police/medical 用 destructive red、embassy 用 accent、hotel 用 success green）— 屬「semantic encoding 例外」（同 priority dot 邏輯）。
+- Bot 維護中的行前須知、緊急聯絡另顯示「Bot 維護」標籤
+- 打開不改變維護權；存了變更才轉人工維護，之後 Bot 不能修改或刪除
+- Bot 來源但已人工維護的，編輯視窗有「交還 Bot 維護」；有未存內容時停用
 
 ### Trip Print Document (`tp-print-*`)
 

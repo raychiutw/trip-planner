@@ -46,7 +46,7 @@ module.exports = {
     "trip-map-merged": [],
     "trip-map-merged-split": [],
     "trip-map-merged-selected": [],
-    "trip-notes": ["刪除航班：中華航空 CI 120 32x32", "拖移航班：中華航空 CI 120 24x24"],
+    "trip-notes": [],
     "trip-print": [],
     "trip-collab": [],
     // 「移除 Day」鈕已於 #1636 放大到 44x44（hig-fixes.spec.js 直接量每一顆，不受視窗內判定影響）。

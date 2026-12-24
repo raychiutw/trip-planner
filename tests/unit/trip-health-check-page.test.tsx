@@ -142,9 +142,8 @@ describe('TripHealthCheckPage', () => {
     mockSequence([makeResponse({ report: null })]);
     renderPage();
 
-    const ask = await screen.findByRole('button', { name: '請你的 Bot 處理' });
+    await screen.findByRole('heading', { name: '請你的 Bot 處理' });
     await waitFor(() => expect(screen.getByTestId('ai-health-title').textContent).toBe('2026 沖繩七日遊'));
-    fireEvent.click(ask);
     expect(screen.getByTestId('ask-bot-command').textContent).toBe('幫我健檢『2026 沖繩七日遊』');
     fireEvent.click(screen.getByRole('button', { name: '複製指令' }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('幫我健檢『2026 沖繩七日遊』'));
@@ -159,7 +158,7 @@ describe('TripHealthCheckPage', () => {
 
     await waitFor(() => expect(screen.getByTestId('ai-health-empty')).toBeTruthy());
     expect(screen.queryByTestId('ai-health-ask-bot')).toBeNull();
-    expect(screen.queryByRole('button', { name: '請你的 Bot 處理' })).toBeNull();
+    expect(screen.queryByText('請你的 Bot 處理')).toBeNull();
   });
 
   it('檢視成員的空狀態只說尚未有健檢報告，不提請 Bot', async () => {

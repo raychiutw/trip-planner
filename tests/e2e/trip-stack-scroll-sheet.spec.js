@@ -15,7 +15,7 @@
  * 本機（有 Google Maps key 但 localhost referer 受限）Google 的 main.js 會在 map init 時
  * 內部 throw（RefererNotAllowedMapError → IntersectionObserver observe 崩），整頁進 error
  * boundary（project_local_dev_gmaps_referer_crash，例外 stack 落在 maps.googleapis.com，
- * 非 code bug）→ 本機無法可靠跑到斷言。改由 B2 從「深連結 /notes → 關閉回 /trips?selected」
+ * 非 code bug）→ 本機無法可靠跑到斷言。改由 B2 從「深連結 /collab → 關閉回 /trips?selected」
  * 覆蓋同一條重接機制（portalNode 變更 → 重查 getElementById）：沒有 Fix B 時，深連結 mount
  * 抓到的 sheetPortalNode 是 null 且被鎖死，關閉回列表後 sheet 永遠不出現；有 Fix B 則重查
  * 命中、sheet 顯示。
@@ -37,7 +37,7 @@ test.describe('桌機第三欄 — scroll 保持 + sheet portal 重接（HIGH �
     await page.setViewportSize({ width: 1440, height: 900 });
     // 深連結先進 operation route（此時 TripsListPage 未掛、無 #trip-sheet-portal）→
     // sheet 首次 lookup 抓到 null。修復前 mount-once 鎖死；修復後 portalNode 變更重查。
-    await page.goto(`/trip/${TRIP_ID}/notes`);
+    await page.goto(`/trip/${TRIP_ID}/collab`);
     await expect(page.getByTestId('trip-main-portal')).toBeVisible({ timeout: 10000 });
     await page.getByTestId('stack-panel-close').click();
     await expect(page).toHaveURL(new RegExp(`/trips\\?selected=${TRIP_ID}`));
@@ -58,8 +58,8 @@ test.describe('桌機第三欄 — scroll 保持 + sheet portal 重接（HIGH �
     test.skip(scrolled < 40, `mock 內容不足以捲動（scrollTop=${scrolled}），跳過捲動保持驗證`);
 
     await page.getByTestId('trips-embedded-menu-trigger').click();
-    await page.getByTestId(`trip-embedded-menu-notes-${TRIP_ID}`).click();
-    await expect(page).toHaveURL(new RegExp(`/trip/${TRIP_ID}/notes`));
+    await page.getByTestId(`trip-embedded-menu-collab-${TRIP_ID}`).click();
+    await expect(page).toHaveURL(new RegExp(`/trip/${TRIP_ID}/collab`));
     await expect(page.getByTestId('trip-main-portal')).toBeVisible({ timeout: 10000 });
 
     // 中欄新 .app-shell-main 應被還原到接近原位（非 0）。restoreScrollTo 有 bounded retry，

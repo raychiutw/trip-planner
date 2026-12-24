@@ -25,13 +25,12 @@ describe('resolveDesktopMiddleColumnTripId', () => {
     ['/trip/t1/add-entry', 't1'],
     ['/trip/t1/collab', 't1'],
     ['/trip/t1/health', 't1'],
-    ['/trip/t1/notes', 't1'],
     ['/trip/t1/stop/42/copy', 't1'],
     ['/trip/t1/stop/42/move', 't1'],
     ['/trip/t1/stop/42/change-poi', 't1'],
     ['/trip/t1/stop/42/places', 't1'],
     ['/trip/t1/stop/42/edit', 't1'],
-  ])('%s → %s（10 條操作路由都要中欄顯示 TripPage）', (pathname, expected) => {
+  ])('%s → %s（9 條操作路由都要中欄顯示 TripPage）', (pathname, expected) => {
     expect(resolveDesktopMiddleColumnTripId(pathname, '')).toBe(expected);
   });
 
@@ -45,6 +44,8 @@ describe('resolveDesktopMiddleColumnTripId', () => {
     '/trip/t1/stop/42',
     '/trip/t1/stop/42/map',
     '/trip/t1/print',
+    '/trip/t1/notes',
+    '/trip/t1/notes/flights',
   ])('%s → null（獨立整頁，不經過中欄，不該掛 TripPage）', (pathname) => {
     expect(resolveDesktopMiddleColumnTripId(pathname, '')).toBeNull();
   });
@@ -59,7 +60,7 @@ describe('resolveDesktopMiddleColumnTripId', () => {
 describe('TRIP_STACK_OPERATION_PATTERNS cross-check against main.tsx route 表', () => {
   const MAIN = readFileSync(join(__dirname, '../../src/entries/main.tsx'), 'utf8');
 
-  it('main.tsx 的 <Route element={<TripStackLayout />}> 區塊剛好有 10 條操作路由，加上新增流程的選地點頁', () => {
+  it('main.tsx 的 <Route element={<TripStackLayout />}> 區塊剛好有 9 條操作路由，加上新增流程的選地點頁', () => {
     const block = MAIN.match(/<Route element=\{<TripStackLayout \/>\}>([\s\S]*?)<\/Route>/);
     expect(block).toBeTruthy();
     const paths = [...(block?.[1] ?? '').matchAll(/path="([^"]+)"/g)].map((m) => m[1]);
@@ -69,7 +70,6 @@ describe('TRIP_STACK_OPERATION_PATTERNS cross-check against main.tsx route 表',
         'add-entry',
         'collab',
         'health',
-        'notes',
         'stop/:entryId/copy',
         'stop/:entryId/move',
         'stop/:entryId/change-poi',
