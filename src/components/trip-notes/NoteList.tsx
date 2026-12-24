@@ -3,6 +3,7 @@ import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } 
 import { CSS } from '@dnd-kit/utilities';
 import Icon from '../shared/Icon';
 import { showToast } from '../shared/Toast';
+import { useDragDrop } from '../../hooks/useDragDrop';
 import { reorderNotes } from '../../lib/noteMutations';
 import { filledLines, isBotManaged, rowName, type NoteRow, type NoteSectionSpec } from '../../lib/noteForms';
 import NoteBotSource, { NOTE_BOT_SOURCE_STYLES } from './NoteBotSource';
@@ -88,6 +89,7 @@ export default function NoteList({ tripId, spec, items, readOnly, onChange, onRe
   onOpen: (row: NoteRow) => void;
   onAdd: () => void;
 }) {
+  const { sensors } = useDragDrop({ sortable: true });
   const handleDragEnd = async ({ active, over }: DragEndEvent) => {
     if (!over || active.id === over.id) return;
     const from = items.findIndex((row) => row.id === active.id);
@@ -107,7 +109,7 @@ export default function NoteList({ tripId, spec, items, readOnly, onChange, onRe
     <>
       <style>{STYLES}</style>
       <div className="tp-form-group-card" data-testid="note-list">
-        <DndContext collisionDetection={closestCenter} onDragEnd={(e) => void handleDragEnd(e)}>
+        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={(e) => void handleDragEnd(e)}>
           <SortableContext items={items.map((row) => row.id)} strategy={verticalListSortingStrategy}>
             {items.map((row) => (
               <NoteListRow key={row.id} spec={spec} row={row} readOnly={readOnly} sortable={!readOnly && items.length > 1} onOpen={() => onOpen(row)} />
