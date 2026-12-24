@@ -3,24 +3,26 @@ import Icon from '../shared/Icon';
 import { countryName } from '../../lib/tripCountries';
 
 const STYLES = `
-.tp-trip-country-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.tp-trip-country { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 52px; padding: 8px 16px; box-sizing: border-box; }
+.tp-trip-country-label { flex: 1 1 auto; font-size: var(--font-size-body); }
+.tp-trip-country-list { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .tp-trip-country-row {
-  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px;
-  padding: 8px 12px; min-height: 44px;
-  border-radius: var(--radius-md);
-  background: var(--color-secondary);
-  border: 1px solid var(--color-border);
-  font-size: var(--font-size-footnote);
+  display: inline-flex; align-items: center;
+  min-height: 36px; padding-left: 14px;
+  border-radius: var(--radius-full);
+  background: var(--color-accent-bg); color: var(--color-selected-fg);
+  font-size: var(--font-size-subheadline); font-weight: 600;
 }
-.tp-trip-country-sub { display: block; font-size: var(--font-size-caption2); color: var(--color-muted); }
 .tp-trip-country-remove {
-  border: none; background: transparent; color: var(--color-muted);
-  min-width: var(--spacing-tap-min); min-height: var(--spacing-tap-min);
-  display: grid; place-items: center; cursor: pointer; border-radius: var(--radius-full);
+  display: grid; place-items: center;
+  width: 44px; height: 44px; margin: -4px 0;
+  border: 0; border-radius: var(--radius-full);
+  background: transparent; color: inherit; cursor: pointer;
 }
-.tp-trip-country-remove:hover { color: var(--color-destructive); }
-.tp-trip-country-note { margin: 0 0 8px; font-size: var(--font-size-footnote); color: var(--color-muted); }
-.tp-trip-country-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.tp-trip-country-remove .svg-icon { width: 16px; height: 16px; }
+.tp-trip-country-remove:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+.tp-trip-country-note { flex-basis: 100%; margin: 0; font-size: var(--font-size-footnote); line-height: 1.5; color: var(--color-muted); }
+.tp-trip-country-chips { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 0; }
 `;
 
 const COLLAPSED_COUNT = 8;
@@ -32,26 +34,22 @@ interface TripCountryFieldProps {
   hasDestinations: boolean;
   onAdd: (code: string) => void;
   onRemove: (code: string) => void;
-  rowClassName: string;
 }
 
-export default function TripCountryField({ selected, options, suggested, hasDestinations, onAdd, onRemove, rowClassName }: TripCountryFieldProps) {
+export default function TripCountryField({ selected, options, suggested, hasDestinations, onAdd, onRemove }: TripCountryFieldProps) {
   const [picking, setPicking] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const empty = selected.length === 0;
   const showChips = empty || picking;
   return (
-    <div className={rowClassName} data-testid="trip-country-field" role="group" aria-labelledby="trip-country-label">
+    <div className="tp-trip-country" data-testid="trip-country-field" role="group" aria-labelledby="trip-country-label">
       <style>{STYLES}</style>
-      <label id="trip-country-label">國家</label>
+      <span id="trip-country-label" className="tp-trip-country-label">國家</span>
       {!empty && (
         <ul className="tp-trip-country-list" aria-label="已選國家">
           {selected.map((code) => (
             <li key={code} className="tp-trip-country-row" data-testid={`trip-country-row-${code}`}>
-              <span>
-                {countryName(code)}
-                {suggested.includes(code) && <span className="tp-trip-country-sub">依目的地帶入</span>}
-              </span>
+              <span title={suggested.includes(code) ? '依目的地帶入' : undefined}>{countryName(code)}</span>
               <button
                 type="button"
                 className="tp-trip-country-remove"

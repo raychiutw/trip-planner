@@ -52,9 +52,8 @@ function wrap(ui: React.ReactNode, route = '/') {
 describe('Round 23 — NewTripPage smoke', () => {
   it('mount on /trips/new', async () => {
     const { default: NewTripPage } = await import('../../src/pages/NewTripPage');
-    const { container } = wrap(<NewTripPage />, '/trips/new');
-    expect(container).toBeTruthy();
-    expect(container.textContent ?? '').toMatch(/新增行程|建立|目的地|新行程/);
+    wrap(<NewTripPage />, '/trips/new');
+    expect(document.body.textContent ?? '').toMatch(/新增行程|建立|目的地|新行程/);
   }, 15_000);
 });
 

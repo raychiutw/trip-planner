@@ -5,8 +5,7 @@
  * - days state + DaySummary type
  * - GET /days?all=1 fetch + refetchDays helper
  * - handleAddDay (POST /days with position) + handleConfirmDelete (DELETE /days/:num)
- * - 雙向 card-style add button（prepend 在 list 上方、append 在下方）
- * - per-row ✕ button + ConfirmModal wire
+ * - ConfirmModal wire（天數列、補天、平移的畫面行為見 edit-trip-date-flow.test.tsx）
  * - 取代 v2.32.5 read-only date section
  */
 import { describe, it, expect } from 'vitest';
@@ -50,75 +49,12 @@ describe('EditTripPage — v2.33.0 行程天數 section', () => {
     expect(EDIT_TRIP_SRC).toMatch(/<ConfirmModal\b[\s\S]{0,400}open=\{!!pendingDelete\}/);
   });
 
-  it('prepend / append testid + Icon plus 用 card style', () => {
-    expect(EDIT_TRIP_SRC).toMatch(/data-testid="edit-trip-day-prepend"/);
-    expect(EDIT_TRIP_SRC).toMatch(/data-testid="edit-trip-day-append"/);
-    expect(EDIT_TRIP_SRC).toMatch(/className="tp-edit-day-add-card tp-btn tp-btn-block"/);
-  });
-
-  it('per-row ✕ testid + has-entries-warning class', () => {
-    expect(EDIT_TRIP_SRC).toMatch(/data-testid=\{`edit-trip-day-remove-\$\{d\.dayNum\}`\}/);
-    expect(EDIT_TRIP_SRC).toMatch(/has-entries-warning/);
-  });
-
-  it('v2.33.5: ✕ icon 用 name="x-mark" (不是 "x" — 後者 Icon component 沒對應)', () => {
-    expect(EDIT_TRIP_SRC).toMatch(/<Icon name="x-mark"/);
-    expect(EDIT_TRIP_SRC).not.toMatch(/<Icon name="x"\s*\/>/);
-  });
-
-  it('v2.33.7: 中間天 gap 偵測 + dashed placeholder 加回功能', () => {
-    // gap detection helpers
-    expect(EDIT_TRIP_SRC).toMatch(/function daysBetween/);
-    expect(EDIT_TRIP_SRC).toMatch(/function shiftDateByDays/);
-    expect(EDIT_TRIP_SRC).toMatch(/function chineseDayOfWeek/);
-    // handleRestoreDay 呼叫 POST position: 'insert', date
-    expect(EDIT_TRIP_SRC).toMatch(/handleRestoreDay = useCallback/);
-    expect(EDIT_TRIP_SRC).toMatch(/body: \{ position: 'insert', date \}/);
-    // gap placeholder render with testid
-    expect(EDIT_TRIP_SRC).toMatch(/data-testid=\{`edit-trip-day-gap-\$\{gapDate\}`\}/);
-    expect(EDIT_TRIP_SRC).toMatch(/className="tp-edit-day-gap"/);
-    expect(EDIT_TRIP_SRC).toMatch(/加回 \$\{formatShortDate\(gapDate\)\}/);
-    // CSS .tp-edit-day-gap
-    expect(EDIT_TRIP_SRC).toMatch(/\.tp-edit-day-gap\s*\{[\s\S]{0,500}border: 1px dashed/);
-  });
-
   it('取代既有 read-only date section（不再 render tp-edit-date-readonly）', () => {
     expect(EDIT_TRIP_SRC).not.toMatch(/data-testid="edit-trip-date-readonly"/);
     expect(EDIT_TRIP_SRC).not.toMatch(/修改日期請另建新行程/);
   });
 
-  it('section testid edit-trip-days-section + loading placeholder', () => {
-    expect(EDIT_TRIP_SRC).toMatch(/data-testid="edit-trip-days-section"/);
-    expect(EDIT_TRIP_SRC).toMatch(/data-testid="edit-trip-days-loading"/);
-  });
-
   it('儲存變更 button label 不再寫 dateRange const（避免 unused var）', () => {
     expect(EDIT_TRIP_SRC).not.toMatch(/const dateRange = original\?\.startDate/);
-  });
-
-  it('「加一天」用共用整寬按鈕', () => {
-    expect(EDIT_TRIP_SRC.match(/className="tp-edit-day-add-card tp-btn tp-btn-block"/g)).toHaveLength(2);
-  });
-
-  it('v2.33.3: day row 顯示 「N 個景點 · X km」對齊 mockup', () => {
-    expect(EDIT_TRIP_SRC).toMatch(/function computeTotalKm/);
-    expect(EDIT_TRIP_SRC).toMatch(/totalKm: computeTotalKm\(d\.timeline\)/);
-    // Conditional render: 有 km 顯示「· X km」，無則只「N 個景點」
-    expect(EDIT_TRIP_SRC).toMatch(
-      /d\.totalKm != null[\s\S]{0,200}`\$\{d\.entryCount\} 個景點 · \$\{d\.totalKm\} km`/,
-    );
-  });
-
-  it('v2.33.2: date 顯示用 formatShortDate (mockup 對齊 M/D 短格式)', () => {
-    expect(EDIT_TRIP_SRC).toMatch(/function formatShortDate/);
-    // day row date 呼叫 formatShortDate
-    expect(EDIT_TRIP_SRC).toMatch(
-      /\$\{formatShortDate\(d\.date\)\}（\$\{d\.dayOfWeek/,
-    );
-    // header date range 也用 formatShortDate
-    expect(EDIT_TRIP_SRC).toMatch(/formatShortDate\(days\[0\]!\.date\)/);
-    expect(EDIT_TRIP_SRC).toMatch(/formatShortDate\(days\[days\.length - 1\]!\.date\)/);
-    // ConfirmModal 內也用
-    expect(EDIT_TRIP_SRC).toMatch(/formatShortDate\(pendingDelete\.date\)/);
   });
 });

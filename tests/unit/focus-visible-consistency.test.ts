@@ -61,11 +61,6 @@ const TARGETS: Array<[file: string, fragment: string]> = [
   ['css/tokens.css', '.tp-input-short:has('],
   ['css/tokens.css', 'input.tp-input-short'],
   ['css/tokens.css', 'select.tp-input-short'],
-  ['src/components/trip/_tripFormStyles.ts', '.tp-new-form-row input'],
-  ['src/components/trip/_tripFormStyles.ts', '.tp-new-form-row textarea'],
-  ['src/components/trip/_tripFormStyles.ts', '.tp-edit-row input[type="text"]'],
-  ['src/components/trip/_tripFormStyles.ts', '.tp-edit-row textarea'],
-  ['src/components/trip/_tripFormStyles.ts', '.tp-edit-row select'],
   // 稽核時另外發現的同型欄位
   ['css/tokens.css', ':where('],
   ['css/tokens.css', '.tp-titlebar-trip-search'],

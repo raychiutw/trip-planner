@@ -29,7 +29,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe('TripPageHost — 開關第三欄面板不重新抓中欄行程資料', () => {
-  test('桌機：/trips?selected=X → 開啟編輯行程面板 → 關閉，關閉這一步不再多打 days API', async ({ page }) => {
+  test('桌機：/trips?selected=X → 開啟編輯行程視窗 → 關閉，關閉這一步不再多打 days API', async ({ page }) => {
     test.skip(test.info().project.name !== 'chromium', '只需一個桌機 viewport 驗證，避免重複跑');
     await page.setViewportSize({ width: 1440, height: 900 });
 
@@ -74,7 +74,7 @@ test.describe('TripPageHost — 開關第三欄面板不重新抓中欄行程資
 
     // 關閉面板，回到 /trips?selected=X。這是本次修復的核心場景：owner 回報
     // 「開關」都會刷新，第一版只驗過「開啟」半段，這裡明確驗「關閉」。
-    await page.getByTestId('stack-panel-close').click();
+    await page.getByTestId('edit-trip-done').click();
     await expect(page).toHaveURL(new RegExp(`/trips\\?selected=${TRIP_ID}`));
     await expect(page.getByTestId('trip-main-portal')).toBeVisible({ timeout: 10000 });
 
@@ -89,6 +89,6 @@ test.describe('TripPageHost — 開關第三欄面板不重新抓中欄行程資
 
     await page.goto(`/trip/${TRIP_ID}/edit`);
     await expect(page.getByTestId('trip-main-portal')).toBeVisible({ timeout: 10000 });
-    await expect(page.getByTestId('stack-panel-header')).toBeVisible();
+    await expect(page.getByTestId('edit-trip-page')).toBeVisible();
   });
 });
