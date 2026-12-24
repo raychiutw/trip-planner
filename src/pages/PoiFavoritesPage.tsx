@@ -430,14 +430,23 @@ export default function PoiFavoritesPage() {
     if (shellRef.current) shellRef.current.scrollTop = 0;
   }
 
+  function focusControl(testId: string) {
+    shellRef.current?.querySelector<HTMLElement>(`[data-testid="${testId}"]`)?.focus({ preventScroll: true });
+  }
+
   const wasInSelectionRef = useRef(false);
   useEffect(() => {
     if (wasInSelectionRef.current === inSelection) return;
     wasInSelectionRef.current = inSelection;
     const testId = !inSelection ? 'favorites-more-trigger'
       : anchorIdRef.current === null ? 'favorites-select-all' : `favorites-check-${anchorIdRef.current}`;
-    shellRef.current?.querySelector<HTMLElement>(`[data-testid="${testId}"]`)?.focus({ preventScroll: true });
+    focusControl(testId);
   }, [inSelection]);
+
+  function openFilters() {
+    focusControl('favorites-filter-titlebar');
+    setFiltersOpen(true);
+  }
 
   function toggleSelection(id: number) {
     anchorIdRef.current = id;
@@ -529,7 +538,7 @@ export default function PoiFavoritesPage() {
           title="選取收藏"
           headingLevel="h1"
           leading={{ kind: 'text', label: allVisibleSelected ? '取消全選' : '全選', onPress: allVisibleSelected ? clearSelection : selectAllVisible, disabled: deletingSelected || visibleFavorites.length === 0, testId: 'favorites-select-all' }}
-          action={phone ? { icon: 'filter-lines', label: filterLabel, onPress: () => setFiltersOpen(true), disabled: deletingSelected, testId: 'favorites-filter-titlebar' } : undefined}
+          action={phone ? { icon: 'filter-lines', label: filterLabel, onPress: openFilters, disabled: deletingSelected, testId: 'favorites-filter-titlebar' } : undefined}
           confirm={{ label: '完成', onPress: endSelection, disabled: deletingSelected, testId: 'favorites-select-done' }}
         />
       ) : (
@@ -554,7 +563,7 @@ export default function PoiFavoritesPage() {
                 <button
                   type="button"
                   className={`tp-titlebar-action${activeFilters.length ? ' is-active' : ''}`}
-                  onClick={() => setFiltersOpen(true)}
+                  onClick={openFilters}
                   disabled={!hasFavorites}
                   aria-haspopup="dialog"
                   aria-label={filterLabel}
