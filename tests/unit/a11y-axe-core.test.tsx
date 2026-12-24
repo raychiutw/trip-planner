@@ -114,7 +114,7 @@ describe('a11y — axe-core wcag2a + wcag2aa（task 5.1+5.2）', () => {
 
   it('StackPanelHeader 0 violations（‹/✕ aria-label + heading）', async () => {
     const { container } = render(
-      withRouter(<StackPanelHeader title="加入景點" onBack={() => {}} onClose={() => {}} />),
+      withRouter(<StackPanelHeader title="新增停留點" onBack={() => {}} onClose={() => {}} />),
     );
     const violations = await runAxe(container);
     expect(violations, describeViolations(violations)).toEqual([]);
@@ -124,7 +124,7 @@ describe('a11y — axe-core wcag2a + wcag2aa（task 5.1+5.2）', () => {
     const { container } = render(
       withRouter(
         <SheetStackProvider value={{ inStack: true, closeStack: () => {} }}>
-          <OperationShell shellClassName="tp-op-x" testId="op-x" title="編輯景點" back={() => {}}>
+          <OperationShell shellClassName="tp-op-x" testId="op-x" title="編輯停留點" back={() => {}}>
             <div>面板內容</div>
           </OperationShell>
         </SheetStackProvider>,

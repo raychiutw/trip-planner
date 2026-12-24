@@ -34,7 +34,7 @@ test('timeline 列 ⋯ 在觸控下完全不透明且可點', async ({ page }) =
   await expect(more).toBeVisible({ timeout: 10000 });
   expect(await opacityOf(more)).toBe(1);
   await more.tap();
-  await expect(page.getByRole('menuitem', { name: '重新排序' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: '調整順序' })).toBeVisible();
 });
 
 test('行程筆記 grip 在觸控下常駐', async ({ page }) => {

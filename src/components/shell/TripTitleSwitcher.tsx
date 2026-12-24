@@ -14,6 +14,7 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import SearchField from '../shared/SearchField';
 
 export interface TripTitleSwitcherItem {
   tripId: string;
@@ -60,7 +61,7 @@ export default function TripTitleSwitcher({
       if (!rootRef.current?.contains(t) && !dropdownRef.current?.contains(t)) setOpen(false);
     }
     function onEsc(e: KeyboardEvent) {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key === 'Escape' && !e.defaultPrevented) setOpen(false);
     }
     document.addEventListener('mousedown', onDocClick);
     document.addEventListener('keydown', onEsc);
@@ -173,13 +174,10 @@ export default function TripTitleSwitcher({
           {showSearch && (
             // W6 長清單搜尋。此搜尋是行程選擇器內的 scoped 搜尋（spec §6），非頁面內容搜尋，
             // 不與 W7「地圖/聊天/帳號不顯 page-level 搜尋」衝突（W7 guard 讀頁面檔、非本元件）。
-            <input
-              type="search"
-              className="tp-titlebar-trip-search"
-              placeholder="搜尋行程…"
+            <SearchField
+              label="搜尋行程"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              aria-label="搜尋行程"
+              onChange={setQuery}
               data-testid={`${testIdPrefix}-trip-search`}
               autoFocus
             />

@@ -3,8 +3,8 @@ import { resolvePage } from '../../src/hooks/useDocumentTitle';
 
 describe('resolvePage 路由對應頁名', () => {
   const cases: Array<[string, string, boolean]> = [
-    ['/trip/abc/add-custom-stop', '自訂景點', true],
-    ['/trip/abc/add-stop', '加入景點', true],
+    ['/trip/abc/add-custom-stop', '自訂停留點', true],
+    ['/trip/abc/add-stop', '新增停留點', true],
     ['/trip/abc/stop/9/map', '地圖', true],
     ['/trip/abc', '行程', true],
     ['/trips/new', '新增行程', false],

@@ -9,12 +9,13 @@
  *
  * 完成後 fire-and-forget recompute travel + navigate 回 trip view。
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useStackSearchParams } from '../hooks/useStackSearchParams';
 import OperationShell from '../components/shell/OperationShell';
 import TitleBarPrimaryAction from '../components/shell/TitleBarPrimaryAction';
 import Icon from '../components/shared/Icon';
+import SearchField from '../components/shared/SearchField';
 import ToastContainer, { showToast } from '../components/shared/Toast';
 import { useNavigateBack } from '../hooks/useNavigateBack';
 import { usePoiSearch } from '../hooks/usePoiSearch';
@@ -146,50 +147,7 @@ const SCOPED_STYLES = `
   color: var(--color-accent-text);
   font-weight: 700;
 }
-.tp-change-poi-search-row {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 14px;
-}
-.tp-change-poi-search {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-}
-.tp-change-poi-search .svg-icon {
-  position: absolute;
-  left: 12px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 16px;
-  height: 16px;
-  color: var(--color-muted);
-  pointer-events: none;
-}
-.tp-change-poi-search input {
-  appearance: none;
-  -webkit-appearance: none;
-  width: 100%;
-  min-height: 44px;
-  padding: 8px 14px 8px 36px;
-  border: 1px solid var(--color-border-control);
-  border-radius: var(--radius-full);
-  background: var(--color-secondary);
-  font: inherit;
-  font-size: var(--font-size-callout);
-  color: var(--color-foreground);
-  -webkit-text-fill-color: var(--color-foreground);
-  caret-color: var(--color-foreground);
-  outline: none;
-}
-.tp-change-poi-search input:focus { border-color: var(--color-accent); }
-.tp-change-poi-search input:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
-.tp-change-poi-search input::placeholder {
-  color: var(--color-muted);
-  -webkit-text-fill-color: var(--color-muted);
-  opacity: 1;
-}
-.tp-change-poi-filter-btn { flex-shrink: 0; }
+.tp-change-poi-search { margin-bottom: 14px; }
 .tp-change-poi-filter-sheet {
   margin: 0 0 12px;
   padding: 12px;
@@ -434,7 +392,7 @@ interface SelectedPoi {
 
 function reportTravelResult(recompute: Promise<boolean>) {
   void recompute.then((ok) => {
-    if (!ok) showToast(recomputeFailedMessage('景點已儲存，但車程更新失敗，重新整理後再試'), 'info', 5000);
+    if (!ok) showToast(recomputeFailedMessage('停留點已儲存，但車程更新失敗，重新整理後再試'), 'info', 5000);
   });
 }
 
@@ -485,7 +443,7 @@ export default function ChangePoiPage({ step }: ChangePoiPageProps = {}) {
   const rawTab = searchParams.get('tab');
   const tab: Tab = rawTab === 'favorites' ? 'favorites' : rawTab === 'custom' ? 'custom' : 'search';
   const pageTitle =
-    mode === 'new' ? '新增景點' : mode === 'alternate' ? '加入備選' : '換景點';
+    mode === 'new' ? '新增停留點' : mode === 'alternate' ? '加入備選' : '換景點';
   const submitLabel =
     mode === 'new' ? '加入行程' : pageTitle;
 
@@ -508,7 +466,6 @@ export default function ChangePoiPage({ step }: ChangePoiPageProps = {}) {
   // concurrent multi-POI mutation (other tab swap / EditEntryPage) flips us to 409
   // STALE_ENTRY instead of silently overwriting.
   const [entryPoisVersion, setEntryPoisVersion] = useState<string | null>(null);
-  const inputRef = useRef<HTMLInputElement | null>(null);
 
   // v2.31.98: 自訂 tab state（同 AddStopPage 模式）。
   const [customTitle, setCustomTitle] = useState('');
@@ -537,8 +494,8 @@ export default function ChangePoiPage({ step }: ChangePoiPageProps = {}) {
   });
   const searchResults = searchState.results;
 
-  const handleSearchInput = useCallback((event: FormEvent<HTMLInputElement>) => {
-    setQuery(event.currentTarget.value);
+  const handleSearchInput = useCallback((next: string) => {
+    setQuery(next);
     selection.clear();
     setSearchCatOverride(null);
   }, [selection]);
@@ -634,7 +591,7 @@ export default function ChangePoiPage({ step }: ChangePoiPageProps = {}) {
         if (mode === 'new') {
         const body = { name: title, lat: customCoord.lat, lng: customCoord.lng, source: 'custom' as const, poi_type: customCategory };
           const r = await createEntry(tripId, newDayNum, body);
-          if (!r.ok) throw new Error(`新增景點失敗 (${r.status}): ${r.message.slice(0, 200)}`);
+          if (!r.ok) throw new Error(`新增停留點失敗 (${r.status}): ${r.message.slice(0, 200)}`);
           reportTravelResult(r.recompute);
           const created = r.data ?? {};
           if (created.id) {
@@ -688,7 +645,7 @@ export default function ChangePoiPage({ step }: ChangePoiPageProps = {}) {
               poi_type: searchCatOverride ?? mapGooglePrimaryTypeToPoiType(selected.category),
             };
         const r = await createEntry(tripId, newDayNum, body);
-        if (!r.ok) throw new Error(`新增景點失敗 (${r.status}): ${r.message.slice(0, 200)}`);
+        if (!r.ok) throw new Error(`新增停留點失敗 (${r.status}): ${r.message.slice(0, 200)}`);
         reportTravelResult(r.recompute);
         const created = r.data ?? {};
         if (created.id) {
@@ -878,34 +835,26 @@ export default function ChangePoiPage({ step }: ChangePoiPageProps = {}) {
               )}
             </div>
 
-            <div className="tp-change-poi-search-row">
-              <div className="tp-change-poi-search">
-                <Icon name="search" />
-                <input
-                  ref={inputRef}
-                  type="text"
-                  defaultValue={query}
-                  onInput={handleSearchInput}
-                  onChange={handleSearchInput}
-                  onCompositionEnd={handleSearchInput}
-                  autoComplete="off"
-                  enterKeyHint="search"
-                  placeholder="搜尋景點、餐廳、住宿⋯"
-                  data-testid="change-poi-search-input"
-                />
-              </div>
-              <button
-                type="button"
-                className="tp-change-poi-filter-btn tp-btn tp-btn-inline"
-                onClick={() => setFilterSheetOpen((open) => !open)}
-                aria-label="篩選"
-                aria-expanded={filterSheetOpen}
-                data-testid="change-poi-filter-btn"
-              >
-                <Icon name="filter" />
-                <span>篩選</span>
-              </button>
-            </div>
+            <SearchField
+              className="tp-change-poi-search"
+              label="搜尋景點、餐廳、住宿"
+              value={query}
+              onChange={handleSearchInput}
+              data-testid="change-poi-search-input"
+              trailing={(
+                <button
+                  type="button"
+                  className="tp-btn tp-btn-inline"
+                  onClick={() => setFilterSheetOpen((open) => !open)}
+                  aria-label="篩選"
+                  aria-expanded={filterSheetOpen}
+                  data-testid="change-poi-filter-btn"
+                >
+                  <Icon name="filter" />
+                  <span>篩選</span>
+                </button>
+              )}
+            />
 
             {filterSheetOpen && (
               <div className="tp-change-poi-filter-sheet" role="region" aria-label="篩選" data-testid="change-poi-filter-sheet">

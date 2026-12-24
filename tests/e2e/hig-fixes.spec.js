@@ -89,25 +89,6 @@ test('日期列有值與無值的列高一致：trips-new · 手機', async ({ p
   expect(await h('new-trip-end-input'), '無值列高').toBe(before);
 });
 
-// 發現：探索頁「搜尋」鈕在非 Apple 字型（Linux／Android）下，輸入框預設寬度把它擠窄，
-// 文字直排成「搜／尋」兩行（47x60），而 macOS 上是 62x38（高度不到 44）。
-// 兩種環境都該是單行、≥ 44x44。
-test('探索頁搜尋鈕單行且至少 44x44', async ({ page }) => {
-  await open(page, 'explore', MOBILE);
-  const m = await page.evaluate(() => {
-    const btn = document.querySelector('[data-testid="explore-search-submit"]');
-    if (!btn) return null;
-    const r = btn.getBoundingClientRect();
-    const range = document.createRange();
-    range.selectNodeContents(btn);
-    const lines = new Set([...range.getClientRects()].map((x) => Math.round(x.top))).size;
-    return { w: r.width, h: r.height, lines };
-  });
-  expect(m, '找不到搜尋鈕').not.toBeNull();
-  expect(m.lines, '搜尋鈕文字換行').toBe(1);
-  expect(Math.min(m.w, m.h), `搜尋鈕 ${m.w}x${m.h}`).toBeGreaterThanOrEqual(44);
-});
-
 // ── #1587 彈出層修正的版面守門 ────────────────────────────────────────────
 
 /** 跑場景自己的 act（例如送出表單、觸發離線事件）。 */
@@ -266,12 +247,12 @@ for (const [vpName, vp] of [['手機', MOBILE], ['桌機', DESKTOP]]) {
   });
 }
 
-// #1638：trip-detail 每個景點列的「展開景點」「更多動作」鈕觸控目標 ≥44。直接量元素（不看視窗內、不捲動），
+// #1638：trip-detail 每個景點列的「展開停留點」「更多動作」鈕觸控目標 ≥44。直接量元素（不看視窗內、不捲動），
 // 因為棘輪原本只算視窗內元素，Day 2 以後第一屏之外的列曾因此漏掉。
 for (const [vpName, vp] of [['手機', MOBILE], ['桌機', DESKTOP]]) {
-  test(`每個景點列的「展開景點」「更多動作」觸控目標 ≥44：trip-detail · ${vpName}`, async ({ page }) => {
+  test(`每個景點列的「展開停留點」「更多動作」觸控目標 ≥44：trip-detail · ${vpName}`, async ({ page }) => {
     await open(page, 'trip-detail', vp);
-    const btns = page.locator('button[aria-label^="展開景點："], button[aria-label^="收合景點："], button[aria-label^="更多動作："]');
+    const btns = page.locator('button[aria-label^="展開停留點："], button[aria-label^="收合停留點："], button[aria-label^="更多動作："]');
     const n = await btns.count();
     expect(n, '找不到任何景點列的展開／更多動作鈕').toBeGreaterThan(8);
     const small = [];

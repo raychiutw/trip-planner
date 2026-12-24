@@ -26,6 +26,8 @@ import { showToast } from '../shared/Toast';
 import TravelPill from './TravelPill';
 import type { TimelineEntryData } from './TimelineEvent';
 import { dayNumFromId } from '../../lib/entryAction';
+import { useStopSort } from '../../hooks/useStopSort';
+import { useCanEditEntries } from '../../contexts/EntryEditAccessContext';
 import { useDragDrop } from '../../hooks/useDragDrop';
 import { useTripSegments } from '../../hooks/useTripSegments';
 import { getTimelineEntryDisplayTitle } from '../../lib/stopDisplay';
@@ -64,15 +66,13 @@ const TimelineRail = memo(function TimelineRail({ events, nowIndex = -1, dayId, 
     const focusId = focus ? Number(focus) : NaN;
     return Number.isFinite(focusId) && events.some((e) => e.id === focusId) ? focusId : null;
   });
-  // rev2 Section 02：排序模式（⋯ menu「重新排序」進入）— per-rail（每天一個 rail 實例）。
-  // 進入後所有 row 顯 grip 可拖；drag 觸發 refetch（events 變）時不重置，否則每拖一次就退出。
-  const [sortMode, setSortMode] = useState(false);
-  const enterSortMode = useCallback(() => setSortMode(true), []);
   // PR-K：local order override — drag-end 後立即套用 optimistic order，等
   // backend PATCH 完成 + tp-entry-updated 觸發 refetch 再用 fresh data 覆蓋。
   const [orderOverride, setOrderOverride] = useState<{ lifecycle: number; ids: number[] } | null>(null);
   const tripId = useTripId();
   const allDays = useTripDays();
+  // 排序模式是整趟行程的（#1917）：記在網址，所有天一起進出，拖曳後 refetch 也不會退出。
+  const { sorting: sortMode, start: enterSortMode } = useStopSort(tripId, useCanEditEntries());
   const scope = `${tripId ?? ''}:${dayId ?? ''}`;
   const currentScope = useRef({ scope, lifecycle: 0 });
   if (currentScope.current.scope !== scope) currentScope.current = { scope, lifecycle: currentScope.current.lifecycle + 1 };
@@ -223,7 +223,7 @@ const TimelineRail = memo(function TimelineRail({ events, nowIndex = -1, dayId, 
               || entry.masterLat == null || entry.masterLng == null);
           return (
             <div key={entry.id ?? i} className="tp-rail-row-wrap">
-              {i > 0 && (travelObj || segment || pairMissing) && (
+              {!sortMode && i > 0 && (travelObj || segment || pairMissing) && (
                 <TravelPill
                   type={travelObj?.type ?? null}
                   desc={travelObj?.desc ?? null}
@@ -271,11 +271,6 @@ const TimelineRail = memo(function TimelineRail({ events, nowIndex = -1, dayId, 
             </div>
           );
         })}
-        {sortMode && (
-          <div className="tp-rail-sort-done">
-            <button type="button" onClick={() => setSortMode(false)}>完成排序</button>
-          </div>
-        )}
       </div>
         </SortableContext>
       </RailDndScope>

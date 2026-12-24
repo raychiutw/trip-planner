@@ -1,7 +1,8 @@
 /** 無 ⌘/Ctrl 的快捷鍵（⌥⇧N、⌥⇧S）在輸入框內不攔截，Mac 才打得出 Option+Shift 特殊字元。 */
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
-import { renderHook, cleanup } from '@testing-library/react';
+import { act, renderHook, cleanup, waitFor } from '@testing-library/react';
 import { useGlobalShortcuts } from '../../src/lib/globalShortcuts';
+import { useSidebarState } from '../../src/lib/sidebarCollapse';
 
 let clicked = 0;
 beforeEach(() => {
@@ -41,5 +42,15 @@ describe('globalShortcuts 輸入框守衛', () => {
     renderHook(() => useGlobalShortcuts());
     press(document.getElementById('i')!, { code: 'KeyF', altKey: true, metaKey: true });
     expect(s).toBe(1);
+  });
+  it('搜尋欄在收起的側欄裡：先叫出側欄再聚焦', async () => {
+    document.body.insertAdjacentHTML('beforeend', '<aside class="app-shell-sidebar" style="visibility:hidden"><input data-shortcut="search" id="q"/></aside>');
+    const q = document.getElementById('q')!;
+    const { result } = renderHook(() => { useGlobalShortcuts(); return useSidebarState(); });
+    expect(result.current).toBe('hidden');
+    act(() => { press(document.body, { code: 'KeyF', altKey: true, metaKey: true }); });
+    expect(result.current).toBe('drawer');
+    q.parentElement!.style.visibility = 'visible';
+    await waitFor(() => expect(document.activeElement).toBe(q));
   });
 });

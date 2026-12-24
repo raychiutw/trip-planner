@@ -388,7 +388,7 @@ POI 類型 → tone，由 `deriveTypeMeta`／`poiTypeToTone`（`src/lib/timeline
 
 ### 對齊 Apple 內建 App（iOS 27）（[ADR-0021](docs/adr/0021-form-chrome-follows-apple-built-in-apps.md)、[ADR-0022](docs/adr/0022-app-and-web-share-one-look.md)）
 
-> **隨 #1908 實作。** 色彩與按鈕已由 #1925 實作；標題列、iPad 版面已由 #1926 實作；搜尋與表單由後續票實作。與本文件其他段落衝突時以本段為準。參考畫面與尺寸見[研究](docs/research/2026-12-24-apple-app-conventions-iphone-ipad.md)。App 版的同一套規則在 trip-planner.flutter 的 `DESIGN.md` §4.3。
+> **隨 #1908 實作。** 色彩與按鈕已由 #1925 實作；標題列、iPad 版面已由 #1926 實作；搜尋由 #1914 實作；表單由後續票實作。與本文件其他段落衝突時以本段為準。參考畫面與尺寸見[研究](docs/research/2026-12-24-apple-app-conventions-iphone-ipad.md)。App 版的同一套規則在 trip-planner.flutter 的 `DESIGN.md` §4.3。
 
 **色彩（App 與 Web 相同）**
 
@@ -466,6 +466,8 @@ POI 類型 → tone，由 `deriveTypeMeta`／`poiTypeToTone`（`src/lib/timeline
 - 用鍵盤送出，不放搜尋按鈕。能即時篩選的清單就邊打邊篩。
 - 篩選套用時，清單上方寫出條件並可清除。
 - iPad 與桌機：行程過濾放側欄頂部；探索放內容頂部。
+- 實作是 `components/shared/SearchField.tsx`（樣式 `.tp-search`）與 `FilterCondition.tsx`，每一頁都用同一個，不另寫。✕ 清空文字並離開欄位；Escape 先清文字，沒有文字時才輪到外層的視窗或選單；觸控裝置按 Enter 會收起鍵盤。
+- 行程搜尋的文字是共用的（`lib/tripSearch.ts`）：720 以下在清單上方輸入，以上在側欄輸入，側欄與清單一起篩，清單上方只寫條件。側欄收起時 `⌥⌘F` 會先叫出側欄。
 
 **選單**
 
@@ -559,12 +561,12 @@ POI 類型 → tone，由 `deriveTypeMeta`／`poiTypeToTone`（`src/lib/timeline
 ### Desktop Sidebar（`DesktopSidebar`）
 - 720 以上使用；1024 以上固定，720 到 1023 收起、可以叫出來（見 Breakpoints）。
 - **整欄隱藏（#1708，原型 #1704 變體 A，owner 2026-11-14）：** 側欄最下面有切換鈕（`sidebar.left` 圖示，`aria-expanded`／`aria-controls`，快捷鍵 ⌥⇧S）；收合＝整欄隱藏、不留圖示窄欄，中欄推到最左，切換鈕改浮在標題列最左。預設展開；視窗 <1024 一律收起，叫出來是浮在主區上（#1926）。寬視窗的手動選擇存 `localStorage`（`tp-sidebar-collapsed`）；窄視窗的展開只是暫時狀態，跨過 1024px 即重設，因此自動行為不覆寫手動偏好。減少動態效果時欄寬不做動畫。狀態在 `src/lib/sidebarCollapse.ts`。
-- **內容（#1926，照 #1911 原型）**：由上而下＝主導覽（行程／地圖／分帳／收藏／探索／Bot）→ 小標「行程」→ 「搜尋行程」灰底膠囊 → 行程清單（`useMyTrips`）。沒有品牌列，也沒有帳號列（帳號在標題列右上）。清單項的目的地見「側欄點行程」。
+- **內容（#1926，照 #1911 原型）**：由上而下＝「搜尋行程」灰底膠囊 → 主導覽（行程／地圖／分帳／收藏／探索／Bot）→ 小標「行程」→ 行程清單（`useMyTrips`）。沒有品牌列，也沒有帳號列（帳號在標題列右上）。清單項的目的地見「側欄點行程」。
 - 清單狀態：`trips===undefined` → skeleton（不先渲染空態）；`[]` → 「尚無行程」；有資料 → 逐行 `.tp-trip-item`。
 - Primary nav 順序+ active route patterns 由 `navItems.ts`（`PRIMARY_NAV_ITEMS`／`SIDEBAR_NAV_ITEMS` + `isItemActive`／`sidebarActiveKey`）單一來源掌管，`GlobalBottomNav`（手機膠囊）共用同一份；在 `/explore` 只有側欄的「探索」選中；nav testid＝`sidebar-nav-<key>`（vs 膠囊 `global-bottom-nav-<key>`）。
 - **材質＝實底、圓角浮起（#1689、#1926）**：`background: var(--color-secondary)`、圓角 24、`--shadow-md`，沒有右側分隔線；不用半透明、不掛 `tp-glass`；外框寬 218，不做 icon rail。顏色都走主 app token，淺深色自動切換。
 - Active state（#1707、#1926，ADR-0013）：**主導覽與目前行程用同一個樣式**＝`--color-accent-bg` 底、`--color-selected-fg` 文字、字重 600；主導覽的圖示換實心。未選項目的文字與圖示是 `--color-foreground`。目前行程不用左側短條。
-- 「我的行程」清單（#1709，#1704 變體 A）：清單上方常駐搜尋欄（「搜尋行程」，即時篩選，有文字時出現清除鈕）；單行列分兩組——「進行中／即將出發」（結束日 ≥ 今天或無日期，不折疊）與「過去」（可折疊、預設折疊；目前行程在裡面時預設展開、標題顯示筆數；過濾命中過去行程時自動展開）；已歸檔不列入。`.tp-trip-item` 帶 `flex-shrink:0` 避免列被壓扁。
+- 「我的行程」清單（#1709，#1704 變體 A）：側欄最頂常駐搜尋欄（`SearchField`「搜尋行程」，即時篩選，不隨清單捲動；與行程清單頁共用文字，#1914）；單行列分兩組——「進行中／即將出發」（結束日 ≥ 今天或無日期，不折疊）與「過去」（可折疊、預設折疊；目前行程在裡面時預設展開、標題顯示筆數；過濾命中過去行程時自動展開）；已歸檔不列入。`.tp-trip-item` 帶 `flex-shrink:0` 避免列被壓扁。
 - `/trip/:id/map` 與 `/trip/:id/stop/:eid/map` active item = 地圖；其他 `/trip/:id/*` active item = 行程。
 - 不和 page titlebar 重複放頁面說明文字。
 
@@ -760,9 +762,11 @@ owner 2026-07-18「6 條全接」+ 2026-07-21「桌機三欄 shell panel 化」�
 - **Grid（`.tp-rail-item`）**：resting = `編號 node(24) | body(1fr)`（桌機手機統一、無常駐 grip 欄 → Apple 乾淨列）；排序模式才插 grip 欄 = `grip(24) | node(24) | body(1fr)`。grip/node/head 皆無顯式 `grid-column`，靠 source order 自動落欄、兩模板通用。類型 icon tile 已退場（v2.55.90），**編號 node 為 route spine 唯一 leading 元素**、類型走 sub-line label；飯店也納入當日連續 stop 編號，不以住宿 icon 取代序號。
 - **Typography**（對齊 mockup `.stop-n:291` / `.stop-s:296`）：標題 `.tp-rail-name` = `--font-size-headline`（17px 桌機 / `--font-size-callout` 16px 手機）/ **weight 500（medium，非 bold；Apple Music track row 質感）** / `letter-spacing: -0.012em`（SF 式緊排）/ nowrap ellipsis；**選中（`[data-expanded]`）→ 600**。副標 `.tp-rail-sub` = `--font-size-subheadline`（15px）/ `letter-spacing: -0.006em` muted，inline 串接 time chip · 類型 · 停留 · ★rating · desc。（先前 15/11px 太小是「不像 Apple」主因；標題此處刻意用 500 medium 而非 card-title 700，為 Apple Music track row 例外。）
 - **內縮分隔線**（mockup `.stop-c::after:278`）：列間 hairline 走 `.tp-rail-item::after`（`left: 44px` 桌機 / `36px` 手機 = padding+node+gap，對齊文字起點）而非全寬 border-bottom；hover / 展開 / 末列隱藏。Apple 列表簽名細節。
-- **動作 = ⋯ context menu**：row 右側 `.tp-rail-head-actions` = ⋯ trigger（桌機 hover/focus/menu-open 才顯、觸控恆顯）+ 展開 caret。⋯ 用**原生 Popover API**（top-layer 自動逃 `.tp-rail-content` 的 overflow:hidden、light-dismiss、鍵盤 ↑↓/Home/End）。menu 分組（destructive 獨立末組）：**在地圖開啟｜編輯備註 / 換景點 / 編輯景點｜重新排序 / **上移一格 / 下移一格**（W13 拖拉 a11y：VoiceOver/觸控不靠拖曳的替代排序，首列無上移、末列無下移，與拖曳共用 `applyReorder`→`/entries/batch`）/ 複製到其他天 / 移到其他天｜刪除景點（紅）**。testid 沿用舊 toolbar（`timeline-rail-edit/-delete/-copy-open/-move-open-N`）。展開明細只留**資訊面**（景點說明 / 備註 inline / 備選景點），**無 action 工具列**（`.tp-rail-actions` 已移除）。
-- **右鍵 / 鍵盤開選單（#1694）**：`RailRowMenu` 收 `contextTargetRef`，該元素上**右鍵**（游標位置開）、**Shift+F10 / 選單鍵**（元素左側垂直置中開）開出和 ⋯ 同一個選單；輸入框、連結、選單內保留瀏覽器原生行為。列內聚焦（非輸入框）按 **Delete** 開「刪除景點」同一個 ConfirmModal（排序模式停用）。**同一個機制延伸到（#1695）**：行程卡與側欄行程列（`TripCardMenu` 收 `contextTargetRef`；側欄行程列用 `hideTrigger`，不渲染 ⋯，與 `RailRowMenu` 同名；Delete 鍵都走 `onDeleteKey`）、收藏卡（`RailRowMenu` + `hideTrigger`：加入行程｜移除收藏〔紅、末組〕；Delete 對該卡開「移除收藏」確認，卡片已在選取中則沿用整組選取）。三者共用 `useContextMenuTrigger`（`src/hooks/`；右鍵 / Shift+F10 / 選單鍵 / Delete），不另做第二套。**權限一份**：選單項、右鍵、Delete 同一個判斷——刪除行程與歸檔 owner-only（`isTripOwner`，旅伴沒有該選單項、Delete 鍵不動作）；刪除景點要求非 viewer（`canEditTrip` → `EntryEditAccessContext`，預設 fail-closed；與後端 `hasWritePermission` 的 `role != 'viewer'` 一致，`/api/my-trips` 沒帶 role 時退回 `ownerUserId`）。
-- **排序模式**：⋯「重新排序」→ `.tp-rail-body[data-sort-mode]`：所有列顯 grip、可拖（dnd-kit，`useSortable` disabled 由 sortMode gate）、底部 sticky「完成排序」bar 退出。resting 列不放常駐 grip（拖拉排序在 ⋯ 內，非列上 icon）。
+- **動作 = ⋯ context menu（#1917）**：row 右側 `.tp-rail-head-actions` = ⋯ trigger（桌機 hover/focus/menu-open 才顯、觸控恆顯）+ 展開 caret。選單用**原生 Popover API**（top-layer、light-dismiss、鍵盤方向鍵／Home／End），項目在開啟時才 render。分組：**在地圖開啟｜編輯停留點 / 編輯備註 / 換景點｜調整順序 / 上移一格 / 下移一格 / 移到其他天 / 複製到其他天（整組沒有圖示）｜刪除停留點（紅）**。暫時不能用的項目變淡（第一格不能上移、最後一格不能下移、只有一天不能換天、沒有位置不能開地圖）；沒有權限的項目不出現，檢視成員只有「在地圖開啟」。上移／下移是不靠拖曳的替代排序，與拖曳共用 `applyReorder`→`/entries/batch`。展開明細只留**資訊面**（景點說明 / 備註 inline / 備選景點），無 action 工具列。
+- **行程選單（#1917）**：上排快捷〔分享｜共編｜健檢〕，下面〔編輯行程、調整順序、行程筆記〕→〔列印、下載 PDF、匯出 JSON〕→〔歸檔〕→〔刪除行程（紅）〕。刪除行程只在行程卡出現；歸檔與刪除限擁有者；檢視成員只有共編、健檢、行程筆記與輸出那組。內容只有一份：`tripMenuItems`（項目）＋`useTripMenuActions`（權限與動作），標題列、行程卡、側欄共用。
+- **用詞（#1917）**：時間軸上的一格叫「停留點」。「景點」只指地點本身（換景點、備選景點、景點說明、搜尋與分類）。
+- **右鍵 / 長按 / 鍵盤開選單（#1694、#1917）**：`RailRowMenu` 收 `contextTargetRef`，該元素上**右鍵**（游標位置開）、**Shift+F10 / 選單鍵**（元素左側垂直置中開）開出精簡選單，觸控**長按**（480ms，位移超過 10px 取消）相同。精簡選單最多三組，每一項都在 ⋯ 裡：停留點是〔在地圖開啟｜編輯停留點 / 移到其他天｜刪除停留點〕，行程卡是〔分享 / 共編 / 健檢｜編輯行程 / 行程筆記｜刪除行程〕；輸入框、連結、選單內保留瀏覽器原生行為。列內聚焦（非輸入框）按 **Delete** 開「刪除停留點」同一個 ConfirmModal（排序模式停用）。**同一個機制延伸到（#1695）**：行程卡與側欄行程列（`TripCardMenu` 收 `contextTargetRef`；側欄行程列用 `hideTrigger`，不渲染 ⋯，與 `RailRowMenu` 同名；Delete 鍵都走 `onDeleteKey`）、收藏卡（`RailRowMenu` + `hideTrigger`：加入行程｜移除收藏〔紅、末組〕；Delete 對該卡開「移除收藏」確認，卡片已在選取中則沿用整組選取）。三者共用 `useContextMenuTrigger`（`src/hooks/`；右鍵 / Shift+F10 / 選單鍵 / Delete），不另做第二套。**權限一份**：選單項、右鍵、Delete 同一個判斷——刪除行程與歸檔 owner-only（`isTripOwner`，旅伴沒有該選單項、Delete 鍵不動作）；刪除停留點要求非 viewer（`canEditTrip` → `EntryEditAccessContext`，預設 fail-closed；與後端 `hasWritePermission` 的 `role != 'viewer'` 一致，`/api/my-trips` 沒帶 role 時退回 `ownerUserId`）。
+- **排序模式（#1917）**：⋯「調整順序」（行程選單或停留點選單）→ 網址加 `sort=1`（`useStopSort`），**整趟行程每一天**的列都顯把手、可拖（可跨天），隱藏 ⋯ 與交通段；標題列只剩返回與「完成」。沒有編輯權限時不會進入。resting 列不放常駐把手。
 - **卡片底不分類**：`--color-secondary` 底，類型只上在圖示底與標籤（見 Stop Type Color Convention）。`data-now="true"` → 編號 node accent 實心；`data-past="true"` → opacity 0.55。
 
 ### Travel Connector
@@ -988,7 +992,7 @@ Alert（不可逆）MUST 具備三件事：
 | undo | `⌘Z` / 底部 toast |
 | 批次 | `⌘`／`⇧` 多選 + toolbar／選單刪除（僅永久刪除才再 Alert 確認） |
 
-**行程清單常駐搜尋欄（#1712，原型 #1705 變體 A）**：viewport ≥720px 時搜尋欄常駐在 `.tp-trips-toolbar` 最左（彈性寬 220–360，分類 tab 靠右），placeholder「搜尋行程名稱或地區」，輸入時右側顯示筆數、未輸入時顯示 `⌥⌘F` 提示（`(hover: none), (pointer: coarse)` 觸控裝置隱藏）；<720px 維持 44px 放大鏡、點了才展開。`⌥⌘F` 直接聚焦常駐 input（`shortcutAttrs('search')`）。
+**行程清單搜尋（#1914，取代 #1712）**：720 以下搜尋欄常駐在分類上方，不再收成放大鏡；720 以上搜尋欄在側欄，清單上方以『搜尋「東京」✕』寫出條件。`⌥⌘F` 聚焦目前寬度的那一個（`SearchField` 的 `shortcut`）。
 
 **全域快捷鍵（#1697，`src/lib/globalShortcuts.ts`）**：聚焦搜尋 `⌥⌘F`、新增 `⌥⇧N`，一律帶修飾鍵避開瀏覽器保留鍵（`⌘N` 等）。頁面把目標元素標 `shortcutAttrs(action)`（`data-shortcut` + `aria-keyshortcuts`），沒標的頁面按了不做事；tooltip 用 `shortcutTitle` 寫「說明（快捷鍵）」。上表的 `⌘N` 與 `⌘Z` 不採用：`⌘N` 被瀏覽器保留，產品沒有 Undo。
 
@@ -1425,7 +1429,7 @@ email → user_id 完整切換。
 - region pill row + type filter row 用 `role="group"` + 每個 chip `aria-pressed="true|false"`（**不用** `role="tablist"` — 並非 tab 切換語意，是 OR-filter）
 - 每個 card 含 checkbox 時，checkbox `aria-label` 形如「選擇『五十嵐拉麵』收藏」（含 POI 名稱不只「選擇」）
 - optimistic-delete + bulk-action-busy state 用 `aria-live="polite"` announce 變動
-- search input `<input type="search">` + `aria-label="搜尋收藏"`，無 label 時加 visually-hidden label
+- 搜尋用 `SearchField`（`label="搜尋收藏"`）
 
 **ExplorePage 變動（v2.21.0 同 PR）**
 

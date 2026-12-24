@@ -36,16 +36,11 @@ module.exports = {
     "login": ["忘記密碼？ 64x19"],
     "login-error": ["忘記密碼？ 64x19"],
     "signup": ["signup-privacy-consent 20x20", "個資條款與隱私權政策 149x24"],
-    "trips-list": ["開啟搜尋 24x24"],
-    // 「搜尋」鈕只列輸入框：在 CI（Linux 字型）下輸入框被預設寬度撐大，把按鈕擠成 47 px 寬，
-    // 文字直排換成「搜／尋」兩行（47x60），兩邊都 ≥ 44 所以不算觸控違規；macOS 字型較窄，按鈕是 62x38。
-    // 清單以 CI 為準；那顆按鈕換行本身是排版問題，另案修正，不屬取證範圍。
-    "explore": ["搜尋景點、餐廳、住宿… 228x28"],
     "bot": [],
     "map": [],
     "account": [],
     "developer-apps-new": ["dev-app-new-name 292x42", "dev-app-new-scope-email 13x13", "dev-app-new-scope-offlin 13x13", "dev-app-new-scope-openid 13x13", "dev-app-new-scope-profil 13x13", "dev-app-new-type-confide 13x13", "dev-app-new-type-public 13x13"],
-    // 景點列的「展開景點」「更多動作」已於 #1638 放大到 44x44（hig-fixes.spec.js 直接量每一顆；hig-scenes 量測也不再只算視窗內）。
+    // 景點列的「展開停留點」「更多動作」已於 #1638 放大到 44x44（hig-fixes.spec.js 直接量每一顆；hig-scenes 量測也不再只算視窗內）。
     "trip-detail": [],
     "trip-map": [],
     "trip-map-merged": [],
@@ -82,18 +77,19 @@ module.exports = {
     "favorite-add-to-trip": [],
     "popup-trip-card-menu": [],
     "popup-trip-actions-menu": [],
-    // 選單項目高 42，差 2px 到 44（發現 47）。
-    // 九筆最短邊都是 42（選單項目高度固定，寬 194 隨選單寬度，比對不看寬度）。
-    "popup-rail-row-menu": ["下移一格 194x42", "刪除景點 194x42", "在地圖開啟 194x42", "換景點 194x42", "移到其他天 194x42", "編輯備註 194x42", "編輯景點 194x42", "複製到其他天 194x42", "重新排序 194x42"],
+    "popup-trip-actions-menu-viewer": [],
+    "popup-trip-card-hold": [],
+    "popup-rail-row-hold": [],
+    "trip-sort": [],
+    "popup-rail-row-menu": [],
     "popup-trip-select": [],
     // 日期格 40x40、月份切換 36x36；格子標籤是英文全名，所以 spec 把「今天」固定在 2026-11-06（發現 48、49、50）。
     // 36 筆全靠 spec 固定「今天」＝2026-11-06（freezeToday）與 LABEL_MAX=24 截斷才穩定；改任一者整批都要重登記。
     "popup-trip-date-picker": ["Friday, December 4th, 20 40x40", "Friday, November 13th, 2 40x40", "Friday, November 20th, 2 40x40", "Friday, November 27th, 2 40x40", "Monday, November 16th, 2 40x40", "Monday, November 23rd, 2 40x40", "Monday, November 2nd, 20 40x40", "Monday, November 30th, 2 40x40", "Monday, November 9th, 20 40x40", "Saturday, December 5th,  40x40", "Saturday, November 14th, 40x40", "Saturday, November 21st, 40x40", "Saturday, November 28th, 40x40", "Saturday, November 7th,  40x40", "Sunday, November 15th, 2 40x40", "Sunday, November 1st, 20 40x40", "Sunday, November 22nd, 2 40x40", "Sunday, November 29th, 2 40x40", "Sunday, November 8th, 20 40x40", "Thursday, December 3rd,  40x40", "Thursday, November 12th, 40x40", "Thursday, November 19th, 40x40", "Thursday, November 26th, 40x40", "Thursday, November 5th,  40x40", "Today, Friday, November  40x40", "Tuesday, December 1st, 2 40x40", "Tuesday, November 10th,  40x40", "Tuesday, November 17th,  40x40", "Tuesday, November 24th,  40x40", "Tuesday, November 3rd, 2 40x40", "Wednesday, December 2nd, 40x40", "Wednesday, November 11th 40x40", "Wednesday, November 18th 40x40", "Wednesday, November 25th 40x40", "Wednesday, November 4th, 40x40", "上個月 36x36", "下個月 36x36"],
     "popup-trip-time-picker": [],
-    // 手機寬：類型 chip 36 高、「加入行程 →」34 高、勾選框 13、搜尋輸入框內層 28（發現 51）。
-    "favorites-list": ["搜尋收藏 288x28", "選取 首里城 收藏 13x13"],
-    // ── iPad 寬度（#1926）：同一批元件換寬度量測，沒有新的違規種類 ──
-    "pad-explore": ["搜尋景點、餐廳、住宿… 652x25"],
+    // 手機寬：類型 chip 36 高、「加入行程 →」34 高、勾選框 13（發現 51）。
+    "favorites-list": ["選取 首里城 收藏 13x13"],
+    "favorites-search": ["選取 首里城 收藏 13x13"],
     "pad-map": [],
   },
 };

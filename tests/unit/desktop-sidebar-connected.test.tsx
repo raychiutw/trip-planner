@@ -2,7 +2,7 @@
  * DesktopSidebarConnected unit test — V2-P1
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import DesktopSidebarConnected from '../../src/components/shell/DesktopSidebarConnected';
 import { __clearMyTripsCache } from '../../src/hooks/useMyTrips';
@@ -51,5 +51,19 @@ describe('DesktopSidebarConnected', () => {
     expect(container.textContent).not.toContain('My Name');
     expect(container.textContent).not.toContain('me@example.com');
     expect(container.querySelector('[data-testid="sidebar-new-trip-btn"]')).toBeNull();
+  });
+
+  it.each([
+    ['owner', ['分享', '共編', '健檢', '編輯行程', '行程筆記', '刪除行程']],
+    ['member', ['分享', '共編', '健檢', '編輯行程', '行程筆記']],
+    ['viewer', ['共編', '健檢', '行程筆記']],
+  ])('行程列右鍵選單和行程卡長按相同：%s', async (role, labels) => {
+    vi.spyOn(global, 'fetch').mockImplementation(async (url) => new Response(JSON.stringify(
+      String(url).includes('/api/my-trips') ? [{ tripId: 'okinawa', name: '沖繩', title: '沖繩', role, ownerUserId: role === 'owner' ? 'uid-1' : 'other' }] : SAMPLE_USER,
+    ), { status: 200 }));
+    const { findByTestId, getByTestId } = renderConnected();
+    fireEvent.contextMenu(await findByTestId('sidebar-trip-okinawa'));
+    const items = [...getByTestId('trip-card-menu-okinawa').querySelectorAll('[role="menuitem"]')];
+    expect(items.map((el) => el.textContent)).toEqual(labels);
   });
 });

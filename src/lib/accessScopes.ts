@@ -32,9 +32,9 @@ interface ScopeInfo {
 }
 
 const ACCESS_SCOPE_INFO: Record<AccessScope, Required<ScopeInfo>> = {
-  'trips:read': { label: '查看行程', desc: '讀取行程、景點與筆記', write: false },
-  'trips:write': { label: '修改行程', desc: '新增、編輯、移動景點與行程內容', write: true },
-  'trips:delete': { label: '刪除行程', desc: '刪除景點與整個行程', write: true },
+  'trips:read': { label: '查看行程', desc: '讀取行程、停留點與筆記', write: false },
+  'trips:write': { label: '修改行程', desc: '新增、編輯、移動停留點與行程內容', write: true },
+  'trips:delete': { label: '刪除行程', desc: '刪除停留點與整個行程', write: true },
   'trips:manage': { label: '管理成員、邀請與分享連結', desc: '加入或移除旅伴、寄送邀請、建立或關閉分享連結', write: true },
   'favorites:read': { label: '查看收藏', desc: '讀取你收藏的地點', write: false },
   'favorites:write': { label: '修改收藏', desc: '新增、移除收藏', write: true },

@@ -125,14 +125,14 @@ describe('AddCustomStopPage public form', () => {
     await screen.findByRole('application');
     fireEvent.change(screen.getByRole('combobox', { name: '地址或地標' }), { target: { value: '東京' } });
     fireEvent.click(screen.getByRole('button', { name: '返回行程' }));
-    expect(screen.getByText('捨棄未儲存的景點？')).toBeTruthy();
+    expect(screen.getByText('捨棄未儲存的停留點？')).toBeTruthy();
     expect(router.state.location.pathname).toBe('/trip/t1/add-custom-stop');
     fireEvent.click(screen.getByRole('button', { name: '繼續編輯' }));
     expect((screen.getByRole('combobox', { name: '地址或地標' }) as HTMLInputElement).value).toBe('東京');
 
     await act(async () => { await router.navigate('/trip/t1'); });
     expect(router.state.location.pathname).toBe('/trip/t1/add-custom-stop');
-    expect(screen.getByText('捨棄未儲存的景點？')).toBeTruthy();
+    expect(screen.getByText('捨棄未儲存的停留點？')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '捨棄' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/trip/t1'));
   });

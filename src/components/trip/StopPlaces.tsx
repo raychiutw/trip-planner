@@ -60,9 +60,9 @@ interface StopPlacesProps {
 export default function StopPlaces({ tripId, entryId, master, alternates, pendingPoiId, onChangeMaster, onSetMaster, onMove, onRemove, onChangeCategory, registerFlush }: StopPlacesProps) {
   const busy = pendingPoiId !== null;
   const menuItems = (alt: AlternatePoi, idx: number): RailMenuItem[] => [
-    ...(idx > 0 ? [{ kind: 'item' as const, label: '上移一格', icon: 'chevron-up', onSelect: () => onMove(alt.poiId, 'up'), testid: `edit-entry-alt-up-${alt.poiId}` }] : []),
-    ...(idx < alternates.length - 1 ? [{ kind: 'item' as const, label: '下移一格', icon: 'chevron-down', onSelect: () => onMove(alt.poiId, 'down'), testid: `edit-entry-alt-down-${alt.poiId}` }] : []),
-    ...(alternates.length > 1 ? [{ kind: 'sep' as const }] : []),
+    { kind: 'item', label: '上移一格', disabled: idx === 0, onSelect: () => onMove(alt.poiId, 'up'), testid: `edit-entry-alt-up-${alt.poiId}` },
+    { kind: 'item', label: '下移一格', disabled: idx === alternates.length - 1, onSelect: () => onMove(alt.poiId, 'down'), testid: `edit-entry-alt-down-${alt.poiId}` },
+    { kind: 'sep' },
     { kind: 'item', label: '移除備選', icon: 'trash', danger: true, onSelect: () => onRemove(alt), testid: `edit-entry-alt-delete-${alt.poiId}` },
   ];
 

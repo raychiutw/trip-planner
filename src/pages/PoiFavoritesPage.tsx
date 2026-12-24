@@ -23,6 +23,8 @@ import { typedApi, unwrap } from '../lib/api/typed';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import Icon from '../components/shared/Icon';
+import SearchField from '../components/shared/SearchField';
+import FilterCondition from '../components/shared/FilterCondition';
 import ToastContainer, { showToast } from '../components/shared/Toast';
 import ConfirmModal from '../components/shared/ConfirmModal';
 import { RailRowMenu, type RailMenuItem } from '../components/trip/RailRowMenu';
@@ -30,7 +32,6 @@ import { RAIL_MENU_STYLES } from '../components/trip/TimelineRail.styles';
 import PageErrorState from '../components/shared/PageErrorState';
 import EmptyState from '../components/shared/EmptyState';
 import BrandHero from '../components/shared/BrandHero';
-import { shortcutAttrs } from '../lib/globalShortcuts';
 import { MQ_COMPACT } from '../lib/breakpoints';
 import AppShell from '../components/shell/AppShell';
 import { useRegisterRefresh } from '../contexts/RefreshContext';
@@ -104,35 +105,10 @@ const SCOPED_STYLES = `
 
 .favorites-wrap > .tp-brand-hero { margin: 0; }
 
-.favorites-search {
-  display: flex; align-items: center; gap: 8px;
-  background: var(--color-secondary);
-  border: 1px solid var(--color-border); border-radius: var(--radius-full);
-  padding: 8px 16px; min-height: 44px;
-}
-/* input 自己沒有框（outline:none），外框畫在膠囊容器；用 :has 限定 input 聚焦，免得內部按鈕聚焦時與它自己的 focus ring 疊兩圈（比照 #1595） */
-.favorites-search:focus-within { border-color: var(--color-accent); }
-.favorites-search:has(input:focus-visible) { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
-.favorites-search .search-icon { width: 18px; height: 18px; color: var(--color-muted); flex-shrink: 0; }
-.favorites-search input {
-  flex: 1; border: none; background: transparent;
-  font: inherit; font-size: var(--font-size-subheadline); color: var(--color-foreground);
-  outline: none;
-}
-.favorites-search input::placeholder { color: var(--color-muted); }
-/* iOS Safari 對 input font-size < 16px 自動 zoom 破版；mobile 用 16px 防 zoom，desktop 維持 15px */
-@media (max-width: 760px) {
-  .favorites-search input { font-size: var(--font-size-body); }
-}
-
 .favorites-region-row,
 .favorites-type-row {
   display: flex; flex-wrap: wrap; gap: 8px;
   align-items: center;
-}
-.favorites-filter-summary {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  font-size: var(--font-size-footnote); color: var(--color-muted);
 }
 /* #1445 F10：兩排 chip 樣式相同，加列標籤分辨層級（aria-hidden：群組已有 aria-label，不重複朗讀）。 */
 .favorites-row-label {
@@ -442,9 +418,9 @@ export default function PoiFavoritesPage() {
 
   const hasFavorites = status === 'data' && favorites.length > 0;
   const activeFilters = [
-    typeFilter === 'all' ? null : TYPE_FILTER_OPTIONS.find((o) => o.key === typeFilter)?.label,
-    regionFilter === 'all' ? null : regionFilter,
-  ].filter(Boolean).join('、');
+    ...TYPE_FILTER_OPTIONS.filter((o) => o.key !== 'all' && o.key === typeFilter).map((o) => ({ label: o.label, clear: () => setTypeFilter('all') })),
+    ...(regionFilter === 'all' ? [] : [{ label: regionFilter, clear: () => setRegionFilter('all') }]),
+  ];
 
   const filteredFavorites = useMemo(() => {
     const q = searchFilter.trim().toLowerCase();
@@ -575,11 +551,11 @@ export default function PoiFavoritesPage() {
             </button>
             <button
               type="button"
-              className={`tp-titlebar-action${activeFilters ? ' is-active' : ''}`}
+              className={`tp-titlebar-action${activeFilters.length ? ' is-active' : ''}`}
               onClick={() => setFiltersOpen((o) => !o)}
               disabled={!hasFavorites}
               aria-expanded={hasFavorites && filtersOpen}
-              aria-label={activeFilters ? `篩選，已套用${activeFilters}` : '篩選'}
+              aria-label={activeFilters.length ? `篩選，已套用${activeFilters.map((f) => f.label).join('、')}` : '篩選'}
               title="篩選"
               data-testid="favorites-filter-titlebar"
             >
@@ -633,18 +609,13 @@ export default function PoiFavoritesPage() {
 
         {status === 'data' && favorites.length > 0 && (
           <>
-            <div className="favorites-search">
-              <span className="search-icon"><Icon name="search" /></span>
-              <input
-                type="search"
-                value={searchFilter}
-                onChange={(e) => setSearchFilter(e.target.value)}
-                placeholder="搜尋收藏（名稱 / 地址 / 備註）"
-                data-testid="favorites-search-input"
-                {...shortcutAttrs('search')}
-                aria-label="搜尋收藏"
-              />
-            </div>
+            <SearchField
+              label="搜尋收藏"
+              value={searchFilter}
+              onChange={setSearchFilter}
+              shortcut
+              data-testid="favorites-search-input"
+            />
 
             {favoritesHero}
 
@@ -703,12 +674,9 @@ export default function PoiFavoritesPage() {
               ))}
             </div>}
 
-            {!filtersOpen && activeFilters && (
-              <div className="favorites-filter-summary" data-testid="favorites-filter-summary">
-                <span>篩選：{activeFilters}</span>
-                <button type="button" className="favorites-no-match-clear tp-btn" onClick={() => { setTypeFilter('all'); setRegionFilter('all'); }}>
-                  清除篩選
-                </button>
+            {activeFilters.length > 0 && (
+              <div className="tp-filter-conditions" role="group" aria-label="套用中的篩選" data-testid="favorites-filter-summary">
+                {activeFilters.map((f) => <FilterCondition key={f.label} label={f.label} onClear={f.clear} />)}
               </div>
             )}
 

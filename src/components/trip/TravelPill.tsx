@@ -366,7 +366,7 @@ export default function TravelPill({
   const staleText = missingCoords ? '缺座標，無法計算車程'
     : recomputeStalled ? '車程待更新'
       : '車程重新計算中';
-  const staleAria = missingCoords ? '缺少景點座標，無法計算車程'
+  const staleAria = missingCoords ? '缺少停留點座標，無法計算車程'
     : recomputeStalled ? '車程待更新'
       : '車程重新計算中，系統自動更新';
   const staleChip = isStale ? (

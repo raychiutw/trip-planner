@@ -171,7 +171,7 @@ const stubSearchFails = (page) =>
   page.route(/\/api\/poi-search\?q=ab/, (r) => r.fulfill(json(errBody('INTERNAL'), 500)));
 const searchFails = async (page) => {
   await page.getByTestId('explore-search-input').fill('ab');
-  await page.getByTestId('explore-search-submit').click();
+  await page.getByTestId('explore-search-input').press('Enter');
 };
 
 // ── 認證與帳號類（#1565）：這幾頁要真的 auth client（還原登入、token 端點），走不套穿透版的另一份建置（埠 3001，見 playwright.hig-servers.js）──
@@ -217,6 +217,29 @@ const showPoiHealthLinks = (count, target) => async (page) => {
 };
 const openTripActionsMenu = (page) => page.getByTestId('trips-embedded-menu-trigger').click();
 const openRailRowMenu = (page) => page.locator('[data-testid^="timeline-rail-menu-"]').first().click();
+// 長按：觸控按住不放。放開後選單要留著、也不能打開那一項（#1917）。
+const holdOn = (testId, menu) => async (page) => {
+  const target = page.getByTestId(testId);
+  await target.scrollIntoViewIfNeeded();
+  const box = await target.boundingBox();
+  const touch = { pointerType: 'touch', isPrimary: true, pointerId: 7, clientX: box.x + 60, clientY: box.y + 20 };
+  await target.dispatchEvent('pointerdown', touch);
+  await expect(page.locator(menu)).toBeVisible();
+  const { pathname, search } = new URL(page.url());
+  await target.dispatchEvent('pointerup', touch);
+  await target.dispatchEvent('click');
+  await expect(page.locator(menu)).toBeVisible();
+  expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe(pathname + search);
+};
+const asViewer = (page) => page.route(/\/api\/my-trips$/, (r) =>
+  r.fulfill(json(MOCK_TRIPS_LIST.map((t) => ({ ...t, role: 'viewer', ownerUserId: 'someone-else' })))));
+const startSort = async (page) => {
+  await openTripActionsMenu(page);
+  await page.getByRole('menuitem', { name: '調整順序' }).click();
+  await expect(page.locator('.tp-rail-menu:popover-open')).toHaveCount(0);
+  for (const id of [101, 201]) await expect(page.getByTestId(`timeline-rail-grip-${id}`)).toBeVisible();
+  await expect(page.locator('.tp-rail-menu-trigger, [data-testid="travel-pill"]')).toHaveCount(0);
+};
 const openTripSelect = (page) => page.getByTestId('favorites-add-to-trip-trip').locator('button').first().click();
 // 日期面板的格子標籤帶著星期與月份，固定「今天」才能讓違規清單穩定（否則每天都變）。
 const freezeToday = (page) => page.clock.setFixedTime(new Date('2026-11-06T12:00:00Z'));
@@ -232,6 +255,32 @@ const STOP = `/trip/${TRIP}/stop/101`;
 const EDIT_STOP = '[data-testid="edit-entry-page"]';
 const MOVE_STOP = '[data-testid="entry-action-page"]';
 const SHEET = ['mobile', 'pad-portrait', 'desktop'];
+const EVERY = ['mobile', 'pad-portrait', 'pad-landscape', 'desktop'];
+// ── 搜尋欄（#1914）：⌥⌘F 在每個寬度都會聚焦到該畫面的搜尋欄 ──
+const typeSearch = (text) => async (page) => {
+  await page.locator('[data-shortcut="search"]').first().waitFor({ state: 'attached' });
+  await page.keyboard.press('Alt+Meta+f');
+  await expect(page.locator('.tp-search-input:focus')).toBeVisible();
+  await page.waitForTimeout(300); // 等側欄滑出；同一幀內就打字，Chromium 會把游標留在開頭
+  await page.keyboard.type(text);
+};
+const stubManyTrips = (page) =>
+  page.route(/\/api\/my-trips$/, (r) => r.fulfill(json([
+    ...MOCK_TRIPS_LIST,
+    ...['京都賞楓', '北海道自駕', '首爾美食', '曼谷週末', '台南小旅行', '東京跨年', '福岡家族旅行', '花蓮三日'].map((name, i) => ({ ...MOCK_TRIPS_LIST[0], tripId: `demo-trip-${i}`, name, title: name })),
+  ])));
+const searchTripSwitcher = async (page) => {
+  await page.getByTestId('map-trip-title').click();
+  await page.getByTestId('map-trip-search').hover();
+  await page.getByTestId('map-trip-search').fill('東京');
+};
+const filterFavorites = async (page) => {
+  const toggle = page.getByTestId('favorites-filter-titlebar');
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+  await page.getByTestId('favorites-type-attraction').click();
+  await toggle.click();
+  await typeSearch('首里')(page);
+};
 const PAD = ['pad-portrait', 'pad-landscape'];
 const pickDestination = async (page) => {
   await page.getByTestId('new-trip-destinations').click();
@@ -605,9 +654,17 @@ const SCENES = [
   { name: 'favorite-add-to-trip', path: '/favorites/8001/add-to-trip', stub: stubFavoriteList, act: pickTripOnly, proof: 'favorites-add-to-trip-submit', proofText: '首里城', proofPath: '/favorites/8001/add-to-trip' },
   // 收藏頁有資料的樣子（既有 favorites 場景只拍到空狀態）。
   { name: 'favorites-list', path: '/favorites', stub: stubFavoriteList, proof: 'favorites-add-to-trip-8001', proofText: '首里城' },
-  { name: 'popup-trip-card-menu', path: '/trips', act: openTripCardMenu, scope: `[data-testid="trip-card-menu-${TRIP}"]`, proof: `trip-card-menu-edit-${TRIP}` },
-  { name: 'popup-trip-actions-menu', path: `/trip/${TRIP}`, act: openTripActionsMenu, scope: `[data-testid="trip-embedded-menu-${TRIP}"]`, proof: `trip-embedded-menu-edit-${TRIP}` },
-  { name: 'popup-rail-row-menu', path: `/trip/${TRIP}`, act: openRailRowMenu, scope: '[role="menu"].tp-rail-menu:popover-open', proofText: '重新排序' },
+  { name: 'trips-list-search', path: '/trips', viewports: EVERY, act: typeSearch('釜山'), proof: 'trips-list-card-busan-trip-2026-Demo', proofAbsent: { selector: `[data-testid="trips-list-card-${TRIP}"]`, why: '邊打邊篩，不符合的行程不該還在' } },
+  { name: 'favorites-search', path: '/favorites', viewports: SHEET, stub: stubFavoriteList, act: filterFavorites, proof: 'favorites-filter-summary', proofText: '景點' },
+  { name: 'explore-search', path: '/explore', viewports: SHEET, act: async (page) => { await typeSearch('沖繩')(page); await page.keyboard.press('Enter'); }, proof: 'explore-results', proofText: '搜尋結果' },
+  { name: 'trip-switcher-search', path: '/map', stub: stubManyTrips, act: searchTripSwitcher, scope: '.tp-titlebar-trip-dropdown', proof: 'map-trip-pick-demo-trip-5' },
+  { name: 'popup-trip-card-menu', path: '/trips', viewports: SHEET, act: openTripCardMenu, scope: `[data-testid="trip-card-menu-${TRIP}"]`, proof: `trip-card-menu-delete-${TRIP}` },
+  { name: 'popup-trip-card-hold', path: '/trips', viewports: ['mobile', 'pad-portrait'], act: holdOn(`trips-list-card-${TRIP}`, `[data-testid="trip-card-menu-${TRIP}"]`), scope: `[data-testid="trip-card-menu-${TRIP}"]`, proof: `trip-card-menu-delete-${TRIP}` },
+  { name: 'popup-trip-actions-menu', path: `/trip/${TRIP}`, viewports: SHEET, act: openTripActionsMenu, scope: `[data-testid="trip-embedded-menu-${TRIP}"]`, proof: `trip-embedded-menu-edit-${TRIP}` },
+  { name: 'popup-trip-actions-menu-viewer', path: `/trip/${TRIP}`, stub: asViewer, act: openTripActionsMenu, scope: `[data-testid="trip-embedded-menu-${TRIP}"]`, proof: `trip-embedded-menu-print-${TRIP}`, proofAbsent: { selector: `[data-testid="trip-embedded-menu-edit-${TRIP}"], [data-testid="trip-embedded-menu-share-${TRIP}"], [data-testid="trip-embedded-menu-archive-${TRIP}"]`, why: '檢視成員不能編輯、分享、歸檔' } },
+  { name: 'popup-rail-row-menu', path: `/trip/${TRIP}`, viewports: SHEET, act: openRailRowMenu, scope: '[role="menu"].tp-rail-menu:popover-open', proofText: '調整順序' },
+  { name: 'popup-rail-row-hold', path: `/trip/${TRIP}`, viewports: ['mobile', 'pad-portrait'], act: holdOn('timeline-rail-row-102', '#rail-menu-102'), scope: '[role="menu"].tp-rail-menu:popover-open', proofText: '移到其他天' },
+  { name: 'trip-sort', path: `/trip/${TRIP}`, viewports: SHEET, act: startSort, proof: 'trip-sort-done' },
   { name: 'popup-trip-select', path: DIRECT_ADD_PATH, act: openTripSelect, scope: '.tp-select-list', proofText: '沖繩' },
   { name: 'popup-trip-date-picker', path: `/trip/${TRIP}/print`, stub: async (page) => { await freezeToday(page); await stubShares(page); }, act: openDatePicker, scope: '.tp-date-picker [role="dialog"]', proofText: /\d{4}/ },
   { name: 'popup-trip-time-picker', path: DIRECT_ADD_PATH, act: openTimePicker, scope: '.tp-time-popover', proofText: '23' },

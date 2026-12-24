@@ -4,7 +4,7 @@
  *
  * 1. 新增行程 (NewTripPage /trips/new)
  *    POST /api/trips → navigate /trips?selected=:id
- * 2. 新增景點 (AddStopPage /trip/:id/add-stop?day=N)
+ * 2. 新增停留點 (AddStopPage /trip/:id/add-stop?day=N)
  *    custom tab → 填 title → 完成 → POST /api/trips/:id/days/:n/entries
  * 3. 搜尋景點加入收藏 (ExplorePage)
  *    搜尋 → 點 heart → POST /api/poi-favorites → saved view 出現
@@ -68,7 +68,7 @@ test.describe('QA Flow 1 — 新增行程', () => {
   });
 });
 
-test.describe('QA Flow 2 — 新增景點 (custom tab wedge guard)', () => {
+test.describe('QA Flow 2 — 新增停留點 (custom tab wedge guard)', () => {
   // v2.31.94：自訂 tab 新 contract — 必須 title + map pin coord 雙備齊才能 submit
   // (per design doc wedge: 保證有 coord 才能 submit)。POST entries 流程移到 search
   // tab E2E 覆蓋 (search 路徑無 map 依賴) — 此 test 改驗 guard 行為。
@@ -120,7 +120,7 @@ test.describe('QA Flow 3 — 搜尋景點加入收藏', () => {
 
     // 搜尋
     await page.getByTestId('explore-search-input').fill('沖繩');
-    await page.getByTestId('explore-search-submit').click();
+    await page.getByTestId('explore-search-input').press('Enter');
 
     // mock results → place_id ChIJPZ5hUjH65DQR_p_dD3CmCOo 卡片
     const heartBtn = page.getByTestId('explore-save-btn-ChIJPZ5hUjH65DQR_p_dD3CmCOo');
@@ -152,7 +152,7 @@ test.describe('QA Flow 4 — 移除收藏 (v2.22.0 PoiFavoritesPage)', () => {
     // Step 1: 先 explore 加一個收藏
     await page.goto('/explore');
     await page.getByTestId('explore-search-input').fill('沖繩');
-    await page.getByTestId('explore-search-submit').click();
+    await page.getByTestId('explore-search-input').press('Enter');
     await Promise.all([
       page.waitForResponse((res) => /\/api\/poi-favorites$/.test(res.url()) && res.request().method() === 'POST'),
       page.getByTestId('explore-save-btn-ChIJPZ5hUjH65DQR_p_dD3CmCOo').click(),
@@ -225,7 +225,7 @@ test.describe('QA Flow 5 — 編輯行程 (v2.33.108 auto-save)', () => {
   });
 });
 
-test.describe('QA Flow 6 — 編輯景點 (note inline, v2.33.108 auto-save)', () => {
+test.describe('QA Flow 6 — 編輯停留點 (note inline, v2.33.108 auto-save)', () => {
   test('TimelineRail 展開 entry → 編輯備註 → onBlur → PATCH /api/trips/:id/entries/:eid/pois/:poiId (v2.43.0 per-POI 備註)', async ({ page }) => {
     /** @type {string[]} */
     const patches = [];
@@ -255,7 +255,7 @@ test.describe('QA Flow 6 — 編輯景點 (note inline, v2.33.108 auto-save)', (
   });
 });
 
-test.describe('QA Flow 7 — 移動景點 (cross-day)', () => {
+test.describe('QA Flow 7 — 移動停留點 (cross-day)', () => {
   test('開 ⋯ menu → 移到其他天 → 選 day 2 → 確認 → PATCH { day_id }', async ({ page }) => {
     /** @type {Array<{url: string, body: string | null}>} */
     const patches = [];
@@ -289,8 +289,8 @@ test.describe('QA Flow 7 — 移動景點 (cross-day)', () => {
   });
 });
 
-test.describe('QA Flow 8 — 刪除景點', () => {
-  test('開 ⋯ menu → 刪除景點 → ConfirmModal 確認 → DELETE /api/trips/:id/entries/:eid', async ({ page }) => {
+test.describe('QA Flow 8 — 刪除停留點', () => {
+  test('開 ⋯ menu → 刪除停留點 → ConfirmModal 確認 → DELETE /api/trips/:id/entries/:eid', async ({ page }) => {
     /** @type {string[]} */
     const deletes = [];
     page.on('request', (req) => {

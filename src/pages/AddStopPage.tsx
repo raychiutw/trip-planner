@@ -53,6 +53,7 @@ import {
 import OperationShell from '../components/shell/OperationShell';
 import TitleBarPrimaryAction from '../components/shell/TitleBarPrimaryAction';
 import Icon from '../components/shared/Icon';
+import SearchField from '../components/shared/SearchField';
 import ToastContainer, { showToast } from '../components/shared/Toast';
 import { TripTimePicker } from '../components/TripTimePicker';
 import { usePoiSearch } from '../hooks/usePoiSearch';
@@ -212,12 +213,7 @@ const SCOPED_STYLES = `
   font-weight: 700;
 }
 
-.tp-add-stop-search-row {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 14px;
-}
-.tp-add-stop-filter-btn { flex-shrink: 0; }
+.tp-add-stop-search { margin-bottom: 14px; }
 .tp-add-stop-filter-sheet {
   margin: 0 0 12px;
   padding: 12px;
@@ -226,30 +222,6 @@ const SCOPED_STYLES = `
   border-radius: var(--radius-md);
   font-size: var(--font-size-footnote);
 }
-
-.tp-add-stop-search-input-wrap {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-}
-.tp-add-stop-search-input-wrap .svg-icon {
-  position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
-  color: var(--color-muted);
-  width: 16px; height: 16px;
-  pointer-events: none;
-}
-.tp-add-stop-search-input {
-  width: 100%; min-height: 44px;
-  padding: 8px 14px 8px 36px;
-  border: 1px solid var(--color-border-control);
-  border-radius: var(--radius-full);
-  background: var(--color-secondary);
-  font: inherit; font-size: var(--font-size-callout);
-  color: var(--color-foreground);
-}
-.tp-add-stop-search-input:focus { border-color: var(--color-accent); }
-/* 焦點外框統一用 :focus-visible 畫 2px 全域 focus ring（#1595／#1628 範本）；舊的 accent-subtle 外圈對比僅 1.11:1，已移除 */
-.tp-add-stop-search-input:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
 
 .tp-add-stop-grid {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -736,14 +708,14 @@ export default function AddStopPage() {
       });
       const recomputed = await Promise.all(results.filter((result) => result.ok).map((result) => result.recompute));
       if (recomputed.some((ok) => !ok)) {
-        showToast(recomputeFailedMessage('景點已儲存，但車程更新失敗，重新整理後再試'), 'info', 5000);
+        showToast(recomputeFailedMessage('停留點已儲存，但車程更新失敗，重新整理後再試'), 'info', 5000);
       }
       const failed = results.filter((r) => !r.ok);
       if (failed.length > 0) {
         setSubmitError(`${failed.length}/${payloads.length} 個項目儲存失敗，請重試`);
         return;
       }
-      if (recomputed.every(Boolean)) showToast(`已加入 ${payloads.length} 個景點`, 'success');
+      if (recomputed.every(Boolean)) showToast(`已加入 ${payloads.length} 個停留點`, 'success');
       handleBack();
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : '儲存失敗');
@@ -761,7 +733,7 @@ export default function AddStopPage() {
       <OperationShell
         shellClassName="tp-add-stop-page-shell"
         testId="add-stop-page"
-        title="加入景點"
+        title="新增停留點"
         back={handleBack}
       >
         <div style={{ padding: 24, textAlign: 'center', color: 'var(--color-muted)' }}>
@@ -779,7 +751,7 @@ export default function AddStopPage() {
       <OperationShell
         shellClassName="tp-add-stop-page-shell"
         testId="add-stop-page"
-        title="加入景點"
+        title="新增停留點"
         back={handleBack}
         scopedStyles={SCOPED_STYLES}
         busy={submitting}
@@ -844,7 +816,7 @@ export default function AddStopPage() {
               </div>
             )}
 
-            <div className="tp-add-stop-tabs" role="tablist" aria-label="加入景點來源">
+            <div className="tp-add-stop-tabs" role="tablist" aria-label="停留點來源">
               {([
                 { key: 'search', label: '搜尋' },
                 { key: 'favorites', label: '收藏' },
@@ -922,30 +894,26 @@ export default function AddStopPage() {
                       </ul>
                     )}
                   </div>
-                  <div className="tp-add-stop-search-row">
-                    <div className="tp-add-stop-search-input-wrap">
-                      <Icon name="search" />
-                      <input
-                        type="text"
-                        className="tp-add-stop-search-input"
-                        placeholder="搜尋景點、餐廳、住宿⋯"
-                        value={query}
-                        onChange={(e) => { selection.clear(); setSearchCatOverride({}); setQuery(e.target.value); }}
-                        data-testid="add-stop-search-input"
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      className="tp-add-stop-filter-btn tp-btn tp-btn-inline"
-                      onClick={() => setFilterSheetOpen((v) => !v)}
-                      aria-label="篩選"
-                      aria-expanded={filterSheetOpen}
-                      data-testid="add-stop-filter-btn"
-                    >
-                      <Icon name="filter" />
-                      <span>篩選</span>
-                    </button>
-                  </div>
+                  <SearchField
+                    className="tp-add-stop-search"
+                    label="搜尋景點、餐廳、住宿"
+                    value={query}
+                    onChange={(next) => { selection.clear(); setSearchCatOverride({}); setQuery(next); }}
+                    data-testid="add-stop-search-input"
+                    trailing={(
+                      <button
+                        type="button"
+                        className="tp-btn tp-btn-inline"
+                        onClick={() => setFilterSheetOpen((v) => !v)}
+                        aria-label="篩選"
+                        aria-expanded={filterSheetOpen}
+                        data-testid="add-stop-filter-btn"
+                      >
+                        <Icon name="filter" />
+                        <span>篩選</span>
+                      </button>
+                    )}
+                  />
                   {filterSheetOpen && (
                     <div className="tp-add-stop-filter-sheet" data-testid="add-stop-filter-sheet" role="region" aria-label="篩選">
                       <p style={{ margin: 0, color: 'var(--color-muted)' }}>

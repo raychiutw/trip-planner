@@ -543,17 +543,17 @@ describe('EditEntryPage — v2.27.0 alternates section', () => {
     expect(screen.getByTestId('edit-entry-alt-add').getAttribute('aria-label')).toBe('新增備選');
   });
 
-  it('每列有「設為正選」，上移、下移、移除收在「…」；頭尾沒有不能用的方向', async () => {
+  it('每列有「設為正選」，上移、下移、移除收在「…」；頭尾不能用的方向變淡', async () => {
     setupAltsMocks();
     renderPage('places');
     expect(await screen.findByTestId('edit-entry-alt-setmaster-201')).toBeTruthy();
     openMenu(201);
-    expect(screen.getByTestId('edit-entry-alt-down-201')).toBeTruthy();
+    expect(screen.getByTestId('edit-entry-alt-down-201')).toBeEnabled();
     expect(screen.getByTestId('edit-entry-alt-delete-201')).toBeTruthy();
-    expect(screen.queryByTestId('edit-entry-alt-up-201')).toBeNull();
+    expect(screen.getByTestId('edit-entry-alt-up-201')).toBeDisabled();
     openMenu(202);
     expect(screen.getByTestId('edit-entry-alt-up-202')).toBeTruthy();
-    expect(screen.queryByTestId('edit-entry-alt-down-202')).toBeNull();
+    expect(screen.getByTestId('edit-entry-alt-down-202')).toBeDisabled();
   });
 
   it('Tap 設為正選 → 開 confirm modal 含原正選與目標 POI 名稱', async () => {
