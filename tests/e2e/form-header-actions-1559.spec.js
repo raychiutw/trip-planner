@@ -144,4 +144,25 @@ test.describe('操作頁', () => {
     await header(page).getByTestId('edit-trip-done').click();
     await expect(page).not.toHaveURL(/\/edit$/);
   });
+
+  test('EditTripPage：草稿與上線都完整顯示公開範圍說明，不截斷（#1912）', async ({ page }) => {
+    await page.goto(`/trip/${TRIP}/edit`);
+    const card = page.getByTestId('edit-trip-publish-card');
+    const note = card.getByText('上線後，任何知道網址的人都能看到完整行程，包含訂位資訊、備註與緊急聯絡人。', { exact: true });
+    for (const state of ['草稿', '上線']) {
+      await card.getByRole('radio', { name: state }).click();
+      await expect(card.getByRole('radio', { name: state })).toBeChecked();
+      await expect(note).toBeVisible();
+      const fits = await note.evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const text = range.getBoundingClientRect();
+        const box = el.closest('[data-testid="edit-trip-publish-card"]').getBoundingClientRect();
+        return el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1
+          && text.left >= box.left && text.right <= box.right && text.top >= box.top && text.bottom <= box.bottom
+          && box.left >= 0 && box.right <= window.innerWidth;
+      });
+      expect(fits).toBe(true);
+    }
+  });
 });
