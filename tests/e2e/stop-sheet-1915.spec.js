@@ -54,6 +54,7 @@ for (const size of SIZES) {
         await expect(page.getByRole('dialog')).toHaveCount(1);
         await expect(page.getByTestId('app-shell-sheet').getByRole('dialog')).toHaveCount(size.pane ? 1 : 0);
         await expect(main(page).getByTestId('trip-hero-trip-title')).toBeAttached();
+        await dialog.evaluate((el) => Promise.all(el.getAnimations().map((x) => x.finished)));
         const b = await dialog.boundingBox();
         if (!b) throw new Error('量不到視窗');
         if (size.pane) expect(Math.abs(b.x + b.width - size.width)).toBeLessThanOrEqual(1);
