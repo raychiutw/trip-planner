@@ -52,7 +52,7 @@ const SCOPED_STYLES = `
   cursor: pointer;
 }
 .tp-map-fab:hover:not(:disabled) { background: var(--color-hover); }
-.tp-map-fab:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: -2px; }
+.tp-map-fab:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
 .tp-map-fab:disabled { color: var(--color-muted); cursor: not-allowed; }
 .tp-map-fab .svg-icon { width: 22px; height: 22px; }
 `;
