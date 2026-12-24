@@ -461,7 +461,7 @@ HIG 結論的依據：本輪沒有查 Apple 一手文件；A1（44px）是專案
 
 ## 場景索引
 
-場景總數：**110**（87 個頁面與狀態、23 個彈出層），截圖共 **436** 張。
+場景總數：**113**（90 個頁面與狀態、23 個彈出層），截圖共 **448** 張。
 
 | 場景 | 類型 | 截圖數 | 截圖（手淺／手深／桌淺／桌深） | 對應清單項目 |
 |---|---|---|---|---|
@@ -533,6 +533,9 @@ HIG 結論的依據：本輪沒有查 Apple 一手文件；A1（44px）是專案
 | `trip-print` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/trip-print.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/trip-print.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/trip-print.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/trip-print.png) | 路由 `print` |
 | `trip-collab` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/trip-collab.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/trip-collab.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/trip-collab.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/trip-collab.png) | 路由 `collab` |
 | `trip-health` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/trip-health.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/trip-health.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/trip-health.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/trip-health.png) | 路由 `health` |
+| `trip-health-issues` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/trip-health-issues.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/trip-health-issues.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/trip-health-issues.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/trip-health-issues.png) | 路由 `health` |
+| `trip-health-issues-viewer` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/trip-health-issues-viewer.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/trip-health-issues-viewer.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/trip-health-issues-viewer.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/trip-health-issues-viewer.png) | 路由 `health` |
+| `trip-health-error` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/trip-health-error.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/trip-health-error.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/trip-health-error.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/trip-health-error.png) | 路由 `health` |
 | `trip-edit` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/trip-edit.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/trip-edit.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/trip-edit.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/trip-edit.png) | 路由 `edit` |
 | `trip-add-stop` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/trip-add-stop.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/trip-add-stop.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/trip-add-stop.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/trip-add-stop.png) | 路由 `add-stop` |
 | `trip-add-entry` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/trip-add-entry.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/trip-add-entry.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/trip-add-entry.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/trip-add-entry.png) | 路由 `add-entry` |

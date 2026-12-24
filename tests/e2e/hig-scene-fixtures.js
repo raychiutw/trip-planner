@@ -190,6 +190,31 @@ const pickTripOnly = async (page) => {
   await page.waitForTimeout(400); // 等下拉收合動畫跑完，不然拍到轉到一半的箭頭
 };
 const openTripCardMenu = (page) => page.getByTestId(`trip-card-menu-trigger-${TRIP}`).click();
+const POI_HEALTH = {
+  version: 1, closed: 2, missing: 1,
+  items: [
+    { poi_id: 102, poi_name: '波上宮', status: 'closed', reason: 'CLOSED_PERMANENTLY' },
+    { poi_id: 201, poi_name: '首里そば', status: 'closed', reason: 'CLOSED_TEMPORARILY' },
+    { poi_id: 203, poi_name: '市場二樓食堂', status: 'missing', reason: 'NO_HOURS_DATA' },
+  ],
+};
+const stubPoiHealth = ({ viewer = false, fails = false } = {}) => async (page) => {
+  await page.route(new RegExp(`/api/trips/${TRIP}/health$`), (r) =>
+    r.fulfill(fails ? json(errBody('SYS_INTERNAL'), 500) : json(POI_HEALTH)));
+  const day1 = { ...MOCK_DAY1_OKINAWA, timeline: MOCK_DAY1_OKINAWA.timeline.map((e) => (
+    e.id === 104 ? { ...e, stopPois: [...e.stopPois, { ...MOCK_DAY1_OKINAWA.timeline[0].stopPois[1], sortOrder: 3 }] } : e)) };
+  await page.route(new RegExp(`/api/trips/${TRIP}/days\\?all=1$`), (r) => r.fulfill(json([day1])));
+  if (viewer) {
+    await page.route(/\/api\/my-trips$/, (r) =>
+      r.fulfill(json(MOCK_TRIPS_LIST.map((t) => ({ ...t, role: 'viewer', ownerUserId: 'someone-else' })))));
+  }
+};
+const showPoiHealthLinks = (count, target) => async (page) => {
+  const section = page.getByTestId('ai-health-poi');
+  await section.scrollIntoViewIfNeeded();
+  await expect(section.getByRole('link')).toHaveCount(count);
+  if (target) await expect(section.locator(`a[href*="${target}"]`)).toHaveCount(count);
+};
 const openTripActionsMenu = (page) => page.getByTestId('trips-embedded-menu-trigger').click();
 const openRailRowMenu = (page) => page.locator('[data-testid^="timeline-rail-menu-"]').first().click();
 const openTripSelect = (page) => page.getByTestId('favorites-add-to-trip-trip').locator('button').first().click();
@@ -439,7 +464,10 @@ const SCENES = [
   { name: 'trip-notes', path: `/trip/${TRIP}/notes` },
   { name: 'trip-print', path: `/trip/${TRIP}/print` },
   { name: 'trip-collab', path: `/trip/${TRIP}/collab` },
-  { name: 'trip-health', path: `/trip/${TRIP}/health` },
+  { name: 'trip-health', path: `/trip/${TRIP}/health`, proof: 'ai-health-poi', proofText: '景點狀態看起來正常' },
+  { name: 'trip-health-issues', path: `/trip/${TRIP}/health`, stub: stubPoiHealth(), act: showPoiHealthLinks(4, '/edit'), proof: 'ai-health-poi', proofText: '已永久歇業' },
+  { name: 'trip-health-issues-viewer', path: `/trip/${TRIP}/health`, stub: stubPoiHealth({ viewer: true }), act: showPoiHealthLinks(4, 'focus='), proof: 'ai-health-poi', proofText: '尚未有健檢報告', proofAbsent: { selector: 'a[href*="/edit"], [data-testid="ai-health-ask-bot"]', why: '檢視成員不該有編輯入口' } },
+  { name: 'trip-health-error', path: `/trip/${TRIP}/health`, stub: stubPoiHealth({ fails: true }), act: showPoiHealthLinks(0), proof: 'ai-health-poi', proofText: '無法讀取景點狀態', intended: `500 /api/trips/${TRIP}/health` },
   { name: 'trip-edit', path: `/trip/${TRIP}/edit` },
   { name: 'trip-add-stop', path: `/trip/${TRIP}/add-stop` },
   { name: 'trip-add-entry', path: `/trip/${TRIP}/add-entry` },

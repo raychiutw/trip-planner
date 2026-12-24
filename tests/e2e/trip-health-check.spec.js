@@ -54,3 +54,42 @@ test('檢視成員沒有報告時只看到「尚未有健檢報告」，沒有�
   await expect(empty).not.toContainText('Bot');
   await expect(page.getByRole('button', { name: '請你的 Bot 處理' })).toHaveCount(0);
 });
+
+const poiHealth = (items) => ({
+  version: 1,
+  closed: items.filter((i) => i.status === 'closed').length,
+  missing: items.filter((i) => i.status === 'missing').length,
+  items,
+});
+const CLOSED_ON_DAY4 = { poi_id: 401, poi_name: '北谷・恩納景點', status: 'closed', reason: 'CLOSED_PERMANENTLY' };
+
+for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 800 }]) {
+  test(`檢視成員從健檢點景點，行程捲到那個停留點（${viewport.width}）`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.route(/\/api\/my-trips$/, (route) => route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify(MOCK_TRIPS_LIST.map((t) => ({ ...t, role: 'viewer', ownerUserId: 'someone-else' }))),
+    }));
+    await page.route(new RegExp(`/api/trips/${TRIP_ID}/health$`), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(poiHealth([CLOSED_ON_DAY4])) }));
+    await page.goto(`/trips?selected=${TRIP_ID}`);
+    const stop = page.locator('[data-scroll-anchor="entry-401"]');
+    await expect(stop).toBeAttached({ timeout: 10000 });
+    await page.locator('.app-shell-main').evaluate((el) => { el.scrollTop = 40; });
+    await page.waitForTimeout(800);
+    await expect(stop).not.toBeInViewport();
+
+    await page.getByTestId('trips-embedded-menu-trigger').click();
+    await page.getByTestId(`trip-embedded-menu-health-${TRIP_ID}`).click();
+    await page.getByRole('link', { name: /北谷・恩納景點/ }).click();
+
+    await expect(page).toHaveURL(/focus=401/);
+    await expect(stop).toBeInViewport({ ratio: 0.99 });
+    await page.waitForTimeout(1200);
+    const reachable = await stop.locator('.tp-rail-name').evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.left + 8, r.top + r.height / 2));
+    });
+    expect(reachable, '停留點被標題列或底部分頁列蓋住').toBe(true);
+  });
+}

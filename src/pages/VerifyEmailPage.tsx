@@ -126,7 +126,7 @@ function VerifyEmailFlow({ token }: { token: string }) {
 
         {status === 'success' ? (
           <>
-            <p role="status" style={{ color: 'var(--color-priority-low-dot)', fontWeight: 700, margin: 0 }}
+            <p role="status" style={{ color: 'var(--color-success-deep)', fontWeight: 700, margin: 0 }}
                data-testid="verify-email-status-success">
               ✓ Email 驗證成功！
             </p>

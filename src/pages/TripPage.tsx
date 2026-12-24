@@ -1,7 +1,7 @@
 import { Suspense, useState, useEffect, useMemo, useCallback, useRef, useImperativeHandle, forwardRef, type ReactNode } from 'react';
 import { lazyWithRetry } from '../lib/lazyWithRetry';
 import { createPortal } from 'react-dom';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useLocation, useParams, useNavigate } from 'react-router-dom';
 import { DndContext, closestCenter, type DragEndEvent } from '@dnd-kit/core';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useOfflineToast } from '../hooks/useOfflineToast';
@@ -24,7 +24,7 @@ import { downloadTripJson } from '../lib/tripExport';
 import { renderTripPrintPdf } from '../components/print/renderTripPrintPdf';
 import { showToast } from '../lib/toastBus';
 import { computeActiveDayIndex, getStableViewportH, computeInitialHash, getDayStripOffset } from '../lib/scrollSpy';
-import { useScrollRestoreOnBack } from '../hooks/useScrollRestoreOnBack';
+import { useScrollRestoreOnBack, type ScrollAnchorState } from '../hooks/useScrollRestoreOnBack';
 import { TripIdContext } from '../contexts/TripIdContext';
 import { TripDaysContext } from '../contexts/TripDaysContext';
 import { TripSegmentsContext } from '../contexts/TripSegmentsContext';
@@ -269,6 +269,8 @@ function TripPageInner(
 
   /* --- Scroll restore when returning from StopDetailPage --- */
   useScrollRestoreOnBack();
+  const scrollAnchorRef = useRef<string | undefined>(undefined);
+  scrollAnchorRef.current = (useLocation().state as ScrollAnchorState | null)?.scrollAnchor;
 
   /* --- Online status + offline/reconnect toasts --- */
   const isOnline = useOnlineStatus();
@@ -378,7 +380,7 @@ function TripPageInner(
   // （initialScrollDone 尚 false）交給初始 effect，這裡不搶。restoreScrollTo 自帶雙層讓位
   // （見 preserveScroll），user 一動即停手。
   useEffect(() => {
-    if (!activeTripId || !portalNode || !initialScrollDone.current) return;
+    if (!activeTripId || !portalNode || !initialScrollDone.current || scrollAnchorRef.current) return;
     const saved = recallScroll(activeTripId);
     if (saved != null) restoreScrollTo(saved);
   }, [portalNode, activeTripId]);
@@ -572,7 +574,7 @@ function TripPageInner(
     // module-map 有值 = 本 session 在 SPA 內導航返回；冷開 / reload 沒值 → 落到下面
     // 的 ?focus / hash / auto-locate 預設行為。?focus 的 entry 展開由 TimelineRail
     // 自行讀 ?focus= 處理，這裡只負責「不捲走」。
-    const savedTop = activeTripId ? recallScroll(activeTripId) : undefined;
+    const savedTop = activeTripId && !scrollAnchorRef.current ? recallScroll(activeTripId) : undefined;
     if (savedTop != null) {
       const returnParams = new URLSearchParams(window.location.search);
       const fDay = parseInt(returnParams.get('focusDay') ?? '', 10);

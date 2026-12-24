@@ -18,12 +18,14 @@ import OperationShell from '../components/shell/OperationShell';
 import GlobalBottomNav from '../components/shell/GlobalBottomNav';
 import Icon from '../components/shared/Icon';
 import AskBotPanel from '../components/bot/AskBotPanel';
+import PoiHealthSection, { POI_HEALTH_LABEL } from '../components/trip/PoiHealthSection';
 import { jsonData, typedApiRaw } from '../lib/api/typed';
 import { formatBotAttribution } from '../lib/botAttribution';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useNavigateBack } from '../hooks/useNavigateBack';
 import { canEditTrip, useMyTrips } from '../hooks/useMyTrips';
+import { useTripPoiHealth } from '../hooks/useTripPoiHealth';
 import { routes } from '../lib/routes';
 
 type Severity = 'high' | 'medium' | 'low';
@@ -113,6 +115,15 @@ const SCOPED_STYLES = `
 }
 .tp-ai-health-hero .meta.is-active { color: var(--color-accent-text); }
 
+.tp-ai-health-poi-counts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.tp-ai-health-poi-tag {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  background: var(--color-tertiary); color: var(--color-foreground);
+  font-size: var(--font-size-caption); line-height: 16px; font-weight: 600;
+}
+
 /* Empty CTA */
 .tp-ai-health-empty {
   display: grid;
@@ -159,16 +170,17 @@ const SCOPED_STYLES = `
   font-size: var(--font-size-caption);
   line-height: 16px;
   font-weight: 600;
+  color: var(--color-foreground);
 }
 .tp-ai-health-count .dot {
   width: 6px; height: 6px;
   border-radius: var(--radius-full);
 }
-.tp-ai-health-count.is-high { background: var(--color-priority-high-bg); color: var(--color-priority-high-dot); }
+.tp-ai-health-count.is-high { background: var(--color-priority-high-bg); }
 .tp-ai-health-count.is-high .dot { background: var(--color-priority-high-dot); }
-.tp-ai-health-count.is-medium { background: var(--color-priority-medium-bg); color: var(--color-priority-medium-dot); }
+.tp-ai-health-count.is-medium { background: var(--color-priority-medium-bg); }
 .tp-ai-health-count.is-medium .dot { background: var(--color-priority-medium-dot); }
-.tp-ai-health-count.is-low { background: var(--color-priority-low-bg); color: var(--color-priority-low-dot); }
+.tp-ai-health-count.is-low { background: var(--color-priority-low-bg); }
 .tp-ai-health-count.is-low .dot { background: var(--color-priority-low-dot); }
 
 /* Severity groups */
@@ -196,20 +208,11 @@ const SCOPED_STYLES = `
   gap: 10px;
 }
 .tp-ai-health-finding {
-  display: grid;
-  grid-template-columns: 6px 1fr;
-  gap: 12px;
   padding: 12px;
   background: var(--color-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
 }
-.tp-ai-health-finding .bar {
-  border-radius: var(--radius-full);
-}
-.tp-ai-health-finding.is-high .bar { background: var(--color-priority-high-dot); }
-.tp-ai-health-finding.is-medium .bar { background: var(--color-priority-medium-dot); }
-.tp-ai-health-finding.is-low .bar { background: var(--color-priority-low-dot); }
 .tp-ai-health-finding .body .head-row {
   display: flex;
   align-items: center;
@@ -275,19 +278,7 @@ const SCOPED_STYLES = `
   line-height: 20px;
   color: var(--color-foreground);
 }
-.tp-ai-health-retry {
-  display: block;
-  min-height: var(--spacing-tap-min);
-  margin-top: 8px;
-  padding: 6px 0;
-  border: 0;
-  background: transparent;
-  color: var(--color-accent-text);
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
-.tp-ai-health-retry:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+.tp-ai-health-notice .tp-btn { display: flex; margin-top: 12px; }
 
 /* Footnote */
 .tp-ai-health-footnote {
@@ -316,7 +307,7 @@ export default function TripHealthCheckPage() {
   const { user } = useCurrentUser();
   const { tripId } = useParams<{ tripId: string }>();
   const { trips: myTrips } = useMyTrips(user?.id);
-  const canAskBot = canEditTrip(myTrips?.find((t) => t.tripId === tripId), user?.id);
+  const canEdit = canEditTrip(myTrips?.find((t) => t.tripId === tripId), user?.id);
   const navigate = useNavigate();
   const handleBack = useNavigateBack(tripId ? routes.tripsSelected(tripId) : routes.trips());
 
@@ -360,6 +351,8 @@ export default function TripHealthCheckPage() {
     }
   }, [tripId]);
 
+  const poiHealth = useTripPoiHealth(tripId, isAuthed);
+
   useEffect(() => { if (isAuthed) void loadReport(); }, [isAuthed, loadReport]);
 
   useEffect(() => {
@@ -383,10 +376,20 @@ export default function TripHealthCheckPage() {
     navigate(`${routes.trip(tripId)}?day=${day}`);
   }, [navigate, tripId]);
 
-  const goToEntry = useCallback((entryId: number) => {
-    if (!tripId) return;
-    navigate(`/trip/${encodeURIComponent(tripId)}/stop/${entryId}/edit`);
-  }, [navigate, tripId]);
+  const entryLink = useCallback((entryId: number, dayNum?: number): { to: string; state?: unknown } => {
+    if (canEdit) return { to: `/trip/${encodeURIComponent(tripId ?? '')}/stop/${entryId}/edit` };
+    const focusDay = dayNum == null ? '' : `&focusDay=${dayNum}`;
+    return {
+      to: `${routes.tripsSelected(tripId ?? '')}&focus=${entryId}${focusDay}`,
+      state: { scrollAnchor: `entry-${entryId}` },
+    };
+  }, [canEdit, tripId]);
+
+  const goToEntry = useCallback((entryId: number, dayNum?: number) => {
+    const { to, state } = entryLink(entryId, dayNum);
+    if (state) navigate(to, { state });
+    else navigate(to);
+  }, [navigate, entryLink]);
 
   if (!auth.user || !tripId) {
     return null;
@@ -415,7 +418,7 @@ export default function TripHealthCheckPage() {
         {readStatus === 'error' && (
           <div className="tp-ai-health-notice" role="status" data-testid="ai-health-read-error">
             無法讀取最新的健檢報告；{hasReport ? '下方保留上次取得的報告。' : '請稍後再試。'}
-            <button type="button" className="tp-ai-health-retry" onClick={() => void loadReport()}>
+            <button type="button" className="tp-btn tp-btn-inline" onClick={() => void loadReport()}>
               重試讀取健檢報告
             </button>
           </div>
@@ -436,9 +439,16 @@ export default function TripHealthCheckPage() {
           ) : (
             <div className="meta">尚未有健檢報告</div>
           )}
+          {poiHealth.status === 'ready' && poiHealth.data.closed + poiHealth.data.missing > 0 && (
+            <div className="tp-ai-health-poi-counts" data-testid="ai-health-poi-counts">
+              {(['closed', 'missing'] as const).map((status) => poiHealth.data[status] > 0 && (
+                <span key={status} className="tp-ai-health-poi-tag">{POI_HEALTH_LABEL[status]} {poiHealth.data[status]}</span>
+              ))}
+            </div>
+          )}
         </div>
 
-        {canAskBot && (
+        {canEdit && (
           <AskBotPanel
             command={`幫我健檢『${tripTitle}』`}
             hint="把這句話貼給你的 Bot，它會讀取行程、找出問題，並把報告寫回這裡。"
@@ -459,7 +469,7 @@ export default function TripHealthCheckPage() {
             <div className="icon-bubble" aria-hidden="true">
               <Icon name="sparkle" />
             </div>
-            {canAskBot ? (
+            {canEdit ? (
               <>
                 <h2>尚未健檢過此行程</h2>
                 <div className="sub">請你的 Bot 檢視整份行程，找出時間衝突、距離過遠、漏掉必排景點等問題，報告會顯示在這裡。</div>
@@ -511,7 +521,6 @@ export default function TripHealthCheckPage() {
                         className={`tp-ai-health-finding is-${sev}`}
                         data-testid={`ai-health-finding-${sev}-${idx}`}
                       >
-                        <div className="bar" aria-hidden="true" />
                         <div className="body">
                           <div className="head-row">
                             <div className="title">{f.title}</div>
@@ -539,7 +548,7 @@ export default function TripHealthCheckPage() {
                               <button
                                 type="button"
                                 className="action tp-btn tp-btn-inline"
-                                onClick={() => goToEntry(f.actionTarget!.entryId!)}
+                                onClick={() => goToEntry(f.actionTarget!.entryId!, f.actionTarget!.day)}
                                 data-testid={`ai-health-finding-goto-entry-${sev}-${idx}`}
                               >
                                 前往景點
@@ -566,6 +575,14 @@ export default function TripHealthCheckPage() {
 
             <div className="tp-ai-health-footnote">僅供參考</div>
           </div>
+        )}
+
+        {!initialLoading && (
+          <PoiHealthSection
+            read={poiHealth}
+            onRetry={() => void poiHealth.reload()}
+            stopLink={(stop) => entryLink(stop.entryId, stop.dayNum)}
+          />
         )}
       </div>
     </>
