@@ -47,7 +47,7 @@ for (const size of SIZES) {
     test.use({ viewport: { width: size.width, height: size.height } });
 
     test('直接打開網址：位置正確，底下是同一個行程，標題不帶行程名稱', async ({ page }) => {
-      for (const [path, title] of [['edit', '編輯停留點'], ['places', '管理地點'], ['change-poi', '換景點'], ['move', '移動停留點'], ['copy', '複製停留點']]) {
+      for (const [path, title] of [['edit', '編輯停留點'], ['places', '管理地點'], ['place-info?poi=101', '編輯地點資訊'], ['change-poi', '換景點'], ['move', '移動停留點'], ['copy', '複製停留點']]) {
         await page.goto(`${STOP}/${path}`);
         const dialog = page.getByRole('dialog', { name: title, exact: true });
         await expect(dialog).toBeVisible();
@@ -80,7 +80,7 @@ for (const size of SIZES) {
       await openEditFromTimeline(page);
       await page.getByTestId('edit-entry-manage-places').click();
       await page.getByTestId('edit-entry-change-poi').click();
-      await expect(page.getByTestId('change-poi-page')).toBeVisible();
+      await expect(page.getByTestId('change-poi-step')).toBeVisible();
       await expect(page.getByRole('dialog')).toHaveCount(1);
       await page.goBack();
       await expect(page).toHaveURL(/\/places(#|$)/);
@@ -89,6 +89,30 @@ for (const size of SIZES) {
       await page.goBack();
       await expect(page.getByTestId('edit-entry-page')).toHaveCount(0);
       await expect(page).toHaveURL(/\/trips\?selected=/);
+    });
+
+    test('編輯地點資訊：同一個視窗推入，改過才問捨棄，存好回到管理地點', async ({ page }) => {
+      /** @type {any[]} */
+      const saved = [];
+      await page.route(/\/entries\/101\/pois\/101$/, (r) => {
+        saved.push(r.request().postDataJSON());
+        return r.fulfill({ status: 200, contentType: 'application/json', body: '{"poiId":101}' });
+      });
+      await openEditFromTimeline(page);
+      await page.getByTestId('edit-entry-manage-places').click();
+      await page.getByTestId('edit-entry-place-info').click();
+      await expect(page).toHaveURL(/\/place-info\?poi=101/);
+      await expect(page.getByRole('dialog')).toHaveCount(1);
+      await page.getByTestId('place-info-reservation').fill('已訂 11:30，4 位');
+      await page.goBack();
+      await expect(page).toHaveURL(/\/place-info\?poi=101/);
+      await expect(discard(page)).toBeVisible();
+      await page.keyboard.press('Escape');
+      await page.getByTestId('place-info-submit').click();
+      await expect(page).toHaveURL(/\/places(#|$)/);
+      expect(saved).toEqual([{ reservation: '已訂 11:30，4 位' }]);
+      await page.goBack();
+      await expect(page).toHaveURL(/\/edit(#|$)/);
     });
 
     test('輸入中按 Esc：先存好才關；存不了就留著問', async ({ page }) => {
@@ -146,11 +170,10 @@ test('縮放視窗：手機視窗與右欄互換時，輸入、展開的時間�
     await expect(stopPane(page)).toHaveCount(width >= 720 ? 1 : 0);
     await expect(page.getByRole('dialog')).toHaveCount(1);
   }
-  await page.goto(`${STOP}/places`);
-  await page.getByTestId('edit-entry-poi-note-read-101').click();
-  await page.getByTestId('edit-entry-poi-note-input-101').fill('備註打到一半');
+  await page.goto(`${STOP}/place-info?poi=101`);
+  await page.getByTestId('place-info-note').fill('備註打到一半');
   await page.setViewportSize({ width: 1280, height: 800 });
-  await expect(stopPane(page).getByTestId('edit-entry-poi-note-input-101')).toHaveValue('備註打到一半');
+  await expect(stopPane(page).getByTestId('place-info-note')).toHaveValue('備註打到一半');
 });
 
 test('右欄開著時點側欄離開：存不了就留在原處，捨棄才走', async ({ page }) => {

@@ -680,7 +680,7 @@ owner 2026-07-18「6 條全接」+ 2026-07-21「桌機三欄 shell panel 化」�
 - `/trips/new` — 建新行程（表單視窗）
 - `/trip/:id/edit` — 編輯行程（表單視窗）
 - `/trip/:id/add-stop?day=N&tab=search|favorites|custom` — 新增停留點（視窗）；舊網址 `add-entry`、`add-custom-stop`、`stop/0/change-poi` 都轉到這裡
-- `/trip/:id/stop/:eid/(edit|places|change-poi)` — 編輯停留點、管理地點、換景點（同一個視窗，下一步推入）
+- `/trip/:id/stop/:eid/(edit|places|place-info|change-poi)` — 編輯停留點、管理地點、編輯地點資訊（`?poi=<poiId>`）、換景點（`?mode=alternate` 是加入備選）；同一個視窗，下一步推入
 - `/trip/:id/stop/:eid/(copy|move)` — 複製、移動停留點
 - `/developer/apps/new` — 建 OAuth client
 - `/bot/connect` — 接上新的 Bot（逐步流程：一步一畫面、進度指示；步驟只在畫面上不進網址，瀏覽器上一頁＝上一步；已填資料離開走「放棄這次設定？」）
@@ -725,7 +725,7 @@ owner 2026-07-18「6 條全接」+ 2026-07-21「桌機三欄 shell panel 化」�
   - 錯誤：不放在標題列。錯誤訊息是標題列正下方的 `role="alert"` 橫幅（`FormErrorBanner`，`.tp-form-error-banner`；`OperationShell` 的 `errorMessage`），出現時先 `scrollIntoView`；主要動作回復可點以便重試。
 - 次要資訊與次要動作搬回內容區：
   - 計數／摘要（已選 N 個、行程摘要、自動儲存狀態）→ 標題列下方的 sticky 摘要列 `.tp-form-summary`（`FormSummaryBar`；`OperationShell` 的 `summary`）。
-  - 與表單欄位同性質的控制（發布狀態、分類）→ 內容區內的欄位列或卡片（ChangePoiPage 的分類 chip 在「已選景點」卡片下的欄位列，picker 向下彈出，不再需要 dropUp）。
+  - 與表單欄位同性質的控制（發布狀態、分類）→ 內容區內的欄位列或卡片（分類是欄位列右側的選單）。
   - 破壞性動作（刪除）→ 內容區最底部自成一組的紅字列（`FormRow` 的 `action danger`），仍以確認對話框二次確認；不放標題列。
 - 鍵盤（手機）：標題列 sticky 於頂端，鍵盤彈出時位置不變，主要動作隨時可點（不再有底部列被鍵盤頂起或遮住的問題）。
 - 安全區域：標題列頂端 `padding-top: env(safe-area-inset-top)`；不再為底部列預留高度。
@@ -735,7 +735,10 @@ owner 2026-07-18「6 條全接」+ 2026-07-21「桌機三欄 shell panel 化」�
 - 手機是接近全高的底部視窗，720 以上在右欄；自動儲存，只放 ✓。
 - 由上而下：正選名稱與日期 → **時間**（開始、結束、停留）→ **說明** → **地點**（正選摘要、「管理地點」與備選數）→ 刪除停留點（紅字，要確認）。交通方式在時間軸的交通段改。
 - 時間在欄位下方展開，可「清除時間」把值設回空 → `start_time`/`end_time` 寫 `null`。空值合法；停留時間自動算出，結束不晚於開始時在欄位下方說明，且不儲存。
-- 「管理地點」在同一個視窗推入：正選與備選的分類、訂位、備註，「設為正選」，「…」裡是上移、下移、移除備選，右上角 ＋ 加入備選。換景點與加入備選再往下推入，左 ✕ 右 ✓。
+- 「管理地點」在同一個視窗推入：正選與備選各列出分類、訂位與備註（只看不改），備選有「設為正選」，「…」裡是編輯地點資訊｜上移一格、下移一格｜移除備選，右上角 ＋ 加入備選。
+- 「編輯地點資訊」（#1930）再往下推入，左 ✕ 右 ✓：分類、訂位資訊、備註，按 ✓ 才存；沒改過 ✓ 不能按，改過按 ✕ 先問是否捨棄。
+- 換景點與加入備選（#1930）和新增停留點共用 `PlacePicker`（搜尋、收藏、自訂），差別是只能選一個、自訂不問時間與備註；先選再按 ✓ 才換。
+- 檢視成員打開這些網址只看到「你是檢視成員，只能看」。
 - 離開前先把還沒存的內容存完；存不了、等太久或時間有誤才問「捨棄變更」。
 - **移動、複製停留點**（`EntryActionPage`）：上方分段切換，選日期與時段，左 ✕ 右「移動」／「複製」文字膠囊。
 - **說明** = entry-level 自由文字（`trip_entries.description`，AI 規劃時生成，例「放好行李休息一下，準備晚餐出門」）。autosave PATCH `/entries/:eid { description }`；純空白 → `null` 清除。與 per-POI 備註（`trip_entry_pois.note`）分屬不同層級、並存不重疊。

@@ -1,22 +1,19 @@
 /**
  * poi-search-helpers.test.ts — v2.33.37 round 2 coverage
  *
- * PR-7 extract 自 AddStopPage + ChangePoiPage 的 6 個 pure helper。每個 page
- * 都依賴 normalizeSearchResults 把 Google Places raw result 轉成可用 row；
+ * 新增停留點與換景點共用的 PlacePicker
+ * 依賴 normalizeSearchResults 把 Google Places raw result 轉成可用 row；
  * silent drift 會讓搜尋結果空白。
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
   matchCategory,
-  poiSearchTone,
-  poiMeta,
   normalizeSearchResults,
   REGION_OPTIONS,
-  CATEGORY_TABS,
 } from '../../src/lib/poiSearchHelpers';
 
-describe('REGION_OPTIONS / CATEGORY_TABS const', () => {
+describe('REGION_OPTIONS const', () => {
   it('REGION_OPTIONS 6 個 entries 首位為「全部地區」', () => {
     expect(REGION_OPTIONS).toHaveLength(6);
     expect(REGION_OPTIONS[0]).toBe('全部地區');
@@ -25,14 +22,6 @@ describe('REGION_OPTIONS / CATEGORY_TABS const', () => {
     expect(REGION_OPTIONS).toContain('京都');
     expect(REGION_OPTIONS).toContain('首爾');
     expect(REGION_OPTIONS).toContain('台北');
-  });
-
-  it('CATEGORY_TABS 5 個 entries 首位為「為你推薦」/ all', () => {
-    expect(CATEGORY_TABS).toHaveLength(5);
-    expect(CATEGORY_TABS[0]).toEqual({ key: 'all', label: '為你推薦' });
-    expect(CATEGORY_TABS.map((t) => t.key)).toEqual([
-      'all', 'attraction', 'food', 'hotel', 'shopping',
-    ]);
   });
 });
 
@@ -73,36 +62,6 @@ describe('matchCategory', () => {
     expect(matchCategory('parking', 'food')).toBe(false);
     expect(matchCategory('cafe', 'hotel')).toBe(false);
     expect(matchCategory(null, 'food')).toBe(false);
-  });
-});
-
-describe('poiSearchTone', () => {
-  it('依分類給 tone，其餘是 neutral（外觀同柔褐）、不依順序輪色', () => {
-    expect(poiSearchTone('restaurant')).toBe('cocoa');
-    expect(poiSearchTone('餐廳')).toBe('cocoa');
-    expect(poiSearchTone('hotel')).toBe('caramel');
-    expect(poiSearchTone('飯店')).toBe('caramel');
-    expect(poiSearchTone('shopping_mall')).toBe('neutral');
-    expect(poiSearchTone('museum')).toBe('neutral');
-  });
-});
-
-describe('poiMeta', () => {
-  it('extracts first comma-segment of address', () => {
-    expect(poiMeta('東京都新宿區 1-2-3, 日本', 'restaurant')).toBe('東京都新宿區 1-2-3');
-  });
-
-  it('address 缺省時 fallback 分類 — 收錄 primaryType 映射成中文', () => {
-    expect(poiMeta('', 'restaurant')).toBe('餐廳');
-    expect(poiMeta(null, 'hotel')).toBe('飯店');
-    expect(poiMeta('', 'tourist_attraction')).toBe('景點');
-    // v2.55.73：未收錄的英文 primaryType → 顯示英文（Title Case，事後補救），非壓成景點
-    expect(poiMeta('', 'unknown_venue_type')).toBe('Unknown Venue Type');
-  });
-
-  it('falls back to "景點" when both empty', () => {
-    expect(poiMeta('', '')).toBe('景點');
-    expect(poiMeta(null, null)).toBe('景點');
   });
 });
 

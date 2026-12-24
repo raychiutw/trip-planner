@@ -9,8 +9,6 @@
  *   - 手機（!inStack）：整頁 `<AppShell>` 包同一 panel（drill-down 全頁下鑽）。
  *
  * children / shellClassName / scopedStyles 兩形態共用；只有外層（bare vs AppShell）不同。
- * 表單頁的主要動作走 `primaryAction`（標題列右側，#1559 取代舊 `.tp-page-bottom-bar`）；
- * `summary` 為標題列下方 sticky 摘要列、`errorMessage` 為標題列正下方 role="alert" 橫幅。
  * `closeStack` 由 TripStackLayout 於桌機+手機兩支都注入（回行程詳情）。
  */
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
@@ -20,7 +18,6 @@ import AppShell from './AppShell';
 import { MovableSlot, useMovableHost } from './MovableHost';
 import DesktopSidebarConnected from './DesktopSidebarConnected';
 import StackPanelHeader from './StackPanelHeader';
-import { FormErrorBanner, FormSummaryBar } from './FormHeaderExtras';
 import { useSheetStack } from '../../contexts/SheetStackContext';
 import { isAnySheetOpen } from '../../hooks/useSheetBehavior';
 
@@ -38,8 +35,7 @@ export interface OperationShellProps {
   /**
    * W1d：depth>1 時 ‹ 的 pop（navigate(-1)）未存確認 gate。有未存編輯的頁面（被 push 成
    * depth>1）提供此 callback，OperationShell 在 pop 前先呼叫它、由頁面決定要不要跳「丟棄
-   * 變更」確認；確認後頁面呼叫傳入的 `proceed()` 才真的 pop。不提供（如 ChangePoiPage 無
-   * dirty）→ 維持直接 navigate(-1)。修掉「depth>1 pop 盲目 navigate(-1) 跳過確認 → 靜默
+   * 變更」確認；確認後頁面呼叫傳入的 `proceed()` 才真的 pop。不提供→ 維持直接 navigate(-1)。修掉「depth>1 pop 盲目 navigate(-1) 跳過確認 → 靜默
    * 丟資料」的 footgun（原本只是 latent，此 hook 讓它可被關）。
    */
   confirmBeforeBack?: (proceed: () => void) => void;
@@ -53,15 +49,6 @@ export interface OperationShellProps {
    * 不要改」）。桌機（inStack）不吃此 prop —— 桌機底部 nav 一律由 TripStackLayout 提供。
    */
   bottomNav?: ReactNode;
-  /** #1559 表單頁主要動作（TitleBarPrimaryAction），放標題列右側。 */
-  primaryAction?: ReactNode;
-  /** 送出中：標題列返回與 ✕ 停用。 */
-  busy?: boolean;
-  /** 標題列下方 sticky 摘要列（計數／自動儲存狀態）。 */
-  summary?: ReactNode;
-  /** 標題列正下方 role="alert" 錯誤橫幅（主要動作維持可點以便重試）。 */
-  errorMessage?: string | null;
-  errorTestId?: string;
   children: ReactNode;
 }
 
@@ -74,11 +61,6 @@ export default function OperationShell({
   confirmBeforeBack,
   scopedStyles,
   bottomNav,
-  primaryAction,
-  busy,
-  summary,
-  errorMessage,
-  errorTestId,
   children,
 }: OperationShellProps) {
   const { inStack, closeStack } = useSheetStack();
@@ -93,7 +75,7 @@ export default function OperationShell({
   //   手機全頁下鑽（!inStack，mockup Section 03 .dd-top）一律顯「‹」，但 L2 的 ‹ 走 explicit back（回 trip）。
   //
   // G-S1（Back moves one level）：depth 由 push 端存 location.state（route-swap 無真 component stack）。
-  //   depth>1（確定 in-app push 過）→ ‹ = navigate(-1) 委派瀏覽器 history 退回上一操作頁（ChangePoi ‹ → EditEntry）。
+  //   depth>1（確定 in-app push 過）→ ‹ = navigate(-1) 委派瀏覽器 history 退回上一操作頁。
   //   depth≤1（手機 L2 / deep-link 冷啟）→ ‹ = 頁自帶 explicit back（回 trip），**不** navigate(-1) → 不踢出 app。
   //   （v2.33.139 曾因無條件 navigate(-1) 有 footgun 而移除；此處用 depth gate 只在確定 in-app 時才 -1。）
   const depth = (location.state as { depth?: number } | null)?.depth ?? 1;
@@ -102,7 +84,7 @@ export default function OperationShell({
   // 用，避免 deep-link 冷啟 back 踢出 app —— v2.33.139 教訓，勿拆）。
   // W1d（owner 2026-07-24 選 A）：pop 前先過頁面的未存確認 gate（`confirmBeforeBack`）——
   // 有 dirty 的頁面被 push 成 depth>1 時，pop 會先跳「丟棄變更」確認、確認才 navigate(-1)，
-  // 不再盲目 -1 靜默丟資料。ChangePoiPage 無 dirty、不傳此 prop → 維持直接 navigate(-1)。
+  // 不再盲目 -1 靜默丟資料。不傳此 prop → 維持直接 navigate(-1)。
   const handleBack = useMemo(() => {
     if (depth <= 1) return back;
     const pop = () => navigate(-1);
@@ -154,9 +136,7 @@ export default function OperationShell({
   const panel = (
     <div className={shellClassName} data-testid={testId} ref={panelRef} tabIndex={-1}>
       {scopedStyles && <style>{scopedStyles}</style>}
-      <StackPanelHeader title={title} onBack={showBack ? handleBack : undefined} onClose={close ?? closeStack} headingLevel={inStack ? 2 : 1} primaryAction={primaryAction} busy={busy} />
-      {summary != null && <FormSummaryBar>{summary}</FormSummaryBar>}
-      {errorMessage && <FormErrorBanner message={errorMessage} testId={errorTestId} />}
+      <StackPanelHeader title={title} onBack={showBack ? handleBack : undefined} onClose={close ?? closeStack} headingLevel={inStack ? 2 : 1} />
       {children}
     </div>
   );

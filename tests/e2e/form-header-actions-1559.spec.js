@@ -131,9 +131,9 @@ test.describe('操作頁', () => {
   test('換景點（#1915）：左 ✕ 右 ✓，沒選地點不能按', async ({ page }) => {
     await page.goto(`/trip/${TRIP}/stop/101/change-poi?mode=master`);
     const step = page.getByTestId('change-poi-step');
-    await expect(step.getByTestId('change-poi-page')).toBeVisible();
+    await expect(step.getByTestId('change-poi-search-input')).toBeVisible();
     await expect(step.getByTestId('change-poi-step-back')).toHaveAccessibleName('取消');
-    await expect(step.getByTestId('change-poi-submit')).toHaveAccessibleName('換景點');
+    await expect(step.getByTestId('change-poi-submit')).toHaveAccessibleName('換成這個地點');
     await expect(step.getByTestId('change-poi-submit')).toBeDisabled();
     await expect(page.locator('.tp-page-bottom-bar')).toHaveCount(0);
   });

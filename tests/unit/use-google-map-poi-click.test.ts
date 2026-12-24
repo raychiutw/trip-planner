@@ -8,7 +8,7 @@
  * end-to-end (component tests mock TpMap wholesale instead — see
  * map-page-overview-runtime.test.tsx). This locks the specific wiring so a
  * future refactor can't silently drop it:
- *   - clickableIcons defaults to false (LocationPickerMap / other callers
+ *   - clickableIcons defaults to false (LocationPicker / other callers
  *     unaffected — only callers that explicitly opt in get native POI taps)
  *   - a 'click' listener is registered on the map instance
  *   - classifyMapClick (pure helper, see mapHelpers.ts) does the

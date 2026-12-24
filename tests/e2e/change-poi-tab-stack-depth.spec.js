@@ -2,8 +2,8 @@
 /**
  * #1162 · 換景點切換來源分頁後，返回仍要回到「管理地點」，不能整個關掉。
  *
- * 為什麼需要 e2e：depth 要來自管理地點的真 push；查詢字串更新走的是真 history，
- * 而 bug 的根因就在 router 的 history/state 語意（切分頁曾把 location.state 清成 null）。
+ * 為什麼需要 e2e：depth 要來自管理地點的真 push，返回走的是真 history
+ * （切分頁曾把 location.state 清成 null）。
  */
 import { test, expect } from '@playwright/test';
 const { setupApiMocks } = require('./api-mocks');
@@ -30,11 +30,11 @@ for (const [name, width] of [['手機', 390], ['桌機', 1440]]) {
     await page.goto(`/trip/${TRIP_ID}/stop/${ENTRY_ID}/edit`);
     await page.getByTestId('edit-entry-manage-places').click();
     await page.getByTestId('edit-entry-change-poi').click();
-    await expect(page.getByTestId('change-poi-page')).toBeVisible();
+    await expect(page.getByTestId('change-poi-step')).toBeVisible();
     await page.getByTestId('change-poi-tab-favorites').click();
-    await expect(page).toHaveURL(/[?&]tab=favorites\b/);
+    await expect(page.getByTestId('change-poi-favorite-search-input')).toBeVisible();
     await page.getByTestId('change-poi-tab-custom').click();
-    await expect(page).toHaveURL(/[?&]tab=custom\b/);
+    await expect(page.getByTestId('add-stop-custom-name')).toBeVisible();
     await page.getByTestId('change-poi-step-back').click();
     await expect(page).toHaveURL(/\/places(#|$)/);
     await page.getByTestId('edit-entry-places-back').click();

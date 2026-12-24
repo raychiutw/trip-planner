@@ -117,7 +117,7 @@ it('被視窗蓋住的頁面不自己轉去登入（視窗的程式可能比它�
 describe('哪些網址是視窗', () => {
   it.each([
     ['/trips/new', true], ['/trip/a/edit', true], ['/trip/a/add-stop', true], ['/trip/a/expense/conflicts', true], ['/trip/a/expense', false], ['/trips', false],
-    ['/trip/a/stop/1/edit', true], ['/trip/a/stop/1/places', true], ['/trip/a/stop/1/move', true], ['/trip/a/stop/1/copy', true], ['/trip/a/stop/1/change-poi', true],
+    ['/trip/a/stop/1/edit', true], ['/trip/a/stop/1/places', true], ['/trip/a/stop/1/place-info', true], ['/trip/a/stop/1/move', true], ['/trip/a/stop/1/copy', true], ['/trip/a/stop/1/change-poi', true],
     ['/trip/a/stop/0/change-poi', false], ['/trip/a/stop/1/map', false], ['/trip/a/stop/1', false],
     ['/developer/apps/tp_a/edit', true], ['/developer/apps/new', false], ['/developer/apps', false],
   ])('%s → %s', (path, expected) => expect(isSheetPath(path)).toBe(expected));

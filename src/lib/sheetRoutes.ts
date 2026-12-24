@@ -5,7 +5,7 @@ const DEVELOPER_APP = /^\/developer\/apps\/([^/]+)\/edit\/?$/;
 const OVER_TRIP = /^\/trip\/([^/]+)\/(?:edit|add-stop)\/?$/;
 const LEGACY_ADD_STOP = /^\/trip\/([^/]+)\/(add-entry|add-custom-stop|stop\/0\/change-poi)\/?$/;
 const PAGE_SHEETS: readonly RegExp[] = [/^\/trips\/new\/?$/, OVER_TRIP, CONFLICTS, DEVELOPER_APP];
-const STOP_SHEET = /^\/trip\/([^/]+)\/stop\/(?!0\/)([^/]+)\/(edit|places|change-poi|move|copy)\/?$/;
+const STOP_SHEET = /^\/trip\/([^/]+)\/stop\/(?!0\/)([^/]+)\/(edit|places|place-info|change-poi|move|copy)\/?$/;
 const BACKGROUND_PATHS = /^\/(trips|map|expense|favorites|explore|bot|add-to-trip|trip)(\/|$)|^\/developer\/apps\/?$/;
 
 /** 編輯、移動、複製停留點：手機是視窗，720 以上在右欄。 */

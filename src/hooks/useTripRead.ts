@@ -82,8 +82,7 @@ export const NO_DESTINATIONS: never[] = Object.freeze([]) as unknown as never[];
 
 /**
  * 行程目的地，給「地圖預設中心」的 fallback chain 用。
- * 載入中回 null（區分「未載入」與「載入後 0 個」—— LocationPickerMap 只吃 mount 當下的 initialCenter，
- * 用 Tokyo 預設 mount 後就被鎖死）；讀取失敗回 []（fallback chain 走 Tokyo，至少能 mount）。
+ * 載入中回 null（區分「未載入」與「載入後 0 個」）；讀取失敗回 []（fallback chain 走 Tokyo，至少能 mount）。
  */
 export function useTripDestinations<D = NonNullable<TripMeta['destinations']>[number]>(
   tripId: string | undefined,

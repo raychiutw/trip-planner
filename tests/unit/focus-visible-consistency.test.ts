@@ -43,11 +43,8 @@ const RING = /outline:\s*2px solid var\(--color-focus-ring\)/;
 
 /** 目標：file + 欄位選擇器片段（選擇器要「包含」該片段且含 :focus-visible）。 */
 const TARGETS: Array<[file: string, fragment: string]> = [
-  ['src/components/trip/CustomPoiForm.tsx', '.tp-custom-poi-form-field textarea'],
-  ['src/components/trip/CustomPoiForm.tsx', '.tp-custom-poi-form-field input'],
   ['src/components/trip/CollabPanel.tsx', '.tp-collab-add-input'],
   ['src/components/shared/InputModal.tsx', '.tp-input-field'],
-  ['src/components/trip/PerPoiNoteRow.tsx', '.tp-poi-note-input'],
   ['css/tokens.css', '.tp-input-long'],
   ['css/tokens.css', '.tp-input-short:has('],
   ['css/tokens.css', 'input.tp-input-short'],
@@ -78,8 +75,7 @@ describe('表單欄位 :focus-visible 外框一致', () => {
 describe('不得有 :focus 規則用 outline:none 蓋掉外框', () => {
   const FILES = [...new Set(TARGETS.map(([f]) => f))];
   // 程式聚焦的容器（tabIndex=-1，非使用者可聚焦控制項），有意不顯外框
-  // typeahead 候選項以整列底色表示焦點（非表單欄位本身）
-  const ALLOW = ['.app-shell-sheet .tp-movable-host > [tabindex="-1"]:focus', '.tp-custom-poi-typeahead-item:focus-visible',
+  const ALLOW = ['.app-shell-sheet .tp-movable-host > [tabindex="-1"]:focus',
     // 選單項目以整列底色表示焦點（非表單欄位）
     '.tp-rail-menu-item:focus-visible'];
   for (const file of FILES) {
@@ -116,7 +112,6 @@ describe('全站掃描：任何 :focus／:focus-visible 規則都不得用 outli
     // 叫出來的側欄容器（#1926，tabIndex=-1，沒有可聚焦項目時才會被程式聚焦）
     '.app-shell-sidebar:focus',
     '.app-shell-sheet .tp-movable-host > [tabindex="-1"]:focus-visible',
-    '.tp-custom-poi-typeahead-item:focus-visible',
     '.tp-custom-stop-typeahead-item:focus',
     '.tp-rail-menu-item:focus-visible',
     // 按鈕本身不畫，外框改畫在子元素／容器（已有 2px focus-ring 規則）

@@ -699,6 +699,46 @@ const discardStops = async (page) => {
   await pickStops(page);
   await page.getByRole('button', { name: '取消' }).click();
 };
+// ── 編輯地點資訊與換景點（#1930）──
+const PLACE_INFO = { path: `${STOP}/place-info?poi=201`, viewports: SHEET, scope: EDIT_STOP };
+const CHANGE_PLACE = { path: `${STOP}/change-poi`, viewports: SHEET, scope: EDIT_STOP, stub: stubAddStop };
+const fillPlaceInfo = async (page) => {
+  await page.getByTestId('place-info-reservation').fill('已訂 11:30，4 位');
+  await page.getByTestId('place-info-note').fill('招牌先點，賣完就沒有。');
+};
+const failPlaceInfo = async (page) => {
+  await page.route(/\/entries\/101\/pois\/201$/, (r) => r.fulfill(json(errBody('SYS_INTERNAL'), 500)));
+  await fillPlaceInfo(page);
+  await page.getByTestId('place-info-submit').click();
+  await page.getByTestId('place-info-error').waitFor();
+};
+const discardPlaceInfo = async (page) => {
+  await fillPlaceInfo(page);
+  await page.getByTestId('place-info-step-back').click();
+};
+const pickOnePlace = async (page) => {
+  await page.getByTestId('change-poi-search-input').fill('東京');
+  await page.getByRole('radio', { name: STOP_PLACES[0].name }).check();
+  await expect(page.getByTestId('change-poi-submit')).toBeEnabled();
+};
+const pickOneFavorite = async (page) => {
+  await page.getByTestId('change-poi-tab-favorites').click();
+  await page.getByRole('radio', { name: '首里城' }).check();
+};
+const fillCustomPlace = async (page) => {
+  await page.getByTestId('change-poi-tab-custom').click();
+  await page.getByTestId('add-stop-custom-name').fill('集合點');
+  await page.getByTestId('add-stop-custom-address').fill('首里');
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: /首里城公園/ }).click();
+  await expect(page.getByText(/已選定：首里城公園/)).toBeVisible();
+};
+const stalePlace = async (page) => {
+  await page.route(/\/entries\/101\/poi-id$/, (r) => r.fulfill(json(errBody('STALE_ENTRY'), 409)));
+  await pickOnePlace(page);
+  await page.getByTestId('change-poi-submit').click();
+  await page.getByTestId('change-poi-error').waitFor();
+};
 const marker = (page, name) => page.locator('.gm-style').getByRole('button', { name, exact: true });
 const expectNoOverlap = async (page) => {
   const overlaps = await page.locator('.gm-style [role=button]').evaluateAll((els) => {
@@ -912,7 +952,16 @@ const SCENES = [
   { name: 'trip-stop-copy', path: `${STOP}/copy`, viewports: SHEET, scope: MOVE_STOP, proof: 'entry-action-confirm', proofText: '要複製到', proofPath: `${STOP}/copy` },
   { name: 'trip-stop-move', path: `${STOP}/move`, viewports: SHEET, scope: MOVE_STOP, proof: 'entry-action-confirm', proofText: '要移動到', proofPath: `${STOP}/move` },
   { name: 'trip-stop-move-custom-time', path: `${STOP}/move`, viewports: SHEET, scope: MOVE_STOP, act: pickCustomMoveTime, proof: 'entry-action-custom-start', proofText: '23' },
-  { name: 'trip-stop-change-poi', path: `${STOP}/change-poi`, viewports: SHEET, scope: EDIT_STOP, proof: 'change-poi-search-input' },
+  { name: 'trip-stop-change-poi', ...CHANGE_PLACE, proof: 'change-poi-search-input', proofText: '時間不變' },
+  { name: 'trip-stop-change-poi-search', ...CHANGE_PLACE, act: pickOnePlace, proofText: '淺草寺' },
+  { name: 'trip-stop-change-poi-favorites', ...CHANGE_PLACE, act: pickOneFavorite, proofText: '收藏的地點' },
+  { name: 'trip-stop-change-poi-custom', ...CHANGE_PLACE, act: fillCustomPlace, proofText: '北緯 26.21700' },
+  { name: 'trip-stop-change-poi-stale', ...CHANGE_PLACE, act: stalePlace, proofText: '你的選擇還在', intended: `409 /api/trips/${TRIP}/entries/101/poi-id` },
+  { name: 'trip-stop-add-alternate', ...CHANGE_PLACE, path: `${STOP}/change-poi?mode=alternate`, act: pickOnePlace, proofText: '加入備選', proofAbsent: { selector: '[data-testid="change-poi-current"]', why: '加入備選不會換掉目前的地點' } },
+  { name: 'trip-stop-place-info', ...PLACE_INFO, proof: 'place-info-note', proofText: '訂位資訊' },
+  { name: 'trip-stop-place-info-failed', ...PLACE_INFO, act: failPlaceInfo, proofText: '輸入內容已保留', intended: `500 /api/trips/${TRIP}/entries/101/pois/201` },
+  { name: 'popup-place-info-discard', ...PLACE_INFO, act: discardPlaceInfo, scope: '.tp-form-discard', proofText: '捨棄變更' },
+  { name: 'trip-stop-places-viewer', path: `${STOP}/places`, viewports: SHEET, scope: EDIT_STOP, stub: asViewer, proofText: '你是檢視成員，只能看', proofAbsent: { selector: '[data-testid="edit-entry-place-info"], [data-testid="edit-entry-change-poi"], [data-testid="edit-entry-alt-add"]', why: '檢視成員不能編輯地點' } },
   { name: 'trip-stop-edit', path: `${STOP}/edit`, viewports: SHEET, scope: EDIT_STOP, proof: 'edit-entry-manage-places', proofText: '備選 2' },
   { name: 'trip-stop-edit-time', path: `${STOP}/edit`, viewports: SHEET, scope: EDIT_STOP, act: expandStopStart, proof: 'edit-entry-start-time', proofText: '清除時間' },
   { name: 'trip-stop-edit-discard', path: `${STOP}/edit`, viewports: SHEET, scope: EDIT_STOP, stub: failStopSave, act: discardStopChanges, proof: 'edit-entry-page-discard', intended: `500 /api/trips/${TRIP}/entries/101` },
