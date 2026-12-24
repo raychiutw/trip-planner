@@ -106,7 +106,7 @@ for (const [vpName, vp] of [['手機', MOBILE], ['桌機', DESKTOP]]) {
   }
 }
 
-for (const scene of ['expense-ledger', 'expense', 'favorites', 'bot', 'bot-empty', 'bot-logged-out', 'account', 'trip-map']) {
+for (const scene of ['expense-ledger', 'expense', 'expense-blank', 'favorites', 'bot', 'bot-empty', 'bot-logged-out', 'account', 'trip-map']) {
   for (const [vpName, vp] of [['手機', MOBILE], ['桌機', DESKTOP]]) {
     test(`畫面上的實心柔褐按鈕最多一顆：${scene} · ${vpName}`, async ({ page }) => {
       await open(page, scene, vp);
@@ -116,9 +116,9 @@ for (const scene of ['expense-ledger', 'expense', 'favorites', 'bot', 'bot-empty
   }
 }
 
-test('分帳：新增支出是標題列膠囊裡的「＋」圖示，不是實心，手機只有圖示', async ({ page }) => {
+test('分帳：記支出是標題列膠囊裡的「＋」圖示，不是實心，手機只有圖示', async ({ page }) => {
   await open(page, 'expense-ledger');
-  const add = page.getByTestId('titlebar').getByRole('button', { name: '新增支出' });
+  const add = page.getByTestId('titlebar').getByRole('button', { name: '記支出' });
   await expect(add).toBeVisible();
   const m = await add.evaluate((el) => {
     const r = el.getBoundingClientRect();

@@ -56,6 +56,12 @@ describe('衝突卡片內容', () => {
     expect(view.editHref).toBe('/trip/t1/expense?op=edit&sel=e1&conflict=7');
   });
 
+  it('被拒絕的還款：修正連到修正還款的視窗', () => {
+    const body = { currency: 'KRW', amount: 700, fromId: 'a', toId: 'b', date: '2027-03-13', note: null };
+    const view = describeConflict(record({ kind: 'rejected', method: 'PUT', path: '/api/trips/t1/repayments/r1', body, base: null, errorCode: 'DATA_VALIDATION', reason: 'CURRENCY_NOT_ALLOWED' }), ctx);
+    expect(view.editHref).toBe('/trip/t1/expense?repay=r1&conflict=7');
+  });
+
   it('刪除與修改衝突：你的是刪除，對方的是改過的金額', () => {
     const theirs = { ...BASE, title: '計程車', currency: 'EUR', amount: 1840, version: 4 };
     const view = describeConflict(record({ kind: 'deleteStale', method: 'DELETE', path: '/api/trips/t1/expenses/e1?expectedVersion=3', base: { ...theirs, amount: 1250, version: 3 }, theirs }), ctx);
