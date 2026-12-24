@@ -45,7 +45,7 @@ test.describe('Layout quality gates', () => {
     await expect(page.getByTestId('trip-hero').getByRole('heading', { name: /2026 沖繩自駕五日遊/ })).toBeVisible();
 
     // rev2 F5：reorder affordance = ⋯ context menu「調整順序」→ 排序模式顯 grip（resting 列不放常駐
-    // grip，Apple 慣例）。展開 caret 恆在。
+    // grip，Apple 慣例）。名稱就是展開鈕。
     const firstRow = page.getByRole('button', { name: /展開停留點/ }).first();
     await expect(firstRow).toBeVisible();
     await page.getByRole('button', { name: /更多動作/ }).first().click();

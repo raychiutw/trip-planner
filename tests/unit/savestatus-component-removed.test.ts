@@ -4,7 +4,7 @@
  * User feedback：「都要拔」(指剩餘 TimelineRail inline + TravelPillDialog footer
  * SaveStatus instance)。拔完後 SaveStatus.tsx 0 caller → 整 component 刪除。
  *
- * 失敗統一走 showToast (對齊 mockup spec + 既有 EditEntryPage / EditTripPage pattern)。
+ * 失敗走 showToast；停留點卡片的備註例外（#1933）：錯誤、重試、放棄修改留在卡片裡，行為在 stop-card-1933.test.tsx。
  */
 import { describe, it, expect } from 'vitest';
 import { readTimelineRailSources } from './__helpers__/railSources';
@@ -17,30 +17,13 @@ const DIALOG = readFileSync(
   'utf8',
 );
 
-describe('PR18 (A): TimelineRail note autosave silent + toast on error', () => {
+describe('PR18 (A): TimelineRail note autosave silent', () => {
   it('SaveStatus import 已拔', () => {
     expect(TIMELINE).not.toMatch(/import SaveStatus from/);
   });
 
-  it('InlineError import 已拔 (note error 一併走 toast)', () => {
-    expect(TIMELINE).not.toMatch(/import InlineError from/);
-  });
-
-  it('tp-rail-note-actions 內 SaveStatus JSX 已拔', () => {
-    // 取 note-actions block，內部不含 SaveStatus tag
-    const block = TIMELINE.match(/<div className="tp-rail-note-actions">[\s\S]+?<\/div>/);
-    expect(block).toBeTruthy();
-    expect(block![0]).not.toMatch(/<SaveStatus/);
-    expect(block![0]).not.toMatch(/noteAutosave\.state/);
-  });
-
-  it('error toast useEffect 監聽 noteAutosave.state==="error" + showToast', () => {
-    expect(TIMELINE).toMatch(/lastNoteErrorRef = useRef<string \| null>\(null\)/);
-    expect(TIMELINE).toMatch(/showToast\(`備註儲存失敗：\$\{noteAutosave\.error\}`, 'error', 6000\)/);
-  });
-
-  it('完成 button 仍存在 (純關閉，不 fire save)', () => {
-    expect(TIMELINE).toMatch(/className="tp-rail-note-cancel tp-btn tp-btn-inline"/);
+  it('時間軸沒有 SaveStatus', () => {
+    expect(TIMELINE).not.toMatch(/<SaveStatus/);
   });
 });
 

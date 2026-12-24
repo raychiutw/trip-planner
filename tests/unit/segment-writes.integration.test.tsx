@@ -5,6 +5,7 @@ import EditEntryPage from '../../src/pages/EditEntryPage';
 import TimelineRail from '../../src/components/trip/TimelineRail';
 import type { TimelineEntryData } from '../../src/components/trip/TimelineEvent';
 import { TripIdContext } from '../../src/contexts/TripIdContext';
+import { EntryEditAccessContext } from '../../src/contexts/EntryEditAccessContext';
 import { TripDaysContext } from '../../src/contexts/TripDaysContext';
 import { getToasts, resetToasts } from '../../src/lib/toastBus';
 import { __resetTravelRecomputeState } from '../../src/lib/travelRecompute';
@@ -57,7 +58,9 @@ function renderRail() {
   render(<MemoryRouter>
     <TripIdContext.Provider value="t1">
       <TripDaysContext.Provider value={[{ dayId: 7, dayNum: 3, label: 'Day 3', stopCount: 2 }]}>
-        <TimelineRail events={railEntries} dayId={7} />
+        <EntryEditAccessContext.Provider value>
+          <TimelineRail events={railEntries} dayId={7} />
+        </EntryEditAccessContext.Provider>
       </TripDaysContext.Provider>
     </TripIdContext.Provider>
   </MemoryRouter>);

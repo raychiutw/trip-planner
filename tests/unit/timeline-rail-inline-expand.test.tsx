@@ -76,7 +76,9 @@ function renderRail(events: TimelineEntryData[] = [ENTRY_A, ENTRY_B], tripId = '
   return render(
     <MemoryRouter>
       <TripIdContext.Provider value={tripId}>
-        <TimelineRail events={events} />
+        <EntryEditAccessContext.Provider value>
+          <TimelineRail events={events} />
+        </EntryEditAccessContext.Provider>
       </TripIdContext.Provider>
     </MemoryRouter>,
   );
@@ -115,15 +117,12 @@ describe('TimelineRail — inline expand', () => {
     expect(screen.getByTestId('timeline-rail-detail-42')).toBeTruthy();
   });
 
-  // v2.53.1 回歸防護：展開明細是 .tp-rail-item 的 sibling（非後代），拿不到繼承的
-  // --tone-*，必須自帶 data-tone 才能與卡片同色系。漏這個 attr → 面板退回中性奶油。
-  it('expanded detail carries data-tone（與卡片同色系）', () => {
+  it('展開明細在同一張卡片裡，跟著卡片的分類色階', () => {
     renderRail();
     fireEvent.click(screen.getByTestId('timeline-rail-row-42'));
     const detail = screen.getByTestId('timeline-rail-detail-42');
-    const tone = detail.getAttribute('data-tone');
-    expect(tone).toBeTruthy();
-    expect(['accent', 'sage', 'pink', 'neutral']).toContain(tone);
+    expect(screen.getByTestId('timeline-rail-card-42').contains(detail)).toBe(true);
+    expect(['accent', 'caramel', 'cocoa', 'neutral']).toContain(detail.closest('[data-tone]')?.getAttribute('data-tone'));
   });
 
   it('expanded panel shows description + note text', () => {
@@ -152,10 +151,10 @@ describe('TimelineRail — inline expand', () => {
     expect(screen.getByTestId('timeline-rail-detail-43')).toBeTruthy();
   });
 
-  // v2.55.51 a11y：aria-expanded 從 head（曾為 role=button）移到獨立 caret <button>。
+  // v2.55.51 a11y：aria-expanded 從 head（曾為 role=button）移到獨立的 toggle <button>。
   // head role=button 會令子孫 presentational → 吞掉 sub-line 的時間 chip button；改由
-  // caret 承載 toggle 語意，head 保留 div onClick 供滑鼠整列點展。
-  it('aria-expanded reflects state on caret toggle button', () => {
+  // 名稱按鈕承載 toggle 語意，head 保留 div onClick 供滑鼠整列點展。
+  it('aria-expanded reflects state on toggle button', () => {
     renderRail();
     const toggle = screen.getByTestId('timeline-rail-toggle-42');
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
@@ -179,7 +178,7 @@ describe('TimelineRail — inline expand', () => {
     const row = screen.getByTestId('timeline-rail-row-783');
     expect(row.textContent).toContain('敘敘苑 沖繩浦添PARCO CITY店');
     expect(row.textContent).not.toContain('午餐');
-    // aria-label 隨 v2.55.51 a11y 重構移到 caret toggle button（head 改回無語意 div）。
+    // aria-label 隨 v2.55.51 a11y 重構移到 toggle button（head 改回無語意 div）。
     expect(screen.getByTestId('timeline-rail-toggle-783').getAttribute('aria-label')).toContain('敘敘苑 沖繩浦添PARCO CITY店');
   });
 
@@ -271,11 +270,11 @@ describe('TimelineRail — click-to-edit note', () => {
     window.removeEventListener('tp-entry-updated', listener);
   });
 
-  it('empty note shows「+ 加備註」placeholder', () => {
+  it('empty note shows「加上備註」placeholder', () => {
     renderRail();
     fireEvent.click(screen.getByTestId('timeline-rail-row-43'));
     const placeholder = screen.getByTestId('timeline-rail-note-value-43');
-    expect(placeholder.textContent).toContain('加備註');
+    expect(placeholder.textContent).toBe('加上備註');
   });
 });
 
@@ -417,7 +416,9 @@ describe('TimelineRail — drag reorder runtime', () => {
     render(
       <MemoryRouter>
         <TripIdContext.Provider value="okinawa-2026">
-          <TimelineRail events={events} />
+          <EntryEditAccessContext.Provider value>
+            <TimelineRail events={events} />
+          </EntryEditAccessContext.Provider>
         </TripIdContext.Provider>
       </MemoryRouter>,
     );
@@ -442,13 +443,8 @@ describe('TimelineRail — cross-day drag capability', () => {
   });
 });
 
-describe('2026-07-07 detail 同寬 + iOS 展開（source-grep 鎖）', () => {
+describe('iOS 展開（source-grep 鎖）', () => {
   const SRC = readTimelineRailSources();
-  it('detail 與 header 卡同寬 — 不可退回 56/44px 左縮排（terracotta mockup 本為同寬）', () => {
-    expect(SRC).toMatch(/\.tp-rail-detail \{[\s\S]{0,400}margin: 4px 0 8px;/);
-    expect(SRC).not.toMatch(/margin: 4px 0 8px 56px/);
-    expect(SRC).not.toMatch(/margin: 4px 0 8px 44px/);
-  });
   it('iOS 式高度展開：interpolate-size + @starting-style + apple bezier', () => {
     expect(SRC).toContain('interpolate-size: allow-keywords');
     expect(SRC).toContain('@starting-style');

@@ -71,8 +71,9 @@ const TimelineRail = memo(function TimelineRail({ events, nowIndex = -1, dayId, 
   const [orderOverride, setOrderOverride] = useState<{ lifecycle: number; ids: number[] } | null>(null);
   const tripId = useTripId();
   const allDays = useTripDays();
+  const canEdit = useCanEditEntries();
   // 排序模式是整趟行程的（#1917）：記在網址，所有天一起進出，拖曳後 refetch 也不會退出。
-  const { sorting: sortMode, start: enterSortMode } = useStopSort(tripId, useCanEditEntries());
+  const { sorting: sortMode, start: enterSortMode } = useStopSort(tripId, canEdit);
   const scope = `${tripId ?? ''}:${dayId ?? ''}`;
   const currentScope = useRef({ scope, lifecycle: 0 });
   if (currentScope.current.scope !== scope) currentScope.current = { scope, lifecycle: currentScope.current.lifecycle + 1 };
@@ -244,7 +245,7 @@ const TimelineRail = memo(function TimelineRail({ events, nowIndex = -1, dayId, 
                   missing={pairMissing || undefined}
                   missingCoords={pairMissingCoords || undefined}
                   recomputeStalled={recomputeStalled || undefined}
-                  tripId={tripId}
+                  tripId={canEdit ? tripId : undefined}
                   fromName={prev ? getTimelineEntryDisplayTitle(prev) : null}
                   toName={getTimelineEntryDisplayTitle(entry)}
                   fromEntryId={prev?.id ?? undefined}

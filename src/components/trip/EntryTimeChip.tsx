@@ -1,182 +1,192 @@
-/** 時間 chip + popover（#1262 自 TimelineRail 拆出）。改時間走 entry 變更 module 的 updateEntry。 */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+/** 停留點卡片上的起訖時間：點了就在同一張卡片裡編輯，關閉就是儲存。改時間走 entry 變更 module 的 updateEntry。 */
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { updateEntry } from '../../lib/entryMutations';
 import { recomputeFailedMessage } from '../../lib/travelRecompute';
 import { isAnySheetOpen } from '../../hooks/useSheetBehavior';
-import Icon from '../shared/Icon';
 import { showToast } from '../shared/Toast';
-import { TripTimePicker } from '../TripTimePicker';
+import InlineError from '../shared/InlineError';
+import { FormGroup, FormTimeRow } from '../form/FormRows';
 import { formatTimeRange } from '../../lib/timelineUtils';
+import UnsavedEditGuard from './UnsavedEditGuard';
 
-export function EntryTimeChip({ tripId, entryId, dayNum, start, end }: {
+const ORDER_ERROR = '結束時間要晚於開始時間。';
+
+export function EntryTimeChip({ tripId, entryId, dayNum, start, end, readOnly = false }: {
   tripId: string | null;
   entryId: number | null;
   dayNum: number | null;
   start: string | null;
   end: string | null;
+  readOnly?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
-  const [startDraft, setStartDraft] = useState(start ?? '');
-  const [endDraft, setEndDraft] = useState(end ?? '');
+  const [draft, setDraft] = useState({ start: '', end: '' });
+  const [failure, setFailure] = useState<string | null>(null);
+  const editorId = useId();
   const chipRef = useRef<HTMLButtonElement>(null);
-  const popRef = useRef<HTMLDivElement>(null);
+  const editorRef = useRef<HTMLDivElement>(null);
+  const mountedRef = useRef(true);
+  const savingRef = useRef(false);
 
-  // popup 關閉時，隨 entry 最新值 seed draft（refetch / master swap 帶新時間）；開啟中
-  // 不動，保住使用者進行中的編輯。
-  useEffect(() => {
-    if (!open) { setStartDraft(start ?? ''); setEndDraft(end ?? ''); }
-  }, [start, end, open]);
+  const invalid = !!draft.start && !!draft.end && draft.start >= draft.end;
+  const change = (part: Partial<typeof draft>) => {
+    setDraft((d) => ({ ...d, ...part }));
+    setFailure(null);
+  };
 
-  // 定位：chip 正下方；open 期間隨 scroll / resize 重算（fixed viewport 座標）。存檔改在
-  // 關閉時（見下），open 期間不觸發重排，故 popup 不會邊編邊跳位、deps 只需 [open]。
-  useLayoutEffect(() => {
-    if (!open) return;
-    const place = () => {
-      const r = chipRef.current?.getBoundingClientRect();
-      if (r) setPos({ top: r.bottom + 6, left: r.left });
-    };
-    place();
-    window.addEventListener('scroll', place, true);
-    window.addEventListener('resize', place);
-    return () => {
-      window.removeEventListener('scroll', place, true);
-      window.removeEventListener('resize', place);
-    };
-  }, [open]);
-
-  // 開啟時把焦點移入 popup（容器 tabIndex=-1）：否則鍵盤使用者停在 chip、要 tab 過整頁才到
-  // picker（popup portal 到 body、位於 DOM 末端）。pos 已於上方 layout effect 同步設好 → 此 passive
-  // effect 執行時 portal 已掛載，popRef.current 可用。
-  useEffect(() => {
-    if (open) popRef.current?.focus();
-  }, [open]);
-
-  // 存檔：關閉 popup 時把 draft 與原值 diff，只送有變的欄位、一次 PATCH（起訖同批 → 後端
-  // effective-merge 驗證先後、只觸發一次重排/重算；避免每 pick 一發 + LWW 亂序 race）。
-  const flushSave = useCallback(async () => {
+  const save = async () => {
     if (!tripId || entryId == null) return;
-    const nextStart = startDraft === '' ? null : startDraft;
-    const nextEnd = endDraft === '' ? null : endDraft;
+    const nextStart = draft.start || null;
+    const nextEnd = draft.end || null;
     const body: Record<string, string | null> = {};
     if (nextStart !== (start || null)) body.start_time = nextStart;
     if (nextEnd !== (end || null)) body.end_time = nextEnd;
-    if (Object.keys(body).length === 0) return; // 無變動 → 不打
-    // #1260：後端已依抵達時間重排當日；module 內 emit + 重算，這裡只決定 toast。
+    if (Object.keys(body).length === 0) return;
+    savingRef.current = true;
     const r = await updateEntry(tripId, entryId, dayNum, body, { queueWhenOffline: true });
+    savingRef.current = false;
     if (!r.ok) {
-      // 400 = 起訖倒置（後端 effective merge 驗證）；其餘一律失敗。draft 隨關閉後 re-seed 回原值。
-      showToast(r.status === 400 ? '抵達時間需早於離開時間' : '時間儲存失敗', 'error', 5000);
+      const reason = r.status === 400 ? ORDER_ERROR : r.status === 404 ? '停留點已被刪除，無法儲存時間' : '時間儲存失敗，請稍後再試';
+      if (!mountedRef.current || r.status === 404) {
+        showToast(reason, 'error', 5000);
+        return;
+      }
+      setFailure(reason);
+      setOpen(true);
       return;
     }
-    void r.recompute.then((ok) => {
-      if (!ok) showToast(recomputeFailedMessage('時間已儲存，車程更新失敗，重新整理後再試'), 'info', 5000);
+    void r.recompute.then((recomputed) => {
+      if (!recomputed) showToast(recomputeFailedMessage('時間已儲存，車程更新失敗，重新整理後再試'), 'info', 5000);
     });
-  }, [tripId, entryId, dayNum, startDraft, endDraft, start, end]);
+  };
+  const saveRef = useRef(save);
+  saveRef.current = save;
 
+  /** 關閉就是儲存；結束早於開始時留在編輯。回傳有沒有關上。 */
   const closeAndSave = useCallback(() => {
+    if (invalid) return false;
     setOpen(false);
-    void flushSave();
-  }, [flushSave]);
+    setFailure(null);
+    void saveRef.current();
+    return true;
+  }, [invalid]);
 
-  // outside-click 關閉並存檔：排除本 popup、chip、以及內層 TripTimePicker 的 .tp-time-popover portal。
+  const finish = () => { if (closeAndSave()) chipRef.current?.focus(); };
+  const discard = () => {
+    setOpen(false);
+    setFailure(null);
+    chipRef.current?.focus();
+  };
+  const toggle = () => {
+    if (open) { closeAndSave(); return; }
+    if (savingRef.current) return;
+    setDraft({ start: start ?? '', end: end ?? '' });
+    setOpen(true);
+  };
+
+  // 點到或移到編輯區外面就關閉並存檔；已經存失敗的留著等使用者決定。
   useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      const t = e.target as HTMLElement | null;
-      if (t?.closest('.tp-rail-time-pop, .tp-time-popover') || (t && chipRef.current?.contains(t))) return;
+    if (!open || failure) return;
+    const onOutside = (e: Event) => {
+      const target = e.target as Node | null;
+      if (!target || editorRef.current?.contains(target) || chipRef.current?.contains(target)) return;
       closeAndSave();
     };
-    document.addEventListener('mousedown', onDown);
-    return () => document.removeEventListener('mousedown', onDown);
-  }, [open, closeAndSave]);
+    document.addEventListener('mousedown', onOutside);
+    document.addEventListener('focusin', onOutside);
+    return () => {
+      document.removeEventListener('mousedown', onOutside);
+      document.removeEventListener('focusin', onOutside);
+    };
+  }, [open, failure, closeAndSave]);
 
-  // Esc 關閉（#1445 F17）。popup 自己的 onKeyDown 只有「焦點在 popup 內」才收得到 Esc；
-  // 用滑鼠點開 chip 時焦點留在 chip 按鈕上（popup 外），Esc 沒人接，鍵盤使用者只能按「完成」。
-  // 加 document 層 listener 補這條路。焦點在 popup 內時 popup 的 onKeyDown 會 stopPropagation，
-  // 這裡不會重複觸發（否則會送兩次存檔）。內層 TripTimePicker 的 popover 是 React portal，其 Esc 靠
-  // 合成事件冒泡到 popup 的 onKeyDown 處理（TripTimePicker 本身沒有 Escape 處理）；若日後改成原生
-  // Popover API，這條冒泡路徑會斷，要改看 :popover-open。
+  useEffect(() => {
+    if (readOnly && open && !failure) closeAndSave();
+  }, [readOnly, open, failure, closeAndSave]);
+
+  const pendingRef = useRef(false);
+  pendingRef.current = open && !failure && !invalid;
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (pendingRef.current) void saveRef.current();
+    };
+  }, []);
+
+  // 焦點不在編輯區時的 Esc（#1445 F17）；在編輯區裡由下面的 onKeyDown 處理，兩邊不重複存檔。
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      // IME 組字中的 Esc 是取消組字，不是關浮層；長按的重複 keydown 只處理第一下
-      // （第一下 setOpen(false) 的 cleanup 未必在下一個 keydown 前跑完，會存兩次）。
+      // IME 組字中的 Esc 是取消組字，不是關閉；長按的重複 keydown 只處理第一下。
       if (e.isComposing || e.keyCode === 229 || e.repeat) return;
-      // 別的浮層在最上層（engine sheet／原生 popover／行程下拉）→ Esc 讓給它，不要搶焦點或連帶關閉；
-      // 與 OperationShell 的 nested guard 同一套判斷。
+      // 別的浮層在最上層時 Esc 讓給它，與 OperationShell 的 nested guard 同一套判斷。
       if (isAnySheetOpen()) return;
       try { if (document.querySelector(':popover-open')) return; } catch { /* jsdom 不支援 :popover-open */ }
       if (document.querySelector('.tp-titlebar-trip-dropdown')) return;
-      if ((e.target as HTMLElement | null)?.closest?.('.tp-time-popover')) return;
-      // 焦點在 popup 內：popup 自己的 onKeyDown 會處理（並 stopPropagation）；capture 階段先到的這裡要讓開，否則存檔兩次。
-      if (popRef.current?.contains(e.target as Node)) return;
-      // 標成已處理：桌機右欄 panel（OperationShell）也在 document 上聽 Esc 並會整個關閉；
-      // 這個 popover 不是 Popover API、也不進 sheet registry，它的 nested guard 擋不到，
-      // 不標的話一次 Esc 會同時關 popover 與整個 panel（草稿一起丟）。capture 階段先於 bubble 階段的 panel handler。
+      if (editorRef.current?.contains(e.target as Node)) return;
+      // 標成已處理：桌機右欄（OperationShell）也在 document 上聽 Esc，不標的話會連右欄一起關掉。
       e.preventDefault();
-      closeAndSave();
-      chipRef.current?.focus();
+      if (closeAndSave()) chipRef.current?.focus();
     };
     document.addEventListener('keydown', onKey, true);
     return () => document.removeEventListener('keydown', onKey, true);
   }, [open, closeAndSave]);
 
-  const hasTime = !!(start || end);
+  const timeText = formatTimeRange(start ?? '', end ?? '');
+  if (readOnly) return timeText ? <span className="tp-rail-time">{timeText}</span> : null;
+
   const disabled = entryId == null || tripId == null;
-  // WCAG 2.5.3：accessible name 以可見文字開頭（原本 aria-label 整個蓋掉可見的時間）
-  const chipText = hasTime ? formatTimeRange(start ?? '', end ?? '') : '設定時間';
+  // WCAG 2.5.3：accessible name 以可見文字開頭
+  const chipText = timeText || '設定時間';
+  const error = failure ?? (invalid ? ORDER_ERROR : null);
 
   return (
     <>
       <button
         ref={chipRef}
         type="button"
-        className={clsx('tp-rail-time-chip tp-btn tp-btn-inline', !hasTime && 'is-empty')}
-        onClick={(e) => { e.stopPropagation(); if (disabled) return; if (open) closeAndSave(); else setOpen(true); }}
+        className={clsx('tp-rail-time-chip', !timeText && 'is-empty')}
+        onClick={(e) => { e.stopPropagation(); toggle(); }}
         disabled={disabled}
         aria-expanded={open}
+        aria-controls={open ? editorId : undefined}
         aria-label={`${chipText}，編輯起訖時間`}
         data-testid={entryId != null ? `timeline-rail-time-chip-${entryId}` : undefined}
       >
         <span>{chipText}</span>
-        <Icon name="pencil" />
       </button>
-      {open && pos && createPortal(
+      {open && (
         <div
-          ref={popRef}
-          className="tp-rail-time-pop"
-          style={{ top: pos.top, left: pos.left }}
+          ref={editorRef}
+          id={editorId}
+          className="tp-rail-time-edit"
+          role="group"
+          aria-label="起訖時間"
+          data-no-context-menu
+          data-testid={`timeline-rail-time-edit-${entryId}`}
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => {
-            // Escape 關閉並存檔、焦點歸還 chip（鍵盤流程收尾；chip 常駐掛載，resort 後 React 復用同節點）。
-            if (e.key === 'Escape') { e.stopPropagation(); closeAndSave(); chipRef.current?.focus(); }
+            if (e.key !== 'Escape' || e.defaultPrevented || e.nativeEvent.isComposing || e.repeat) return;
+            e.preventDefault();
+            e.stopPropagation();
+            finish();
           }}
-          role="dialog"
-          /* ⚠ 刻意**不加** aria-modal（#1150 story 6）。它是錨定在 chip 旁的 popover：
-           * 沒有 backdrop、底下內容完全可見可互動、點外面會關閉並存檔（見上方 outside-click）。
-           * `aria-modal="true"` 對輔助技術的意思是「這層外面的東西是 inert 的」—— 這裡不是，
-           * 宣告了就是假宣稱（螢幕閱讀器會把實際上還能用的內容藏起來）。
-           * 非模態的正確收尾本來就已經有了：Escape 關閉存檔 + 焦點歸還 chip。 */
-          aria-label="起訖時間"
-          tabIndex={-1}
         >
-          <div className="tp-rail-time-pop-row">
-            <span className="tp-rail-time-pop-label">抵達</span>
-            <TripTimePicker value={startDraft} onChange={setStartDraft} clearable ariaLabel="抵達時間" />
+          <FormGroup>
+            <FormTimeRow label="開始" ariaLabel="開始時間" value={draft.start} onChange={(v) => change({ start: v })} clearable />
+            <FormTimeRow label="結束" ariaLabel="結束時間" value={draft.end} onChange={(v) => change({ end: v })} clearable />
+          </FormGroup>
+          {error && <InlineError message={error} className="tp-rail-edit-error" testId={`timeline-rail-time-error-${entryId}`} />}
+          <div className="tp-rail-edit-actions">
+            {error && <button type="button" className="tp-btn tp-btn-inline tp-btn-destructive" onClick={discard}>放棄修改</button>}
+            <button type="button" className="tp-btn tp-btn-inline tp-btn-primary" onClick={finish} disabled={invalid}>{failure ? '重試' : '完成'}</button>
           </div>
-          <div className="tp-rail-time-pop-row">
-            <span className="tp-rail-time-pop-label">離開</span>
-            <TripTimePicker value={endDraft} onChange={setEndDraft} clearable ariaLabel="離開時間" />
-          </div>
-          <button type="button" className="tp-rail-time-pop-done tp-btn tp-btn-inline tp-btn-primary" onClick={closeAndSave}>完成</button>
-        </div>,
-        document.body,
+          {error && <UnsavedEditGuard />}
+        </div>
       )}
     </>
   );
 }
-
