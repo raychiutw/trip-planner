@@ -43,7 +43,6 @@ const RING = /outline:\s*2px solid var\(--color-focus-ring\)/;
 
 /** 目標：file + 欄位選擇器片段（選擇器要「包含」該片段且含 :focus-visible）。 */
 const TARGETS: Array<[file: string, fragment: string]> = [
-  ['src/pages/AddStopPage.tsx', '.tp-add-stop-search-input'],
   ['src/pages/AddStopPage.tsx', '.tp-add-stop-form-field textarea'],
   ['src/pages/AddStopPage.tsx', '.tp-add-stop-form-field input'],
   ['src/components/trip/CustomPoiForm.tsx', '.tp-custom-poi-form-field textarea'],
@@ -51,19 +50,16 @@ const TARGETS: Array<[file: string, fragment: string]> = [
   ['src/components/trip/CollabPanel.tsx', '.tp-collab-add-input'],
   ['src/components/shared/InputModal.tsx', '.tp-input-field'],
   ['src/pages/EntryActionPage.tsx', '.tp-entry-action-time-select'],
-  ['src/pages/ChangePoiPage.tsx', '.tp-change-poi-search input'],
   ['src/pages/EditEntryPage.tsx', '.tp-edit-entry-desc-input'],
   ['src/pages/EditEntryPage.tsx', '.tp-edit-entry-transit input'],
   ['src/pages/EditEntryPage.tsx', '.tp-poi-note-input'],
-  ['src/pages/ExplorePage.tsx', '.explore-search'],
-  ['src/pages/PoiFavoritesPage.tsx', '.favorites-search'],
   ['css/tokens.css', '.tp-input-long'],
   ['css/tokens.css', '.tp-input-short:has('],
   ['css/tokens.css', 'input.tp-input-short'],
   ['css/tokens.css', 'select.tp-input-short'],
   // 稽核時另外發現的同型欄位
   ['css/tokens.css', ':where('],
-  ['css/tokens.css', '.tp-titlebar-trip-search'],
+  ['css/tokens.css', '.tp-search-pill:has('],
   ['css/tokens.css', '.tp-form-row > input'],
   ['css/tokens.css', '.tp-form-row > textarea'], // 全域 input/textarea/select baseline
   ['src/components/trip/TravelPillDialog.tsx', '.tp-travel-detail input'],
