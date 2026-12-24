@@ -11,7 +11,7 @@
  */
 import { test, expect } from '@playwright/test';
 
-const API = 'http://localhost:3102';
+const API = process.env.FAKE_API_ORIGIN ?? 'http://localhost:3102';
 const L = 1500; // 每個 api 請求固定延遲（ms）
 const DEMO = { email: 'demo@example.test', password: 'correct-horse-1' };
 

@@ -4,8 +4,11 @@
 // 不連任何外部網路、不用真實帳號；CI 的獨立步驟會跑它（見 .github/workflows/ci.yml）。
 import { defineConfig } from '@playwright/test';
 
-const WEB = 3101;
-const API = 3102;
+const DEFAULT_WEB = 3101;
+const DEFAULT_API = 3102;
+const WEB = Number(process.env.NEWAPI_WEB_PORT || DEFAULT_WEB);
+const API = Number(process.env.NEWAPI_API_PORT || DEFAULT_API);
+process.env.FAKE_API_ORIGIN = `http://localhost:${API}`;
 
 export default defineConfig({
   testDir: './tests/e2e',
