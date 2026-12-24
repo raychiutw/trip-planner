@@ -1144,7 +1144,7 @@ v2.57.70 依此修了三處：`AccountSheet`（宣告了但只有一個 window E
 - PoiFavoritesPage 收藏批次「刪除」 → ConfirmModal（DUC1: delete-only batch flow，user accept；不支援 batch add-to-trip）
 - ExplorePage region pill「+ 自訂地區…」 → InputModal
 - AddPoiFavoriteToTripPage 同 day 同時段衝突 → ConflictModal（new component, v2.21.0）
-- SessionsPage「登出其他全部裝置」 → ConfirmModal
+- SessionsPage「登出其他所有裝置」、裝置詳情「登出此裝置」 → ConfirmModal（要輸入目前密碼）
 - CollabPanel 移除成員 / 撤銷邀請 → ConfirmModal
 - TimelineRail 刪除景點 → ConfirmModal
 

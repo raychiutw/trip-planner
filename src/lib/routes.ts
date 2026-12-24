@@ -18,6 +18,7 @@ export const routes = {
   tripCollab: (tripId: string) => `/trip/${encodeURIComponent(tripId)}/collab`,
   tripHealth: (tripId: string) => `/trip/${encodeURIComponent(tripId)}/health`,
   tripNotes: (tripId: string, section?: string) => `/trip/${encodeURIComponent(tripId)}/notes${section ? `/${section}` : ''}`,
+  tripHistory: (tripId: string) => `/trip/${encodeURIComponent(tripId)}/history`,
   tripPrint: (tripId: string) => `/trip/${encodeURIComponent(tripId)}/print`,
   tripMap: (tripId: string) => `/trip/${encodeURIComponent(tripId)}/map`,
   tripAddStop: (tripId: string, open: { day?: string | null; tab?: string | null } = {}) => {
@@ -44,6 +45,7 @@ export const routes = {
   // Developer
   developerApps: () => '/developer/apps',
   developerAppNew: () => '/developer/apps/new',
+  developerAppEdit: (clientId: string) => `/developer/apps/${encodeURIComponent(clientId)}/edit`,
 
   // Other top-level
   bot: () => '/bot',

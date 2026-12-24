@@ -30,6 +30,8 @@ import GlobalBottomNav from '../components/shell/GlobalBottomNav';
 import TitleBar from '../components/shell/TitleBar';
 import ErrorBanner from '../components/shared/ErrorBanner';
 import PageErrorState from '../components/shared/PageErrorState';
+import ToastContainer from '../components/shared/Toast';
+import { routes } from '../lib/routes';
 
 const SCOPED_STYLES = `
 .tp-dev-shell {
@@ -165,14 +167,15 @@ export default function DeveloperAppsPage() {
 
   useEffect(() => { void loadApps(); }, []);
 
-  // tp-developer-app-created event 觸發 refetch。曾經做過 in-place append 優化
+  // tp-developer-app-created／updated event 觸發 refetch。曾經做過 in-place append 優化
   // (PR #452) 但有 race：listener 跟 initial fetch 順序不定 + DeveloperAppNew
   // 假造 created_at/updated_at 跟 server 真值不一致。改 always refetch，犧牲
   // 一次 GET 換正確性。
   useEffect(() => {
-    function handleAppCreated() { void loadApps(); }
-    window.addEventListener(EVENT.developerAppCreated, handleAppCreated);
-    return () => window.removeEventListener(EVENT.developerAppCreated, handleAppCreated);
+    function handleAppsChanged() { void loadApps(); }
+    const events = [EVENT.developerAppCreated, EVENT.developerAppUpdated];
+    for (const name of events) window.addEventListener(name, handleAppsChanged);
+    return () => { for (const name of events) window.removeEventListener(name, handleAppsChanged); };
   }, []);
 
   const actionLabel = retrying ? '載入中…' : error === 'failed' ? '重新載入應用列表' : '建立新應用';
@@ -202,6 +205,7 @@ export default function DeveloperAppsPage() {
       bottomNav={<GlobalBottomNav authed={user !== null} />}
       main={<>
       <style>{SCOPED_STYLES}</style>
+      <ToastContainer />
       <div className="tp-dev-shell" data-testid="developer-apps-page">
       <TitleBar
         title="應用"
@@ -293,6 +297,7 @@ export default function DeveloperAppsPage() {
                   <div className="tp-app-card-bottom">
                     <span className={pill.className}>{pill.label}</span>
                     <span className="tp-app-created">建立 {parseUtcDate(app.created_at)?.toLocaleDateString('zh-TW') ?? app.created_at}</span>
+                    <button type="button" className="tp-btn tp-btn-inline" onClick={() => navigate(routes.developerAppEdit(app.client_id))} aria-label={`編輯 ${app.app_name}`} data-testid={`dev-apps-edit-${app.client_id}`}>編輯</button>
                   </div>
                 </article>
               );
