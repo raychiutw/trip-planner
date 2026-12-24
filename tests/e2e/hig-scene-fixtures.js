@@ -413,10 +413,39 @@ const expectNoOverlap = async (page) => {
   });
   expect(overlaps, '地圖標記疊在一起').toEqual([]);
 };
+const expectTapHitsMarker = async (page) => {
+  await expect.poll(() => page.evaluate(() => {
+    const root = document.querySelector('.gm-style');
+    const discs = [...root.querySelectorAll('[role=button]')].map((el) => {
+      const r = el.querySelector('.tp-marker').getBoundingClientRect();
+      return { name: el.getAttribute('aria-label'), x: r.x + r.width / 2, y: r.y + r.height / 2, r: r.width / 2 };
+    });
+    const wrong = new Set();
+    let halo = 0;
+    for (const disc of discs) {
+      for (let dx = -21; dx <= 21; dx += 1.5) {
+        for (let dy = -21; dy <= 21; dy += 1.5) {
+          const x = disc.x + dx;
+          const y = disc.y + dy;
+          const top = document.elementFromPoint(x, y);
+          if (!top || !root.contains(top)) continue;
+          const hit = top.closest('[role=button]')?.getAttribute('aria-label') ?? '地圖';
+          const from = (d) => Math.hypot(d.x - x, d.y - y);
+          const inside = discs.filter((d) => from(d) < d.r - 1).map((d) => d.name);
+          const near = discs.filter((d) => Math.abs(d.x - x) <= 25 && Math.abs(d.y - y) <= 25).map((d) => d.name);
+          if (inside.length ? !inside.includes(hit) : from(disc) <= 21 && !near.includes(hit)) wrong.add(`${(inside.length ? inside : near).join('／')} 點到 ${hit}`);
+          if (!inside.length && hit === disc.name && from(disc) > disc.r + 4) halo++;
+        }
+      }
+    }
+    return { wrong: [...wrong], halo: halo > 0 };
+  }), { message: '標記 44px 內點得到，且不搶鄰近標記的圓點' }).toEqual({ wrong: [], halo: true });
+};
 const expectMergedMarkers = async (page) => {
   await expect(marker(page, '5 個停留點')).toHaveText('5');
   await expect(page.locator('.gm-style polyline')).toHaveCount(8);
   await expectNoOverlap(page);
+  await expectTapHitsMarker(page);
 };
 const splitMergedMarker = async (page) => {
   await marker(page, '5 個停留點').click();
@@ -424,6 +453,7 @@ const splitMergedMarker = async (page) => {
   await marker(page, '3 個停留點').click();
   for (const name of ['第 1 站：美國村', '第 2 站：美國村拉麵', '第 4 站：北谷飯店']) await expect(marker(page, name)).toBeVisible();
   await expectNoOverlap(page);
+  await expectTapHitsMarker(page);
 };
 const expectSameSpotSelectable = async (page) => {
   await expect(marker(page, '第 1 站：美國村')).toBeVisible();
@@ -431,6 +461,7 @@ const expectSameSpotSelectable = async (page) => {
   await expect(marker(page, '第 4 站：北谷飯店').locator('.tp-marker')).toHaveCSS('background-color', 'rgb(138, 96, 56)');
   await expect(marker(page, '第 2 站：美國村拉麵')).toBeVisible();
   await expectNoOverlap(page);
+  await expectTapHitsMarker(page);
 };
 
 /**

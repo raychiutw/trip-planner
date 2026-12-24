@@ -73,6 +73,11 @@ async function tapViolations(page, scope) {
           growX = Math.max(growX, -(parseFloat(ps.left) || 0) - (parseFloat(ps.right) || 0));
           growY = Math.max(growY, -(parseFloat(ps.top) || 0) - (parseFloat(ps.bottom) || 0));
         }
+        const markerTap = el.querySelector('.tp-marker-tap')?.getBoundingClientRect();
+        if (markerTap) {
+          growX = Math.max(growX, markerTap.width - r.width);
+          growY = Math.max(growY, markerTap.height - r.height);
+        }
         if (Math.min(r.width + growX, r.height + growY) < min) {
           const label = (
             el.getAttribute('aria-label') ||
