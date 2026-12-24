@@ -92,6 +92,7 @@ function installFakeGoogleMaps() {
       m.root.append(this.el);
       this.draw();
     }
+    get content() { return this.el.firstElementChild; }
     set content(node) { this.el.replaceChildren(node); }
     set zIndex(z) { this.el.style.zIndex = z ?? ''; }
     get position() { return this._position; }

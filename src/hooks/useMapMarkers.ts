@@ -12,8 +12,8 @@
  *   - Cleanup removes all listeners + clears AdvancedMarkerElement.map
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { clusterStyle, markerStyle, markerContent } from '../lib/mapHelpers';
-import { placeMarkers, splitView } from '../lib/mapClusters';
+import { clusterStyle, markerContent, markerStyle, setMarkerTapArea } from '../lib/mapHelpers';
+import { markerDisc, placeMarkers, splitView, tapAreas, type MarkerPlacement } from '../lib/mapClusters';
 import type { Coord, MapPin } from '../lib/mapTypes';
 
 export interface UseMapMarkersParams {
@@ -45,6 +45,7 @@ export function useMapMarkers(params: UseMapMarkersParams): void {
 
   // v2.31.75: google.maps.Marker (deprecated) → AdvancedMarkerElement。
   const markersRef = useRef<Map<number, google.maps.marker.AdvancedMarkerElement>>(new Map());
+  const clustersRef = useRef<Map<MarkerPlacement, google.maps.marker.AdvancedMarkerElement>>(new Map());
 
   /* --- Markers: create once per pin-set, diff-update on focus change --- */
   useEffect(() => {
@@ -138,10 +139,11 @@ export function useMapMarkers(params: UseMapMarkersParams): void {
   useEffect(() => {
     if (!map) return;
     const markers = markersRef.current;
-    const clusters: google.maps.marker.AdvancedMarkerElement[] = [];
+    const clusters = new Map<MarkerPlacement, google.maps.marker.AdvancedMarkerElement>();
     const listeners: google.maps.MapsEventListener[] = [];
     const single = new Map<number, Coord>();
-    for (const { pins, position } of placements) {
+    for (const placement of placements) {
+      const { pins, position } = placement;
       const first = pins[0]!;
       if (pins.length === 1) {
         single.set(first.id, position);
@@ -159,7 +161,7 @@ export function useMapMarkers(params: UseMapMarkersParams): void {
         const view = splitView(pins, map.getZoom() ?? 0);
         flyTo(view.center, view.zoom);
       }));
-      clusters.push(cluster);
+      clusters.set(placement, cluster);
     }
     for (const [id, marker] of markers) {
       const position = single.get(id);
@@ -167,9 +169,23 @@ export function useMapMarkers(params: UseMapMarkersParams): void {
       if (position) marker.position = position;
       if (marker.map !== target) marker.map = target;
     }
+    clustersRef.current = clusters;
     return () => {
       for (const l of listeners) l.remove();
-      for (const cluster of clusters) cluster.map = null;
+      for (const cluster of clusters.values()) cluster.map = null;
     };
   }, [map, placements, visiblePins, onMarkerClick, pinIdToDayColor, flyTo]);
+
+  useEffect(() => {
+    if (zoom === null) return;
+    const areas = tapAreas(placements.map(({ pins, position }) => {
+      const first = pins[0]!;
+      const style = pins.length === 1 ? markerStyle(first, first.id === focusId, false) : clusterStyle(pins.length);
+      return markerDisc(position, zoom, style.size / 2);
+    }));
+    placements.forEach((placement, i) => {
+      const marker = clustersRef.current.get(placement) ?? markersRef.current.get(placement.pins[0]!.id);
+      setMarkerTapArea(marker?.content, areas[i]!);
+    });
+  }, [map, zoom, placements, visiblePins, focusId, focusedIdx, pinIndexById, visiblePinsById, isPastPin, onMarkerClick, pinIdToDayColor, flyTo]);
 }
