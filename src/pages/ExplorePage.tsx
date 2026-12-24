@@ -60,20 +60,34 @@ interface ExploreContext {
   results: PoiSearchResult[];
   nextPageToken: string | null;
   pagesLoaded: number;
-  searchScope: { query: string; region: string } | null;
+  searchScope: SearchScope | null;
+  showsSearch: boolean;
 }
 
+interface SearchScope { query: string; region: string }
+
 interface SearchResults {
-  scope: { query: string; region: string };
   results: PoiSearchResult[];
   nextPageToken: string | null;
+  pages: number;
+}
+
+const scopeKey = (scope: SearchScope) => JSON.stringify([scope.query, scope.region]);
+const landingScope = (region: string): SearchScope => ({ query: region === '全部地區' ? '東京' : region, region });
+
+async function fetchPlaces({ query, region }: SearchScope, pageToken?: string) {
+  const regionApi = regionToApiParam(region);
+  const body = unwrap(await typedApi.get('/api/poi-search', {
+    query: { q: query, limit: 20, ...(regionApi ? { region: regionApi } : {}), ...(pageToken ? { pageToken } : {}) },
+  })) as unknown as { results?: PoiSearchResult[]; nextPageToken?: string | null };
+  return { results: body.results ?? [], nextPageToken: body.nextPageToken ?? null };
 }
 
 function readExploreContext(): ExploreContext | null {
   try {
     const saved = JSON.parse(sessionStorage.getItem(EXPLORE_CONTEXT_KEY) ?? 'null') as ExploreContext | null;
     return saved && typeof saved.query === 'string' && typeof saved.region === 'string'
-      && typeof saved.category === 'string'
+      && typeof saved.category === 'string' && typeof saved.showsSearch === 'boolean'
       && Array.isArray(saved.results) && Number.isInteger(saved.pagesLoaded)
       && saved.pagesLoaded >= 1 && saved.pagesLoaded <= MAX_SEARCH_PAGES
       && (saved.nextPageToken === null || typeof saved.nextPageToken === 'string')
@@ -471,15 +485,22 @@ export default function ExplorePage() {
     [savedKeyRows],
   );
 
-  // AbortController + sequence guard — 防 auto-search / chip click / manual
-  // submit 三路 fetch race，慢 response 覆蓋快 response。Submit-based UX 跟
-  // usePoiSearch 的 debounce 範式不同 (按 Enter / chip 立即查)，留 fetch 但
-  // 加 abort + seq。
-  const searchAbortRef = useRef<AbortController | null>(null);
-  const searchGenerationRef = useRef(0);
-  const searchScopeRef = useRef<{ query: string; region: string } | null>(restored?.searchScope ?? null);
-  const loadMorePendingRef = useRef(false);
-  const loadMoreAbortRef = useRef<AbortController | null>(null);
+  // 地點查詢按次計費：同一個關鍵字與地區在這一頁只查一次，換走再換回來直接用；
+  // requestRef 讓晚回來的查詢只存起來，不蓋掉畫面。
+  const foundRef = useRef<Map<string, SearchResults> | null>(null);
+  foundRef.current ??= new Map(restored?.searchScope
+    ? [[scopeKey(restored.searchScope), { results: restored.results, nextPageToken: restored.nextPageToken, pages: restored.pagesLoaded }]]
+    : []);
+  const pendingRef = useRef(new Map<string, Promise<SearchResults>>());
+  const loadingMoreKeysRef = useRef(new Set<string>());
+  const requestRef = useRef(0);
+  /** 清單上的結果屬於哪一次查詢；清單清空時是 null。 */
+  const shownScopeRef = useRef<SearchScope | null>(restored?.searchScope ?? null);
+  /** 已送出的搜尋文字；空字串代表正在看推薦景點。 */
+  const [submitted, setSubmitted] = useState(restored?.showsSearch ? restored.searchScope?.query ?? '' : '');
+  const [showsSearch, setShowsSearch] = useState(restored?.showsSearch ?? false);
+  /** 搜尋中換了地區、還沒用新地區查。 */
+  const [regionChanged, setRegionChanged] = useState(false);
   /** 下一頁 token（null = 沒有更多）。Google Text Search 每頁 20 筆。 */
   const [nextPageToken, setNextPageToken] = useState<string | null>(restored?.nextPageToken ?? null);
   /** 已載入幾頁。上限 MAX_SEARCH_PAGES —— 每多一頁就是多一次 Text Search 計費
@@ -489,25 +510,67 @@ export default function ExplorePage() {
   const [loadMoreError, setLoadMoreError] = useState(false);
   const loadMoreSentinelRef = useRef<HTMLButtonElement | null>(null);
 
-  const landingSeed = region !== '全部地區' ? region : '東京';
-  const landingRef = useRef<SearchResults | null>(null);
-
-  function abortSearches() {
-    searchAbortRef.current?.abort();
-    searchAbortRef.current = null;
-    loadMoreAbortRef.current?.abort();
-    loadMorePendingRef.current = false;
-    setLoadingMore(false);
-    ++searchGenerationRef.current;
-  }
-
-  function showResults(found: SearchResults) {
-    searchScopeRef.current = found.scope;
+  function showResults(scope: SearchScope, found: SearchResults, isSearch: boolean) {
+    shownScopeRef.current = scope;
+    setShowsSearch(isSearch);
     setResults(found.results);
     setNextPageToken(found.nextPageToken);
-    setPagesLoaded(1);
-    setLoadingMore(false);
+    setPagesLoaded(found.pages);
+    setLoadingMore(loadingMoreKeysRef.current.has(scopeKey(scope)));
     setLoadMoreError(false);
+    // v2.55.73: 新搜尋結果 → 細類 chip 重算，重置 filter 回「為你推薦」，
+    // 避免上次選的細類 label 在新結果中復活、靜默隱藏結果（在 handler 重置而非 effect）。
+    setCategory('all');
+  }
+
+  function clearResults() {
+    shownScopeRef.current = null;
+    setResults([]);
+    setNextPageToken(null);
+    setLoadingMore(false);
+  }
+
+  async function show(scope: SearchScope, isSearch: boolean) {
+    const key = scopeKey(scope);
+    const request = ++requestRef.current;
+    setRegionChanged(false);
+    setSearchError(false);
+    setMapsMessage(null);
+    const cached = foundRef.current!.get(key);
+    if (cached) {
+      setSearching(false);
+      showResults(scope, cached, isSearch);
+      return;
+    }
+    setSearching(true);
+    setLoadingMore(false);
+    let pending = pendingRef.current.get(key);
+    if (!pending) {
+      pending = fetchPlaces(scope).then((page) => {
+        const found = { ...page, pages: 1 };
+        foundRef.current!.set(key, found);
+        return found;
+      }).finally(() => pendingRef.current.delete(key));
+      pendingRef.current.set(key, pending);
+    }
+    try {
+      const found = await pending;
+      if (request === requestRef.current) showResults(scope, found, isSearch);
+    } catch (err) {
+      if (request !== requestRef.current) return;
+      const unavailable = mapsUnavailableMessage(err);
+      showToast(unavailable ?? '搜尋失敗，請稍後再試', 'error', 3000);
+      setSearchError(true);
+      setMapsMessage(unavailable);
+    } finally {
+      if (request === requestRef.current) setSearching(false);
+    }
+  }
+
+  function showRecommendations(nextRegion: string) {
+    setSubmitted('');
+    clearResults();
+    void show(landingScope(nextRegion), false);
   }
 
   async function runSearch(q: string) {
@@ -517,73 +580,61 @@ export default function ExplorePage() {
       return;
     }
     setQueryError(null);
-    abortSearches();
-    const ctrl = new AbortController();
-    searchAbortRef.current = ctrl;
-    setSearching(true);
-    setSearchError(false);
-    setMapsMessage(null);
-    try {
-      const regionApi = regionToApiParam(region);
-      const body = unwrap(await typedApi.get('/api/poi-search', {
-        query: { q, limit: 20, ...(regionApi ? { region: regionApi } : {}) },
-        signal: ctrl.signal,
-      })) as unknown as { results?: PoiSearchResult[]; nextPageToken?: string | null };
-      if (searchAbortRef.current === ctrl) {
-        const found = { scope: { query: q, region }, results: body.results ?? [], nextPageToken: body.nextPageToken ?? null };
-        if (q === landingSeed) landingRef.current = found;
-        showResults(found);
-        // v2.55.73: 新搜尋結果 → 細類 chip 重算，重置 filter 回「為你推薦」，
-        // 避免上次選的細類 label 在新結果中復活、靜默隱藏結果（在 handler 重置而非 effect）。
-        setCategory('all');
-      }
-    } catch (err) {
-      // signal.aborted 直接判 — apiFetch 把 AbortError wrap 成 NET_TIMEOUT，
-      // 用 signal state 比 err.name 更精準（avoids ApiError → DOMException name 損失）。
-      if (ctrl.signal.aborted) return;
-      const unavailable = mapsUnavailableMessage(err);
-      showToast(unavailable ?? '搜尋失敗，請稍後再試', 'error', 3000);
-      if (searchAbortRef.current === ctrl) {
-        setSearchError(true);
-        setMapsMessage(unavailable);
-      }
-    } finally {
-      if (searchAbortRef.current === ctrl) setSearching(false);
+    setSubmitted(q);
+    await show({ query: q, region }, true);
+  }
+
+  /** 看推薦時換成新地區的推薦。搜尋中不自動重查：查過的直接顯示，沒查過就清掉舊地區的結果，等使用者按下再查。 */
+  function changeRegion(next: string) {
+    if (next === region) return;
+    setRegion(next);
+    if (!submitted) {
+      showRecommendations(next);
+      return;
     }
+    const scope = { query: submitted, region: next };
+    clearResults();
+    if (foundRef.current!.has(scopeKey(scope))) {
+      void show(scope, true);
+      return;
+    }
+    ++requestRef.current;
+    setSearching(false);
+    setSearchError(false);
+    setRegionChanged(true);
   }
 
   /** 捲到結果底部時載下一頁。三道閘：沒 token、已達頁數上限、正在載 → 不打。 */
   const loadMoreResults = useCallback(async () => {
-    const scope = searchScopeRef.current;
-    if (!scope || !nextPageToken || pagesLoaded >= MAX_SEARCH_PAGES || loadMorePendingRef.current || searching) return;
-    const generation = searchGenerationRef.current;
-    const ctrl = new AbortController();
-    loadMoreAbortRef.current = ctrl;
-    loadMorePendingRef.current = true;
+    const scope = shownScopeRef.current;
+    if (!scope || !nextPageToken || pagesLoaded >= MAX_SEARCH_PAGES || searching) return;
+    const key = scopeKey(scope);
+    const before = foundRef.current!.get(key);
+    if (!before?.nextPageToken || loadingMoreKeysRef.current.has(key)) return;
+    const isShown = () => shownScopeRef.current !== null && scopeKey(shownScopeRef.current) === key;
+    loadingMoreKeysRef.current.add(key);
     setLoadingMore(true);
     setLoadMoreError(false);
     try {
-      const regionApi = regionToApiParam(scope.region);
-      const body = unwrap(await typedApi.get('/api/poi-search', {
-        query: { q: scope.query, limit: 20, ...(regionApi ? { region: regionApi } : {}), pageToken: nextPageToken },
-        signal: ctrl.signal,
-      })) as unknown as { results?: PoiSearchResult[]; nextPageToken?: string | null };
-      if (generation !== searchGenerationRef.current) return;
-      setResults((prev) => {
-        const seen = new Set(prev.map((poi) => poi.place_id));
-        return [...prev, ...(body.results ?? []).filter((poi) => !seen.has(poi.place_id))];
-      });
-      setNextPageToken(body.nextPageToken ?? null);
-      setPagesLoaded((n) => n + 1);
+      const page = await fetchPlaces(scope, before.nextPageToken);
+      const seen = new Set(before.results.map((poi) => poi.place_id));
+      const found = {
+        results: [...before.results, ...page.results.filter((poi) => !seen.has(poi.place_id))],
+        nextPageToken: page.nextPageToken,
+        pages: before.pages + 1,
+      };
+      foundRef.current!.set(key, found);
+      if (!isShown()) return;
+      setResults(found.results);
+      setNextPageToken(found.nextPageToken);
+      setPagesLoaded(found.pages);
     } catch (err) {
-      if (generation !== searchGenerationRef.current || ctrl.signal.aborted) return;
+      if (!isShown()) return;
       showToast(mapsUnavailableMessage(err) ?? '載入更多失敗，請稍後再試', 'error', 3000);
       setLoadMoreError(true);
     } finally {
-      if (generation === searchGenerationRef.current) {
-        loadMorePendingRef.current = false;
-        setLoadingMore(false);
-      }
+      loadingMoreKeysRef.current.delete(key);
+      if (isShown()) setLoadingMore(false);
     }
   }, [nextPageToken, pagesLoaded, searching]);
 
@@ -599,21 +650,11 @@ export default function ExplorePage() {
     return () => io.disconnect();
   }, [loadMoreResults, loadMoreError, results.length, nextPageToken, pagesLoaded]);
 
-  /** 清空文字＝結束搜尋：放棄還沒回來的查詢，回到進頁時的推薦景點。 */
+  /** 清空文字＝結束搜尋，回到目前地區的推薦景點。 */
   function handleQueryChange(next: string) {
     setQuery(next);
     setQueryError(null);
-    if (next) return;
-    setSearchError(false);
-    const landing = landingRef.current;
-    if (landing?.scope.region !== region) {
-      void runSearch(landingSeed);
-      return;
-    }
-    if (searchScopeRef.current === landing.scope && !searching) return;
-    abortSearches();
-    setSearching(false);
-    showResults(landing);
+    if (!next && (submitted || searchError)) showRecommendations(region);
   }
 
   /** F6 design-review: chip suggestion click → 自動填欄 + 觸發搜尋。 */
@@ -630,7 +671,7 @@ export default function ExplorePage() {
   useEffect(() => {
     if (hasAutoSearched) return;
     setHasAutoSearched(true);
-    void runSearch(landingSeed);
+    showRecommendations(region);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [region]);
 
@@ -761,7 +802,7 @@ export default function ExplorePage() {
                         aria-pressed={opt === region}
                         className={`explore-region-option${opt === region ? ' is-active' : ''}`}
                         onClick={() => {
-                          setRegion(opt);
+                          changeRegion(opt);
                           setRegionPickerOpen(false);
                           regionButtonRef.current?.focus();
                         }}
@@ -872,11 +913,8 @@ export default function ExplorePage() {
                 activeCategory === 'all'
                   ? results
                   : results.filter((p) => (poiCategoryLabel(p.category ?? '') ?? '其他') === activeCategory);
-              // v2.31.55：query 空時 user 在「為你推薦」auto-seed landing，
-              // header「搜尋結果」語意不對。改 conditional：query 有值 = 真正搜尋
-              // → 「搜尋結果」；query 空 = landing → 「推薦景點」。對齊 add-stop /
-              // change-poi page section title 同樣的 search/landing 切換邏輯。
-              const sectionTitle = query.trim().length >= 2 ? '搜尋結果' : '推薦景點';
+              // v2.31.55：清單是推薦還是搜尋來的，標題跟著清單，不看欄位裡還沒送出的文字。
+              const sectionTitle = showsSearch ? '搜尋結果' : '推薦景點';
               return (
                 <section className="explore-section" data-testid="explore-results">
                   <h2>{sectionTitle}</h2>
@@ -931,7 +969,7 @@ export default function ExplorePage() {
                               try {
                                 sessionStorage.setItem(EXPLORE_CONTEXT_KEY, JSON.stringify({
                                   query, region, category, results, nextPageToken, pagesLoaded,
-                                  searchScope: searchScopeRef.current,
+                                  searchScope: shownScopeRef.current, showsSearch,
                                 } satisfies ExploreContext));
                               } catch { /* Storage may be unavailable; navigation still works. */ }
                               const params = new URLSearchParams({
@@ -999,14 +1037,23 @@ export default function ExplorePage() {
               </div>
             )}
 
-            {results.length === 0 && query && !searching && (
-              <div className="explore-empty">{searchError ? mapsMessage ?? '搜尋失敗，請再試一次。' : `沒有找到「${query}」的結果。換個關鍵字試試？`}</div>
+            {regionChanged && (
+              <div className="explore-filter-empty">
+                <p>地區已改成「{region}」。</p>
+                <button type="button" className="tp-btn" onClick={() => { setQuery(submitted); void runSearch(submitted); }} data-testid="explore-search-region">
+                  在「{region}」搜尋「{submitted}」
+                </button>
+              </div>
+            )}
+
+            {results.length === 0 && submitted && !searching && !regionChanged && (
+              <div className="explore-empty">{searchError ? mapsMessage ?? '搜尋失敗，請再試一次。' : `沒有找到「${submitted}」的結果。換個關鍵字試試？`}</div>
             )}
 
             {/* 2026-04-29 (E5):landing empty state 移除,改 mount auto search
              * 帶熱門 POI grid。fallback empty state 只 fire 在 search 失敗 +
              * 沒結果情境(沒 query,results=[]),提供 chip 讓 user 重啟。 */}
-            {results.length === 0 && !query && !searching && hasAutoSearched && (
+            {results.length === 0 && !submitted && !searching && hasAutoSearched && (
               <div className="explore-landing-empty" data-testid="explore-landing-empty">
                 <div className="landing-eyebrow">沒拿到結果</div>
                 <h3 className="landing-title">{searchError ? mapsMessage ?? '搜尋暫時失敗' : '試試這些'}</h3>
@@ -1041,7 +1088,7 @@ export default function ExplorePage() {
         confirmLabel="切換"
         allowEmpty
         onConfirm={(v) => {
-          setRegion(v.trim() || '全部地區');
+          changeRegion(v.trim() || '全部地區');
           setRegionInputOpen(false);
         }}
         onCancel={() => setRegionInputOpen(false)}

@@ -1113,6 +1113,7 @@ const SCENES = [
   { name: 'trips-list-search', path: '/trips', viewports: EVERY, act: typeSearch('釜山'), proof: 'trips-list-card-busan-trip-2026-Demo', proofAbsent: { selector: `[data-testid="trips-list-card-${TRIP}"]`, why: '邊打邊篩，不符合的行程不該還在' } },
   { name: 'favorites-search', path: '/favorites', viewports: SHEET, stub: stubFavorites, act: filterFavorites, proof: 'favorites-filter-summary', proofText: '景點' },
   { name: 'explore-search', path: '/explore', viewports: SHEET, act: async (page) => { await typeSearch('沖繩')(page); await page.keyboard.press('Enter'); }, proof: 'explore-results', proofText: '搜尋結果' },
+  { name: 'explore-region-changed', path: '/explore', viewports: SHEET, act: async (page) => { await typeSearch('沖繩')(page); await page.keyboard.press('Enter'); await page.getByRole('heading', { name: '搜尋結果' }).waitFor(); await page.getByTestId('explore-region-pill').click(); await page.getByTestId('explore-region-option-京都').click(); }, proof: 'explore-search-region', proofText: '在「京都」搜尋「沖繩」' },
   { name: 'trip-detail-long-title', path: `/trips?selected=${TRIP}`, stub: longTripTitle, act: collapseTripTitle, viewports: ['mobile'], proof: 'trips-trip-title', proofText: '圓夢之旅' },
   { name: 'trip-switcher', path: '/map', viewports: EVERY, stub: stubManyTrips, act: openTripSwitcher, scope: '[data-testid="map-trip-picker"]', proofText: '最近的行程' },
   { name: 'trip-switcher-search', path: '/map', stub: stubManyTrips, act: searchTripSwitcher, scope: '[data-testid="map-trip-picker"]', proof: 'map-trip-pick-demo-trip-5' },

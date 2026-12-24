@@ -130,10 +130,7 @@ describe('ExplorePage', () => {
     fireEvent.change(input, { target: { value: '沖繩' } });
     fireEvent.keyDown(getByTestId('explore-search-input'), { key: 'Enter' });
     expect(await findByText('沖繩水族館')).toBeTruthy();
-    expect(apiFetchMock).toHaveBeenCalledWith(
-      expect.stringContaining('/poi-search?q='),
-      expect.objectContaining({ signal: expect.any(AbortSignal) }),
-    );
+    expect(apiFetchMock.mock.calls.filter(([path]) => path === `/poi-search?q=${encodeURIComponent('沖繩')}&limit=20`)).toHaveLength(1);
   });
 
   it('save button triggers find-or-create + poi-favorites POST', async () => {
@@ -347,7 +344,7 @@ describe('ExplorePage — Section 4.9 card cover + region + subtabs', () => {
     fireEvent.click(getByTestId('explore-cat-拉麵')); // category='拉麵'
     // 搜尋2（無拉麵）→ activeCategory 遮成 all
     mockSearch([{ place_id: 'c2', name: '咖啡2', address: 'X', lat: 1, lng: 1, category: 'cafe' }]);
-    fireEvent.change(getByTestId('explore-search-input'), { target: { value: '東京' } });
+    fireEvent.change(getByTestId('explore-search-input'), { target: { value: '名古屋' } });
     fireEvent.keyDown(getByTestId('explore-search-input'), { key: 'Enter' });
     await waitFor(() => expect(getByTestId('explore-save-btn-c2')).toBeTruthy());
     // 搜尋3（拉麵又出現＋水族館）→ 沒重置的話 category='拉麵' snap 回、隱藏水族館3
