@@ -34,16 +34,9 @@ vi.mock('../../src/components/shell/AppShell', () => ({
 vi.mock('../../src/components/shell/DesktopSidebarConnected', () => ({ default: () => null }));
 vi.mock('../../src/components/shell/GlobalBottomNav', () => ({ default: () => null }));
 
-vi.mock('../../src/lib/shareApi', () => ({
-  listShares: vi.fn().mockResolvedValue([
-    { id: 7, label: '給爸媽', visibleSections: '["flights"]', expiresAt: null, anonymous: 0, viewCount: 3, createdAt: '2026-11-01 00:00:00', revokedAt: null },
-  ]),
-  createShare: vi.fn(), revokeShare: vi.fn(), rotateShare: vi.fn(), updateShare: vi.fn(), deleteShare: vi.fn(),
-}));
 
 import { ServerStatusBanner } from '../../src/components/ServerStatusBanner';
 import ToastContainer, { showToast, resetToasts } from '../../src/components/shared/Toast';
-import ShareLinkModal from '../../src/components/share/ShareLinkModal';
 import ExplorePage from '../../src/pages/ExplorePage';
 import SessionsPage from '../../src/pages/SessionsPage';
 import ErrorBanner from '../../src/components/shared/ErrorBanner';
@@ -187,48 +180,6 @@ describe('#16 探索頁搜尋少於 2 字：欄位自己的錯誤文字', () => 
   });
 });
 
-// ── 18、19、20：分享對話框 ─────────────────────────────────────────────────
-describe('分享對話框', () => {
-  const SHARE = read('src/components/share/ShareLinkModal.tsx');
-  const STYLE = stripCssComments(/const STYLE = `([\s\S]*?)`;/.exec(SHARE)![1]);
-
-  it('#18 兩個關閉動作的可存取名稱可區分，且連結卡按鈕的名稱含可見文字（WCAG 2.5.3）', async () => {
-    render(<ShareLinkModal tripId="t1" open onClose={() => {}} />);
-    const revoke = await screen.findByTestId('share-revoke-7');
-    const x = screen.getByRole('button', { name: '關閉對話框' });
-    expect(x).toBeTruthy();
-    const visible = (revoke.textContent ?? '').trim();
-    const name = revoke.getAttribute('aria-label') ?? visible;
-    expect(name.startsWith(visible), `名稱「${name}」應以可見文字「${visible}」開頭`).toBe(true);
-    expect(name).not.toBe('關閉');
-    expect(screen.queryByRole('button', { name: '關閉' })).toBeNull();
-    expect(name).not.toBe(x.getAttribute('aria-label'));
-  });
-
-  it('#19 有效期限用共用分段切換，不折行（不會留下只有「自訂」的孤列）', () => {
-    render(<ShareLinkModal tripId="t1" open onClose={() => {}} />);
-    expect(screen.getByRole('button', { name: '永久' }).parentElement).toHaveClass('tp-segment');
-    expect(cssRule(TOKENS, '.tp-segment')).toMatch(/grid-auto-flow:\s*column/);
-  });
-
-  it.each([
-    '.tp-sharemodal-input', '.tp-sharemodal-anon',
-  ])('#20 %s 的觸控高度 ≥ 44（--spacing-tap-min，由共用規則涵蓋）', (sel) => {
-    const rules = [...STYLE.matchAll(/([^{}]+)\{([^}]*)\}/g)];
-    const covered = rules.some(([, selectors, body]) => selectors.split(',').map((x) => x.trim()).includes(sel)
-      && /min-height:\s*var\(--spacing-tap-min\)/.test(body));
-    expect(covered, `${sel} 沒有被任何 min-height: var(--spacing-tap-min) 規則涵蓋`).toBe(true);
-  });
-
-  it('#20 ✕ 是 44×44 的共用圓鈕，其他按鈕都用共用按鈕', () => {
-    const src = read('src/components/share/ShareLinkModal.tsx');
-    for (const cls of ['tp-sharemodal-x tp-btn tp-btn-circle', 'tp-sharemodal-pill tp-btn', 'tp-sharemodal-create tp-btn', 'tp-sharemodal-act tp-btn']) expect(src).toContain(cls);
-    expect(src.match(/tp-sharemodal-(x|pill|create|act)(?![\w-]| tp-btn)[`"]/g) ?? []).toEqual([]);
-    expect(cssRule(TOKENS, '.tp-btn')).toMatch(/height:\s*44px/);
-    expect(cssRule(TOKENS, '.tp-btn-circle')).toMatch(/width:\s*44px/);
-  });
-});
-
 describe('#20 帳號 sheet「編輯名稱」', () => {
   it('編輯名稱鈕 44×44（量測的是元素本身，不是偽元素點擊區）', () => {
     const rule = cssRule(stripCssComments(read('src/pages/AccountPage.tsx')), '.tp-account-hero-name-edit');
@@ -243,7 +194,6 @@ describe('#22 彈出層標題一律 h2（DESIGN.md：Modal 標題 <h2>；頁面�
     'src/components/shared/ConfirmModal.tsx': /<(h\d)[^>]*id="tp-confirm-title"/,
     'src/components/shared/ConflictModal.tsx': /<(h\d)[^>]*id="tp-conflict-title"/,
     'src/components/shared/InputModal.tsx': /<(h\d)[^>]*id="tp-input-title"/,
-    'src/components/share/ShareLinkModal.tsx': /<(h\d)[^>]*id="tp-sharemodal-title"/,
   };
   it.each(Object.entries(POPUPS))('%s', (file, re) => {
     const m = re.exec(read(file));
@@ -265,9 +215,9 @@ describe('#24 ErrorBanner 重試動作', () => {
 });
 
 describe('#24 SessionsPage 登出失敗橫幅', () => {
-  it('橫幅上緣與清單卡的間距與下緣一致（16px）', () => {
+  it('橫幅上下與清單卡的間距一致（同群組間距 22px）', () => {
     const css = read('src/pages/SessionsPage.tsx');
-    expect(css).toMatch(/\.tp-sessions-error\s*\{[^}]*margin-top:\s*16px/);
+    expect(css).toMatch(/\.tp-sessions-error\s*\{[^}]*margin:\s*0 0 22px/);
     expect(read('src/pages/SessionsPage.tsx')).toMatch(/className="tp-sessions-error"/);
   });
 });

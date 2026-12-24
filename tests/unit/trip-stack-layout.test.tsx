@@ -39,9 +39,6 @@ vi.mock('../../src/hooks/useMyTrips', async (original) => ({
 }));
 const { downloadTrip } = vi.hoisted(() => ({ downloadTrip: vi.fn() }));
 vi.mock('../../src/components/print/downloadTrip', () => ({ downloadTrip }));
-vi.mock('../../src/components/share/ShareLinkModal', () => ({
-  default: ({ tripId }: { tripId: string }) => <div data-testid="share-modal">{tripId}</div>,
-}));
 
 function LocationProbe() {
   const { pathname, search } = useLocation();
@@ -84,7 +81,8 @@ function renderAt(path: string, desktop: boolean, tripCtx: UseTripReturn | null 
         <Routes>
           <Route path="/trips" element={<div data-testid="trips-page">trips</div>} />
           <Route path="/trip/:tripId" element={<TripStackLayout />}>
-            <Route path="collab" element={<OperationStub />} />
+            <Route path="share" element={<OperationStub />} />
+            <Route path="history" element={<OperationStub />} />
             <Route path="stop/:entryId/change-poi" element={<OperationStub />} />
           </Route>
         </Routes>
@@ -99,7 +97,7 @@ describe('TripStackLayout — 桌機/手機分支 + 導航', () => {
   });
 
   it('桌機：render 3 欄 host（sidebar｜中欄 TitleBar+portal placeholder｜右欄 Outlet 操作），inStack=true', () => {
-    const { getByTestId } = renderAt('/trip/t1/collab', true);
+    const { getByTestId } = renderAt('/trip/t1/share', true);
     expect(getByTestId('app-shell')).toBeTruthy();
     expect(getByTestId('app-shell').getAttribute('data-layout')).toBe('3pane');
     expect(getByTestId('mock-sidebar')).toBeTruthy();
@@ -111,7 +109,7 @@ describe('TripStackLayout — 桌機/手機分支 + 導航', () => {
   });
 
   it('手機：passthrough bare Outlet — 無 app-shell、無中欄 placeholder，inStack 預設 false', () => {
-    const { getByTestId, queryByTestId } = renderAt('/trip/t1/collab', false);
+    const { getByTestId, queryByTestId } = renderAt('/trip/t1/share', false);
     expect(queryByTestId('app-shell')).toBeNull();
     expect(queryByTestId(TRIP_MAIN_PORTAL_ID)).toBeNull();
     const op = getByTestId('op-stub');
@@ -120,7 +118,7 @@ describe('TripStackLayout — 桌機/手機分支 + 導航', () => {
   });
 
   it('桌機：✕ closeStack → 導回 /trips?selected=:id', () => {
-    const { getByTestId } = renderAt('/trip/t1/collab', true);
+    const { getByTestId } = renderAt('/trip/t1/share', true);
     fireEvent.click(getByTestId('op-stub'));
     expect(getByTestId('loc').textContent).toBe('/trips?selected=t1');
     expect(getByTestId('trips-page')).toBeTruthy();
@@ -134,7 +132,7 @@ describe('TripStackLayout — 桌機/手機分支 + 導航', () => {
   });
 
   it('invalid :tripId → 中欄不掛 placeholder（main=null）、closeStack fallback /trips', () => {
-    const { getByTestId, queryByTestId } = renderAt('/trip/bad!id/collab', true);
+    const { getByTestId, queryByTestId } = renderAt('/trip/bad!id/share', true);
     expect(getByTestId('app-shell')).toBeTruthy();
     expect(queryByTestId(TRIP_MAIN_PORTAL_ID)).toBeNull();
     fireEvent.click(getByTestId('op-stub'));
@@ -146,7 +144,7 @@ describe('TripStackLayout — 桌機/手機分支 + 導航', () => {
   // 讓開右欄面板（含新遷入的共編/健檢/筆記）時中欄不會變成無頭內容。
   it('桌機：中欄補回 TitleBar，顯示 TripContext 的行程名稱', () => {
     const { getByTestId } = renderAt(
-      '/trip/t1/collab',
+      '/trip/t1/share',
       true,
       makeTripCtx({ id: 't1', name: 't1', title: '2026 沖繩七日遊' }),
     );
@@ -156,13 +154,13 @@ describe('TripStackLayout — 桌機/手機分支 + 導航', () => {
   });
 
   it('桌機：TripContext 載入中（trip=null）→ 中欄 TitleBar 顯示「載入中…」佔位', () => {
-    const { getByTestId } = renderAt('/trip/t1/collab', true, makeTripCtx(null));
+    const { getByTestId } = renderAt('/trip/t1/share', true, makeTripCtx(null));
     expect(getByTestId('titlebar').textContent).toContain('載入中');
   });
 
   it('桌機：中欄 TitleBar 返回 → 與 ✕ 整個關閉同語意（導回 /trips?selected=:id）', () => {
     const { getByTestId } = renderAt(
-      '/trip/t1/collab',
+      '/trip/t1/share',
       true,
       makeTripCtx({ id: 't1', name: 't1', title: '2026 沖繩七日遊' }),
     );
@@ -173,7 +171,7 @@ describe('TripStackLayout — 桌機/手機分支 + 導航', () => {
 
   it('手機：passthrough bare Outlet 不受影響，無中欄 TitleBar', () => {
     const { queryByTestId } = renderAt(
-      '/trip/t1/collab',
+      '/trip/t1/share',
       false,
       makeTripCtx({ id: 't1', name: 't1', title: '2026 沖繩七日遊' }),
     );
@@ -193,13 +191,13 @@ describe('TripStackLayout — 中欄 TitleBar actions（owner 回報 #1：第三
   const tripCtx = () => makeTripCtx({ id: 't1', name: 't1', title: '2026 沖繩七日遊' });
 
   it('桌機：中欄 TitleBar 顯示「新增停留點」+「⋯」動作選單 trigger', () => {
-    const { getByTestId } = renderAt('/trip/t1/collab', true, tripCtx());
+    const { getByTestId } = renderAt('/trip/t1/share', true, tripCtx());
     expect(getByTestId('trip-add-stop-trigger')).toBeTruthy();
     expect(getByTestId('trips-embedded-menu-trigger')).toBeTruthy();
   });
 
   it('「新增停留點」→ navigate 到 /trip/:id/add-stop，帶目前看的那一天', () => {
-    const { getByTestId } = renderAt('/trip/t1/collab', true, tripCtx());
+    const { getByTestId } = renderAt('/trip/t1/share', true, tripCtx());
     window.location.hash = '#day3';
     fireEvent.click(getByTestId('trip-add-stop-trigger'));
     expect(getByTestId('loc').textContent).toBe('/trip/t1/add-stop?day=3');
@@ -207,14 +205,14 @@ describe('TripStackLayout — 中欄 TitleBar actions（owner 回報 #1：第三
   });
 
   it('⋯ 選單「編輯行程」→ navigate 到 /trip/:id/edit', () => {
-    const { getByTestId } = renderAt('/trip/t1/collab', true, tripCtx());
+    const { getByTestId } = renderAt('/trip/t1/share', true, tripCtx());
     fireEvent.click(getByTestId('trips-embedded-menu-trigger'));
     fireEvent.click(getByTestId('trip-embedded-menu-edit-t1'));
     expect(getByTestId('loc').textContent).toBe('/trip/t1/edit');
   });
 
   it('⋯ 選單「健檢」→ navigate 到 /trip/:id/health', () => {
-    const { getByTestId } = renderAt('/trip/t1/collab', true, tripCtx());
+    const { getByTestId } = renderAt('/trip/t1/share', true, tripCtx());
     fireEvent.click(getByTestId('trips-embedded-menu-trigger'));
     expect(getByTestId('trip-embedded-menu-health-t1').textContent).toBe('健檢');
     fireEvent.click(getByTestId('trip-embedded-menu-health-t1'));
@@ -222,43 +220,42 @@ describe('TripStackLayout — 中欄 TitleBar actions（owner 回報 #1：第三
   });
 
   it('⋯ 選單「行程筆記」→ navigate 到 /trip/:id/notes', () => {
-    const { getByTestId } = renderAt('/trip/t1/collab', true, tripCtx());
+    const { getByTestId } = renderAt('/trip/t1/share', true, tripCtx());
     fireEvent.click(getByTestId('trips-embedded-menu-trigger'));
     fireEvent.click(getByTestId('trip-embedded-menu-notes-t1'));
     expect(getByTestId('loc').textContent).toBe('/trip/t1/notes');
   });
 
   it('⋯ 選單「列印」→ navigate 到 /trip/:id/print', () => {
-    const { getByTestId } = renderAt('/trip/t1/collab', true, tripCtx());
+    const { getByTestId } = renderAt('/trip/t1/share', true, tripCtx());
     fireEvent.click(getByTestId('trips-embedded-menu-trigger'));
     fireEvent.click(getByTestId('trip-embedded-menu-print-t1'));
     expect(getByTestId('loc').textContent).toBe('/trip/t1/print');
   });
 
   it('⋯ 選單「下載 PDF」下載這個行程', () => {
-    const { getByTestId, getByText } = renderAt('/trip/t1/collab', true, tripCtx());
+    const { getByTestId, getByText } = renderAt('/trip/t1/share', true, tripCtx());
     fireEvent.click(getByTestId('trips-embedded-menu-trigger'));
     fireEvent.click(getByText('下載 PDF'));
     expect(downloadTrip).toHaveBeenCalledWith(expect.objectContaining({ tripId: 't1', format: 'pdf' }));
   });
 
-  it('⋯ 選單「分享」在中欄打開分享連結', () => {
-    const { getByTestId, getByText, queryByTestId } = renderAt('/trip/t1/collab', true, tripCtx());
-    expect(queryByTestId('share-modal')).toBeNull();
+  it('⋯ 選單「分享」在右欄打開分享連結', () => {
+    const { getByTestId, getByText } = renderAt('/trip/t1/history', true, tripCtx());
     fireEvent.click(getByTestId('trips-embedded-menu-trigger'));
     fireEvent.click(getByText('分享'));
-    expect(getByTestId('share-modal').textContent).toBe('t1');
+    expect(getByTestId('loc').textContent).toBe('/trip/t1/share');
   });
 
   it('⋯ 選單「歸檔」先跳出確認', () => {
-    const { getByTestId, getByText, getByRole } = renderAt('/trip/t1/collab', true, tripCtx());
+    const { getByTestId, getByText, getByRole } = renderAt('/trip/t1/share', true, tripCtx());
     fireEvent.click(getByTestId('trips-embedded-menu-trigger'));
     fireEvent.click(getByText('歸檔'));
     expect(getByRole('alertdialog')).toBeTruthy();
   });
 
   it('手機：中欄無 TitleBar → 也無「新增停留點」/「⋯」actions（bare passthrough）', () => {
-    const { queryByTestId } = renderAt('/trip/t1/collab', false, tripCtx());
+    const { queryByTestId } = renderAt('/trip/t1/share', false, tripCtx());
     expect(queryByTestId('trip-add-stop-trigger')).toBeNull();
     expect(queryByTestId('trips-embedded-menu-trigger')).toBeNull();
   });

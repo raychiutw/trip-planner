@@ -6,9 +6,8 @@ import { routes } from '../lib/routes';
 import { canEditTrip, isTripOwner, type MyTrip } from './useMyTrips';
 
 /** 依使用者在這趟行程的權限，組出行程選單的動作。行程還沒載入時只有檢視的項目。 */
-export function useTripMenuActions({ userId, onShare, onArchive, onDelete }: {
+export function useTripMenuActions({ userId, onArchive, onDelete }: {
   userId: string | null | undefined;
-  onShare?: (tripId: string) => void;
   onArchive?: (tripId: string) => void;
   onDelete?: (tripId: string) => void;
 }): (trip: MyTrip | undefined) => TripMenuActions {
@@ -18,7 +17,7 @@ export function useTripMenuActions({ userId, onShare, onArchive, onDelete }: {
     const isOwner = isTripOwner(trip, userId);
     const go = (to: (tripId: string) => string) => (tripId: string) => navigate(to(tripId));
     return {
-      onShare: canEdit ? onShare : undefined,
+      onShare: canEdit ? go(routes.tripShare) : undefined,
       onCollab: go(routes.tripCollab),
       onHealthCheck: go(routes.tripHealth),
       onEdit: canEdit ? go(routes.tripEdit) : undefined,
@@ -31,5 +30,5 @@ export function useTripMenuActions({ userId, onShare, onArchive, onDelete }: {
       archived: trip?.archivedAt != null,
       onDelete: isOwner ? onDelete : undefined,
     };
-  }, [navigate, userId, onShare, onArchive, onDelete]);
+  }, [navigate, userId, onArchive, onDelete]);
 }

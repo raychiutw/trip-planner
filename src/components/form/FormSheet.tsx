@@ -61,7 +61,7 @@ interface Leave {
   stepOnly?: boolean;
 }
 
-function BackGuard({ shouldBlock, onBack }: { shouldBlock: BlockerFunction; onBack: (blocker: Blocker) => void }) {
+export function BackGuard({ shouldBlock, onBack }: { shouldBlock: BlockerFunction; onBack: (blocker: Blocker) => void }) {
   const shouldBlockRef = useRef(shouldBlock);
   shouldBlockRef.current = shouldBlock;
   const blocker = useBlocker(useCallback((args: Parameters<BlockerFunction>[0]) => shouldBlockRef.current(args), []));

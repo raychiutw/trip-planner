@@ -46,13 +46,13 @@ function Host({ initialEntry }: { initialEntry: string }) {
         <div id={TRIP_MAIN_PORTAL_ID} data-testid="portal-target" />
         <Nav to="/trips?selected=t1" />
         <Nav to="/trip/t1/health" />
-        <Nav to="/trip/t1/collab" />
+        <Nav to="/trip/t1/share" />
         <Nav to="/trip/t2/health" />
         <Nav to="/bot" />
         <Routes>
           <Route path="/trips" element={<div>trips list</div>} />
           <Route path="/trip/:tripId/health" element={<div>health</div>} />
-          <Route path="/trip/:tripId/collab" element={<div>collab</div>} />
+          <Route path="/trip/:tripId/share" element={<div>collab</div>} />
           <Route path="/bot" element={<div>bot</div>} />
         </Routes>
       </TripPageHost>
@@ -72,11 +72,11 @@ describe('TripPageHost — 桌機唯一 <TripPage> 實例，跨路由不 remount
     expect(mountLog).toEqual(['mount:t1']);
   });
 
-  it('同一 tripId：/trips?selected=t1 → /trip/t1/health → /trip/t1/collab 都不 remount', async () => {
+  it('同一 tripId：/trips?selected=t1 → /trip/t1/health → /trip/t1/share 都不 remount', async () => {
     const { getByTestId } = render(<Host initialEntry="/trips?selected=t1" />);
     await screen.findByTestId('mock-trip-page');
     fireEvent.click(getByTestId('go-/trip/t1/health'));
-    fireEvent.click(getByTestId('go-/trip/t1/collab'));
+    fireEvent.click(getByTestId('go-/trip/t1/share'));
     fireEvent.click(getByTestId('go-/trips?selected=t1'));
     await waitFor(() => expect(getByTestId('mock-trip-page')).toBeTruthy());
     expect(mountLog).toEqual(['mount:t1']); // 完全沒有 unmount/remount

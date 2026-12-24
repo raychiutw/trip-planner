@@ -16,7 +16,7 @@
 import { Children, Fragment, isValidElement, useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import Icon from '../shared/Icon';
 import TitleBarPrimaryAction from './TitleBarPrimaryAction';
-import { useSheetBehavior } from '../../hooks/useSheetBehavior';
+import DiscardPrompt from '../form/DiscardPrompt';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { MQ_COMPACT } from '../../lib/breakpoints';
 import { useRegisteredLargeTitle } from '../../contexts/LargeTitleContext';
@@ -99,7 +99,6 @@ export default function TitleBar({ id, className, title, back, actions, backLabe
   const { inSheet } = useSheetMode();
   const [confirming, setConfirming] = useState(false);
   const stay = useCallback(() => setConfirming(false), []);
-  const { panelRef: discardRef, handlePanelKeyDown } = useSheetBehavior(confirming, stay, { modal: false });
   const centered = !external && !switcher && !!(back || cancel) && (compact || inSheet);
 
   const items = flatten(actions);
@@ -172,12 +171,7 @@ export default function TitleBar({ id, className, title, back, actions, backLabe
       )}
       {account}
       {confirming && (
-        <>
-          <div className="tp-form-discard-scrim" onClick={stay} />
-          <div ref={discardRef} tabIndex={-1} role="dialog" aria-label="還有沒儲存的變更" className="tp-form-discard" onKeyDown={handlePanelKeyDown}>
-            <button type="button" className="tp-form-discard-btn tp-btn tp-btn-destructive" onClick={() => { stay(); cancel?.(); }} data-testid="titlebar-discard">捨棄變更</button>
-          </div>
-        </>
+        <DiscardPrompt onStay={stay} onDiscard={() => { stay(); cancel?.(); }} testId="titlebar-discard" />
       )}
     </header>
   );

@@ -14,7 +14,7 @@ afterEach(() => cleanup());
  *   1. **引擎層** —— Tab / Shift+Tab 真的在 panel 內繞回。trap 是純 JS
  *      （`handlePanelKeyDown` 攔 Tab + preventDefault + focus()），jsdom 量得準。
  *      這跟 #1160 的焦點**還原**不同 —— 那個依賴瀏覽器原生行為，只能在真瀏覽器驗。
- *   2. **接線層** —— 兩個手刻覆蓋層（ShareLinkModal / TravelPillDialog）確實把
+ *   2. **接線層** —— 共用確認框（ConfirmModal）確實把
  *      `panelRef` 與 `onKeyDown={handlePanelKeyDown}` 掛上去了。引擎再對，沒接上就沒用；
  *      而「有沒有接上」正是本票要修的東西，所以它需要自己的斷言。
  */
@@ -159,11 +159,11 @@ describe('#1161 引擎層 — Tab 在 panel 內繞回', () => {
 });
 
 describe('#1161 接線層 — 手刻覆蓋層確實接上引擎', () => {
-  // 這個元件在 e2e 要多步導航才碰得到（分享要先開行程動作選單），而「有沒有接上引擎」是可以直接從原始碼判定的事實。
+  // 這個元件在 e2e 要多步導航才碰得到（要先開選單），而「有沒有接上引擎」是可以直接從原始碼判定的事實。
   // 用原始碼斷言換取確定性，並在下面同時鎖住「手刻的 Escape listener 已移除」——
   // 留著會與引擎的 top-most 判定打架（巢狀時兩個一起關）。
   const CASES = [
-    { name: 'ShareLinkModal', path: 'src/components/share/ShareLinkModal.tsx' },
+    { name: 'ConfirmModal', path: 'src/components/shared/ConfirmModal.tsx' },
   ];
 
   for (const { name, path } of CASES) {

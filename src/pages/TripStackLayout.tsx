@@ -3,7 +3,7 @@
  * 2026-07-21 補中欄 TitleBar，2026-07-21 第二輪補中欄 actions）。
  *
  * pathless layout route，掛在 TripLayout（TripContext provider）底下、包住操作路由
- * （複製移動/換景點/編輯 entry + v2.57.x 遷入的共編設定/AI 健檢/行程筆記）。
+ * （複製移動/換景點/編輯 entry + AI 健檢/異動紀錄/分享連結）。
  *
  * 720 以上：render 帶右欄的 shell（1024 以上側欄固定，以下側欄收起） —— sidebar ｜ 中欄（TitleBar + <TripPage noShell>）｜
  *   右欄 sheet = <Outlet/>（操作頁經 OperationShell 以 bare panel 塞入）。
@@ -30,12 +30,12 @@
  *
  * 中欄 <TripPage>（v2.57.x 第三輪，owner 回報 #2「開關第三欄面板會刷新第二欄」）：
  * 不再由這裡 inline render —— 那正是路由在 /trips?selected=X ↔
- * /trip/:id/{collab|...} 之間切換時造成 TripPage unmount/remount（=中欄刷新）的
+ * /trip/:id/{health|...} 之間切換時造成 TripPage unmount/remount（=中欄刷新）的
  * root cause 之一。改留一個 portal placeholder（callback ref 交給
  * TripMainPortalContext），main.tsx 的 TripPageHost（唯一持續存在、掛在
  * <Routes> 之上的 <TripPage> 實例）會把內容 portal 進來。
  */
-import { useContext, useState } from 'react';
+import { useContext } from 'react';
 import { createPortal } from 'react-dom';
 import { Outlet, useNavigate, useParams } from 'react-router-dom';
 import { useMediaQuery } from '../hooks/useMediaQuery';
@@ -57,7 +57,6 @@ import TitleBar from '../components/shell/TitleBar';
 import AccountCircle from '../components/shell/AccountCircle';
 import Icon from '../components/shared/Icon';
 import TripActionsMenu from '../components/trip/TripActionsMenu';
-import ShareLinkModal from '../components/share/ShareLinkModal';
 
 export default function TripStackLayout() {
   const { tripId } = useParams<{ tripId: string }>();
@@ -66,7 +65,6 @@ export default function TripStackLayout() {
   const { user } = useCurrentUser();
   const tripCtx = useContext(TripContext);
   const { setPortalNode } = useTripMainPortal();
-  const [shareTripId, setShareTripId] = useState<string | null>(null);
   const valid = tripId && /^[\w-]+$/.test(tripId) ? tripId : null;
 
   const { trips: myTrips } = useMyTrips(user?.id);
@@ -74,7 +72,6 @@ export default function TripStackLayout() {
   const { requestArchive, dialog: lifecycleDialog } = useTripLifecycleConfirm(undefined, '你正在閱讀的詳情會保持開啟。');
   const tripMenuActions = useTripMenuActions({
     userId: user?.id,
-    onShare: setShareTripId,
     onArchive: (id) => requestArchive(id, myTrip?.title || myTrip?.name || id, myTrip?.archivedAt != null),
   });
 
@@ -134,9 +131,6 @@ export default function TripStackLayout() {
       )}
       {createPortal(<Outlet />, outletHost)}
       {lifecycleDialog}
-      {shareTripId && (
-        <ShareLinkModal tripId={shareTripId} open onClose={() => setShareTripId(null)} />
-      )}
     </SheetStackProvider>
   );
 }

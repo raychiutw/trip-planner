@@ -53,6 +53,9 @@ export interface OperationShellProps {
    * 不要改」）。桌機（inStack）不吃此 prop —— 桌機底部 nav 一律由 TripStackLayout 提供。
    */
   bottomNav?: ReactNode;
+  /** 整條換掉標題列（同一頁裡的填表與完成步驟）；Escape 改呼叫 onLeave。 */
+  header?: ReactNode;
+  onLeave?: () => void;
   /** #1559 表單頁主要動作（TitleBarPrimaryAction），放標題列右側。 */
   primaryAction?: ReactNode;
   /** 送出中：標題列返回與 ✕ 停用。 */
@@ -74,6 +77,8 @@ export default function OperationShell({
   confirmBeforeBack,
   scopedStyles,
   bottomNav,
+  header,
+  onLeave,
   primaryAction,
   busy,
   summary,
@@ -143,18 +148,19 @@ export default function OperationShell({
         /* jsdom 不支援 :popover-open → 視為無 native popover 開啟 */
       }
       e.preventDefault();
-      if (showBack) handleBack();
+      if (onLeave) onLeave();
+      else if (showBack) handleBack();
       else (close ?? closeStack)();
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [inStack, showBack, handleBack, close, closeStack]);
+  }, [inStack, showBack, handleBack, close, closeStack, onLeave]);
 
   // 共用 drill-down panel — 桌機右欄 + 手機全頁同一套。
   const panel = (
     <div className={shellClassName} data-testid={testId} ref={panelRef} tabIndex={-1}>
       {scopedStyles && <style>{scopedStyles}</style>}
-      <StackPanelHeader title={title} onBack={showBack ? handleBack : undefined} onClose={close ?? closeStack} headingLevel={inStack ? 2 : 1} primaryAction={primaryAction} busy={busy} />
+      {header ?? <StackPanelHeader title={title} onBack={showBack ? handleBack : undefined} onClose={close ?? closeStack} headingLevel={inStack ? 2 : 1} primaryAction={primaryAction} busy={busy} />}
       {summary != null && <FormSummaryBar>{summary}</FormSummaryBar>}
       {errorMessage && <FormErrorBanner message={errorMessage} testId={errorTestId} />}
       {children}

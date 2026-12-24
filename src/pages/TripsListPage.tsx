@@ -43,7 +43,6 @@ import GlobalBottomNav from '../components/shell/GlobalBottomNav';
 import TitleBar from '../components/shell/TitleBar';
 import AccountCircle from '../components/shell/AccountCircle';
 import TripCardMenu from '../components/trip/TripCardMenu';
-import ShareLinkModal from '../components/share/ShareLinkModal';
 import TripActionsMenu from '../components/trip/TripActionsMenu';
 import TitleBarPrimaryAction from '../components/shell/TitleBarPrimaryAction';
 import { useTripMenuActions } from '../hooks/useTripMenuActions';
@@ -496,7 +495,6 @@ export default function TripsListPage() {
   const compact = useMediaQuery(MQ_COMPACT);
   const [searchParams, setSearchParams] = useSearchParams();
   // v2.39.0: 分享連結 modal — 由 card ⋯ / 行程頁 ⋯ 的「分享連結」開啟。
-  const [shareTripId, setShareTripId] = useState<string | null>(null);
   const navigate = useNavigate();
   const selectedFromUrl = searchParams.get('selected');
   const { openModal: openNewTrip } = useNewTrip();
@@ -656,7 +654,7 @@ export default function TripsListPage() {
     [visibleTrips, requestDelete],
   );
 
-  const tripMenuActions = useTripMenuActions({ userId: user?.id, onShare: setShareTripId, onArchive: handleMenuArchive, onDelete: handleMenuDelete });
+  const tripMenuActions = useTripMenuActions({ userId: user?.id, onArchive: handleMenuArchive, onDelete: handleMenuDelete });
 
   const renderTripMenu = (t: TripInfo) => (contextTargetRef: React.RefObject<HTMLDivElement | null>) => {
     const actions = tripMenuActions(t);
@@ -1025,9 +1023,6 @@ export default function TripsListPage() {
         sheetPortalId={showEmbeddedTrip ? 'trip-sheet-portal' : undefined}
         bottomNav={<GlobalBottomNav authed={user !== null} />}
       />
-      {shareTripId && (
-        <ShareLinkModal tripId={shareTripId} open onClose={() => setShareTripId(null)} />
-      )}
     </>
   );
 }

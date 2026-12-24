@@ -21,7 +21,7 @@ describe('resolveDesktopMiddleColumnTripId', () => {
   });
 
   it.each([
-    ['/trip/t1/collab', 't1'],
+    ['/trip/t1/share', 't1'],
     ['/trip/t1/health', 't1'],
     ['/trip/t1/history', 't1'],
     ['/trip/t1/stop/42/copy', 't1'],
@@ -44,6 +44,7 @@ describe('resolveDesktopMiddleColumnTripId', () => {
     '/trip/t1/stop/42/map',
     '/trip/t1/print',
     '/trip/t1/notes',
+    '/trip/t1/collab',
     '/trip/t1/notes/flights',
   ])('%s → null（獨立整頁，不經過中欄，不該掛 TripPage）', (pathname) => {
     expect(resolveDesktopMiddleColumnTripId(pathname, '')).toBeNull();
@@ -65,9 +66,9 @@ describe('TRIP_STACK_OPERATION_PATTERNS cross-check against main.tsx route 表',
     const paths = [...(block?.[1] ?? '').matchAll(/path="([^"]+)"/g)].map((m) => m[1]);
     expect(paths.sort()).toEqual(
       [
-        'collab',
         'health',
         'history',
+        'share',
         'stop/:entryId/copy',
         'stop/:entryId/move',
         'stop/:entryId/change-poi',

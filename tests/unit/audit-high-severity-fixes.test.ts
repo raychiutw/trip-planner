@@ -44,12 +44,6 @@ describe('audit fix source locks — medium tier', () => {
   });
 
 
-  it('ShareLinkModal expiry pre-fill uses local date getters (not UTC toISOString)', () => {
-    const src = read('src/components/share/ShareLinkModal.tsx');
-    expect(src).toMatch(/customDate: l\.expiresAt == null \? '' : \(\(\) => \{ const d = new Date\(l\.expiresAt\)/);
-    expect(src).not.toMatch(/customDate: l\.expiresAt == null \? '' : new Date\(l\.expiresAt\)\.toISOString/);
-  });
-
 
 
 });

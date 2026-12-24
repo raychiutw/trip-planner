@@ -10,6 +10,8 @@ const MONTH_LABELS = [
   '7 月', '8 月', '9 月', '10 月', '11 月', '12 月',
 ];
 
+const monthLabel = (date: Date) => `${date.getFullYear()} 年 ${MONTH_LABELS[date.getMonth()] ?? ''}`;
+
 function parseISO(s: string): Date | undefined {
   if (!s) return undefined;
   const parts = s.split('-');
@@ -60,12 +62,15 @@ export default function TripCalendar({ value, onSelect, min, max, month }: TripC
         weekStartsOn={0}
         formatters={{
           formatWeekdayName: (date: Date) => WEEKDAY_LABELS[date.getDay()] ?? '',
-          formatCaption: (month: Date) =>
-            `${month.getFullYear()} 年 ${MONTH_LABELS[month.getMonth()] ?? ''}`,
+          formatCaption: monthLabel,
         }}
         labels={{
           labelNext: () => '下個月',
           labelPrevious: () => '上個月',
+          labelGrid: monthLabel,
+          labelWeekday: (date: Date) => `星期${WEEKDAY_LABELS[date.getDay()]}`,
+          labelDayButton: (date: Date, { today, selected: picked }) =>
+            `${monthLabel(date)} ${date.getDate()} 日 星期${WEEKDAY_LABELS[date.getDay()]}${today ? '，今天' : ''}${picked ? '，已選取' : ''}`,
         }}
       />
     </div>
