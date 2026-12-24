@@ -103,17 +103,10 @@ describe('#1162 — 操作面板 push 進更深一層時必須帶 depth', () => 
     expect(m![1], 'push 進更深一層卻沒帶 state.depth').toMatch(/depth:\s*2/);
   });
 
-  it('EditEntryPage 三個同型 push 都帶 depth（回歸鎖，不要在重構時掉掉）', () => {
+  it('EditEntryPage 的下一步都走帶 depth 的 push（回歸鎖，不要在重構時掉掉）', () => {
     const code = read('src/pages/EditEntryPage.tsx');
-    // ⚠ 逐行比對，不要用 /navigate\([^)]*change-poi[^)]*\)/ —— 呼叫裡有
-    // `encodeURIComponent(tripId!)`，`[^)]*` 會在那個 `)` 提前停住而抓到 0 筆，
-    // 讓「數量 >= 3」這條變成唯一擋住假綠的東西（第一版正是這樣紅的）。
-    const pushes = code
-      .split('\n')
-      .filter((l) => l.includes('change-poi') && l.includes('navigate('));
-    expect(pushes.length, 'EditEntryPage 進 change-poi 的 push 數量變了 —— 守衛要跟著更新').toBeGreaterThanOrEqual(3);
-    for (const p of pushes) {
-      expect(p, `這個 push 沒帶 depth：${p.trim().slice(0, 100)}`).toMatch(/depth:\s*2/);
-    }
+    expect(code).toMatch(/const push = [^\n]*depth: depth \+ 1/);
+    expect(code.match(/push\(/g)?.length, '下一步的 push 數量變了 —— 守衛要跟著更新').toBeGreaterThanOrEqual(3);
+    expect(code.match(/[^A-Za-z.]navigate\(/g), '下一步不要繞過 push 直接 navigate').toHaveLength(1);
   });
 });

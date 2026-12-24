@@ -106,7 +106,7 @@ for (const width of [720, 834, 1023]) {
     await page.setViewportSize({ width, height: 1000 });
     await page.goto(`/trip/${tripId}/stop/101/edit`);
     const { main, sheet } = parts(page);
-    await expect(sheet.getByTestId('edit-entry-poi-summary')).toBeVisible();
+    await expect(sheet.getByTestId('edit-entry-page')).toBeVisible();
     await expect(main.getByTestId('trip-hero-trip-title')).toBeVisible();
     const m = await box(main);
     const s = await box(sheet);
@@ -117,7 +117,7 @@ for (const width of [720, 834, 1023]) {
     expect(s.width).toBeGreaterThanOrEqual(359.5);
     expect(s.width).toBeLessThanOrEqual(420.5);
     expect(await overflow(page)).toBeLessThanOrEqual(1);
-    await sheet.getByTestId('stack-panel-close').click();
+    await sheet.getByTestId('edit-entry-done').click();
     await expect(sheet).toBeHidden();
     expect((await box(main)).width).toBe(width);
   });

@@ -166,7 +166,7 @@ describe('POI selection page source states', () => {
     fireEvent.click(await screen.findByTestId('change-poi-search-item-place-1'));
     expect(screen.getByTestId('change-poi-submit')).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: '切換正選意圖' }));
-    expect(screen.getByTestId('change-poi-submit')).toHaveTextContent('置換景點');
+    expect(screen.getByTestId('change-poi-submit')).toHaveTextContent('換景點');
     expect(screen.getByTestId('change-poi-submit')).toBeDisabled();
     fireEvent.click(await screen.findByTestId('change-poi-search-item-place-1'));
     fireEvent.click(screen.getByTestId('change-poi-submit'));

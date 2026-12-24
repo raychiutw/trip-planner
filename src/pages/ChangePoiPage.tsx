@@ -9,7 +9,7 @@
  *
  * 完成後 fire-and-forget recompute travel + navigate 回 trip view。
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useStackSearchParams } from '../hooks/useStackSearchParams';
 import OperationShell from '../components/shell/OperationShell';
@@ -99,6 +99,10 @@ const SCOPED_STYLES = `
     padding: 16px 24px 96px;
   }
 }
+.tp-change-poi-step { display: flex; flex-direction: column; }
+.tp-change-poi-step .tp-change-poi-counter { order: 1; padding: 12px 0 0; }
+.tp-change-poi-step .tp-change-poi-tabs { padding: 0; margin: 0; }
+.tp-change-poi-step .tp-change-poi-body { order: 2; padding: 16px 0 0; }
 .tp-change-poi-subtabs {
   display: flex;
   flex-wrap: wrap;
@@ -397,7 +401,22 @@ function reportTravelResult(recompute: Promise<boolean>) {
 // cast-only 無 type 檢查；現在用 shared 嚴格版（同 AddStop pre-extract 行為）。
 
 
-export default function ChangePoiPage() {
+/** 換景點與加入備選在停留點視窗裡的標題列內容。 */
+export interface ChangePoiBar {
+  title: string;
+  label: string;
+  disabled: boolean;
+  busy: boolean;
+  dirty: boolean;
+  error: string | null;
+}
+
+interface ChangePoiPageProps {
+  /** 放在停留點視窗的下一步裡：標題列由視窗畫，存好之後由視窗決定去哪。 */
+  step?: { onBar: (bar: ChangePoiBar) => void; submitRef: RefObject<() => void>; onDone: () => void };
+}
+
+export default function ChangePoiPage({ step }: ChangePoiPageProps = {}) {
   const { tripId, entryId: entryIdParam } = useParams<{ tripId: string; entryId: string }>();
   const entryId = Number(entryIdParam);
   const navigate = useNavigate();
@@ -424,9 +443,9 @@ export default function ChangePoiPage() {
   const rawTab = searchParams.get('tab');
   const tab: Tab = rawTab === 'favorites' ? 'favorites' : rawTab === 'custom' ? 'custom' : 'search';
   const pageTitle =
-    mode === 'new' ? '新增停留點' : mode === 'alternate' ? '加入備選景點' : '置換景點';
+    mode === 'new' ? '新增停留點' : mode === 'alternate' ? '加入備選' : '換景點';
   const submitLabel =
-    mode === 'new' ? '加入行程' : mode === 'alternate' ? '加為備選' : '置換景點';
+    mode === 'new' ? '加入行程' : pageTitle;
 
   const [query, setQuery] = useState('');
   const [region, setRegion] = useState<string>('全部地區');
@@ -480,6 +499,12 @@ export default function ChangePoiPage() {
     selection.clear();
     setSearchCatOverride(null);
   }, [selection]);
+
+  const onStepDone = step?.onDone;
+  const leaveAfterSave = useCallback(() => {
+    if (onStepDone) onStepDone();
+    else navigate(`/trips?selected=${encodeURIComponent(tripId!)}`, { replace: true });
+  }, [onStepDone, navigate, tripId]);
 
   const buildSearchPoiBody = useCallback((poi: SelectedPoi) => ({
     name: poi.name,
@@ -589,15 +614,10 @@ export default function ChangePoiPage() {
             if (r.code === 'DUPLICATE_POI') throw new Error('此景點已存在於這個停留點');
             throw new Error('資料已被其他操作更新，請重新整理');
           }
-          throw new Error(`${mode === 'alternate' ? '加備選' : '置換'}失敗 (${r.status}): ${r.message.slice(0, 200)}`);
+          throw new Error(`${mode === 'alternate' ? '加備選' : '換景點'}失敗 (${r.status}): ${r.message.slice(0, 200)}`);
         }
         if (mode === 'master') reportTravelResult(r.recompute);
-        navigate(
-          mode === 'alternate'
-            ? `/trip/${encodeURIComponent(tripId)}/stop/${entryId}/edit`
-            : `/trips?selected=${encodeURIComponent(tripId)}`,
-          { replace: true },
-        );
+        leaveAfterSave();
         return;
       } catch (err) {
         setError(err instanceof Error ? err.message : '失敗');
@@ -651,7 +671,7 @@ export default function ChangePoiPage() {
           }
           throw new Error(`加備選失敗 (${r.status}): ${r.message.slice(0, 200)}`);
         }
-        navigate(`/trip/${encodeURIComponent(tripId)}/stop/${entryId}/edit`, { replace: true });
+        leaveAfterSave();
         return;
       }
 
@@ -665,18 +685,18 @@ export default function ChangePoiPage() {
       const r = await replaceMasterPoi(tripId, entryId, null, body);
       if (!r.ok) {
         if (r.status === 409) throw new Error('資料已被其他操作更新，請重新整理');
-        throw new Error(`PUT 失敗 (${r.status}): ${r.message.slice(0, 200)}`);
+        throw new Error(`換景點失敗 (${r.status}): ${r.message.slice(0, 200)}`);
       }
       reportTravelResult(r.recompute);
-      navigate(`/trips?selected=${encodeURIComponent(tripId)}`, { replace: true });
+      leaveAfterSave();
     } catch (err) {
-      setError(err instanceof Error ? err.message : '置換景點失敗');
+      setError(err instanceof Error ? err.message : '換景點失敗');
       setSubmitting(false);
     }
     // customCategory MUST be here: handleSubmit reads it for the custom-tab payload
     // (poi_type / type). v2.50.0 added the state but never threaded it in → the
     // callback closed over the initial 'attraction' → custom POIs always saved as 景點.
-  }, [selected, searchCatOverride, tripId, entryId, submitting, navigate, mode, buildSearchPoiBody, entryPoisVersion, tab, customTitle, customCoord, customCategory, newDayNum]);
+  }, [selected, searchCatOverride, tripId, entryId, submitting, navigate, leaveAfterSave, mode, buildSearchPoiBody, entryPoisVersion, tab, customTitle, customCoord, customCategory, newDayNum]);
 
   // v2.31.98: custom tab submit 啟動條件不同（要 title + coord，不要 selected）
   const submitDisabled = tab === 'custom'
@@ -709,37 +729,17 @@ export default function ChangePoiPage() {
   // 修）。對齊 AddStopPage（render 非 memoized、所以同類 bug 從未發生）。整頁 re-render 時
   // React 會 reconcile（LocationPickerMap 無 key、useGoogleMap 只 init 一次 → map 不 remount），
   // 成本微小，換來「加 state 不必記得改 dep array」的正確性。move-state-add-bug 不再可能。
-  const main = (
-    <OperationShell
-      shellClassName="tp-change-poi-page-shell"
-      testId="change-poi-page"
-      title={pageTitle}
-      back={goBack}
-      scopedStyles={SCOPED_STYLES}
-      busy={submitting}
-      errorMessage={error}
-      errorTestId="change-poi-error"
-      primaryAction={
-        <TitleBarPrimaryAction
-          label={submitLabel}
-          busyLabel="處理中⋯"
-          busy={submitting}
-          disabled={submitDisabled}
-          onClick={() => void handleSubmit()}
-          testId="change-poi-submit"
-        />
-      }
-      summary={
-        <span className="tp-change-poi-counter" data-testid="change-poi-counter">
-          {tab === 'custom' ? (
-            <>已選 <strong>{customTitle.trim() && customCoord ? 1 : 0}</strong> 個{customTitle.trim() ? ` · ${customTitle.trim()}` : ''}</>
-          ) : (
-            <>已選 <strong>{selected ? 1 : 0}</strong> 個{selected ? ` · ${selected.name}` : ''}</>
-          )}
-        </span>
-      }
-    >
-
+  const counter = (
+    <span className="tp-change-poi-counter" data-testid="change-poi-counter">
+      {tab === 'custom' ? (
+        <>已選 <strong>{customTitle.trim() && customCoord ? 1 : 0}</strong> 個{customTitle.trim() ? ` · ${customTitle.trim()}` : ''}</>
+      ) : (
+        <>已選 <strong>{selected ? 1 : 0}</strong> 個{selected ? ` · ${selected.name}` : ''}</>
+      )}
+    </span>
+  );
+  const content = (
+    <>
       <div className="tp-change-poi-tabs" role="tablist" aria-label="景點來源">
         <button
           type="button"
@@ -773,7 +773,7 @@ export default function ChangePoiPage() {
         </button>
       </div>
 
-      <main className="tp-change-poi-body">
+      <div className="tp-change-poi-body">
         {/* #1559：mode=new 選了搜尋結果 → 「已選景點」卡片 + 其下的分類欄位列（原本在 fixed 底部列、picker 得向上彈出，
             現在是內容區欄位，picker 向下彈出）。key 綁選取身分 → 換選取時 remount、關掉殘留展開的 picker。
             favorite 來源重用既有 POI（自帶 type）故不顯示。 */}
@@ -1044,10 +1044,54 @@ export default function ChangePoiPage() {
             onCategoryChange={setCustomCategory}
           />
         )}
-      </main>
+      </div>
+    </>
+  );
+  const main = (
+    <OperationShell
+      shellClassName="tp-change-poi-page-shell"
+      testId="change-poi-page"
+      title={pageTitle}
+      back={goBack}
+      scopedStyles={SCOPED_STYLES}
+      busy={submitting}
+      errorMessage={error}
+      errorTestId="change-poi-error"
+      primaryAction={
+        <TitleBarPrimaryAction
+          label={submitLabel}
+          busyLabel="處理中⋯"
+          busy={submitting}
+          disabled={submitDisabled}
+          onClick={() => void handleSubmit()}
+          testId="change-poi-submit"
+        />
+      }
+      summary={counter}
+    >
+      {content}
     </OperationShell>
   );
 
+  const onBar = step?.onBar;
+  const submitRef = step?.submitRef;
+  const dirty = tab === 'custom' ? !!customTitle.trim() || !!customCoord : !!selected;
+  useEffect(() => {
+    onBar?.({ title: pageTitle, label: submitLabel, disabled: submitDisabled, busy: submitting, dirty, error });
+  }, [onBar, pageTitle, submitLabel, submitDisabled, submitting, dirty, error]);
+  useEffect(() => {
+    if (submitRef) submitRef.current = () => void handleSubmit();
+  }, [submitRef, handleSubmit]);
+
+  if (step) {
+    return (
+      <div className="tp-change-poi-step" data-testid="change-poi-page">
+        <style>{SCOPED_STYLES}</style>
+        {counter}
+        {content}
+      </div>
+    );
+  }
   return (
     <>
       <ToastContainer />

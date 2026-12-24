@@ -338,6 +338,9 @@ const openDatePicker = async (page) => {
 // 新增／編輯行程是疊在行程畫面上的視窗（#1913）：三種寬度的外形不同，都要拍。
 const NEW_TRIP = '[data-testid="new-trip-page"]';
 const EDIT_TRIP = '[data-testid="edit-trip-page"]';
+const STOP = `/trip/${TRIP}/stop/101`;
+const EDIT_STOP = '[data-testid="edit-entry-page"]';
+const MOVE_STOP = '[data-testid="entry-action-page"]';
 const SHEET = ['mobile', 'pad-portrait', 'desktop'];
 const EVERY = ['mobile', 'pad-portrait', 'pad-landscape', 'desktop'];
 // ── 搜尋欄（#1914）：⌥⌘F 在每個寬度都會聚焦到該畫面的搜尋欄 ──
@@ -387,6 +390,22 @@ const discardNewTrip = async (page) => {
   await page.getByTestId('new-trip-page-cancel').click();
 };
 const openTripCurrencies = (page) => page.getByTestId('edit-trip-currencies').click();
+const expandStopStart = (page) => page.getByTestId('edit-entry-start-time').getByRole('button').first().click();
+const openStopPlaceMenu = async (page) => {
+  await page.getByTestId('edit-entry-alt-more-201').click();
+  await page.locator('[role="menu"].tp-rail-menu:popover-open').evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+};
+const failStopSave = async (page) => {
+  await page.route(/\/entries\/101$/, (r) => (r.request().method() === 'PATCH' ? r.fulfill(json({ error: { message: '網路異常' } }, 500)) : r.fallback()));
+};
+const discardStopChanges = async (page) => {
+  await page.getByTestId('edit-entry-description-input').fill('改到一半的說明');
+  await page.getByTestId('edit-entry-done').click();
+};
+const pickCustomMoveTime = async (page) => {
+  await page.getByTestId('entry-action-slot-custom').check({ force: true });
+  await page.getByTestId('entry-action-custom-start').getByRole('button').first().click();
+};
 const openTimePicker = async (page) => {
   await pickTripOnly(page);
   await page.getByTestId('favorites-add-to-trip-start').locator('button').first().click();
@@ -694,10 +713,16 @@ const SCENES = [
   { name: 'trips-list-error', path: '/trips', stub: stubTripsError, proofText: '無法載入你的行程清單', intended: '500 /api/my-trips' },
   // ── #1567：行程詳情與編輯流程的新增場景（entry 讀取沿用 api-mocks 的 /entries/:id）──
   { name: 'trip-share', path: '/s/demo-share', loggedIn: false, stub: stubShareRead, proof: 'share-title' },
-  { name: 'trip-stop-copy', path: `/trip/${TRIP}/stop/101/copy`, proof: 'entry-action-confirm', proofText: '複製到哪一天', proofPath: `/trip/${TRIP}/stop/101/copy` },
-  { name: 'trip-stop-move', path: `/trip/${TRIP}/stop/101/move`, proof: 'entry-action-confirm', proofText: '移到哪一天', proofPath: `/trip/${TRIP}/stop/101/move` },
-  { name: 'trip-stop-change-poi', path: `/trip/${TRIP}/stop/101/change-poi`, proof: 'change-poi-search-input' },
-  { name: 'trip-stop-edit', path: `/trip/${TRIP}/stop/101/edit`, proof: 'edit-entry-poi-summary' },
+  // 停留點操作（#1915）：手機是視窗，720 以上在右欄。
+  { name: 'trip-stop-copy', path: `${STOP}/copy`, viewports: SHEET, scope: MOVE_STOP, proof: 'entry-action-confirm', proofText: '要複製到', proofPath: `${STOP}/copy` },
+  { name: 'trip-stop-move', path: `${STOP}/move`, viewports: SHEET, scope: MOVE_STOP, proof: 'entry-action-confirm', proofText: '要移動到', proofPath: `${STOP}/move` },
+  { name: 'trip-stop-move-custom-time', path: `${STOP}/move`, viewports: SHEET, scope: MOVE_STOP, act: pickCustomMoveTime, proof: 'entry-action-custom-start', proofText: '23' },
+  { name: 'trip-stop-change-poi', path: `${STOP}/change-poi`, viewports: SHEET, scope: EDIT_STOP, proof: 'change-poi-search-input' },
+  { name: 'trip-stop-edit', path: `${STOP}/edit`, viewports: SHEET, scope: EDIT_STOP, proof: 'edit-entry-manage-places', proofText: '備選 2' },
+  { name: 'trip-stop-edit-time', path: `${STOP}/edit`, viewports: SHEET, scope: EDIT_STOP, act: expandStopStart, proof: 'edit-entry-start-time', proofText: '清除時間' },
+  { name: 'trip-stop-edit-discard', path: `${STOP}/edit`, viewports: SHEET, scope: EDIT_STOP, stub: failStopSave, act: discardStopChanges, proof: 'edit-entry-page-discard', intended: `500 /api/trips/${TRIP}/entries/101` },
+  { name: 'trip-stop-places', path: `${STOP}/places`, viewports: SHEET, scope: EDIT_STOP, proof: 'edit-entry-alt-row-202' },
+  { name: 'popup-stop-place-menu', path: `${STOP}/places`, viewports: SHEET, act: openStopPlaceMenu, scope: '[role="menu"].tp-rail-menu:popover-open', proofText: '移除備選' },
   // add-custom-stop 是手機專用路由（MobileOnlyRoute），桌機寬會轉址到 add-stop，所以只取手機寬。
   { name: 'trip-add-custom-stop', path: `/trip/${TRIP}/add-custom-stop?day=1`, viewports: ['mobile'], proof: 'add-custom-stop-page' },
   // ── 彈出層（Sheet／Modal／Dialog／Banner／Toast）──
@@ -749,7 +774,7 @@ const SCENES = [
   // iPad 寬度（#1926）：834×1194 側欄收起、1194×834 側欄固定。
   { name: 'pad-trips-list', path: '/trips', viewports: PAD, act: showTripsList, proof: 'trips-list-page' },
   { name: 'pad-timeline', path: `/trips?selected=${TRIP}`, viewports: PAD, proof: 'trip-hero-trip-title' },
-  { name: 'pad-pane-edit', path: `/trip/${TRIP}/stop/101/edit`, viewports: PAD, scope: '[data-testid="app-shell-sheet"]', proof: 'edit-entry-poi-summary' },
+  { name: 'pad-pane-edit', path: `/trip/${TRIP}/stop/101/edit`, viewports: PAD, scope: '[data-testid="app-shell-sheet"]', proof: 'edit-entry-manage-places' },
   { name: 'pad-pane-move', path: `/trip/${TRIP}/stop/101/move`, viewports: PAD, scope: '[data-testid="app-shell-sheet"]', proof: 'entry-action-confirm' },
   { name: 'pad-sidebar', path: `/trips?selected=${TRIP}`, viewports: PAD, act: openSidebar, scope: '[data-testid="app-shell-sidebar"]', proof: `sidebar-trip-${TRIP}` },
   { name: 'pad-map', path: `/trip/${TRIP}/map`, stub: stubNearbyStops, viewports: PAD, proofText: '全部' },
