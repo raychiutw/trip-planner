@@ -125,7 +125,7 @@ test.describe('手機', () => {
     await page.getByRole('button', { name: '新增成員' }).click();
     await page.getByRole('textbox', { name: '名字' }).fill('阿明的媽媽');
     await page.getByRole('button', { name: '加入' }).click();
-    await expect(page.getByTestId('expense-member-row').filter({ hasText: '阿明的媽媽' })).toContainText('只有名字');
+    await expect(page.getByTestId('expense-member-row').filter({ hasText: '阿明的媽媽' })).toContainText('沒有帳號');
   });
 });
 

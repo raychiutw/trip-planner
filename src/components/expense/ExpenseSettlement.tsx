@@ -1,6 +1,8 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { MemberAvatar } from './ExpenseDetail';
 import { FormGroup, FormRow } from '../form/FormRows';
+import FormSheet from '../form/FormSheet';
+import { TripSelect } from '../TripSelect';
 import AlertPanel from '../shared/AlertPanel';
 import BrandHero from '../shared/BrandHero';
 import Icon from '../shared/Icon';
@@ -111,16 +113,6 @@ export function HomeSummary({ ledger, currencies, settlement, onRepay }: Settlem
   );
 }
 
-function Section({ title, action, children, testId }: { title: string; action?: ReactNode; children: ReactNode; testId?: string }) {
-  const id = useId();
-  return (
-    <section aria-labelledby={id} data-testid={testId}>
-      <div className="tp-xp-h"><h2 id={id}>{title}</h2>{action}</div>
-      {children}
-    </section>
-  );
-}
-
 export interface SettlementSettingsPatch {
   settlementCurrency: string | null;
   rates: Record<string, string>;
@@ -140,99 +132,86 @@ function currencyTitle(code: string, currencies: readonly CatalogCurrency[]): st
   return name ? `${name} ${code}` : code;
 }
 
-function RatesForm({ ledger, currencies, save }: {
-  ledger: ExpenseLedger;
-  currencies: readonly CatalogCurrency[];
-  save: SaveSettlementSettings;
-}) {
-  const { settings } = ledger;
-  const options = [...settings.travelCurrencies, settings.homeCurrency].filter((c, i, all) => all.indexOf(c) === i);
-  const [target, setTarget] = useState(settings.settlementCurrency ?? settings.homeCurrency);
-  const [rates, setRates] = useState<Record<string, string>>(settings.rates);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const needed = options.filter((code) => code !== target);
-  const name = (code: string) => currencies.find((c) => c.code === code)?.name ?? code;
-  const filled = needed.filter((code) => (rates[code] ?? '').trim() !== '');
-  const invalid = filled.filter((code) => !rateValid(rates[code]!));
-  const submit = async () => {
-    if (invalid.length > 0 || saving) return;
-    const next: Record<string, string> = {};
-    for (const [code, value] of Object.entries(rates)) {
-      if (code !== target && options.includes(code) && value.trim() !== '' && rateValid(value)) next[code] = value.trim();
-    }
-    setSaving(true);
-    setError(null);
-    const message = await save({ settlementCurrency: target, rates: next });
-    setSaving(false);
-    setError(message);
-  };
-  return (
-    <form className="tp-xp-group" onSubmit={(e) => { e.preventDefault(); void submit(); }} data-testid="settle-rates">
-      <div className="tp-xp-field">
-        <span className="tp-xp-label">結算幣別</span>
-        <select className="tp-xp-pop" aria-label="結算幣別" value={target} onChange={(e) => setTarget(e.target.value)} data-testid="settle-target">
-          {options.map((code) => <option key={code} value={code}>{name(code)}</option>)}
-        </select>
-      </div>
-      {needed.map((code) => (
-        <div className="tp-xp-field" key={code}>
-          <label htmlFor={`tp-xp-rate-${code}`}>1 {name(code)} =</label>
-          <input id={`tp-xp-rate-${code}`} className="tp-xp-num" inputMode="decimal" placeholder="匯率" autoComplete="off"
-            aria-label={`1 ${name(code)} 換多少${name(target)}`} aria-invalid={invalid.includes(code) ? true : undefined}
-            value={rates[code] ?? ''} onChange={(e) => setRates({ ...rates, [code]: e.target.value })} data-testid={`settle-rate-${code}`} />
-          <span className="tp-xp-sub">{name(target)}</span>
-        </div>
-      ))}
-      {invalid.length > 0 && <p className="tp-xp-field tp-xp-error" style={{ margin: 0 }}>匯率要是大於 0 的數字，最多 8 位小數</p>}
-      {error && <p className="tp-xp-field tp-xp-error" role="status" style={{ margin: 0 }}>{error}</p>}
-      <div className="tp-xp-field" style={{ justifyContent: 'flex-end' }}>
-        <button type="submit" className="tp-btn tp-btn-primary" disabled={invalid.length > 0 || saving} data-testid="settle-rates-save">{saving ? '儲存中…' : '儲存匯率'}</button>
-      </div>
-    </form>
-  );
-}
-
-function RatesSummary({ ledger, currencies }: { ledger: ExpenseLedger; currencies: readonly CatalogCurrency[] }) {
-  const { settlementCurrency, rates } = ledger.settings;
-  const name = (code: string) => currencies.find((c) => c.code === code)?.name ?? code;
-  if (!settlementCurrency) return <p className="tp-xp-sub" style={{ margin: '0 4px' }}>這趟行程還沒設定合併結算。</p>;
-  return (
-    <ul className="tp-xp-group tp-xp-list" data-testid="settle-rates-summary">
-      <li className="tp-xp-field"><span className="tp-xp-label">結算幣別</span><span>{name(settlementCurrency)}</span></li>
-      {Object.entries(rates).filter(([code]) => code !== settlementCurrency).map(([code, rate]) => (
-        <li className="tp-xp-field" key={code}>1 {name(code)} = {rate} {name(settlementCurrency)}</li>
-      ))}
-    </ul>
-  );
-}
-
-function ConfirmCurrenciesFirst() {
-  return (
-    <div className="tp-xp-group" data-testid="settle-confirm-currencies">
-      <p className="tp-xp-field tp-xp-sub" style={{ margin: 0 }}>這趟行程還沒確認旅行幣別，確認後才能設定結算幣別與匯率。</p>
-    </div>
-  );
-}
-
-export function CurrencySettingsView({ ledger, currencies, section, saveSettings }: {
+export function CurrencySheet({ ledger, currencies, section, saveSettings, onClose }: {
   ledger: ExpenseLedger;
   currencies: readonly CatalogCurrency[];
   section: ReactNode;
   saveSettings?: SaveSettlementSettings;
+  onClose: () => void;
 }) {
-  const unconfirmed = ledger.settings.version === 0;
+  const { settings } = ledger;
+  const [pickedTarget, setPickedTarget] = useState<string | null>(null);
+  const [typed, setTyped] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const options = [...settings.travelCurrencies, settings.homeCurrency].filter((c, i, all) => all.indexOf(c) === i);
+  const savedTarget = settings.settlementCurrency ?? settings.homeCurrency;
+  const target = pickedTarget && options.includes(pickedTarget) ? pickedTarget : savedTarget;
+  const rateOf = (code: string) => typed[code] ?? settings.rates[code] ?? '';
+  const needed = options.filter((code) => code !== target);
+  const invalid = needed.filter((code) => rateOf(code).trim() !== '' && !rateValid(rateOf(code)));
+  const name = (code: string) => currencies.find((c) => c.code === code)?.name ?? code;
+  const unconfirmed = settings.version === 0;
+  const editable = !unconfirmed && !!saveSettings;
+  const dirty = editable && (target !== savedTarget || needed.some((code) => rateOf(code) !== (settings.rates[code] ?? '')));
+
+  const submit = async () => {
+    if (!saveSettings || invalid.length > 0 || busy) return;
+    const rates = Object.fromEntries(needed.map((code) => [code, rateOf(code).trim()]).filter(([, rate]) => rate !== ''));
+    setBusy(true);
+    setError(null);
+    const message = await saveSettings({ settlementCurrency: target, rates });
+    setBusy(false);
+    if (message) setError(message);
+    else onClose();
+  };
+
   return (
-    <div className="tp-xp-op" data-testid="expense-currencies">
-      {section ? <div className="tp-xp-group tp-xp-currency">{section}</div> : <p className="tp-xp-sub" style={{ margin: '0 4px' }}>幣別設定需要連線才能載入。</p>}
-      <Section title="匯率與合併結算">
-        {unconfirmed
-          ? <ConfirmCurrenciesFirst />
-          : saveSettings
-            ? <RatesForm key={`${ledger.settings.settlementCurrency ?? ''}:${JSON.stringify(ledger.settings.rates)}:${ledger.settings.travelCurrencies.join(',')}`} ledger={ledger} currencies={currencies} save={saveSettings} />
-            : <RatesSummary ledger={ledger} currencies={currencies} />}
-      </Section>
-    </div>
+    <FormSheet
+      title="幣別與匯率"
+      testId="expense-op-currencies"
+      onClose={onClose}
+      submit={editable ? { label: '儲存', onSubmit: () => void submit(), disabled: invalid.length > 0, busy, testId: 'settle-rates-save' } : undefined}
+      dirty={dirty}
+      error={error}
+      errorTestId="settle-rates-error"
+    >
+      {section ? <div className="tp-form-group"><div className="tp-xp-group tp-xp-currency">{section}</div></div> : <p className="tp-form-status">幣別設定需要連線才能載入。</p>}
+      {unconfirmed && <p className="tp-form-status" data-testid="settle-confirm-currencies">這趟行程還沒確認旅行幣別，確認後才能設定結算幣別與匯率。</p>}
+      {editable && (
+        <>
+          <FormGroup title="合併結算">
+            <FormRow label="結算幣別" testId="settle-target" accessory={
+              <TripSelect variant="menu" ariaLabel="結算幣別" value={target} options={options.map((code) => ({ value: code, label: name(code) }))} onChange={setPickedTarget} />
+            } />
+          </FormGroup>
+          {needed.length > 0 && (
+            <FormGroup title="匯率" note={invalid.length > 0 ? '匯率要是大於 0 的數字，最多 8 位小數' : undefined} noteTone={invalid.length > 0 ? 'error' : undefined}>
+              {needed.map((code) => (
+                <label className="tp-form-line" key={code}>
+                  <span className="tp-form-line-label">1 {name(code)} =</span>
+                  <input className="tp-xp-split-input" inputMode="decimal" placeholder="匯率" autoComplete="off"
+                    aria-label={`1 ${name(code)} 換多少${name(target)}`} aria-invalid={invalid.includes(code) ? true : undefined}
+                    value={rateOf(code)} onChange={(e) => setTyped({ ...typed, [code]: e.target.value })} data-testid={`settle-rate-${code}`} />
+                  <span className="tp-form-line-value">{name(target)}</span>
+                </label>
+              ))}
+            </FormGroup>
+          )}
+        </>
+      )}
+      {!unconfirmed && !editable && (
+        <FormGroup title="合併結算" testId="settle-rates-summary">
+          {settings.settlementCurrency
+            ? <FormRow label="結算幣別" value={name(settings.settlementCurrency)} />
+            : <FormRow label="這趟行程還沒設定合併結算。" />}
+          {settings.settlementCurrency && Object.entries(settings.rates).filter(([code]) => code !== settings.settlementCurrency).map(([code, rate]) => (
+            <FormRow key={code} label={`1 ${name(code)} = ${rate} ${name(settings.settlementCurrency!)}`} />
+          ))}
+        </FormGroup>
+      )}
+    </FormSheet>
   );
 }
 

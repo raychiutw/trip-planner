@@ -51,7 +51,7 @@ test.describe('手機', () => {
     const rates = page.getByTestId('expense-op-currencies');
     await rates.getByRole('textbox', { name: '1 日圓 換多少新台幣' }).fill('0.2');
     const saved = page.waitForResponse((r) => r.request().method() === 'PATCH' && r.url().endsWith('/expense-settings'));
-    await rates.getByRole('button', { name: '儲存匯率' }).click();
+    await rates.getByRole('button', { name: '儲存' }).click();
     await saved;
     await page.goto(`/trip/${TRIP}/expense?op=settle`);
 

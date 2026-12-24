@@ -7,7 +7,7 @@ const OPS: ExpenseOp[] = ['expense', 'edit', 'detail', 'members', 'settle', 'cur
 export type ExpenseUrlPatch = Record<string, string | null>;
 
 export function isPaneOp(op: ExpenseOp): boolean {
-  return op === 'detail' || op === 'members' || op === 'settle' || op === 'currencies';
+  return op === 'detail' || op === 'members' || op === 'settle';
 }
 
 export interface ExpenseUrlState {
@@ -34,7 +34,7 @@ export function useExpenseUrlState(): ExpenseUrlState {
 
   const close = useCallback((fallback: ExpenseUrlPatch) => go(fallback, { push: false }), [go]);
 
-  const closeAll = useCallback(() => go({ op: null, sel: null, copy: null }, { push: false }), [go]);
+  const closeAll = useCallback(() => go({ op: null, sel: null, copy: null, under: null }, { push: false }), [go]);
 
   return { params, op, sel: params.get('sel'), copyId: params.get('copy'), conflictId: params.get('conflict'), go, close, closeAll };
 }
