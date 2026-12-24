@@ -16,6 +16,8 @@ interface UseSheetBehaviorOptions {
    * 「還原 activeElement」。有些觸發元件關閉後會重繪，指名 ref 比記快照可靠。
    */
   triggerRef?: React.RefObject<HTMLElement | null>;
+  /** 開啟者在視窗掛上前就被換掉時（換路由），由呼叫方先記下；關閉時找回同一顆按鈕。 */
+  opener?: Element | null;
   /** Extra callback to run when Escape is pressed (before setIsOpen(false)). */
   onEscape?: () => void;
   /**
@@ -122,6 +124,7 @@ export function useSheetBehavior(
   const {
     restorePreviousFocus = false,
     triggerRef,
+    opener = null,
     onEscape,
     preventAllBackdropScroll = false,
     initialFocusRef,
@@ -133,6 +136,8 @@ export function useSheetBehavior(
   const backdropRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<Element | null>(null);
   const fallbackFocusRef = useRef<HTMLElement | null>(null);
+  const openerRef = useRef(opener);
+  openerRef.current = opener;
   const idRef = useRef<symbol>(Symbol('sheet'));
 
   /* 1. Open-sheet registry (top-most tracking for nested Escape) */
@@ -165,7 +170,7 @@ export function useSheetBehavior(
    */
   useEffect(() => {
     if (!isOpen) return;
-    previousFocusRef.current = document.activeElement;
+    previousFocusRef.current = openerRef.current ?? document.activeElement;
     fallbackFocusRef.current = previousFocusRef.current instanceof HTMLElement
       ? previousFocusRef.current.closest<HTMLElement>('main, [role="main"], aside, [role="complementary"], [role="dialog"]')
       : null;

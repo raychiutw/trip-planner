@@ -119,7 +119,7 @@ export default function FormSheet({ title, testId, onClose, submit, autosave, di
 
   const stepBack = step?.onBack;
   const onBack = useMemo(() => stepBack && (() => void leaveRef.current({ go: stepBack, stepOnly: true })), [stepBack]);
-  const { panelRef, backdropRef, handlePanelKeyDown } = useSheetBehavior(true, onBack ?? close, { canDismiss: !busy, modal: !pane });
+  const { panelRef, backdropRef, handlePanelKeyDown } = useSheetBehavior(true, onBack ?? close, { canDismiss: !busy, modal: !pane, opener: routed ? sheetRoute?.opener : null });
   const { panelRef: menuRef, handlePanelKeyDown: handleMenuKeyDown } = useSheetBehavior(!!confirming, stopConfirming, { modal: false });
   useSwipeDownToClose(panelRef, close, !busy && !pane);
 

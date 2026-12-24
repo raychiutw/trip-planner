@@ -64,9 +64,9 @@ test('逐頁掃描：樣式裡引用的 CSS 變數都有定義（build 產物）
   await page.locator('.tp-collab-page-title').waitFor();
   expect.soft(await undefinedVars(page), '協作頁').toEqual([]);
 
-  await page.goto(`/trip/${tripId}/stop/101/edit`);
+  await page.goto(`/trip/${tripId}/stop/101/places`);
   await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('style')]
-    .some((s) => s.textContent.includes('alt-extra-chip')))).toBe(true);
+    .some((s) => s.textContent.includes('tp-stop-place')))).toBe(true);
   expect.soft(await undefinedVars(page), '編輯行程點').toEqual([]);
 
   const favorite = await page.evaluate(() => fetch('/api/poi-favorites', {

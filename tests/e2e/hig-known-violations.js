@@ -64,6 +64,11 @@ module.exports = {
     "trip-stop-move": [],
     "trip-stop-change-poi": [],
     "trip-stop-edit": [],
+    "trip-stop-edit-time": [],
+    "trip-stop-edit-discard": [],
+    "trip-stop-places": [],
+    "popup-stop-place-menu": [],
+    "trip-stop-move-custom-time": [],
     "trip-add-custom-stop": ["add-custom-stop-hint 20x20"],
     // ── 彈出層場景（只量彈出層本身，不含背景頁面；以 Linux 容器的量測為準）──
     "popup-account-sheet": [],

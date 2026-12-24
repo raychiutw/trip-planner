@@ -14,6 +14,8 @@ interface SheetRouteValue {
   pane: boolean;
   /** 會在視窗與右欄之間搬動的內容放這裡；固定用同一個元素，搬動時才不會重新掛載。 */
   host: HTMLDivElement | null;
+  /** 打開視窗的按鈕；右欄開啟時主區會重畫，畫好後就讀不到它了。 */
+  opener: Element | null;
   close: () => void;
   isClosing: () => boolean;
 }
@@ -76,7 +78,7 @@ export function SheetRouteProvider({ children }: { children: ReactNode }) {
   const stopSheet = isStopSheetPath(location.pathname);
   const pane = stopSheet && isWide;
   const [lastPage, setLastPage] = useState<Location | null>(null);
-  const [opened, setOpened] = useState<{ key: string; steps: StepsAbovePage } | null>(null);
+  const [opened, setOpened] = useState<{ key: string; steps: StepsAbovePage; opener: Element | null } | null>(null);
   const [visited, setVisited] = useState<ReadonlyMap<string, StepsAbovePage>>(new Map());
   const closingKeyRef = useRef<string | null>(null);
 
@@ -88,13 +90,14 @@ export function SheetRouteProvider({ children }: { children: ReactNode }) {
     const steps = navigationType === 'POP'
       ? visited.get(location.key) ?? null
       : below === null || navigationType === 'REPLACE' ? below : below + 1;
-    setOpened({ key: location.key, steps });
+    setOpened({ key: location.key, steps, opener: opened ? opened.opener : document.activeElement });
     setVisited(new Map(visited).set(location.key, steps));
   }
 
   const fallback = useMemo(() => toLocation(defaultSheetBackground(location.pathname)), [location.pathname]);
   const below = page ?? fallback;
   const steps = opened?.steps ?? null;
+  const opener = opened?.opener ?? null;
   const close = useCallback(() => {
     closingKeyRef.current = location.key;
     if (steps !== null) navigate(-steps);
@@ -103,8 +106,8 @@ export function SheetRouteProvider({ children }: { children: ReactNode }) {
   const isClosing = useCallback(() => closingKeyRef.current === location.key, [location.key]);
 
   const value = useMemo<SheetRouteValue>(
-    () => ({ background: sheetOpen && !pane ? below : location, sheet: sheetOpen ? location : null, pane, host: stopSheet ? host : null, close, isClosing }),
-    [below, sheetOpen, stopSheet, pane, host, location, close, isClosing],
+    () => ({ background: sheetOpen && !pane ? below : location, sheet: sheetOpen ? location : null, pane, host: stopSheet ? host : null, opener, close, isClosing }),
+    [below, sheetOpen, stopSheet, pane, host, opener, location, close, isClosing],
   );
   return <SheetRouteContext.Provider value={value}>{children}</SheetRouteContext.Provider>;
 }

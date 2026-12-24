@@ -136,18 +136,22 @@ test.describe('操作頁', () => {
     await expect(page.locator('.tp-form-summary').getByTestId('add-stop-counter')).toContainText('已選');
   });
 
-  test('ChangePoiPage：確認在標題列、無取消鈕', async ({ page }) => {
+  test('換景點（#1915）：左 ✕ 右 ✓，沒選地點不能按', async ({ page }) => {
     await page.goto(`/trip/${TRIP}/stop/101/change-poi?mode=master`);
-    await expect(page.getByTestId('change-poi-page')).toBeVisible();
-    await expectHeaderAction(page, 'change-poi-submit', '置換景點');
-    await expect(page.getByTestId('change-poi-cancel')).toHaveCount(0);
+    const step = page.getByTestId('change-poi-step');
+    await expect(step.getByTestId('change-poi-page')).toBeVisible();
+    await expect(step.getByTestId('change-poi-step-back')).toHaveAccessibleName('取消');
+    await expect(step.getByTestId('change-poi-submit')).toHaveAccessibleName('換景點');
+    await expect(step.getByTestId('change-poi-submit')).toBeDisabled();
+    await expect(page.locator('.tp-page-bottom-bar')).toHaveCount(0);
   });
 
-  test('EntryActionPage：複製在標題列、無取消鈕', async ({ page }) => {
+  test('複製（#1915）：左 ✕ 右文字膠囊', async ({ page }) => {
     await page.goto(`/trip/${TRIP}/stop/101/copy`);
     await expect(page.getByTestId('entry-action-day-2')).toBeVisible();
-    await expectHeaderAction(page, 'entry-action-confirm', '複製');
-    await expect(page.getByTestId('entry-action-cancel')).toHaveCount(0);
+    await expect(page.getByTestId('entry-action-page-cancel')).toHaveAccessibleName('取消');
+    await expect(page.getByTestId('entry-action-confirm')).toHaveText('複製');
+    await expect(page.locator('.tp-page-bottom-bar')).toHaveCount(0);
   });
 });
 
