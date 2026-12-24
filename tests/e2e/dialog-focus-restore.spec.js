@@ -20,7 +20,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('ConfirmModal：Escape 關閉後焦點回到觸發它的按鈕（不是掉回 body）', async ({ page }) => {
-  // 用 /settings/sessions 的「登出其他裝置」當觸發元素：mock 的 MOCK_SESSIONS 本來就有
+  // 用 /settings/sessions 的「登出其他所有裝置」當觸發元素：mock 的 MOCK_SESSIONS 本來就有
   // 一筆「非目前」工作階段（sid 'iphone'），該按鈕因此無條件 render，不需要任何前置操作。
   // （原本想用 /favorites 的批次刪除，但 api-mocks 的 initialSavedPois() 回空陣列 ——
   //   收藏頁預設沒有卡片、也就沒有勾選框與刪除鈕，要先跑一次收藏流程才行。）

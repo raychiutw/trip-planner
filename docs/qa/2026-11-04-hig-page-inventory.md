@@ -20,6 +20,7 @@
 | `/account/appearance` | AppearanceSettingsPage | 已取證 | 3 | account-appearance |
 | `/account/notifications` | NotificationsSettingsPage | 已取證 | 3 | account-notifications |
 | `/account/sessions` | SessionsPage | 已取證 | 5 | account-sessions |
+| `/account/sessions/:sid` | SessionDetailPage | 已取證（#1928 裝置詳情） | 0 | account-session-detail、account-session-current（目前這台）、account-session-gone（已登出）、account-session-error（載入失敗）、popup-session-revoke（輸入密碼）、popup-session-revoke-wrong（密碼不正確）、popup-session-revoke-limited（限流）、popup-session-revoke-failed（失敗）、popup-session-revoke-no-password（沒有密碼） |
 | `/account/password` | ChangePasswordPage | 已取證 | 0 | change-password、change-password-current-invalid、change-password-too-short、change-password-same、change-password-rate-limited、change-password-success（要旗標，走埠 3001 的建置） |
 | `/account/connected-apps` | Navigate | 已排除（純轉址到 `/bot`，不是畫面，#1798） | 3 | — |
 | `/account/access-tokens/new` | Navigate | 已排除（純轉址到 `/bot/connect`，不是畫面，#1799） | 1 | — |
@@ -27,6 +28,7 @@
 | `/settings/appearance` | AppearanceSettingsPage | 已取證（路由別名，同元件） | 0 | account-appearance（同一元件，未另開場景） |
 | `/settings/notifications` | NotificationsSettingsPage | 已取證（路由別名，同元件） | 0 | account-notifications（同一元件，未另開場景） |
 | `/settings/sessions` | SessionsPage | 已取證（路由別名，同元件） | 4 | account-sessions（同一元件，未另開場景） |
+| `/settings/sessions/:sid` | SessionDetailPage | 已取證（路由別名，同元件） | 0 | account-session-detail（同一元件，未另開場景） |
 | `/settings/connected-apps` | Navigate | 已排除（純轉址到 `/bot`，不是畫面，#1798） | 1 | — |
 | `/` | LandingPage | 已取證 | 0 | landing |
 | `/admin` | Navigate | 已排除（純轉址，不是畫面） | 0 | — |

@@ -787,15 +787,28 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["Account_SessionRevokeBody"];
+                };
+            };
             responses: {
-                /** @description 已撤銷除目前這個以外的所有 grant */
+                /** @description 已撤銷除目前這個以外的所有 grant（不含 MCP 連結的應用） */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
                         "application/json": components["schemas"]["Account_SessionsRevokedOthers"];
+                    };
+                };
+                /** @description password 不是字串，或 body 不是合法的 JSON 物件；沒有撤銷任何連線（code: DATA_VALIDATION） */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
                     };
                 };
                 /** @description 未登入、token 無效或已過期（code: AUTH_REQUIRED） */
@@ -807,8 +820,17 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
-                /** @description token 屬於非第一方的 client（code: PERM_DENIED） */
+                /** @description 密碼錯誤或空字串（SESSION_REVOKE_PASSWORD_INVALID，刻意不用 401，避免 client 當成登入過期）；帶了密碼但帳號沒有設定密碼（SESSION_REVOKE_NO_PASSWORD）；或非第一方 client（PERM_DENIED）。都沒有撤銷任何連線 */
                 403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 密碼輸錯過多被暫時鎖定，Retry-After 為等待秒數；兩個撤銷端點共用計次，與變更密碼分開（SESSION_REVOKE_RATE_LIMITED） */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -843,7 +865,11 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody?: {
+                content: {
+                    "application/json": components["schemas"]["Account_SessionRevokeBody"];
+                };
+            };
             responses: {
                 /** @description 該 grant 的 access／refresh token 已刪除（撤銷自己目前的連線也允許，等同登出） */
                 200: {
@@ -852,6 +878,15 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["Account_SessionRevoked"];
+                    };
+                };
+                /** @description password 不是字串，或 body 不是合法的 JSON 物件；沒有撤銷任何連線（code: DATA_VALIDATION） */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
                     };
                 };
                 /** @description 未登入、token 無效或已過期（code: AUTH_REQUIRED） */
@@ -863,7 +898,7 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
-                /** @description token 屬於非第一方的 client（code: PERM_DENIED） */
+                /** @description 密碼錯誤或空字串（SESSION_REVOKE_PASSWORD_INVALID，刻意不用 401，避免 client 當成登入過期）；帶了密碼但帳號沒有設定密碼（SESSION_REVOKE_NO_PASSWORD）；或非第一方 client（PERM_DENIED）。都沒有撤銷任何連線 */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -872,8 +907,17 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
-                /** @description grantId 不存在、已撤銷或不屬於自己；一律同一個回應，不洩漏存在與否（code: SESSION_NOT_FOUND） */
+                /** @description grantId 不存在、已撤銷或不屬於自己；一律同一個回應，不洩漏存在與否；有帶密碼時先核對密碼，通過才會回這個（code: SESSION_NOT_FOUND） */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 密碼輸錯過多被暫時鎖定，Retry-After 為等待秒數；兩個撤銷端點共用計次，與變更密碼分開（SESSION_REVOKE_RATE_LIMITED） */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -10790,6 +10834,10 @@ export interface components {
             ok: true;
             /** @description 被撤銷的 grant 數（不含目前這個） */
             revoked: number;
+        };
+        Account_SessionRevokeBody: {
+            /** @description 目前密碼；有帶就先核對，錯誤或空字串回 403 SESSION_REVOKE_PASSWORD_INVALID 且不撤銷；沒帶則不核對、直接撤銷 */
+            password?: string;
         };
         Account_SessionRevoked: {
             /** @enum {boolean} */

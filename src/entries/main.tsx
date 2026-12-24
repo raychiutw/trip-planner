@@ -96,6 +96,7 @@ const VerifyEmailPage = lazyWithRetry(() => import('../pages/VerifyEmailPage'));
 const DeveloperAppsPage = lazyWithRetry(() => import('../pages/DeveloperAppsPage'));
 const DeveloperAppNewPage = lazyWithRetry(() => import('../pages/DeveloperAppNewPage'));
 const SessionsPage = lazyWithRetry(() => import('../pages/SessionsPage'));
+const SessionDetailPage = lazyWithRetry(() => import('../pages/SessionDetailPage'));
 // Section 2 (terracotta-account-hub-page) — unified Account hub + sub-settings
 const AccountPage = lazyWithRetry(() => import('../pages/AccountPage'));
 const AppearanceSettingsPage = lazyWithRetry(() => import('../pages/AppearanceSettingsPage'));
@@ -216,6 +217,7 @@ function AccountModalRoutes({ children }: { children: (loc: ReturnType<typeof us
               <Route path="/account/appearance" element={<AppearanceSettingsPage />} />
               <Route path="/account/notifications" element={<NotificationsSettingsPage />} />
               <Route path="/account/sessions" element={<SessionsPage />} />
+              <Route path="/account/sessions/:sid" element={<SessionDetailPage />} />
               <Route path="/account/password" element={<ChangePasswordPage />} />
               <Route path="/account/connected-apps" element={<Navigate to="/bot" replace />} />
               <Route path="/account/access-tokens/new" element={<Navigate to="/bot/connect" replace />} />
@@ -223,6 +225,7 @@ function AccountModalRoutes({ children }: { children: (loc: ReturnType<typeof us
               <Route path="/settings/appearance" element={<AppearanceSettingsPage />} />
               <Route path="/settings/notifications" element={<NotificationsSettingsPage />} />
               <Route path="/settings/sessions" element={<SessionsPage />} />
+              <Route path="/settings/sessions/:sid" element={<SessionDetailPage />} />
               <Route path="/settings/connected-apps" element={<Navigate to="/bot" replace />} />
             </Routes>
           </Suspense>
@@ -351,6 +354,7 @@ if (el) {
               {/* 2026-05-03 modal-to-fullpage migration: create-app modal → /developer/apps/new */}
               <Route path="/developer/apps/new" element={<DeveloperAppNewPage />} />
               <Route path="/settings/sessions" element={<SessionsPage />} />
+              <Route path="/settings/sessions/:sid" element={<SessionDetailPage />} />
               {/* Section 2 (terracotta-account-hub-page) routes */}
               <Route path="/account" element={<AccountPage />} />
               <Route path="/account/appearance" element={<AppearanceSettingsPage />} />
@@ -358,6 +362,7 @@ if (el) {
               {/* v2.32.4 cross-prefix aliases: account hub 用 /account/*, sessions/connected-apps
                   歷史在 /settings/*。User 直接打 URL 或舊書籤可能用任一 prefix → 兩個都 valid。 */}
               <Route path="/account/sessions" element={<SessionsPage />} />
+              <Route path="/account/sessions/:sid" element={<SessionDetailPage />} />
               <Route path="/account/password" element={<ChangePasswordPage />} />
               <Route path="/account/connected-apps" element={<Navigate to="/bot" replace />} />
               <Route path="/account/access-tokens/new" element={<Navigate to="/bot/connect" replace />} />

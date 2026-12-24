@@ -6,18 +6,17 @@
  *
  * Features:
  *   - List user's active sessions (current marked highlighted)
- *   - Revoke specific session（破壞性，需 confirm modal — 但因不影響跨 user
- *     資料而是只影響自己的 device list，UX 上可不二次確認）
- *   - 「登出其他全部裝置」mass revoke（除當前外）
+ *   - 點一台裝置進入裝置詳情，在那裡登出它
+ *   - 「登出其他所有裝置」mass revoke（除當前外），要輸入目前密碼
  *   - 異地裝置警示（不同 ip_hash_prefix → 警示樣式）— optional V2-P6 future
  */
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useCurrentUser } from '../hooks/useCurrentUser';
-import { typedApi, typedApiRaw, unwrap } from '../lib/api/typed';
+import { typedApiRaw } from '../lib/api/typed';
 import { clearApiCache } from '../lib/logout';
-import { parseUtcDate } from '../lib/parseUtcDate';
+import { fetchSessions, localDateTime, relativeTime, sessionName, type SessionRow } from '../lib/sessions';
 import AppShell from '../components/shell/AppShell';
 import DesktopSidebarConnected from '../components/shell/DesktopSidebarConnected';
 import GlobalBottomNav from '../components/shell/GlobalBottomNav';
@@ -25,7 +24,9 @@ import TitleBar from '../components/shell/TitleBar';
 import ThemeToggle from '../components/shared/ThemeToggle';
 import ErrorBanner from '../components/shared/ErrorBanner';
 import PageErrorState from '../components/shared/PageErrorState';
-import ConfirmModal from '../components/shared/ConfirmModal';
+import Icon from '../components/shared/Icon';
+import ToastContainer, { showToast } from '../components/shared/Toast';
+import RevokeSessionsDialog from '../components/account/RevokeSessionsDialog';
 import { writeAuthHint } from '../lib/authHint';
 
 const SCOPED_STYLES = `
@@ -59,6 +60,11 @@ const SCOPED_STYLES = `
   text-transform: uppercase;
   color: var(--color-muted);
 }
+.tp-row-link { color: inherit; text-decoration: none; }
+.tp-row-link:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: -2px; }
+.tp-row-action { display: grid; color: var(--color-muted); }
+.tp-row-action .svg-icon { width: 16px; height: 16px; }
+@media (hover: hover) { .tp-row-link:hover { background: var(--color-hover); } }
 .tp-row-current {
   background: var(--color-accent-bg);
 }
@@ -155,39 +161,10 @@ const SCOPED_STYLES = `
 }
 `;
 
-interface SessionRow {
-  sid: string;
-  ua_summary: string | null;
-  ip_hash_prefix: string | null;
-  created_at: string;
-  last_seen_at: string;
-  is_current: boolean;
-}
-
-function relativeTime(iso: string): string {
-  const d = parseUtcDate(iso);
-  if (!d) return iso;
-  const ms = Date.now() - d.getTime();
-  const sec = Math.floor(ms / 1000);
-  if (sec < 60) return '剛才';
-  const min = Math.floor(sec / 60);
-  if (min < 60) return `${min} 分鐘前`;
-  const hr = Math.floor(min / 60);
-  if (hr < 24) return `${hr} 小時前`;
-  const day = Math.floor(hr / 24);
-  return `${day} 天前`;
-}
-
-function localDateTime(iso: string): string {
-  const date = parseUtcDate(iso);
-  return date ? new Intl.DateTimeFormat('zh-TW', {
-    year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true,
-  }).format(date) : iso;
-}
-
 export default function SessionsPage() {
   useRequireAuth(); // V2 sole-auth: redirect to /login if no tripline_session
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const { user } = useCurrentUser();
   const [sessions, setSessions] = useState<SessionRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -198,8 +175,6 @@ export default function SessionsPage() {
   const loadPending = useRef(false);
   const retryRequested = useRef(false);
   const pageRef = useRef<HTMLDivElement>(null);
-  const [revokingSid, setRevokingSid] = useState<string | null>(null);
-  const [revokingAll, setRevokingAll] = useState(false);
   const [revokeAllConfirmOpen, setRevokeAllConfirmOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
@@ -209,8 +184,7 @@ export default function SessionsPage() {
     setLoading(true);
     setError(null);
     try {
-      const json = unwrap(await typedApi.get('/api/account/sessions')) as unknown as { sessions: SessionRow[] };
-      setSessions(json.sessions);
+      setSessions(await fetchSessions());
       setLoadError(false);
       if (retryRequested.current) {
         retryRequested.current = false;
@@ -230,37 +204,6 @@ export default function SessionsPage() {
   useEffect(() => {
     void load();
   }, []);
-
-  async function revokeOne(sid: string) {
-    setRevokingSid(sid);
-    try {
-      await typedApi.delete('/api/account/sessions/{sid}', { path: { sid } });
-      setSessions((prev) => prev?.filter((s) => s.sid !== sid) ?? null);
-      setError(null);
-    } catch {
-      setError('登出此裝置失敗，該裝置可能仍保持登入。');
-      setRetryAction(() => () => void revokeOne(sid));
-    } finally {
-      setRevokingSid(null);
-    }
-  }
-
-  // 兩階段：requestRevokeAllOthers 開 ConfirmModal、revokeAllOthers 真的執行。
-  async function revokeAllOthers() {
-    setRevokeAllConfirmOpen(false);
-    setRevokingAll(true);
-    try {
-      await typedApi.delete('/api/account/sessions');
-      // The server confirmed the revoke; remove only non-current rows locally.
-      setSessions((prev) => prev?.filter((s) => s.is_current) ?? null);
-      setError(null);
-    } catch {
-      setError('登出其他裝置失敗，其他裝置可能仍保持登入。');
-      setRetryAction(() => () => void revokeAllOthers());
-    } finally {
-      setRevokingAll(false);
-    }
-  }
 
   // 登出此帳號。失敗時橫幅都帶「重試」（重跑同一個動作）；進行中 loggingOut 停用按鈕，不重複送出。
   async function logoutAccount() {
@@ -305,6 +248,7 @@ export default function SessionsPage() {
       bottomNav={<GlobalBottomNav authed={user !== null} />}
       main={<>
       <style>{SCOPED_STYLES}</style>
+      <ToastContainer />
       <div className="tp-sessions-shell" data-testid="sessions-page" ref={pageRef}>
       <TitleBar
         title="登入裝置"
@@ -315,8 +259,7 @@ export default function SessionsPage() {
             type="button"
             className="tp-titlebar-action"
             onClick={() => setRevokeAllConfirmOpen(true)}
-            disabled={revokingAll}
-            title="登出其他全部裝置"
+            title="登出其他所有裝置"
             data-testid="sessions-revoke-all"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
@@ -324,7 +267,7 @@ export default function SessionsPage() {
               <polyline points="16 17 21 12 16 7" />
               <line x1="21" y1="12" x2="9" y2="12" />
             </svg>
-            <span className="tp-titlebar-action-label">{revokingAll ? '登出中…' : '登出其他裝置'}</span>
+            <span className="tp-titlebar-action-label">登出其他所有裝置</span>
           </button>
         )}
       />
@@ -370,8 +313,9 @@ export default function SessionsPage() {
               <div></div>
             </div>
             {sessions.map((s) => (
-              <div
-                className={`tp-row ${s.is_current ? 'tp-row-current' : ''}`}
+              <Link
+                to={`${pathname.startsWith('/settings') ? '/settings' : '/account'}/sessions/${encodeURIComponent(s.sid)}`}
+                className={`tp-row tp-row-link ${s.is_current ? 'tp-row-current' : ''}`}
                 key={s.sid}
                 data-testid={`sessions-row-${s.sid}`}
               >
@@ -388,7 +332,7 @@ export default function SessionsPage() {
                   </div>
                   <div>
                     <div className="tp-device-name">
-                      {s.ua_summary ?? '未知裝置'}
+                      {sessionName(s)}
                       {s.is_current && (
                         <span className="tp-pill tp-pill-current">目前</span>
                       )}
@@ -407,19 +351,8 @@ export default function SessionsPage() {
                   <div>{relativeTime(s.last_seen_at)}</div>
                   <div className="tp-time-absolute">{localDateTime(s.last_seen_at)}</div>
                 </div>
-                <div className="tp-row-action">
-                  {!s.is_current && (
-                    <button
-                      className="tp-btn tp-btn-destructive"
-                      onClick={() => revokeOne(s.sid)}
-                      disabled={revokingSid === s.sid}
-                      data-testid={`sessions-revoke-${s.sid}`}
-                    >
-                      {revokingSid === s.sid ? '登出中…' : '登出'}
-                    </button>
-                  )}
-                </div>
-              </div>
+                <span className="tp-row-action" aria-hidden="true"><Icon name="chevron-right" /></span>
+              </Link>
             ))}
           </div>
         )}
@@ -429,7 +362,7 @@ export default function SessionsPage() {
             className="tp-sessions-error"
             message={error}
             testId="sessions-error"
-            action={retryAction ? { label: '重試', onClick: retryAction, disabled: revokingSid !== null || revokingAll || loggingOut } : undefined}
+            action={retryAction ? { label: '重試', onClick: retryAction, disabled: loggingOut } : undefined}
           />
         )}
 
@@ -467,15 +400,16 @@ export default function SessionsPage() {
         </div>
       </div>
       </div>
-      <ConfirmModal
-        open={revokeAllConfirmOpen}
-        title="登出其他所有裝置？"
-        message="目前裝置不受影響。其他登入過的瀏覽器 / 手機都會立即跳回登入畫面。"
-        confirmLabel="登出全部"
-        busy={revokingAll}
-        onConfirm={revokeAllOthers}
-        onCancel={() => setRevokeAllConfirmOpen(false)}
-      />
+      {revokeAllConfirmOpen && (
+        <RevokeSessionsDialog
+          onRevoked={() => {
+            setRevokeAllConfirmOpen(false);
+            setSessions((prev) => prev?.filter((s) => s.is_current) ?? null);
+            showToast('已登出其他所有裝置', 'success');
+          }}
+          onCancel={() => setRevokeAllConfirmOpen(false)}
+        />
+      )}
       </>}
     />
   );

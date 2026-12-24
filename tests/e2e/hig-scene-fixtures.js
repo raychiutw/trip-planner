@@ -206,9 +206,19 @@ const openRegionInput = async (page) => {
   await page.getByTestId('explore-region-pill').click();
   await page.getByTestId('explore-region-option-custom').click();
 };
-const stubSessionRevokeFails = (page) =>
+const SESSION_IPHONE = '/account/sessions/iphone';
+const stubSessionRevoke = (response) => (page) =>
   page.route(/\/api\/account\/sessions\/iphone$/, (r) =>
-    r.request().method() === 'DELETE' ? r.fulfill(json(errBody('INTERNAL'), 500)) : r.fallback());
+    r.request().method() === 'DELETE' ? r.fulfill(response) : r.fallback());
+const stubNoPassword = (page) =>
+  page.route(/\/api\/account$/, (r) => r.fulfill(json({ hasPassword: false, tripsOwned: 2, collaboratorsAffected: 1 })));
+const openSessionRevoke = (page) => page.getByTestId('session-detail-revoke').click();
+const submitSessionRevoke = async (page) => {
+  await openSessionRevoke(page);
+  await page.getByTestId('revoke-password').fill('mock');
+  await page.getByTestId('confirm-modal-confirm').click();
+};
+const stubLogoutFails = (page) => page.route('**/api/oauth/logout', (r) => r.fulfill(json(errBody('SYS_INTERNAL'), 500)));
 // 離線狀態由 window 的 offline 事件驅動（useOnlineStatus 同時聽這個事件）；不真的斷網，避免後續請求全失敗。
 // 狀態切到離線有 3 秒 debounce，之後橫幅與（TripPage 內的）離線 Toast 才出現。
 const goOffline = (page) => page.evaluate(() => window.dispatchEvent(new Event('offline')));
@@ -647,6 +657,10 @@ const SCENES = [
   { name: 'account-appearance', path: '/account/appearance' },
   { name: 'account-notifications', path: '/account/notifications' },
   { name: 'account-sessions', path: '/account/sessions' },
+  { name: 'account-session-detail', path: SESSION_IPHONE, viewports: SHEET, proof: 'session-detail-revoke', proofText: '登出此裝置' },
+  { name: 'account-session-current', path: '/account/sessions/current', viewports: SHEET, proof: 'session-detail-card', proofText: '目前裝置', proofAbsent: { selector: '[data-testid="session-detail-revoke"]', why: '目前這台不提供登出此裝置' } },
+  { name: 'account-session-gone', path: '/account/sessions/gone', viewports: SHEET, proof: 'session-detail-gone', proofText: '這台裝置已經登出' },
+  { name: 'account-session-error', path: SESSION_IPHONE, viewports: SHEET, stub: (page) => page.route(/\/api\/account\/sessions$/, (r) => r.fulfill(json(errBody('SYS_INTERNAL'), 500))), proof: 'session-detail-error', intended: '500 /api/account/sessions' },
   { name: 'bot-connect-mode', ...BOT_CONNECT, act: connectThrough('mode'), proof: 'connect-bot-mode-token', proofText: '選擇連線方式' },
   { name: 'bot-connect-oauth', ...BOT_CONNECT, act: connectThrough('oauth', { mode: 'oauth' }), proof: 'connect-bot-url', proofText: '把這個網址交給 Bot' },
   { name: 'bot-connect-scopes', ...BOT_CONNECT, act: connectThrough('scopes'), proof: 'connect-bot-progress', proofText: '第 1 步，共 4 步' },
@@ -739,12 +753,17 @@ const SCENES = [
   { name: 'popup-bot-revoke-confirm', path: '/bot/token/at-1', stub: stubAccessTokens, act: (page) => page.getByTestId('my-bot-revoke').click(), scope: '[data-testid="confirm-modal"]', proof: 'confirm-modal-confirm', proofText: '貼在 Bot 設定裡的這組存取權杖會失效' },
   { name: 'popup-bot-connect-leave', ...BOT_CONNECT, act: leaveConnect, scope: '[data-testid="confirm-modal"]', proofText: '放棄這次設定？' },
   { name: 'popup-bot-connect-revoke-old', ...BOT_RECREATE, act: connectThrough('revoke-old', { mode: null }), scope: '[data-testid="confirm-modal"]', proofText: '會立即失去存取權，已經貼在 Bot 裡的設定會失效，無法復原' },
-  { name: 'popup-confirm-modal', path: '/account/sessions', act: (page) => page.getByTestId('sessions-revoke-all').click(), scope: '[data-testid="confirm-modal"]', proof: 'confirm-modal-confirm' },
+  { name: 'popup-confirm-modal', path: '/account/sessions', act: (page) => page.getByTestId('sessions-revoke-all').click(), scope: '[data-testid="confirm-modal"]', proof: 'revoke-password' },
+  { name: 'popup-session-revoke', path: SESSION_IPHONE, viewports: SHEET, act: openSessionRevoke, scope: '[data-testid="confirm-modal"]', proof: 'revoke-password' },
+  { name: 'popup-session-revoke-wrong', path: SESSION_IPHONE, viewports: SHEET, stub: stubSessionRevoke(json(errBody('SESSION_REVOKE_PASSWORD_INVALID'), 403)), act: submitSessionRevoke, scope: '[data-testid="confirm-modal"]', proofText: '密碼不正確', intended: '403 /api/account/sessions' },
+  { name: 'popup-session-revoke-limited', path: SESSION_IPHONE, stub: stubSessionRevoke({ ...json(errBody('SESSION_REVOKE_RATE_LIMITED'), 429), headers: { 'Retry-After': '600' } }), act: submitSessionRevoke, scope: '[data-testid="confirm-modal"]', proofText: '嘗試次數過多，請在 10 分鐘後再試', intended: '429 /api/account/sessions' },
+  { name: 'popup-session-revoke-failed', path: SESSION_IPHONE, stub: stubSessionRevoke(json(errBody('SYS_INTERNAL'), 500)), act: submitSessionRevoke, scope: '[data-testid="confirm-modal"]', proofText: '登出此裝置失敗', intended: '500 /api/account/sessions' },
+  { name: 'popup-session-revoke-no-password', path: SESSION_IPHONE, viewports: SHEET, stub: stubNoPassword, act: openSessionRevoke, scope: '[data-testid="confirm-modal"]', proofText: '要先設定密碼' },
   { name: 'popup-conflict-modal', path: '/favorites/8001/add-to-trip', stub: stubFavoriteConflict, act: submitFavoriteToTrip, scope: '[data-testid="conflict-modal"]', proof: 'conflict-modal-summary', intended: '409 /api/poi-favorites' },
   { name: 'popup-input-modal', path: '/explore', act: openRegionInput, scope: '[data-testid="input-modal"]', proof: 'input-modal-field' },
   { name: 'popup-travel-pill-dialog', path: `/trip/${TRIP}`, act: (page) => page.getByTestId('travel-pill').first().click(), scope: '[data-testid="travel-pill-dialog"]', proof: 'travel-dialog-close' },
   { name: 'popup-trip-sheet', path: `/trips?selected=${TRIP}&sheet=map`, viewports: ['desktop'], scope: '[data-testid="trip-sheet"]', proof: 'trip-sheet-tab-map' },
-  { name: 'popup-error-banner', path: '/account/sessions', stub: stubSessionRevokeFails, act: (page) => page.getByTestId('sessions-revoke-iphone').click(), scope: '[data-testid="sessions-error"]', proofText: '登出此裝置失敗', noTargets: true, intended: '500 /api/account/sessions' },
+  { name: 'popup-error-banner', path: '/account/sessions', stub: stubLogoutFails, act: (page) => page.getByTestId('sessions-logout').click(), scope: '[data-testid="sessions-error"]', proofText: '登出失敗', noTargets: true, intended: '500 /api/oauth/logout' },
   { name: 'popup-server-status-banner', path: '/favorites', act: goOffline, scope: '[data-testid="server-status-banner"]', proofText: '目前離線', noTargets: true },
   { name: 'popup-toast-error', path: '/explore', stub: stubSearchFails, act: searchFails, scope: '.tp-toast', proofText: '搜尋失敗', noTargets: true, intended: '500 /api/poi-search' },
   { name: 'popup-toast-online', path: `/trips?selected=${TRIP}`, act: goOfflineThenOnline, scope: '.tp-toast', proofText: '已恢復連線', noTargets: true },

@@ -309,30 +309,7 @@ describe('#24 ErrorBanner 重試動作', () => {
   });
 });
 
-describe('#24 SessionsPage 登出此裝置失敗', () => {
-  const SESSIONS = [
-    { sid: 'cur', ua_summary: 'Chrome', ip_hash_prefix: null, created_at: '2026-11-01T00:00:00Z', last_seen_at: '2026-11-01T00:00:00Z', is_current: true },
-    { sid: 'phone', ua_summary: 'Safari', ip_hash_prefix: null, created_at: '2026-11-01T00:00:00Z', last_seen_at: '2026-11-01T00:00:00Z', is_current: false },
-  ];
-
-  it('失敗訊息說明該裝置仍在登入、提供重試；重試成功後訊息消失、該列移除', async () => {
-    const fetchMock = vi.fn();
-    apiFetchMock.mockReset();
-    apiFetchMock.mockImplementation((path: string, init?: RequestInit) => {
-      if (path === '/account/sessions' && !init?.method) return Promise.resolve({ sessions: SESSIONS });
-      return fetchMock(path, init);
-    });
-    fetchMock.mockRejectedValueOnce(new Error('500')).mockResolvedValueOnce({ ok: true });
-    render(<MemoryRouter><SessionsPage /></MemoryRouter>);
-    fireEvent.click(await screen.findByTestId('sessions-revoke-phone'));
-    const banner = await screen.findByTestId('sessions-error');
-    expect(banner.textContent).toContain('登出此裝置失敗');
-    expect(banner.textContent).toMatch(/仍(?:在|保持)登入/);
-    fireEvent.click(screen.getByRole('button', { name: '重試' }));
-    await waitFor(() => expect(screen.queryByTestId('sessions-row-phone')).toBeNull());
-    expect(screen.queryByTestId('sessions-error')).toBeNull();
-  });
-
+describe('#24 SessionsPage 登出失敗橫幅', () => {
   it('橫幅上緣與清單卡的間距與下緣一致（16px）', () => {
     const css = read('src/pages/SessionsPage.tsx');
     expect(css).toMatch(/\.tp-sessions-error\s*\{[^}]*margin-top:\s*16px/);

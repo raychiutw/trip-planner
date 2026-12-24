@@ -214,7 +214,7 @@ test('a11y: titlebar action hover 態（共用 chrome）無 serious/critical 違
   const vp = page.viewportSize();
   test.skip(!vp || vp.width <= 760, 'label 在 ≤760px 隱藏，hover 文字對比只在桌機成立');
 
-  // 用 /settings/sessions 的「登出其他裝置」action 當樣本：它是 .tp-titlebar-action 且帶
+  // 用 /settings/sessions 的「登出其他所有裝置」action 當樣本：它是 .tp-titlebar-action 且帶
   // 可見 label。要 render 出來需要 mock 裡有「非目前」的工作階段 —— api-mocks 的
   // MOCK_SESSIONS 已有 sid 'iphone'，不必新增 mock。
   await page.goto('/settings/sessions');
