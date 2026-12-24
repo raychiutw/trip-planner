@@ -1,6 +1,6 @@
 /**
  * AccountCircle — 標題列右上的帳號圓鈕（人像圖示，比照 App；#1701）→ /account；匿名 → /login。
- * 每個寬度都在同一個位置；側欄不另外放帳號（#1926，照 #1911 原型）。
+ * 每個寬度都在同一個位置；側欄不另外放帳號。
  */
 import { Link, useLocation } from 'react-router-dom';
 import Icon from '../shared/Icon';

@@ -28,7 +28,7 @@
  * `<div ref={(el) => setPortalNode(el)}>` 一 mount，React 在同一個 commit 內
  * 同步呼叫這個 callback —— 不需要猜「另一邊是不是已經好了」。
  *
- * 手機的 /trips?selected=X 也用這一份（#1926），旋轉或縮放跨過 720 時不會重新載入。
+ * 手機的 /trips?selected=X 也用這一份，旋轉或縮放跨過 720 時不會重新載入。
  * 手機的操作頁是整頁 drill-down，沒有主區，tripId 為 null，這裡不 render 任何東西。
  */
 import { Suspense, useMemo, useState, type ReactNode } from 'react';

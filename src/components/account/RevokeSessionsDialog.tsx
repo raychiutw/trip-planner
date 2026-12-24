@@ -1,4 +1,3 @@
-/** 登出其他裝置前的確認：要輸入目前密碼（#1928）。用條件掛載開關，關閉就清掉密碼。 */
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import ConfirmModal from '../shared/ConfirmModal';
 import { useAccountPreview } from '../../hooks/useAccountPreview';

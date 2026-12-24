@@ -278,7 +278,6 @@ function StopSheet() {
   return action === 'move' || action === 'copy' ? <EntryActionPage action={action} /> : <EditEntryPage />;
 }
 
-/** 有網址的表單視窗：畫在前一個畫面上方（#1913）。網址清單在 lib/sheetRoutes.ts。 */
 function SheetRoutes() {
   const sheet = useSheetRoute()?.sheet;
   if (!sheet) return null;
@@ -406,7 +405,6 @@ if (el) {
                   * AppShell，導覽過去會讓中欄（含 header）整個被換掉；遷入後改用 OperationShell
                   * bare panel，中欄行程詳情（含新補的 TitleBar）保留。 */}
                 <Route element={<TripStackLayout />}>
-                  {/* 停留點的編輯、管理地點、編輯地點資訊、換景點、移動、複製由 SheetRoutes 畫，這裡只留右欄的位置（#1915） */}
                   <Route path="stop/:entryId/copy" element={<SheetPane />} />
                   <Route path="stop/:entryId/move" element={<SheetPane />} />
                   <Route path="stop/:entryId/change-poi" element={<SheetPane />} />

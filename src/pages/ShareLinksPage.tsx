@@ -1,5 +1,5 @@
 /**
- * ShareLinksPage — 分享連結 `/trip/:tripId/share`（#1922）：720 以上在右欄，手機整頁。
+ * ShareLinksPage — 分享連結 `/trip/:tripId/share`：720 以上在右欄，手機整頁。
  * 清單、填表與完成三步共用同一個網址；連結網址只在建立或重新產生後顯示一次（伺服器只存雜湊）。
  */
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';

@@ -1,7 +1,7 @@
 /**
  * StackPanelHeader — rev2 共用堆疊面板 header（owner 2026-07-17 Image #4/#5）。
  *
- * 左上只有一顆：第一層是「✕」關閉；更深一層與手機整頁是「‹」，只退一階（#1922）。
+ * 左上只有一顆：第一層是「✕」關閉；更深一層與手機整頁是「‹」，只退一階。
  * 桌機右欄堆疊面板 + 手機全頁 drill-down 共用。
  */
 import type { ReactNode } from 'react';

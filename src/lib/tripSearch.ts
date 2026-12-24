@@ -1,7 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { countryName, tripCountryCodes } from './tripCountries';
 
-/** 行程搜尋的文字：手機在行程清單上方輸入，720 以上在側欄輸入，兩處共用同一份（#1914）。 */
 let query = '';
 const subs = new Set<() => void>();
 const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };

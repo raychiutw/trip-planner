@@ -1,6 +1,6 @@
 /**
- * DesktopSidebar — 720 以上的側欄（#1926）：行程搜尋、六個主導覽項目、行程清單。
- * 外形與項目照 #1911 原型；1024 以上固定在左側，以下由 AppShell 收起、叫出來時浮在主區上。
+ * DesktopSidebar — 720 以上的側欄：行程搜尋、六個主導覽項目、行程清單。
+ * 外形與項目照原型；1024 以上固定在左側，以下由 AppShell 收起、叫出來時浮在主區上。
  *
  * prop-driven：清單資料由上層（DesktopSidebarConnected）經 useMyTrips 注入
  * `trips`，active trip 經 `activeTripId`；pure 版保留給測試 / explicit override。

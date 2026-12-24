@@ -1,5 +1,5 @@
 /**
- * AddStopPage — 新增停留點的視窗：選日期、搜尋／收藏多選、自訂，按一次 ✓ 全部加入（#1916）。
+ * AddStopPage — 新增停留點的視窗：選日期、搜尋／收藏多選、自訂，按一次 ✓ 全部加入。
  *
  * Route: `/trip/:tripId/add-stop?day=N&tab=search|favorites|custom`
  * （由 main.tsx 的 SheetRoutes 畫在前一個畫面上方；手機是底部視窗，iPad 與桌機置中）。

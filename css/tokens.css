@@ -110,12 +110,6 @@ body:not(.dark) { color-scheme: light; }
     --spacing-8: 32px;
     --spacing-10: 40px;
 
-    /* AppShell layout grid templates（#1926，只看可用寬度）。
-     *   ≥1024px: 側欄 230（含左側 12 的間距）／主區／右欄
-     *   720–1023px: 側欄收起，主區／右欄；沒開右欄時主區滿版
-     *   <720px（<1024px 起沒有固定側欄）: 單欄 + 底部浮動玻璃膠囊 tab
-     * 右欄佔主區＋右欄的 45%，最窄 360、最寬 420（和 App 相同）；拖過分隔線後由 usePaneDivider 給寬度。
-     */
     --grid-pane-desktop: minmax(0, 1fr) clamp(360px, (100% - 230px) * 0.45, 420px);
     --grid-pane-medium: minmax(0, 1fr) clamp(360px, 45%, 420px);
     /* #1140 item 8/9（owner 2026-07-24「輸入框/地圖 POI 卡與 root tab 間距過高」）：底部浮動玻璃
@@ -588,7 +582,6 @@ body.dark {
         font-variant-numeric: tabular-nums;
     }
 
-    /* 時間軸（#1933）：左邊圓圈序號與直線，右邊每個停留點一張卡片。 */
     .tp-rail { padding: 16px 0 0; }
     .tp-rail-body { --rail-dot: 28px; --rail-gap: 12px; position: relative; }
     .tp-rail-body::before {
@@ -1725,7 +1718,6 @@ body.print-mode .tp-map-day-tabs--sticky { display: none; }
   .tp-form-error-banner { margin-left: 32px; margin-right: 32px; }
 }
 
-/* ===== 表單：標題列、視窗、分組列（components/form，#1913）===== */
 .tp-form-bar {
   position: sticky; top: 0; z-index: 3;
   display: grid; grid-template-columns: minmax(min-content, 1fr) minmax(0, auto) minmax(min-content, 1fr);

@@ -157,7 +157,6 @@ export const APP_SHELL_STYLES = `
   pointer-events: none;
 }
 
-/* 720 以上（#1926）：主區＋右欄，沒有底部膠囊。只看可用寬度。 */
 @media (min-width: 720px) {
   .app-shell { position: relative; }
   .app-shell-bottom-nav { display: none; }

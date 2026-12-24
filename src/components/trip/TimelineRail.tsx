@@ -72,7 +72,6 @@ const TimelineRail = memo(function TimelineRail({ events, nowIndex = -1, dayId, 
   const tripId = useTripId();
   const allDays = useTripDays();
   const canEdit = useCanEditEntries();
-  // 排序模式是整趟行程的（#1917）：記在網址，所有天一起進出，拖曳後 refetch 也不會退出。
   const { sorting: sortMode, start: enterSortMode } = useStopSort(tripId, canEdit);
   const scope = `${tripId ?? ''}:${dayId ?? ''}`;
   const currentScope = useRef({ scope, lifecycle: 0 });

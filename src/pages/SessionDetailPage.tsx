@@ -1,4 +1,3 @@
-/** 裝置詳情（#1928）：`/account/sessions/:sid` 與 `/settings/sessions/:sid`。api 沒有單筆讀取，從清單找這一台。 */
 import { useCallback, useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import AppShell from '../components/shell/AppShell';

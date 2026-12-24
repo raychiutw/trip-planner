@@ -5,7 +5,7 @@ import { MQ_DESKTOP, MQ_WIDE } from './breakpoints';
  * 狀態寫法與 hooks/useMyTrips.ts 一致（模組層變數＋手刻 subscribe/emit＋useSyncExternalStore）：
  * 專案沒有其他共用 store 慣例，且這份狀態要在 React 之外（matchMedia 監聽）就開始追蹤。
  *
- * 側欄的顯示狀態（#1708、#1926）。
+ * 側欄的顯示狀態（#1708）。
  * - 1024 以上：固定在左側；手動隱藏存 localStorage，跨頁、跨 session 保留。
  * - 1024 以下：收起；叫出來時浮在主區上，只是暫時的，換頁、跨過 720 或 1024 就收起，不寫入偏好。
  */

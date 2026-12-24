@@ -8,7 +8,7 @@
  * Behaviour invariants (mirror original):
  *   - markersRef built once per (map, visiblePins, onMarkerClick, pinIdToDayColor)
  *   - prevFocusRef tracks last focus state to compute affected marker set
- *   - Pins that would overlap at the current zoom are hidden behind one cluster marker (#1931)
+ *   - Pins that would overlap at the current zoom are hidden behind one cluster marker
  *   - Cleanup removes all listeners + clears AdvancedMarkerElement.map
  */
 import { useEffect, useMemo, useRef, useState } from 'react';

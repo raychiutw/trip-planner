@@ -22,7 +22,6 @@ export interface SearchFieldProps extends InputProps {
 
 const keepInputFocus = (e: MouseEvent) => e.preventDefault();
 
-/** 全站唯一的搜尋欄（#1914）。清除只清文字；✕ 清空文字並離開欄位，兩者都呼叫 `onChange('')`。 */
 export default function SearchField({
   label, value, onChange, onSubmit, trailing, shortcut = false, placeholder = label, className, onKeyDown, inputRef: givenRef, ...input
 }: SearchFieldProps) {
