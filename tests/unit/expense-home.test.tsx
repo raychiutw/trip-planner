@@ -52,13 +52,13 @@ function Harness(props: ExpenseHomeOptions) {
 
 function setup(over: Partial<ExpenseHomeOptions> = {}, url = '/trip/t1/expense') {
   const submit = vi.fn().mockResolvedValue(undefined);
-  const l = over.ledger ?? ledger();
-  render(
+  const page = (l: ExpenseLedger) => (
     <MemoryRouter initialEntries={[url]}>
-      <Harness ledger={l} canWrite={l.canWrite} currencies={CURRENCIES} submit={submit} desktop={false} today="2027-03-14" {...over} />
-    </MemoryRouter>,
+      <Harness canWrite={l.canWrite} currencies={CURRENCIES} submit={submit} desktop={false} today="2027-03-14" {...over} ledger={l} />
+    </MemoryRouter>
   );
-  return { submit };
+  const { rerender } = render(page(over.ledger ?? ledger()));
+  return { submit, reload: (l: ExpenseLedger) => rerender(page(l)) };
 }
 
 describe('帳本列表', () => {
@@ -313,7 +313,55 @@ describe('編輯與刪除', () => {
     fireEvent.change(within(dialog).getByRole('textbox', { name: '金額' }), { target: { value: '6000' } });
     fireEvent.click(within(dialog).getByRole('button', { name: '儲存' }));
     await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
-    expect(submit.mock.calls[0]![0]).toEqual({ type: 'expense.patch', id: E1, expectedVersion: 1, body: { amount: 6000 } });
+    expect(submit.mock.calls[0]![0]).toEqual({ type: 'expense.patch', id: E1, expectedVersion: 1, body: { amount: 6000 }, base: ledger().expenses[0] });
+  });
+
+  it('編輯開著時旅伴改了同一筆：以打開時的版本送出，交給衝突處理，不蓋掉旅伴的修改', async () => {
+    const opened = ledger().expenses[0]!;
+    const { submit, reload } = setup({}, `/trip/t1/expense?op=detail&sel=${E1}`);
+    fireEvent.click(screen.getByRole('button', { name: '編輯' }));
+    const dialog = screen.getByRole('dialog', { name: '編輯支出' });
+    fireEvent.change(within(dialog).getByRole('textbox', { name: '金額' }), { target: { value: '6000' } });
+    reload(ledger({ expenses: [{ ...opened, title: '一蘭（旅伴改過）', version: 2 }] }));
+    fireEvent.click(within(dialog).getByRole('button', { name: '儲存' }));
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+    expect(submit.mock.calls[0]![0]).toEqual({ type: 'expense.patch', id: E1, expectedVersion: 1, body: { amount: 6000 }, base: opened });
+  });
+
+  it('編輯開著時旅伴刪掉這筆：仍送出，不會當成已存好', async () => {
+    const { submit, reload } = setup({}, `/trip/t1/expense?op=detail&sel=${E1}`);
+    fireEvent.click(screen.getByRole('button', { name: '編輯' }));
+    const dialog = screen.getByRole('dialog', { name: '編輯支出' });
+    fireEvent.change(within(dialog).getByRole('textbox', { name: '金額' }), { target: { value: '6000' } });
+    reload(ledger({ expenses: [] }));
+    fireEvent.click(within(dialog).getByRole('button', { name: '儲存' }));
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledWith(expect.objectContaining({ type: 'expense.patch', id: E1, expectedVersion: 1, body: { amount: 6000 } })));
+  });
+
+  it('存好後再編輯同一筆：從最新的內容開始', async () => {
+    const { reload } = setup({}, `/trip/t1/expense?op=detail&sel=${E1}`);
+    fireEvent.click(screen.getByRole('button', { name: '編輯' }));
+    fireEvent.change(screen.getByRole('textbox', { name: '金額' }), { target: { value: '6000' } });
+    fireEvent.click(screen.getByRole('button', { name: '儲存' }));
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    reload(ledger({ expenses: [{ ...ledger().expenses[0]!, amount: 6000, version: 2 }] }));
+    fireEvent.click(screen.getByRole('button', { name: '編輯' }));
+    expect(screen.getByRole('textbox', { name: '金額' })).toHaveValue('6000');
+  });
+
+  it('連續記兩筆支出：第二筆是空白的，用自己的 id', async () => {
+    const { submit } = setup();
+    const add = async (amount: string) => {
+      fireEvent.click(screen.getByRole('button', { name: '記支出' }));
+      expect(screen.getByRole('textbox', { name: '金額' })).toHaveValue('');
+      fireEvent.change(screen.getByRole('textbox', { name: '金額' }), { target: { value: amount } });
+      fireEvent.click(screen.getByRole('button', { name: '加入' }));
+      await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    };
+    await add('100');
+    await add('200');
+    const [first, second] = submit.mock.calls.map((c) => (c[0] as { id: string }).id);
+    expect(first).not.toBe(second);
   });
 
   it('明細的刪除支出先確認，再送 expense.delete', async () => {
@@ -360,7 +408,7 @@ describe('分帳成員', () => {
     fireEvent.click(screen.getByRole('button', { name: '預設份數 加 1 份' }));
     fireEvent.click(screen.getByRole('button', { name: '儲存' }));
     await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
-    expect(submit.mock.calls[0]![0]).toEqual({ type: 'expenseMember.patch', id: C, expectedVersion: 1, body: { name: '小宇（小孩）', defaultIncluded: false, defaultShares: 2 } });
+    expect(submit.mock.calls[0]![0]).toEqual({ type: 'expenseMember.patch', id: C, expectedVersion: 1, body: { name: '小宇（小孩）', defaultIncluded: false, defaultShares: 2 }, base: ledger().members[2] });
   });
 
   it('只有名字的成員可以對應到旅伴的帳號；已對應的可以取消對應', async () => {
@@ -368,7 +416,7 @@ describe('分帳成員', () => {
     fireEvent.click(screen.getByRole('button', { name: /^對應帳號/ }));
     fireEvent.click(screen.getByRole('option', { name: '阿明' }));
     fireEvent.click(screen.getByRole('button', { name: '儲存' }));
-    await vi.waitFor(() => expect(submit).toHaveBeenCalledWith({ type: 'expenseMember.patch', id: C, expectedVersion: 1, body: { userId: 'u1' } }));
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledWith({ type: 'expenseMember.patch', id: C, expectedVersion: 1, body: { userId: 'u1' }, base: ledger().members[2] }));
   });
 
   it('編輯成員是 ✕ 與 ✓ 的視窗，下面還看得到成員清單；改過內容按 ✕ 先問', () => {
@@ -428,7 +476,7 @@ describe('衝突待處理的「修正…」', () => {
     const dialog = screen.getByRole('dialog', { name: '修正支出' });
     expect(within(dialog).getByRole('textbox', { name: '名稱' })).toHaveValue('一蘭拉麵（加點）');
     fireEvent.click(within(dialog).getByRole('button', { name: '儲存' }));
-    await vi.waitFor(() => expect(submit).toHaveBeenCalledWith({ type: 'expense.patch', id: E1, expectedVersion: 1, body: { title: '一蘭拉麵（加點）' } }));
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledWith({ type: 'expense.patch', id: E1, expectedVersion: 1, body: { title: '一蘭拉麵（加點）' }, base: ledger().expenses[0] }));
     await vi.waitFor(() => expect(resolve).toHaveBeenCalledWith(8, 'discard'));
   });
 });
@@ -541,7 +589,7 @@ describe('記一筆還款', () => {
     expect(within(dialog).getByText('修正後，結算會重新計算。')).toBeTruthy();
     fireEvent.change(within(dialog).getByRole('textbox', { name: '金額' }), { target: { value: '1000' } });
     fireEvent.click(within(dialog).getByRole('button', { name: '儲存' }));
-    await vi.waitFor(() => expect(submit).toHaveBeenCalledWith({ type: 'repayment.patch', id: 'r1', expectedVersion: 2, body: { amount: 1000 } }));
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledWith({ type: 'repayment.patch', id: 'r1', expectedVersion: 2, body: { amount: 1000 }, base: expect.objectContaining({ id: 'r1', version: 2 }) }));
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
