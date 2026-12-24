@@ -93,13 +93,13 @@ export default function FormSheet({ title, testId, onClose, submit, autosave, cl
 
   const leave = async (how: Leave) => {
     if (busy) { how.stay?.(); return; }
-    if (how.stepOnly ? stepDirty : changed) { setConfirming(how); return; }
     if (!how.stepOnly && autosave?.pending) {
       setFlushing(true);
       const saved = await autosave.flush();
       setFlushing(false);
       if (!saved) { setConfirming(how); return; }
     }
+    if (how.stepOnly ? stepDirty : changed) { setConfirming(how); return; }
     leavingRef.current = true;
     how.go();
   };
