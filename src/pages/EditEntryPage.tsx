@@ -500,6 +500,11 @@ function EditEntryPageContent() {
   }, [save, confirming]);
 
   const [bar, setBar] = useState<StepBar | null>(null);
+  const stepDoneRef = useRef(false);
+  const reportBar = useCallback((next: StepBar | null) => {
+    if (next === null) stepDoneRef.current = false;
+    if (!stepDoneRef.current) setBar(next);
+  }, []);
   const submitRef = useRef<() => void>(() => {});
   const placesPath = routes.tripStopSheet(tripId, entryId, 'places');
   const changeMode: ChangePlaceMode = query.get('mode') === 'alternate' ? 'alternate' : 'master';
@@ -511,6 +516,7 @@ function EditEntryPageContent() {
   }), [masterSummary, siblingMasterCoords, destinations]);
   const leaveChangePoi = depth > 1 ? () => stepBack(placesPath) : close;
   const finishStep = (leave: () => void) => {
+    stepDoneRef.current = true;
     flushSync(() => setBar(null));
     void refreshEntryPois();
     leave();
@@ -574,7 +580,7 @@ function EditEntryPageContent() {
       error: bar?.error,
       errorTestId: 'place-info-error',
       content: editedPlace
-        ? <PlaceInfoStep key={infoPoiId} tripId={tripId} entryId={entryId} dayNum={dayNum} place={editedPlace} onBar={setBar} submitRef={submitRef} onSaved={finishPlaceInfo} />
+        ? <PlaceInfoStep key={infoPoiId} tripId={tripId} entryId={entryId} dayNum={dayNum} place={editedPlace} onBar={reportBar} submitRef={submitRef} onSaved={finishPlaceInfo} />
         : entry || loadError
           ? <p className="tp-form-status" role="alert">{loadError ?? '找不到這個地點，可能已經移除或換成別的地點。'}</p>
           : <p className="tp-form-status" role="status">載入中⋯</p>,
@@ -602,7 +608,7 @@ function EditEntryPageContent() {
           center={mapCenter}
           entryPoisVersion={entryPoisVersion}
           onStale={async () => !!await refreshEntryPois()}
-          onBar={setBar}
+          onBar={reportBar}
           submitRef={submitRef}
           onDone={() => finishStep(leaveChangePoi)}
         />

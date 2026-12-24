@@ -19,7 +19,7 @@
 
 1. `stop/:entryId/map`（單點地圖）：Google Maps 的 browser key 限制網址，localhost 一律 RefererNotAllowedMapError，只拍得到「地圖暫停服務」錯誤態，**無場景**。`map`、`trip-map` 與 `popup-trip-sheet` 的地圖分頁同樣只是錯誤態，不能當真實地圖的證據（發現 4）。
 2. 新增停留點的選位地圖（`trip-add-stop-custom`、`trip-add-stop-address`，#1916）：場景用假 Google 地圖，真實地圖的拖動手感與圖磚沒取證；原 `add-custom-stop` 頁已併入這個視窗。
-3. `trip-stop-change-poi`：只取證初始空搜尋態，沒有搜尋結果、收藏、自訂分頁的狀態。
+3. 換景點的選位地圖（`trip-stop-change-poi-custom`，#1930）：場景用假 Google 地圖，真實地圖沒取證；搜尋、收藏、自訂三個分頁都有場景。
 4. `TripCardMenu`、`TripActionsMenu` 的 owner-only 項（封存、還原）：mock 登入帳號與行程 `ownerUserId` 對不上，選單裡出不來，缺口。
 5. **每個彈出層只取證一種狀態**：AI 資料同意只有 consent 模式（owner-missing、stale、withdrawn 橫幅沒做）、Toast 只有 error 與 online（success、info 沒做）、ConfirmModal 只有「登出其他所有裝置」一個呼叫端且沒做 busy 態、日期／時間／下拉面板各只取一個呼叫端。
 6. 沒有入口、造不出的 3 個元件：`TripPickerPopover`、`CollabSheet`、`InfoSheet`（死碼；移除另案 #1584）。
@@ -292,7 +292,7 @@ HIG 結論的依據：本輪沒有查 Apple 一手文件；A1（44px）是專案
 | `trip-share` | 疑慮 | A1、版面 | 73、74、75 | 公開分享頁，無登入；顯示標題、分享者、列印／存成 PDF／複製按鈕與全展開文件，沒有任何編輯入口 |
 | `trip-stop-copy` | 未見明顯問題 | A1 | 78 | 日期卡片、時段下拉、「取消／複製」；觸控 ≥ 44；未選日期時「複製」是淡色停用，說明在上方標題「選擇目標日期」 |
 | `trip-stop-move` | 未見明顯問題 | A1 | 78 | 同上；目前所在的 Day 1 以淡色停用並標「目前」，停用項對比偏低（屬刻意的停用態） |
-| `trip-stop-change-poi` | 疑慮 | A1 | 77、78 | 只取證初始空搜尋態（搜尋、收藏、自訂三分頁；沒有搜尋結果、收藏、自訂分頁的狀態） |
+| `trip-stop-change-poi` | 疑慮 | A1 | 77、78 | 取證時只有初始空搜尋態；搜尋結果、收藏、自訂已補場景（#1930） |
 | `trip-stop-edit` | 疑慮 | A1 | 76、78 | 起訖時間欄顯示 `--:--`（mock 沒有時間）；備選項目的上下移、設為正選、移除鈕在手機寬可見 |
 
 ## 彈出層缺口（造不出場景）
@@ -399,7 +399,8 @@ HIG 結論的依據：本輪沒有查 Apple 一手文件；A1（44px）是專案
 | `/trip/:tripId/edit` | 已取證 | [`trip-edit`](2026-11-04-hig-web-screenshots/mobile/light/trip-edit.png) | — |
 | `stop/:entryId/copy` | 已取證 | [`trip-stop-copy`](2026-11-04-hig-web-screenshots/mobile/light/trip-stop-copy.png) | — |
 | `stop/:entryId/move` | 已取證 | [`trip-stop-move`](2026-11-04-hig-web-screenshots/mobile/light/trip-stop-move.png) | — |
-| `stop/:entryId/change-poi` | 已取證 | [`trip-stop-change-poi`](2026-11-04-hig-web-screenshots/mobile/light/trip-stop-change-poi.png) | 只有初始空搜尋態 |
+| `stop/:entryId/change-poi` | 已取證 | [`trip-stop-change-poi`](2026-11-04-hig-web-screenshots/mobile/light/trip-stop-change-poi.png) | — |
+| `stop/:entryId/place-info` | 已取證 | [`trip-stop-place-info`](2026-11-04-hig-web-screenshots/mobile/light/trip-stop-place-info.png) | — |
 | `stop/:entryId/edit` | 已取證 | [`trip-stop-edit`](2026-11-04-hig-web-screenshots/mobile/light/trip-stop-edit.png) | — |
 | `add-stop` | 已取證 | [`trip-add-stop`](2026-11-04-hig-web-screenshots/mobile/light/trip-add-stop.png) | — |
 | `add-entry` | 已排除（轉址到 `add-stop`，#1916） | — | — |
@@ -457,7 +458,7 @@ HIG 結論的依據：本輪沒有查 Apple 一手文件；A1（44px）是專案
 
 ## 場景索引
 
-場景總數：**184**（132 個頁面與狀態、52 個彈出層），截圖共 **814** 張。iPad 場景（`pad-` 開頭，#1926）拍 834×1194 直向與 1194×834 橫向。
+場景總數：**193**（140 個頁面與狀態、53 個彈出層），截圖共 **850** 張。iPad 場景（`pad-` 開頭，#1926）拍 834×1194 直向與 1194×834 橫向。
 
 | 場景 | 類型 | 截圖數 | 截圖（手淺／手深／桌淺／桌深） | 對應清單項目 |
 |---|---|---|---|---|
@@ -580,10 +581,18 @@ HIG 結論的依據：本輪沒有查 Apple 一手文件；A1（44px）是專案
 | `trip-stop-move` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/trip-stop-move.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/trip-stop-move.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/trip-stop-move.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/trip-stop-move.png) | 路由 `stop/:entryId/move` |
 | `trip-stop-move-custom-time` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/trip-stop-move-custom-time.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/trip-stop-move-custom-time.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/trip-stop-move-custom-time.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/trip-stop-move-custom-time.png) | 路由 `stop/:entryId/move` |
 | `trip-stop-change-poi` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/trip-stop-change-poi.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/trip-stop-change-poi.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/trip-stop-change-poi.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/trip-stop-change-poi.png) | 路由 `stop/:entryId/change-poi` |
+| `trip-stop-change-poi-search` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/trip-stop-change-poi-search.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/trip-stop-change-poi-search.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/trip-stop-change-poi-search.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/trip-stop-change-poi-search.png) | 路由 `stop/:entryId/change-poi`：搜尋後選一個（#1930） |
+| `trip-stop-change-poi-favorites` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/trip-stop-change-poi-favorites.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/trip-stop-change-poi-favorites.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/trip-stop-change-poi-favorites.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/trip-stop-change-poi-favorites.png) | 路由 `stop/:entryId/change-poi`：從收藏選（#1930） |
+| `trip-stop-change-poi-custom` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/trip-stop-change-poi-custom.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/trip-stop-change-poi-custom.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/trip-stop-change-poi-custom.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/trip-stop-change-poi-custom.png) | 路由 `stop/:entryId/change-poi`：自訂地點（#1930） |
+| `trip-stop-change-poi-stale` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/trip-stop-change-poi-stale.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/trip-stop-change-poi-stale.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/trip-stop-change-poi-stale.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/trip-stop-change-poi-stale.png) | 路由 `stop/:entryId/change-poi`：旅伴先改過（#1930） |
+| `trip-stop-add-alternate` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/trip-stop-add-alternate.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/trip-stop-add-alternate.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/trip-stop-add-alternate.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/trip-stop-add-alternate.png) | 路由 `stop/:entryId/change-poi`：加入備選（#1930） |
 | `trip-stop-edit` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/trip-stop-edit.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/trip-stop-edit.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/trip-stop-edit.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/trip-stop-edit.png) | 路由 `stop/:entryId/edit` |
 | `trip-stop-edit-time` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/trip-stop-edit-time.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/trip-stop-edit-time.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/trip-stop-edit-time.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/trip-stop-edit-time.png) | 路由 `stop/:entryId/edit` |
 | `trip-stop-edit-discard` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/trip-stop-edit-discard.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/trip-stop-edit-discard.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/trip-stop-edit-discard.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/trip-stop-edit-discard.png) | 路由 `stop/:entryId/edit` |
 | `trip-stop-places` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/trip-stop-places.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/trip-stop-places.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/trip-stop-places.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/trip-stop-places.png) | 路由 `stop/:entryId/edit` |
+| `trip-stop-places-viewer` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/trip-stop-places-viewer.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/trip-stop-places-viewer.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/trip-stop-places-viewer.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/trip-stop-places-viewer.png) | 路由 `stop/:entryId/places`：檢視成員（#1930） |
+| `trip-stop-place-info` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/trip-stop-place-info.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/trip-stop-place-info.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/trip-stop-place-info.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/trip-stop-place-info.png) | 路由 `stop/:entryId/place-info`：編輯地點資訊（#1930） |
+| `trip-stop-place-info-failed` | 頁面／狀態 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/trip-stop-place-info-failed.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/trip-stop-place-info-failed.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/trip-stop-place-info-failed.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/trip-stop-place-info-failed.png) | 路由 `stop/:entryId/place-info`：沒有存到（#1930） |
 | `popup-account-sheet` | 彈出層 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/popup-account-sheet.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/popup-account-sheet.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/popup-account-sheet.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/popup-account-sheet.png) | 彈出層 AccountSheet |
 | `popup-share-link-modal` | 彈出層 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/popup-share-link-modal.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/popup-share-link-modal.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/popup-share-link-modal.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/popup-share-link-modal.png) | 彈出層 ShareLinkModal |
 | `popup-confirm-modal` | 彈出層 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/popup-confirm-modal.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/popup-confirm-modal.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/popup-confirm-modal.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/popup-confirm-modal.png) | 彈出層 ConfirmModal |
@@ -641,6 +650,7 @@ HIG 結論的依據：本輪沒有查 Apple 一手文件；A1（44px）是專案
 | `popup-trip-actions-menu-viewer` | 彈出層 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/popup-trip-actions-menu-viewer.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/popup-trip-actions-menu-viewer.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/popup-trip-actions-menu-viewer.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/popup-trip-actions-menu-viewer.png) | 彈出層 TripActionsMenu：檢視成員 |
 | `popup-rail-row-menu` | 彈出層 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/popup-rail-row-menu.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/popup-rail-row-menu.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/popup-rail-row-menu.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/popup-rail-row-menu.png) | 彈出層 RailRowMenu |
 | `popup-stop-place-menu` | 彈出層 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/popup-stop-place-menu.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/popup-stop-place-menu.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/popup-stop-place-menu.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/popup-stop-place-menu.png) | 彈出層 RailRowMenu：管理地點的備選 |
+| `popup-place-info-discard` | 彈出層 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/popup-place-info-discard.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/popup-place-info-discard.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/popup-place-info-discard.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/popup-place-info-discard.png) | 路由 `stop/:entryId/place-info`：捨棄確認（#1930） |
 | `popup-rail-row-hold` | 彈出層 | 2 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/popup-rail-row-hold.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/popup-rail-row-hold.png) | 彈出層 RailRowMenu：長按 |
 | `popup-trip-select` | 彈出層 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/popup-trip-select.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/popup-trip-select.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/popup-trip-select.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/popup-trip-select.png) | 彈出層 TripSelect |
 | `popup-trip-date-picker` | 彈出層 | 4 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/popup-trip-date-picker.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/popup-trip-date-picker.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/popup-trip-date-picker.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/popup-trip-date-picker.png) | 彈出層 TripDatePicker |
