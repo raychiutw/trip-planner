@@ -10,7 +10,7 @@
  * TitleBar 右上 action 拔除 (v2.33.140) — back ← 已回 /favorites，重複入口。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { typedApi, unwrap } from '../lib/api/typed';
 import { ApiError } from '../lib/errors';
 import { mapsUnavailableMessage } from '../lib/mapsUnavailable';
@@ -38,6 +38,8 @@ const MAX_SEARCH_PAGES = 3;
 import type { PoiSearchResult } from '../types/poi';
 import { regionToApiParam } from '../lib/maps/region';
 import { useNavigateBack } from '../hooks/useNavigateBack';
+import { useMediaQuery } from '../hooks/useMediaQuery';
+import { MQ_BELOW_WIDE } from '../lib/breakpoints';
 
 /**
  * Mini-fetch shape — favoriteKeyMap 用 (poiType, poiName) → favorite row id。
@@ -408,6 +410,8 @@ export default function ExplorePage() {
   const { user } = useCurrentUser();
   const navigate = useNavigate();
   const goBack = useNavigateBack('/favorites');
+  const fromFavorites = !!(useLocation().state as { fromFavorites?: boolean } | null)?.fromFavorites;
+  const phone = useMediaQuery(MQ_BELOW_WIDE);
 
   const [restored] = useState(readExploreContext);
   const [query, setQuery] = useState(restored?.query ?? '');
@@ -752,7 +756,7 @@ export default function ExplorePage() {
           重複入口 user feedback「不需要右上角的按鈕」。 */}
       <TitleBar
         title="探索"
-        back={goBack}
+        back={fromFavorites || phone ? goBack : undefined}
         backLabel="收藏"
         backLabelVisible
       />

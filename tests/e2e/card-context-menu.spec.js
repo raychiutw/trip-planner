@@ -103,7 +103,7 @@ test.describe('側欄行程列', () => {
 });
 
 test.describe('收藏卡', () => {
-  test('右鍵開選單，移除收藏在最後；Delete 開確認只列該卡', async ({ page }) => {
+  test('右鍵開選單，移除在最後；Delete 開確認只列該卡', async ({ page }) => {
     await withFavorites(page);
     await page.goto('/favorites');
     const card = page.getByTestId('favorites-card-501');
@@ -112,13 +112,13 @@ test.describe('收藏卡', () => {
     const menu = page.locator('#fav-menu-501');
     await expect(menu).toBeVisible();
     const labels = await menuLabels(menu);
-    expect(labels[labels.length - 1]).toContain('移除收藏');
+    expect(labels[labels.length - 1]).toBe('移除');
     await page.keyboard.press('Escape');
-    await page.getByTestId('favorites-check-501').focus();
+    await page.getByTestId('favorites-more-501').focus();
     await page.keyboard.press('Shift+F10');
     await expect(menu).toBeVisible();
     await page.keyboard.press('Escape');
-    await page.getByTestId('favorites-add-to-trip-501').focus();
+    await page.getByTestId('favorites-more-501').focus();
     await page.keyboard.press('Delete');
     const modal = page.getByTestId('confirm-modal');
     await expect(modal).toContainText('首里城');
@@ -128,7 +128,9 @@ test.describe('收藏卡', () => {
   test('焦點在卡內 checkbox 按 Delete 不觸發刪除', async ({ page }) => {
     await withFavorites(page);
     await page.goto('/favorites');
-    await page.getByTestId('favorites-check-501').focus();
+    await page.getByTestId('favorites-more-501').click();
+    await page.getByTestId('favorites-menu-select-501').click();
+    await expect(page.getByTestId('favorites-check-501')).toBeFocused();
     await page.keyboard.press('Delete');
     await expect(page.getByTestId('confirm-modal')).toHaveCount(0);
   });
@@ -136,10 +138,11 @@ test.describe('收藏卡', () => {
   test('已多選時：卡在選取內整批移除並寫明筆數；不在選取內只移除該張且不動選取', async ({ page }) => {
     await withFavorites(page);
     await page.goto('/favorites');
-    await page.getByTestId('favorites-check-501').check();
+    await page.getByTestId('favorites-more-501').click();
+    await page.getByTestId('favorites-menu-select-501').click();
     await page.getByTestId('favorites-check-502').check();
-    await page.getByTestId('favorites-add-to-trip-501').focus();
-    await page.keyboard.press('Delete');
+    await page.getByTestId('favorites-card-501').click({ button: 'right', position: { x: 30, y: 20 } });
+    await page.getByTestId('favorites-menu-remove-501').click();
     const modal = page.getByTestId('confirm-modal');
     await expect(modal).toContainText('移除 2 筆');
     await expect(modal).toContainText('美麗海水族館');

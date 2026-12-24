@@ -124,7 +124,9 @@ test.describe('QA Flow 4 — 移除收藏 (v2.22.0 PoiFavoritesPage)', () => {
     await expect(page.getByTestId('favorites-page')).toBeVisible();
     await expect(page.getByTestId('favorites-count')).toContainText('1 個');
 
-    // Step 3: 勾選第一張卡
+    // Step 3: 進入多選，勾選第一筆
+    await page.getByTestId('favorites-more-trigger').click();
+    await page.getByTestId('favorites-select-trigger').click();
     const firstCheck = page.locator('[data-testid^="favorites-check-"]').first();
     await firstCheck.check();
 

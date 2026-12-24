@@ -2,9 +2,9 @@
  * PoiFavoritesPage batch flow delete-only test (DUC1 sign-off)
  *
  * 對齊 DESIGN.md L639-643 「Batch flow（DUC1 sign-off — delete-only）」：
- *   - bulk select toolbar 只支援「全選 / 取消 / 刪除」三 action
+ *   - 多選時只有「全選 / 完成 / 移除」三 action（#1921：全選與完成在標題列）
  *   - SHALL NOT 含 batch add-to-trip button
- *   - per-card「加入行程 →」link 永遠是唯一 add-to-trip 入口
+ *   - 每一列「…」的「加入行程」是唯一 add-to-trip 入口
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
@@ -29,6 +29,7 @@ vi.mock('react-router-dom', async () => {
   return { ...actual, useNavigate: () => vi.fn() };
 });
 
+import { chooseFavorite, openFavoriteMenu } from './__helpers__/favorites';
 import PoiFavoritesPage from '../../src/pages/PoiFavoritesPage';
 
 function makeRow(id: number) {
@@ -63,7 +64,7 @@ describe('PoiFavoritesPage — batch flow delete-only (DUC1)', () => {
     apiFetchMock.mockResolvedValue([makeRow(1), makeRow(2)]);
     renderPage();
     await waitFor(() => expect(screen.getByTestId('favorites-card-1')).toBeTruthy());
-    fireEvent.click(screen.getByTestId('favorites-check-1'));
+    chooseFavorite(1);
     const toolbar = screen.getByTestId('favorites-toolbar');
     // SHALL NOT 含 batch add-to-trip
     expect(toolbar.querySelector('[data-testid="favorites-add-to-trip-batch"]')).toBeNull();
@@ -71,13 +72,14 @@ describe('PoiFavoritesPage — batch flow delete-only (DUC1)', () => {
     expect(toolbar.textContent).not.toContain('加入行程');
   });
 
-  it('toolbar 只含「全選 / 取消 / 刪除」三 action', async () => {
+  it('多選時只有「全選 / 完成 / 移除」三 action', async () => {
     apiFetchMock.mockResolvedValue([makeRow(1), makeRow(2)]);
     renderPage();
     await waitFor(() => expect(screen.getByTestId('favorites-card-1')).toBeTruthy());
-    fireEvent.click(screen.getByTestId('favorites-check-1'));
+    chooseFavorite(1);
     expect(screen.getByTestId('favorites-select-all')).toBeTruthy();
-    expect(screen.getByTestId('favorites-clear-selection')).toBeTruthy();
+    expect(screen.getByTestId('favorites-select-done')).toBeTruthy();
+    expect(screen.getByTestId('favorites-toolbar').querySelectorAll('button')).toHaveLength(1);
     expect(screen.getByTestId('favorites-delete-selected')).toBeTruthy();
   });
 
@@ -85,21 +87,22 @@ describe('PoiFavoritesPage — batch flow delete-only (DUC1)', () => {
     apiFetchMock.mockResolvedValue([makeRow(1), makeRow(2), makeRow(3)]);
     renderPage();
     await waitFor(() => expect(screen.getByTestId('favorites-card-1')).toBeTruthy());
-    fireEvent.click(screen.getByTestId('favorites-check-1'));
+    chooseFavorite(1);
     fireEvent.click(screen.getByTestId('favorites-select-all'));
     expect((screen.getByTestId('favorites-check-1') as HTMLInputElement).checked).toBe(true);
     expect((screen.getByTestId('favorites-check-2') as HTMLInputElement).checked).toBe(true);
     expect((screen.getByTestId('favorites-check-3') as HTMLInputElement).checked).toBe(true);
   });
 
-  it('per-card add-to-trip link 永遠是 add-to-trip 唯一入口', async () => {
+  it('加入行程只在每一列的「…」，一次加入一筆', async () => {
     apiFetchMock.mockResolvedValue([makeRow(1), makeRow(2)]);
     renderPage();
-    await waitFor(() => expect(screen.getByTestId('favorites-card-1')).toBeTruthy());
-    // multi-select 後仍有 per-card link
-    fireEvent.click(screen.getByTestId('favorites-check-1'));
-    expect(screen.getByTestId('favorites-add-to-trip-1').getAttribute('href')).toBe('/favorites/1/add-to-trip');
-    expect(screen.getByTestId('favorites-add-to-trip-2').getAttribute('href')).toBe('/favorites/2/add-to-trip');
+    await screen.findByTestId('favorites-card-1');
+    openFavoriteMenu(1);
+    expect(screen.getByTestId('favorites-menu-add-1').textContent).toBe('加入行程');
+    chooseFavorite(1);
+    expect(screen.queryByTestId('favorites-menu-add-1')).toBeNull();
+    expect(screen.getByTestId('favorites-page').textContent).not.toContain('加入行程');
   });
 
   it('跨篩選選取後，全選只加入目前結果，確認框列出完整操作集合', async () => {
@@ -109,8 +112,8 @@ describe('PoiFavoritesPage — batch flow delete-only (DUC1)', () => {
       { ...makeRow(3), poiName: '沖繩公園', poiType: 'attraction' },
     ]);
     renderPage();
-    await waitFor(() => expect(screen.getByTestId('favorites-check-1')).toBeTruthy());
-    fireEvent.click(screen.getByTestId('favorites-check-1'));
+    await screen.findByTestId('favorites-card-1');
+    chooseFavorite(1);
     fireEvent.click(screen.getByTestId('favorites-type-attraction'));
     fireEvent.click(screen.getByTestId('favorites-check-2'));
     fireEvent.click(screen.getByTestId('favorites-select-all'));
@@ -135,8 +138,8 @@ describe('PoiFavoritesPage — batch flow delete-only (DUC1)', () => {
       return Promise.resolve(undefined);
     });
     renderPage();
-    await waitFor(() => expect(screen.getByTestId('favorites-check-1')).toBeTruthy());
-    fireEvent.click(screen.getByTestId('favorites-check-1'));
+    await screen.findByTestId('favorites-card-1');
+    chooseFavorite(1);
     fireEvent.click(screen.getByTestId('favorites-select-all'));
     fireEvent.click(screen.getByTestId('favorites-delete-selected'));
     fireEvent.click(screen.getByTestId('confirm-modal-confirm'));
@@ -164,8 +167,8 @@ describe('PoiFavoritesPage — batch flow delete-only (DUC1)', () => {
       return new Promise<void>((resolve) => { completeDelete = resolve; });
     });
     renderPage();
-    await waitFor(() => expect(screen.getByTestId('favorites-check-1')).toBeTruthy());
-    fireEvent.click(screen.getByTestId('favorites-check-1'));
+    await screen.findByTestId('favorites-card-1');
+    chooseFavorite(1);
     fireEvent.click(screen.getByTestId('favorites-delete-selected'));
     fireEvent.click(screen.getByTestId('confirm-modal-confirm'));
     expect(screen.getByTestId('favorites-card-1')).toBeTruthy();
@@ -182,13 +185,13 @@ describe('PoiFavoritesPage — batch flow delete-only (DUC1)', () => {
       ? Promise.resolve([makeRow(1), makeRow(2)])
       : new Promise<void>((resolve) => { completeDelete = resolve; }));
     renderPage();
-    await waitFor(() => expect(screen.getByTestId('favorites-check-1')).toBeTruthy());
-    fireEvent.click(screen.getByTestId('favorites-check-1'));
+    await screen.findByTestId('favorites-card-1');
+    chooseFavorite(1);
     fireEvent.click(screen.getByTestId('favorites-delete-selected'));
     fireEvent.click(screen.getByTestId('confirm-modal-confirm'));
     expect(screen.getByTestId('favorites-toolbar').textContent).toContain('移除中 1 筆');
     expect(screen.getByTestId('favorites-toolbar').querySelector('[aria-live="polite"]')).toBeTruthy();
-    expect(screen.queryByTestId('favorites-add-to-trip-2')).toBeNull();
+    expect(screen.queryByTestId('favorites-more-2')).toBeNull();
     expect(screen.getByTestId('favorites-check-2').hasAttribute('disabled')).toBe(true);
     completeDelete?.();
     await waitFor(() => expect(screen.queryByTestId('favorites-card-1')).toBeNull());

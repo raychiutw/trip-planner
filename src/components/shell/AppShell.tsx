@@ -182,7 +182,8 @@ export const APP_SHELL_STYLES = `
     box-shadow: var(--tabbar-shadow);
   }
   .tp-sidebar-toggle.tp-sidebar-toggle-float:hover { background: var(--color-hover); }
-  .app-shell:not([data-sidebar="inline"]) .app-shell-main :is(.tp-titlebar, .tp-stack-head) { padding-left: 68px; }
+  .app-shell:not([data-sidebar="inline"]) .app-shell-main :is(.tp-titlebar, .tp-stack-head, .tp-form-bar) { padding-left: 68px; }
+  .app-shell:not([data-sidebar="inline"]) .app-shell-main .tp-form-bar { padding-top: 10px; }
 
   /* #1710 主區／右欄分隔線：和右欄同一格，是右欄左緣的 9px 點擊區（置中 1px 線，hover／拖曳／聚焦才變 3px 柔褐）。 */
   .app-shell-divider {

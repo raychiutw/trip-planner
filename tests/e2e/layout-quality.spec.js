@@ -55,9 +55,9 @@ test.describe('Layout quality gates', () => {
   });
 
   // v2.22.0 (poi-favorites-rename DUC1)：batch toolbar 改 delete-only，
-  // 「multi-select 後 batch send to trip」概念已廢；per-card「加入行程 →」link
-  // 是唯一 add-to-trip 入口（testid `favorites-add-to-trip-{id}`）。
-  test('mobile Explore save POI → /favorites per-card add-to-trip link', async ({ page }) => {
+  // 「multi-select 後 batch send to trip」概念已廢；每一列「…」的「加入行程」
+  // 是唯一 add-to-trip 入口。
+  test('mobile Explore save POI → /favorites 列尾「…」的加入行程', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/explore');
     await expect(page.getByTestId('explore-page')).toBeVisible();
@@ -70,8 +70,8 @@ test.describe('Layout quality gates', () => {
 
     await page.goto('/favorites');
     await expect(page.getByTestId('favorites-card-8001')).toBeVisible();
-    // per-card add-to-trip link 是唯一 entry（DUC1 batch delete-only）
-    await expect(page.getByTestId('favorites-add-to-trip-8001'))
-      .toHaveAttribute('href', '/favorites/8001/add-to-trip');
+    await page.getByTestId('favorites-more-8001').click();
+    await page.getByTestId('favorites-menu-add-8001').click();
+    await expect(page).toHaveURL(/\/favorites\/8001\/add-to-trip$/);
   });
 });

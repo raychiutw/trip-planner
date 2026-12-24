@@ -34,9 +34,9 @@ vi.mock('../../src/components/shell/GlobalBottomNav', () => ({ default: () => nu
 
 import ExplorePage from '../../src/pages/ExplorePage';
 
-function renderPage() {
+function renderPage(state?: object) {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[{ pathname: '/explore', state }]}>
       <ExplorePage />
     </MemoryRouter>,
   );
@@ -66,6 +66,23 @@ describe('ExplorePage', () => {
     expect(getByTestId('explore-search-input')).toBeTruthy();
     // v2.33.140 regression — 收藏 action 不應再 render
     expect(queryByTestId('explore-favorites-titlebar')).toBeNull();
+  });
+
+  it('從側欄進來沒有「‹ 收藏」，從收藏進來才有（#1921）', () => {
+    const { queryByRole, unmount } = renderPage();
+    expect(queryByRole('button', { name: '返回收藏' })).toBeNull();
+    unmount();
+    expect(renderPage({ fromFavorites: true }).getByRole('button', { name: '返回收藏' })).toBeTruthy();
+  });
+
+  it('手機沒有側欄，探索一律可以返回收藏（#1921）', () => {
+    const wide = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ ...wide(query), matches: query === '(max-width: 719px)' })) as typeof window.matchMedia;
+    try {
+      expect(renderPage().getByRole('button', { name: '返回收藏' })).toBeTruthy();
+    } finally {
+      window.matchMedia = wide;
+    }
   });
 
   it('shows error toast when search query < 2 chars', () => {
