@@ -192,7 +192,7 @@ export function combineConflict(op: QueuedOp, conflict: NewConflict, queued: rea
     const replaced = sameRow.filter(canCombine);
     const [last] = replaced.slice(-1);
     const edit = combineEdits([...replaced.map(recordedEdit), ...undoneEdit(op.undone)]);
-    const undone = last ? { ...editOp(last, { ...edit, body: { ...(last.body as Fields), ...(edit.body as Fields) } }) } : op.undone;
+    const undone = last ? { ...editOp(last, { ...edit, body: { ...(last.body as Fields), ...(edit.body as Fields) } }), refusedAt: refusalOf(last) } : op.undone;
     return { absorbed: [], replaced, conflict: { ...conflict, undone } };
   }
   if (isRefusedCreate(conflict)) {
@@ -216,7 +216,7 @@ export function combineConflict(op: QueuedOp, conflict: NewConflict, queued: rea
   const edit = { ...merged, body: { ...(op.body as Fields), ...(merged.body as Fields) } };
   if (deletion) {
     const base = edit.base && { ...(deletion.base ?? edit.base), ...pick(edit.base, Object.keys(edit.entered)) };
-    return { absorbed, replaced, requeue: { ...deletion, base: base ?? deletion.base, undone: { ...editOp(op, edit) } } };
+    return { absorbed, replaced, requeue: { ...deletion, base: base ?? deletion.base, undone: { ...editOp(op, edit), refusedAt: refusalOf(conflict) } } };
   }
   const combined = { ...conflict, ...edit };
   if (conflict.kind !== 'stale' || !theirs || typeof theirs.version !== 'number') return { absorbed, replaced, conflict: combined };

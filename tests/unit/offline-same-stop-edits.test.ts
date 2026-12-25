@@ -744,6 +744,79 @@ describe('同一筆支出另有還沒處理的修改', () => {
     expect(await t.sync()).toEqual([]);
     expect(t.rows[EXPENSE]).toBeNull();
   });
+
+  it.each([['刪除跟在修改後面', true], ['先有衝突才刪除', false]])('刪除待處理時再改，旅伴曾改成和我一樣又改回原值：先問（%s）', async (_what, together) => {
+    const t = await open();
+    if (together) {
+      await t.enqueue(patch({ note: '我' }, 3), remove(3, { note: '我' }));
+      partner(t, { note: '旅伴' });
+      await t.sync();
+    } else {
+      await t.enqueue(patch({ note: '我' }, 3));
+      partner(t, { note: '旅伴' });
+      await t.sync();
+      await t.enqueue(remove(4, { note: '旅伴' }));
+      partner(t, { title: '旅伴' });
+      await t.sync();
+    }
+    partner(t, { note: '我' });
+    const seen = { ...t.rows[EXPENSE]! };
+    await t.enqueue(patch({ note: '我又改' }, seen.version, seen));
+    partner(t, { note: '備註' });
+    const deletion = () => t.inbox.getSnapshot().items.find((c) => c.kind === 'deleteStale')!;
+    await t.inbox.resolve(deletion(), 'mine');
+    await t.inbox.resolve(deletion(), 'theirs');
+    expect(t.rows[EXPENSE]).toMatchObject({ note: '備註' });
+    expect(t.inbox.getSnapshot().items).toMatchObject([{ kind: 'stale', fields: ['note'], body: { note: '我又改' } }]);
+  });
+
+  it('先改金額，重新整理看到旅伴換了幣別才改分攤：金額是照舊幣別輸入的，要問', async () => {
+    const t = await open();
+    await t.enqueue(patch({ amount: 1100 }, 3));
+    partner(t, { currency: 'TWD' });
+    await t.enqueue(patch({ splits: both }, 4, { currency: 'TWD', amount: 1100 }));
+    expect(await t.sync()).toMatchObject([{ kind: 'stale', body: { amount: 1100, splits: both }, fields: expect.arrayContaining(['amount', 'currency']) }]);
+    expect(t.rows[EXPENSE]).toMatchObject({ amount: 1000, currency: 'TWD', splits: EXP.splits });
+  });
+
+  it('被拒絕時旅伴的內容剛好和我一樣，看過那一版再改、旅伴又改回原值：這一欄也要問', async () => {
+    const t = await open();
+    await t.enqueue(patch({ title: 'A', note: '我' }, 3));
+    partner(t, { title: '旅伴', note: '我' });
+    expect(await t.sync()).toMatchObject([{ fields: ['title'] }]);
+    await t.enqueue(patch({ note: '我又改' }, 4, { title: '旅伴', note: '我' }));
+    partner(t, { note: '備註' });
+    expect(await t.sync()).toMatchObject([{ body: { title: 'A', note: '我又改' }, fields: expect.arrayContaining(['title', 'note']) }]);
+  });
+
+  it('仍要刪除時旅伴又改過：刪除帶著的修改和另一筆衝突的修改都還在', async () => {
+    const t = await open();
+    await t.enqueue(patch({ note: '我' }, 3), remove(3, { note: '我' }));
+    partner(t, { note: '旅伴' });
+    await t.sync();
+    await t.enqueue(patch({ title: 'A' }, 3));
+    partner(t, { title: '旅伴' });
+    const deletion = (await t.sync()).find((c) => c.kind === 'deleteStale')!;
+    partner(t, { amount: 1300 });
+    await t.inbox.resolve(deletion, 'mine');
+    expect(t.inbox.getSnapshot().items).toMatchObject([{ kind: 'deleteStale', undone: { body: { title: 'A', note: '我' } } }]);
+  });
+
+  it('整批套用時同一筆又有衝突：同一筆的其他選擇先不套用', async () => {
+    const t = await open();
+    t.refuse((method, _path, body) => { if (method === 'PATCH' && JSON.stringify(body).includes('gone')) throw t.fail(400, 'DATA_VALIDATION'); });
+    await t.enqueue(patch({ note: '我', title: 'A' }, 3), remove(3, { note: '我', title: 'A' }));
+    partner(t, { note: '旅伴' });
+    await t.sync();
+    await t.enqueue(patch({ amount: 1100 }, 3));
+    partner(t, { amount: 1300 });
+    const items = await t.sync();
+    const [deletion, stale] = ['deleteStale', 'stale'].map((kind) => items.find((c) => c.kind === kind)!);
+    partner(t, { amount: 1400 });
+    expect(await t.inbox.resolveAll([{ seen: stale!, choice: 'mine' }, { seen: deletion!, choice: 'mine' }])).toEqual({ allApplied: false });
+    expect(t.rows[EXPENSE]).toMatchObject({ amount: 1400, note: '旅伴' });
+    expect(t.inbox.getSnapshot().items).toHaveLength(2);
+  });
 });
 
 describe('衝突紀錄與畫面、佇列一致', () => {
