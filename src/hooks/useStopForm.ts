@@ -64,6 +64,12 @@ export function useStopForm(tripId: string, entryId: number, dayNum: number | nu
     update({ ...now, form: { ...now.form, [field]: value } });
   };
 
+  const restore = useCallback((body: Record<string, unknown>) => {
+    const now = stateRef.current;
+    const values = FIELD_KEYS.filter((field) => FIELDS[field].column in body).map((field) => [field, String(body[FIELDS[field].column] ?? '')]);
+    update({ ...now, form: { ...now.form, ...Object.fromEntries(values) } });
+  }, [update]);
+
   const accept = useCallback((stop: StopVersion) => {
     const { form, base, conflicts } = stateRef.current;
     const theirs: StopForm = { startTime: stop.startTime ?? '', endTime: stop.endTime ?? '', description: stop.description ?? '' };
@@ -130,6 +136,7 @@ export function useStopForm(tripId: string, entryId: number, dayNum: number | nu
     saved: state.base,
     setField,
     accept,
+    restore,
     save,
     saving,
     failure,

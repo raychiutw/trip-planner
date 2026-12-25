@@ -47,7 +47,10 @@ export function getOfflineQueue(): OfflineQueue {
     ops: APP_OFFLINE_OPS,
     lock: browserLock(),
     onRejected: (rejection) => { for (const listener of rejectionListeners) listener(rejection); },
-    onSynced: (op, response) => { for (const listener of syncedListeners) listener(op, response); },
+    onSynced: (op, response) => {
+      void getConflictInbox().refresh().catch(() => undefined);
+      for (const listener of syncedListeners) listener(op, response);
+    },
     conflicts: conflictStore,
     onConflict: (_conflict, op) => {
       void getConflictInbox().refresh().catch(() => undefined);

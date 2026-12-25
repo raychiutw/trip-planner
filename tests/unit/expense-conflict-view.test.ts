@@ -103,7 +103,7 @@ describe('衝突卡片內容', () => {
 
     it('其他原因被拒絕：可以回到編輯停留點修正', () => {
       const view = describeConflict(record({ ...stop, kind: 'rejected', errorCode: 'DATA_VALIDATION', body: { start_time: '12:00' }, theirs: null, fields: [] }), ctx);
-      expect(view.editHref).toBe('/trip/t1/stop/5/edit');
+      expect(view.editHref).toBe(`/trip/t1/stop/5/edit?conflict=${view.id}`);
     });
   });
 });

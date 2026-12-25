@@ -23,6 +23,7 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, poiId, note: loadedN
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const failureRef = useRef<SaveFailure>({ status: 0 });
+  const goneScopeRef = useRef<string | null>(null);
   const autosave = useAutosave<{ note: string }>({
     scopeKey,
     debounceMs: 800,
@@ -31,6 +32,7 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, poiId, note: loadedN
       const r = await updateEntryPoi(tripId, entryId, dayNum, poiId, body);
       if (!r.ok) {
         failureRef.current = r;
+        if (r.status === 404) goneScopeRef.current = scopeKey;
         throw new Error(cardSaveFailure('備註', r, true));
       }
       if (body.note !== undefined) commitNote(body.note.trim());
@@ -60,6 +62,10 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, poiId, note: loadedN
   const leaveRef = useRef<() => void>(() => {});
   leaveRef.current = () => {
     if (!hasUnsaved()) return;
+    if (goneScopeRef.current === scopeKey) {
+      showToast(cardSaveFailure('備註', { status: 404 }, false), 'error', 10_000, undefined);
+      return;
+    }
     const save = () => {
       failureRef.current = { status: 0 };
       void flush().then((saved) => {
