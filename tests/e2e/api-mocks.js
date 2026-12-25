@@ -774,7 +774,7 @@ const stubNoTrips = (page) => page.route(/\/api\/my-trips$/, (r) => r.fulfill({
 }));
 
 async function setupApiMocks(page, { ledgers: ledgerSeed } = {}) {
-  watchTraffic(page);
+  if (page.on) watchTraffic(page);
   const savedPois = initialSavedPois();
   const ledgerMock = createLedgerMockStore(ledgerSeed);
   // V2 cutover: tripIdeas removed — concept retired in migration 0046
