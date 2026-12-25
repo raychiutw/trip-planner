@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../src/lib/errors';
 import { EXPENSE_OFFLINE_OPS } from '../../src/lib/expense/ops';
 import { createConflictInbox } from '../../src/lib/offline/conflictInbox';
@@ -17,33 +17,31 @@ type Row = Record<string, unknown> & { version: number };
 
 async function setup(rows: Record<string, Row | null>) {
   const sent: string[] = [];
-  let beforeAnswer: (() => Promise<unknown>) | null = null;
+  let refuse: ((...args: Parameters<OfflineSend>) => void) | null = null;
   const fail = (status: number, code: string, extra = {}) => new ApiError(code as ErrorCodeType, status, undefined, { error: { code, ...extra } });
   const send: OfflineSend = async (method, url, body) => {
     const [path, query] = url.split('?') as [string, string?];
     if (method !== 'GET') sent.push(`${method} ${JSON.stringify(body ?? null)}`);
-    const act = beforeAnswer;
-    beforeAnswer = null;
-    await act?.();
     const row = rows[path];
     if (method === 'PUT') { rows[path] = { ...(body as object), version: 1 }; return rows[path]; }
     if (!row) throw fail(404, 'DATA_NOT_FOUND');
     if (method === 'GET') return row;
     const { expectedVersion, ...fields } = (body ?? { expectedVersion: Number(new URLSearchParams(query).get('expectedVersion')) }) as Row & { expectedVersion: number };
-    if (expectedVersion !== row.version) throw fail(409, 'STALE_ENTRY', path === EXPENSE ? { current: { ...row } } : {});
+    if (expectedVersion !== row.version) throw fail(409, 'STALE_ENTRY', path !== STOP ? { current: { ...row } } : {});
     if (method === 'DELETE') { rows[path] = null; return {}; }
     for (const [k, v] of Object.entries(fields)) row[path === STOP ? NAMES[k]! : k] = v;
     row.version += 1;
     return { ...row };
   };
   const conflicts = createMemoryConflictStore();
-  const queue = createOfflineQueue({ send, store: createMemoryQueueStore(), ops: [...TRIP_OFFLINE_OPS, ...EXPENSE_OFFLINE_OPS], conflicts });
+  const store = createMemoryQueueStore();
+  const queue = createOfflineQueue({ send: (...args) => { refuse?.(...args); return send(...args); }, store, ops: [...TRIP_OFFLINE_OPS, ...EXPENSE_OFFLINE_OPS], conflicts });
   const inbox = createConflictInbox({ store: conflicts, queue });
   await queue.setAccount('u1');
   const enqueue = async (...ops: NewQueuedOp[]) => { for (const op of ops) await queue.enqueue(op); };
   return {
-    rows, sent, queue, inbox, conflicts, enqueue,
-    whileSending: (act: () => Promise<unknown>) => { beforeAnswer = act; },
+    rows, sent, store, queue, inbox, conflicts, enqueue, fail,
+    refuse: (fn: typeof refuse) => { refuse = fn; },
     async sync() { await queue.flush(); await inbox.refresh(); return inbox.getSnapshot().items; },
   };
 }
@@ -114,10 +112,10 @@ describe('離線時連續改同一個停留點，旅伴也改過', () => {
   it('同步途中又改了一次：仍是同一筆衝突', async () => {
     const t = await setup(stop({ description: 'C' }));
     await t.enqueue(twice[0]!);
-    const add = t.conflicts.add;
-    t.conflicts.add = async (...args) => {
-      t.conflicts.add = add;
-      const record = await add(...args);
+    const apply = t.conflicts.apply;
+    t.conflicts.apply = async (...args) => {
+      t.conflicts.apply = apply;
+      const record = await apply(...args);
       await t.queue.enqueue(twice[1]!);
       return record;
     };
@@ -182,6 +180,43 @@ describe('支出用同一套規則', () => {
     expect(await t.conflicts.list('u1')).toEqual([]);
   });
 
+  it('改完又刪除，選「保留對方的」：刪除前的修改回到衝突清單', async () => {
+    const t = await setup(theirs());
+    await t.enqueue(patch({ amount: 1100 }), remove({ amount: 1100 }));
+    const [item] = await t.sync();
+    await t.inbox.resolve(item!.id, 'theirs');
+    expect(await t.conflicts.list('u1')).toMatchObject([{ kind: 'stale', base: { amount: 1000 }, body: { amount: 1100 }, theirs: { amount: 1300 } }]);
+    expect(t.inbox.getSnapshot().items).toHaveLength(1);
+    expect(t.rows[EXPENSE]).toMatchObject({ amount: 1300 });
+  });
+
+  it('改完又刪除，刪除被拒絕：刪除前的修改仍在衝突清單', async () => {
+    const path = '/api/trips/t1/expense-members/m1';
+    const base = { id: 'm1', name: '小明', version: 3 };
+    const t = await setup({ [path]: { ...base, name: '阿明', version: 4 } });
+    t.refuse((method) => { if (method === 'DELETE') throw t.fail(409, 'DATA_CONFLICT', { reason: 'EXPENSE_MEMBER_IN_USE' }); });
+    await t.enqueue(
+      { type: 'expenseMember.patch', method: 'PATCH', path, body: { name: '王小明', expectedVersion: 3 }, base },
+      { type: 'expenseMember.delete', method: 'DELETE', path: `${path}?expectedVersion=3`, base: { ...base, name: '王小明' } },
+    );
+    const items = await t.sync();
+    expect(items).toHaveLength(2);
+    expect(items).toMatchObject([{ kind: 'rejected', method: 'DELETE' }, { kind: 'stale', body: { name: '王小明' }, theirs: { name: '阿明' } }]);
+    expect(t.queue.getSnapshot().pending).toBe(0);
+  });
+
+  it('刪除時斷線，下次才刪掉：不留下任何衝突', async () => {
+    const t = await setup(theirs());
+    await t.enqueue(patch({ amount: 1100 }), remove({ amount: 1100 }));
+    t.refuse((method) => { if (method === 'DELETE') throw t.fail(0, 'NET_OFFLINE'); });
+    expect(await t.sync()).toEqual([]);
+    expect(t.queue.getSnapshot().pending).toBe(1);
+    t.refuse(null);
+    t.rows[EXPENSE] = null;
+    expect(await t.sync()).toEqual([]);
+    expect(t.queue.getSnapshot().pending).toBe(0);
+  });
+
   it('改回沒有衝突時，中間新增的成員先送出', async () => {
     const t = await setup({ [EXPENSE]: { ...BASE, title: '居酒屋', version: 4 } });
     const member = '/api/trips/t1/expense-members/m9';
@@ -193,5 +228,115 @@ describe('支出用同一套規則', () => {
     expect(await t.sync()).toEqual([]);
     expect(t.rows[EXPENSE]).toMatchObject({ title: '居酒屋', splits: [{ memberId: 'a' }, { memberId: 'm9' }] });
     expect(t.sent.map((s) => s.split(' ')[0])).toEqual(['PATCH', 'PUT', 'PATCH']);
+  });
+});
+
+describe('清單裡已有衝突，之後又存成功', () => {
+  const seen = (body: Record<string, unknown>, before: Partial<typeof ORIGINAL>): NewQueuedOp => ({ ...edit(body, before), body: { ...body, expectedVersion: 4 } });
+
+  it('同一欄存成功：舊衝突跟著消失', async () => {
+    const t = await setup(stop({ description: 'C' }));
+    await t.enqueue(edit({ description: 'A' }));
+    expect(await t.sync()).toHaveLength(1);
+    await t.enqueue(seen({ description: 'B' }, { description: 'C' }));
+    expect(await t.sync()).toEqual([]);
+    expect(t.rows[STOP]).toMatchObject({ description: 'B' });
+  });
+
+  it('只存了其中一欄：另一欄的衝突保留', async () => {
+    const t = await setup(stop({ description: 'C', startTime: '07:00' }));
+    await t.enqueue(edit({ description: 'A', start_time: '08:00' }));
+    const [before] = await t.sync();
+    await t.enqueue(seen({ description: 'B' }, { description: 'C', startTime: '07:00' }));
+    const items = await t.sync();
+    expect(items).toMatchObject([{ id: before!.id, fields: ['start_time'], body: { start_time: '08:00' } }]);
+    expect(items[0]!.body).not.toHaveProperty('description');
+    await t.inbox.resolve(items[0]!.id, 'mine');
+    expect(t.rows[STOP]).toMatchObject({ startTime: '08:00', description: 'B' });
+    expect(await t.conflicts.list('u1')).toEqual([]);
+  });
+
+  it('剩下的都是沒有衝突的修改：直接送出，不留空的衝突', async () => {
+    const t = await setup(stop({ description: 'C' }));
+    await t.enqueue(edit({ description: 'A', start_time: '08:00' }));
+    await t.sync();
+    await t.enqueue(seen({ description: 'B' }, { description: 'C' }));
+    expect(await t.sync()).toEqual([]);
+    expect(t.queue.getSnapshot().pending).toBe(0);
+    expect(t.rows[STOP]).toMatchObject({ startTime: '08:00', description: 'B' });
+  });
+
+  it('連線時直接存好的也算', async () => {
+    const t = await setup(stop({ description: 'C' }));
+    await t.enqueue(edit({ description: 'A' }));
+    await t.sync();
+    await t.queue.markSaved(seen({ description: 'B' }, { description: 'C' }));
+    expect(await t.conflicts.list('u1')).toEqual([]);
+    expect(t.inbox.getSnapshot().items).toEqual([]);
+  });
+
+  it('沒存成功、存的是別的欄位、或只是沿用原值：衝突不變', async () => {
+    const t = await setup(stop({ description: 'C' }));
+    await t.enqueue(edit({ description: 'A' }));
+    const before = await t.sync();
+    await t.enqueue(seen({ end_time: '12:00', description: 'C' }, { description: 'C' }));
+    t.refuse(() => { throw t.fail(500, 'SYS_INTERNAL'); });
+    expect(await t.sync()).toEqual(before);
+    t.refuse(null);
+    expect(await t.sync()).toEqual(before);
+    expect(t.rows[STOP]).toMatchObject({ endTime: '12:00' });
+  });
+
+  it('支出的金額與分攤是一組：只存了金額，分攤的衝突仍以新的金額呈現', async () => {
+    const base = { id: 'e1', title: '晚餐', amount: 1000, currency: 'JPY', splitMethod: 'equal', splits: [{ memberId: 'a' }] };
+    const splits = [{ memberId: 'a' }, { memberId: 'b' }];
+    const t = await setup({ [EXPENSE]: { ...base, amount: 1300, version: 4 } });
+    await t.enqueue({ type: 'expense.patch', method: 'PATCH', path: EXPENSE, body: { amount: 1100, splits, expectedVersion: 3 }, base: { ...base, version: 3 } });
+    await t.sync();
+    await t.enqueue({ type: 'expense.patch', method: 'PATCH', path: EXPENSE, body: { amount: 1500, expectedVersion: 4 }, base: { ...base, amount: 1300, version: 4 } });
+    const items = await t.sync();
+    expect(items).toMatchObject([{ body: { splits }, base: { amount: 1500 }, theirs: { amount: 1500 }, fields: expect.arrayContaining(['amount', 'splits']) }]);
+  });
+});
+
+describe('衝突紀錄與畫面、佇列一致', () => {
+  it('合起來沒有衝突、重送時斷線：清單馬上更新，修改留在佇列', async () => {
+    const t = await setup(stop({ description: 'C' }));
+    await t.enqueue(edit({ description: 'A', start_time: '08:00' }));
+    await t.sync();
+    await t.enqueue(edit({ description: '原本' }, { description: 'A', startTime: '08:00' }));
+    let patches = 0;
+    t.refuse((method) => { if (method === 'PATCH' && ++patches === 2) throw t.fail(0, 'NET_OFFLINE'); });
+    await t.queue.flush();
+    await vi.waitFor(() => expect(t.inbox.getSnapshot().items).toEqual([]));
+    expect(t.queue.getSnapshot().pending).toBe(1);
+    t.refuse(null);
+    await t.sync();
+    expect(t.rows[STOP]).toMatchObject({ startTime: '08:00', description: 'C' });
+  });
+
+  it.each([['conflict', 'B'], ['requeue', '原本']])('處理到一半關掉分頁（%s）：下次結果相同', async (_kind, last) => {
+    for (let crashAt = 1; crashAt <= 6; crashAt++) {
+      const t = await setup(stop({ description: 'C' }));
+      await t.enqueue(edit({ description: 'A', start_time: '08:00' }), edit({ description: 'M' }, { description: 'A', startTime: '08:00' }), edit({ description: last }, { description: 'M', startTime: '08:00' }));
+      let writes = 0;
+      let armed = true;
+      const crashing = <A extends unknown[], R>(fn: (...args: A) => Promise<R>) => async (...args: A) => {
+        if (armed && ++writes >= crashAt) throw new Error('關掉分頁');
+        return fn(...args);
+      };
+      for (const store of [t.conflicts, t.store] as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>[]) {
+        for (const name of ['add', 'append', 'replace', 'remove', 'apply']) if (store[name]) store[name] = crashing(store[name]!);
+      }
+      await t.queue.flush().catch(() => undefined);
+      armed = false;
+      const items = await t.sync();
+      expect(t.queue.getSnapshot().pending).toBe(0);
+      if (last === 'B') expect(items).toMatchObject([{ fields: ['description'], body: { description: 'B', start_time: '08:00' } }]);
+      else {
+        expect(items).toEqual([]);
+        expect(t.rows[STOP]).toMatchObject({ startTime: '08:00', description: 'C' });
+      }
+    }
   });
 });

@@ -8,6 +8,7 @@ export interface NewQueuedOp {
   args?: Record<string, unknown>;
   tempId?: number;
   base?: Record<string, unknown>;
+  undone?: NewQueuedOp;
 }
 
 export interface QueuedOp extends NewQueuedOp {
@@ -16,11 +17,18 @@ export interface QueuedOp extends NewQueuedOp {
   createdAt: string;
 }
 
+export interface QueueChange {
+  put?: QueuedOp;
+  append?: NewQueuedOp;
+  remove?: readonly number[];
+}
+
 export interface OfflineQueueStore {
   list(accountId: string): Promise<QueuedOp[]>;
   append(accountId: string, op: NewQueuedOp): Promise<QueuedOp>;
   replace(accountId: string, op: QueuedOp): Promise<void>;
   remove(accountId: string, seq: number): Promise<void>;
+  apply(accountId: string, change: QueueChange): Promise<void>;
   clear(accountId: string): Promise<void>;
   getAccountId(): Promise<string | null>;
   setAccountId(accountId: string | null): Promise<void>;
@@ -30,15 +38,23 @@ export function createMemoryQueueStore(): OfflineQueueStore {
   let ops: QueuedOp[] = [];
   let nextSeq = 1;
   let accountId: string | null = null;
+  const add = (id: string, op: NewQueuedOp): QueuedOp => {
+    const queued: QueuedOp = { ...op, seq: nextSeq++, accountId: id, createdAt: new Date().toISOString() };
+    ops.push(queued);
+    return queued;
+  };
   return {
     async list(id) { return ops.filter((op) => op.accountId === id).map((op) => ({ ...op })); },
     async append(id, op) {
-      const queued: QueuedOp = { ...op, seq: nextSeq++, accountId: id, createdAt: new Date().toISOString() };
-      ops.push(queued);
-      return { ...queued };
+      return { ...add(id, op) };
     },
     async replace(id, op) { ops = ops.map((cur) => (cur.accountId === id && cur.seq === op.seq ? { ...op, accountId: id } : cur)); },
     async remove(id, seq) { ops = ops.filter((op) => !(op.accountId === id && op.seq === seq)); },
+    async apply(id, { put, append, remove = [] }) {
+      ops = ops.filter((op) => !(op.accountId === id && remove.includes(op.seq)))
+        .map((op) => (put && op.accountId === id && op.seq === put.seq ? { ...put, accountId: id } : op));
+      if (append) add(id, append);
+    },
     async clear(id) { ops = ops.filter((op) => op.accountId !== id); },
     async getAccountId() { return accountId; },
     async setAccountId(id) { accountId = id; },
@@ -81,6 +97,11 @@ export function createIdbQueueStore(opts: { indexedDB?: IDBFactory } = {}): Offl
     });
   };
 
+  const ifOwned = (store: IDBObjectStore, accountId: string, seq: number, act: () => void) => {
+    const req = store.get(seq);
+    req.onsuccess = () => { if ((req.result as QueuedOp | undefined)?.accountId === accountId) act(); };
+  };
+
   return {
     async list(accountId) {
       const rows = await run([OPS], 'readonly', (tx) => tx.objectStore(OPS).index(KEY_ACCOUNT).getAll(accountId));
@@ -94,15 +115,21 @@ export function createIdbQueueStore(opts: { indexedDB?: IDBFactory } = {}): Offl
     async replace(accountId, op) {
       await run([OPS], 'readwrite', (tx) => {
         const store = tx.objectStore(OPS);
-        const req = store.get(op.seq);
-        req.onsuccess = () => { if ((req.result as QueuedOp | undefined)?.accountId === accountId) store.put({ ...op, accountId }); };
+        ifOwned(store, accountId, op.seq, () => store.put({ ...op, accountId }));
       });
     },
     async remove(accountId, seq) {
       await run([OPS], 'readwrite', (tx) => {
         const store = tx.objectStore(OPS);
-        const req = store.get(seq);
-        req.onsuccess = () => { if ((req.result as QueuedOp | undefined)?.accountId === accountId) store.delete(seq); };
+        ifOwned(store, accountId, seq, () => store.delete(seq));
+      });
+    },
+    async apply(accountId, { put, append, remove = [] }) {
+      await run([OPS], 'readwrite', (tx) => {
+        const store = tx.objectStore(OPS);
+        if (put) ifOwned(store, accountId, put.seq, () => store.put({ ...put, accountId }));
+        for (const seq of remove) ifOwned(store, accountId, seq, () => store.delete(seq));
+        if (append) store.add({ ...append, accountId, createdAt: new Date().toISOString() });
       });
     },
     async clear(accountId) {

@@ -34,8 +34,8 @@ function followUp(c: ConflictRecord, choice: ConflictChoice): NewQueuedOp | null
   if (c.kind === 'rejected') throw new Error('被拒絕的變更只能修正或捨棄');
   const version = typeof c.theirs?.version === 'number' ? c.theirs.version : null;
   if (c.kind === 'deleteStale') {
-    if (choice === 'theirs') return null;
-    return { type: c.type, method: 'DELETE', path: version === null ? c.path : withExpectedVersion(c.path, version), ...(c.theirs ? { base: c.theirs } : {}) };
+    if (choice === 'theirs') return c.undone ?? null;
+    return { type: c.type, method: 'DELETE', path: version === null ? c.path : withExpectedVersion(c.path, version), ...(c.theirs ? { base: c.theirs } : {}), ...(c.undone && { undone: c.undone }) };
   }
   const keys = choice === 'mine' ? myChangedFields(c) : autoMergedFields(c);
   if (keys.length === 0) return null;
@@ -61,6 +61,7 @@ export function createConflictInbox({ store, queue }: { store: OfflineConflictSt
 
   let lastAccount = queue.getSnapshot().accountId;
   if (lastAccount) void refresh().catch(() => undefined);
+  store.subscribe(() => void refresh().catch(() => undefined));
   queue.subscribe(() => {
     const accountId = queue.getSnapshot().accountId;
     if (accountId === lastAccount) return;

@@ -53,6 +53,18 @@ describe.each(adapters)('離線佇列儲存（%s）', (_name, make) => {
     ]);
   });
 
+  it('一次改寫、新增、移除多筆；別的帳號的不受影響', async () => {
+    const store = make();
+    const first = await store.append('u1', { type: 'a', method: 'PATCH', path: '/1' });
+    const second = await store.append('u1', { type: 'a', method: 'PATCH', path: '/1' });
+    const other = await store.append('u2', { type: 'a', method: 'PATCH', path: '/x' });
+
+    await store.apply('u1', { put: { ...second, path: '/2' }, append: { type: 'b', method: 'PATCH', path: '/3' }, remove: [first.seq, other.seq] });
+
+    expect((await store.list('u1')).map((op) => op.path)).toEqual(['/2', '/3']);
+    expect((await store.list('u2')).map((op) => op.path)).toEqual(['/x']);
+  });
+
   it('記住目前的帳號', async () => {
     const store = make();
     expect(await store.getAccountId()).toBeNull();

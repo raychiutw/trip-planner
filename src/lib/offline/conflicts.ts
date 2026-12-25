@@ -1,7 +1,7 @@
 import { ApiError } from '../errors';
 import type { ConflictRecord, NewConflict } from './conflictStore';
 import { dirtyFields, rebaseMerge, sameValue, type Fields } from './fieldMerge';
-import type { QueuedOp } from './queueStore';
+import type { NewQueuedOp, QueuedOp } from './queueStore';
 
 export interface OfflineRebaseSpec {
   fieldGroups?: readonly (readonly string[])[];
@@ -90,16 +90,22 @@ export function combineConflict(op: QueuedOp, conflict: NewConflict, queued: rea
   if (!canCombine(conflict)) return { absorbed: [], replaced: [], conflict };
   const absorbed: QueuedOp[] = [];
   const replaced = existing.filter((c) => c.type === op.type && c.path === op.path && canCombine(c));
+  let deletion: QueuedOp | null = null;
   for (const later of queued) {
     if (later.seq <= op.seq || rowPath(later.path) !== op.path) continue;
-    if (later.method === 'DELETE') return { absorbed, replaced, requeue: op.base ? { ...later, base: op.base } : later };
+    if (later.method === 'DELETE') { deletion = later; break; }
     if (later.method !== 'PATCH' || later.type !== op.type) break;
     absorbed.push(later);
   }
-  if (absorbed.length === 0 && replaced.length === 0) return { absorbed, replaced, conflict };
+  if (!deletion && absorbed.length === 0 && replaced.length === 0) return { absorbed, replaced, conflict };
 
   const edits: Edit[] = [...replaced, conflict, ...absorbed];
   const edit = edits.reduce(combineEdits);
+  if (deletion) {
+    const base = edit.base ?? undefined;
+    const undone: NewQueuedOp = { type: op.type, method: op.method, path: op.path, args: op.args, body: edit.body, base };
+    return { absorbed, replaced, requeue: { ...deletion, base: base ?? deletion.base, undone } };
+  }
   const { theirs } = conflict;
   const combined = { ...conflict, ...edit };
   if (conflict.kind !== 'stale' || !theirs || typeof theirs.version !== 'number') return { absorbed, replaced, conflict: combined };
@@ -108,6 +114,29 @@ export function combineConflict(op: QueuedOp, conflict: NewConflict, queued: rea
   const unsent = unsentFields(edit, theirs);
   if (unsent.length === 0) return { absorbed, replaced };
   return { absorbed, replaced, requeue: { ...(absorbed[absorbed.length - 1] ?? op), ...rebaseOnto(edit, unsent, theirs) } };
+}
+
+export type AfterSaved = { keep: ConflictRecord } | { send: NewQueuedOp } | 'done';
+
+export function withoutSaved(record: ConflictRecord, saved: Edit & Pick<QueuedOp, 'method' | 'path'>, spec?: ConflictAwareSpec): AfterSaved | null {
+  if (saved.method !== 'PATCH' || record.method !== 'PATCH' || record.path !== saved.path) return null;
+  const now = withoutVersion(saved.body);
+  const ours = asFields(record.body) ?? {};
+  const settled = (saved.base ? dirtyFields(saved.base, now) : Object.keys(now)).filter((f) => f in ours);
+  if (settled.length === 0) return null;
+
+  const latest = pick(now, settled);
+  const body = pick(ours, Object.keys(ours).filter((f) => !settled.includes(f)));
+  const base = record.base && { ...record.base, ...latest };
+  const theirs = record.theirs && { ...record.theirs, ...latest };
+  const left = base ? dirtyFields(base, withoutVersion(body)) : Object.keys(withoutVersion(body));
+  if (left.length === 0) return 'done';
+  const groupOf = (f: string) => spec?.rebase?.fieldGroups?.find((g) => g.includes(f)) ?? [f];
+  const fields = record.fields.filter((f) => groupOf(f).some((g) => left.includes(g)));
+  if (record.fields.length > 0 && fields.length === 0) {
+    return { send: { type: record.type, method: record.method, path: record.path, args: record.args, body, base: base ?? undefined } };
+  }
+  return { keep: { ...record, body, base, theirs, fields } };
 }
 
 function rejectedConflict(op: QueuedOp, error: ApiError): NewConflict {

@@ -14,6 +14,7 @@ import type { paths } from '../api/schema';
 import { typedApiRaw } from './api/typed';
 import { requestTravelRecompute } from './travelRecompute';
 import { EVENT } from './events';
+import { getOfflineQueue } from './offline';
 import { resolveTempId, sendOrQueue } from './offline/sendOrQueue';
 import { newTempId, offlineEntryFields, optimisticEntry } from './offline/tripOfflineOps';
 import type { NewQueuedOp } from './offline/queueStore';
@@ -117,6 +118,7 @@ async function callOrQueue<T>(op: NewQueuedOp, send: () => Promise<RawResult>, a
   }
   if (!sent.queued) {
     const raw = sent.result;
+    if (raw.ok) void getOfflineQueue().markSaved(op).catch(() => undefined);
     return call<T>(() => Promise.resolve(raw), after);
   }
   const entryId = after.entryId ?? after.entryIdFrom?.(optimistic);
