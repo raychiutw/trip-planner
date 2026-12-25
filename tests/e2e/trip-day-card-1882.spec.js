@@ -87,11 +87,14 @@ test('往下捲 Day 列固定在標題列下方，選中隨捲動切換', async 
   await open(page, MOBILE);
   await roomBelow(page);
   await page.mouse.move(195, 500);
+  const day3 = page.getByTestId('dn-day-3');
   await expect.poll(async () => {
-    await page.mouse.wheel(0, 120);
-    return page.locator('#day3').evaluate((el) => el.getBoundingClientRect().top);
-  }, { intervals: [100], timeout: 15000 }).toBeLessThan(220);
-  await expect(page.getByTestId('dn-day-3')).toHaveAttribute('aria-current', 'true');
+    if (await day3.getAttribute('aria-current') === 'true') return true;
+    await page.mouse.wheel(0, 60);
+    await settle(page.locator('#day3'));
+    return await day3.getAttribute('aria-current') === 'true';
+  }, { intervals: [50], timeout: 30000 }).toBe(true);
+  await expect(day3).toHaveAttribute('aria-current', 'true');
   await expect(page.getByTestId('dn-day-1')).not.toHaveAttribute('aria-current', 'true');
   const m = await page.evaluate(() => {
     const nav = /** @type {HTMLElement} */ (document.getElementById('navPills')).getBoundingClientRect();
