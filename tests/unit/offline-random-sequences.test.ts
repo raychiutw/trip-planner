@@ -4,17 +4,23 @@ import { EXPENSE_OFFLINE_OPS } from '../../src/lib/expense/ops';
 import { createConflictInbox, type ConflictChoice, type ConflictPick } from '../../src/lib/offline/conflictInbox';
 import { createMemoryConflictStore, type ConflictRecord } from '../../src/lib/offline/conflictStore';
 import { createOfflineQueue, type OfflineSend } from '../../src/lib/offline/queueEngine';
-import { createMemoryQueueStore, type NewQueuedOp } from '../../src/lib/offline/queueStore';
+import { createMemoryQueueStore, type EnteredAt, type NewQueuedOp } from '../../src/lib/offline/queueStore';
 import type { ErrorCodeType } from '../../src/types/api';
 
 const PATH = '/api/trips/t1/expenses/e1';
-const MONEY = ['amount', 'splits'];
-const FIELDS = ['title', 'note', ...MONEY];
-const SEQUENCES = Number(process.env.OFFLINE_SEQUENCES ?? 1500);
+const VALUES = { title: ['T0', 'T1', 'T2'], note: ['N0', 'N1', 'N2'], amount: [1000, 1300, 1500], currency: ['JPY', 'TWD'], splits: ['a', 'a+b'] } as const;
+type Field = keyof typeof VALUES;
+const FIELDS = Object.keys(VALUES) as Field[];
+const MONEY: readonly Field[] = ['amount', 'currency', 'splits'];
+const SEQUENCES = Number(process.env.OFFLINE_SEQUENCES ?? 3000);
 const FIRST_SEED = Number(process.env.OFFLINE_SEED ?? 1);
 
 type Fields = Record<string, unknown>;
 type Row = Fields & { version: number };
+type Shown = Record<Field, Set<unknown>>;
+interface Input { field: Field; value: unknown; order: number; stamp?: number; seenVersion: number; shownAs: unknown; typedOver?: Input; money: Shown; landed: boolean; saved: boolean; matched: boolean; givenUp: boolean; declined: boolean }
+const startOf = ({ shownAs, typedOver }: Input): unknown => (!typedOver || typedOver.saved ? shownAs : startOf(typedOver));
+interface Write { version: number; order: number | null }
 
 function randomFrom(seed: number) {
   let a = seed;
@@ -30,13 +36,16 @@ async function runSequence(seed: number) {
   const random = randomFrom(seed);
   const chance = (p: number) => random() < p;
   const oneOf = <T>(items: readonly T[]) => items[Math.floor(random() * items.length)]!;
+  const otherThan = (f: Field, now: unknown) => oneOf((VALUES[f] as readonly unknown[]).filter((v) => v !== now));
+  const forEachField = <T>(of: (f: Field) => T) => Object.fromEntries(FIELDS.map((f) => [f, of(f)])) as Record<Field, T>;
   const log: string[] = [];
   const problems: string[] = [];
   const show = (what: string, value?: unknown) => log.push(value === undefined ? what : `${what} ${JSON.stringify(value)}`);
   const fail = (status: number, code: string, extra = {}) => new ApiError(code as ErrorCodeType, status, undefined, { error: { code, ...extra } });
 
   const startsOffline = chance(0.25);
-  let row: Row | null = startsOffline ? null : { id: 'e1', ...Object.fromEntries(FIELDS.map((f) => [f, `${f}0`])), version: 1 };
+  let row: Row | null = startsOffline ? null : { id: 'e1', ...forEachField((f) => VALUES[f][0]), version: 1 };
+  let writes = forEachField((): Write => ({ version: 1, order: null }));
   let online = true;
   let dropAfter = Infinity;
   let refusePut = false;
@@ -44,49 +53,64 @@ async function runSequence(seed: number) {
   let refuseDelete = false;
   let partnerInterrupts = 0;
   let deleted = false;
+  const seenAtDelete: Fields[] = [];
 
-  const typed = new Map<unknown, { order: number; startedFrom: unknown; money: Fields }>();
-  const latest: Record<string, string> = {};
-  const landed = new Set<unknown>();
-  const givenUp = new Set<unknown>();
-  const declined = new Set<unknown>();
-  const overwritable = new Set<unknown>();
-  const chosen = new Set<unknown>();
-  const shownBeforeDelete = new Set<unknown>();
+  const inputs: Input[] = [];
+  let agreed: Partial<Record<Field, { value: unknown; version: number }>> = {};
+  const hasAgreed = (f: Field, value: unknown) => !!agreed[f] && (writes[f].version <= agreed[f].version || agreed[f].value === value);
+  const chosen = forEachField(() => new Set<unknown>());
+  const shown: Partial<Record<Field, { value: unknown; version: number }>> = {};
+  const markShown = (f: Field, value: unknown, version: number) => { if (version >= (shown[f]?.version ?? 0)) shown[f] = { value, version }; };
+  let direct: EnteredAt | null = null;
   let clock = 1_800_000_000_000;
-  let order = 0;
+
+  const inputAt = (field: string, stamp: number | undefined) => inputs.filter((i) => i.field === field && stamp !== undefined && i.stamp === stamp).at(-1);
+  const latestOf = (field: Field) => inputs.filter((i) => i.field === field).at(-1);
 
   const partnerEdits = () => {
     if (!row) return;
     const f = oneOf(FIELDS);
-    order += 1;
-    const value = oneOf([`${f}-旅伴${order}`, `${f}-旅伴${order}`, `${f}0`, latest[f] ?? `${f}0`]);
-    if (row[f] === value) return;
+    const mine = latestOf(f)?.value;
+    const value = mine !== undefined && mine !== row[f] && chance(0.4) ? mine : otherThan(f, row[f]);
     row = { ...row, [f]: value, version: row.version + 1 };
-    show('旅伴修改', value);
+    writes = { ...writes, [f]: { version: row.version, order: null } };
+    show('旅伴修改', { [f]: value, version: row.version });
   };
 
-  const checkSave = (before: Row, after: Row, fields: Fields) => {
-    for (const [f, value] of Object.entries(fields)) {
-      const now = before[f];
-      if (now === value) continue;
-      const mine = typed.get(value);
-      if (declined.has(value)) problems.push(`選了「對方的」卻存入 ${String(value)}`);
-      if (overwritable.has(now)) continue;
-      const mineBefore = typed.get(now);
-      if (mine && mineBefore && landed.has(now) ? mineBefore.order > mine.order : !mine || now !== mine.startedFrom) problems.push(`${String(value)} 蓋掉 ${String(now)}`);
-    }
-    for (const [f, value] of Object.entries(fields)) {
-      const mine = typed.get(value);
-      if (!mine || !MONEY.includes(f)) continue;
-      for (const g of MONEY) {
-        if (!typed.has(after[g]) && !chosen.has(after[g]) && after[g] !== mine.money[g]) problems.push(`${String(value)} 配上沒看過的 ${String(after[g])}`);
+  const checkSave = (before: Row, after: Row, fields: Fields, sending: EnteredAt) => {
+    const seen = (g: Field) => writes[g].order !== null || hasAgreed(g, after[g]) || g in fields || latestOf(g)?.value === after[g];
+    for (const f of FIELDS.filter((name) => name in fields)) {
+      const value = fields[f];
+      const input = inputAt(f, sending[f]);
+      if (!input || input.value !== value) {
+        if (!chosen[f].has(value)) problems.push(`存入沒有輸入也沒有選過的 ${f}=${String(value)}`);
+        continue;
       }
+      const isBesideNewer = MONEY.includes(f) && MONEY.some((g) => g in fields && (inputAt(g, sending[g])?.order ?? 0) > input.order);
+      if (input.declined && !isBesideNewer) problems.push(`選了「對方的」卻存入 ${f}=${String(value)}`);
+      if (before[f] !== value && !hasAgreed(f, before[f])) {
+        const { order } = writes[f];
+        if (input.landed) problems.push(`${f}=${String(value)} 已經存好過，又蓋掉 ${String(before[f])}`);
+        else if (order === null ? startOf(input) !== before[f] : order > input.order) problems.push(`${f}=${String(value)} 蓋掉 ${String(before[f])}`);
+      }
+      if (!MONEY.includes(f)) continue;
+      for (const g of MONEY) if (!seen(g) && !input.money[g].has(after[g])) problems.push(`${f}=${String(value)} 配上沒看過的 ${g}=${String(after[g])}`);
     }
   };
 
-  const stale = () => {
-    for (const value of Object.values(row!)) if (typed.has(value)) landed.add(value);
+  const markLanded = (fields: Fields, sending: EnteredAt, isSaved: boolean) => {
+    for (const f of FIELDS.filter((name) => name in fields)) {
+      const input = inputAt(f, sending[f]);
+      if (input) Object.assign(input, { landed: true, saved: input.saved || isSaved });
+    }
+  };
+
+  const stale = (fields: Fields, sending: EnteredAt) => {
+    for (const f of FIELDS) if (latestOf(f)?.value === row![f]) latestOf(f)!.matched = true;
+    const same = (f: string) => fields[f] === row![f];
+    const besideMoney = MONEY.map((f) => inputAt(f, sending[f])).find((i) => i && i.field in fields);
+    const wholeMoney = MONEY.every((f) => (f in fields ? same(f) : besideMoney?.money[f].has(row![f])));
+    markLanded(Object.fromEntries(Object.entries(fields).filter(([f]) => same(f) && (wholeMoney || !MONEY.includes(f as Field)))), sending, false);
     return fail(409, 'STALE_ENTRY', { current: { ...row } });
   };
 
@@ -94,6 +118,9 @@ async function runSequence(seed: number) {
     problems.push(`${method} 沒有帶版本`);
     return fail(400, 'DATA_VALIDATION');
   };
+
+  const conflicts = createMemoryConflictStore();
+  const store = createMemoryQueueStore();
 
   const send: OfflineSend = async (method, url, body) => {
     if (!online || dropAfter-- <= 0) throw fail(0, 'NET_OFFLINE');
@@ -104,8 +131,9 @@ async function runSequence(seed: number) {
     if (method === 'PUT') {
       if (refusePut) throw fail(400, 'DATA_VALIDATION', { reason: 'CURRENCY_NOT_ALLOWED' });
       row = { id: 'e1', ...(body as Fields), version: 1 };
+      writes = forEachField((f) => ({ version: 1, order: inputs.find((i) => i.field === f && i.value === row![f])?.order ?? 0 }));
       show('  雲端：新增', body);
-      for (const value of Object.values(body as Fields)) landed.add(value);
+      for (const input of inputs) if (input.value === row[input.field]) input.matched = true;
       return { ...row };
     }
     if (!row) {
@@ -117,27 +145,28 @@ async function runSequence(seed: number) {
       if (refuseDelete) throw fail(409, 'DATA_CONFLICT', { reason: 'EXPENSE_MEMBER_IN_USE' });
       const seen = new URLSearchParams(url.split('?')[1]).get('expectedVersion');
       if (seen === null) throw unversioned(method);
-      if (Number(seen) !== row.version) throw stale();
+      if (Number(seen) !== row.version) throw stale({}, {});
       show('  雲端：刪除');
-      for (const f of FIELDS) if (!shownBeforeDelete.has(row[f]) && !typed.has(row[f])) problems.push(`刪掉沒看過的 ${String(row[f])}`);
+      for (const f of FIELDS) if (writes[f].order === null && writes[f].version > (shown[f]?.version ?? 0) && shown[f]?.value !== row[f] && !seenAtDelete.some((view) => view[f] === row![f]) && !inputs.some((i) => i.field === f && i.landed && i.value === row![f])) problems.push(`刪掉沒看過的 ${f}=${String(row[f])}`);
       row = null;
       deleted = true;
       return {};
     }
     const { expectedVersion, ...fields } = body as Row & { expectedVersion: number };
+    const sending = direct ?? (await store.list('u1'))[0]?.entered ?? {};
     if (expectedVersion === undefined) throw unversioned(method);
-    if (expectedVersion !== row.version) throw stale();
+    if (expectedVersion !== row.version) throw stale(fields, sending);
     if (refusePatch) throw fail(400, 'DATA_VALIDATION');
-    show('  雲端：存入', fields);
     const before = row;
     row = { ...row, ...fields, version: row.version + 1 };
-    checkSave(before, row, fields);
-    for (const value of Object.values(fields)) if (typed.has(value)) landed.add(value);
+    show('  雲端：存入', { ...fields, version: row.version });
+    checkSave(before, row, fields, sending);
+    for (const f of FIELDS) if (f in fields) writes = { ...writes, [f]: { version: row.version, order: inputAt(f, sending[f])?.order ?? 0 } };
+    markLanded(fields, sending, true);
+    for (const f of FIELDS) if (latestOf(f)?.value === row[f]) latestOf(f)!.matched = true;
     return { ...row };
   };
 
-  const conflicts = createMemoryConflictStore();
-  const store = createMemoryQueueStore();
   const openTab = async () => {
     const queue = createOfflineQueue({ send, store, ops: EXPENSE_OFFLINE_OPS, conflicts });
     await queue.setAccount('u1');
@@ -146,80 +175,112 @@ async function runSequence(seed: number) {
   let { queue, inbox } = await openTab();
 
   let cached: Row | null = row && { ...row };
-  const view = async (): Promise<{ seen: Row; pending: Set<string> } | null> => {
-    let seen = cached && { ...cached };
-    const pending = new Set<string>();
+  interface View { seen: Row; raw: Row; pending: Partial<Record<Field, Input>> }
+  const view = async (): Promise<View | null> => {
+    let raw = cached && { ...cached };
+    let seen = raw;
+    let pending: View['pending'] = {};
     for (const op of await queue.listPending()) {
       const { expectedVersion: _v, ...fields } = (op.body ?? {}) as Fields;
       if (op.method === 'DELETE') seen = null;
-      else if (op.method === 'PUT') seen = { id: 'e1', ...fields, version: 0 };
-      else seen = seen && { ...seen, ...fields, version: seen.version };
-      for (const f of Object.keys(fields)) pending.add(f);
+      else if (op.method === 'PUT') {
+        seen = raw = { id: 'e1', ...fields, version: 0 };
+        pending = {};
+      } else {
+        seen = seen && { ...seen, ...fields, version: seen.version };
+        for (const f of Object.keys(fields)) pending[f as Field] = inputAt(f, op.entered?.[f]) ?? ({ field: f, value: fields[f], shownAs: op.base?.[f] } as Input);
+      }
     }
-    return seen && { seen, pending };
+    return seen && raw && { seen, raw, pending };
   };
   const reload = () => { cached = row && { ...row }; };
 
-  const type = ({ seen, pending }: { seen: Fields; pending: Set<string> }, picked = FIELDS.filter(() => chance(0.4))): Fields => {
-    for (const f of FIELDS) shownBeforeDelete.add(seen[f]);
-    order += 1;
-    const root = (f: string) => (pending.has(f) && typed.has(seen[f]) ? typed.get(seen[f])!.startedFrom : seen[f]);
-    const money = Object.fromEntries(MONEY.map((f) => [f, root(f)]));
-    return Object.fromEntries((picked.length ? picked : [oneOf(FIELDS)]).map((f) => {
-      const value = `${f}-我${order}`;
-      typed.set(value, { order, startedFrom: root(f), money });
-      latest[f] = value;
-      return [f, value];
-    }));
+  const type = ({ seen, raw, pending }: View, picked = FIELDS.filter(() => chance(0.3))): { fields: Fields; made: Input[] } => {
+    const typedOver = (f: Field) => {
+      const before = pending[f];
+      const partnerTypedTheSame = !!before && raw.version > before.seenVersion && raw[f] === seen[f];
+      return partnerTypedTheSame ? undefined : before;
+    };
+    for (const f of FIELDS) if (!pending[f] || raw[f] === seen[f]) markShown(f, seen[f], raw.version);
+    const money = forEachField((f) => new Set([seen[f], ...(pending[f] ? [startOf(pending[f]!)] : [])]));
+    const made = (picked.length ? picked : [oneOf(FIELDS)]).map((field): Input => {
+      const value = otherThan(field, seen[field]);
+      return { field, value, order: 0, seenVersion: raw.version, shownAs: seen[field], typedOver: typedOver(field), money, landed: false, saved: false, matched: false, givenUp: false, declined: false };
+    });
+    for (const input of made) inputs.push(Object.assign(input, { order: inputs.length + 1 }));
+    return { fields: Object.fromEntries(made.map((i) => [i.field, i.value])), made };
   };
+  const stampWith = (made: Input[], entered: EnteredAt | undefined) => { for (const input of made) input.stamp = entered?.[input.field]; };
   const patch = (seen: Row, fields: Fields): NewQueuedOp => ({ type: 'expense.patch', method: 'PATCH', path: PATH, body: { ...fields, expectedVersion: seen.version }, base: seen });
+  const enqueuePatch = async (now: View, picked?: Field[]) => {
+    const { fields, made } = type(now, picked);
+    show('離線修改', { ...fields, seen: now.seen.version });
+    stampWith(made, (await queue.enqueue(patch(now.seen, fields))).entered);
+  };
   const create = async () => {
-    const fields = type({ seen: {}, pending: new Set() }, FIELDS);
+    const empty = { version: 0 } as Row;
+    const { fields } = type({ seen: empty, raw: empty, pending: {} }, FIELDS);
     show('離線新增', fields);
     await queue.enqueue({ type: 'expense.put', method: 'PUT', path: PATH, body: fields });
   };
 
-  const keptValues = async () => JSON.stringify([await queue.listPending(), await conflicts.list('u1')].flat().map((x) => [x.body, x.undone?.body]));
+  const isKept = async (input: Input) => {
+    const items = [...(await queue.listPending()), ...(await conflicts.list('u1'))];
+    return items.some((x) => {
+      const body = (x.body ?? {}) as Fields;
+      if (x.method === 'PUT') return body[input.field] === input.value;
+      return [x, x.undone].some((e) => e && input.field in ((e.body ?? {}) as Fields) && e.entered?.[input.field] === input.stamp);
+    });
+  };
+  const clashing = (c: ConflictRecord) => FIELDS.filter((f) => c.fields.includes(f));
   const choiceFor = (item: ConflictRecord): ConflictChoice => (item.kind === 'rejected' ? 'discard' : oneOf(['mine', 'theirs'] as const));
   const resolve = async (picks: ConflictPick[]) => {
     const alone = picks.length === 1 && (await queue.listPending()).length === 0 && (await conflicts.list('u1')).length === 1;
+    const agreedBefore = { ...agreed };
+    const givenUpNow = new Map<ConflictRecord, Input[]>();
     for (const { seen, choice } of picks) {
-      const shown = (seen.body ?? {}) as Fields;
-      const mayOverwrite = choice === 'mine' ? (seen.kind === 'deleteStale' ? FIELDS : seen.fields) : [];
-      for (const f of mayOverwrite) overwritable.add(seen.theirs?.[f]);
-      if (choice === 'mine') {
-        for (const f of seen.fields) {
-          const value = f in shown ? shown[f] : seen.base?.[f];
-          chosen.add(value);
-          declined.delete(value);
+      const body = (seen.body ?? {}) as Fields;
+      const version = Number(seen.theirs?.version ?? 0);
+      for (const f of seen.kind === 'deleteStale' ? FIELDS : clashing(seen)) markShown(f, seen.theirs?.[f], version);
+      if (seen.kind === 'deleteStale' && choice === 'mine' && seen.theirs) seenAtDelete.push(seen.theirs);
+      if (seen.kind === 'stale') {
+        const asked = clashing(seen);
+        for (const f of FIELDS.filter((name) => (asked.includes(name) ? choice === 'mine' : name in body))) {
+          if (version >= (agreed[f]?.version ?? 0)) agreed[f] = { value: seen.theirs?.[f], version };
+          if (!(f in body)) chosen[f].add(seen.base?.[f]);
+          else if (asked.includes(f)) for (const i of inputs) if (i.field === f && i.stamp === seen.entered?.[f]) i.declined = false;
         }
       }
-      for (const f of seen.kind === 'deleteStale' ? FIELDS : seen.fields) shownBeforeDelete.add(seen.theirs?.[f]);
-      if (choice === 'theirs') for (const f of seen.fields) declined.add(shown[f]);
+      if (choice === 'mine' || seen.kind === 'deleteStale') continue;
+      const dropped = inputs.filter((i) => i.field in body && (choice === 'discard' || seen.fields.includes(i.field)) && !i.givenUp
+        && i.value === body[i.field]);
+      for (const input of dropped) Object.assign(input, { givenUp: true, declined: input.stamp === seen.entered?.[input.field] });
+      givenUpNow.set(seen, dropped);
     }
     const { allApplied } = await inbox.resolveAll(picks);
     show('  結果', { allApplied });
     const left = await conflicts.list('u1');
     const pending = await queue.listPending();
-    const waiting = await keptValues();
     for (const { seen, choice } of picks) {
-      const shown = (seen.body ?? {}) as Fields;
-      const refused = left.some((c) => c.id === seen.id);
-      if (refused) {
-        for (const value of Object.values(shown)) declined.delete(value);
+      const body = (seen.body ?? {}) as Fields;
+      if (left.some((c) => c.id === seen.id)) {
+        for (const input of givenUpNow.get(seen) ?? []) input.givenUp = input.declined = false;
+        if (!allApplied) agreed = agreedBefore;
         if (allApplied) problems.push('沒有套用卻沒說明');
         continue;
       }
-      if (choice !== 'mine') {
-        for (const [f, value] of Object.entries(shown)) if (choice === 'discard' || seen.fields.includes(f)) givenUp.add(value);
-        continue;
+      if (seen.kind === 'stale' && seen.theirs) {
+        for (const input of inputs) {
+          const isResent = input.field in body && input.stamp === seen.entered?.[input.field] && (choice === 'mine' || !seen.fields.includes(input.field));
+          if (isResent) Object.assign(input, { shownAs: seen.theirs[input.field], typedOver: undefined });
+        }
       }
-      if (deleted || !allApplied) continue;
+      if (choice !== 'mine' || deleted || !allApplied) continue;
       if (seen.kind === 'deleteStale' && ![...pending, ...left].some((x) => x.method === 'DELETE')) problems.push('選了「仍要刪除」但沒有生效');
-      for (const f of seen.fields) {
-        const value = shown[f];
-        if (f in shown && typed.has(value) && !landed.has(value) && latest[f] === value && !waiting.includes(`"${String(value)}"`) && row?.[f] !== value) problems.push(`選了「你的」但 ${String(value)} 沒有生效`);
-        if (alone && row && pending.length === 0 && left.length === 0 && row[f] !== (f in shown ? value : seen.base?.[f])) problems.push(`選了「你的」但 ${f} 是 ${String(row[f])}`);
+      if (!alone || !row || pending.length > 0 || left.length > 0) continue;
+      for (const f of clashing(seen)) {
+        const wanted = f in body ? body[f] : seen.base?.[f];
+        if (row[f] !== wanted) problems.push(`選了「你的」但 ${f} 是 ${String(row[f])}`);
       }
     }
   };
@@ -227,17 +288,18 @@ async function runSequence(seed: number) {
   const actions: Record<string, () => Promise<unknown>> = {
     async 離線修改() {
       const now = await view();
-      if (!now) return;
-      const fields = type(now);
-      show('離線修改', fields);
-      await queue.enqueue(patch(now.seen, fields));
+      if (now) await enqueuePatch(now);
     },
     async 直接存檔() {
       const now = await view();
       if (!now || !row || queue.getSnapshot().pending > 0 || now.seen.version !== row.version) return;
-      const op = await queue.stamp(patch(now.seen, type(now)));
+      const { fields, made } = type(now);
+      const op = await queue.stamp(patch(now.seen, fields));
+      stampWith(made, op.entered);
       show('直接存檔', op.body);
-      await send('PATCH', PATH, op.body);
+      direct = op.entered!;
+      await send('PATCH', PATH, op.body).finally(() => { direct = null; });
+      if (chance(0.3)) partnerEdits();
       await queue.markSaved(op);
       reload();
     },
@@ -247,11 +309,16 @@ async function runSequence(seed: number) {
       show('旅伴刪除');
       row = null;
     },
+    async 重新整理() {
+      show('重新整理');
+      reload();
+    },
     async 離線刪除() {
       const now = await view();
       if (!now || !chance(0.5)) return;
-      show('離線刪除');
-      for (const f of FIELDS) shownBeforeDelete.add(now.seen[f]);
+      show('離線刪除', { seen: now.seen.version });
+      seenAtDelete.push(now.seen, Object.fromEntries(FIELDS.map((f) => [f, now.pending[f] && startOf(now.pending[f]!)])));
+      for (const f of FIELDS) if (!now.pending[f] || now.raw[f] === now.seen[f]) markShown(f, now.seen[f], now.raw.version);
       await queue.enqueue({ type: 'expense.delete', method: 'DELETE', path: `${PATH}?expectedVersion=${now.seen.version}`, base: now.seen });
     },
     async 同步() {
@@ -267,7 +334,7 @@ async function runSequence(seed: number) {
       refuseDelete = false;
       partnerInterrupts = 0;
       dropAfter = Infinity;
-      if (chance(0.7)) reload();
+      if (chance(0.5)) reload();
     },
     async 選擇() {
       const items = await conflicts.list('u1');
@@ -278,7 +345,7 @@ async function runSequence(seed: number) {
       show('選擇', { ...seen, choice, online });
       await resolve([{ seen, choice }]);
       online = true;
-      if (chance(0.7)) reload();
+      if (chance(0.5)) reload();
     },
     async 看完清單再整批套用() {
       const picks = (await conflicts.list('u1')).filter(() => chance(0.8)).map((seen) => ({ seen, choice: choiceFor(seen) }));
@@ -289,7 +356,7 @@ async function runSequence(seed: number) {
       online = chance(0.8);
       await resolve(picks);
       online = true;
-      if (chance(0.7)) reload();
+      if (chance(0.5)) reload();
     },
     async 修正後存檔() {
       const item = (await conflicts.list('u1')).find((c) => c.method !== 'DELETE');
@@ -301,12 +368,13 @@ async function runSequence(seed: number) {
       else {
         const now = await view();
         if (!now) return;
-        const fields = type(now, FIELDS.filter((f) => f in (item.body as Fields)));
-        show('修正後存檔', fields);
-        await queue.enqueue(patch(now.seen, fields));
+        await enqueuePatch(now, FIELDS.filter((f) => f in (item.body as Fields)));
       }
+      const body = item.body as Fields;
+      for (const input of inputs) if (input.field in body && (item.method === 'PUT' ? input.value === body[input.field] : input.stamp === item.entered?.[input.field])) input.givenUp = true;
+      show('修正後存檔');
       await inbox.resolve(item, 'fixed');
-      if (chance(0.7)) reload();
+      if (chance(0.5)) reload();
     },
     async 重開分頁() {
       clock -= Math.floor(random() * 3) * 3600_000;
@@ -317,17 +385,18 @@ async function runSequence(seed: number) {
 
   vi.setSystemTime(clock);
   if (startsOffline) await create();
+  const names = [...Object.keys(actions), '離線修改', '旅伴修改', '旅伴修改', '同步'];
   for (let step = 0; step < 24 && problems.length === 0; step++) {
     deleted = false;
     vi.setSystemTime(clock += Math.floor(random() * 3));
-    await actions[oneOf(Object.keys(actions))]!();
-    if (deleted) for (const value of typed.keys()) givenUp.add(value);
+    await actions[oneOf(names)]!();
+    if (deleted) for (const input of inputs) input.givenUp = true;
     const records = await conflicts.list('u1');
     if (records.some((c) => c.kind === 'stale' && c.fields.length === 0)) problems.push('留下沒有內容的衝突');
-    if (records.filter((c) => c.kind === 'rejected' && c.errorCode === 'DATA_NOT_FOUND').length > 0 && records.some((c) => c.method === 'PUT')) problems.push('新增被拒絕後，之後的修改變成另一筆');
-    const kept = await keptValues();
-    for (const value of Object.values(latest)) {
-      if (!landed.has(value) && !givenUp.has(value) && !kept.includes(`"${value}"`)) problems.push(`找不到 ${value}`);
+    if (records.some((c) => c.kind === 'rejected' && c.errorCode === 'DATA_NOT_FOUND') && records.some((c) => c.method === 'PUT')) problems.push('新增被拒絕後，之後的修改變成另一筆');
+    for (const f of FIELDS) {
+      const input = latestOf(f);
+      if (input && !input.landed && !input.matched && !input.givenUp && startOf(input) !== input.value && !(await isKept(input))) problems.push(`找不到 ${f}=${String(input.value)}`);
     }
   }
   return { log, problems };
@@ -339,6 +408,6 @@ afterEach(() => { vi.useRealTimers(); });
 it('離線修改、旅伴修改、刪除、拒絕、同步、選擇與重開分頁任意交錯：最後輸入的值不會消失，也不會蓋掉沒看過的旅伴內容', async () => {
   for (let seed = FIRST_SEED; seed < FIRST_SEED + SEQUENCES; seed++) {
     const { log, problems } = await runSequence(seed);
-    expect(problems, `種子 ${seed}\n${log.join('\n')}`).toEqual([]);
+    expect(problems, `種子 ${seed} ${problems.join("；")}\n${log.join('\n')}`).toEqual([]);
   }
 });

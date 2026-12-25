@@ -1,25 +1,35 @@
-import type { ConflictRecord, NewConflict } from './conflictStore';
-import { asFields, dirtyFields, pick, rebaseMerge, sameValue, type Fields } from './fieldMerge';
-import type { EnteredAt, NewQueuedOp, QueuedOp } from './queueStore';
-import { versionOf, withoutVersion } from './rowVersion';
+import type { ConflictRecord } from './conflictStore';
+import { asFields, dirtyFields, pick, sameValue, type Fields } from './fieldMerge';
+import type { EnteredAt, NewQueuedOp, QueuedOp, SeenVersions } from './queueStore';
+import { bodyVersion, versionOf, withoutVersion } from './rowVersion';
 
-export type Edit = Pick<QueuedOp, 'body'> & { base?: Fields | null };
-export type StampedEdit = Edit & { entered: EnteredAt };
-type HistoryEdit = StampedEdit & Pick<NewQueuedOp, 'refusedAt'>;
+export type FieldGroups = readonly (readonly string[])[];
+export type Edit = Pick<QueuedOp, 'body' | 'unseen'> & { base?: Fields | null };
+interface Stamps { entered: EnteredAt; seenVersions: SeenVersions }
+export type StampedEdit = Edit & Stamps;
 
-export function withEntered<T extends { body?: unknown; entered?: EnteredAt }>(item: T, fallback: number): T & { entered: EnteredAt } {
-  return { ...item, entered: Object.fromEntries(Object.keys(withoutVersion(item.body)).map((f) => [f, item.entered?.[f] ?? fallback])) };
+export const baseVersion = ({ base, body }: Edit) => versionOf(base?.version) ?? bodyVersion(body);
+
+export function withEntered<T extends Edit & Partial<Stamps>>(item: T, fallback: number): T & Stamps {
+  const changed = changedFields(item);
+  const entered = item.entered ? pick(item.entered, item.unseen ? Object.keys(withoutVersion(item.body)) : changed) : Object.fromEntries(changed.map((f) => [f, fallback]));
+  const typed = Object.keys(entered);
+  const version = baseVersion(item);
+  return {
+    ...item,
+    entered,
+    seenVersions: { ...(version !== null && Object.fromEntries(typed.map((f) => [f, version]))), ...pick(item.seenVersions ?? {}, typed) },
+  };
 }
 
 export const stampedOp = (op: QueuedOp) => withEntered(op, Date.parse(op.createdAt) || 0);
-export const stampedConflict = (c: ConflictRecord) => withEntered(c, c.id);
-export const refusalOf = (c: NewConflict) => versionOf(c.theirs?.version) ?? undefined;
-export const recordedEdit = (c: ConflictRecord): HistoryEdit => ({ ...stampedConflict(c), refusedAt: refusalOf(c) });
-export const undoneEdit = (undone: NewQueuedOp | undefined): HistoryEdit[] => (undone ? [withEntered(undone, 0)] : []);
+export const stampedConflict = (c: ConflictRecord) => ({ ...withEntered(c, c.id), unseen: [...(c.unseen ?? []), ...c.fields] });
+export const undoneEdit = (undone: NewQueuedOp | undefined): StampedEdit[] => (undone ? [withEntered(undone, 0)] : []);
 
-export function changedFields({ body, base }: Edit): string[] {
+export function changedFields({ body, base, unseen = [] }: Edit): string[] {
   const ours = withoutVersion(body);
-  return base ? dirtyFields(base, ours) : Object.keys(ours);
+  const dirty = base && dirtyFields(base, ours);
+  return Object.keys(ours).filter((f) => !dirty || dirty.includes(f) || unseen.includes(f));
 }
 
 export function unsentFields(edit: Edit, theirs: Fields): string[] {
@@ -27,63 +37,59 @@ export function unsentFields(edit: Edit, theirs: Fields): string[] {
   return changedFields(edit).filter((f) => !sameValue(ours[f], theirs[f]));
 }
 
-const seenVersion = (e: HistoryEdit) => versionOf(e.base?.version) ?? versionOf(asFields(e.body)?.expectedVersion);
+export const unitsOf = (fields: readonly string[], groups: FieldGroups): readonly (readonly string[])[] =>
+  [...groups.filter((g) => g.some((f) => fields.includes(f))), ...fields.filter((f) => !groups.some((g) => g.includes(f))).map((f) => [f])];
 
-function sawRefusal(edit: HistoryEdit, previous: HistoryEdit): boolean {
-  const seen = seenVersion(edit);
-  return previous.refusedAt !== undefined && seen !== null && seen >= previous.refusedAt;
+function latestOf(edits: readonly StampedEdit[], fields: readonly string[]): StampedEdit {
+  const enteredAt = (e: StampedEdit) => Math.max(...fields.map((f) => e.entered[f] ?? -Infinity));
+  return edits.reduce((latest, e) => (enteredAt(latest) > enteredAt(e) ? latest : e));
 }
 
-function latestOf(edits: readonly HistoryEdit[], field: string): HistoryEdit | undefined {
-  return edits.filter((e) => field in e.entered).reduce<HistoryEdit | undefined>((latest, e) => (latest && latest.entered[field]! > e.entered[field]! ? latest : e), undefined);
-}
-
-function startOf(edits: readonly HistoryEdit[], edit: HistoryEdit, field: string): Fields {
-  const at = edit.entered[field] ?? Math.max(...Object.values(edit.entered));
-  const index = edits.indexOf(edit);
-  const earlier = edits.filter((e, i) => e !== edit && (e.entered[field]! < at || (e.entered[field] === at && i < index)));
-  const previous = latestOf(earlier, field);
-  const start = pick(edit.base ?? {}, [field]);
-  const follows = !!previous && (!(field in start) || (!sawRefusal(edit, previous) && sameValue(start[field], (previous.body as Fields)[field])));
-  return follows ? startOf(earlier, previous, field) : start;
-}
-
-export function combineEdits(edits: readonly HistoryEdit[], theirs: Fields | null = null, groups: readonly (readonly string[])[] = []): StampedEdit {
+export function combineEdits(edits: readonly StampedEdit[], groups: FieldGroups = []): StampedEdit {
+  const typed = [...new Set(edits.flatMap((e) => Object.keys(e.entered)))];
   const body: Fields = {};
   const entered: EnteredAt = {};
-  const latest: Record<string, HistoryEdit> = {};
-  for (const f of new Set(edits.flatMap((e) => Object.keys(e.entered)))) {
-    latest[f] = latestOf(edits, f)!;
-    body[f] = (latest[f].body as Fields)[f];
-    entered[f] = latest[f].entered[f]!;
-  }
+  const seenVersions: SeenVersions = {};
   const original = edits.find((e) => e.base)?.base;
-  if (!original) return { body, base: null, entered };
-
-  const base = { ...original };
-  const restart = (fields: Fields, replaced: readonly string[]) => {
-    for (const f of replaced) delete base[f];
-    Object.assign(base, fields);
-  };
-  for (const f of Object.keys(body)) restart(startOf(edits, latest[f]!, f), [f]);
-  for (const group of groups) {
-    const touched = group.filter((f) => f in body).sort((a, b) => entered[a]! - entered[b]!);
-    if (touched.length === 0) continue;
-    const starts = touched.map((f) => Object.assign({}, ...group.map((g) => startOf(edits, latest[f]!, g))) as Fields);
-    restart(pick(starts[starts.length - 1]!, group.filter((f) => !(f in body))), []);
-    const clashes = (from: Fields) => rebaseMerge(from, pick(body, group), theirs!, [group]).length > 0;
-    const clashing = theirs && !clashes(base) && starts.find((start) => clashes({ ...base, ...start }));
-    if (clashing) restart(clashing, group);
+  const base: Fields = { ...original };
+  const unseen: string[] = [];
+  for (const f of typed) {
+    const latest = latestOf(edits, [f]);
+    body[f] = (latest.body as Fields)[f];
+    entered[f] = latest.entered[f]!;
+    if (latest.seenVersions[f] !== undefined) seenVersions[f] = latest.seenVersions[f];
+    if (latest.base && f in latest.base) base[f] = latest.base[f];
+    if (!latest.base || latest.unseen?.includes(f)) unseen.push(f);
   }
-  return { body, base, entered };
+  for (const group of unitsOf(typed, groups)) {
+    const touched = group.filter((f) => f in body);
+    const latest = latestOf(edits, group);
+    const typedTogether = touched.every((f) => f in latest.entered && sameValue(body[f], (latest.body as Fields)[f]));
+    const beside = typedTogether ? latest : latestOf(edits, touched.slice(0, 1));
+    for (const f of group.filter((g) => !(g in body) && beside.base && g in beside.base)) base[f] = beside.base![f];
+    if (!typedTogether) unseen.push(...touched);
+  }
+  return { body, base: original ? base : null, entered, seenVersions, unseen };
 }
 
-export function dropOlder<T extends StampedEdit>(edit: T, saved: StampedEdit): T | 'empty' | null {
-  const now = withoutVersion(saved.body);
+export function splitBySave(edit: StampedEdit, saved: StampedEdit, groups: FieldGroups): { settled: string[]; reopened: string[] } {
   const ours = asFields(edit.body) ?? {};
-  const settled = changedFields(saved).filter((f) => f in ours && edit.entered[f]! < saved.entered[f]!);
-  if (settled.length === 0) return null;
-  const body = pick(ours, Object.keys(ours).filter((f) => !settled.includes(f)));
-  const base = edit.base && { ...edit.base, ...pick(now, settled) };
-  return changedFields({ body, base }).length === 0 ? 'empty' : { ...edit, body, base };
+  const done = Object.keys(saved.entered);
+  const settled: string[] = [];
+  const reopened: string[] = [];
+  for (const unit of unitsOf(done, groups)) {
+    const mine = unit.filter((f) => f in edit.entered);
+    if (mine.length === 0) continue;
+    const savedHere = unit.filter((f) => done.includes(f));
+    const savedAt = Math.max(...savedHere.map((f) => saved.entered[f]!));
+    const isOlder = (f: string) => done.includes(f) && edit.entered[f]! <= saved.entered[f]!;
+    const isSavedBeside = (f: string) => edit.entered[f]! <= savedAt && !!saved.base && sameValue(ours[f], saved.base[f]);
+    if (mine.some(isOlder) && mine.every((f) => isOlder(f) || isSavedBeside(f))) settled.push(...mine);
+    else if (unit.length > 1) {
+      const isTypedAfter = Math.max(...mine.map((f) => edit.entered[f]!)) > savedAt;
+      const isOnTop = (f: string) => edit.entered[f]! > saved.entered[f]! || sameValue(f in ours ? ours[f] : edit.base?.[f], (saved.body as Fields)[f]);
+      if (!isTypedAfter || !savedHere.every(isOnTop)) reopened.push(...unit);
+    }
+  }
+  return { settled, reopened };
 }

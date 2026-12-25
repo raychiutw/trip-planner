@@ -1,5 +1,5 @@
 import type { ConflictRecord } from './conflictStore';
-import { sameValue, type Fields } from './fieldMerge';
+import { pick, sameValue, type Fields } from './fieldMerge';
 import { rowPath, withoutVersion } from './rowVersion';
 
 const META = ['version', 'createdAt', 'updatedAt', 'updatedBy', 'updatedByBot'];
@@ -13,6 +13,6 @@ export function sameRow(seen: Fields, now: Fields): boolean {
 }
 
 export function sameContent(a: ConflictRecord, b: ConflictRecord): boolean {
-  const content = (c: ConflictRecord) => ({ kind: c.kind, method: c.method, path: rowPath(c.path), body: withoutVersion(c.body), theirs: withoutMeta(c.theirs), fields: [...c.fields].sort() });
+  const content = (c: ConflictRecord) => ({ kind: c.kind, method: c.method, path: rowPath(c.path), body: { ...pick(c.base ?? {}, c.fields), ...withoutVersion(c.body) }, theirs: withoutMeta(c.theirs), fields: [...c.fields].sort() });
   return sameValue(content(a), content(b));
 }

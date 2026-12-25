@@ -1,6 +1,7 @@
 export type OfflineMethod = 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 export type EnteredAt = Record<string, number>;
+export type SeenVersions = Record<string, number>;
 
 export interface NewQueuedOp {
   type: string;
@@ -12,7 +13,8 @@ export interface NewQueuedOp {
   base?: Record<string, unknown>;
   undone?: NewQueuedOp;
   entered?: EnteredAt;
-  refusedAt?: number;
+  seenVersions?: SeenVersions;
+  unseen?: string[];
 }
 
 export interface QueuedOp extends NewQueuedOp {

@@ -38,13 +38,13 @@ function followUp(c: ConflictRecord, choice: ConflictChoice): NewQueuedOp | null
   const version = typeof c.theirs?.version === 'number' ? c.theirs.version : null;
   if (c.kind === 'deleteStale') {
     if (choice === 'theirs') return c.undone ?? null;
-    return { type: c.type, method: 'DELETE', path: version === null ? c.path : withPathVersion(c.path, version), ...(c.theirs ? { base: c.theirs } : {}), ...(c.undone && { undone: c.undone }) };
+    return { type: c.type, method: 'DELETE', path: version === null ? c.path : withPathVersion(c.path, version), entered: {}, unseen: [], ...(c.theirs ? { base: c.theirs } : {}), ...(c.undone && { undone: c.undone }) };
   }
   const ours = withoutVersion(c.body);
   const mine = choice === 'mine' ? { ...pick(c.base ?? {}, c.fields), ...pick(ours, [...changedFields(c), ...c.fields]) } : pick(ours, autoMergedFields(c));
   const keys = c.theirs ? dirtyFields(c.theirs, mine) : Object.keys(mine);
   if (keys.length === 0) return null;
-  const target = { type: c.type, method: c.method, path: c.path, entered: enteredFor(c, mine), ...(c.args && { args: c.args }) };
+  const target = { type: c.type, method: c.method, path: c.path, entered: enteredFor(c, mine), unseen: [], ...(c.args && { args: c.args }) };
   if (version === null) return choice === 'mine' ? { ...target, body: c.body, ...(c.base ? { base: c.base } : {}) } : null;
   return { ...target, body: { ...pick(mine, keys), expectedVersion: version }, base: c.theirs ?? undefined };
 }

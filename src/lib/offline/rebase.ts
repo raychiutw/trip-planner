@@ -1,15 +1,22 @@
 import type { ConflictAwareSpec } from './conflictSpec';
-import type { Edit } from './editHistory';
-import { pick, rebaseMerge, sameValue, type Fields } from './fieldMerge';
+import { unitsOf, unsentFields, type Edit } from './editHistory';
+import { asFields, pick, rebaseMerge, sameValue, type Fields } from './fieldMerge';
 import type { QueuedOp } from './queueStore';
 import { withoutVersion } from './rowVersion';
 
 export function staleFields(op: Edit, theirs: Fields, spec: ConflictAwareSpec): string[] {
   const ours = withoutVersion(op.body);
   if (!op.base) return Object.keys(ours).filter((f) => !sameValue(ours[f], theirs[f]));
-  return rebaseMerge(op.base, ours, theirs, spec.rebase?.fieldGroups ?? []);
+  const groups = spec.rebase?.fieldGroups ?? [];
+  const mine = { ...op.base, ...ours };
+  const unseen = unitsOf((op.unseen ?? []).filter((f) => f in ours), groups).filter((unit) => unit.some((f) => !sameValue(mine[f], theirs[f])));
+  return [...new Set([...rebaseMerge(op.base, ours, theirs, groups), ...unseen.flat()])];
 }
 
-export function rebaseOnto({ body }: Edit, fields: string[], theirs: Fields): Pick<QueuedOp, 'body' | 'base'> {
-  return { body: { ...pick(withoutVersion(body), fields), expectedVersion: theirs.version }, base: theirs };
+export function withoutLanded<T extends Edit>(edit: T, theirs: Fields, clashing: readonly string[]): T {
+  return { ...edit, body: pick(asFields(edit.body) ?? {}, ['expectedVersion', ...new Set([...unsentFields(edit, theirs), ...clashing])]) };
+}
+
+export function rebaseOnto({ body }: Edit, fields: string[], theirs: Fields): Pick<QueuedOp, 'body' | 'base' | 'seenVersions' | 'unseen'> {
+  return { body: { ...pick(withoutVersion(body), fields), expectedVersion: theirs.version }, base: theirs, seenVersions: undefined, unseen: [] };
 }

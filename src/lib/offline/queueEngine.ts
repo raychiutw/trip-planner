@@ -1,13 +1,15 @@
 import { ApiError } from '../errors';
-import { combineConflict } from './combineConflict';
+import { combineConflict, mergeWithLater } from './combineConflict';
 import { withoutSaved } from './conflictLeftover';
 import type { ConflictAwareSpec } from './conflictSpec';
 import type { ConflictRecord, OfflineConflictStore } from './conflictStore';
 import { deleteFromFirstSeenVersion } from './deletionVersion';
-import { dropOlder, stampedConflict, stampedOp, withEntered } from './editHistory';
+import { changedFields, splitBySave, stampedConflict, stampedOp, withEntered } from './editHistory';
+import { asFields, pick } from './fieldMerge';
 import type { NewQueuedOp, OfflineMethod, OfflineQueueStore, QueuedOp } from './queueStore';
-import { rowPath } from './rowVersion';
-import { isRetryable, keepsRejection, settleRejection } from './settleRejection';
+import { rowPath, versionOf, withoutVersion } from './rowVersion';
+import { inCurrentFormat, seenOnServer } from './seenBase';
+import { isRetryable, isStale, keepsRejection, settleRejection } from './settleRejection';
 
 export type OfflineSend = (method: OfflineMethod | 'GET', path: string, body?: unknown) => Promise<unknown>;
 
@@ -123,13 +125,23 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
     return Math.max(0, ...[...kept, ...undone].flatMap((k) => Object.values(k.entered)));
   };
 
+  const groupsOf = (type: string) => specs.get(type)?.rebase?.fieldGroups ?? [];
+
+  const withSeenBase = async <T extends NewQueuedOp>(accountId: string | null, op: T): Promise<T> => {
+    if (!accountId) return op;
+    const [queued, records] = await Promise.all([store.list(accountId), conflicts?.list(accountId) ?? []]).catch(() => [[], []]);
+    return { ...seenOnServer({ ...op, path: resolveOp(op).path }, inCurrentFormat(queued, records, groupsOf), records, groupsOf(op.type)), path: op.path };
+  };
+
   const stamp = async <T extends NewQueuedOp>(op: T): Promise<T> => {
-    if (op.method !== 'PATCH' || op.entered) return op;
-    let entered = lastEntered = Math.max(Date.now(), lastEntered + 1);
+    if (!['PATCH', 'DELETE'].includes(op.method) || op.entered) return op;
     const accountId = snapshot.accountId;
+    const seen = await withSeenBase(accountId, op);
+    if (op.method === 'DELETE') return { ...seen, entered: {} };
+    let entered = lastEntered = Math.max(Date.now(), lastEntered + 1);
     const kept = accountId ? await lastKept(accountId).catch(() => 0) : 0;
     if (kept >= entered) entered = lastEntered = Math.max(lastEntered, kept) + 1;
-    return withEntered(op, entered);
+    return withEntered({ ...seen, entered: { ...seen.entered, ...Object.fromEntries(changedFields(op).map((f) => [f, entered])) } }, entered);
   };
 
   const refresh = async () => {
@@ -156,24 +168,35 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
     }
   };
 
-  const settleSaved = async (accountId: string, saved: NewQueuedOp, seq?: number): Promise<boolean> => {
-    if (saved.method !== 'PATCH') return false;
-    const done = withEntered(saved, lastEntered);
-    const undoneLeft = (undone?: NewQueuedOp) => {
-      const rest = undone && dropOlder(withEntered(undone, 0), done);
-      return rest === 'empty' ? undefined : rest ? { ...rest, base: rest.base ?? undefined } : undone;
+  const settleSaved = async (accountId: string, op: NewQueuedOp, { seq, isSaved = true, version }: { seq?: number; isSaved?: boolean; version?: number | null } = {}): Promise<boolean> => {
+    if (op.method !== 'PATCH') return false;
+    const done = withEntered(op, lastEntered);
+    const groups = groupsOf(op.type);
+    const mine = isSaved ? pick(withoutVersion(done.body), changedFields(done)) : {};
+    const afterMySave = <T extends NewQueuedOp>(edit: T, reopened: readonly string[] = []): T => {
+      if (!edit.base) return edit;
+      const known = Object.keys(mine).filter((f) => !reopened.includes(f));
+      const seen = version == null ? {} : Object.fromEntries(known.map((f) => [f, version]));
+      return { ...edit, base: { ...edit.base, ...pick(mine, known) }, unseen: edit.unseen?.filter((f) => !known.includes(f)), seenVersions: { ...edit.seenVersions, ...pick(seen, Object.keys(withoutVersion(edit.body))) } };
     };
-    for (const later of await store.list(accountId)) {
-      if (later.seq === seq || rowPath(later.path) !== saved.path) continue;
-      const rest = later.method === 'PATCH' ? dropOlder(stampedOp(later), done) : null;
-      if (rest === 'empty') await store.remove(accountId, later.seq);
-      else if (rest) await store.replace(accountId, rest);
-      else if (undoneLeft(later.undone) !== later.undone) await store.replace(accountId, { ...later, undone: undoneLeft(later.undone) });
+    const withoutDone = <T extends NewQueuedOp>(edit: T): T | undefined => {
+      const { settled, reopened } = splitBySave(withEntered(edit, 0), done, groups);
+      const ours = asFields(edit.body) ?? {};
+      const body = pick(ours, Object.keys(ours).filter((f) => !settled.includes(f)));
+      const left = afterMySave({ ...edit, body, unseen: [...(edit.unseen ?? []), ...reopened] }, reopened);
+      return settled.length > 0 && changedFields(left).length === 0 ? undefined : left;
+    };
+    for (const queued of await store.list(accountId)) {
+      if (queued.seq === seq || rowPath(queued.path) !== op.path) continue;
+      const left = queued.method === 'PATCH' ? withoutDone(stampedOp(queued)) : afterMySave({ ...queued, undone: queued.undone && withoutDone(queued.undone) });
+      if (left) await store.replace(accountId, left);
+      else await store.remove(accountId, queued.seq);
     }
     let sending = false;
     for (const record of (await conflicts?.list(accountId)) ?? []) {
-      if (rowPath(record.path) !== saved.path) continue;
-      if (undoneLeft(record.undone) !== record.undone) await conflicts?.apply(accountId, { put: { ...record, undone: undoneLeft(record.undone) } });
+      if (rowPath(record.path) !== op.path) continue;
+      const undone = record.undone && withoutDone(record.undone);
+      if (record.undone) await conflicts?.apply(accountId, { put: { ...record, undone } });
       const after = record.method === 'PATCH' ? withoutSaved(record, done, specs.get(record.type)) : null;
       if (!after) continue;
       if (after !== 'empty' && 'keep' in after) {
@@ -206,20 +229,28 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
     }
   };
 
+  const adoptOlderFormat = async (accountId: string) => {
+    const queued = await store.list(accountId);
+    const adopted = inCurrentFormat(queued, (await conflicts?.list(accountId)) ?? [], groupsOf);
+    for (const op of adopted.filter((next, i) => next !== queued[i])) await store.replace(accountId, op);
+  };
+
   const sendQueued = async (accountId: string): Promise<FlushResult> => {
     const isCurrent = () => snapshot.accountId === accountId;
     const resend: OfflineSend = async (method, path, body) => {
       if (!isCurrent() || snapshot.paused) throw new ApiError('NET_ABORTED', 0);
       return send(method, path, body);
     };
+    await adoptOlderFormat(accountId);
     let synced = 0;
     const rejected: OfflineRejection[] = [];
     for (;;) {
       const [next] = await store.list(accountId);
-      const op = next?.method === 'PATCH' ? stampedOp(next) : next;
+      let op = next?.method === 'PATCH' ? stampedOp(next) : next;
       if (!op || snapshot.paused || !isCurrent()) break;
       let outcome: Outcome = 'synced';
       let saved: NewQueuedOp = op;
+      let isSaved = true;
       let failure: unknown;
       let response: unknown;
       try {
@@ -228,10 +259,19 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
         failure = e;
         outcome = classify(op, e);
         const spec = specs.get(op.type);
+        const merged = outcome === 'rejected' && spec?.rebase && isStale(e as ApiError) ? mergeWithLater(op, await store.list(accountId), spec) : null;
+        if (merged) {
+          await store.apply(accountId, merged);
+          op = saved = merged.put;
+        }
         if (outcome === 'rejected' && conflicts && spec && (spec.rebase || keepsRejection(e as ApiError, spec))) {
-          const settled = await settleRejection(op, e as ApiError, spec, (o) => resend(o.method, o.path, o.body));
+          const settled = await settleRejection(op, e as ApiError, spec, (o) => resend(o.method, o.path, o.body), !!merged);
+          if (settled.outcome === 'requeue') {
+            await store.replace(accountId, settled.op);
+            continue;
+          }
           if (settled.outcome === 'conflict') {
-            const combined = combineConflict(op, settled.conflict, await store.list(accountId), await conflicts.list(accountId), spec);
+            const combined = combineConflict(op, settled.conflict, await store.list(accountId), await conflicts.list(accountId), (type) => specs.get(type) ?? spec);
             const kept = combined.conflict;
             const replaced = combined.replaced.map((c) => c.id);
             const reused = kept && combined.replaced[combined.replaced.length - 1];
@@ -247,10 +287,13 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
             if (record || combined.requeue) continue;
             outcome = 'synced';
             failure = undefined;
+            isSaved = false;
             if (combined.saved) saved = { ...op, ...combined.saved, base: combined.saved.base ?? undefined };
           } else {
             outcome = settled.outcome;
             failure = settled.outcome === 'synced' ? undefined : settled.error;
+            if (settled.outcome === 'synced') ({ isSaved, response = undefined } = settled);
+            if (settled.outcome === 'retryLater' && settled.op !== op) await store.replace(accountId, settled.op);
           }
         }
       }
@@ -258,7 +301,7 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
         if (failure instanceof ApiError && failure.status === 401 && isCurrent()) update({ paused: true });
         break;
       }
-      if (outcome === 'synced') await settleSaved(accountId, saved, op.seq).catch(() => undefined);
+      if (outcome === 'synced') await settleSaved(accountId, saved, { seq: op.seq, isSaved, version: versionOf(asFields(response)?.version) }).catch(() => undefined);
       if (outcome === 'synced' && op.method === 'DELETE') await dropConflicts(accountId, op.path).catch(() => undefined);
       await store.remove(accountId, op.seq);
       if (outcome === 'synced') {
@@ -341,6 +384,7 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
       const accountId = snapshot.accountId;
       if (!accountId || accountId !== savedBy) return;
       await lockQueue(accountId, async () => {
+        await adoptOlderFormat(accountId);
         if (await settleSaved(accountId, resolveOp(saved))) await flushAccount(accountId);
       });
     },
