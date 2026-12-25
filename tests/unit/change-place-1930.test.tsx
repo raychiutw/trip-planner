@@ -71,6 +71,7 @@ const tab = (name: string) => fireEvent.click(screen.getByRole('radio', { name }
 const type = (name: string, value: string) => fireEvent.change(screen.getByLabelText(name), { target: { value } });
 async function search(name: string) {
   type('搜尋地點', '東京');
+  fireEvent.keyDown(screen.getByLabelText('搜尋地點'), { key: 'Enter' });
   fireEvent.click(await screen.findByRole('radio', { name: new RegExp(name) }));
 }
 const sent = () => calls.filter((c) => /\/(poi-id|alternates)$/.test(c.path));
@@ -90,7 +91,7 @@ describe('換景點', () => {
   it('寫出目前的地點與不變的時間；只能選一個，按 ✓ 才換，並重算那一天', async () => {
     await open();
     expect(await screen.findByTestId('change-poi-current')).toHaveTextContent('花織そば12:00–13:30 · 時間不變');
-    expect(screen.getByText('輸入至少 2 個字開始搜尋。')).toBeVisible();
+    expect(screen.getByText('輸入至少 2 個字，再按「搜尋」。')).toBeVisible();
     expect(submit()).toHaveAccessibleName('換成這個地點');
     expect(submit()).toBeDisabled();
     await search('淺草寺');
@@ -102,6 +103,17 @@ describe('換景點', () => {
     expect(sent()).toEqual([{ path: '/trips/t1/entries/42/poi-id', method: 'PUT', body: { name: '一蘭拉麵', address: '東京都新宿區', lat: 35.69, lng: 139.7, category: 'ramen_restaurant', type: 'restaurant', source: 'google', place_id: 'p2', entryPoisVersion: '5' } }]);
     expect(getToasts().map((t) => t.message)).toEqual(['已換景點']);
     expect(calls.filter((c) => c.path.includes('recompute-travel')).map((c) => c.path)).toEqual([expect.stringMatching(/day=3/)]);
+  });
+
+  it('打字不查，按 Enter 才查一次（#1935）', async () => {
+    await open();
+    const searches = () => calls.filter((c) => c.path.startsWith('/poi-search'));
+    type('搜尋地點', '東京');
+    await act(() => new Promise((resolve) => { setTimeout(resolve, 450); }));
+    expect(searches()).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: '搜尋「東京」' }));
+    expect(await screen.findByRole('radio', { name: /淺草寺/ })).toBeVisible();
+    expect(searches()).toHaveLength(1);
   });
 
   it('選了收藏就取代搜尋選的；只換目前分頁看得到的選擇', async () => {

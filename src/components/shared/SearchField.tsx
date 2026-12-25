@@ -40,7 +40,7 @@ export default function SearchField({
   };
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     onKeyDown?.(e);
-    if (e.defaultPrevented || e.nativeEvent.isComposing) return;
+    if (e.defaultPrevented || e.nativeEvent.isComposing || e.keyCode === 229) return;
     if (e.key === 'Escape' && value) {
       e.preventDefault();
       onChange('');

@@ -105,8 +105,14 @@ const drag = (to: typeof center) => act(() => {
   center = to;
   listeners.get('idle')?.();
 });
+const enterSearch = (init = {}) => fireEvent.keyDown(screen.getByLabelText('搜尋地點'), { key: 'Enter', ...init });
+const search = (value: string) => { type('搜尋地點', value); enterSearch(); };
+const searches = () => calls.filter((c) => c.path.startsWith('/poi-search')).map((c) => {
+  const params = new URLSearchParams(c.path.split('?')[1]);
+  return [params.get('q'), params.get('region')];
+});
 async function pickPlaces(...names: string[]) {
-  type('搜尋地點', '東京');
+  search('東京');
   for (const name of names) fireEvent.click(await screen.findByRole('checkbox', { name }));
 }
 async function pickFavorites(...names: string[]) {
@@ -201,7 +207,7 @@ describe('搜尋與收藏', () => {
   it('沒輸入時說明怎麼用，沒有「篩選」鈕，也不載入地圖', async () => {
     await open();
     expect(title()).toBe('新增停留點');
-    expect(screen.getByText('輸入至少 2 個字開始搜尋，可以一次選好幾個。')).toBeInTheDocument();
+    expect(screen.getByText('輸入至少 2 個字，再按「搜尋」。可以一次選好幾個。')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /篩選/ })).toBeNull();
     expect(mapMounts).not.toHaveBeenCalled();
     expect(submit()).toBeDisabled();
@@ -211,7 +217,7 @@ describe('搜尋與收藏', () => {
     await open();
     await pickPlaces('淺草寺', '一蘭拉麵');
     expect(title()).toBe('新增 2 個停留點');
-    type('搜尋地點', '沒有');
+    search('沒有');
     expect(await screen.findByText('找不到符合的地點，可以改用「自訂」。')).toBeInTheDocument();
     const earlier = screen.getByRole('group', { name: '其他已選的地點' });
     fireEvent.click(within(earlier).getByRole('checkbox', { name: '一蘭拉麵' }));
@@ -248,11 +254,92 @@ describe('搜尋與收藏', () => {
   });
 });
 
+describe('地點搜尋按「搜尋」或 Enter 才查（按次計費，#1935）', () => {
+  const region = (name: string) => pickMenu(screen.getByTestId('add-stop-page'), /^地區/, name);
+  const submitButton = (name: string) => screen.queryByRole('button', { name });
+
+  it('打字與換地區都不查；Enter 查一次，結果出來前不能重複送出', async () => {
+    await open();
+    vi.useFakeTimers();
+    type('搜尋地點', '東');
+    type('搜尋地點', '東京');
+    region('沖繩');
+    act(() => { vi.advanceTimersByTime(2000); });
+    vi.useRealTimers();
+    expect(searches()).toEqual([]);
+    expect(submitButton('在「沖繩」搜尋「東京」')).toBeInTheDocument();
+    let release = () => {};
+    hold = (path) => (path.startsWith('/poi-search') ? new Promise((done) => { release = done; }) : undefined);
+    enterSearch();
+    enterSearch();
+    expect(screen.getByText('搜尋中…')).toBeInTheDocument();
+    expect(submitButton('在「沖繩」搜尋「東京」')).toBeNull();
+    hold = () => undefined;
+    await act(async () => release());
+    expect(await screen.findByRole('checkbox', { name: '淺草寺' })).toBeInTheDocument();
+    expect(searches()).toEqual([['東京', '沖繩']]);
+  });
+
+  it('改了文字或地區就收起舊結果，已選的留著；按鈕也能送出，查過的直接顯示不重查', async () => {
+    await open();
+    await pickPlaces('一蘭拉麵');
+    type('搜尋地點', '東京都');
+    expect(screen.queryByText('淺草寺')).toBeNull();
+    expect(within(screen.getByRole('group', { name: '其他已選的地點' })).getByRole('checkbox', { name: '一蘭拉麵' })).toBeChecked();
+    expect(submitButton('搜尋「東京都」')).toBeInTheDocument();
+    type('搜尋地點', ' 東京 ');
+    expect(screen.getByText('淺草寺')).toBeInTheDocument();
+    region('京都');
+    expect(screen.queryByText('淺草寺')).toBeNull();
+    fireEvent.click(submitButton('在「京都」搜尋「東京」')!);
+    expect(await screen.findByText('淺草寺')).toBeInTheDocument();
+    region('全部地區');
+    expect(screen.getByText('淺草寺')).toBeInTheDocument();
+    enterSearch();
+    expect(searches()).toEqual([['東京', null], ['東京', '京都']]);
+    expect(title()).toBe('新增 1 個停留點');
+  });
+
+  it('查詢中改了文字：晚到的結果不會顯示成新文字的結果，改回來就看得到', async () => {
+    await open();
+    let release = () => {};
+    hold = (path) => (path.startsWith('/poi-search') ? new Promise((done) => { release = done; }) : undefined);
+    search('東京');
+    type('搜尋地點', '京都');
+    hold = () => undefined;
+    await act(async () => release());
+    expect(screen.queryByText('淺草寺')).toBeNull();
+    expect(submitButton('搜尋「京都」')).toBeInTheDocument();
+    type('搜尋地點', '東京');
+    expect(await screen.findByText('淺草寺')).toBeInTheDocument();
+    expect(searches()).toHaveLength(1);
+  });
+
+  it('清除文字回到起始說明；不足 2 個字按 Enter 也不查', async () => {
+    await open();
+    await pickPlaces('淺草寺');
+    fireEvent.click(screen.getByRole('button', { name: '清除文字' }));
+    expect(screen.getByText('輸入至少 2 個字，再按「搜尋」。可以一次選好幾個。')).toBeInTheDocument();
+    expect(screen.queryByText('一蘭拉麵')).toBeNull();
+    search('京');
+    expect(submitButton('搜尋「京」')).toBeNull();
+    expect(searches()).toHaveLength(1);
+  });
+
+  it.each([['選字中', { isComposing: true }], ['Safari 確認選字', { keyCode: 229 }]])('%s的 Enter 不查', async (_name, init) => {
+    await open();
+    type('搜尋地點', '東京');
+    enterSearch(init);
+    await act(async () => {});
+    expect(searches()).toEqual([]);
+  });
+});
+
 describe('讀取失敗', () => {
   it('搜尋失敗與沒結果分開說，可以重試；額度用完時說原因', async () => {
     respond = (c) => (c.path.startsWith('/poi-search') ? { status: 500, body: {} } : undefined);
     await open();
-    type('搜尋地點', '東京');
+    search('東京');
     expect(await screen.findByText('搜尋失敗，請稍後再試')).toBeInTheDocument();
     respond = (c) => (c.path.startsWith('/poi-search') ? { status: 503, body: QUOTA } : undefined);
     fireEvent.click(screen.getByRole('button', { name: '重試' }));
@@ -260,6 +347,7 @@ describe('讀取失敗', () => {
     respond = () => undefined;
     fireEvent.click(screen.getByRole('button', { name: '重試' }));
     expect(await screen.findByRole('checkbox', { name: '淺草寺' })).toBeInTheDocument();
+    expect(searches()).toHaveLength(3);
   });
 
   it('收藏載入失敗可以重試', async () => {

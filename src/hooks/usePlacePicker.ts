@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { usePoiFavorites, type PoiFavoriteRow } from './usePoiFavorites';
-import { usePoiSearch } from './usePoiSearch';
-import { regionToApiParam } from '../lib/maps/region';
+import { usePlaceSearch } from './usePlaceSearch';
 import { mapGooglePrimaryTypeToPoiType, type PoiType } from '../lib/poiCategory';
-import { normalizeSearchResults, type PoiSearchCategory, type PoiSearchTab, type RegionOption } from '../lib/poiSearchHelpers';
+import type { PoiSearchCategory, PoiSearchTab, RegionOption } from '../lib/poiSearchHelpers';
 import type { PoiSearchResult } from '../types/poi';
 
 export interface PickablePlace {
@@ -28,7 +27,7 @@ export function usePlacePicker({ signedIn, initialTab, single = false }: { signe
   const [places, setPlaces] = useState<SearchPlace[]>([]);
   const [favorites, setFavorites] = useState<FavoritePlace[]>([]);
   const [types, setTypes] = useState<Record<string, PoiType>>({});
-  const { state: search, retry: retrySearch } = usePoiSearch({ query: query.trim(), region: regionToApiParam(region), limit: 20, normalise: normalizeSearchResults });
+  const { search, submitSearch } = usePlaceSearch(query, region);
   const { state: saved, retry: retryFavorites } = usePoiFavorites(signedIn && tab === 'favorites');
 
   const removePlace = (place: SearchPlace) => {
@@ -37,7 +36,7 @@ export function usePlacePicker({ signedIn, initialTab, single = false }: { signe
   };
   return {
     single, tab, setTab, query, setQuery, region, setRegion, favoriteQuery, setFavoriteQuery, category, setCategory,
-    search, retrySearch, saved, retryFavorites,
+    search, submitSearch, saved, retryFavorites,
     places,
     favorites,
     typeOf: (place: PickablePlace) => types[place.id] ?? mapGooglePrimaryTypeToPoiType(place.category),

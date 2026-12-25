@@ -762,7 +762,13 @@ const stubAddStop = async (page) => {
 const ADD_STOP_SCENE = { path: `/trip/${TRIP}/add-stop?day=1`, viewports: SHEET, scope: ADD_STOP, stub: stubAddStop };
 const pickStops = async (page) => {
   await page.getByTestId('add-stop-search-input').fill('東京');
+  await page.keyboard.press('Enter');
   for (const { name } of STOP_PLACES) await page.getByRole('checkbox', { name }).check();
+};
+const changeSearchRegion = async (page) => {
+  await pickStops(page);
+  await page.getByRole('button', { name: /^地區/ }).click();
+  await page.getByRole('option', { name: '沖繩' }).click();
 };
 const pickFavoriteStop = async (page) => {
   await page.getByTestId('add-stop-tab-favorites').click();
@@ -821,6 +827,7 @@ const discardPlaceInfo = async (page) => {
 };
 const pickOnePlace = async (page) => {
   await page.getByTestId('change-poi-search-input').fill('東京');
+  await page.keyboard.press('Enter');
   await page.getByRole('radio', { name: STOP_PLACES[0].name }).check();
   await expect(page.getByTestId('change-poi-submit')).toBeEnabled();
 };
@@ -1049,6 +1056,7 @@ const SCENES = [
   { name: 'trip-add-stop', ...ADD_STOP_SCENE, proof: 'add-stop-search-input' },
   { name: 'trip-add-stop-viewer', ...ADD_STOP_SCENE, stub: asViewer, proofText: '你是檢視成員，只能看', proofAbsent: { selector: '[data-testid="add-stop-search-input"], [data-testid="add-stop-confirm"]', why: '檢視成員不能搜尋或加入' } },
   { name: 'trip-add-stop-search', ...ADD_STOP_SCENE, act: pickStops, proofText: '新增 2 個停留點' },
+  { name: 'trip-add-stop-unsent', ...ADD_STOP_SCENE, act: changeSearchRegion, proof: 'add-stop-search-submit', proofText: '在「沖繩」搜尋「東京」' },
   { name: 'trip-add-stop-favorites', ...ADD_STOP_SCENE, act: pickFavoriteStop, proofText: '收藏的地點' },
   { name: 'trip-add-stop-with-custom', ...ADD_STOP_SCENE, act: addCustomAndPlaces, proofText: '也會一起加入' },
   { name: 'trip-add-stop-partly-failed', ...ADD_STOP_SCENE, act: failSecondStop, proofText: '沒有加入。', intended: '500 /api/trips/' },
