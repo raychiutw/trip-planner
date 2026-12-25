@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, within, act, waitFor } from '@testing-library/react';
 import { createMemoryRouter, Link, MemoryRouter, RouterProvider } from 'react-router-dom';
 
@@ -50,6 +50,9 @@ const card = (id: number) => screen.getByTestId(`timeline-rail-card-${id}`);
 const expand = (id: number) => fireEvent.click(screen.getByTestId(`timeline-rail-row-${id}`));
 
 const ok = () => Promise.resolve({ ok: true, data: {}, recompute: Promise.resolve(true) });
+const deleted = () => vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: { code: 'DATA_NOT_FOUND' } }), { status: 404, headers: { 'Content-Type': 'application/json' } })));
+
+afterEach(() => { vi.unstubAllGlobals(); });
 beforeEach(() => {
   showToast.mockReset();
   unsavedEdits.clear();
@@ -314,6 +317,7 @@ describe('直接改備註', () => {
     expand(1);
     expect((await screen.findByRole('alert')).textContent).toBe('備註沒有存到，輸入的內容還在。你沒有編輯這趟行程的權限。');
 
+    deleted();
     mutations.updateEntryPoi.mockImplementationOnce(() => fail(404));
     fireEvent.click(screen.getByRole('button', { name: '重試' }));
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('備註沒有存到。此停留點已被刪除。'));
@@ -339,6 +343,7 @@ describe('直接改備註', () => {
   });
 
   it('離開頁面後發現停留點已被刪除：說明原因，不提供回去處理', async () => {
+    deleted();
     mutations.updateEntryPoi.mockImplementationOnce(() => fail(404));
     const { unmount } = renderRail();
     fireEvent.change(beginNote(), { target: { value: '改走小路' } });
@@ -347,6 +352,7 @@ describe('直接改備註', () => {
   });
 
   it('已經知道停留點被刪除，離開頁面時只說明，不再送一次', async () => {
+    deleted();
     mutations.updateEntryPoi.mockImplementation(() => fail(404));
     const { unmount } = renderRail();
     fireEvent.change(beginNote(), { target: { value: '改走小路' } });

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import clsx from 'clsx';
 import { updateEntryPoi } from '../../lib/entryMutations';
 import { cardSaveFailure, POI_CHANGED, type SaveFailure } from '../../lib/cardSaveFailure';
+import { ApiError } from '../../lib/errors';
 import { useJustSaved } from '../../hooks/useJustSaved';
 import { useAutosave } from '../../hooks/useAutosave';
 import { fetchStop, type StopVersion } from '../../hooks/useStopForm';
@@ -61,8 +62,11 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
       const result = await saveCard({ base: { note: seen }, mine: { note: mine }, turns: { note: turnRef.current } }, async (changes, _all, from) => {
         const sent = await updateEntryPoi(tripId, entryId, dayNum, poiId, { ...changes, ...(from.version !== undefined && { expectedVersion: from.version }) });
         if (sent.ok || sent.status !== 404) return sent;
-        const poiChanged = await fetchStop<NoteStop>(tripId, entryId).then(({ master }) => master?.poiId !== poiId, () => false);
-        return poiChanged ? { ok: false, ...POI_CHANGED } : sent;
+        const cause = await fetchStop<NoteStop>(tripId, entryId).then(
+          ({ master }) => (master?.poiId !== poiId ? POI_CHANGED : { status: 500, message: '' }),
+          (error: unknown) => ({ status: error instanceof ApiError ? error.status : 0, message: '' }),
+        );
+        return { ok: false, ...cause };
       }, async () => {
         const { master } = await fetchStop<NoteStop>(tripId, entryId);
         if (master?.poiId !== poiId) throw new Error('POI changed');

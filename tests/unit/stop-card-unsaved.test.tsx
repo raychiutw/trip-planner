@@ -59,6 +59,9 @@ const theirs = (fields: { startTime?: string; endTime?: string; note?: string },
   vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ id: 1, version, startTime, endTime, master: { ...stopPois![0], note } }), { status: 200, headers: { 'Content-Type': 'application/json' } })));
 };
 
+const answer = (status: number, body: unknown) => vi.fn(async () => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }));
+const deleted = () => vi.stubGlobal('fetch', answer(404, { error: { code: 'DATA_NOT_FOUND' } }));
+
 const chip = (id = 1) => screen.getByTestId(`timeline-rail-time-chip-${id}`);
 const editor = () => screen.queryByRole('group', { name: '起訖時間' });
 const pick = (label: string, hh: string, mm: string) => {
@@ -167,6 +170,7 @@ describe('離開之後才知道沒存到', () => {
   it.each([[403, '你沒有編輯這趟行程的權限。'], [404, '此停留點已被刪除。']])('%i：只說明，不提供回去', async (status, reason) => {
     mutations.updateEntry.mockImplementationOnce(() => fail(status));
     mutations.updateEntryPoi.mockImplementationOnce(() => fail(status));
+    deleted();
     open();
     editTime();
     await leave();
@@ -569,6 +573,39 @@ describe('寫備註時主要景點被換掉', () => {
     swapped();
     await back();
     expect(lost()!.value).toBe('改走小路');
+  });
+});
+
+describe('備註存檔說找不到停留點，再去確認原因', () => {
+  it.each([
+    ['斷線', () => vi.fn(async () => { throw new TypeError('Failed to fetch'); }), '目前無法連線，請檢查網路後再試。'],
+    ['伺服器錯誤', () => answer(500, { error: { code: 'SYS_INTERNAL' } }), '可以再試一次。'],
+    ['停留點和景點都還在', () => answer(200, { id: 1, version: 3, master: { poiId: 11, note: '先看正殿', version: 3 } }), '可以再試一次。'],
+  ])('%s：不當成已刪除，內容留著可以再試', async (_what, lookup, reason) => {
+    mutations.updateEntryPoi.mockImplementationOnce(() => fail(404));
+    vi.stubGlobal('fetch', lookup());
+    open();
+    editNote('改走小路');
+    await leave();
+    await notice(`「首里城」的備註沒有存到，輸入的內容還在。${reason}`);
+    await back();
+    expect(noteInput()!.value).toBe('改走小路');
+    await press('重試');
+    expect(mutations.updateEntryPoi).toHaveBeenCalledTimes(2);
+    expect(noteInput()).toBeNull();
+  });
+
+  it('還在編輯時確認不到原因，離開後內容也留著', async () => {
+    mutations.updateEntryPoi.mockImplementation(() => fail(404));
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); }));
+    open();
+    editNote('改走小路');
+    await press('完成');
+    expect((await screen.findByRole('alert')).textContent).toBe('備註沒有存到，輸入的內容還在。目前無法連線，請檢查網路後再試。');
+    await leave();
+    await notice('「首里城」的備註沒有存到，輸入的內容還在。目前無法連線，請檢查網路後再試。');
+    await home();
+    expect(noteInput()!.value).toBe('改走小路');
   });
 });
 
