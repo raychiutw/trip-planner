@@ -43,6 +43,8 @@ export interface UseAutosaveReturn<T> {
   hasUnsaved: () => boolean;
   /** Schedule debounced save with field updates. */
   patch: (updates: Partial<T>) => void;
+  /** Put back edits that could not be saved earlier, shown as failed; saved only on flush/retry. */
+  restore: (updates: Partial<T>, error: string) => void;
   /** Force save on blur/submit; true only when this call's accepted edits are saved. */
   flush: () => Promise<boolean>;
   /** Discard pending updates (clear timer + drop merged patch). */
@@ -207,6 +209,17 @@ export function useAutosave<T extends object>(
     }, debounceMs);
   }, [scopeKey, debounceMs, publish, clearDebounceTimer, performSave]);
 
+  const restore = useCallback((updates: Partial<T>, message: string): void => {
+    const scope = activeScopeRef.current;
+    if (scope.key !== scopeKey) return;
+    clearDebounceTimer(scope);
+    scope.pending = { ...scope.pending, ...updates };
+    scope.acceptedRevision += 1;
+    scope.state = 'error';
+    scope.error = message;
+    publish(scope);
+  }, [scopeKey, clearDebounceTimer, publish]);
+
   const flush = useCallback(async (): Promise<boolean> => {
     const scope = activeScopeRef.current;
     if (scope.key !== scopeKey) return false;
@@ -286,5 +299,5 @@ export function useAutosave<T extends object>(
     };
   }, [clearDebounceTimer, clearSavedTimer]);
 
-  return { state, error, hasPending, hasUnsaved, patch, flush, cancel, retry };
+  return { state, error, hasPending, hasUnsaved, patch, restore, flush, cancel, retry };
 }

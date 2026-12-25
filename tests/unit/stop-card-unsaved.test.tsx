@@ -1,0 +1,351 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mutations = vi.hoisted(() => ({ setMaster: vi.fn(), updateEntry: vi.fn(), updateEntryPoi: vi.fn(), deleteEntry: vi.fn(), reorderEntries: vi.fn() }));
+vi.mock('../../src/lib/entryMutations', () => mutations);
+vi.mock('../../src/hooks/useTripSegments', () => ({ useTripSegments: () => ({ segmentMap: new Map(), ready: true, autoStatus: 'active' }) }));
+
+import ToastContainer, { resetToasts } from '../../src/components/shared/Toast';
+import TimelineRail from '../../src/components/trip/TimelineRail';
+import type { TimelineEntryData } from '../../src/components/trip/TimelineEvent';
+import { EntryEditAccessContext } from '../../src/contexts/EntryEditAccessContext';
+import { TripIdContext } from '../../src/contexts/TripIdContext';
+import { unsavedEdits } from '../../src/lib/unsavedEdits';
+
+const stop = (over: Partial<TimelineEntryData> = {}, note = '先看正殿', poiVersion = 3): TimelineEntryData => ({
+  id: 1, version: 3, startTime: '09:00', endTime: '10:30', displayTitle: '首里城', note,
+  stopPois: [{ poiId: 11, sortOrder: 1, name: '首里城', type: 'attraction', note, version: poiVersion }], ...over,
+});
+const other: TimelineEntryData = { id: 2, version: 1, startTime: '12:00', endTime: '13:00', displayTitle: '公園', stopPois: [{ poiId: 21, sortOrder: 1, name: '公園', type: 'attraction', version: 1 }] };
+
+let server: TimelineEntryData[];
+let show: (events: TimelineEntryData[]) => void;
+let go: (path: string) => void;
+let canEdit = true;
+
+function Timeline() {
+  const [events, setEvents] = useState(server);
+  show = setEvents;
+  const tripId = new URLSearchParams(useLocation().search).get('selected') ?? 't1';
+  return (
+    <TripIdContext.Provider value={tripId}>
+      <EntryEditAccessContext.Provider value={canEdit}>
+        <TimelineRail events={events} dayId={1} />
+      </EntryEditAccessContext.Provider>
+    </TripIdContext.Provider>
+  );
+}
+function Nav() {
+  go = useNavigate();
+  const { pathname, search } = useLocation();
+  return <p data-testid="at">{pathname + search}</p>;
+}
+const open = () => render(
+  <MemoryRouter initialEntries={['/trips?selected=t1']}>
+    <Nav /><ToastContainer />
+    <Routes><Route path="/trips" element={<Timeline />} /><Route path="/map" element={<p>地圖頁</p>} /></Routes>
+  </MemoryRouter>,
+);
+const leave = () => act(async () => go('/map'));
+const back = () => act(async () => { fireEvent.click(screen.getByRole('button', { name: '回去處理' })); });
+
+const ok = (version?: number) => Promise.resolve({ ok: true, data: { version }, recompute: Promise.resolve(true) });
+const fail = (status: number, code?: string) => Promise.resolve({ ok: false, status, code, message: '忙碌' });
+const theirs = (fields: { startTime?: string; endTime?: string; note?: string }, version = 9) => {
+  server = [stop({ version, ...(fields.startTime && { startTime: fields.startTime }), ...(fields.endTime && { endTime: fields.endTime }) }, fields.note ?? '先看正殿', version), other];
+  const { startTime, endTime, note, stopPois } = server[0]!;
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ id: 1, version, startTime, endTime, master: { ...stopPois![0], note } }), { status: 200, headers: { 'Content-Type': 'application/json' } })));
+};
+
+const chip = (id = 1) => screen.getByTestId(`timeline-rail-time-chip-${id}`);
+const editor = () => screen.queryByRole('group', { name: '起訖時間' });
+const pick = (label: string, hh: string, mm: string) => {
+  fireEvent.click(screen.getByRole('button', { name: new RegExp(`，${label}時間$`) }));
+  fireEvent.click(document.querySelector<HTMLElement>(`[data-h="${hh}"]`)!);
+  fireEvent.click(document.querySelector<HTMLElement>(`[data-m="${mm}"]`)!);
+};
+const editTime = () => { fireEvent.click(chip()); pick('結束', '11', '15'); };
+const noteInput = () => screen.queryByTestId('timeline-rail-note-input-1') as HTMLTextAreaElement | null;
+const editNote = (value: string) => {
+  fireEvent.click(screen.getByTestId('timeline-rail-row-1'));
+  fireEvent.click(screen.getByTestId('timeline-rail-note-value-1'));
+  fireEvent.change(noteInput()!, { target: { value } });
+};
+const press = (name: string) => act(async () => { fireEvent.click(screen.getByRole('button', { name })); });
+const notice = (text: string) => screen.findByText(text);
+
+beforeEach(() => {
+  server = [stop(), other];
+  canEdit = true;
+  unsavedEdits.clear();
+  resetToasts();
+  Object.values(mutations).forEach((m) => { m.mockReset(); m.mockImplementation(() => ok()); });
+});
+afterEach(() => { vi.unstubAllGlobals(); });
+
+describe('離開之後才知道沒存到', () => {
+  it('時間：從通知回去，編輯器展開、輸入還在，可以再存', async () => {
+    mutations.updateEntry.mockImplementationOnce(() => fail(500));
+    open();
+    editTime();
+    await leave();
+    await notice('「首里城」的時間沒有存到，輸入的內容還在。可以再試一次。');
+    expect(screen.queryByRole('button', { name: '重試' })).toBeNull();
+    await back();
+    expect(screen.getByTestId('at').textContent).toBe('/trips?selected=t1&focus=1');
+    expect(screen.getByRole('button', { name: '11:15，結束時間' })).toBeTruthy();
+    expect(screen.queryByText(/「首里城」的時間沒有存到/)).toBeNull();
+    expect(screen.getByRole('alert').textContent).toBe('時間沒有存到，輸入的內容還在。可以再試一次。');
+    await press('重試');
+    expect(mutations.updateEntry).toHaveBeenLastCalledWith('t1', 1, null, { end_time: '11:15', expectedVersion: 3 }, expect.anything());
+    expect(editor()).toBeNull();
+  });
+
+  it('不按通知、自己回到時間軸也會帶回來；放棄後就沒有了', async () => {
+    mutations.updateEntry.mockImplementationOnce(() => fail(500));
+    open();
+    editTime();
+    await leave();
+    await notice('「首里城」的時間沒有存到，輸入的內容還在。可以再試一次。');
+    await act(async () => go('/trips?selected=t1'));
+    await press('放棄修改');
+    expect(chip().textContent).toBe('09:00–10:30');
+    await leave();
+    await act(async () => go('/trips?selected=t1'));
+    expect(editor()).toBeNull();
+    expect(mutations.updateEntry).toHaveBeenCalledTimes(1);
+  });
+
+  it('按完成後還在儲存就離開，失敗一樣留住輸入', async () => {
+    let finish!: (r: unknown) => void;
+    mutations.updateEntry.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    open();
+    editTime();
+    await press('完成');
+    await leave();
+    await act(async () => finish({ ok: false, status: 500, message: '' }));
+    await back();
+    expect(screen.getByRole('button', { name: '11:15，結束時間' })).toBeTruthy();
+  });
+
+  it('備註：從通知回去，卡片展開、文字還在，不會自己送出', async () => {
+    mutations.updateEntryPoi.mockImplementationOnce(() => fail(0));
+    open();
+    editNote('離線寫的');
+    await leave();
+    await notice('「首里城」的備註沒有存到，輸入的內容還在。目前無法連線，請檢查網路後再試。');
+    await back();
+    expect(noteInput()!.value).toBe('離線寫的');
+    expect(screen.getByTestId('timeline-rail-toggle-1').getAttribute('aria-expanded')).toBe('true');
+    expect(mutations.updateEntryPoi).toHaveBeenCalledTimes(1);
+    await press('重試');
+    expect(mutations.updateEntryPoi).toHaveBeenLastCalledWith('t1', 1, null, 11, { note: '離線寫的', expectedVersion: 3 });
+    expect(noteInput()).toBeNull();
+  });
+
+  it('填到一半的無效時間也留著，不送出', async () => {
+    open();
+    fireEvent.click(chip());
+    pick('結束', '08', '00');
+    await leave();
+    await notice('「首里城」的時間沒有存到，輸入的內容還在。結束時間要晚於開始時間。');
+    await back();
+    expect(screen.getByRole('button', { name: '08:00，結束時間' })).toBeTruthy();
+    expect(mutations.updateEntry).not.toHaveBeenCalled();
+  });
+
+  it.each([[403, '你沒有編輯這趟行程的權限。'], [404, '此停留點已被刪除。']])('%i：只說明，不提供回去', async (status, reason) => {
+    mutations.updateEntry.mockImplementationOnce(() => fail(status));
+    mutations.updateEntryPoi.mockImplementationOnce(() => fail(status));
+    open();
+    editTime();
+    await leave();
+    await notice(`「首里城」的時間沒有存到。${reason}`);
+    await act(async () => go('/trips?selected=t1'));
+    expect(editor()).toBeNull();
+    editNote('改走小路');
+    await leave();
+    await notice(`「首里城」的備註沒有存到。${reason}`);
+    expect(screen.queryByRole('button', { name: '回去處理' })).toBeNull();
+    expect(unsavedEdits.ofTrip('t1')).toEqual([]);
+  });
+
+  it.each([
+    ['時間', editTime, { endTime: '12:00' }, '結束時間', () => screen.getByRole('button', { name: '11:15，結束時間' })],
+    ['備註', () => editNote('我的'), { note: '對方的' }, '備註', () => screen.getByDisplayValue('我的')],
+  ] as const)('旅伴改過同一個%s：不蓋掉，回去後先問', async (what, edit, change, label, mine) => {
+    const send = what === '時間' ? mutations.updateEntry : mutations.updateEntryPoi;
+    send.mockImplementationOnce(() => fail(409, 'STALE_ENTRY'));
+    open();
+    edit();
+    theirs(change);
+    await leave();
+    await notice(`「首里城」的${what}沒有存到，輸入的內容還在。協作者也修改了${label}。`);
+    expect(send).toHaveBeenCalledTimes(1);
+    await back();
+    expect(mine()).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toBe(`協作者也修改了${label}。你的修改已保留；再次儲存前請確認是否覆蓋對方的版本。`);
+    await press('完成');
+    expect(send).toHaveBeenCalledTimes(1);
+    await press('保留我的版本');
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send.mock.lastCall!.find((arg) => typeof arg === 'object' && arg !== null)).toEqual({ ...(what === '時間' ? { end_time: '11:15' } : { note: '我的' }), expectedVersion: 9 });
+  });
+
+  it('登出或換帳號：草稿與通知都清掉，還沒回來的失敗也不留', async () => {
+    unsavedEdits.setOwner('u1');
+    mutations.updateEntry.mockImplementationOnce(() => fail(500));
+    open();
+    editTime();
+    await leave();
+    await notice('「首里城」的時間沒有存到，輸入的內容還在。可以再試一次。');
+    act(() => unsavedEdits.setOwner('u2'));
+    expect(screen.queryByText(/沒有存到/)).toBeNull();
+    await act(async () => go('/trips?selected=t1'));
+    expect(editor()).toBeNull();
+
+    let finish!: (r: unknown) => void;
+    mutations.updateEntry.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    editTime();
+    await leave();
+    act(() => unsavedEdits.clear());
+    await act(async () => finish({ ok: false, status: 500, message: '' }));
+    expect(screen.queryByText(/沒有存到/)).toBeNull();
+    expect(unsavedEdits.ofTrip('t1')).toEqual([]);
+  });
+
+  it('別的行程與別的停留點不會拿到這份草稿', async () => {
+    mutations.updateEntry.mockImplementationOnce(() => fail(500));
+    open();
+    editTime();
+    await leave();
+    await act(async () => go('/trips?selected=t2'));
+    expect(editor()).toBeNull();
+    await leave();
+    await act(async () => go('/trips?selected=t1'));
+    expect(screen.getByTestId('timeline-rail-card-1').contains(editor())).toBe(true);
+  });
+
+  it('換了景點之後，備註草稿不會寫到新的景點', async () => {
+    mutations.updateEntryPoi.mockImplementationOnce(() => fail(500));
+    open();
+    editNote('改走小路');
+    await leave();
+    server = [{ ...stop(), stopPois: [{ poiId: 12, sortOrder: 1, name: '玉陵', type: 'attraction', version: 1 }], note: null }, other];
+    await back();
+    expect(noteInput()).toBeNull();
+  });
+
+  it('只能檢視時不打開編輯器', async () => {
+    mutations.updateEntry.mockImplementationOnce(() => fail(500));
+    open();
+    editTime();
+    await leave();
+    canEdit = false;
+    await back();
+    expect(editor()).toBeNull();
+  });
+});
+
+describe('在卡片上直接存檔時旅伴改過', () => {
+  it('改了別的欄位：以最新版本存我的，不用問', async () => {
+    mutations.updateEntry.mockImplementationOnce(() => fail(409, 'STALE_ENTRY'));
+    open();
+    editTime();
+    theirs({ startTime: '08:00' });
+    await press('完成');
+    await waitFor(() => expect(mutations.updateEntry).toHaveBeenCalledTimes(2));
+    expect(mutations.updateEntry.mock.lastCall![3]).toEqual({ end_time: '11:15', expectedVersion: 9 });
+    expect(editor()).toBeNull();
+    expect(chip().textContent).toBe('08:00–11:15');
+  });
+
+  it('改了同一欄：保留輸入、先問；繼續編輯不會送，放棄就是對方的', async () => {
+    mutations.updateEntry.mockImplementationOnce(() => fail(409, 'STALE_ENTRY'));
+    open();
+    editTime();
+    theirs({ endTime: '12:00' });
+    await press('完成');
+    expect(screen.getByRole('alert').textContent).toContain('協作者也修改了結束時間。');
+    expect(screen.getByRole('button', { name: '11:15，結束時間' })).toBeTruthy();
+    await press('完成');
+    expect(screen.getByText('保留你的版本？')).toBeTruthy();
+    await press('繼續編輯');
+    expect(mutations.updateEntry).toHaveBeenCalledTimes(1);
+    await press('放棄修改');
+    expect(chip().textContent).toBe('09:00–12:00');
+  });
+
+  it('編輯途中畫面已經載入旅伴的時間：存檔前先問', async () => {
+    open();
+    editTime();
+    act(() => show([stop({ endTime: '12:00', version: 4 }), other]));
+    expect(screen.getByRole('alert').textContent).toContain('協作者也修改了結束時間。');
+    fireEvent.mouseDown(document.body);
+    await press('完成');
+    expect(mutations.updateEntry).not.toHaveBeenCalled();
+    await press('保留我的版本');
+    expect(mutations.updateEntry.mock.lastCall![3]).toEqual({ end_time: '11:15', expectedVersion: 4 });
+  });
+
+  it('旅伴改了開始時間，合起來早於開始：不送出，請我修正', async () => {
+    mutations.updateEntry.mockImplementationOnce(() => fail(409, 'STALE_ENTRY'));
+    open();
+    editTime();
+    theirs({ startTime: '11:30', endTime: '10:30' });
+    await press('完成');
+    expect(mutations.updateEntry).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('alert').textContent).toContain('結束時間要晚於開始時間。');
+  });
+
+  it('讀不到最新內容：說明原因，輸入還在', async () => {
+    mutations.updateEntry.mockImplementationOnce(() => fail(409, 'STALE_ENTRY'));
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); }));
+    open();
+    editTime();
+    await press('完成');
+    expect((await screen.findByRole('alert')).textContent).toBe('時間沒有存到，輸入的內容還在。協作者更新了此停留點。');
+  });
+
+  it('剛存好就再改：用回傳的新版本', async () => {
+    mutations.updateEntry.mockImplementation(() => ok(4));
+    mutations.updateEntryPoi.mockImplementation(() => ok(8));
+    open();
+    editTime();
+    await press('完成');
+    fireEvent.click(chip());
+    pick('結束', '11', '30');
+    await press('完成');
+    expect(mutations.updateEntry.mock.lastCall![3]).toEqual({ end_time: '11:30', expectedVersion: 4 });
+
+    editNote('一');
+    await press('完成');
+    fireEvent.click(screen.getByTestId('timeline-rail-note-value-1'));
+    fireEvent.change(noteInput()!, { target: { value: '二' } });
+    await press('完成');
+    expect(mutations.updateEntryPoi.mock.lastCall![4]).toEqual({ note: '二', expectedVersion: 8 });
+  });
+
+  it('備註：旅伴改了同一則就先問，改的是訂位就直接存', async () => {
+    mutations.updateEntryPoi.mockImplementationOnce(() => fail(409, 'STALE_ENTRY'));
+    open();
+    editNote('我的');
+    theirs({});
+    await press('完成');
+    expect(mutations.updateEntryPoi.mock.lastCall![4]).toEqual({ note: '我的', expectedVersion: 9 });
+    expect(noteInput()).toBeNull();
+
+    mutations.updateEntryPoi.mockImplementationOnce(() => fail(409, 'STALE_ENTRY'));
+    fireEvent.click(screen.getByTestId('timeline-rail-note-value-1'));
+    fireEvent.change(noteInput()!, { target: { value: '再改' } });
+    theirs({ note: '對方的' }, 12);
+    await press('完成');
+    expect(screen.getByRole('alert').textContent).toContain('協作者也修改了備註。');
+    expect(mutations.updateEntryPoi).toHaveBeenCalledTimes(3);
+    await press('完成');
+    await press('保留我的版本');
+    expect(mutations.updateEntryPoi.mock.lastCall![4]).toEqual({ note: '再改', expectedVersion: 12 });
+  });
+});

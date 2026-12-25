@@ -1,22 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import { canRetrySave, cardSaveFailure } from '../../src/lib/cardSaveFailure';
+import { cardSaveFailure, leftSaveFailure } from '../../src/lib/cardSaveFailure';
 
 describe('cardSaveFailure', () => {
   it.each([
-    [{ status: 500 }, true, '備註沒有存到，輸入的內容還在。可以再試一次。'],
-    [{ status: 500 }, false, '備註沒有存到。可以再試一次。'],
-    [{ status: 0 }, true, '備註沒有存到，輸入的內容還在。目前無法連線，請檢查網路後再試。'],
-    [{ status: 403 }, true, '備註沒有存到，輸入的內容還在。你沒有編輯這趟行程的權限。'],
-    [{ status: 404 }, true, '備註沒有存到。此停留點已被刪除。'],
-    [{ status: 400, code: 'X', message: '備註太長' }, true, '備註沒有存到，輸入的內容還在。備註太長。'],
-    [{ status: 400, code: 'X', message: '備註太長。' }, true, '備註沒有存到，輸入的內容還在。備註太長。'],
-    [{ status: 400, message: 'Bad Request' }, true, '備註沒有存到，輸入的內容還在。可以再試一次。'],
-    [{ status: 400, message: 'Bad Request' }, false, '備註沒有存到。伺服器不接受這個內容。'],
-  ])('%o，輸入還在＝%s', (failure, kept, text) => {
-    expect(cardSaveFailure('備註', failure, kept)).toBe(text);
+    [{ status: 500 }, '備註沒有存到，輸入的內容還在。可以再試一次。'],
+    [{ status: 0 }, '備註沒有存到，輸入的內容還在。目前無法連線，請檢查網路後再試。'],
+    [{ status: 403 }, '備註沒有存到，輸入的內容還在。你沒有編輯這趟行程的權限。'],
+    [{ status: 404 }, '備註沒有存到。此停留點已被刪除。'],
+    [{ status: 400, code: 'X', message: '備註太長' }, '備註沒有存到，輸入的內容還在。備註太長。'],
+    [{ status: 400, code: 'X', message: '備註太長。' }, '備註沒有存到，輸入的內容還在。備註太長。'],
+    [{ status: 400, message: 'Bad Request' }, '備註沒有存到，輸入的內容還在。可以再試一次。'],
+    [{ status: 409, code: 'STALE_ENTRY', message: 'x' }, '備註沒有存到，輸入的內容還在。協作者更新了此停留點。'],
+  ])('還在卡片上：%o', (failure, text) => {
+    expect(cardSaveFailure('備註', failure)).toBe(text);
   });
+});
 
-  it.each([[0, true], [400, false], [500, true], [403, false], [404, false]])('%i 可以重試＝%s', (status, retry) => {
-    expect(canRetrySave({ status })).toBe(retry);
+describe('leftSaveFailure', () => {
+  it.each([
+    [{ status: 500 }, '「首里城」的時間沒有存到，輸入的內容還在。可以再試一次。'],
+    [{ status: 0 }, '「首里城」的時間沒有存到，輸入的內容還在。目前無法連線，請檢查網路後再試。'],
+    [{ status: 409, clashes: '開始時間' }, '「首里城」的時間沒有存到，輸入的內容還在。協作者也修改了開始時間。'],
+    [{ status: 403 }, '「首里城」的時間沒有存到。你沒有編輯這趟行程的權限。'],
+    [{ status: 404 }, '「首里城」的時間沒有存到。此停留點已被刪除。'],
+  ])('離開之後：%o', (failure, text) => {
+    expect(leftSaveFailure('首里城', '時間', failure)).toBe(text);
   });
 });

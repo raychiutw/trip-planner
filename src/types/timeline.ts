@@ -55,6 +55,7 @@ export interface StopPoiOptionData {
   reservationUrl?: string | null;
   description?: string | null;
   note?: string | null;
+  version?: number;
   location?: NavLocation | null;
 }
 

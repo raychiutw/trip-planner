@@ -6,6 +6,7 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 
 vi.mock('../../src/lib/entryMutations', () => ({ updateEntry: vi.fn() }));
 vi.mock('../../src/components/shared/Toast', () => ({ showToast: vi.fn() }));
@@ -27,14 +28,14 @@ const expectNameStartsWithVisibleText = (el: HTMLElement) => {
 
 describe('起訖時間 chip（WCAG 2.5.3）', () => {
   it('有時間：名稱以可見的時間開頭，並說明動作', () => {
-    render(<EntryTimeChip tripId="t1" entryId={1} dayNum={1} start="09:00" end="12:00" />);
+    render(<EntryTimeChip tripId="t1" entryId={1} dayNum={1} start="09:00" end="12:00" />, { wrapper: MemoryRouter });
     const chip = screen.getByRole('button', { name: /編輯起訖時間/ });
     expectNameStartsWithVisibleText(chip);
     expect(chip.getAttribute('aria-label')).toBe('09:00–12:00，編輯起訖時間');
   });
 
   it('沒有時間：名稱以可見的「設定時間」開頭', () => {
-    render(<EntryTimeChip tripId="t1" entryId={1} dayNum={1} start={null} end={null} />);
+    render(<EntryTimeChip tripId="t1" entryId={1} dayNum={1} start={null} end={null} />, { wrapper: MemoryRouter });
     expectNameStartsWithVisibleText(screen.getByRole('button', { name: /編輯起訖時間/ }));
   });
 });

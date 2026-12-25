@@ -1,0 +1,111 @@
+// @ts-check
+const { test, expect } = require('@playwright/test');
+const { setupApiMocks, MOCK_TRIPS_LIST, MOCK_DAY1_OKINAWA } = require('./api-mocks');
+const { openPage } = require('./_helpers/page-ready');
+
+const TRIP = MOCK_TRIPS_LIST[0].tripId;
+const [FIRST, ...REST] = MOCK_DAY1_OKINAWA.timeline;
+const json = (body, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
+
+/** @param {import('@playwright/test').Page} page */
+async function openTimeline(page) {
+  const server = { deleted: false, fail: 0, version: 3, startTime: '09:00', endTime: '10:30', note: '先看正殿', noteVersion: 3 };
+  /** @type {any[]} */
+  const writes = [];
+  await setupApiMocks(page);
+  const stop = () => {
+    const master = { ...FIRST.master, note: server.note, version: server.noteVersion };
+    return { ...FIRST, version: server.version, startTime: server.startTime, endTime: server.endTime, master, stopPois: [{ ...FIRST.stopPois[0], note: server.note, version: server.noteVersion }] };
+  };
+  const day = () => ({ ...MOCK_DAY1_OKINAWA, timeline: server.deleted ? REST : [stop(), ...REST] });
+  await page.route(/\/days\?all=1$/, (r) => r.fulfill(json([day()])));
+  await page.route(/\/days\/1$/, (r) => r.fulfill(json(day())));
+  await page.route(/\/entries\/101(\/pois\/\d+)?$/, (r) => {
+    if (r.request().method() === 'GET') return r.fulfill(json(stop()));
+    const body = r.request().postDataJSON();
+    writes.push(body);
+    const isNote = r.request().url().includes('/pois/');
+    if (server.fail) return r.fulfill(json({ error: { code: 'SYS_INTERNAL', message: 'x' } }, server.fail));
+    if (body.expectedVersion !== (isNote ? server.noteVersion : server.version)) return r.fulfill(json({ error: { code: 'STALE_ENTRY', message: 'x' } }, 409));
+    if (isNote) Object.assign(server, { note: body.note, noteVersion: server.noteVersion + 1 });
+    else Object.assign(server, { version: server.version + 1, startTime: body.start_time ?? server.startTime, endTime: body.end_time ?? server.endTime });
+    return r.fulfill(json({ version: isNote ? server.noteVersion : server.version }));
+  });
+  await openPage(page, `/trips?selected=${TRIP}`);
+  await expect(page.getByTestId('timeline-rail-card-101')).toBeVisible();
+  return { server, writes };
+}
+
+const editor = (page) => page.getByRole('group', { name: '起訖時間' });
+const pickEnd = async (page) => {
+  await page.getByTestId('timeline-rail-time-chip-101').click();
+  await editor(page).getByRole('button', { name: '10:30，結束時間' }).click();
+  await editor(page).locator('[data-h="11"]').click();
+};
+const leave = async (page) => {
+  await page.getByRole('link', { name: '分帳' }).click();
+  await expect(page).toHaveURL(/\/expense/);
+};
+
+test('離開後才知道時間沒存到：在別頁看到通知，回去後編輯器展開、可以再存', async ({ page }) => {
+  const { server, writes } = await openTimeline(page);
+  server.fail = 500;
+  await pickEnd(page);
+  await leave(page);
+  await expect(page.getByText('的時間沒有存到，輸入的內容還在。可以再試一次。')).toBeVisible();
+  server.fail = 0;
+  await page.getByRole('button', { name: '回去處理' }).click();
+  await expect(page).toHaveURL(new RegExp(`/trips\\?selected=${TRIP}&focus=101`));
+  await expect(editor(page).getByRole('button', { name: '11:30，結束時間' })).toBeInViewport();
+  await expect(page.getByRole('button', { name: '回去處理' })).toHaveCount(0);
+  await editor(page).getByRole('button', { name: '重試' }).click();
+  await expect(editor(page)).toHaveCount(0);
+  await expect(page.getByTestId('timeline-rail-time-chip-101')).toContainText('11:30');
+  expect(writes.at(-1)).toEqual({ end_time: '11:30', expectedVersion: 3 });
+});
+
+test('離開後才知道旅伴改過同一則備註：回去後先問，確認才存成我的', async ({ page }) => {
+  const { server, writes } = await openTimeline(page);
+  await page.getByTestId('timeline-rail-toggle-101').click();
+  await page.getByTestId('timeline-rail-note-value-101').click();
+  Object.assign(server, { note: '旅伴寫的', noteVersion: 7 });
+  await page.getByTestId('timeline-rail-note-input-101').fill('我寫的');
+  await leave(page);
+  await expect(page.getByText('的備註沒有存到，輸入的內容還在。協作者也修改了備註。')).toBeVisible();
+  await page.getByRole('button', { name: '回去處理' }).click();
+  const input = page.getByTestId('timeline-rail-note-input-101');
+  await expect(input).toHaveValue('我寫的');
+  await expect(page.getByTestId('timeline-rail-note-error-101')).toContainText('協作者也修改了備註。你的修改已保留');
+  expect(server.note).toBe('旅伴寫的');
+  await page.getByTestId('timeline-rail-note-close-101').click();
+  await page.getByRole('button', { name: '保留我的版本' }).click();
+  await expect(input).toHaveCount(0);
+  expect(server.note).toBe('我寫的');
+  expect(writes.at(-1)).toEqual({ note: '我寫的', expectedVersion: 7 });
+});
+
+test('離開後停留點被旅伴刪除：回去時說明無法儲存', async ({ page }) => {
+  const { server } = await openTimeline(page);
+  server.fail = 500;
+  await pickEnd(page);
+  await leave(page);
+  server.deleted = true;
+  await page.getByRole('button', { name: '回去處理' }).click();
+  await expect(page.getByText('此停留點已被刪除，你的修改無法儲存。')).toBeVisible();
+  await expect(page.getByTestId('timeline-rail-card-102')).toBeVisible();
+  await expect(editor(page)).toHaveCount(0);
+});
+
+test('連線時直接改時間、旅伴改過同一欄：不蓋掉旅伴，先問', async ({ page }) => {
+  const { server } = await openTimeline(page);
+  await pickEnd(page);
+  Object.assign(server, { version: 5, endTime: '12:00' });
+  await editor(page).getByRole('button', { name: '完成' }).click();
+  await expect(editor(page).getByRole('alert')).toContainText('協作者也修改了結束時間。');
+  await expect(editor(page).getByRole('button', { name: '11:30，結束時間' })).toBeVisible();
+  expect(server.endTime).toBe('12:00');
+  await editor(page).getByRole('button', { name: '完成' }).click();
+  await page.getByRole('button', { name: '保留我的版本' }).click();
+  await expect.poll(() => server.endTime).toBe('11:30');
+  await expect(editor(page)).toHaveCount(0);
+});

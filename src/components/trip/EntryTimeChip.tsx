@@ -2,13 +2,19 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { updateEntry } from '../../lib/entryMutations';
-import { canRetrySave, cardSaveFailure } from '../../lib/cardSaveFailure';
+import { cardSaveFailure } from '../../lib/cardSaveFailure';
+import { dirtyFields, pick, type Fields } from '../../lib/offline/fieldMerge';
+import { saveOverLatest } from '../../lib/saveOverLatest';
 import { stopBase } from '../../lib/offline/tripOfflineOps';
 import { noticeRecompute } from '../../lib/recomputeNotice';
 import { useJustSaved } from '../../hooks/useJustSaved';
+import { useKnownVersion } from '../../hooks/useKnownVersion';
+import { fetchStop, type StopVersion } from '../../hooks/useStopForm';
+import { useUnsavedEdit } from '../../hooks/useUnsavedEdit';
 import { isAnySheetOpen } from '../../hooks/useSheetBehavior';
 import { showToast } from '../shared/Toast';
 import InlineError from '../shared/InlineError';
+import KeepMineModal, { clashNotice } from '../shared/KeepMineModal';
 import { FormGroup, FormTimeRow } from '../form/FormRows';
 import { formatTimeRange } from '../../lib/timelineUtils';
 import UnsavedEditGuard from './UnsavedEditGuard';
@@ -16,6 +22,9 @@ import UnsavedEditGuard from './UnsavedEditGuard';
 const ORDER_ERROR = '結束時間要晚於開始時間。';
 
 interface Times { start: string; end: string }
+const LABELS: Times = { start: '開始時間', end: '結束時間' };
+const FIELDS = Object.keys(LABELS) as (keyof Times)[];
+const outOfOrder = ({ start, end }: Times) => !!start && !!end && start >= end;
 
 export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, version, readOnly = false }: {
   tripId: string | null;
@@ -30,78 +39,125 @@ export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, versi
   const [open, setOpen] = useState(false);
   const [savedStart, commitStart] = useJustSaved(start ?? '', `${tripId}:${entryId}`);
   const [savedEnd, commitEnd] = useJustSaved(end ?? '', `${tripId}:${entryId}`);
+  const known = useKnownVersion(version, `${tripId}:${entryId}`);
   const [edits, setEdits] = useState<Partial<Times>>({});
+  const [base, setBase] = useState<Partial<Times>>({});
   const saved: Times = { start: savedStart, end: savedEnd };
   const draft: Times = { ...saved, ...edits };
+  const clashes = FIELDS.filter((f) => f in edits && f in base && base[f] !== saved[f] && edits[f] !== saved[f]);
+  const clashLabels = clashes.map((f) => LABELS[f]).join('、');
+  const [asking, setAsking] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const editorId = useId();
   const chipRef = useRef<HTMLButtonElement>(null);
   const editorRef = useRef<HTMLDivElement>(null);
   const mountedRef = useRef(true);
   const savingRef = useRef(false);
+  const discardedRef = useRef(false);
 
-  const invalid = !!draft.start && !!draft.end && draft.start >= draft.end;
+  const invalid = outOfOrder(draft);
   const change = (field: keyof Times, value: string) => {
     setEdits(({ [field]: _before, ...rest }) => (value === saved[field] ? rest : { ...rest, [field]: value }));
+    if (value === saved[field] || !(field in edits)) setBase((now) => ({ ...now, [field]: saved[field] }));
     setFailure(null);
   };
 
+  const keepForLater = useUnsavedEdit({ tripId, entryId, field: 'time', name, ready: !readOnly && !open }, (edit) => {
+    const mine = pick(edit.mine, dirtyFields({ ...saved }, edit.mine)) as Partial<Times>;
+    if (Object.keys(mine).length === 0) return;
+    discardedRef.current = false;
+    setEdits(mine);
+    setBase(edit.base as Partial<Times>);
+    setFailure(edit.error);
+    setOpen(true);
+  });
+
   const save = async () => {
-    if (!tripId || entryId == null) return;
-    const body: Record<string, string | null> = {};
-    if (draft.start !== savedStart) body.start_time = draft.start || null;
-    if (draft.end !== savedEnd) body.end_time = draft.end || null;
-    if (Object.keys(body).length === 0) return;
+    if (!tripId || entryId == null || dirtyFields({ ...saved }, { ...draft }).length === 0) return;
     savingRef.current = true;
-    const r = await updateEntry(tripId, entryId, dayNum, body, { queueWhenOffline: true, base: stopBase({ title: name, startTime: savedStart, endTime: savedEnd }), version });
+    const outcome = await saveOverLatest({ fields: { ...saved }, version: known.current }, { ...draft }, async (changes, all, seen) => {
+      if (outOfOrder(all as unknown as Times)) return { ok: false, status: 400, message: ORDER_ERROR };
+      const from = seen.fields as unknown as Times;
+      const body: Fields = Object.fromEntries(Object.entries(changes).map(([f, value]) => [`${f}_time`, value || null]));
+      return updateEntry(tripId, entryId, dayNum, { ...body, ...(seen.version !== undefined && { expectedVersion: seen.version }) }, { queueWhenOffline: true, base: stopBase({ title: name, startTime: from.start, endTime: from.end }) });
+    }, async () => {
+      const stop = await fetchStop<StopVersion>(tripId, entryId);
+      return { fields: { start: stop.startTime ?? '', end: stop.endTime ?? '' }, version: stop.version };
+    });
     savingRef.current = false;
-    if (!r.ok) {
-      const failed = r.status === 400 ? { ...r, code: 'ORDER', message: ORDER_ERROR } : r;
-      const reason = cardSaveFailure('時間', failed, mountedRef.current);
-      if (r.status === 404) {
-        showToast(reason, 'error', 5000);
-        return;
-      }
-      if (!mountedRef.current) {
-        showToast(reason, 'error', 10_000, canRetrySave(r) ? { label: '重試', onClick: () => void saveRef.current() } : undefined);
-        return;
-      }
-      setFailure(reason);
-      setOpen(true);
+    const now = outcome.ok ? outcome.saved : outcome.latest;
+    if (now) {
+      known.learn(now.version);
+      commitStart(now.fields.start as string);
+      commitEnd(now.fields.end as string);
+    }
+    if (outcome.ok) {
+      setEdits({});
+      setBase({});
+      noticeRecompute(outcome.recompute, '時間已儲存，車程更新失敗，重新整理後再試');
       return;
     }
-    if ('start_time' in body) commitStart(draft.start);
-    if ('end_time' in body) commitEnd(draft.end);
-    setEdits({});
-    noticeRecompute(r.recompute, '時間已儲存，車程更新失敗，重新整理後再試');
+    const failure = {
+      ...outcome.failure,
+      ...(outcome.failure.status === 400 && { code: 'ORDER', message: ORDER_ERROR }),
+      clashes: outcome.clashes.map((f) => LABELS[f as keyof Times]).join('、'),
+    };
+    if (!mountedRef.current) {
+      keepForLater(failure, { base: { ...saved }, mine: { ...edits } });
+      return;
+    }
+    if (failure.status === 404) {
+      showToast(cardSaveFailure('時間', failure), 'error', 5000);
+      return;
+    }
+    if (!failure.clashes) setFailure(cardSaveFailure('時間', failure));
+    setOpen(true);
   };
   const saveRef = useRef(save);
   saveRef.current = save;
 
+  const clashing = clashes.length > 0;
   const closeAndSave = useCallback(() => {
     if (invalid) return false;
+    if (clashing) {
+      setAsking(true);
+      return false;
+    }
     setOpen(false);
     setFailure(null);
     void saveRef.current();
     return true;
-  }, [invalid]);
+  }, [invalid, clashing]);
 
   const finish = () => { if (closeAndSave()) chipRef.current?.focus(); };
-  const discard = () => {
+  const keepMine = () => {
+    setAsking(false);
+    setBase((before) => ({ ...before, ...pick({ ...saved }, clashes) }));
     setOpen(false);
     setFailure(null);
+    chipRef.current?.focus();
+    void saveRef.current();
+  };
+  const discard = () => {
+    discardedRef.current = true;
+    setOpen(false);
+    setFailure(null);
+    setEdits({});
+    setBase({});
     chipRef.current?.focus();
   };
   const toggle = () => {
     if (open) { closeAndSave(); return; }
     if (savingRef.current) return;
+    discardedRef.current = false;
     setEdits({});
+    setBase({});
     setOpen(true);
   };
 
   // 點到或移到編輯區外面就關閉並存檔；已經存失敗的留著等使用者決定。
   useEffect(() => {
-    if (!open || failure) return;
+    if (!open || failure || clashing) return;
     const onOutside = (e: Event) => {
       const target = e.target as Node | null;
       if (!target || editorRef.current?.contains(target) || chipRef.current?.contains(target)) return;
@@ -113,19 +169,24 @@ export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, versi
       document.removeEventListener('mousedown', onOutside);
       document.removeEventListener('focusin', onOutside);
     };
-  }, [open, failure, closeAndSave]);
+  }, [open, failure, clashing, closeAndSave]);
 
   useEffect(() => {
-    if (readOnly && open && !failure) closeAndSave();
-  }, [readOnly, open, failure, closeAndSave]);
+    if (readOnly && open && !failure && !clashing) closeAndSave();
+  }, [readOnly, open, failure, clashing, closeAndSave]);
 
-  const pendingRef = useRef(false);
-  pendingRef.current = open && !failure && !invalid;
+  const leaveRef = useRef<() => void>(() => {});
+  leaveRef.current = () => {
+    if (!open || discardedRef.current || Object.keys(edits).length === 0) return;
+    const blocked = clashing ? { status: 409, clashes: clashLabels } : invalid ? { status: 400, code: 'ORDER', message: ORDER_ERROR } : null;
+    if (blocked) keepForLater(blocked, { base: { ...saved, ...base }, mine: { ...edits } });
+    else void save();
+  };
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      if (pendingRef.current) void saveRef.current();
+      leaveRef.current();
     };
   }, []);
 
@@ -154,7 +215,7 @@ export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, versi
   const disabled = entryId == null || tripId == null;
   // WCAG 2.5.3：accessible name 以可見文字開頭
   const chipText = timeText || '設定時間';
-  const error = failure ?? (invalid ? ORDER_ERROR : null);
+  const error = clashing ? clashNotice(clashLabels) : failure ?? (invalid ? ORDER_ERROR : null);
 
   return (
     <>
@@ -195,9 +256,10 @@ export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, versi
           {error && <InlineError message={error} className="tp-rail-edit-error" testId={`timeline-rail-time-error-${entryId}`} />}
           <div className="tp-rail-edit-actions">
             {error && <button type="button" className="tp-btn tp-btn-inline tp-btn-destructive" onClick={discard}>放棄修改</button>}
-            <button type="button" className="tp-btn tp-btn-inline tp-btn-primary" onClick={finish} disabled={invalid}>{failure ? '重試' : '完成'}</button>
+            <button type="button" className="tp-btn tp-btn-inline tp-btn-primary" onClick={finish} disabled={invalid}>{failure && !clashing ? '重試' : '完成'}</button>
           </div>
-          {error && <UnsavedEditGuard />}
+          {error && <UnsavedEditGuard onDiscard={discard} />}
+          <KeepMineModal open={asking} what={clashLabels} onConfirm={keepMine} onCancel={() => setAsking(false)} />
         </div>
       )}
     </>

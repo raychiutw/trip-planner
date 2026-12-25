@@ -94,6 +94,7 @@ interface RawEntryPoi {
   reservationUrl?: string | null;
   description?: string | null;
   note?: string | null;
+  version?: number;
 }
 
 type RawStopPoi = RawEntryPoi;
@@ -164,6 +165,7 @@ function toStopPoiOption(p: RawStopPoi): StopPoiOptionData | null {
     reservationUrl: p.reservationUrl ?? null,
     description: p.description ?? null,
     note: p.note ?? null,
+    version: p.version,
     location: buildLocation(p.maps ?? null, name, p.lat ?? null, p.lng ?? null),
   };
 }

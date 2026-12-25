@@ -238,7 +238,7 @@ POI 類型 → tone，由 `deriveTypeMeta`／`poiTypeToTone`（`src/lib/timeline
 > **分類標籤（#1933）**：卡片只有一個分類標籤：正選有細類（`poiCategoryLabel(master.category)`，如拉麵、神社）就用細類，沒有才用粗類（`deriveTypeMeta`）。顏色跟著 `data-tone`。展開後不再重複。
 
 > **就地改起訖時間 + 備選升正選 + 依抵達重排（v2.55.51，mockup `docs/design-sessions/2026-07-10-entry-inline-time-promote.html`）**：
-> - **直接改時間（#1933）**：點卡片上的時間（`.tp-rail-time-chip`，點線底線，點擊區 44）就在同一張卡片裡編輯，不必先展開。開始、結束各自可清除；結束不晚於開始時不能完成。關閉就是儲存（完成、再點一次時間、Esc、點到或移到別處、進入排序、離開頁面），只送有變的欄位。存不了時留著輸入，顯示原因、「重試」與「放棄修改」；這時離開頁面會先問是否捨棄。時間沒有版本檢查（LWW）。
+> - **直接改時間（#1933）**：點卡片上的時間（`.tp-rail-time-chip`，點線底線，點擊區 44）就在同一張卡片裡編輯，不必先展開。開始、結束各自可清除；結束不晚於開始時不能完成。關閉就是儲存（完成、再點一次時間、Esc、點到或移到別處、進入排序、離開頁面），只送有變的欄位。存不了時留著輸入，顯示原因、「重試」與「放棄修改」；這時離開頁面會先問是否捨棄。存檔帶版本：旅伴改的是別的欄位就以最新內容再存一次；改了同一欄時不覆蓋，保留輸入並說明，按「完成」先問「保留你的版本？」。離開之後才知道沒存到時，通知說明原因並提供「回去處理」，回到該停留點、展開編輯、輸入還在（只留在記憶體，登出或換帳號就清除）；沒有權限或停留點已刪除時只說明。備註相同（#1937）。
 > - **備選一鍵升正選**：`.tp-rail-detail` 備選景點卡加「設為正選」鈕（灰底膠囊，`swap-horizontal` icon；檢視成員沒有）→ PATCH `/entries/:eid/master { poiId }`（後端 swap sort_order + mark segments stale）。timeline 資料不帶 `entry_pois_version` → **LWW**；需嚴格防丟更新 / 跨區距離提醒走全編輯頁。
 > - **依抵達時間重排（後端 `functions/api/_entry_sort.ts::resortDayByArrival`）**：改景點時間（inline 或全編輯頁 PATCH `/entries/:eid`）或**互動新增景點**（POST `/days/:num/entries`、POST `/poi-favorites/:id/add-to-trip`）後，後端依 `start_time` 升冪重排當日 `sort_order`（無時間者殿後、同時間 stable、no-op 早退）。**手動拖曳**（走 `/entries/batch` 顯式 sort_order）與 **bulk 建立**（import / clone / copy）**不觸發**。重排改變相鄰 → 前端 dispatch `entryUpdated` + `requestTravelRecompute` 觸發車程重算。
 

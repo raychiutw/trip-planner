@@ -45,6 +45,7 @@ import { Suspense, StrictMode, useEffect, useRef, type ReactNode } from 'react';
 import { useDarkMode } from '../hooks/useDarkMode';
 import { useKeyboardInset } from '../hooks/useKeyboardInset';
 import { useGlobalShortcuts } from '../lib/globalShortcuts';
+import ToastContainer from '../components/shared/Toast';
 import { OfflineQueueStatus } from '../components/OfflineQueueStatus';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { getOfflineQueue } from '../lib/offline';
@@ -307,6 +308,7 @@ if (el) {
           <AccountSheetProvider>
           <DarkModeInit />
           <OfflineQueueStatusHost />
+          <ToastContainer />
           <SheetRouteProvider>
           <BranchLocationTracker />
           <KeyboardInsetTracker />

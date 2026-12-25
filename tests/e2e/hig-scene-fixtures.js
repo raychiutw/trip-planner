@@ -425,6 +425,24 @@ const failStopNote = async (page) => {
   await page.getByTestId('timeline-rail-note-close-101').click();
   await settled(page);
 };
+const failStopTime = (status, code) => async (page) => {
+  await page.route(/\/entries\/101$/, (r) => (r.request().method() === 'PATCH'
+    ? r.fulfill(json(errBody(code), status))
+    : r.fulfill(json({ id: 101, version: 9, startTime: '09:00', endTime: '12:00' }))));
+  await page.getByTestId('timeline-rail-time-chip-101').click();
+  await page.getByRole('button', { name: '10:30，結束時間' }).click();
+  await page.locator('.tp-time-cell[data-h="11"]').click();
+};
+const clashStopTime = async (page) => {
+  await failStopTime(409, 'STALE_ENTRY')(page);
+  await page.getByRole('group', { name: '起訖時間' }).getByRole('button', { name: '完成' }).click();
+  await settled(page);
+};
+const leaveUnsavedStop = async (page) => {
+  await failStopTime(500, 'SYS_INTERNAL')(page);
+  await page.getByRole('link', { name: '分帳' }).click();
+  await page.getByRole('button', { name: '回去處理' }).waitFor();
+};
 const openTripSelect = (page) => page.getByTestId('favorites-add-to-trip-trip').locator('button').first().click();
 // 日期面板的格子標籤帶著星期與月份，固定「今天」才能讓違規清單穩定（否則每天都變）。
 const freezeToday = (page) => page.clock.setFixedTime(new Date('2026-11-06T12:00:00Z'));
@@ -1037,6 +1055,8 @@ const SCENES = [
   { name: 'trip-stop-expanded-viewer', path: `/trip/${TRIP}`, viewports: SHEET, stub: async (page) => { await stubFullStop(page); await asViewer(page); }, act: showStopCard, proof: 'timeline-rail-alternates-101', proofAbsent: { selector: '[data-testid^="timeline-rail-time-chip-"], [data-testid^="timeline-rail-set-master-"], [data-testid^="timeline-rail-note-value-"][role="button"], button[data-testid="travel-pill"]', why: '檢視成員不該有編輯入口' } },
   { name: 'trip-stop-time-edit', path: `/trip/${TRIP}`, viewports: SHEET, stub: stubFullStop, act: editStopTime, proof: 'timeline-rail-time-edit-101' },
   { name: 'trip-stop-note-failed', path: `/trip/${TRIP}`, viewports: SHEET, stub: stubFullStop, act: failStopNote, proof: 'timeline-rail-note-error-101', intended: '500 /api/trips/' },
+  { name: 'trip-stop-time-conflict', path: `/trip/${TRIP}`, viewports: SHEET, stub: stubFullStop, act: clashStopTime, proof: 'timeline-rail-time-error-101', proofText: '協作者也修改了結束時間', intended: '409 /api/trips/' },
+  { name: 'trip-stop-unsaved-notice', path: `/trip/${TRIP}`, viewports: ['mobile', 'desktop'], stub: stubFullStop, act: leaveUnsavedStop, scope: '.tp-toast-region', proofText: '輸入的內容還在', intended: '500 /api/trips/' },
   { name: 'trip-map', path: `/trip/${TRIP}/map` },
   { name: 'trip-map-merged', path: `/trip/${TRIP}/map?day=all`, viewports: EVERY, stub: stubNearbyStops, act: expectMergedMarkers, proof: 'map-fabs' },
   { name: 'trip-map-merged-split', path: `/trip/${TRIP}/map?day=all`, stub: stubNearbyStops, act: splitMergedMarker, proof: 'map-fabs' },

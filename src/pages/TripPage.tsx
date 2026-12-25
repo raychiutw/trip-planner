@@ -50,6 +50,7 @@ import { useCurrentUser } from '../hooks/useCurrentUser';
 import AppShell from '../components/shell/AppShell';
 import DesktopSidebarConnected from '../components/shell/DesktopSidebarConnected';
 import ToastContainer from '../components/shared/Toast';
+import { unsavedEdits } from '../lib/unsavedEdits';
 import { FooterArt } from '../components/trip/ThemeArt';
 import DaySkeleton from '../components/trip/DaySkeleton';
 
@@ -502,6 +503,16 @@ function TripPage({ tripId: propTripId, noShell = false, usePortalMain = false, 
       showToast('跨天移動失敗，請稍後再試', 'error');
     }
   }, [activeTripId, dayOptions, allDays]);
+
+  useEffect(() => {
+    if (loading || !activeTripId || !canEditEntries || dayNums.length === 0) return;
+    const stops = new Set(dayNums.flatMap((n) => allDays[n]?.timeline.map((stop) => stop.id) ?? []));
+    for (const edit of unsavedEdits.ofTrip(activeTripId)) {
+      if (stops.has(edit.entryId)) continue;
+      unsavedEdits.take(edit);
+      showToast('此停留點已被刪除，你的修改無法儲存。', 'error', 10_000);
+    }
+  }, [loading, activeTripId, canEditEntries, dayNums, allDays]);
 
   /* --- Pins for TripMapRail (hoisted out of JSX IIFE for AppShell sheet slot) --- */
   const mapRailData = useMemo(() => {

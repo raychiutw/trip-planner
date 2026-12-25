@@ -48,9 +48,11 @@ export function subscribeToasts(fn: Listener): () => void {
   };
 }
 
-export function showToast(message: string, type: ToastType = 'info', duration = 3000, action?: ToastAction): void {
-  toasts = [...toasts, { id: nextId++, message, type, duration, action }];
+export function showToast(message: string, type: ToastType = 'info', duration = 3000, action?: ToastAction): number {
+  const id = nextId++;
+  toasts = [...toasts, { id, message, type, duration, action }];
   notify();
+  return id;
 }
 
 export function dismissToast(id: number): void {

@@ -11,7 +11,7 @@ const mutations = vi.hoisted(() => ({
 }));
 vi.mock('../../src/lib/entryMutations', () => mutations);
 const showToast = vi.hoisted(() => vi.fn());
-vi.mock('../../src/components/shared/Toast', () => ({ showToast }));
+vi.mock('../../src/components/shared/Toast', () => ({ showToast, dismissToast: vi.fn() }));
 vi.mock('../../src/hooks/useTripSegments', () => ({
   useTripSegments: () => ({
     segmentMap: new Map([['1-2', { id: 9, mode: 'driving', submode: null, source: 'google', min: 12, distanceM: 3000, computedAt: 1, noTravel: null }]]),
@@ -23,6 +23,7 @@ vi.mock('../../src/hooks/useTripSegments', () => ({
 import TimelineRail from '../../src/components/trip/TimelineRail';
 import { TripIdContext } from '../../src/contexts/TripIdContext';
 import { EntryEditAccessContext } from '../../src/contexts/EntryEditAccessContext';
+import { unsavedEdits } from '../../src/lib/unsavedEdits';
 import type { TimelineEntryData } from '../../src/components/trip/TimelineEvent';
 
 const location = { name: '首里城', googleQuery: 'https://maps.google.com/?q=a', appleQuery: 'https://maps.apple.com/?q=a' };
@@ -51,6 +52,7 @@ const expand = (id: number) => fireEvent.click(screen.getByTestId(`timeline-rail
 const ok = () => Promise.resolve({ ok: true, data: {}, recompute: Promise.resolve(true) });
 beforeEach(() => {
   showToast.mockReset();
+  unsavedEdits.clear();
   Object.values(mutations).forEach((m) => { m.mockReset(); m.mockImplementation(ok); });
 });
 
@@ -145,7 +147,7 @@ describe('直接改時間', () => {
     pick('結束', '11', '15');
     fireEvent.click(screen.getByRole('button', { name: '完成' }));
     await waitFor(() => expect(mutations.updateEntry).toHaveBeenCalledTimes(1));
-    expect(mutations.updateEntry.mock.calls[0]![4]).toMatchObject({ version: 7 });
+    expect(mutations.updateEntry.mock.calls[0]![3]).toEqual({ end_time: '11:15', expectedVersion: 7 });
   });
 
   it('結束早於開始時不能完成，點別的地方也不會存', () => {
@@ -237,29 +239,8 @@ describe('直接改時間', () => {
     openTime(1);
     pick('結束', '11', '15');
     unmount();
-    await waitFor(() => expect(showToast).toHaveBeenCalledWith('時間沒有存到。此停留點已被刪除。', 'error', 5000));
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith('「首里城」的時間沒有存到。此停留點已被刪除。', 'error', 10_000));
     expect(mutations.updateEntry).toHaveBeenCalledTimes(1);
-  });
-
-  it('離開頁面後時間不被接受：說明原因，不提供重試', async () => {
-    mutations.updateEntry.mockImplementationOnce(() => fail(400));
-    const { unmount } = renderRail();
-    openTime(1);
-    pick('結束', '11', '15');
-    unmount();
-    await waitFor(() => expect(showToast).toHaveBeenCalledWith('時間沒有存到。結束時間要晚於開始時間。', 'error', 10_000, undefined));
-  });
-
-  it('離開頁面後時間沒存到：可以從通知重試，送出同一個時間', async () => {
-    mutations.updateEntry.mockImplementationOnce(() => fail(500));
-    const { unmount } = renderRail();
-    openTime(1);
-    pick('結束', '11', '15');
-    unmount();
-    await waitFor(() => expect(showToast).toHaveBeenCalledWith('時間沒有存到。可以再試一次。', 'error', 10_000, expect.objectContaining({ label: '重試' })));
-    act(() => vi.mocked(showToast).mock.lastCall![3]!.onClick());
-    await waitFor(() => expect(mutations.updateEntry).toHaveBeenCalledTimes(2));
-    expect(mutations.updateEntry.mock.calls[1]).toEqual(mutations.updateEntry.mock.calls[0]);
   });
 });
 
@@ -326,17 +307,6 @@ describe('直接改備註', () => {
     await waitFor(() => expect(screen.queryByTestId('timeline-rail-note-input-1')).toBeNull());
   });
 
-  it('離開頁面後備註沒存到：可以從通知重試，送出同一段文字', async () => {
-    mutations.updateEntryPoi.mockImplementationOnce(() => fail(500));
-    const { unmount } = renderRail();
-    fireEvent.change(beginNote(), { target: { value: '改走小路' } });
-    unmount();
-    await waitFor(() => expect(showToast).toHaveBeenCalledWith('備註沒有存到。可以再試一次。', 'error', 10_000, expect.objectContaining({ label: '重試' })));
-    act(() => vi.mocked(showToast).mock.lastCall![3]!.onClick());
-    await waitFor(() => expect(mutations.updateEntryPoi).toHaveBeenCalledTimes(2));
-    expect(mutations.updateEntryPoi.mock.calls[1]).toEqual(mutations.updateEntryPoi.mock.calls[0]);
-  });
-
   it('沒有權限就說明原因；停留點已被刪除時不說內容還在', async () => {
     mutations.updateEntryPoi.mockImplementationOnce(() => fail(403));
     renderRail();
@@ -349,12 +319,12 @@ describe('直接改備註', () => {
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('備註沒有存到。此停留點已被刪除。'));
   });
 
-  it('離開頁面後發現停留點已被刪除：說明原因，不提供重試', async () => {
+  it('離開頁面後發現停留點已被刪除：說明原因，不提供回去處理', async () => {
     mutations.updateEntryPoi.mockImplementationOnce(() => fail(404));
     const { unmount } = renderRail();
     fireEvent.change(beginNote(), { target: { value: '改走小路' } });
     unmount();
-    await waitFor(() => expect(showToast).toHaveBeenCalledWith('備註沒有存到。此停留點已被刪除。', 'error', 10_000, undefined));
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith('「首里城」的備註沒有存到。此停留點已被刪除。', 'error', 10_000));
   });
 
   it('已經知道停留點被刪除，離開頁面時只說明，不再送一次', async () => {
@@ -364,7 +334,7 @@ describe('直接改備註', () => {
     expand(1);
     await screen.findByRole('alert');
     unmount();
-    await waitFor(() => expect(showToast).toHaveBeenCalledWith('備註沒有存到。此停留點已被刪除。', 'error', 10_000, undefined));
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith('「首里城」的備註沒有存到。此停留點已被刪除。', 'error', 10_000));
     expect(mutations.updateEntryPoi).toHaveBeenCalledTimes(1);
   });
 

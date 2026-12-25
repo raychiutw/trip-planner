@@ -18,6 +18,7 @@ const stale = (current?: Row) => json({ error: { code: 'STALE_ENTRY', ...(curren
 let online: boolean;
 let rows: Record<string, Row | null>;
 let writes: string[];
+const unversioned: string[] = [];
 let intercept: ((method: string, path: string) => Response | null) | null;
 
 function serve(method: string, path: string, query: URLSearchParams, body: Record<string, unknown> | undefined): Response {
@@ -32,6 +33,10 @@ function serve(method: string, path: string, query: URLSearchParams, body: Recor
   const row = rows[path];
   if (!row) return json({ error: { code: 'DATA_NOT_FOUND' } }, 404);
   const { expectedVersion = query.get('expectedVersion'), ...fields } = body ?? {};
+  if (expectedVersion == null && !(method === 'DELETE' && path.includes('/notes/'))) {
+    unversioned.push(`${method} ${path}`);
+    if (/expense|repayments/.test(path)) return json({ error: { code: 'DATA_VALIDATION' } }, 400);
+  }
   if (expectedVersion != null && Number(expectedVersion) !== row.version) return stale(/expense|repayments/.test(path) ? row : undefined);
   if (method === 'DELETE') { rows[path] = null; return json({}); }
   rows[path] = { ...row, ...Object.fromEntries(Object.entries(fields).map(([k, v]) => [COLUMNS[k] ?? k, v])), version: row.version + 1 };
@@ -70,10 +75,10 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  expect(unversioned.splice(0)).toEqual([]);
   online = true;
   await getOfflineQueue().logout();
   vi.unstubAllGlobals();
-  vi.restoreAllMocks();
 });
 
 async function openLedger() {
@@ -173,8 +178,8 @@ describe('停留點走真正的離線路徑', () => {
   };
   const change = async (start: string) => {
     const now = await readDay();
-    return updateEntry('t1', 5, 1, { start_time: start }, {
-      queueWhenOffline: true, base: stopBase({ title: '首里城', startTime: now.startTime as string, endTime: now.endTime as string }), version: now.version,
+    return updateEntry('t1', 5, 1, { start_time: start, expectedVersion: now.version }, {
+      queueWhenOffline: true, base: stopBase({ title: '首里城', startTime: now.startTime as string, endTime: now.endTime as string }),
     });
   };
 
@@ -200,9 +205,9 @@ describe('停留點走真正的離線路徑', () => {
     expect(await conflicts()).toMatchObject([{ kind: 'stale', body: { start_time: '09:20' }, theirs: { start_time: `08:0${times}` } }]);
   });
 
-  it('線上直接存檔：送出的內容不變', async () => {
+  it('線上直接存檔也帶版本', async () => {
     await change('09:10');
-    expect(writes).toEqual(['PATCH {"start_time":"09:10"}']);
+    expect(writes).toEqual(['PATCH {"start_time":"09:10","expectedVersion":3}']);
   });
 });
 

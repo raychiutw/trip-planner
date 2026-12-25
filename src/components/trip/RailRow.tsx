@@ -67,11 +67,8 @@ export const RailRow = memo(function RailRow({ entry, index, expanded, onToggle,
   const entryIdNum = entry.id ?? null;
 
   // 備註存在正選地點（sortOrder=1）的 per-POI note；沒有正選或正選還沒存檔就不能編輯。
-  const masterPoiId = useMemo(() => {
-    const items = entry.stopPois ?? [];
-    const masterRow = items.find((p) => p.sortOrder === 1);
-    return masterRow?.poiId ?? null;
-  }, [entry.stopPois]);
+  const masterPoi = useMemo(() => entry.stopPois?.find((p) => p.sortOrder === 1), [entry.stopPois]);
+  const masterPoiId = masterPoi?.poiId ?? null;
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const navigate = useNavigate();
   // Section 4.5 (terracotta-ui-parity-polish): 取代 window.confirm 為 ConfirmModal pattern
@@ -86,7 +83,11 @@ export const RailRow = memo(function RailRow({ entry, index, expanded, onToggle,
   const dayNum = dayNumFromId(allDays, dayId);
   const open = expanded && !sortMode;
   const note = entry.note?.trim() ?? '';
-  const noteEdit = useEntryNoteEdit({ tripId: tripId ?? null, entryId: entryIdNum, dayNum, poiId: canEditNote ? masterPoiId : null, note });
+  const noteEdit = useEntryNoteEdit({
+    tripId: tripId ?? null, entryId: entryIdNum, dayNum, name: entryDisplayTitle,
+    poiId: canEditNote ? masterPoiId : null, note, version: masterPoi?.version,
+    onRestore: () => { if (!expanded) onToggle(); },
+  });
   const { editing: editingNote, problem: noteProblem, close: closeNote } = noteEdit;
   // 收合或進入排序就是存檔；存不了時留在卡片上，讓使用者重試或放棄。
   useEffect(() => {

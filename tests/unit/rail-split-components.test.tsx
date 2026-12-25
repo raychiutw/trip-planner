@@ -37,7 +37,7 @@ function pickIn(label: string, hh: string, mm: string) {
 
 describe('EntryTimeChip（獨立 render）', () => {
   it('改開始時間 → 完成 → 只呼叫 updateEntry(tripId, entryId, dayNum, { start_time }) 並允許離線排入', async () => {
-    render(<EntryTimeChip tripId="t1" entryId={42} dayNum={1} start="13:00" end="14:00" />);
+    render(<EntryTimeChip tripId="t1" entryId={42} dayNum={1} start="13:00" end="14:00" />, { wrapper: MemoryRouter });
     fireEvent.click(screen.getByTestId('timeline-rail-time-chip-42'));
     pickIn('開始時間', '09', '30');
     fireEvent.click(screen.getByText('完成'));
@@ -45,7 +45,7 @@ describe('EntryTimeChip（獨立 render）', () => {
     expect(mutations.updateEntry).toHaveBeenCalledWith('t1', 42, 1, { start_time: '09:30' }, expect.objectContaining({ queueWhenOffline: true }));
   });
   it('沒改 → Escape 關閉，不呼叫 module', () => {
-    render(<EntryTimeChip tripId="t1" entryId={42} dayNum={1} start="13:00" end="14:00" />);
+    render(<EntryTimeChip tripId="t1" entryId={42} dayNum={1} start="13:00" end="14:00" />, { wrapper: MemoryRouter });
     fireEvent.click(screen.getByTestId('timeline-rail-time-chip-42'));
     fireEvent.keyDown(screen.getByRole('group', { name: '起訖時間' }), { key: 'Escape' });
     expect(mutations.updateEntry).not.toHaveBeenCalled();

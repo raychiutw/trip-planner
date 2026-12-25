@@ -41,7 +41,7 @@ const formFields = (columns: Fields): Partial<StopForm> => Object.fromEntries(
   FIELD_KEYS.filter((field) => FIELDS[field].column in columns).map((field) => [field, String(columns[FIELDS[field].column] ?? '')]),
 );
 
-const fetchStop = async <T extends StopVersion>(tripId: string, entryId: number) =>
+export const fetchStop = async <T extends StopVersion>(tripId: string, entryId: number) =>
   unwrap(await typedApi.get('/api/trips/{id}/entries/{eid}', { path: { id: tripId, eid: String(entryId) } })) as unknown as T;
 
 export function readStop<T extends StopVersion>(tripId: string, entryId: number): Promise<T> {
