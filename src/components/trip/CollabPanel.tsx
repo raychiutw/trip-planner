@@ -215,8 +215,8 @@ export default function CollabPanel({ tripId, myEmail }: CollabPanelProps) {
 
       <ConfirmModal
         open={!!removeTarget}
-        title="移除共編成員"
-        message={removeTarget ? `${removeTarget.email} 將失去此行程的存取權。確定移除？` : ''}
+        title={removeTarget ? `移除「${removeTarget.email}」？` : ''}
+        message="對方將失去這個行程的存取權。"
         confirmLabel="移除"
         busy={removingId !== null}
         onConfirm={() => void confirmRemove()}
@@ -226,8 +226,8 @@ export default function CollabPanel({ tripId, myEmail }: CollabPanelProps) {
       </ConfirmModal>
       <ConfirmModal
         open={!!revokeTarget}
-        title="撤銷邀請"
-        message={revokeTarget ? `對 ${revokeTarget} 的邀請將失效，對方收到的邀請信點下後會看到「邀請已撤銷」。` : ''}
+        title={revokeTarget ? `撤銷「${revokeTarget}」的邀請？` : ''}
+        message="邀請會立即失效，對方點邀請信裡的連結會看到「邀請已撤銷」。"
         confirmLabel="撤銷"
         busy={revokingEmail !== null}
         onConfirm={() => void confirmRevokeInvite()}

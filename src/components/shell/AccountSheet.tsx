@@ -23,7 +23,7 @@ export const ACCOUNT_SHEET_STYLES = `
 }
 .account-sheet-panel {
   position: absolute; top: 0; bottom: 0; right: 0;
-  width: min(480px, 100vw); max-width: 100vw;
+  width: min(480px, 100%); max-width: 100%;
   background: var(--color-secondary); color: var(--color-foreground);
   box-shadow: var(--shadow-lg);
   display: flex; flex-direction: column;
@@ -31,7 +31,7 @@ export const ACCOUNT_SHEET_STYLES = `
   animation: account-sheet-slide var(--transition-duration-normal, 250ms) var(--transition-timing-function-apple, cubic-bezier(0.2,0.8,0.2,1));
 }
 @media (max-width: 719px) {
-  .account-sheet-panel { width: 100vw; }
+  .account-sheet-panel { width: 100%; }
 }
 /* 桌機置中實心卡片（#1711，#1705 變體 A；比照 App regular form sheet：maxWidth 560／maxHeight 720、置中）。
  * <720 維持全螢幕。矮視窗縮到 100vh-48，內容超過在卡內捲動。 */

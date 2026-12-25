@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import Icon from '../shared/Icon';
+import FormBarConfirm from './FormBarConfirm';
 
 export interface FormTitleBarButton {
   label: string;
@@ -56,20 +57,7 @@ export default function FormTitleBar({ title, titleId, headingLevel: Heading = '
             <Icon name={action.icon} />
           </button>
         )}
-        {confirm && (
-          <button
-            type={confirm.onPress ? 'button' : 'submit'}
-            className={`tp-form-bar-btn tp-btn ${confirm.text ? '' : 'tp-btn-circle '}tp-btn-primary`}
-            aria-label={confirm.label}
-            title={confirm.label}
-            aria-busy={confirm.busy || undefined}
-            disabled={confirm.disabled || confirm.busy}
-            onClick={confirm.onPress}
-            data-testid={confirm.testId}
-          >
-            {confirm.busy ? <span className="tp-form-bar-spinner" aria-hidden="true" /> : confirm.text ? confirm.label : <Icon name="check" />}
-          </button>
-        )}
+        {confirm && <FormBarConfirm {...confirm} />}
       </span>
       {children}
     </div>

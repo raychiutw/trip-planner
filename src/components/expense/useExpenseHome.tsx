@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import Icon from '../shared/Icon';
 import AlertPanel from '../shared/AlertPanel';
+import ErrorBanner from '../shared/ErrorBanner';
 import ConfirmModal from '../shared/ConfirmModal';
 import ExpenseState from './ExpenseState';
 import StackPanelHeader from '../shell/StackPanelHeader';
@@ -15,7 +16,6 @@ import { CurrencySheet, ExpenseHero, HomeSummary, SettlementView, type RepayHand
 import { ledgerSettlement } from '../../lib/expense/settlementView';
 import { isPaneOp, useExpenseUrlState, type ExpenseOp } from './useExpenseUrlState';
 import { useExpenseShortcuts } from './useExpenseShortcuts';
-import { showToast } from '../../lib/toastBus';
 import { shortcutAttrs, shortcutTitle } from '../../lib/globalShortcuts';
 import { newClientId } from '../../lib/expense/clientId';
 import { draftFromExpense, expenseBody, newExpenseDraft, type DraftEvaluation, type ExpenseDraft } from '../../lib/expense/expenseDraft';
@@ -57,10 +57,11 @@ export interface ExpenseHome {
 
 const NEW_MEMBER = 'new';
 
-type Confirm =
+type Deletion =
   | { kind: 'expense'; expense: LedgerExpense }
-  | { kind: 'member'; member: ExpenseMember }
-  | null;
+  | { kind: 'member'; member: ExpenseMember };
+
+const deletionName = (d: Deletion) => (d.kind === 'expense' ? d.expense.title || UNTITLED_EXPENSE : d.member.name);
 
 function fieldsOf(e: LedgerExpense) {
   return { currency: e.currency, amount: e.amount, payerId: e.payerId, splitMethod: e.splitMethod, splits: e.splits, title: e.title, date: e.date, category: e.category, note: e.note };
@@ -70,10 +71,21 @@ function referenced(ledger: ExpenseLedger, memberId: string): boolean {
   return ledger.expenses.some((e) => e.payerId === memberId || e.splits.some((s) => s.memberId === memberId));
 }
 
+/** 視窗打開時取一次；開著時帳本更新不會換掉，關掉後再打開才重取。 */
+function useOpened<T>(key: string | null, open: () => T | null): T | null {
+  const [opened, setOpened] = useState<{ key: string; value: T } | null>(null);
+  if (key !== null && opened?.key === key) return opened.value;
+  const value = key === null ? null : open();
+  if (key !== null && value !== null) setOpened({ key, value });
+  else if (opened) setOpened(null);
+  return value;
+}
+
 export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, pendingIds = [], today, banner, conflicts, saveSettings, currencySection }: ExpenseHomeOptions): ExpenseHome {
   const { params, op, sel, copyId, conflictId, go, close, closeAll } = useExpenseUrlState();
   const [menu, setMenu] = useState<{ id: string | null; x: number; y: number } | null>(null);
-  const [confirm, setConfirm] = useState<Confirm>(null);
+  const [confirm, setConfirm] = useState<Deletion | null>(null);
+  const [failedDeletion, setFailedDeletion] = useState<Deletion | null>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
 
   const expenseById = (id: string | null) => (id ? ledger.expenses.find((e) => e.id === id) ?? null : null);
@@ -82,9 +94,16 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
   const editable = (e: LedgerExpense | null) => canWrite && !!e && e.version > 0;
 
   const save = useCallback((op: LedgerOp) => submit(op).then(() => true, () => false), [submit]);
-  const run = useCallback((op: LedgerOp) => {
-    void save(op).then((saved) => { if (!saved) showToast('沒有存到，你沒有這趟行程分帳的修改權限。', 'error', 5000); });
-  }, [save]);
+  const remove = (d: Deletion) => {
+    setFailedDeletion(null);
+    const { id, version } = d.kind === 'expense' ? d.expense : d.member;
+    void save({ type: d.kind === 'expense' ? 'expense.delete' : 'expenseMember.delete', id, expectedVersion: version })
+      .then((saved) => { if (!saved) setFailedDeletion(d); });
+  };
+  const deletionAlert = (kind: Deletion['kind']) => failedDeletion?.kind === kind && (
+    <ErrorBanner className="tp-xp-save-error" message={`沒有刪除「${deletionName(failedDeletion)}」。請確認你有這趟行程分帳的修改權限，再試一次。`} testId="expense-save-error"
+      action={{ label: '重試', onClick: () => remove(failedDeletion) }} />
+  );
 
   const pageOp: ExpenseOp = (op === 'edit' || op === 'expense') && expenseById(sel) ? 'detail' : op === 'currencies' && params.get('under') === 'settle' ? 'settle' : op;
   const openNew = useCallback(() => { if (canWrite) go({ op: 'expense', copy: null }); }, [canWrite, go]);
@@ -103,20 +122,16 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
     return current ? ({ ...current, ...rest } as LedgerExpense) : null;
   })();
   const sheetKey = op === 'expense' ? `new:${copyId ?? ''}` : op === 'edit' ? `edit:${sel ?? ''}:${fix?.id ?? ''}` : null;
-  const [sheet, setSheet] = useState<{ key: string; draft: ExpenseDraft } | null>(null);
-  let sheetDraft: ExpenseDraft | null = null;
-  if (sheetKey && currencies && canWrite) {
-    if (sheet?.key === sheetKey) sheetDraft = sheet.draft;
-    else {
-      const day = today ?? todayIso();
-      const source = op === 'edit' ? expenseById(sel) : expenseById(copyId);
-      if (op === 'edit' && fixFields) sheetDraft = draftFromExpense(fixFields, ledger, currencies);
-      else if (op === 'edit' && source && editable(source)) sheetDraft = draftFromExpense(source, ledger, currencies);
-      else if (op === 'expense' && source) sheetDraft = { ...draftFromExpense(source, ledger, currencies), id: newClientId(), date: day };
-      else if (op === 'expense') sheetDraft = newExpenseDraft(ledger, newClientId(), day);
-      if (sheetDraft) setSheet({ key: sheetKey, draft: sheetDraft });
+  const sheet = useOpened<{ draft: ExpenseDraft; base: LedgerExpense | null }>(currencies && canWrite ? sheetKey : null, () => {
+    if (!currencies) return null;
+    const day = today ?? todayIso();
+    const source = op === 'edit' ? expenseById(sel) : expenseById(copyId);
+    if (op === 'edit') {
+      if (fixFields) return { draft: draftFromExpense(fixFields, ledger, currencies), base: fix?.method === 'PUT' ? null : source };
+      return source && editable(source) ? { draft: draftFromExpense(source, ledger, currencies), base: source } : null;
     }
-  }
+    return { draft: source ? { ...draftFromExpense(source, ledger, currencies), id: newClientId(), date: day } : newExpenseDraft(ledger, newClientId(), day), base: null };
+  });
 
   const repaySuggestion: RepaymentSuggestion | null = (() => {
     const from = params.get('from');
@@ -136,30 +151,26 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
     return editingRepayment && ({ ...editingRepayment, ...rest } as LedgerRepayment);
   })();
   const repayKey = repayId ? `fix:${repayId}:${repayFix?.id ?? ''}` : repayParam ? `repay:${params.get('from') ?? ''}:${params.get('to') ?? ''}:${params.get('cur') ?? ''}:${params.get('amt') ?? ''}` : null;
-  const [repay, setRepay] = useState<{ key: string; draft: RepaymentDraft } | null>(null);
-  let repayDraft: RepaymentDraft | null = null;
-  if (repayKey && currencies && canWrite) {
-    if (repay?.key === repayKey) repayDraft = repay.draft;
-    else {
-      if (!repayId) repayDraft = newRepaymentDraft(ledger, newClientId(), today ?? todayIso(), currencies, repaySuggestion);
-      else if (repayFields) repayDraft = draftFromRepayment(repayFields, currencies);
-      if (repayDraft) setRepay({ key: repayKey, draft: repayDraft });
-    }
-  }
+  const repay = useOpened<{ draft: RepaymentDraft; base: LedgerRepayment | null }>(currencies && canWrite ? repayKey : null, () => {
+    if (!currencies) return null;
+    if (!repayId) return { draft: newRepaymentDraft(ledger, newClientId(), today ?? todayIso(), currencies, repaySuggestion), base: null };
+    return repayFields ? { draft: draftFromRepayment(repayFields, currencies), base: repayFix?.method === 'PUT' ? null : editingRepayment } : null;
+  });
   const closeRepay = () => close({ repay: null, from: null, to: null, cur: null, amt: null, conflict: null });
 
   const memberKey = op === 'members' && sel ? sel : null;
   const editingMember = memberKey && memberKey !== NEW_MEMBER ? memberById(memberKey) : null;
+  const memberBase = useOpened(memberKey, () => editingMember);
   const memberReadOnly = !canWrite || locked(editingMember);
 
   const submitExpense = async (draft: ExpenseDraft, evaluation: DraftEvaluation): Promise<boolean> => {
     const body = expenseBody(draft, evaluation.expense!);
-    const original = op === 'edit' && fix?.method !== 'PUT' ? expenseById(sel) : null;
-    const diff = original ? changedFields(fieldsOf(original), body) : body;
-    if (op !== 'edit' || fix?.method === 'PUT') {
+    const base = sheet?.base ?? null;
+    if (!base) {
       if (!await save({ type: 'expense.put', id: draft.id, body })) return false;
-    } else if (original && Object.keys(diff).length > 0) {
-      if (!await save({ type: 'expense.patch', id: original.id, expectedVersion: original.version, body: diff })) return false;
+    } else {
+      const diff = changedFields(fieldsOf(base), body);
+      if (Object.keys(diff).length > 0 && !await save({ type: 'expense.patch', id: base.id, expectedVersion: base.version, body: diff, base })) return false;
     }
     if (fix) {
       void conflicts?.resolve(fix.id, 'discard');
@@ -171,10 +182,11 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
 
   const submitRepayment = async (draft: RepaymentDraft, repayment: Repayment): Promise<boolean> => {
     const body = repaymentBody(draft, repayment);
-    if (editingRepayment && repayFix?.method !== 'PUT') {
-      const { currency, amount, fromId, toId, date, note } = editingRepayment;
+    const base = repay?.base ?? null;
+    if (base) {
+      const { currency, amount, fromId, toId, date, note } = base;
       const diff = changedFields<Record<string, unknown>>({ currency, amount, fromId, toId, date, note }, body);
-      if (Object.keys(diff).length > 0 && !await save({ type: 'repayment.patch', id: editingRepayment.id, expectedVersion: editingRepayment.version, body: diff })) return false;
+      if (Object.keys(diff).length > 0 && !await save({ type: 'repayment.patch', id: base.id, expectedVersion: base.version, body: diff, base })) return false;
     } else if (!await save({ type: 'repayment.put', id: draft.id, body })) return false;
     if (repayFix) void conflicts?.resolve(repayFix.id, 'discard');
     closeRepay();
@@ -183,10 +195,10 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
 
   const submitMember = async (draft: MemberDraft): Promise<boolean> => {
     const payload = { name: draft.name.trim(), userId: draft.userId || null, defaultIncluded: draft.defaultIncluded, defaultShares: draft.defaultShares };
-    if (editingMember) {
-      const before = { name: editingMember.name, userId: editingMember.userId, defaultIncluded: editingMember.defaultIncluded, defaultShares: editingMember.defaultShares };
+    if (memberBase) {
+      const before = { name: memberBase.name, userId: memberBase.userId, defaultIncluded: memberBase.defaultIncluded, defaultShares: memberBase.defaultShares };
       const diff = changedFields(before, payload);
-      if (Object.keys(diff).length > 0 && !await save({ type: 'expenseMember.patch', id: editingMember.id, expectedVersion: editingMember.version, body: diff })) return false;
+      if (Object.keys(diff).length > 0 && !await save({ type: 'expenseMember.patch', id: memberBase.id, expectedVersion: memberBase.version, body: diff, base: memberBase })) return false;
     } else {
       const { userId: _userId, ...body } = payload;
       if (!await save({ type: 'expenseMember.put', id: newClientId(), body })) return false;
@@ -249,7 +261,7 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
     opBack = () => close({ op: null, sel: null });
   } else if (op === 'members') {
     opTitle = '分帳成員';
-    opBody = <MemberList ledger={ledger} onOpen={(id) => go({ sel: id })} missing={!!memberKey && memberKey !== NEW_MEMBER && !editingMember} />;
+    opBody = <MemberList alert={deletionAlert('member')} ledger={ledger} onOpen={(id) => go({ sel: id })} missing={!!memberKey && memberKey !== NEW_MEMBER && !editingMember} />;
     if (canWrite) opAction = (
       <button type="button" className={desktop ? 'tp-form-bar-btn tp-btn tp-btn-circle' : 'tp-titlebar-action tp-titlebar-action--icon-only'} aria-label="新增成員" title="新增成員"
         onClick={() => go({ sel: NEW_MEMBER })} data-testid="expense-member-add"><Icon name="plus" /></button>
@@ -300,6 +312,7 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
       {banner}
       {!ledger.canWrite && <AlertPanel variant="info" title="你是檢視成員，只能看" />}
       {confirmPrompt}
+      {deletionAlert('expense')}
       {empty ? emptyState : (
         <>
           <ExpenseHero ledger={ledger} currencies={currencies ?? []} settlement={settlement} />
@@ -343,12 +356,12 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
 
   const overlays = (
     <>
-      {sheetKey && sheetDraft && currencies && (
-        <ExpenseSheet key={sheetKey} mode={fix ? 'fix' : op === 'edit' ? 'edit' : 'new'} initialDraft={sheetDraft} ledger={ledger} currencies={currencies}
+      {sheetKey && sheet && currencies && (
+        <ExpenseSheet key={sheetKey} mode={fix ? 'fix' : op === 'edit' ? 'edit' : 'new'} initialDraft={sheet.draft} ledger={ledger} currencies={currencies}
           onSubmit={submitExpense} onClose={() => close(fix ? { op: null, sel: null, conflict: null } : pageOp === 'detail' ? { op: 'detail', copy: null } : { op: null, sel: null, copy: null })} />
       )}
-      {repayKey && repayDraft && currencies && (
-        <RepaymentSheet key={repayKey} mode={repayId ? 'fix' : 'new'} initialDraft={repayDraft} suggestedCurrency={repaySuggestion?.currency ?? null} ledger={ledger} currencies={currencies}
+      {repayKey && repay && currencies && (
+        <RepaymentSheet key={repayKey} mode={repayId ? 'fix' : 'new'} initialDraft={repay.draft} suggestedCurrency={repaySuggestion?.currency ?? null} ledger={ledger} currencies={currencies}
           onSubmit={submitRepayment} onClose={closeRepay} />
       )}
       {memberKey && (editingMember || (memberKey === NEW_MEMBER && canWrite)) && (
@@ -365,18 +378,15 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
       )}
       <ConfirmModal
         open={confirm !== null}
-        title={confirm?.kind === 'expense' ? `刪除「${confirm.expense.title || UNTITLED_EXPENSE}」？` : confirm ? `刪除「${confirm.member.name}」？` : ''}
+        title={confirm ? `刪除「${deletionName(confirm)}」？` : ''}
         message={confirm?.kind === 'member' ? '這位成員會從分帳成員移除，之後不能再選。' : '這筆支出會從帳本永久刪除，結算也會跟著更新。'}
         confirmLabel={confirm?.kind === 'member' ? '刪除成員' : '刪除支出'}
         onCancel={() => setConfirm(null)}
         onConfirm={() => {
-          if (confirm?.kind === 'expense') {
-            run({ type: 'expense.delete', id: confirm.expense.id, expectedVersion: confirm.expense.version });
-            if (op === 'detail' && sel === confirm.expense.id) close({ op: null, sel: null });
-          } else if (confirm?.kind === 'member') {
-            run({ type: 'expenseMember.delete', id: confirm.member.id, expectedVersion: confirm.member.version });
-            close({ sel: null });
-          }
+          if (!confirm) return;
+          remove(confirm);
+          if (confirm.kind === 'member') close({ sel: null });
+          else if (op === 'detail' && sel === confirm.expense.id) close({ op: null, sel: null });
           setConfirm(null);
         }}
       />

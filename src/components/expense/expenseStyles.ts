@@ -65,6 +65,8 @@ export const EXPENSE_STYLES = `
 .tp-xp-menu button[data-danger="true"] { color: var(--color-destructive); }
 .tp-xp-menu hr { border: 0; border-top: 1px solid var(--color-border); margin: 3px 6px; }
 
+.tp-xp-inner > .tp-xp-save-error { margin-bottom: 14px; }
+.tp-xp-op > .tp-xp-save-error { margin-top: 0; }
 .tp-xp-op { padding: 8px 16px 24px; }
 .tp-xp-op > * + * { margin-top: 14px; }
 .tp-xp-op > .tp-form-group { margin: 22px 0 0; }

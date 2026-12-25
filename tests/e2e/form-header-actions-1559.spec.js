@@ -194,7 +194,7 @@ test.describe('編輯行程的視窗', () => {
       await expect(note).toBeVisible();
       const fits = await note.evaluate((el) => {
         const box = el.getBoundingClientRect();
-        return el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1 && box.left >= 0 && box.right <= window.innerWidth;
+        return el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1 && box.left >= 0 && box.right <= document.documentElement.getBoundingClientRect().width;
       });
       expect(fits).toBe(true);
     }

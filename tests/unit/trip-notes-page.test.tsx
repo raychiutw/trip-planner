@@ -296,8 +296,8 @@ describe('刪除', () => {
     await openRow(1);
     fireEvent.click(screen.getByTestId('note-delete'));
     const confirm = screen.getByTestId('confirm-modal');
-    expect(confirm).toHaveTextContent('刪除航班？');
-    expect(confirm).toHaveTextContent('「NH1863」會永久刪除，無法復原。');
+    expect(confirm).toHaveTextContent('刪除「NH1863」？');
+    expect(confirm).toHaveTextContent('這則航班會永久刪除，無法復原。');
     fireEvent.click(within(confirm).getByRole('button', { name: '取消' }));
     expect(screen.getByTestId('note-sheet')).toBeInTheDocument();
     expect(writes).toEqual([]);

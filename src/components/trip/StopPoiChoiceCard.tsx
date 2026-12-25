@@ -5,6 +5,7 @@ import { POI_TYPE_LABELS, poiCategoryLabel, type PoiType } from '../../lib/poiCa
 import { useCanEditEntries } from '../../contexts/EntryEditAccessContext';
 import Icon from '../shared/Icon';
 import { showToast } from '../shared/Toast';
+import { noticeRecompute } from '../../lib/recomputeNotice';
 import MarkdownText from '../shared/MarkdownText';
 import MapLinks from './MapLinks';
 import type { StopPoiOptionData } from './TimelineEvent';
@@ -53,6 +54,7 @@ export const StopPoiChoiceCard = memo(function StopPoiChoiceCard({
         return;
       }
       showToast(`已將「${poi.name}」設為正選`, 'success', 3000);
+      noticeRecompute(r.recompute);
     } finally {
       setPromoting(false);
     }

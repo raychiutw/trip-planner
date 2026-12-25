@@ -102,7 +102,7 @@ test('C 卡片清單在窄寬螢幕完整顯示並可用鍵盤複製每筆 URI',
     await expect(card).toContainText(secondUri);
     await expect(page.getByTestId('dev-apps-row-tp_empty')).toContainText('尚未設定');
     await expect(page.getByTestId('developer-apps-page')).not.toContainText('tps-never-render-this');
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   }
   const secondCopy = page.getByTestId('dev-apps-row-tp_long').getByRole('button').nth(1);
   await secondCopy.focus();

@@ -29,12 +29,14 @@ import { typedApi, unwrap } from '../lib/api/typed';
 import { setMaster, deleteEntry, updateEntry, removeAlternate, reorderAlternates } from '../lib/entryMutations';
 import type { ErrorCodeType } from '../types/api';
 import { ApiError } from '../lib/errors';
+import { noticeRecompute, STOP_DELETED_RECOMPUTE_FAILED } from '../lib/recomputeNotice';
 import { EVENT } from '../lib/events';
-import { selectDefaultCenter } from '../lib/locationPicker';
+import { cappedSave } from '../lib/cappedSave';
+import { coordOf, selectDefaultCenter } from '../lib/locationPicker';
 import { haversineMeters, avgLatLng, CROSS_REGION_THRESHOLD_M, type LatLng } from '../lib/geo';
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
-const FLUSH_LIMIT_MS = 1200;
+const PLACES_FAILED = '地點資料讀取失敗，備選可能沒有列出。';
 
 type PlaceApi = Partial<Omit<StopPlace, 'name'>> & { name?: string | null };
 
@@ -115,19 +117,6 @@ function extractSiblingCoords(
   return out;
 }
 
-function coordOf(place: { lat?: number | null; lng?: number | null } | null | undefined): LatLng | null {
-  return place?.lat != null && place.lng != null ? { lat: place.lat, lng: place.lng } : null;
-}
-
-/** 1.2 秒只停止等待；逾時、離線與失敗都留在原處，由使用者重試或明確捨棄。 */
-function cappedSave(task: Promise<boolean>): Promise<boolean> {
-  let timer: ReturnType<typeof setTimeout>;
-  return Promise.race([
-    task.catch(() => false),
-    new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), FLUSH_LIMIT_MS); }),
-  ]).finally(() => clearTimeout(timer));
-}
-
 interface StopForm {
   startTime: string;
   endTime: string;
@@ -170,6 +159,8 @@ function EditEntryPageContent() {
   const [showDeleteStopConfirm, setShowDeleteStopConfirm] = useState(false);
   const [altPending, setAltPending] = useState<number | null>(null);
   const [altError, setAltError] = useState<string | null>(null);
+  const [dayFailed, setDayFailed] = useState(false);
+  const [dayAttempt, setDayAttempt] = useState(0);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -181,6 +172,7 @@ function EditEntryPageContent() {
   const applyDay = useCallback((dayData: DayApi) => {
     const timeline = Array.isArray(dayData.timeline) ? dayData.timeline : [];
     setSiblingMasterCoords(extractSiblingCoords(timeline, entryId));
+    setDayFailed(false);
     const me = timeline.find((e) => e.id === entryId);
     if (!me) return null;
     const master = placeFrom(me.master);
@@ -216,7 +208,7 @@ function EditEntryPageContent() {
     return () => { cancelled = true; };
   }, [signedIn, tripId, entryId]);
 
-  const daysIndex = useTripDays<DayRow>(tripId).data;
+  const { data: daysIndex, status: daysStatus, retry: retryDays } = useTripDays<DayRow>(tripId);
   const day = daysIndex?.find((d) => d.id === entry?.dayId) ?? null;
   const dayNum = day?.dayNum ?? null;
   // 2026-07-06 車程重算：entry 所在 dayNum，變更時只重算這一天；還不知道 → null → 全 trip 重算。
@@ -228,9 +220,14 @@ function EditEntryPageContent() {
     let cancelled = false;
     getReadCache()
       .read(dayKey(tripId, dayNum), async () => unwrap(await typedApi.get('/api/trips/{id}/days/{num}', { path: { id: tripId, num: String(dayNum) } })) as unknown as DayApi)
-      .then((dayData) => { if (!cancelled) applyDay(dayData); }, () => undefined);
+      .then((dayData) => { if (!cancelled) applyDay(dayData); }, () => { if (!cancelled) setDayFailed(true); });
     return () => { cancelled = true; };
-  }, [tripId, dayNum, applyDay]);
+  }, [tripId, dayNum, dayAttempt, applyDay]);
+  const placesFailed = daysStatus === 'error' || dayFailed;
+  const retryPlaces = () => {
+    if (daysStatus === 'error') retryDays();
+    else setDayAttempt((n) => n + 1);
+  };
 
   const { startTime, endTime, description } = form;
   const endBeforeStart = !!startTime && !!endTime && startTime >= endTime;
@@ -281,6 +278,7 @@ function EditEntryPageContent() {
       try {
         const r = await updateEntry(tripId, entryId, entryDayNumRef.current, body, { queueWhenOffline: true });
         if (!r.ok) throw new Error(r.message || '儲存失敗，請稍後再試。');
+        noticeRecompute(r.recompute);
         setSaved(now);
         formRef.current = { ...formRef.current, saved: now };
         setFailed(null);
@@ -381,6 +379,7 @@ function EditEntryPageContent() {
       // #1261：走 module；STALE_ENTRY 由 Result.code 分流，維持既有 ApiError retry 流程。
       const r = await setMaster(tripId, entryId, entryDayNumRef.current, alt.poiId, useVersion);
       if (!r.ok) throw new ApiError((r.code as ErrorCodeType | undefined) ?? 'SYS_INTERNAL', r.status, r.message);
+      noticeRecompute(r.recompute);
     };
 
     try {
@@ -475,6 +474,7 @@ function EditEntryPageContent() {
     try {
       const r = await deleteEntry(tripId, entryId, entryDayNumRef.current);
       if (!r.ok) throw new Error(`刪除停留點失敗 (${r.status})${r.message ? `: ${r.message.slice(0, 120)}` : ''}`);
+      noticeRecompute(r.recompute, STOP_DELETED_RECOMPUTE_FAILED);
       setShowDeleteStopConfirm(false);
       close();
     } catch (err) {
@@ -552,8 +552,9 @@ function EditEntryPageContent() {
       testId: 'edit-entry-places',
       routed: true,
       onBack: () => stepBack(routes.tripStopSheet(tripId, entryId, 'edit')),
-      error: altError,
-      errorTestId: 'edit-entry-alt-error',
+      error: altError ?? (placesFailed ? PLACES_FAILED : null),
+      errorTestId: altError ? 'edit-entry-alt-error' : 'edit-entry-places-load-error',
+      onRetry: altError ? undefined : retryPlaces,
       action: masterSummary
         ? { icon: 'plus', label: '新增備選', onPress: () => push(`${routes.tripStopSheet(tripId, entryId, 'change-poi')}?mode=alternate&tab=search`), testId: 'edit-entry-alt-add' }
         : undefined,
@@ -654,9 +655,10 @@ function EditEntryPageContent() {
             <FormGroup title="說明">
               <FormTextAreaRow label="說明" placeholder="想記下的事" value={description} onChange={setField('description')} maxLength={2000} testId="edit-entry-description-input" />
             </FormGroup>
-            <FormGroup title="地點" testId="edit-entry-place">
+            <FormGroup title="地點" note={placesFailed ? PLACES_FAILED : undefined} noteTone="error" testId="edit-entry-place">
               {masterSummary && <FormRow label={<b>{masterSummary.name}</b>} detail={placeDetail} />}
               <FormRow label="管理地點" value={alternates.length > 0 ? `備選 ${alternates.length}` : undefined} onPress={() => push(placesPath)} testId="edit-entry-manage-places" />
+              {placesFailed && <FormRow label="重新讀取" action onPress={retryPlaces} testId="edit-entry-places-reload" />}
             </FormGroup>
             <FormGroup>
               <FormRow label="刪除停留點" action danger onPress={() => setShowDeleteStopConfirm(true)} disabled={deleting} testId="edit-entry-delete-stop" />
@@ -667,9 +669,9 @@ function EditEntryPageContent() {
 
       <ConfirmModal
         open={altSwapConfirm != null}
-        title="設為正選"
+        title={altSwapConfirm ? `將「${altSwapConfirm.name}」設為正選？` : ''}
         message={altSwapConfirm && masterSummary
-          ? `將「${altSwapConfirm.name}」設為正選，原正選「${masterSummary.name}」會變備選，前後行程時間會重新計算。`
+          ? `原正選「${masterSummary.name}」會變備選，前後行程時間會重新計算。`
           : ''}
         warning={crossRegionWarning ?? undefined}
         confirmLabel="設為正選"
@@ -680,8 +682,8 @@ function EditEntryPageContent() {
       />
       <ConfirmModal
         open={altRemoveConfirm != null}
-        title="移除備選"
-        message={altRemoveConfirm ? `將從這個停留點移除備選「${altRemoveConfirm.name}」。景點本身不會被刪除，仍可從搜尋或收藏再次加入。` : ''}
+        title={altRemoveConfirm ? `移除備選「${altRemoveConfirm.name}」？` : ''}
+        message={altRemoveConfirm ? `只會從這個停留點移除，景點本身不會被刪除，仍可從搜尋或收藏再次加入。` : ''}
         confirmLabel="移除備選"
         cancelLabel="取消"
         busy={altPending != null}
@@ -690,7 +692,7 @@ function EditEntryPageContent() {
       />
       <ConfirmModal
         open={showDeleteStopConfirm}
-        title="刪除停留點？"
+        title={masterSummary ? `刪除「${masterSummary.name}」？` : '刪除這個停留點？'}
         message={`${masterSummary ? `將同時刪除：正選景點「${masterSummary.name}」${alternates.length > 0 ? ` + ${alternates.length} 個備選` : ''}。` : ''}前後路線時間也會重算。此操作不可復原。`}
         confirmLabel="刪除停留點"
         cancelLabel="取消"

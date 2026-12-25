@@ -1,6 +1,7 @@
 // @ts-check
 import { test, expect } from '@playwright/test';
 const { setupApiMocks } = require('./api-mocks');
+const { layoutWidth } = require('./_helpers/layout-width');
 
 const URL = '/trips?selected=okinawa-trip-2026-Ray';
 const NAME = '調整中欄與右欄寬度';
@@ -36,16 +37,17 @@ test('分隔線是可聚焦的 separator，有可及名稱，預設右欄 420（
   await expect(sep).toHaveAttribute('aria-orientation', 'vertical');
   await expect(sep).toHaveAttribute('aria-valuenow', '60');
   const w = await widths(page);
-  expect([w.main, w.sheet]).toEqual([630, 420]);
+  expect([w.main, w.sheet]).toEqual([await layoutWidth(page) - 230 - 420, 420]);
 });
 
 test('方向鍵 ±2%、雙擊回預設寬', async ({ page }) => {
   const sep = page.getByRole('separator', { name: NAME });
+  const before = await widths(page);
   await sep.focus();
   await page.keyboard.press('ArrowRight');
   await expect(sep).toHaveAttribute('aria-valuenow', '62');
   const w = await widths(page);
-  expect(Math.abs(w.main - 651)).toBeLessThanOrEqual(1);
+  expect(Math.abs(w.main - (before.main + (before.main + before.sheet) * 0.02))).toBeLessThanOrEqual(1);
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
   await expect(sep).toHaveAttribute('aria-valuenow', '58');
@@ -77,13 +79,14 @@ test('拖曳改變寬度，且守住最小寬 中欄 400／右欄 360', async ({
 test('834 開著右欄時一樣能用方向鍵調寬度，守住右欄 360（#1926）', async ({ page }) => {
   await page.setViewportSize({ width: 834, height: 1000 });
   await page.goto('/trip/okinawa-trip-2026-Ray/stop/101/edit');
+  await expect(page.getByRole('dialog', { name: '編輯停留點' })).toBeFocused();
   const sep = page.getByRole('separator', { name: NAME });
   await sep.focus();
   const before = await widths(page);
   await page.keyboard.press('ArrowLeft');
   await expect.poll(async () => (await widths(page)).sheet).toBeGreaterThan(before.sheet + 10);
   for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowRight');
-  expect(Math.round((await widths(page)).sheet)).toBe(360);
+  await expect.poll(async () => Math.round((await widths(page)).sheet)).toBe(360);
 });
 
 test('手機寬度沒有分隔線', async ({ page }) => {

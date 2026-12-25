@@ -163,7 +163,7 @@ async function chromeViolations(page, { largeText = false, reducedTransparency =
 
       if (largeText) {
         const root = document.documentElement;
-        if (root.scrollWidth > window.innerWidth + 1) found.add(`最大字級橫向捲動：${root.scrollWidth}`);
+        if (root.scrollWidth > root.clientWidth + 1) found.add(`最大字級橫向捲動：${root.scrollWidth}`);
         for (const el of document.querySelectorAll('.tp-btn, .tp-titlebar-action')) {
           if (!shown(el) || !el.textContent.trim()) continue;
           const box = el.getBoundingClientRect();

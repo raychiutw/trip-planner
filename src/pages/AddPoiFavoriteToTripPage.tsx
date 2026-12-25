@@ -28,6 +28,7 @@ import { useAddToTripTarget } from '../hooks/useAddToTripTarget';
 import { typedApi, unwrap } from '../lib/api/typed';
 import { createEntry, addFavoriteToTrip } from '../lib/entryMutations';
 import type { ErrorCodeType } from '../types/api';
+import { noticeRecompute } from '../lib/recomputeNotice';
 import { ApiError } from '../lib/errors';
 import { POI_TYPE_LABELS, mapGooglePrimaryTypeToPoiType, type PoiType } from '../lib/poiCategory';
 import { poiTypeToTone } from '../lib/timelineUtils';
@@ -311,6 +312,7 @@ export default function AddPoiFavoriteToTripPage() {
     setSubmitting(true);
     setSubmitError(null);
     try {
+      let recompute: Promise<boolean>;
       if (isDirectMode && favorite) {
         // direct mode：POI 從 explore 帶來，沒對應 favorite → 直接 POST entries（同 AddStopPage 'search' tab）。
         // entries.ts 後端只認 body.time（"HH:MM-HH:MM" 單欄位），需在前端 join。
@@ -325,12 +327,15 @@ export default function AddPoiFavoriteToTripPage() {
           poi_type: mapGooglePrimaryTypeToPoiType(favorite.poiType),
         });
         if (!r.ok) throw new ApiError((r.code as ErrorCodeType | undefined) ?? 'SYS_INTERNAL', r.status, r.message, r.payload);
+        recompute = r.recompute;
       } else {
         // #1261：收藏 fast-path 也走 module —— 以前這條沒重算車程。
         // canSubmit 已保證兩欄非空
         const r = await addFavoriteToTrip(favoriteId!, tripId, dayNum, { startTime, endTime });
         if (!r.ok) throw new ApiError((r.code as ErrorCodeType | undefined) ?? 'SYS_INTERNAL', r.status, r.message, r.payload);
+        recompute = r.recompute;
       }
+      noticeRecompute(recompute);
       const params = new URLSearchParams({ selected: tripId, day: String(dayNum), saved_added: '1' });
       navigate(`/trips?${params.toString()}`, { replace: true });
     } catch (err) {

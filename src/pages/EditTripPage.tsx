@@ -9,6 +9,7 @@ import { useParams } from 'react-router-dom';
 import { arrayMove } from '@dnd-kit/sortable';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useCloseSheet } from '../contexts/SheetRouteContext';
+import { WEEKDAYS } from '../lib/formDate';
 import { apiErrorMessage, jsonData, typedApiRaw } from '../lib/api/typed';
 import { EVENT } from '../lib/events';
 import { deleteDay } from '../lib/tripMutations';
@@ -27,6 +28,8 @@ import { useCurrencies } from '../hooks/useCurrencies';
 import { readCachedCurrencies } from '../lib/expense/currencyCatalog';
 import { canEditTrip, useMyTrips } from '../hooks/useMyTrips';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { useTripSegments } from '../hooks/useTripSegments';
+import { getTotalKm } from '../components/trip/DaySection';
 import { NO_COUNTRY_CHOICES, addCountry, commonCountries, countriesFromDestinations, countryName, destinationCountriesToSave, isTripCountry, parseTripCountries, removeCountry, resolveTripCountries, withoutLeftoverCountries } from '../lib/tripCountries';
 import type { PoiSearchResult } from '../types/poi';
 
@@ -56,9 +59,7 @@ interface DaySummary {
   date: string | null;
   dayOfWeek: string | null;
   label: string | null;
-  entryCount: number;
-  /** v2.33.3: 對齊 mockup 「N 個停留點 · X km」總距離（rounded km），無 segment data 時 null。 */
-  totalKm: number | null;
+  timeline: unknown[];
 }
 
 interface PendingDelete {
@@ -123,25 +124,7 @@ function shiftDateByDays(yyyyMmDd: string, delta: number): string {
 /** v2.33.7: chinese weekday 從 ISO date 算出。 */
 function chineseDayOfWeek(yyyyMmDd: string): string {
   const idx = new Date(yyyyMmDd + 'T00:00:00Z').getUTCDay();
-  return ['日', '一', '二', '三', '四', '五', '六'][idx]!;
-}
-
-/** v2.33.7: 從 timeline sum travel.distanceM → rounded km (對齊 DaySection 邏輯) */
-function computeTotalKm(timeline: unknown): number | null {
-  if (!Array.isArray(timeline)) return null;
-  let totalM = 0;
-  let hasAny = false;
-  for (const e of timeline) {
-    if (typeof e !== 'object' || e === null) continue;
-    const travel = (e as { travel?: { distanceM?: number | null } }).travel;
-    const d = travel?.distanceM;
-    if (typeof d === 'number' && Number.isFinite(d)) {
-      totalM += d;
-      hasAny = true;
-    }
-  }
-  if (!hasAny) return null;
-  return Math.round(totalM / 1000);
+  return WEEKDAYS[idx]!;
 }
 
 /** v2.33.2: ISO date `2026-05-01` → `5/1` short form 對齊 mockup 視覺。 */
@@ -241,6 +224,7 @@ export default function EditTripPage() {
   // v2.33.0: days management — immediate-mutation pattern (cascade delete 不可
   // 復原，atomic 比 queue-and-commit 安全)。「儲存變更」只管 scalar fields。
   const [days, setDays] = useState<DaySummary[] | null>(null);
+  const { segmentMap, loading: segmentsLoading } = useTripSegments(auth.user ? tripId : null);
   const [daysLoadError, setDaysLoadError] = useState(false);
   const [daysMutating, setDaysMutating] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
@@ -258,8 +242,7 @@ export default function EditTripPage() {
           date: d.date ?? null,
           dayOfWeek: d.dayOfWeek ?? null,
           label: d.label?.trim() || null,
-          entryCount: Array.isArray(d.timeline) ? d.timeline.length : 0,
-          totalKm: computeTotalKm(d.timeline),
+          timeline: Array.isArray(d.timeline) ? d.timeline : [],
         })),
       );
       setDaysLoadError(false);
@@ -377,7 +360,7 @@ export default function EditTripPage() {
       dayNum: day.dayNum,
       date: day.date,
       dayOfWeek: day.dayOfWeek,
-      entryCount: day.entryCount,
+      entryCount: day.timeline.length,
     });
   }, []);
 
@@ -496,11 +479,14 @@ export default function EditTripPage() {
   const lastDate = days?.[days.length - 1]?.date ?? firstDate;
   const shiftedBy = firstDate && shiftNewDate ? daysBetween(firstDate, shiftNewDate) : 0;
   const withWeekday = (iso: string) => `${formatShortDate(iso)}（${chineseDayOfWeek(iso)}）`;
-  const dayMeta = (d: DaySummary) => [
-    d.label && d.date ? withWeekday(d.date) : null,
-    d.entryCount > 0 ? `${d.entryCount} 個停留點` : '沒有停留點',
-    d.totalKm != null ? `${d.totalKm} km` : null,
-  ].filter(Boolean).join(' · ');
+  const dayMeta = (d: DaySummary) => {
+    const km = segmentsLoading ? null : getTotalKm(d.timeline, segmentMap);
+    return [
+      d.label && d.date ? withWeekday(d.date) : null,
+      d.timeline.length > 0 ? `${d.timeline.length} 個停留點` : '沒有停留點',
+      km != null ? `${km} km` : null,
+    ].filter(Boolean).join(' · ');
+  };
 
   const dayRows = (days ?? []).flatMap((d, idx, all) => {
     const rows = [

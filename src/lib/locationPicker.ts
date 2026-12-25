@@ -16,6 +16,10 @@ export function isValidCoord(c: Coord | null | undefined): c is Coord {
   return true;
 }
 
+export function coordOf(place: { lat?: number | null; lng?: number | null } | null | undefined): Coord | null {
+  return place?.lat != null && place.lng != null ? { lat: place.lat, lng: place.lng } : null;
+}
+
 export interface SelectDefaultCenterOptions {
   prevEntry?: Coord | null;
   tripDestinations?: Array<Coord | null | undefined>;

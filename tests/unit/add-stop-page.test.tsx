@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import AddStopPage from '../../src/pages/AddStopPage';
 import { __resetTravelRecomputeState } from '../../src/lib/travelRecompute';
 import { getToasts, resetToasts } from '../../src/lib/toastBus';
+import { __clearMyTripsCache } from '../../src/hooks/useMyTrips';
 import { pickMenu } from './__helpers__/tripSelect';
 
 type Call = { path: string; method: string; body: Record<string, unknown> | undefined };
@@ -134,6 +135,39 @@ beforeEach(() => {
   mapMounts.mockClear();
   window.scrollTo = vi.fn();
   __resetTravelRecomputeState();
+  __clearMyTripsCache();
+});
+
+describe('檢視成員', () => {
+  const openDirect = () => render(<MemoryRouter initialEntries={['/trip/t1/add-stop']}><Routes><Route path="/trip/:tripId/add-stop" element={<AddStopPage />} /></Routes></MemoryRouter>);
+  const as = (role: string) => { respond = (c) => (c.path === '/my-trips' ? { status: 200, body: [{ tripId: 't1', name: '沖繩', role }] } : undefined); };
+
+  it('直接開網址只看到說明，不能搜尋也不能加入', async () => {
+    as('viewer');
+    openDirect();
+    expect(await screen.findByText('你是檢視成員，只能看')).toBeInTheDocument();
+    expect(screen.queryByLabelText('搜尋地點')).toBeNull();
+    expect(screen.queryByTestId('add-stop-confirm')).toBeNull();
+  });
+
+  it('還不知道身分時先不顯示表單', async () => {
+    as('viewer');
+    let release = () => {};
+    hold = (path) => (path === '/my-trips' ? new Promise((done) => { release = done; }) : undefined);
+    openDirect();
+    await waitFor(() => expect(calls.some((c) => c.path.includes('/days'))).toBe(true));
+    await act(async () => {});
+    expect(screen.queryByLabelText('搜尋地點')).toBeNull();
+    hold = () => undefined;
+    await act(async () => release());
+    expect(await screen.findByText('你是檢視成員，只能看')).toBeInTheDocument();
+  });
+
+  it('共編成員照常可以加入', async () => {
+    as('member');
+    openDirect();
+    expect(await screen.findByLabelText('搜尋地點')).toBeInTheDocument();
+  });
 });
 
 describe('選日期', () => {
@@ -285,13 +319,13 @@ describe('一次加入', () => {
     expect(recomputes()).toHaveLength(2);
   });
 
-  it('還有好幾個沒加入時寫數量', async () => {
+  it('還有好幾個沒加入時逐一列出名稱', async () => {
     await open();
     await pickPlaces('淺草寺', '一蘭拉麵');
     await pickFavorites('首里城');
     failOn('一蘭拉麵');
     fireEvent.click(submit());
-    expect(await screen.findByRole('alert')).toHaveTextContent('已加入 1 個，還有 2 個沒有加入。');
+    expect(await screen.findByRole('alert')).toHaveTextContent('已加入 1 個，「一蘭拉麵」、「首里城」沒有加入。');
     expect(title()).toBe('新增 2 個停留點');
   });
 

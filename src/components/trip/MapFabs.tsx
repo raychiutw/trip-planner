@@ -1,7 +1,7 @@
 /**
  * MapFabs — Section 4.10 (terracotta-mockup-parity-v2 + v2.23.0 google-maps-migration)
  *
- * MapPage 右上角、日期列下方的直式膠囊，兩顆 button（#1922，與 App 相同）：
+ * MapPage 右上角、日期列下方的直式膠囊，兩顆 button（與 App 相同）：
  *   1. 地圖樣式：選單給 路線圖 / 衛星 / 混合 3 選項，click → google maps setMapTypeId
  *   2. 我的位置：navigator.geolocation 取座標 → map.panTo + 顯示一顆 user marker
  *

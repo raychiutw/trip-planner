@@ -51,4 +51,24 @@ describe('本機帳本送出的修改帶著入佇列當下那筆，供 409 三�
     expect(calls.at(-1)).toEqual({ method: 'PATCH', path: `/api/trips/${TRIP}/expenses/${E1}`, body: { title: '居酒屋', expectedVersion: 4 } });
     expect(await conflicts.list('u1')).toEqual([]);
   });
+
+  it('打開表單之後帳本已更新、改到同一欄：以打開時那筆比對，留下衝突而不是蓋掉', async () => {
+    const theirs = { ...EXPENSE, title: '燒肉', version: 4 };
+    const send: OfflineSend = async (_method, _path, body) => {
+      if ((body as { expectedVersion: number }).expectedVersion !== 4) throw new ApiError('STALE_ENTRY' as ErrorCodeType, 409, undefined, { error: { code: 'STALE_ENTRY', current: theirs } });
+      return {};
+    };
+    const conflicts = createMemoryConflictStore();
+    const queue = createOfflineQueue({ send, store: createMemoryQueueStore(), ops: EXPENSE_OFFLINE_OPS, conflicts });
+    await queue.setAccount('u1');
+    const hub = createLocalLedgerHub({ store: createMemoryLedgerStore(), queue, fetchLedger: async () => ({ ...ledger, expenses: [theirs] }) });
+    const local = hub.open('u1', TRIP);
+    await local.whenIdle();
+
+    await local.submit({ type: 'expense.patch', id: E1, expectedVersion: 3, body: { title: '居酒屋' }, base: EXPENSE });
+    await local.whenIdle();
+    await queue.flush();
+
+    expect(await conflicts.list('u1')).toMatchObject([{ kind: 'stale', fields: ['title'], body: { title: '居酒屋' }, theirs: { title: '燒肉' } }]);
+  });
 });

@@ -1,5 +1,5 @@
 /**
- * ShareLinksPage — 分享連結 `/trip/:tripId/share`（#1922）：720 以上在右欄，手機整頁。
+ * ShareLinksPage — 分享連結 `/trip/:tripId/share`：720 以上在右欄，手機整頁。
  * 清單、填表與完成三步共用同一個網址；連結網址只在建立或重新產生後顯示一次（伺服器只存雜湊）。
  */
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -15,25 +15,23 @@ import { RailRowMenu, type RailMenuItem } from '../components/trip/RailRowMenu';
 import { RAIL_MENU_STYLES } from '../components/trip/TimelineRail.styles';
 import ConfirmModal from '../components/shared/ConfirmModal';
 import PageErrorState from '../components/shared/PageErrorState';
+import ErrorBanner from '../components/shared/ErrorBanner';
 import Icon from '../components/shared/Icon';
 import ToastContainer, { showToast } from '../components/shared/Toast';
 import { useRequireAuth } from '../hooks/useRequireAuth';
+import { useUnloadWarning } from '../hooks/useUnloadWarning';
 import { useNavigateBack } from '../hooks/useNavigateBack';
 import { useSheetStack } from '../contexts/SheetStackContext';
 import { ApiError } from '../lib/errors';
 import { routes } from '../lib/routes';
 import { parseUtcDate } from '../lib/parseUtcDate';
+import type { NoteSection } from '../lib/noteMutations';
+import { NOTE_SECTIONS } from '../lib/noteForms';
 import { shareQrDataUrl } from '../lib/shareQr';
 import { createShare, deleteShare, listShares, revokeShare, rotateShare, updateShare, type ShareLinkRow } from '../lib/shareApi';
 
-const SECTIONS = [
-  ['flights', '航班'],
-  ['lodgings', '住宿'],
-  ['reservations', '預訂'],
-  ['pretrip', '行前須知'],
-  ['emergency', '緊急聯絡'],
-] as const;
-type SectionKey = (typeof SECTIONS)[number][0];
+type SectionKey = NoteSection;
+const SECTIONS = NOTE_SECTIONS.map(({ key, title }) => [key, title] as const);
 
 const DAY_MS = 86_400_000;
 const EXPIRIES = [
@@ -57,6 +55,7 @@ const SCOPED_STYLES = `
 .tp-share-done h3 { margin: 0; font-size: var(--font-size-title2); font-weight: 700; }
 .tp-share-done p { margin: 0; color: var(--color-muted); font-size: var(--font-size-callout); }
 .tp-share-url { flex: 1; min-width: 0; min-height: 44px; border: 0; background: transparent; color: var(--color-foreground); font: inherit; font-size: var(--font-size-body); text-overflow: ellipsis; }
+.tp-share-action-error { margin-bottom: 16px; }
 .tp-share-actions { display: grid; gap: 10px; }
 .tp-share-qr { display: grid; place-items: center; margin-top: 18px; }
 .tp-share-qr img { width: 220px; height: 220px; border-radius: var(--radius-grouped); }
@@ -73,6 +72,8 @@ const ACTIONS: Record<ActionKind, { verb: string; message: string; done: string;
   revoke: { verb: '撤銷', message: '這個分享連結將立即失效，且無法復原。', done: '已撤銷分享連結', failed: '撤銷失敗，原連結已保留', run: revokeShare },
   delete: { verb: '刪除', message: '這個分享連結與瀏覽統計會永久刪除，且無法復原。', done: '已刪除分享連結', failed: '刪除失敗，原連結已保留', run: deleteShare },
 };
+
+interface LinkAction { kind: ActionKind; share: ShareLinkRow }
 
 const nameOf = (share: ShareLinkRow) => share.label || '無標籤連結';
 const monthDay = (date: Date) => `${date.getMonth() + 1}/${date.getDate()}`;
@@ -168,11 +169,15 @@ function ShareDone({ url, title }: { url: string; title: string }) {
   const [qr, setQr] = useState<string | null>(null);
   const [showQr, setShowQr] = useState(false);
 
+  const [qrFailed, setQrFailed] = useState(false);
+  const [qrAttempt, setQrAttempt] = useState(0);
+
   useEffect(() => {
     let alive = true;
-    shareQrDataUrl(url).then((data) => { if (alive) setQr(data); }).catch(() => undefined);
+    setQrFailed(false);
+    shareQrDataUrl(url).then((data) => { if (alive) setQr(data); }, () => { if (alive) setQrFailed(true); });
     return () => { alive = false; };
-  }, [url]);
+  }, [url, qrAttempt]);
 
   const copy = async () => {
     try {
@@ -206,7 +211,9 @@ function ShareDone({ url, title }: { url: string; title: string }) {
         {'share' in navigator && (
           <button type="button" className="tp-btn tp-btn-primary tp-btn-block" onClick={share} data-testid="share-native"><Icon name="share" /> 分享</button>
         )}
-        <button type="button" className="tp-btn tp-btn-block" onClick={() => setShowQr((v) => !v)} aria-expanded={showQr} disabled={!qr} data-testid="share-qr-toggle">{showQr ? '隱藏 QR code' : '顯示 QR code'}</button>
+        {qrFailed
+          ? <ErrorBanner message="QR code 產生失敗，連結仍可使用。" testId="share-qr-error" action={{ label: '重試', onClick: () => setQrAttempt((n) => n + 1) }} />
+          : <button type="button" className="tp-btn tp-btn-block" onClick={() => setShowQr((v) => !v)} aria-expanded={showQr} disabled={!qr} data-testid="share-qr-toggle">{showQr ? '隱藏 QR code' : '顯示 QR code'}</button>}
       </div>
       {showQr && qr && <div className="tp-share-qr"><img src={qr} alt="分享連結 QR code" data-testid="share-qr-img" /></div>}
     </div>
@@ -224,7 +231,8 @@ function ShareLinks({ tripId }: { tripId: string }) {
   const [draft, setDraft] = useState<Draft>(draftOf);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [target, setTarget] = useState<{ kind: ActionKind; share: ShareLinkRow } | null>(null);
+  const [target, setTarget] = useState<LinkAction | null>(null);
+  const [failedAction, setFailedAction] = useState<LinkAction | null>(null);
   const [leaving, setLeaving] = useState<{ go: () => void; stay?: () => void } | null>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const requestRef = useRef(0);
@@ -251,12 +259,7 @@ function ShareLinks({ tripId }: { tripId: string }) {
   const initial = useMemo(() => draftOf(editing), [editing]);
   const dirty = step === 'form' && JSON.stringify(draft) !== JSON.stringify(initial);
 
-  useEffect(() => {
-    if (!dirty) return;
-    const onBeforeUnload = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
-    window.addEventListener('beforeunload', onBeforeUnload);
-    return () => window.removeEventListener('beforeunload', onBeforeUnload);
-  }, [dirty]);
+  useUnloadWarning(() => dirty);
 
   const shownStep = useRef(step);
   useLayoutEffect(() => {
@@ -270,6 +273,7 @@ function ShareLinks({ tripId }: { tripId: string }) {
   const openForm = (share?: ShareLinkRow) => {
     setDraft(draftOf(share));
     setError(null);
+    setFailedAction(null);
     setView({ step: 'form', share });
   };
   const toList = useCallback(() => {
@@ -311,17 +315,17 @@ function ShareLinks({ tripId }: { tripId: string }) {
     }
   };
 
-  const runAction = async () => {
-    if (!target) return;
-    const { kind, share } = target;
+  const runAction = async (action: LinkAction) => {
+    const { kind, share } = action;
     setBusy(true);
+    setFailedAction(null);
     try {
       const result = await ACTIONS[kind].run(tripId, share.id);
       showToast(ACTIONS[kind].done, 'success');
       if (kind === 'rotate') setView({ step: 'done', url: `${window.location.origin}${(result as { url: string }).url}`, title: '連結已重新產生' });
       else void load();
     } catch {
-      showToast(ACTIONS[kind].failed, 'error');
+      setFailedAction(action);
     } finally {
       setBusy(false);
       setTarget(null);
@@ -390,6 +394,10 @@ function ShareLinks({ tripId }: { tripId: string }) {
         {view.step === 'done' && <ShareDone url={view.url} title={view.title} />}
         {step === 'list' && (
           <>
+            {failedAction && (
+              <ErrorBanner className="tp-share-action-error" message={`「${nameOf(failedAction.share)}」${ACTIONS[failedAction.kind].failed}`} testId="share-action-error"
+                action={{ label: '重試', onClick: () => void runAction(failedAction), disabled: busy }} />
+            )}
             {list.status === 'loading' && <p className="tp-form-status" role="status">載入中…</p>}
             {list.status === 'failed' && (
               <PageErrorState title="無法載入分享連結" message="載入分享連結失敗，請稍後再試" onRetry={() => { setList({ status: 'loading' }); void load(); }} testId="share-links-error" />
@@ -418,7 +426,7 @@ function ShareLinks({ tripId }: { tripId: string }) {
         message={target ? ACTIONS[target.kind].message : ''}
         confirmLabel={target ? ACTIONS[target.kind].verb : ''}
         busy={busy}
-        onConfirm={() => void runAction()}
+        onConfirm={() => target && void runAction(target)}
         onCancel={() => setTarget(null)}
       />
     </OperationShell>

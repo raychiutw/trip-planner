@@ -143,8 +143,8 @@ export default function NoteSheet({ tripId, spec, row, month, onSaved, onDeleted
       </FormSheet>
       <ConfirmModal
         open={confirmingDelete}
-        title={`刪除${spec.title}？`}
-        message={row ? `「${rowName(spec, row)}」會永久刪除，無法復原。` : ''}
+        title={row ? `刪除「${rowName(spec, row)}」？` : ''}
+        message={`這則${spec.title}會永久刪除，無法復原。`}
         confirmLabel={`刪除${spec.title}`}
         onConfirm={remove}
         onCancel={() => setConfirmingDelete(false)}

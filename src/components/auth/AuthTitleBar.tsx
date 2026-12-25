@@ -9,7 +9,6 @@ const STYLES = `
 @media print { .tp-auth-bar { position: static; } }
 `;
 
-/** 登入、註冊與授權頁的標題列（#1922）。離開用真的連結，可以開新分頁。 */
 export default function AuthTitleBar({ title, leading, split = false }: {
   title: string;
   leading?: { kind: 'close' | 'back'; href: string; label: string; testId?: string };

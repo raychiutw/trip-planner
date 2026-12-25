@@ -103,6 +103,19 @@ describe('FormSheet 離開', () => {
 });
 
 describe('FormSheet 自動儲存', () => {
+  it('另有要詢問的內容時：先把能存的存完再問，捨棄只丟掉那一項', async () => {
+    let finish!: (ok: boolean) => void;
+    const flush = vi.fn(() => new Promise<boolean>((resolve) => { finish = resolve; }));
+    const { onClose } = mount({ submit: undefined, dirty: true, autosave: { pending: true, flush } });
+    fireEvent.click(screen.getByRole('button', { name: '完成' }));
+    expect(flush).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: '捨棄變更' })).toBeNull();
+    await act(async () => finish(true));
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: '捨棄變更' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('只有 ✓，讀作「完成」；沒有 ✕', () => {
     const { onClose } = mount({ submit: undefined, autosave: { pending: false, flush: vi.fn() } });
     expect(screen.queryByRole('button', { name: '取消' })).toBeNull();

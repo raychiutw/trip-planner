@@ -185,7 +185,7 @@ describe('CollabPage permission and trip identity', () => {
       path === '/api/invitations/revoke' && options?.method === 'POST')).toBe(true));
     expect(await screen.findByTestId('collab-revoke-error')).toBeTruthy();
     expect(screen.getByTestId('collab-revoke-error').textContent).toContain('伺服器暫時無法處理');
-    expect(screen.getByTestId('confirm-modal').textContent).toContain('撤銷邀請');
+    expect(screen.getByTestId('confirm-modal').textContent).toContain('撤銷「pending@example.com」的邀請？');
     expect(screen.getByTestId('pending-row-pending@example.com')).toBeTruthy();
     await waitFor(() => expect((screen.getByTestId('confirm-modal-confirm') as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByTestId('confirm-modal-confirm'));

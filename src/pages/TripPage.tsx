@@ -3,6 +3,7 @@ import { lazyWithRetry } from '../lib/lazyWithRetry';
 import { createPortal } from 'react-dom';
 import { useLocation, useParams, useNavigate } from 'react-router-dom';
 import { useCoveredBySheet } from '../contexts/SheetRouteContext';
+import { isStopSheetPath } from '../lib/sheetRoutes';
 import { DndContext, closestCenter, type DragEndEvent } from '@dnd-kit/core';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useOfflineToast } from '../hooks/useOfflineToast';
@@ -215,8 +216,12 @@ export interface TripPageProps {
   portalNode?: Element | null;
 }
 
+const TRIP_PATH = /^\/(trips|trip\/[^/]+)\/?$/;
+
 function replaceDayHash(covered: boolean, hash: string) {
-  if (!covered) history.replaceState(history.state, '', hash);
+  const { pathname } = window.location;
+  if (covered || !(TRIP_PATH.test(pathname) || isStopSheetPath(pathname))) return;
+  history.replaceState(history.state, '', hash);
 }
 
 function TripPage({ tripId: propTripId, noShell = false, usePortalMain = false, portalNode = null }: TripPageProps) {

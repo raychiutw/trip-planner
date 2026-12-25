@@ -5,7 +5,10 @@ import EditTripPage from '../../src/pages/EditTripPage';
 
 const apiFetchRaw = vi.fn<(path: string, init?: RequestInit) => Promise<Response>>();
 const user = vi.hoisted(() => ({ id: 'u1', email: 'owner@example.com' }));
-vi.mock('../../src/lib/apiClient', () => ({ apiFetchRaw: (path: string, init?: RequestInit) => apiFetchRaw(path, init) }));
+vi.mock('../../src/lib/apiClient', () => ({
+  apiFetchRaw: (path: string, init?: RequestInit) => apiFetchRaw(path, init),
+  apiFetch: async (path: string, init?: RequestInit) => (await apiFetchRaw(path, init)).json(),
+}));
 vi.mock('../../src/hooks/useRequireAuth', () => ({ useRequireAuth: () => ({ user }) }));
 vi.mock('../../src/hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ user }) }));
 
@@ -58,6 +61,28 @@ describe('EditTripPage 日期變更', () => {
     await pickStart('2026 年 4 月 3 日 星期五');
     fireEvent.click(screen.getByTestId('edit-trip-done'));
     expect(await screen.findByRole('button', { name: '捨棄變更' })).toBeInTheDocument();
+  });
+
+  it('剛改名稱又選了新日期：選「捨棄變更」只丟掉日期，名稱已經存好', async () => {
+    mount();
+    await pickStart('2026 年 4 月 3 日 星期五');
+    fireEvent.change(screen.getByTestId('edit-trip-title-input'), { target: { value: '東京賞櫻' } });
+    fireEvent.click(screen.getByTestId('edit-trip-done'));
+    fireEvent.click(await screen.findByRole('button', { name: '捨棄變更' }));
+    const writes = apiFetchRaw.mock.calls.filter(([, init]) => init?.method && init.method !== 'GET');
+    expect(writes.map(([path, init]) => [path, JSON.parse(String(init!.body))])).toEqual([['/trips/t1', { title: '東京賞櫻' }]]);
+  });
+
+  it('每天的公里數用最新的路段，和時間軸相同', async () => {
+    const segment = { id: 1, tripId: 't1', fromEntryId: 11, toEntryId: 12, mode: 'driving', submode: null, min: 20, distanceM: 9000, source: 'google', computedAt: 1, updatedAt: 1, noTravel: null };
+    const original = apiFetchRaw.getMockImplementation()!;
+    apiFetchRaw.mockImplementation(async (path, init) => {
+      if (path === '/trips/t1/segments') return json([segment]);
+      if (path === '/trips/t1/days?all=1') return json([{ ...days[0], timeline: [{ id: 11, travel: { distanceM: 4600 } }, { id: 12, travel: { distanceM: 25500 } }] }]);
+      return original(path, init);
+    });
+    mount();
+    await waitFor(() => expect(screen.getByTestId('edit-trip-day-row-1')).toHaveTextContent('2 個停留點 · 9 km'));
   });
 
   it('日期預覽與提交反映實際平移，失敗時保留選擇與已填表單', async () => {

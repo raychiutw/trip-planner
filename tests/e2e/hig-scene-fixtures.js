@@ -202,6 +202,29 @@ const createShareLink = async (page) => {
   await page.getByTestId('share-submit').click();
 };
 const openShareMenu = (page) => page.getByTestId('share-menu-trigger-1').click();
+const failShareRevoke = async (page) => {
+  await page.route(/\/shares\/\d+/, (r) => r.fulfill(json(errBody('SYS_INTERNAL'), 500)));
+  await openShareMenu(page);
+  await page.getByTestId('share-revoke-1').click();
+  await page.getByTestId('confirm-modal-confirm').click();
+};
+const failNoteReorder = async (page) => {
+  await page.route(/\/notes\/emergency\/reorder$/, (r) => r.fulfill(json(errBody('SYS_INTERNAL'), 500)));
+  await page.getByRole('button', { name: '拖移排序：沖繩縣警察' }).focus();
+  for (const key of ['Space', 'ArrowDown', 'Space']) {
+    await page.keyboard.press(key);
+    await page.waitForTimeout(300);
+  }
+};
+const failExpenseDelete = async (page) => {
+  await page.getByTestId('expense-delete').click();
+  await page.evaluate(() => {
+    const fail = () => { throw new DOMException('disk full', 'QuotaExceededError'); };
+    IDBObjectStore.prototype.add = fail;
+    IDBObjectStore.prototype.put = fail;
+  });
+  await page.getByTestId('confirm-modal-confirm').click();
+};
 const FAVORITE = { id: 8001, poiId: 1, poiName: '首里城', poiAddress: '沖繩縣那霸市首里金城町 1-2', poiType: 'attraction', favoritedAt: '2026-10-01T00:00:00Z', note: null, poiLat: 26.217, poiLng: 127.719 };
 // 真實契約（functions/api/poi-favorites/[id]/add-to-trip.ts）：時段重疊回 409，body 是 { error: 'CONFLICT', conflictWith }。
 const stubFavoriteConflict = async (page) => {
@@ -326,6 +349,12 @@ const showPoiHealthLinks = (count, target) => async (page) => {
   if (target) await expect(section.locator(`a[href*="${target}"]`)).toHaveCount(count);
 };
 const openTripActionsMenu = (page) => page.getByTestId('trips-embedded-menu-trigger').click();
+const downloadPdfWithoutNotes = async (page) => {
+  await page.route(/\/api\/trips\/[^/]+\/notes$/, (r) => r.fulfill(json(errBody('SYS_INTERNAL'), 500)));
+  await openTripActionsMenu(page);
+  await page.getByTestId(`trip-embedded-menu-pdf-${TRIP}`).click();
+  await page.locator('.tp-toast-action').waitFor({ timeout: 20_000 });
+};
 const openRailRowMenu = (page) => page.locator('[data-testid^="timeline-rail-menu-"]').first().click();
 // 長按：觸控按住不放。放開後選單要留著、也不能打開那一項（#1917）。
 const holdOn = (testId, menu) => async (page) => {
@@ -922,6 +951,7 @@ const SCENES = [
   { name: 'expense-ledger', path: EXPENSE_PATH, stub: stubLedgerWithExpenses, proofText: '海鮮丼' },
   { name: 'expense-viewer', path: EXPENSE_PATH, viewports: SHEET, stub: async (page) => { await asViewer(page); await stubLedger({ canWrite: false, expenses: [expenseRow(EXPENSE_ID, { amount: 4800, title: '海鮮丼', date: '2026-07-02' })] })(page); }, proofText: '你是檢視成員，只能看', proofAbsent: { selector: '[data-testid="expense-add"]', why: '檢視成員不能記支出' } },
   { name: 'expense-detail', path: `${EXPENSE_PATH}?op=detail&sel=${EXPENSE_ID}`, stub: stubLedgerWithExpenses, proof: 'expense-detail', proofText: '海鮮丼' },
+  { name: 'expense-delete-failed', path: `${EXPENSE_PATH}?op=detail&sel=${EXPENSE_ID}`, viewports: SHEET, stub: stubLedgerWithExpenses, act: failExpenseDelete, proof: 'expense-save-error', proofText: '沒有刪除「海鮮丼」' },
   { name: 'expense-settle', path: `${EXPENSE_PATH}?op=settle`, viewports: EVERY, stub: stubLedgerForSettlement, proof: 'settle-card-JPY', proofText: '建議轉帳' },
   { name: 'expense-settle-done', path: `${EXPENSE_PATH}?op=settle`, viewports: SHEET, stub: stubLedgerSettled, proof: 'settle-view', proofText: '已結清' },
   { name: 'expense-settle-combined', path: `${EXPENSE_PATH}?op=settle`, stub: stubLedgerForSettlement, act: (page) => page.getByTestId('settle-mode-combined').click(), proof: 'settle-view', proofText: '還缺日圓的匯率' },
@@ -991,12 +1021,14 @@ const SCENES = [
   { name: 'trip-notes-pretrip', path: `/trip/${TRIP}/notes/pretrip`, viewports: SHEET, proof: 'note-row-1', proofText: '由 MuseBot 產生於 2026/12/10' },
   { name: 'trip-notes-emergency', path: `/trip/${TRIP}/notes/emergency`, viewports: SHEET, proof: 'note-row-1', proofText: '沖繩縣警察' },
   { name: 'trip-print', path: `/trip/${TRIP}/print` },
+  { name: 'trip-notes-reorder-failed', path: `/trip/${TRIP}/notes/emergency`, viewports: SHEET, act: failNoteReorder, proof: 'note-order-error', proofText: '順序沒有存到，已還原。', intended: '500 /api/trips/' },
   { name: 'trip-collab', path: `/trip/${TRIP}/collab`, viewports: EVERY, proof: 'collab-share' },
   { name: 'trip-share-links', ...SHARE_SCENE, viewports: EVERY, proof: 'share-row-1', proofText: '已撤銷' },
   { name: 'trip-share-links-empty', ...SHARE_SCENE, stub: stubShares([]), proof: 'share-create' },
   { name: 'trip-share-new', ...SHARE_SCENE, act: newShare, proof: 'share-submit' },
   { name: 'trip-share-date', ...SHARE_SCENE, act: pickShareDate, proofText: '2026 年 11 月' },
   { name: 'trip-share-done', ...SHARE_SCENE, act: createShareLink, proof: 'share-url' },
+  { name: 'trip-share-action-failed', ...SHARE_SCENE, act: failShareRevoke, proof: 'share-action-error', proofText: '撤銷失敗，原連結已保留', intended: '500 /api/trips/' },
   { name: 'popup-share-link-menu', ...SHARE_SCENE, act: openShareMenu, scope: '[data-testid="share-menu-1"]', proof: 'share-revoke-1' },
   { name: 'trip-health', path: `/trip/${TRIP}/health`, proof: 'ai-health-poi', proofText: '景點狀態看起來正常' },
   { name: 'trip-health-report', path: `/trip/${TRIP}/health`, stub: stubHealthReport(HEALTH_FINDINGS), proof: 'ai-health-hero', proofText: '3 件事可以調整' },
@@ -1015,6 +1047,7 @@ const SCENES = [
   { name: 'trip-edit-publish', path: `/trip/${TRIP}/edit`, viewports: SHEET, scope: '.tp-confirm-modal', stub: draftTrip, act: confirmPublish, proofText: '公開這個行程？' },
   { name: 'trip-edit-currencies', path: `/trip/${TRIP}/edit`, viewports: SHEET, scope: EDIT_TRIP, act: openTripCurrencies, proof: 'trip-currency-options' },
   { name: 'trip-add-stop', ...ADD_STOP_SCENE, proof: 'add-stop-search-input' },
+  { name: 'trip-add-stop-viewer', ...ADD_STOP_SCENE, stub: asViewer, proofText: '你是檢視成員，只能看', proofAbsent: { selector: '[data-testid="add-stop-search-input"], [data-testid="add-stop-confirm"]', why: '檢視成員不能搜尋或加入' } },
   { name: 'trip-add-stop-search', ...ADD_STOP_SCENE, act: pickStops, proofText: '新增 2 個停留點' },
   { name: 'trip-add-stop-favorites', ...ADD_STOP_SCENE, act: pickFavoriteStop, proofText: '收藏的地點' },
   { name: 'trip-add-stop-with-custom', ...ADD_STOP_SCENE, act: addCustomAndPlaces, proofText: '也會一起加入' },
@@ -1053,6 +1086,7 @@ const SCENES = [
   { name: 'trip-stop-edit-time', path: `${STOP}/edit`, viewports: SHEET, scope: EDIT_STOP, act: expandStopStart, proof: 'edit-entry-start-time', proofText: '清除時間' },
   { name: 'trip-stop-edit-discard', path: `${STOP}/edit`, viewports: SHEET, scope: EDIT_STOP, stub: failStopSave, act: discardStopChanges, proof: 'edit-entry-page-discard', intended: `500 /api/trips/${TRIP}/entries/101` },
   { name: 'trip-stop-places', path: `${STOP}/places`, viewports: SHEET, scope: EDIT_STOP, proof: 'edit-entry-alt-row-202' },
+  { name: 'trip-stop-places-failed', path: `${STOP}/edit`, viewports: SHEET, scope: EDIT_STOP, stub: (page) => page.route(new RegExp(`/api/trips/${TRIP}/days/1$`), (r) => r.fulfill(json(errBody('SYS_INTERNAL'), 500))), proof: 'edit-entry-places-reload', proofText: '地點資料讀取失敗', intended: '500 /api/trips/' },
   { name: 'popup-stop-place-menu', path: `${STOP}/places`, viewports: SHEET, act: openStopPlaceMenu, scope: '[role="menu"].tp-rail-menu:popover-open', proofText: '移除備選' },
   // ── 彈出層（Sheet／Modal／Dialog／Banner／Toast）──
   { name: 'popup-account-sheet', path: '/trips', act: openAccountSheet, scope: '[role="dialog"][aria-label="帳號"]', proof: 'account-page' },
@@ -1089,7 +1123,7 @@ const SCENES = [
   { name: 'popup-note-date', path: `/trip/${TRIP}/notes/flights`, viewports: SHEET, act: openNoteCalendar, scope: NOTE_SHEET, proofText: '2026 年 7 月' },
   { name: 'popup-note-time', path: `/trip/${TRIP}/notes/flights`, viewports: SHEET, act: openNoteClock, scope: NOTE_SHEET, proof: 'note-field-departAt-time' },
   { name: 'popup-note-discard', path: `/trip/${TRIP}/notes/flights`, viewports: SHEET, act: discardNote, scope: '.tp-form-discard', proofText: '捨棄變更' },
-  { name: 'popup-note-delete', path: `/trip/${TRIP}/notes/flights`, viewports: SHEET, act: deleteNoteAsk, scope: '[data-testid="confirm-modal"]', proofText: '「NH1863」會永久刪除，無法復原。' },
+  { name: 'popup-note-delete', path: `/trip/${TRIP}/notes/flights`, viewports: SHEET, act: deleteNoteAsk, scope: '[data-testid="confirm-modal"]', proofText: '刪除「NH1863」？' },
   { name: 'popup-note-error', path: `/trip/${TRIP}/notes/flights`, stub: (page) => page.route(/\/notes\/flights\/1$/, (r) => r.fulfill(json(errBody('SYS_INTERNAL'), 500))), act: failNoteSave, scope: NOTE_SHEET, proof: 'note-sheet-error', proofText: '輸入的內容還在', intended: `500 /api/trips/${TRIP}/notes` },
   { name: 'popup-note-lodging', path: `/trip/${TRIP}/notes/lodgings`, viewports: SHEET, act: openNote(1), scope: NOTE_SHEET, proof: 'note-field-bookingNo', proofText: '編輯住宿' },
   { name: 'popup-note-reservation', path: `/trip/${TRIP}/notes/reservations`, viewports: SHEET, act: openNote(1), scope: NOTE_SHEET, proof: 'note-field-kind', proofText: '編輯預訂' },
@@ -1113,12 +1147,14 @@ const SCENES = [
   { name: 'trips-list-search', path: '/trips', viewports: EVERY, act: typeSearch('釜山'), proof: 'trips-list-card-busan-trip-2026-Demo', proofAbsent: { selector: `[data-testid="trips-list-card-${TRIP}"]`, why: '邊打邊篩，不符合的行程不該還在' } },
   { name: 'favorites-search', path: '/favorites', viewports: SHEET, stub: stubFavorites, act: filterFavorites, proof: 'favorites-filter-summary', proofText: '景點' },
   { name: 'explore-search', path: '/explore', viewports: SHEET, act: async (page) => { await typeSearch('沖繩')(page); await page.keyboard.press('Enter'); }, proof: 'explore-results', proofText: '搜尋結果' },
+  { name: 'explore-region-changed', path: '/explore', viewports: SHEET, act: async (page) => { await typeSearch('沖繩')(page); await page.keyboard.press('Enter'); await page.getByRole('heading', { name: '搜尋結果' }).waitFor(); await page.getByTestId('explore-region-pill').click(); await page.getByTestId('explore-region-option-京都').click(); }, proof: 'explore-search-region', proofText: '在「京都」搜尋「沖繩」' },
   { name: 'trip-detail-long-title', path: `/trips?selected=${TRIP}`, stub: longTripTitle, act: collapseTripTitle, viewports: ['mobile'], proof: 'trips-trip-title', proofText: '圓夢之旅' },
   { name: 'trip-switcher', path: '/map', viewports: EVERY, stub: stubManyTrips, act: openTripSwitcher, scope: '[data-testid="map-trip-picker"]', proofText: '最近的行程' },
   { name: 'trip-switcher-search', path: '/map', stub: stubManyTrips, act: searchTripSwitcher, scope: '[data-testid="map-trip-picker"]', proof: 'map-trip-pick-demo-trip-5' },
   { name: 'popup-trip-card-menu', path: '/trips', viewports: SHEET, act: openTripCardMenu, scope: `[data-testid="trip-card-menu-${TRIP}"]`, proof: `trip-card-menu-delete-${TRIP}` },
   { name: 'popup-trip-card-hold', path: '/trips', viewports: ['mobile', 'pad-portrait'], act: holdOn(`trips-list-card-${TRIP}`, `[data-testid="trip-card-menu-${TRIP}"]`), scope: `[data-testid="trip-card-menu-${TRIP}"]`, proof: `trip-card-menu-delete-${TRIP}` },
   { name: 'popup-trip-actions-menu', path: `/trip/${TRIP}`, viewports: SHEET, act: openTripActionsMenu, scope: `[data-testid="trip-embedded-menu-${TRIP}"]`, proof: `trip-embedded-menu-edit-${TRIP}` },
+  { name: 'popup-pdf-without-notes', path: `/trip/${TRIP}`, viewports: SHEET, act: downloadPdfWithoutNotes, scope: '.tp-toast-region', proofText: '這份 PDF 沒有筆記', intended: '500 /api/trips/' },
   { name: 'popup-trip-actions-menu-viewer', path: `/trip/${TRIP}`, stub: asViewer, act: openTripActionsMenu, scope: `[data-testid="trip-embedded-menu-${TRIP}"]`, proof: `trip-embedded-menu-print-${TRIP}`, proofAbsent: { selector: `[data-testid="trip-embedded-menu-edit-${TRIP}"], [data-testid="trip-embedded-menu-share-${TRIP}"], [data-testid="trip-embedded-menu-archive-${TRIP}"]`, why: '檢視成員不能編輯、分享、歸檔' } },
   { name: 'popup-rail-row-menu', path: `/trip/${TRIP}`, viewports: SHEET, act: openRailRowMenu, scope: '[role="menu"].tp-rail-menu:popover-open', proofText: '調整順序' },
   { name: 'popup-rail-row-hold', path: `/trip/${TRIP}`, viewports: ['mobile', 'pad-portrait'], act: holdOn('timeline-rail-row-102', '#rail-menu-102'), scope: '[role="menu"].tp-rail-menu:popover-open', proofText: '移到其他天' },

@@ -35,7 +35,7 @@ for (const [label, vp] of /** @type {const} */ ([['手機', PHONE], ['320', { wi
       expect(r.gap).toBeGreaterThanOrEqual(0);
       expect(r.inside).toBeGreaterThanOrEqual(0);
     });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   });
 }
 

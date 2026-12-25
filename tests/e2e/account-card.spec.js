@@ -5,6 +5,7 @@
  */
 import { test, expect } from '@playwright/test';
 const { setupApiMocks } = require('./api-mocks');
+const { layoutWidth } = require('./_helpers/layout-width');
 
 async function openSheet(page) {
   await page.goto('/trips');
@@ -58,7 +59,7 @@ test.describe('帳號置中卡片', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     const sheet = await openSheet(page);
     const p = await box(sheet.locator('.account-sheet-panel'));
-    expect(p.w).toBeCloseTo(390, 0);
+    expect(p.w).toBeCloseTo(await layoutWidth(page), 0);
     expect(p.h).toBeCloseTo(844, 0);
   });
 

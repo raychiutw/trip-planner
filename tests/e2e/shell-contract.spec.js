@@ -1,6 +1,7 @@
 // @ts-check
 import { test, expect } from '@playwright/test';
 const { setupApiMocks, MOCK_TRIPS_LIST, MOCK_USER } = require('./api-mocks');
+const { layoutWidth } = require('./_helpers/layout-width');
 const axePath = require.resolve('axe-core');
 
 const tripId = MOCK_TRIPS_LIST[0].tripId;
@@ -17,7 +18,10 @@ for (const width of [320, 375, 768, 1024, 1440]) {
     const compact = width < 720;
     const tab = page.getByTestId(compact ? 'global-bottom-nav-trips' : 'sidebar-nav-trips');
     // #1926：720–1023 側欄收起，導覽要先叫出側欄（仍可達）
-    if (width >= 720 && width < 1024) await page.getByRole('button', { name: '顯示側欄' }).click();
+    if (width >= 720 && width < 1024) {
+      await page.getByRole('button', { name: '顯示側欄' }).click();
+      await expect(page.getByRole('dialog', { name: '側欄' })).toBeFocused();
+    }
     await expect(tab).toBeVisible();
     await expect(tab).toHaveAttribute('aria-current', 'page');
     await expect(page.getByTestId('app-shell-bottom-nav')).toBeVisible({ visible: compact });
@@ -27,7 +31,7 @@ for (const width of [320, 375, 768, 1024, 1440]) {
     await expect.poll(async () => (await tab.boundingBox())?.x ?? -1).toBeGreaterThanOrEqual(0);
     const bounds = await tab.boundingBox();
     expect(bounds).toBeTruthy();
-    expect(bounds.x + bounds.width).toBeLessThanOrEqual(width + 1);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(await layoutWidth(page) + 1);
     if (compact) {
       const navBounds = await page.getByTestId('app-shell-bottom-nav').boundingBox();
       expect(navBounds).toBeTruthy();

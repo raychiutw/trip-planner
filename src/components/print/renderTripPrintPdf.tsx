@@ -32,6 +32,7 @@ export async function renderTripPrintPdf(opts: {
   /** Filename base when no `trip` is available (share page). */
   fileBase?: string;
   onPhase?: (phase: 'preparing' | 'saving') => void;
+  onSavedWithoutNotes?: () => void;
 }): Promise<'saved' | 'busy'> {
   if (pdfInFlight) return 'busy';
   pdfInFlight = true;
@@ -39,7 +40,7 @@ export async function renderTripPrintPdf(opts: {
   try {
     opts.onPhase?.('preparing');
     if (!opts.data && !tripId) throw new Error('renderTripPrintPdf: tripId required when data is not provided');
-    const data = opts.data ?? (await loadTripPrintData(tripId!));
+    const data = opts.data ?? (await loadTripPrintData(tripId!, { notesOptional: true }));
     const html2pdf = (await import('html2pdf.js')).default;
 
     // Off-screen attached container — html2canvas cannot measure a detached node.
@@ -81,6 +82,7 @@ export async function renderTripPrintPdf(opts: {
         pdfRun,
         new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error('PDF 產生逾時')), PDF_TIMEOUT_MS); }),
       ]);
+      if (data.notesMissing) opts.onSavedWithoutNotes?.();
       return 'saved';
     } finally {
       if (timeout) clearTimeout(timeout);

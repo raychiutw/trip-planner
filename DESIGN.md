@@ -48,7 +48,7 @@
 | `--color-accent-bg`＋`--color-selected-fg` | 選中底與字（[ADR-0013](docs/adr/0013-selection-style-tonal-bg-solid-icon.md)） |
 | `--color-accent-text` | 柔褐文字與連結，疊頁面、卡片、灰底、選中底都 ≥4.5 |
 | `--color-caramel*`、`--color-cocoa*` | 焦糖、深可可，各有本色、`-bg`、`-text`、`-foreground` |
-| `--color-switch-thumb`、`--color-segment-on` | 開關圓鈕、分段選中格 |
+| `--color-segment-on` | 分段選中格 |
 
 > **Day palette exception**: 10 色 Tailwind -500（sky/teal/amber/rose/violet/lime/orange/cyan/fuchsia/emerald）**只用於地圖 polyline 與 entry card**（map polyline + Map page bottom entry card num/eyebrow）。對應 Data Visualization 例外。**Day 指示 tab（day strip / MapDayTab）嚴守 柔褐主色 accent 統一色系**（idle eyebrow muted、active accent-bg 淡柔褐底 + selected-fg，ADR-0013），**地圖與 Trip 明細頁一致、都不套 dayColor**（owner 2026-07-24「地圖模式 day tab 移除依日期不同顏色，回到統一色系」；此前地圖 day strip eyebrow 曾套 per-day 色，已退場）。理由：多色服務於地圖 N 條 polyline 視覺區分需求；day tab chrome 一致性更重要，且淺色天（amber/lime）在膠囊上對比不足。
 
@@ -992,7 +992,7 @@ Alert（不可逆）MUST 具備三件事：
     1. **零增量** —— 引擎在 `modal:false` 下唯一提供的是「不鎖 body」，而桌機 body 本來就不是 scroller（`.app-shell` 100dvh、三欄各自 overflow）。接了不會多出任何使用者摸得到的行為。
     2. **會掉守衛** —— `OperationShell` 的 Escape 另有兩道引擎沒有的 guard：**焦點在 `INPUT`／`TEXTAREA`／`SELECT` 時跳過**、**`:popover-open` 時跳過**。面板裝的是多欄位表單，掉了第一道等於「在輸入框按 Esc 直接關掉整個面板」＝近似靜默丟資料。要保住就得往引擎加 option，而那會動到 8 個 modal 共用的路徑 —— 為零增量付這個變更面不划算。
     3. **focus trap 對非模態表面是錯的** —— 引擎的 `handlePanelKeyDown` 把 Tab 關在 panel 內；非模態操作面板必須讓 Tab 走得出去到中欄（APG）。現況 panel 不掛 Tab handler、Tab 自由，是對的。
-  - 因此 **`useSheetBehavior` 的 `modal` option 屬「保留能力、目前零消費者」**（全 src 無 `modal: false` 呼叫；2026-07-18 收斂計畫裡本來要承載它的 `FormPanel` wrapper 從未被建）。留著不是遺留待辦，是刻意保留的擴充點 —— 不要因為「沒人用」就把它清掉。現行行為由 `tests/unit/operation-shell.test.tsx` 的三條守衛鎖住。
+  - **`modal: false` 的使用者**（#1908）：表單視窗與分享連結的「捨棄變更」小選單（`FormSheet`、`DiscardPrompt`），以及 720 以上開在右欄的表單（`FormSheet` 的 `pane`）。它們不鎖 body、不宣告 `aria-modal`；用引擎的是 Escape、最上層判斷與焦點還原。小選單開著時 Tab 留在選單內，右欄表單的 Tab 可以走出去（不掛 `handlePanelKeyDown`）。`OperationShell` 仍不接引擎，現行行為由 `tests/unit/operation-shell.test.tsx` 的三條守衛鎖住。
 - **Escape**：`isComposing` 略過（IME）、`isTopSheet` gate（巢狀只關最上層）、`canDismiss:false` 鎖（busy 送出中，如 AiConsent）。listener 在 `document`。
 - **focus**：`initialFocusRef` 指定開啟焦點（**破壞性 ConfirmModal 預設焦點在安全／取消鈕、非確認鈕** —— W12 刪除政策／HIG「破壞性動作預設聚焦安全選項」）、focus-trap（Tab）、focus-restore。
 - 已收斂：ConfirmModal（16 consumer 零改）/ InputModal / ConflictModal / AiConsentSheet / EditTrip 平移日期 modal / **AccountSheet**（v2.57.70）/ **DeveloperApp secret reveal**（v2.57.70，帶 `canDismiss:false`）。**例外**：anchored menu/popover（不同 pattern，見下條）。
@@ -1006,7 +1006,7 @@ Alert（不可逆）MUST 具備三件事：
 | 表面 | `aria-modal` | 引擎 |
 |---|---|---|
 | 真模態（有 backdrop、外面不可互動） | ✅ 宣告 | ✅ 必接（含把 `handlePanelKeyDown` 掛上 `onKeyDown`） |
-| 非模態（錨定 popover、桌機操作面板） | ❌ **不要宣告** | ❌ 不接（focus trap 對非模態是錯的，見上方 #1166 第 3 點） |
+| 非模態（錨定 popover、桌機操作面板、右欄表單、「捨棄變更」小選單） | ❌ **不要宣告** | 不必接；要接就傳 `modal: false`，讓 Tab 走得出去的表面不掛 `handlePanelKeyDown`（見上方 #1166 第 3 點） |
 
 v2.57.70 依此修了三處：`AccountSheet`（宣告了但只有一個 window Escape 監聽、沒有 trap）、`DeveloperAppNewPage` 的 secret modal（同上；`canDismiss:false` 因為 secret 是一次性、誤按 Escape 就永久丟失）、`TimelineRail` 的時間 popover（**移除** `aria-modal` —— 它沒有 backdrop、底下時間軸完全可見可互動、點外面會關閉存檔，那個宣告是假的）。
 

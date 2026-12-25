@@ -7,6 +7,7 @@
 import { test, expect } from '@playwright/test';
 const { setupApiMocks } = require('./api-mocks');
 const { SCENES, setupSceneExtras } = require('./hig-scene-fixtures');
+const { layoutWidth } = require('./_helpers/layout-width');
 
 test.beforeEach(async ({}, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium', '只在 chromium 專案跑');
@@ -137,7 +138,7 @@ test('Toast 位置：桌機在右上、titlebar 下方', async ({ page }) => {
   const r = await toast.boundingBox();
   const titlebarH = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--titlebar-h')));
   expect(r.y, 'Toast 上緣在 titlebar 下方').toBeGreaterThanOrEqual(titlebarH);
-  expect(DESKTOP.width - (r.x + r.width), 'Toast 靠右').toBeLessThanOrEqual(32);
+  expect(await layoutWidth(page) - (r.x + r.width), 'Toast 靠右').toBeLessThanOrEqual(32);
 });
 
 // 19：自訂期限的月曆在欄位正下方展開，日期格都有 44，讀音是中文
@@ -308,12 +309,13 @@ for (const [vpName, vp] of [['手機', MOBILE], ['iPad', { width: 834, height: 1
     await open(page, 'trips-new', vp);
     await page.waitForTimeout(400);
     const b = await page.getByTestId('new-trip-page').boundingBox();
+    const available = await layoutWidth(page);
     if (vpName === '手機') {
-      expect([b.x, Math.round(b.width), Math.round(b.y + b.height)]).toEqual([0, vp.width, vp.height]);
+      expect([b.x, Math.round(b.width), Math.round(b.y + b.height)]).toEqual([0, available, vp.height]);
       expect(b.y, '看得到後面的畫面').toBeGreaterThan(0);
     } else {
-      expect(b.width).toBeLessThan(vp.width);
-      expect(Math.abs(b.x + b.width / 2 - vp.width / 2)).toBeLessThan(1);
+      expect(b.width).toBeLessThan(available);
+      expect(Math.abs(b.x + b.width / 2 - available / 2)).toBeLessThan(1);
       expect(Math.abs(b.y + b.height / 2 - vp.height / 2)).toBeLessThan(1);
     }
   });

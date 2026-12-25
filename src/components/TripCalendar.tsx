@@ -2,9 +2,9 @@ import { useMemo } from 'react';
 import { DayPicker } from 'react-day-picker';
 import 'react-day-picker/style.css';
 
+import { WEEKDAYS } from '../lib/formDate';
 import { TRIP_CALENDAR_STYLES } from './TripCalendar.styles';
 
-const WEEKDAY_LABELS = ['日', '一', '二', '三', '四', '五', '六'];
 const MONTH_LABELS = [
   '1 月', '2 月', '3 月', '4 月', '5 月', '6 月',
   '7 月', '8 月', '9 月', '10 月', '11 月', '12 月',
@@ -61,16 +61,16 @@ export default function TripCalendar({ value, onSelect, min, max, month }: TripC
         showOutsideDays
         weekStartsOn={0}
         formatters={{
-          formatWeekdayName: (date: Date) => WEEKDAY_LABELS[date.getDay()] ?? '',
+          formatWeekdayName: (date: Date) => WEEKDAYS[date.getDay()] ?? '',
           formatCaption: monthLabel,
         }}
         labels={{
           labelNext: () => '下個月',
           labelPrevious: () => '上個月',
           labelGrid: monthLabel,
-          labelWeekday: (date: Date) => `星期${WEEKDAY_LABELS[date.getDay()]}`,
+          labelWeekday: (date: Date) => `星期${WEEKDAYS[date.getDay()]}`,
           labelDayButton: (date: Date, { today, selected: picked }) =>
-            `${monthLabel(date)} ${date.getDate()} 日 星期${WEEKDAY_LABELS[date.getDay()]}${today ? '，今天' : ''}${picked ? '，已選取' : ''}`,
+            `${monthLabel(date)} ${date.getDate()} 日 星期${WEEKDAYS[date.getDay()]}${today ? '，今天' : ''}${picked ? '，已選取' : ''}`,
         }}
       />
     </div>

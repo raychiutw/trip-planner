@@ -43,6 +43,8 @@ vi.mock('react-router-dom', async () => {
   return { ...actual, useNavigate: () => navigateMock };
 });
 
+import { __resetTravelRecomputeState } from '../../src/lib/travelRecompute';
+import { getToasts, resetToasts } from '../../src/lib/toastBus';
 import AddPoiFavoriteToTripPage from '../../src/pages/AddPoiFavoriteToTripPage';
 
 const SAMPLE_FAVORITE = {
@@ -134,6 +136,23 @@ describe('AddPoiFavoriteToTripPage — form fields (4 純時間驅動)', () => {
       expect(body).not.toHaveProperty('position');
       expect(body).not.toHaveProperty('anchorEntryId');
     });
+  });
+
+  it('加入成功但車程重算失敗：照常前往行程並說明，不重送', async () => {
+    resetToasts();
+    __resetTravelRecomputeState();
+    const answer = apiFetchMock.getMockImplementation()!;
+    apiFetchMock.mockImplementation((path, init) => (path.includes('recompute-travel') ? Promise.reject({ status: 503 }) : answer(path, init)));
+    renderPage();
+    await waitFor(() => expect(screen.getByTestId('favorites-add-to-trip-trip')).toBeTruthy());
+    await pickFromTripSelect('favorites-add-to-trip-trip', /沖繩 7 日/);
+    await waitFor(() => expect(screen.getByTestId('favorites-add-to-trip-day')).toBeTruthy());
+    pickTime('favorites-add-to-trip-start', '12:00');
+    pickTime('favorites-add-to-trip-end', '13:30');
+    fireEvent.click(screen.getByTestId('favorites-add-to-trip-submit'));
+    await waitFor(() => expect(getToasts().map((toast) => toast.message)).toContain('停留點已儲存，但車程更新失敗，重新整理後再試'));
+    expect(navigateMock).toHaveBeenCalled();
+    expect(apiFetchMock.mock.calls.filter(([path]) => path.includes('/add-to-trip'))).toHaveLength(1);
   });
 
   it('API 路徑 /poi-favorites/:id/add-to-trip (修正過去 /favorites/:id 的 drift)', async () => {

@@ -6,7 +6,7 @@
  *  /trip/:tripId/map?day=all          → overview (all days, per-day dayColor polyline)
  *  /trip/:tripId/stop/:entryId/map    → focus that entry (auto-detects day)
  *
- *  地圖鋪到標題列與景點卡後方，卡片往上抬，露出地圖最底的 Google 標示（手機 #1895、所有寬度 #1922）。
+ *  地圖鋪到標題列與景點卡後方，卡片往上抬，露出地圖最底的 Google 標示（#1895）。
  */
 
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from 'react';

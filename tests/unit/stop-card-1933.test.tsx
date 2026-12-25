@@ -170,7 +170,7 @@ describe('直接改時間', () => {
     fireEvent.click(await screen.findByRole('button', { name: '放棄修改' }));
     expect(timeEditor()).toBeNull();
     openTime(1);
-    expect(screen.getByRole('button', { name: '10:30，結束時間' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '11:15，結束時間' })).toBeTruthy();
   });
 
   it('同時只有一個編輯器：開另一張卡片的時間，前一個先存好關上', async () => {
@@ -184,6 +184,45 @@ describe('直接改時間', () => {
     await waitFor(() => expect(mutations.updateEntry).toHaveBeenCalledTimes(1));
   });
 
+  it('剛存好、畫面還沒更新就再改：從剛存的時間開始，只送這次改的欄位', async () => {
+    const { rerender } = renderRail();
+    openTime(1);
+    pick('開始', '08', '30');
+    fireEvent.click(screen.getByRole('button', { name: '完成' }));
+    await waitFor(() => expect(mutations.updateEntry).toHaveBeenCalledTimes(1));
+    await act(async () => {});
+
+    openTime(1);
+    expect(screen.getByRole('button', { name: '08:30，開始時間' })).toBeTruthy();
+    pick('結束', '11', '15');
+    rerender(rail([{ ...FULL, startTime: '08:30' }, BARE], true));
+    fireEvent.click(screen.getByRole('button', { name: '完成' }));
+    await waitFor(() => expect(mutations.updateEntry).toHaveBeenCalledTimes(2));
+    expect(mutations.updateEntry.mock.calls[1]![3]).toEqual({ end_time: '11:15' });
+  });
+
+  it('編輯期間旅伴改了另一個欄位，不會被蓋回去', async () => {
+    const { rerender } = renderRail();
+    openTime(1);
+    pick('結束', '11', '15');
+    rerender(rail([{ ...FULL, startTime: '08:00' }, BARE], true));
+    expect(screen.getByRole('button', { name: '08:00，開始時間' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '完成' }));
+    await waitFor(() => expect(mutations.updateEntry).toHaveBeenCalledTimes(1));
+    expect(mutations.updateEntry.mock.calls[0]![3]).toEqual({ end_time: '11:15' });
+  });
+
+  it('剛存好的時間留在卡片上，直到讀到更新的資料', async () => {
+    const { rerender } = renderRail();
+    const chip = () => screen.getByTestId('timeline-rail-time-chip-1').textContent;
+    openTime(1);
+    pick('結束', '11', '15');
+    fireEvent.click(screen.getByRole('button', { name: '完成' }));
+    await waitFor(() => expect(chip()).toBe('09:00–11:15'));
+    rerender(rail([{ ...FULL, endTime: '12:00' }, BARE], true));
+    expect(chip()).toBe('09:00–12:00');
+  });
+
   it('離開頁面時把還沒存的時間送出；停留點已被刪除就說明無法儲存', async () => {
     mutations.updateEntry.mockImplementationOnce(() => fail(404));
     const { unmount } = renderRail();
@@ -192,6 +231,18 @@ describe('直接改時間', () => {
     unmount();
     await waitFor(() => expect(showToast).toHaveBeenCalledWith(expect.stringContaining('停留點已被刪除'), 'error', 5000));
     expect(mutations.updateEntry).toHaveBeenCalledTimes(1);
+  });
+
+  it('離開頁面後時間沒存到：可以從通知重試，送出同一個時間', async () => {
+    mutations.updateEntry.mockImplementationOnce(() => fail(500));
+    const { unmount } = renderRail();
+    openTime(1);
+    pick('結束', '11', '15');
+    unmount();
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith('時間儲存失敗，請稍後再試', 'error', 10_000, expect.objectContaining({ label: '重試' })));
+    act(() => vi.mocked(showToast).mock.lastCall![3]!.onClick());
+    await waitFor(() => expect(mutations.updateEntry).toHaveBeenCalledTimes(2));
+    expect(mutations.updateEntry.mock.calls[1]).toEqual(mutations.updateEntry.mock.calls[0]);
   });
 });
 
@@ -228,6 +279,20 @@ describe('直接改備註', () => {
     expect(mutations.updateEntryPoi).toHaveBeenCalledWith('t1', 1, null, 11, { note: '改走小路' });
   });
 
+  it('剛存好、畫面還沒更新就再點開：看到的是剛存的內容', async () => {
+    renderRail();
+    fireEvent.change(beginNote(), { target: { value: '改走小路' } });
+    act(() => screen.getByTestId('timeline-rail-note-input-1').blur());
+    await waitFor(() => expect(screen.queryByTestId('timeline-rail-note-input-1')).toBeNull());
+    expect(screen.getByTestId('timeline-rail-note-value-1').textContent).toContain('改走小路');
+    fireEvent.click(screen.getByTestId('timeline-rail-note-value-1'));
+    const input = screen.getByTestId('timeline-rail-note-input-1') as HTMLTextAreaElement;
+    expect(input.value).toBe('改走小路');
+    fireEvent.change(input, { target: { value: `${input.value}，帶傘` } });
+    act(() => input.blur());
+    await waitFor(() => expect(mutations.updateEntryPoi).toHaveBeenLastCalledWith('t1', 1, null, 11, { note: '改走小路，帶傘' }));
+  });
+
   it('收合時存檔；存失敗就留在卡片上，可以重試或放棄修改', async () => {
     mutations.updateEntryPoi.mockImplementation(() => fail(500));
     renderRail();
@@ -242,6 +307,17 @@ describe('直接改備註', () => {
     mutations.updateEntryPoi.mockImplementation(ok);
     fireEvent.click(screen.getByRole('button', { name: '重試' }));
     await waitFor(() => expect(screen.queryByTestId('timeline-rail-note-input-1')).toBeNull());
+  });
+
+  it('離開頁面後備註沒存到：可以從通知重試，送出同一段文字', async () => {
+    mutations.updateEntryPoi.mockImplementationOnce(() => fail(500));
+    const { unmount } = renderRail();
+    fireEvent.change(beginNote(), { target: { value: '改走小路' } });
+    unmount();
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith('備註儲存失敗', 'error', 10_000, expect.objectContaining({ label: '重試' })));
+    act(() => vi.mocked(showToast).mock.lastCall![3]!.onClick());
+    await waitFor(() => expect(mutations.updateEntryPoi).toHaveBeenCalledTimes(2));
+    expect(mutations.updateEntryPoi.mock.calls[1]).toEqual(mutations.updateEntryPoi.mock.calls[0]);
   });
 
   it('放棄修改後回到原本的備註，不再送出', async () => {

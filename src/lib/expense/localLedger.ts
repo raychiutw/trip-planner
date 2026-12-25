@@ -24,13 +24,13 @@ type MemberCreate = Pick<MemberFields, 'name'> & Partial<MemberFields>;
 
 export type LedgerOp =
   | { type: 'expense.put'; id: string; body: ExpenseCreate }
-  | { type: 'expense.patch'; id: string; expectedVersion: number; body: Partial<ExpenseFields> }
+  | { type: 'expense.patch'; id: string; expectedVersion: number; body: Partial<ExpenseFields>; base?: LedgerExpense }
   | { type: 'expense.delete'; id: string; expectedVersion: number }
   | { type: 'expenseMember.put'; id: string; body: MemberCreate }
-  | { type: 'expenseMember.patch'; id: string; expectedVersion: number; body: Partial<MemberFields> }
+  | { type: 'expenseMember.patch'; id: string; expectedVersion: number; body: Partial<MemberFields>; base?: ExpenseMember }
   | { type: 'expenseMember.delete'; id: string; expectedVersion: number }
   | { type: 'repayment.put'; id: string; body: RepaymentCreate }
-  | { type: 'repayment.patch'; id: string; expectedVersion: number; body: Partial<RepaymentFields> }
+  | { type: 'repayment.patch'; id: string; expectedVersion: number; body: Partial<RepaymentFields>; base?: LedgerRepayment }
   | { type: 'repayment.delete'; id: string; expectedVersion: number };
 
 export type LedgerQueue = Pick<OfflineQueue, 'enqueue' | 'flush' | 'listPending' | 'subscribe' | 'getSnapshot'>;
@@ -52,6 +52,7 @@ export interface LocalLedger {
 const LOADING: LocalLedgerState = { status: 'loading', ledger: null, canWrite: false, pending: 0, pendingIds: [] };
 
 function currentRecord(ledger: ExpenseLedger | null, op: LedgerOp): Record<string, unknown> | undefined {
+  if ('base' in op && op.base) return { ...op.base };
   if (!ledger || op.type.endsWith('.put')) return undefined;
   const rows: readonly { id: string }[] = op.type.startsWith('expenseMember.') ? ledger.members : op.type.startsWith('repayment.') ? ledger.repayments : ledger.expenses;
   const row = rows.find((r) => r.id === op.id);

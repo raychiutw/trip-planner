@@ -1,6 +1,6 @@
 /**
- * DesktopSidebar — 720 以上的側欄（#1926）：行程搜尋、六個主導覽項目、行程清單。
- * 外形與項目照 #1911 原型；1024 以上固定在左側，以下由 AppShell 收起、叫出來時浮在主區上。
+ * DesktopSidebar — 720 以上的側欄：行程搜尋、六個主導覽項目、行程清單。
+ * 外形與項目照原型；1024 以上固定在左側，以下由 AppShell 收起、叫出來時浮在主區上。
  *
  * prop-driven：清單資料由上層（DesktopSidebarConnected）經 useMyTrips 注入
  * `trips`，active trip 經 `activeTripId`；pure 版保留給測試 / explicit override。
@@ -60,7 +60,7 @@ const SCOPED_STYLES = `
 
 .tp-sidebar-heading {
   margin: 18px 11px 4px;
-  font-size: 0.8125rem; font-weight: 500; line-height: 1.5;
+  font-size: var(--font-size-footnote); font-weight: 500; line-height: 1.5;
   color: var(--color-muted);
 }
 .tp-sidebar > .tp-search { flex-shrink: 0; margin-bottom: 12px; }
@@ -68,7 +68,7 @@ const SCOPED_STYLES = `
   display: flex; align-items: center; gap: 6px; flex-shrink: 0;
   min-height: 44px; width: 100%; padding: 0 11px;
   border: 0; border-radius: var(--radius-lg); background: transparent; cursor: pointer;
-  font: inherit; font-size: 0.8125rem; font-weight: 500; color: var(--color-muted);
+  font: inherit; font-size: var(--font-size-footnote); font-weight: 500; color: var(--color-muted);
 }
 .tp-sidebar-past-toggle .svg-icon { width: 12px; height: 12px; transition: transform 150ms; }
 .tp-sidebar-past-toggle[aria-expanded="true"] .svg-icon { transform: rotate(90deg); }

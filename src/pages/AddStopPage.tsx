@@ -1,5 +1,5 @@
 /**
- * AddStopPage — 新增停留點的視窗：選日期、搜尋／收藏多選、自訂，按一次 ✓ 全部加入（#1916）。
+ * AddStopPage — 新增停留點的視窗：選日期、搜尋／收藏多選、自訂，按一次 ✓ 全部加入。
  *
  * Route: `/trip/:tripId/add-stop?day=N&tab=search|favorites|custom`
  * （由 main.tsx 的 SheetRoutes 畫在前一個畫面上方；手機是底部視窗，iPad 與桌機置中）。
@@ -8,19 +8,19 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import FormSheet from '../components/form/FormSheet';
 import { FormGroup, FormRow } from '../components/form/FormRows';
-import { showToast } from '../components/shared/Toast';
 import { TripSelect } from '../components/TripSelect';
 import PlacePicker, { PickerMessage } from '../components/trip/PlacePicker';
 import { useCloseSheet } from '../contexts/SheetRouteContext';
 import { useCustomStop } from '../hooks/useCustomStop';
+import { canEditTrip, useMyTrips } from '../hooks/useMyTrips';
 import { usePlacePicker, type SearchPlace } from '../hooks/usePlacePicker';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useTripDays, useTripDestinations } from '../hooks/useTripRead';
 import { typedApi, unwrap } from '../lib/api/typed';
 import { createEntries, type CreateEntryBody } from '../lib/entryMutations';
-import { selectDefaultCenter, type Coord } from '../lib/locationPicker';
+import { coordOf, selectDefaultCenter, type Coord } from '../lib/locationPicker';
 import { buildPoiNote } from '../lib/poiNote';
-import { recomputeFailedMessage } from '../lib/travelRecompute';
+import { noticeRecompute } from '../lib/recomputeNotice';
 
 interface DayRow {
   id: number;
@@ -41,10 +41,6 @@ function dayLabel({ dayNum, date, dayOfWeek }: DayRow): string {
   return `Day ${dayNum}${month && day ? ` · ${month}/${day}` : ''}${dayOfWeek ? `（${dayOfWeek}）` : ''}`;
 }
 
-function coordOf(place: { lat?: number | null; lng?: number | null } | null | undefined): Coord | null {
-  return place?.lat != null && place.lng != null ? { lat: place.lat, lng: place.lng } : null;
-}
-
 function lastStopOf(day: DayRow | undefined): Coord | null {
   return (day?.timeline ?? []).reduce<Coord | null>((last, { master }) => coordOf(master) ?? last, null);
 }
@@ -56,6 +52,10 @@ export default function AddStopPage() {
   const close = useCloseSheet();
 
   const signedIn = !!auth.user;
+  const { trips, status: tripsStatus } = useMyTrips(auth.user?.id);
+  const trip = trips?.find((it) => it.tripId === tripId);
+  const roleUnknown = !trips && tripsStatus === 'loading';
+  const viewOnly = !!trip && !canEditTrip(trip, auth.user?.id);
   const picker = usePlacePicker({ signedIn, initialTab: params.get('tab') });
   const { tab, setTab, places, favorites, typeOf } = picker;
   const [pickedDay, setPickedDay] = useState(() => Number(params.get('day')));
@@ -112,18 +112,22 @@ export default function AddStopPage() {
       pending[index]!.added();
       setProgress({ done: ++done, total });
     });
-    void recompute.then((ok) => {
-      if (!ok) showToast(recomputeFailedMessage('停留點已儲存，但車程更新失敗，重新整理後再試'), 'info', 5000);
-    });
+    noticeRecompute(recompute);
     setProgress(null);
     if (!failure) { close(); return; }
     const kept = [total > (customReady ? 1 : 0) && '選的地點', customReady && '填的內容'].filter(Boolean).join('和');
     setError(done === 0 ? `加入失敗，請稍後再試。你${kept}都還在。`
-      : total - done === 1 ? `已加入 ${done} 個，「${pending[done]!.name}」沒有加入。`
-        : `已加入 ${done} 個，還有 ${total - done} 個沒有加入。`);
+      : `已加入 ${done} 個，${pending.slice(done).map(({ name }) => `「${name}」`).join('、')}沒有加入。`);
   };
 
   if (!auth.user) return null;
+  if (roleUnknown || viewOnly) {
+    return (
+      <FormSheet routed title="新增停留點" testId="add-stop-page" onClose={close}>
+        <p className="tp-form-status" role={viewOnly ? undefined : 'status'}>{viewOnly ? '你是檢視成員，只能看' : '載入中⋯'}</p>
+      </FormSheet>
+    );
+  }
 
   const customNotice = custom.dirty && (
     <div className="tp-add-stop-message" data-testid="add-stop-custom-notice">

@@ -1,3 +1,4 @@
+import { NOTE_SECTION_TITLES } from './noteForms';
 import type { components } from '../api/schema';
 import { formatDateWithWeekday } from './formDate';
 import { parseUtcDate } from './parseUtcDate';
@@ -155,7 +156,6 @@ const MODES = { driving: '開車', walking: '步行', transit: '大眾運輸' };
 const STATUSES = { sent: '已寄出', failed: '失敗', 'config-missing': '未設定', 'trigger-failed': '啟動失敗', active: '正常', closed: '已歇業', missing: '找不到', pending: '待處理' };
 const SOURCES = { ai: 'AI', google: 'Google 地圖', favorite: '收藏', custom: '自訂', search: '搜尋', manual: '手動', import: '匯入', direct_add: '直接加入' };
 const OPS = { rotate: '重新產生', revoke: '撤銷', update: '編輯', shift: '移動日期', enrich: '更新地點資料', 'recompute-travel': '重算交通' };
-const SECTIONS = { flights: '航班', lodgings: '住宿', reservations: '預訂', pretrip: '行前須知', emergency: '緊急聯絡' };
 const VALUES: Record<string, Record<string, string>> = {
   role: { owner: '擁有者', member: '共編成員', viewer: '檢視成員' },
   mode: MODES,
@@ -169,7 +169,7 @@ const VALUES: Record<string, Record<string, string>> = {
   action: OPS,
   op: OPS,
   event: { accepted: '已接受', revoked: '已撤銷' },
-  visible_sections: SECTIONS,
+  visible_sections: NOTE_SECTION_TITLES,
   template: { verification: '驗證信', 'forgot-password': '重設密碼信', 'reset-password-confirm': '密碼已重設通知', invitation: '共編邀請信', trigger: '背景工作' },
 };
 

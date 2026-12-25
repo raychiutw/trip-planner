@@ -6,8 +6,8 @@
  *   - TitleBar title「收藏」（統一 nav label，ownership 由 hero eyebrow 補）
  *   - 8-state matrix: loading / empty-pool / filter-no-results / error / data /
  *                     optimistic-delete / bulk-action-busy / pagination
- *   - 篩選（#1921）：寬螢幕是標籤列，role="group" + aria-pressed (NOT tablist)；手機是標題列膠囊開的底部視窗
- *   - 清單（#1921）：每個寬度都一列一筆，操作在列尾「…」
+ *   - 篩選：寬螢幕是標籤列，role="group" + aria-pressed (NOT tablist)；手機是標題列膠囊開的底部視窗
+ *   - 清單：每個寬度都一列一筆，操作在列尾「…」
  *   - batch flow delete-only (DUC1 sign-off)：從「…」的「選取」進入，標題列「全選 / 完成」、底部只有「移除」，
  *     ⚠ 使用者可見文案一律「移除」不用「刪除」（#1187）—— 收藏解除的是 poi_favorites 的
  *     關聯，底層 POI 仍在 universal pool。testid `favorites-delete-selected` 刻意不改名。

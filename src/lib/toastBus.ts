@@ -14,12 +14,18 @@ import type { ErrorSeverity } from './errors';
 
 export type ToastType = 'error' | 'success' | 'info' | 'online';
 
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
+
 export interface ToastItem {
   id: number;
   message: string;
   type: ToastType;
   /** ms — 預設 3000 */
   duration?: number;
+  action?: ToastAction;
 }
 
 type Listener = () => void;
@@ -42,8 +48,8 @@ export function subscribeToasts(fn: Listener): () => void {
   };
 }
 
-export function showToast(message: string, type: ToastType = 'info', duration = 3000): void {
-  toasts = [...toasts, { id: nextId++, message, type, duration }];
+export function showToast(message: string, type: ToastType = 'info', duration = 3000, action?: ToastAction): void {
+  toasts = [...toasts, { id: nextId++, message, type, duration, action }];
   notify();
 }
 

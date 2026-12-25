@@ -10,7 +10,7 @@
  */
 import { test, expect } from '@playwright/test';
 
-const API = 'http://localhost:3102';
+const API = process.env.FAKE_API_ORIGIN ?? 'http://localhost:3102';
 const DEMO = { email: 'demo@example.test', password: 'correct-horse-1' };
 
 test.beforeEach(async ({ request }) => {

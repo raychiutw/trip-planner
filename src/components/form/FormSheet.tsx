@@ -2,11 +2,13 @@ import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, us
 import { createPortal } from 'react-dom';
 import { UNSAFE_DataRouterContext as DataRouterContext, useBlocker, type Blocker, type BlockerFunction } from 'react-router-dom';
 import { findReplacement, useSheetBehavior } from '../../hooks/useSheetBehavior';
+import { useUnloadWarning } from '../../hooks/useUnloadWarning';
 import { useSwipeDownToClose } from '../../hooks/useSwipeDownToClose';
 import { SHEET_ATTACHED, useSheetRoute } from '../../contexts/SheetRouteContext';
 import { staysInStopSheet } from '../../lib/sheetRoutes';
 import { FormErrorBanner } from '../shell/FormHeaderExtras';
 import { MovableSlot } from '../shell/MovableHost';
+import DiscardPrompt from './DiscardPrompt';
 import FormTitleBar, { type FormTitleBarProps } from './FormTitleBar';
 
 /** pending＝還有變更沒存；flush 存完它們，回傳是否成功；discard 在使用者選「捨棄變更」時呼叫。 */
@@ -30,6 +32,7 @@ export interface FormSheetStep {
   dirty?: boolean;
   error?: string | null;
   errorTestId?: string;
+  onRetry?: () => void;
 }
 
 export interface FormSheetProps {
@@ -93,13 +96,13 @@ export default function FormSheet({ title, testId, onClose, submit, autosave, cl
 
   const leave = async (how: Leave) => {
     if (busy) { how.stay?.(); return; }
-    if (how.stepOnly ? stepDirty : changed) { setConfirming(how); return; }
     if (!how.stepOnly && autosave?.pending) {
       setFlushing(true);
       const saved = await autosave.flush();
       setFlushing(false);
       if (!saved) { setConfirming(how); return; }
     }
+    if (how.stepOnly ? stepDirty : changed) { setConfirming(how); return; }
     leavingRef.current = true;
     how.go();
   };
@@ -120,21 +123,10 @@ export default function FormSheet({ title, testId, onClose, submit, autosave, cl
   const stepBack = step?.onBack;
   const onBack = useMemo(() => stepBack && (() => void leaveRef.current({ go: stepBack, stepOnly: true })), [stepBack]);
   const { panelRef, backdropRef, handlePanelKeyDown } = useSheetBehavior(true, onBack ?? close, { canDismiss: !busy, modal: !pane, opener: routed ? sheetRoute?.opener : null });
-  const { panelRef: menuRef, handlePanelKeyDown: handleMenuKeyDown } = useSheetBehavior(!!confirming, stopConfirming, { modal: false });
   useSwipeDownToClose(panelRef, close, !busy && !pane);
 
   const hasUnsaved = () => changed || !!autosave?.pending;
-  const hasUnsavedRef = useRef(hasUnsaved);
-  hasUnsavedRef.current = hasUnsaved;
-  useEffect(() => {
-    const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (!hasUnsavedRef.current()) return;
-      e.preventDefault();
-      e.returnValue = '';
-    };
-    window.addEventListener('beforeunload', onBeforeUnload);
-    return () => window.removeEventListener('beforeunload', onBeforeUnload);
-  }, []);
+  useUnloadWarning(hasUnsaved);
 
   const inStep = !!step;
   const stepKey = step?.testId ?? step?.title;
@@ -203,12 +195,7 @@ export default function FormSheet({ title, testId, onClose, submit, autosave, cl
   };
 
   const discardMenu = confirming && (
-    <>
-      <div className="tp-form-discard-scrim" onClick={stopConfirming} data-testid={`${testId}-discard-scrim`} />
-      <div ref={menuRef} tabIndex={-1} role="dialog" aria-label="還有沒儲存的變更" className={`tp-form-discard${autosave && !step?.confirm ? ' is-end' : ''}`} onKeyDown={handleMenuKeyDown}>
-        <button type="button" className="tp-form-discard-btn tp-btn tp-btn-destructive" onClick={discard} data-testid={`${testId}-discard`}>捨棄變更</button>
-      </div>
-    </>
+    <DiscardPrompt onStay={stopConfirming} onDiscard={discard} atEnd={!!autosave && !step?.confirm} testId={`${testId}-discard`} />
   );
 
   const sheet = createPortal(
@@ -278,7 +265,7 @@ export default function FormSheet({ title, testId, onClose, submit, autosave, cl
             >
               {discardMenu}
             </FormTitleBar>
-            {step.error && <FormErrorBanner message={step.error} testId={step.errorTestId} />}
+            {step.error && <FormErrorBanner message={step.error} testId={step.errorTestId} onRetry={step.onRetry} />}
             <div className="tp-form-sheet-content">{step.content}</div>
           </div>
         )}

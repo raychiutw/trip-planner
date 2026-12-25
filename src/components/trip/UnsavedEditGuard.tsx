@@ -1,6 +1,7 @@
 /** 卡片裡的修改存不了時，離開頁面前先問要不要捨棄。 */
-import { useContext, useEffect } from 'react';
+import { useContext } from 'react';
 import { UNSAFE_DataRouterContext as DataRouterContext, useBlocker, type Location } from 'react-router-dom';
+import { useUnloadWarning } from '../../hooks/useUnloadWarning';
 import ConfirmModal from '../shared/ConfirmModal';
 
 const placeOf = (l: Location) => `${l.pathname}?${new URLSearchParams(l.search).get('selected') ?? ''}`;
@@ -21,13 +22,6 @@ function LeaveGuard() {
 
 export default function UnsavedEditGuard() {
   const hasDataRouter = useContext(DataRouterContext) !== null;
-  useEffect(() => {
-    const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = '';
-    };
-    window.addEventListener('beforeunload', onBeforeUnload);
-    return () => window.removeEventListener('beforeunload', onBeforeUnload);
-  }, []);
+  useUnloadWarning(() => true);
   return hasDataRouter ? <LeaveGuard /> : null;
 }

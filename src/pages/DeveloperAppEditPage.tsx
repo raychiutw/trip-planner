@@ -1,4 +1,3 @@
-/** 編輯 OAuth 應用（#1927）：`/developer/apps/:clientId/edit`，疊在應用列表上的視窗。 */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import FormSheet from '../components/form/FormSheet';

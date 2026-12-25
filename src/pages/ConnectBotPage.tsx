@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
+import { useUnloadWarning } from '../hooks/useUnloadWarning';
 import { useBlocker, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import type { components } from '../api/schema';
 import { useRequireAuth } from '../hooks/useRequireAuth';
@@ -338,15 +339,7 @@ function ConnectFlow({ source, notFound }: { source: TokenBot | undefined; notFo
     if (blocker.state === 'blocked') setLeaveOpen(true);
   }, [blocker.state]);
 
-  useEffect(() => {
-    if (!dirty && !created) return;
-    const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = '';
-    };
-    window.addEventListener('beforeunload', onBeforeUnload);
-    return () => window.removeEventListener('beforeunload', onBeforeUnload);
-  }, [dirty, created]);
+  useUnloadWarning(() => dirty || !!created);
 
   const goStep = (next: ConnectStep, replace = false) => {
     setError(null);

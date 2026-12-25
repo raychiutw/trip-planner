@@ -1,5 +1,5 @@
 /**
- * CollabPage — 共編 `/trip/:tripId/collab`：主區整頁（#1922），手機從右推入。
+ * CollabPage — 共編 `/trip/:tripId/collab`：主區整頁，手機從右推入。
  */
 import { useNavigate, useParams } from 'react-router-dom';
 import { useEffect, useState } from 'react';
