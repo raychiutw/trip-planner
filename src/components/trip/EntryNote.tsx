@@ -9,7 +9,7 @@ import { useKnownVersion } from '../../hooks/useKnownVersion';
 import { fetchStop, type StopVersion } from '../../hooks/useStopForm';
 import { useUnsavedEdit } from '../../hooks/useUnsavedEdit';
 import InlineError from '../shared/InlineError';
-import KeepMineModal, { clashNotice } from '../shared/KeepMineModal';
+import { clashNotice, useKeepMine } from '../shared/KeepMineModal';
 import MarkdownText from '../shared/MarkdownText';
 import UnsavedEditGuard from './UnsavedEditGuard';
 
@@ -35,7 +35,6 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [base, setBase] = useState('');
-  const [asking, setAsking] = useState(false);
   const clashing = editing && note !== base && note !== draft.trim();
   const live = useRef({ note, base });
   live.current = { note, base };
@@ -105,16 +104,11 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
     if (saved) setEditing(false);
     return saved;
   }, [flush]);
-  const finish = async () => {
-    if (!clashing) return close();
-    setAsking(true);
-    return false;
-  };
-  const keepMine = () => {
-    setAsking(false);
+  const keepMine = useKeepMine(clashing ? '備註' : '', () => {
     rebase(note);
     void close();
-  };
+  });
+  const finish = async () => !keepMine.askFirst() && close();
   const discard = () => {
     cancel();
     setEditing(false);
@@ -136,11 +130,10 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
   useEffect(() => () => leaveRef.current(), []);
 
   const problem = !editing ? null
-    : clashing ? clashNotice('備註')
-      : state === 'error' ? error
-        : state === 'offline' && hasUnsaved() ? '目前離線，恢復連線後會自動儲存'
-          : null;
-  return { note, editing, draft, problem, clashing, asking, begin, change, close, finish, keepMine, keepEditing: () => setAsking(false), discard };
+    : keepMine.notice ?? (state === 'error' ? error
+      : state === 'offline' && hasUnsaved() ? '目前離線，恢復連線後會自動儲存'
+        : null);
+  return { note, editing, draft, problem, clashing, begin, change, close, finish, keepMineModal: keepMine.modal, discard };
 }
 
 export type EntryNoteEdit = ReturnType<typeof useEntryNoteEdit>;
@@ -197,7 +190,7 @@ export function EntryNote({ entryId, canEdit, edit }: { entryId: number; canEdit
           </button>
         </div>
         {edit.problem && <UnsavedEditGuard onDiscard={edit.discard} />}
-        <KeepMineModal open={edit.asking} what="備註" onConfirm={edit.keepMine} onCancel={edit.keepEditing} />
+        {edit.keepMineModal}
       </div>
     );
   }

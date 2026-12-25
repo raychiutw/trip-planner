@@ -1,3 +1,4 @@
+import { useCallback, useState, type ReactNode } from 'react';
 import ConfirmModal from './ConfirmModal';
 
 export const clashNotice = (what: string) => `協作者也修改了${what}。你的修改已保留；再次儲存前請確認是否覆蓋對方的版本。`;
@@ -14,4 +15,17 @@ export default function KeepMineModal({ open, what, onConfirm, onCancel }: { ope
       onCancel={onCancel}
     />
   );
+}
+
+export function useKeepMine(clashes: string, keepMine: () => void): { notice: string | null; askFirst: () => boolean; modal: ReactNode } {
+  const [asking, setAsking] = useState(false);
+  const askFirst = useCallback(() => {
+    setAsking(!!clashes);
+    return !!clashes;
+  }, [clashes]);
+  return {
+    notice: clashes ? clashNotice(clashes) : null,
+    askFirst,
+    modal: <KeepMineModal open={asking} what={clashes} onConfirm={() => { setAsking(false); keepMine(); }} onCancel={() => setAsking(false)} />,
+  };
 }

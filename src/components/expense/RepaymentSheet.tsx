@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import FormSheet from '../form/FormSheet';
-import KeepMineModal, { clashNotice } from '../shared/KeepMineModal';
+import { useKeepMine } from '../shared/KeepMineModal';
 import { FormDateRow, FormGroup, FormRow, FormTextAreaRow } from '../form/FormRows';
 import { TripSelect } from '../TripSelect';
 import { allowedCurrencies, visibleMembers } from '../../lib/expense/expenseDraft';
@@ -43,17 +43,19 @@ export default function RepaymentSheet({ mode, initialDraft, suggestedCurrency, 
   const [saveError, setSaveError] = useState<string | null>(null);
   const evaluation = useMemo(() => evaluateRepayment(draft, ledger, currencies), [draft, ledger, currencies]);
   const set = (patch: Partial<RepaymentDraft>) => setDraft({ ...draft, ...patch });
-  const [confirmingKeep, setConfirmingKeep] = useState(false);
   const clashes = clashesOf?.(draft, evaluation.repayment) ?? '';
-  const submit = async (keepMine = false) => {
+  const save = async () => {
     if (!evaluation.repayment || busy) return;
-    setConfirmingKeep(!!clashes && !keepMine);
-    if (clashes && !keepMine) return;
     setBusy(true);
     setSaveError(null);
     if (await onSubmit(draft, evaluation.repayment)) return;
     setBusy(false);
     setSaveError(SAVE_FAILED);
+  };
+  const keepMine = useKeepMine(clashes, () => void save());
+  const submit = () => {
+    if (!evaluation.repayment || busy || keepMine.askFirst()) return;
+    void save();
   };
 
   const nameOfCurrency = (code: string) => currencies.find((c) => c.code === code)?.name ?? code;
@@ -74,9 +76,9 @@ export default function RepaymentSheet({ mode, initialDraft, suggestedCurrency, 
         title={mode === 'fix' ? '修正還款' : '記還款'}
         testId="repayment-sheet"
         onClose={onClose}
-        submit={{ label: mode === 'fix' ? '儲存' : '加入', onSubmit: () => void submit(), disabled: !evaluation.repayment, busy, testId: 'repayment-submit' }}
+        submit={{ label: mode === 'fix' ? '儲存' : '加入', onSubmit: submit, disabled: !evaluation.repayment, busy, testId: 'repayment-submit' }}
         dirty={JSON.stringify(draft) !== JSON.stringify(initialDraft)}
-        error={saveError ?? (clashes ? clashNotice(clashes) : null)}
+        error={saveError ?? keepMine.notice}
         errorTestId="repayment-sheet-error"
       >
         <FormGroup note={memberError ?? hint} noteTone={memberError ? 'error' : undefined}>
@@ -103,7 +105,7 @@ export default function RepaymentSheet({ mode, initialDraft, suggestedCurrency, 
           <FormTextAreaRow label="備註" placeholder="選填" maxLength={2000} value={draft.note} onChange={(note) => set({ note })} testId="repayment-note" />
         </FormGroup>
       </FormSheet>
-      <KeepMineModal open={confirmingKeep} what={clashes} onConfirm={() => void submit(true)} onCancel={() => setConfirmingKeep(false)} />
+      {keepMine.modal}
     </>
   );
 }

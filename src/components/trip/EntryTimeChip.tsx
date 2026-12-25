@@ -14,7 +14,7 @@ import { useUnsavedEdit } from '../../hooks/useUnsavedEdit';
 import { isAnySheetOpen } from '../../hooks/useSheetBehavior';
 import { showToast } from '../shared/Toast';
 import InlineError from '../shared/InlineError';
-import KeepMineModal, { clashNotice } from '../shared/KeepMineModal';
+import { useKeepMine } from '../shared/KeepMineModal';
 import { FormGroup, FormTimeRow } from '../form/FormRows';
 import { formatTimeRange } from '../../lib/timelineUtils';
 import UnsavedEditGuard from './UnsavedEditGuard';
@@ -46,7 +46,6 @@ export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, versi
   const draft: Times = { ...saved, ...edits };
   const clashes = FIELDS.filter((f) => f in edits && f in base && base[f] !== saved[f] && edits[f] !== saved[f]);
   const clashLabels = clashes.map((f) => LABELS[f]).join('、');
-  const [asking, setAsking] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const editorId = useId();
   const chipRef = useRef<HTMLButtonElement>(null);
@@ -117,27 +116,23 @@ export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, versi
   saveRef.current = save;
 
   const clashing = clashes.length > 0;
-  const closeAndSave = useCallback(() => {
-    if (invalid) return false;
-    if (clashing) {
-      setAsking(true);
-      return false;
-    }
-    setOpen(false);
-    setFailure(null);
-    void saveRef.current();
-    return true;
-  }, [invalid, clashing]);
-
-  const finish = () => { if (closeAndSave()) chipRef.current?.focus(); };
-  const keepMine = () => {
-    setAsking(false);
+  const keepMine = useKeepMine(clashLabels, () => {
     setBase((before) => ({ ...before, ...pick({ ...saved }, clashes) }));
     setOpen(false);
     setFailure(null);
     chipRef.current?.focus();
     void saveRef.current();
-  };
+  });
+  const { askFirst } = keepMine;
+  const closeAndSave = useCallback(() => {
+    if (invalid || askFirst()) return false;
+    setOpen(false);
+    setFailure(null);
+    void saveRef.current();
+    return true;
+  }, [invalid, askFirst]);
+
+  const finish = () => { if (closeAndSave()) chipRef.current?.focus(); };
   const discard = () => {
     discardedRef.current = true;
     setOpen(false);
@@ -215,7 +210,7 @@ export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, versi
   const disabled = entryId == null || tripId == null;
   // WCAG 2.5.3：accessible name 以可見文字開頭
   const chipText = timeText || '設定時間';
-  const error = clashing ? clashNotice(clashLabels) : failure ?? (invalid ? ORDER_ERROR : null);
+  const error = keepMine.notice ?? failure ?? (invalid ? ORDER_ERROR : null);
 
   return (
     <>
@@ -259,7 +254,7 @@ export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, versi
             <button type="button" className="tp-btn tp-btn-inline tp-btn-primary" onClick={finish} disabled={invalid}>{failure && !clashing ? '重試' : '完成'}</button>
           </div>
           {error && <UnsavedEditGuard onDiscard={discard} />}
-          <KeepMineModal open={asking} what={clashLabels} onConfirm={keepMine} onCancel={() => setAsking(false)} />
+          {keepMine.modal}
         </div>
       )}
     </>
