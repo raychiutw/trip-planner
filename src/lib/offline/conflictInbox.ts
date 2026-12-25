@@ -1,8 +1,10 @@
+import { withoutFixed } from './conflictLeftover';
 import type { ConflictRecord, OfflineConflictStore } from './conflictStore';
-import { rowPath, sameContent, stampedConflict, withoutFixed, withoutVersion, withPathVersion } from './conflicts';
+import { stampedConflict } from './editHistory';
 import { dirtyFields, pick, type Fields } from './fieldMerge';
 import type { OfflineQueue } from './queueEngine';
 import type { EnteredAt, NewQueuedOp } from './queueStore';
+import { rowPath, sameContent, withoutVersion, withPathVersion } from './rowVersion';
 
 export type ConflictChoice = 'mine' | 'theirs' | 'discard';
 

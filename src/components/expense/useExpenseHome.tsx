@@ -25,7 +25,7 @@ import type { LedgerOp } from '../../lib/expense/localLedger';
 import type { Repayment } from '../../lib/splitCore';
 import type { ExpenseLedger, ExpenseMember, LedgerExpense, LedgerRepayment } from '../../lib/expense/types';
 import type { ConflictRecord } from '../../lib/offline/conflictStore';
-import { reopenConflict } from '../../lib/offline/conflicts';
+import { reopenConflict } from '../../lib/offline/reopenConflict';
 import { FIELD_GROUPS } from '../../lib/expense/ops';
 import { joinLabels, parseConflictPath, type ConflictEntity } from '../../lib/expenseConflictView';
 

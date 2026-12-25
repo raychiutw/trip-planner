@@ -1,7 +1,7 @@
 import type { ConflictChoice } from './offline/conflictInbox';
 import { autoMergedFields } from './offline/conflictInbox';
 import type { ConflictRecord } from './offline/conflictStore';
-import { withoutVersion } from './offline/conflicts';
+import { withoutVersion } from './offline/rowVersion';
 import type { Fields } from './offline/fieldMerge';
 import { EXPENSE_MONEY_FIELDS } from './expense/ops';
 import { categoryLabel, UNTITLED_EXPENSE } from './expense/ledgerView';

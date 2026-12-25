@@ -22,7 +22,7 @@ import { useRequireAuth } from '../hooks/useRequireAuth';
 import { readStop, useStopForm } from '../hooks/useStopForm';
 import type { StepBar } from '../hooks/useStepBar';
 import { getConflictInbox, getReadCache } from '../lib/offline';
-import { withoutVersion } from '../lib/offline/conflicts';
+import { withoutVersion } from '../lib/offline/rowVersion';
 import type { ConflictRecord } from '../lib/offline/conflictStore';
 import { parseConflictPath } from '../lib/expenseConflictView';
 import { dayKey } from '../lib/offline/tripOfflineOps';

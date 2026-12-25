@@ -1,7 +1,12 @@
 import { ApiError } from '../errors';
+import { combineConflict } from './combineConflict';
+import { withoutSaved } from './conflictLeftover';
+import type { ConflictAwareSpec } from './conflictSpec';
 import type { ConflictRecord, OfflineConflictStore } from './conflictStore';
-import { combineConflict, dropOlder, rowPath, seenBeforeEdits, settleRejection, stampedConflict, stampedOp, withEntered, withoutSaved, type ConflictAwareSpec } from './conflicts';
+import { dropOlder, stampedConflict, stampedOp, withEntered } from './editHistory';
 import type { NewQueuedOp, OfflineMethod, OfflineQueueStore, QueuedOp } from './queueStore';
+import { rowPath, seenBeforeEdits } from './rowVersion';
+import { settleRejection } from './settleRejection';
 
 export type OfflineSend = (method: OfflineMethod | 'GET', path: string, body?: unknown) => Promise<unknown>;
 
