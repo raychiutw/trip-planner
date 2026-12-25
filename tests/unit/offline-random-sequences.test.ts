@@ -52,6 +52,7 @@ async function runSequence(seed: number) {
   const declined = new Set<unknown>();
   const overwritable = new Set<unknown>();
   const chosen = new Set<unknown>();
+  const shownBeforeDelete = new Set<unknown>();
   let clock = 1_800_000_000_000;
   let order = 0;
 
@@ -118,6 +119,7 @@ async function runSequence(seed: number) {
       if (seen === null) throw unversioned(method);
       if (Number(seen) !== row.version) throw stale();
       show('  雲端：刪除');
+      for (const f of FIELDS) if (!shownBeforeDelete.has(row[f]) && !typed.has(row[f])) problems.push(`刪掉沒看過的 ${String(row[f])}`);
       row = null;
       deleted = true;
       return {};
@@ -159,6 +161,7 @@ async function runSequence(seed: number) {
   const reload = () => { cached = row && { ...row }; };
 
   const type = ({ seen, pending }: { seen: Fields; pending: Set<string> }, picked = FIELDS.filter(() => chance(0.4))): Fields => {
+    for (const f of FIELDS) shownBeforeDelete.add(seen[f]);
     order += 1;
     const root = (f: string) => (pending.has(f) && typed.has(seen[f]) ? typed.get(seen[f])!.startedFrom : seen[f]);
     const money = Object.fromEntries(MONEY.map((f) => [f, root(f)]));
@@ -184,7 +187,14 @@ async function runSequence(seed: number) {
       const shown = (seen.body ?? {}) as Fields;
       const mayOverwrite = choice === 'mine' ? (seen.kind === 'deleteStale' ? FIELDS : seen.fields) : [];
       for (const f of mayOverwrite) overwritable.add(seen.theirs?.[f]);
-      if (choice === 'mine') for (const f of seen.fields) chosen.add(f in shown ? shown[f] : seen.base?.[f]);
+      if (choice === 'mine') {
+        for (const f of seen.fields) {
+          const value = f in shown ? shown[f] : seen.base?.[f];
+          chosen.add(value);
+          declined.delete(value);
+        }
+        if (seen.kind === 'deleteStale') for (const f of FIELDS) shownBeforeDelete.add(seen.theirs?.[f]);
+      }
       if (choice === 'theirs') for (const f of seen.fields) declined.add(shown[f]);
     }
     const { allApplied } = await inbox.resolveAll(picks);
@@ -241,6 +251,7 @@ async function runSequence(seed: number) {
       const now = await view();
       if (!now || !chance(0.5)) return;
       show('離線刪除');
+      for (const f of FIELDS) shownBeforeDelete.add(now.seen[f]);
       await queue.enqueue({ type: 'expense.delete', method: 'DELETE', path: `${PATH}?expectedVersion=${now.seen.version}`, base: now.seen });
     },
     async 同步() {

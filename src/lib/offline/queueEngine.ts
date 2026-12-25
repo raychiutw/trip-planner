@@ -1,6 +1,6 @@
 import { ApiError } from '../errors';
 import type { ConflictRecord, OfflineConflictStore } from './conflictStore';
-import { combineConflict, dropOlder, rowPath, settleRejection, stampedConflict, stampedOp, withEntered, withoutSaved, type ConflictAwareSpec } from './conflicts';
+import { combineConflict, dropOlder, rowPath, seenBeforeEdits, settleRejection, stampedConflict, stampedOp, withEntered, withoutSaved, type ConflictAwareSpec } from './conflicts';
 import type { NewQueuedOp, OfflineMethod, OfflineQueueStore, QueuedOp } from './queueStore';
 
 export type OfflineSend = (method: OfflineMethod | 'GET', path: string, body?: unknown) => Promise<unknown>;
@@ -294,7 +294,7 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
       if (!types.has(op.type)) throw new Error(`未註冊的離線操作：${op.type}`);
       const accountId = snapshot.accountId;
       if (!accountId) throw new Error('尚未確認帳號，不能排入離線佇列');
-      const queued = await store.append(accountId, resolveOp(await stamp(op)));
+      const queued = await store.append(accountId, seenBeforeEdits(resolveOp(await stamp(op)), await store.list(accountId)));
       await refresh();
       return queued;
     },

@@ -724,6 +724,26 @@ describe('同一筆支出另有還沒處理的修改', () => {
     expect(t.rows[EXPENSE]).toMatchObject({ amount: 1100 });
     expect(t.inbox.getSnapshot().items).toMatchObject([{ kind: 'deleteStale', undone: { body: { splits: gone } } }]);
   });
+
+  it.each([['有衝突', null], ['不被接受', 400]])('修改%s、後面跟著刪除，帳本已讀到旅伴的版本但畫面還是我的內容：先問', async (_what, status) => {
+    const t = await open();
+    if (status) t.refuse((method) => { if (method === 'PATCH') throw t.fail(status, 'DATA_VALIDATION'); });
+    await t.enqueue(patch({ note: '我' }, 3));
+    partner(t, { note: '旅伴' });
+    await t.enqueue(remove(4, { note: '我' }));
+    expect((await t.sync()).find((c) => c.kind === 'deleteStale')).toMatchObject({ theirs: { note: '旅伴' } });
+    expect(t.rows[EXPENSE]).toMatchObject({ note: '旅伴' });
+  });
+
+  it('修改有衝突、後面跟著刪除：旅伴改的別的欄位已經在畫面上看過，只有衝突的那欄沒看過才問', async () => {
+    const t = await open();
+    await t.enqueue(patch({ note: '我' }, 3));
+    partner(t, { title: '旅伴', note: '旅伴' });
+    await t.enqueue(remove(4, { title: '旅伴', note: '我' }));
+    t.refuse((method) => { if (method === 'DELETE' && t.rows[EXPENSE]!.version === 4) partner(t, { note: '備註' }); });
+    expect(await t.sync()).toEqual([]);
+    expect(t.rows[EXPENSE]).toBeNull();
+  });
 });
 
 describe('衝突紀錄與畫面、佇列一致', () => {

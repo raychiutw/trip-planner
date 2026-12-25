@@ -12,6 +12,7 @@ export interface NewQueuedOp {
   base?: Record<string, unknown>;
   undone?: NewQueuedOp;
   entered?: EnteredAt;
+  refusedAt?: number;
 }
 
 export interface QueuedOp extends NewQueuedOp {

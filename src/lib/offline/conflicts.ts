@@ -53,6 +53,14 @@ function sameRow(seen: Fields, now: Fields): boolean {
   return Object.entries(withoutMeta(seen)!).every(([f, value]) => sameValue(value ?? null, now[f] ?? null));
 }
 
+export function seenBeforeEdits(op: NewQueuedOp, queued: readonly QueuedOp[]): NewQueuedOp {
+  const seen = Number(new URLSearchParams(op.path.split('?')[1]).get('expectedVersion'));
+  if (op.method !== 'DELETE' || !seen) return op;
+  const edited = queued.filter((q) => q.method === 'PATCH' && q.path === rowPath(op.path)).map((q) => versionOf(asFields(q.body)?.expectedVersion) ?? seen);
+  const first = Math.min(seen, ...edited);
+  return first === seen ? op : { ...op, path: withPathVersion(op.path, first) };
+}
+
 export function sameContent(a: ConflictRecord, b: ConflictRecord): boolean {
   const content = (c: ConflictRecord) => ({ kind: c.kind, method: c.method, path: rowPath(c.path), body: withoutVersion(c.body), theirs: withoutMeta(c.theirs), fields: [...c.fields].sort() });
   return sameValue(content(a), content(b));
@@ -66,7 +74,7 @@ function isRetryable(error: unknown): boolean {
 
 type Edit = Pick<QueuedOp, 'body'> & { base?: Fields | null };
 type StampedEdit = Edit & { entered: EnteredAt };
-type HistoryEdit = StampedEdit & { refusedAt?: number };
+type HistoryEdit = StampedEdit & Pick<NewQueuedOp, 'refusedAt'>;
 
 export function withEntered<T extends { body?: unknown; entered?: EnteredAt }>(item: T, fallback: number): T & { entered: EnteredAt } {
   return { ...item, entered: Object.fromEntries(Object.keys(withoutVersion(item.body)).map((f) => [f, item.entered?.[f] ?? fallback])) };
@@ -102,7 +110,8 @@ const isRefusedCreate = (c: NewConflict) => c.kind === 'rejected' && c.method ==
 
 const versionOf = (value: unknown) => (typeof value === 'number' ? value : null);
 const seenVersion = (e: HistoryEdit) => versionOf(e.base?.version) ?? versionOf(asFields(e.body)?.expectedVersion);
-const recordedEdit = (c: ConflictRecord): HistoryEdit => ({ ...stampedConflict(c), refusedAt: versionOf(c.theirs?.version) ?? undefined });
+const refusalOf = (c: NewConflict) => versionOf(c.theirs?.version) ?? undefined;
+const recordedEdit = (c: ConflictRecord): HistoryEdit => ({ ...stampedConflict(c), refusedAt: refusalOf(c) });
 
 function sawRefusal(edit: HistoryEdit, previous: HistoryEdit): boolean {
   const seen = seenVersion(edit);
@@ -183,7 +192,7 @@ export function combineConflict(op: QueuedOp, conflict: NewConflict, queued: rea
     const replaced = sameRow.filter(canCombine);
     const [last] = replaced.slice(-1);
     const edit = combineEdits([...replaced.map(recordedEdit), ...undoneEdit(op.undone)]);
-    const undone = last ? editOp(last, { ...edit, body: { ...(last.body as Fields), ...(edit.body as Fields) } }) : op.undone;
+    const undone = last ? { ...editOp(last, { ...edit, body: { ...(last.body as Fields), ...(edit.body as Fields) } }) } : op.undone;
     return { absorbed: [], replaced, conflict: { ...conflict, undone } };
   }
   if (isRefusedCreate(conflict)) {
@@ -205,7 +214,10 @@ export function combineConflict(op: QueuedOp, conflict: NewConflict, queued: rea
   const { theirs = null } = conflict;
   const merged = combineEdits([...undoneEdit(deletion?.undone), ...replaced.map(recordedEdit), withEntered(conflict, 0), ...absorbed.map(stampedOp)], theirs, spec.rebase?.fieldGroups);
   const edit = { ...merged, body: { ...(op.body as Fields), ...(merged.body as Fields) } };
-  if (deletion) return { absorbed, replaced, requeue: { ...deletion, base: edit.base ?? deletion.base, undone: editOp(op, edit) } };
+  if (deletion) {
+    const base = edit.base && { ...(deletion.base ?? edit.base), ...pick(edit.base, Object.keys(edit.entered)) };
+    return { absorbed, replaced, requeue: { ...deletion, base: base ?? deletion.base, undone: { ...editOp(op, edit) } } };
+  }
   const combined = { ...conflict, ...edit };
   if (conflict.kind !== 'stale' || !theirs || typeof theirs.version !== 'number') return { absorbed, replaced, conflict: combined };
   const fields = staleFields(edit, theirs, spec);
