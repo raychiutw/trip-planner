@@ -15,10 +15,8 @@ const SCOPED_STYLES = `
 `;
 
 interface RevokeSessionsDialogProps {
-  /** 要登出的那一台；不給就是其他所有裝置。 */
   device?: { sid: string; name: string };
   onRevoked: () => void;
-  /** 那台裝置在送出前已經登出。 */
   onGone?: () => void;
   onCancel: () => void;
 }

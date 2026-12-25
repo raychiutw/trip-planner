@@ -7,21 +7,15 @@ import { MQ_WIDE } from '../lib/breakpoints';
 import { canBeSheetBackground, defaultSheetBackground, isSheetPath, isStopSheetPath } from '../lib/sheetRoutes';
 
 interface SheetRouteValue {
-  /** 主畫面的位置；視窗開著時是它下面那一頁。 */
   background: Location;
-  /** 視窗的位置，沒開時是 null。 */
   sheet: Location | null;
-  /** 視窗的內容放在右欄（720 以上的停留點操作），不蓋住主畫面。 */
   pane: boolean;
-  /** 會在視窗與右欄之間搬動的內容放這裡；固定用同一個元素，搬動時才不會重新掛載。 */
   host: HTMLDivElement | null;
-  /** 打開視窗的按鈕；右欄開啟時主區會重畫，畫好後就讀不到它了。 */
   opener: Element | null;
   close: () => void;
   isClosing: () => boolean;
 }
 
-/** 一筆瀏覽紀錄離下面那一頁有幾步；null＝下面那一頁不在紀錄裡（直接打開網址）。 */
 type StepsAbovePage = number | null;
 
 export const SHEET_ATTACHED = 'sheetattached';
@@ -33,18 +27,15 @@ export function useSheetRoute(): SheetRouteValue | null {
   return useContext(SheetRouteContext);
 }
 
-/** 主畫面的位置。視窗開著時不是網址列的位置。 */
 export function useBackgroundLocation(): Location {
   const location = useLocation();
   return useContext(SheetRouteContext)?.background ?? location;
 }
 
-/** 目前這一頁是否被有網址的視窗蓋住：蓋住時不要自己換頁。 */
 export function useCoveredBySheet(): boolean {
   return useContext(CoveredContext);
 }
 
-/** 關閉有網址的視窗，回到下面那一頁。 */
 export function useCloseSheet(): () => void {
   const route = useContext(SheetRouteContext);
   const navigate = useNavigate();
@@ -53,7 +44,6 @@ export function useCloseSheet(): () => void {
   return route?.close ?? fallback;
 }
 
-/** 從有網址的下一步返回：推進來的退一頁，直接打開的換成上一層的網址。 */
 export function useSheetStepBack(): (parent: string) => void {
   const navigate = useNavigate();
   const { state } = useLocation();
@@ -113,13 +103,11 @@ export function SheetRouteProvider({ children }: { children: ReactNode }) {
   return <SheetRouteContext.Provider value={value}>{children}</SheetRouteContext.Provider>;
 }
 
-/** 包住主畫面，讓裡面的頁面知道自己被視窗蓋住。 */
 export function SheetBackground({ children }: { children: ReactNode }) {
   const route = useSheetRoute();
   return <CoveredContext.Provider value={!!route?.sheet && !route.pane}>{children}</CoveredContext.Provider>;
 }
 
-/** 右欄：把停留點操作的內容接進來。 */
 export function SheetPane() {
   const host = useSheetRoute()?.host;
   useEffect(() => { host?.dispatchEvent(new Event(SHEET_ATTACHED)); }, [host]);

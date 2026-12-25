@@ -38,7 +38,6 @@ export function useContextMenuTrigger(
       const { x, y } = hold;
       cancelHold();
       held = true;
-      // 放開手指時的 click 不能打開這一列，也不能選到剛好在手指下的選單項目。
       doc.addEventListener('click', swallowClick, true);
       openRef.current(x, y, true);
     };

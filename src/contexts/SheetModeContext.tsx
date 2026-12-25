@@ -15,7 +15,6 @@ import { createContext, useContext, useMemo, type ReactNode } from 'react';
 interface SheetModeValue {
   /** 當前 subtree 是否在 sheet overlay 內（true → AppShell 抑制全站 chrome）。 */
   inSheet: boolean;
-  /** 關閉整個 sheet；只有第一頁用。 */
   close?: () => void;
 }
 

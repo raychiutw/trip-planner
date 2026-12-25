@@ -33,7 +33,6 @@ const SCOPED_STYLES = `
   flex: 1; min-height: 0;
   overflow-y: auto; overscroll-behavior: contain;
   scrollbar-width: none;
-  /* 捲動區會裁掉焦點外框，讓出 4px */
   margin: -4px; padding: 4px;
 }
 .tp-sidebar-nav, .tp-sidebar-trips { display: flex; flex-direction: column; }

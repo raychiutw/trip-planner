@@ -71,7 +71,6 @@ function referenced(ledger: ExpenseLedger, memberId: string): boolean {
   return ledger.expenses.some((e) => e.payerId === memberId || e.splits.some((s) => s.memberId === memberId));
 }
 
-/** 視窗打開時取一次；開著時帳本更新不會換掉，關掉後再打開才重取。 */
 function useOpened<T>(key: string | null, open: () => T | null): T | null {
   const [opened, setOpened] = useState<{ key: string; value: T } | null>(null);
   if (key !== null && opened?.key === key) return opened.value;

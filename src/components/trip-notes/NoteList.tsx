@@ -86,7 +86,6 @@ export default function NoteList({ tripId, spec, items, readOnly, onChange, onRe
   items: NoteRow[];
   readOnly: boolean;
   onChange: (next: NoteRow[]) => void;
-  /** 伺服器排序後每一列的 version 都會加 1，要重讀才能繼續編輯。 */
   onReordered: () => void;
   onOpen: (row: NoteRow) => void;
   onAdd: () => void;

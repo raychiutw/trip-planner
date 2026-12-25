@@ -35,13 +35,9 @@ export interface TitleBarProps {
   actions?: ReactNode;
   /** 返回 button 的 aria-label，預設「返回」。 */
   backLabel?: string;
-  /** 填表頁左側的 ✕；和 back 二選一。 */
   cancel?: () => void;
-  /** ✕ 的 aria-label，預設「取消」。 */
   cancelLabel?: string;
-  /** 有還沒送出的內容：按 ✕ 先問是否捨棄。 */
   dirty?: boolean;
-  /** 右側的 ✓；沒有清楚符號的動作（下一步）用 text 顯示文字膠囊。 */
   confirm?: { label: string; onPress: () => void; disabled?: boolean; busy?: boolean; testId?: string; text?: boolean };
   /** rev2：手機統一 header 右上帳號圓圈（<AccountCircle/>）。桌機由 CSS 隱藏。 */
   account?: ReactNode;

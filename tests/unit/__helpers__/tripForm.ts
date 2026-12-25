@@ -2,7 +2,6 @@ import { fireEvent, screen, within } from '@testing-library/react';
 
 type FormPage = 'new-trip' | 'edit-trip';
 
-/** 新增／編輯行程的「目的地」是同一個視窗裡推入的一步；做完回到表單。 */
 export const openStep = (page: FormPage, step: 'destinations' | 'countries' | 'currencies') => fireEvent.click(screen.getByTestId(`${page}-${step}`));
 export const leaveStep = () => fireEvent.click(screen.getByRole('button', { name: '返回' }));
 

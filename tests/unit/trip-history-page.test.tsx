@@ -1,4 +1,3 @@
-/** #1918：異動紀錄頁。內容與 App 相同（flutter `trip_audit_screen.dart`），只能檢視。 */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, within, fireEvent, cleanup } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -14,7 +13,6 @@ vi.mock('../../src/components/shell/GlobalBottomNav', () => ({ default: () => nu
 import TripHistoryPage from '../../src/pages/TripHistoryPage';
 
 const NOW = new Date(2026, 6, 10, 15, 0);
-/** 本地時間轉成 api 的 UTC 字串（沒有時區後綴）。 */
 const at = (day: number, hour: number, minute: number) => new Date(2026, 6, day, hour, minute).toISOString().slice(0, 19).replace('T', ' ');
 let nextId = 1;
 const row = (extra: Record<string, unknown>) => ({

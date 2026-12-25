@@ -1,4 +1,3 @@
-/** 重讀某一天時，畫面要留著原本的資料：清掉的話時間軸會整段重掛，展開與編輯到一半的內容都不見（#1933）。 */
 import { it, expect, vi, beforeEach } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 

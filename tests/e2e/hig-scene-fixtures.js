@@ -356,7 +356,6 @@ const downloadPdfWithoutNotes = async (page) => {
   await page.locator('.tp-toast-action').waitFor({ timeout: 20_000 });
 };
 const openRailRowMenu = (page) => page.locator('[data-testid^="timeline-rail-menu-"]').first().click();
-// 長按：觸控按住不放。放開後選單要留著、也不能打開那一項（#1917）。
 const holdOn = (testId, menu) => async (page) => {
   const target = page.getByTestId(testId);
   await target.scrollIntoViewIfNeeded();
@@ -379,7 +378,6 @@ const startSort = async (page) => {
   for (const id of [101, 201]) await expect(page.getByTestId(`timeline-rail-grip-${id}`)).toBeVisible();
   await expect(page.locator('.tp-rail-menu-trigger, [data-testid="travel-pill"]')).toHaveCount(0);
 };
-// 停留點卡片（#1933）：展開後的說明、備註、地圖鈕、訂位與備選都要看得到。
 const stubFullStop = async (page) => {
   const [first, ...rest] = MOCK_DAY1_OKINAWA.timeline;
   const [master, ...alternates] = first.stopPois;
@@ -410,12 +408,11 @@ const failStopNote = async (page) => {
   await page.getByTestId('timeline-rail-note-value-101').click();
   await page.getByTestId('timeline-rail-note-input-101').fill('改走小路');
   await page.getByTestId('timeline-rail-note-close-101').click();
-  await page.waitForTimeout(600); // 存失敗會重讀那一天，等讀完確認錯誤還在
+  await page.waitForTimeout(600);
 };
 const openTripSelect = (page) => page.getByTestId('favorites-add-to-trip-trip').locator('button').first().click();
 // 日期面板的格子標籤帶著星期與月份，固定「今天」才能讓違規清單穩定（否則每天都變）。
 const freezeToday = (page) => page.clock.setFixedTime(new Date('2026-11-06T12:00:00Z'));
-// 新增／編輯行程是疊在行程畫面上的視窗（#1913）：三種寬度的外形不同，都要拍。
 const NEW_TRIP = '[data-testid="new-trip-page"]';
 const EDIT_TRIP = '[data-testid="edit-trip-page"]';
 const AUDIT_ROWS = [
@@ -504,12 +501,11 @@ const EDIT_STOP = '[data-testid="edit-entry-page"]';
 const MOVE_STOP = '[data-testid="entry-action-page"]';
 const SHEET = ['mobile', 'pad-portrait', 'desktop'];
 const EVERY = ['mobile', 'pad-portrait', 'pad-landscape', 'desktop'];
-// ── 搜尋欄（#1914）：⌥⌘F 在每個寬度都會聚焦到該畫面的搜尋欄 ──
 const typeSearch = (text) => async (page) => {
   await page.locator('[data-shortcut="search"]').first().waitFor({ state: 'attached' });
   await page.keyboard.press('Alt+Meta+f');
   await expect(page.locator('.tp-search-input:focus')).toBeVisible();
-  await page.waitForTimeout(300); // 等側欄滑出；同一幀內就打字，Chromium 會把游標留在開頭
+  await page.waitForTimeout(300);
   await page.keyboard.type(text);
 };
 const stubManyTrips = (page) =>
@@ -738,7 +734,6 @@ const stubNearbyStops = async (page) => {
   });
   await page.route(/maps\.googleapis\.com\/maps\/api\/js/, (r) => r.fulfill({ contentType: 'text/javascript', body: FAKE_GOOGLE_MAPS_SCRIPT }));
 };
-// ── 新增停留點（#1916）──
 const ADD_STOP = '[data-testid="add-stop-page"]';
 const STOP_PLACES = [
   { place_id: 'p1', name: '淺草寺', address: '東京都台東區淺草 2-3-1', lat: 35.7148, lng: 139.7967, category: 'buddhist_temple' },
@@ -808,7 +803,6 @@ const discardStops = async (page) => {
   await pickStops(page);
   await page.getByRole('button', { name: '取消' }).click();
 };
-// ── 編輯地點資訊與換景點（#1930）──
 const PLACE_INFO = { path: `${STOP}/place-info?poi=201`, viewports: SHEET, scope: EDIT_STOP };
 const CHANGE_PLACE = { path: `${STOP}/change-poi`, viewports: SHEET, scope: EDIT_STOP, stub: stubAddStop };
 const fillPlaceInfo = async (page) => {
@@ -1077,7 +1071,6 @@ const SCENES = [
   { name: 'trips-list-error', path: '/trips', stub: stubTripsError, proofText: '無法載入你的行程清單', intended: '500 /api/my-trips' },
   // ── #1567：行程詳情與編輯流程的新增場景（entry 讀取沿用 api-mocks 的 /entries/:id）──
   { name: 'trip-share', path: '/s/demo-share', loggedIn: false, stub: stubShareRead, proof: 'share-title' },
-  // 停留點操作（#1915）：手機是視窗，720 以上在右欄。
   { name: 'trip-stop-copy', path: `${STOP}/copy`, viewports: SHEET, scope: MOVE_STOP, proof: 'entry-action-confirm', proofText: '要複製到', proofPath: `${STOP}/copy` },
   { name: 'trip-stop-move', path: `${STOP}/move`, viewports: SHEET, scope: MOVE_STOP, proof: 'entry-action-confirm', proofText: '要移動到', proofPath: `${STOP}/move` },
   { name: 'trip-stop-move-viewer', path: `${STOP}/move`, viewports: SHEET, scope: MOVE_STOP, stub: asViewer, proofText: '你是檢視成員，只能看', proofAbsent: { selector: '[data-testid="entry-action-day-1"], [data-testid="entry-action-confirm"]', why: '檢視成員不能移動停留點' } },
@@ -1171,7 +1164,6 @@ const SCENES = [
   { name: 'trip-sort', path: `/trip/${TRIP}`, viewports: SHEET, act: startSort, proof: 'trip-sort-done' },
   { name: 'popup-trip-select', path: DIRECT_ADD_PATH, act: openTripSelect, scope: '.tp-select-list', proofText: '沖繩' },
   { name: 'popup-trip-time-picker', path: DIRECT_ADD_PATH, act: openTimePicker, scope: '.tp-time-popover', proofText: '23' },
-  // iPad 寬度（#1926）：834×1194 側欄收起、1194×834 側欄固定。
   { name: 'pad-trips-list', path: '/trips', viewports: PAD, act: showTripsList, proof: 'trips-list-page' },
   { name: 'pad-timeline', path: `/trips?selected=${TRIP}`, viewports: PAD, proof: 'trip-hero-trip-title' },
   { name: 'pad-pane-edit', path: `/trip/${TRIP}/stop/101/edit`, viewports: PAD, scope: '[data-testid="app-shell-sheet"]', proof: 'edit-entry-manage-places' },

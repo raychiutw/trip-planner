@@ -50,7 +50,6 @@ export interface OperationShellProps {
    * 不要改」）。桌機（inStack）不吃此 prop —— 桌機底部 nav 一律由 TripStackLayout 提供。
    */
   bottomNav?: ReactNode;
-  /** 整條換掉標題列（同一頁裡的填表與完成步驟）；Escape 改呼叫 onLeave。 */
   header?: ReactNode;
   onLeave?: () => void;
   /** 標題列右側的主要動作。 */

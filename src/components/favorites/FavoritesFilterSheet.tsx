@@ -5,15 +5,12 @@ import { FAVORITE_TYPES, type FavoriteFilters } from '../../lib/favoriteList';
 
 export interface FavoritesFilterSheetProps {
   value: FavoriteFilters;
-  /** 依數量排好的地區；只有一區時不用選。 */
   regions: string[];
-  /** 各地區的數量，全部的總數在 'all'。 */
   regionCounts: ReadonlyMap<string, number>;
   onApply: (next: FavoriteFilters) => void;
   onClose: () => void;
 }
 
-/** 手機的收藏篩選視窗：按 ✓ 才套用。 */
 export default function FavoritesFilterSheet({ value, regions, regionCounts, onApply, onClose }: FavoritesFilterSheetProps) {
   const id = useId();
   const [draft, setDraft] = useState(value);

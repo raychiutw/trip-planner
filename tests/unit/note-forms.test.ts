@@ -1,4 +1,3 @@
-/** 五類筆記的清單文字與表單值（#1919）；App 照同一份規則做。 */
 import { describe, expect, it } from 'vitest';
 import { NOTE_SECTIONS, changedFields, combineDateTime, draftOf, filledLines, missingRequired, rowName, splitDateTime, type NoteRow } from '../../src/lib/noteForms';
 

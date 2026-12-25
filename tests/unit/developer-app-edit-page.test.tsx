@@ -1,4 +1,3 @@
-/** #1927：編輯與停用 OAuth 應用。 */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, within, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { createMemoryRouter, Route, RouterProvider, Routes, useLocation } from 'react-router-dom';

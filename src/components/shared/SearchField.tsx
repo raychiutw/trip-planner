@@ -6,17 +6,12 @@ import Icon from './Icon';
 type InputProps = Omit<ComponentProps<'input'>, 'ref' | 'type' | 'value' | 'defaultValue' | 'onChange' | 'onSubmit' | 'onFocus' | 'aria-label'>;
 
 export interface SearchFieldProps extends InputProps {
-  /** 給讀屏的名稱；沒給 placeholder 時也當提示文字。 */
   label: string;
   value: string;
   onChange: (value: string) => void;
-  /** 按 Enter 才查詢的頁面才需要；邊打邊篩的清單不用給。 */
   onSubmit?: () => void;
-  /** 欄位右側的篩選鈕，搜尋中讓位給 ✕。 */
   trailing?: ReactNode;
-  /** 這個畫面的主要搜尋欄：⌥⌘F 會聚焦到這裡。 */
   shortcut?: boolean;
-  /** 頁面要自己把焦點放回欄位時才給。 */
   inputRef?: RefObject<HTMLInputElement | null>;
 }
 

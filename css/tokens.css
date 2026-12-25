@@ -25,7 +25,6 @@ body:not(.dark) { color-scheme: light; }
     /* Colors — generate bg-*, text-*, border-* utilities */
     --color-accent: #8A6038;
     --color-accent-bg: #EBDDCB;
-    /* 前景與實心按鈕 hover 共用同一階深柔褐：對頁面 7.04、卡片 7.79、選中底 6.13。 */
     --color-accent-deep: #6A4826;
     --color-accent-text: #6A4826;
     --color-selected-fg: #6A4826;
@@ -262,7 +261,6 @@ body:not(.dark) { color-scheme: light; }
     --duration-nav-fade: 200ms;
 }
 
-/* 按鈕字級：兩種 root 字級（桌機 16、手機 17）下都是 17／15 px，仍隨使用者的字級縮放。 */
 :root { --font-size-button: 1.0625rem; --font-size-button-inline: 0.9375rem; }
 
 /* ===== Mobile type scale (≤760px) — DESIGN.md Type Scale (Mobile ≤760px) ===== */
@@ -612,7 +610,6 @@ body.dark {
 
     .tp-rail-dot {
         width: var(--rail-dot); height: var(--rail-dot);
-        /* 對齊名稱那一列的中線：卡片上內距 4 ＋ 半個 44。 */
         margin-top: 12px;
         display: grid; place-items: center;
         background: var(--color-background);
@@ -1054,7 +1051,6 @@ body.dark {
 .tp-btn.is-active, .tp-btn.is-selected, .tp-btn[aria-pressed="true"] { background: var(--color-accent-bg); color: var(--color-selected-fg); }
 .tp-btn:disabled, .tp-btn[aria-disabled="true"] { background: var(--color-tertiary); color: var(--color-muted); cursor: not-allowed; }
 
-/* 分段切換：外框高 36、每格 32，每格點擊區 44。選中看 .is-active／aria-pressed／aria-checked。 */
 .tp-segment {
   display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
   padding: 2px;
@@ -1085,8 +1081,6 @@ body.dark {
 }
 .tp-segment > button:disabled { color: var(--color-muted); cursor: not-allowed; }
 
-/* ===== 搜尋欄（components/shared/SearchField.tsx）=====
- * 高 44 灰底膠囊；有文字才有清除鈕，聚焦時右側出現 44 的 ✕。頁面 class 只寫位置。 */
 .tp-search { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .tp-search-pill {
   flex: 1; min-width: 0; min-height: 44px; box-sizing: border-box;

@@ -1,4 +1,3 @@
-/** 換景點與加入備選（#1930）：和新增停留點同一套搜尋、收藏、自訂；先選一個，按 ✓ 才換。 */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';

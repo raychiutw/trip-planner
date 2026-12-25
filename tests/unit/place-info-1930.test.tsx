@@ -1,4 +1,3 @@
-/** 管理地點 → 編輯地點資訊（#1930）：正選與備選的分類、訂位、備註，改完按 ✓ 才存。 */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';

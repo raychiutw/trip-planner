@@ -1,4 +1,3 @@
-/** 卡片裡的修改存不了時，離開頁面前先問要不要捨棄。 */
 import { useContext } from 'react';
 import { UNSAFE_DataRouterContext as DataRouterContext, useBlocker, type Location } from 'react-router-dom';
 import { useUnloadWarning } from '../../hooks/useUnloadWarning';

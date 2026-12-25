@@ -17,7 +17,6 @@ function suggestedFirst(currencies: readonly CurrencyInfo[], travel: readonly st
   return [...currencies].sort((a, b) => rank(a.code) - rank(b.code));
 }
 
-/** 選旅行幣別的那一步：第一個是預設幣別，勾選就生效。 */
 export default function TripCurrencyStep({ currencies, value, suggested, onChange, disabled = false, notice, error, onConfirm }: Omit<TripCurrencyFieldProps, 'rowClassName' | 'footnote'>) {
   const travel = value.travelCurrencies;
   const label = (code: string) => currencyLabel(code, currencies);

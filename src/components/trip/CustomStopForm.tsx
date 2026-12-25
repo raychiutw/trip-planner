@@ -6,7 +6,6 @@ import type { CustomStop } from '../../hooks/useCustomStop';
 import type { Coord } from '../../lib/locationPicker';
 import { POI_TYPE_OPTIONS } from '../../lib/poiCategory';
 
-/** placeOnly：只填地點本身，不問時間與備註。 */
 export default function CustomStopForm({ stop, initialCenter, placeOnly = false }: { stop: CustomStop; initialCenter: Coord; placeOnly?: boolean }) {
   const { lookup } = stop;
   const searchOnEnter = (e: KeyboardEvent) => {

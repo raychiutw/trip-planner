@@ -46,7 +46,6 @@ function runAction(action: string): boolean {
     .filter((x) => x.offsetParent !== null && !(x as HTMLButtonElement).disabled);
   const el = els.find((x) => getComputedStyle(x).visibility !== 'hidden');
   if (!el) {
-    // 收起的側欄（visibility: hidden）裡的欄位：先叫出側欄再聚焦；等兩幀，浮出的側欄開啟時會先拿走焦點。
     const inSidebar = els.find((x) => x.closest('.app-shell-sidebar'));
     if (!inSidebar) return false;
     toggleSidebar();

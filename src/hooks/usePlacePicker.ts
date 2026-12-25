@@ -17,7 +17,6 @@ export type FavoritePlace = PoiFavoriteRow & PickablePlace;
 const without = <T extends PickablePlace>(places: T[], place: T) => places.filter((it) => it.id !== place.id);
 const toggled = <T extends PickablePlace>(places: T[], place: T) => (places.some((it) => it.id === place.id) ? without(places, place) : [...places, place]);
 
-/** 選地點：搜尋與收藏的查詢條件和選擇。single 時整個畫面只能選一個。 */
 export function usePlacePicker({ signedIn, initialTab, single = false }: { signedIn: boolean; initialTab: string | null; single?: boolean }) {
   const [tab, setTab] = useState<PoiSearchTab>(initialTab === 'favorites' || initialTab === 'custom' ? initialTab : 'search');
   const [query, setQuery] = useState('');

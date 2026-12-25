@@ -146,7 +146,6 @@ function deriveAutoTitle(destinations: DestinationRow[], startDate?: string): st
 const sameNames = (a: readonly DestinationRow[], b: readonly DestinationRow[]) =>
   a.length === b.length && a.every((d, i) => d.name === b[i]!.name);
 
-/** 表單的內容：和上次存好的比對，決定要送出什麼。 */
 interface TripForm {
   title: string;
   description: string;

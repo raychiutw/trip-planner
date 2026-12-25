@@ -1,7 +1,4 @@
 // @vitest-environment node
-/**
- * Value: protects=標題列、搜尋欄與對話框只從共用元件建立，退役的樣式與元件不會再出現（#1923）; fails_when=頁面自己寫標題列、搜尋欄或對話框，或又用到退役的 class／元件; why_new=HIG 場景只量得到開得出來的畫面; seam=原始碼; no_claim=畫面外觀（由 HIG 場景負責）
- */
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';

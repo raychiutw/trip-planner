@@ -13,13 +13,9 @@ export interface FormTitleBarProps {
   title: string;
   titleId?: string;
   headingLevel?: 'h1' | 'h2';
-  /** cancel＝✕；back＝‹；text＝直接寫出 label 的膠囊（例如「全選」） */
   leading?: FormTitleBarButton & { kind: 'cancel' | 'back' | 'text' };
-  /** ✓。沒給 onPress 時是所在 form 的送出按鈕。text＝直接寫出 label 的膠囊（例如「移動」）。 */
   confirm?: FormTitleBarButton & { busy?: boolean; text?: boolean };
-  /** 沒有 ✓ 的頁面，右上角放一個動作（例如 ＋）。 */
   action?: FormTitleBarButton & { icon: string };
-  /** 掛在標題列下的小選單（捨棄確認）。 */
   children?: ReactNode;
 }
 

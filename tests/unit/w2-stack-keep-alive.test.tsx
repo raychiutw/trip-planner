@@ -1,7 +1,3 @@
-/**
- * W2／#1926：操作頁跨過 720（旋轉、縮放）時只搬 DOM、不重新掛載，輸入到一半的內容都還在。
- * 用不受控的輸入框量：整個操作頁或 OperationShell 裡任何一層重新掛載，內容就會變回空的。
- */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';

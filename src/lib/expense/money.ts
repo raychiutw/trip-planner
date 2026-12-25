@@ -24,7 +24,6 @@ export function groupDigits(text: string): string {
   return frac === undefined ? grouped : `${grouped}.${frac}`;
 }
 
-/** 不帶幣別符號的金額；單位已經寫在旁邊時用。 */
 export function formatAmount(amount: number, code: string, currencies: readonly Currency[]): string {
   const currency = currencies.find((c) => c.code === code);
   return currency ? groupDigits(formatMinorUnits(Math.abs(amount), currency)) : String(Math.abs(amount));

@@ -1,5 +1,4 @@
 // @ts-check
-/** 在瀏覽器裡執行的假 Google 地圖：只有投影、標記、路線與鏡頭，供 HIG 場景檢查標記（#1931）。 */
 function installFakeGoogleMaps() {
   const maps = /** @type {any} */ (window).google.maps;
   const project = ({ lat, lng }, zoom) => {

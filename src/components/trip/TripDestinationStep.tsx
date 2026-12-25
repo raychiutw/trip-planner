@@ -75,7 +75,6 @@ function SelectedRow({ destination, onRemove }: { destination: SelectedDestinati
   );
 }
 
-/** 選目的地的那一步：已選（可排序）、搜尋、最近搜尋與常用地區。新增與編輯行程共用。 */
 export default function TripDestinationStep({ selected, onAdd, onRemove, onReorder }: TripDestinationStepProps) {
   const [query, setQuery] = useState('');
   const [recent, setRecent] = useState(loadRecentDestinations);

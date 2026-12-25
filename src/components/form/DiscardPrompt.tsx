@@ -1,6 +1,5 @@
 import { useSheetBehavior } from '../../hooks/useSheetBehavior';
 
-/** 掛在標題列 ✕ 下方的「捨棄變更」小選單。 */
 export default function DiscardPrompt({ onStay, onDiscard, atEnd = false, testId }: { onStay: () => void; onDiscard: () => void; atEnd?: boolean; testId?: string }) {
   const { panelRef, handlePanelKeyDown } = useSheetBehavior(true, onStay, { modal: false });
   return (

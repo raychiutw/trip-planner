@@ -1,4 +1,3 @@
-/** #1928：裝置詳情，以及登出其他裝置前輸入密碼。 */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, within, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';

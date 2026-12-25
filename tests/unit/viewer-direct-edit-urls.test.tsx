@@ -1,4 +1,3 @@
-/** 檢視成員直接開編輯行程、移動或複製停留點的網址：只看到說明，和其他編輯頁相同。 */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';

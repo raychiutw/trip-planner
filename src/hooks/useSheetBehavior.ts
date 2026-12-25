@@ -16,7 +16,6 @@ interface UseSheetBehaviorOptions {
    * 「還原 activeElement」。有些觸發元件關閉後會重繪，指名 ref 比記快照可靠。
    */
   triggerRef?: React.RefObject<HTMLElement | null>;
-  /** 開啟者在視窗掛上前就被換掉時（換路由），由呼叫方先記下；關閉時找回同一顆按鈕。 */
   opener?: Element | null;
   /** Extra callback to run when Escape is pressed (before setIsOpen(false)). */
   onEscape?: () => void;
@@ -80,24 +79,22 @@ function hasOpenPopover(root: ParentNode | null): boolean {
   try {
     return !!root?.querySelector(':popover-open');
   } catch {
-    return false; // 環境不支援 :popover-open
+    return false;
   }
 }
 
 function isTypingOutside(panel: HTMLElement | null): boolean {
   const el = document.activeElement;
-  const surface = panel?.parentElement?.closest('[role="dialog"]') ?? panel; // 視窗裡的選單：在同一個視窗內輸入不算外面
+  const surface = panel?.parentElement?.closest('[role="dialog"]') ?? panel;
   return !!el && !surface?.contains(el) && el.matches('input, textarea, select, [contenteditable="true"]');
 }
 
-/** 開啟者可能被換掉（換版面時重新掛載）：用 id 或 data-testid 找回同一顆按鈕。 */
 export function findReplacement(opener: HTMLElement): HTMLElement | null {
   const { testid } = opener.dataset;
   if (opener.id) return document.getElementById(opener.id);
   return testid ? document.querySelector<HTMLElement>(`[data-testid=${JSON.stringify(testid)}]`) : null;
 }
 
-/** 焦點回到開啟者；它不在畫面上時找回同一顆，還沒重畫就等它出現。 */
 export function restoreFocus(target: HTMLElement, fallback: HTMLElement | null = null) {
   if (target.isConnected) {
     target.focus();
@@ -232,7 +229,7 @@ export function useSheetBehavior(
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       if (e.defaultPrevented) return;
-      if (hasOpenPopover(modal ? panelRef.current : document)) return; // 內層選單先關，瀏覽器會處理
+      if (hasOpenPopover(modal ? panelRef.current : document)) return;
       if (!modal && isTypingOutside(panelRef.current)) return;
       if (e.isComposing) return; // IME 組字中的 Escape 交給輸入法取消 composition，不關 sheet
       if (!isTopSheet(idRef.current)) return; // 巢狀時只有最上層回應

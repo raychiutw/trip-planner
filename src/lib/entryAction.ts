@@ -44,7 +44,6 @@ export function shortenDateLabel(label: string): string {
   return `${month}/${dom}${rest}`;
 }
 
-/** 依開始時間排進目標日的位置；沒有時間的排最後。 */
 export function entrySlot(
   timeline: ReadonlyArray<{ id: number; startTime?: string | null }>,
   startTime: string | null | undefined,

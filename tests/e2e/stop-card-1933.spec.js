@@ -1,5 +1,4 @@
 // @ts-check
-/** 停留點卡片（#1933）：真實版面量測與就地編輯。規則在 DESIGN.md「Stop Card」。 */
 import { test, expect } from '@playwright/test';
 const { setupApiMocks, MOCK_DAY1_OKINAWA } = require('./api-mocks');
 

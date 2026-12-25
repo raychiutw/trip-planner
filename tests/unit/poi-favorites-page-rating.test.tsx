@@ -1,4 +1,3 @@
-/** v2.31.19：收藏列要顯示 Google 評分；沒有評分只顯示地址與類型。 */
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';

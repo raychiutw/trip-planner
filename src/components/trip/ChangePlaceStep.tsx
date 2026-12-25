@@ -1,4 +1,3 @@
-/** 換景點與加入備選：先選一個地點，按 ✓ 才送出。 */
 import { useEffect, useState } from 'react';
 import { FormGroup, FormRow } from '../form/FormRows';
 import { showToast } from '../shared/Toast';
@@ -23,13 +22,11 @@ interface ChangePlaceStepProps extends StepPort {
   dayNum: number | null;
   mode: ChangePlaceMode;
   initialTab: string | null;
-  /** 停留點已載入：還沒載入前不能送出。 */
   ready: boolean;
   currentName?: string;
   time: string;
   center: Coord;
   entryPoisVersion: string | null;
-  /** 停留點已被別人改過：重新載入，回傳是否成功。 */
   onStale: () => Promise<boolean>;
   onDone: () => void;
 }

@@ -47,7 +47,6 @@ export const PRIMARY_NAV_ITEMS: ReadonlyArray<NavItem> = [
 
 const EXPLORE_NAV_ITEM: NavItem = { key: 'explore', label: '探索', href: '/explore', icon: 'search', iconActive: 'search', matchPrefixes: ['/explore'] };
 
-/** 側欄的主導覽：底部分頁的五項，加上手機要從收藏進去的「探索」。 */
 export const SIDEBAR_NAV_ITEMS: ReadonlyArray<NavItem> = PRIMARY_NAV_ITEMS.flatMap((item) =>
   item.key === 'bot' ? [EXPLORE_NAV_ITEM, item] : [item]);
 
@@ -55,7 +54,6 @@ export function sidebarActiveKey(pathname: string): NavItem['key'] | undefined {
   return isItemActive(pathname, EXPLORE_NAV_ITEM) ? 'explore' : activeNavItem(pathname)?.key;
 }
 
-/** 底部分頁把探索記在「收藏」底下；側欄的「收藏」不能因此又回到探索。 */
 export function sidebarDestination(item: NavItem, remembered: string | null, activeTripId: string | null): string {
   const inExplore = !!remembered && isItemActive(new URL(remembered, 'http://x').pathname, EXPLORE_NAV_ITEM);
   return tabDestination(item, inExplore ? null : remembered, activeTripId);

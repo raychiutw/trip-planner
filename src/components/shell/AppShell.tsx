@@ -168,7 +168,6 @@ export const APP_SHELL_STYLES = `
   }
   .app-shell-sidebar:focus { outline: none; }
 
-  /* 側欄收起時，叫出側欄的按鈕在標題列最左邊，標題列讓出位置 */
   .tp-sidebar-toggle.tp-sidebar-toggle-float {
     position: absolute; left: 16px;
     top: calc(env(safe-area-inset-top, 0px) + (var(--titlebar-h) - 44px) / 2);
@@ -228,7 +227,6 @@ export const APP_SHELL_STYLES = `
     transition: transform var(--transition-duration-normal, 250ms) var(--transition-timing-function-apple, cubic-bezier(0.2, 0.8, 0.2, 1)), visibility 0s linear var(--transition-duration-normal, 250ms);
   }
 }
-/* 叫出來時點旁邊或 Esc 就收起；側欄裡的鈕只留給鍵盤與報讀 */
 .app-shell[data-sidebar="drawer"] .tp-sidebar .tp-sidebar-toggle:not(:focus-visible) {
   position: absolute; bottom: 12px; opacity: 0; pointer-events: none;
 }

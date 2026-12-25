@@ -105,7 +105,6 @@ describe('全站掃描：任何 :focus／:focus-visible 規則都不得用 outli
   // 程式聚焦容器／選單項目底色／typeahead 候選項底色，皆非表單欄位本身，有意不畫外框
   const ALLOW = new Set([
     '.app-shell-sheet .tp-movable-host > [tabindex="-1"]:focus',
-    // 叫出來的側欄容器（#1926，tabIndex=-1，沒有可聚焦項目時才會被程式聚焦）
     '.app-shell-sidebar:focus',
     '.app-shell-sheet .tp-movable-host > [tabindex="-1"]:focus-visible',
     '.tp-custom-stop-typeahead-item:focus',

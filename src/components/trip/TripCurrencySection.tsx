@@ -30,7 +30,6 @@ interface CurrencyEditing {
   online: boolean;
 }
 
-/** 分帳頁的區塊與行程表單的「旅行幣別」共用：什麼時候唯讀、停用、要先確認。還沒載入時是 null。 */
 export function currencyFieldProps({ state, currencies, canEdit, online }: CurrencyEditing): Omit<TripCurrencyFieldProps, 'rowClassName' | 'footnote'> | null {
   if (!currencies || !state.draft) return null;
   return {

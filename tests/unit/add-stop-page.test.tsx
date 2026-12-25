@@ -1,4 +1,3 @@
-/** 新增停留點（#1916）：一頁選日期、搜尋／收藏多選、自訂，一次加入。 */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';

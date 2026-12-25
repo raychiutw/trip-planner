@@ -2,10 +2,8 @@ import { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { restoreFocus } from './useSheetBehavior';
 
-/** 每一筆瀏覽紀錄是按哪顆按鈕打開的；只留沒有內容的複本，靠 id 或 data-testid 找回重畫後的同一顆。 */
 const openers = new Map<string, HTMLElement>();
 
-/** 掛在一直存在的外層：換頁的當下記住目前焦點，那時舊頁面還在。 */
 export function useTrackOpeners() {
   const { key } = useLocation();
   const lastKeyRef = useRef(key);
@@ -17,7 +15,6 @@ export function useTrackOpeners() {
   }
 }
 
-/** 整頁或右欄離開後，焦點回到打開它的按鈕。 */
 export function useReturnFocus() {
   const { key } = useLocation();
   const keyRef = useRef(key);

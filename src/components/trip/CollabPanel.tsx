@@ -28,7 +28,6 @@ const ROLE_OPTIONS = (['member', 'viewer'] as const).map((value) => ({ value, la
 export interface CollabPanelProps {
   /** Trip 主鍵;空字串表示尚未 resolve(例如 trip-select 未選),panel 顯示 placeholder。 */
   tripId: string;
-  /** 目前登入者的信箱，用來標示「（你）」。 */
   myEmail: string;
 }
 

@@ -17,7 +17,6 @@ export function paneBounds(total: number): { min: number; max: number } {
 }
 
 export function usePaneDivider(mainRef: RefObject<HTMLElement | null>, sheetRef: RefObject<HTMLElement | null>) {
-  /** null＝預設寬度（tokens.css 的 --grid-pane-*），使用者調過才有值。 */
   const [mainPct, setMainPct] = useState<number | null>(null);
   const [measuredPct, setMeasuredPct] = useState(50);
   const [dragging, setDragging] = useState(false);

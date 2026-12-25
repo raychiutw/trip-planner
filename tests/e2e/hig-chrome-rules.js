@@ -1,11 +1,4 @@
 // @ts-check
-/**
- * 標題列、搜尋欄與顯示設定的規則（#1923，DESIGN.md「標題列按鈕」「搜尋」），比照 App 的 look_audit.dart。
- *   - 標題列左右各最多一顆主要按鈕，‹、✕、✓ 不三顆並存，按鈕至少 44，標題不出界、不和按鈕重疊。
- *   - 搜尋欄是高 44 的灰底膠囊，有放大鏡，有文字才有清除鈕。
- *   - 文字對比至少 4.5（大字 3）。
- *   - 降低透明度時沒有模糊與半透明的玻璃；最大字級時沒有橫向捲動，按鈕文字不被切掉。
- */
 
 const HEADERS = '.tp-titlebar, .tp-stack-head, .tp-form-bar, .trip-sheet-header';
 
@@ -36,7 +29,6 @@ async function chromeViolations(page, { largeText = false, reducedTransparency =
       const text = (el) => (el.getAttribute('aria-label') || el.textContent || el.className || '').trim().replace(/\s+/g, ' ').slice(0, 24);
       const overlaps = (a, b) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
       const width = document.documentElement.clientWidth;
-      /** 每段文字看得到的範圍：扣掉被 overflow 裁掉的部分（刻意的「…」截斷不算超出）。 */
       const textRects = (root, stop) => {
         const out = [];
         const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -177,7 +169,6 @@ async function chromeViolations(page, { largeText = false, reducedTransparency =
   );
 }
 
-/** 顯示設定：提高對比、降低透明度、最大字級（瀏覽器字級 200%，尺寸與深淺色無關，只量淺色）。逐一套用在已開好的畫面上，最後還原。 */
 async function displaySettingViolations(page, { shot } = {}) {
   const cdp = await page.context().newCDPSession(page);
   const scheme = await page.evaluate(() => (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));

@@ -18,9 +18,7 @@ export const FAVORITE_TYPES = [
 ] as const;
 
 export interface FavoriteFilters {
-  /** FAVORITE_TYPES 的 key。 */
   type: string;
-  /** 'all' 或 deriveRegion 的結果。 */
   region: string;
 }
 
@@ -50,7 +48,6 @@ export function deriveRegion(addr: string | null | undefined): string {
   return '其他';
 }
 
-/** 沒有時區的「YYYY-MM-DD HH:MM:SS」是 UTC。 */
 function addedAt(value: string): number {
   return Date.parse(value.includes('T') ? value : `${value.replace(' ', 'T')}Z`) || 0;
 }

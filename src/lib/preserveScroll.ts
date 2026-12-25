@@ -117,10 +117,6 @@ export function restoreScrollTo(top: number, maxFrames = 45): void {
   requestAnimationFrame(tick);
 }
 
-/**
- * 捲到指定的停留點：已在視野就不動；看不到才捲到中間，之後展開的內容才不會落在畫面外。
- * 比半個畫面高的停留點改對齊上緣，名稱才看得到。
- */
 export function scrollToStop(el: HTMLElement): void {
   const { top, bottom, height } = el.getBoundingClientRect();
   const inView = top >= 0 && bottom <= window.innerHeight;

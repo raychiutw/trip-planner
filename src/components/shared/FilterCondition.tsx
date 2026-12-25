@@ -1,7 +1,6 @@
 import Icon from './Icon';
 
 interface FilterConditionProps {
-  /** 套用中的條件，例如「搜尋「東京」」。 */
   label: string;
   onClear: () => void;
   testId?: string;

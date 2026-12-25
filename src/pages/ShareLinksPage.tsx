@@ -1,7 +1,3 @@
-/**
- * ShareLinksPage — 分享連結 `/trip/:tripId/share`：720 以上在右欄，手機整頁。
- * 清單、填表與完成三步共用同一個網址；連結網址只在建立或重新產生後顯示一次（伺服器只存雜湊）。
- */
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { UNSAFE_DataRouterContext as DataRouterContext, useParams, type Blocker } from 'react-router-dom';
 import OperationShell from '../components/shell/OperationShell';
@@ -43,7 +39,6 @@ const EXPIRIES = [
 ] as const;
 type ExpiryKey = (typeof EXPIRIES)[number]['key'];
 
-/** 伺服器只收一年內的到期時間，超過會變成永久。 */
 const MAX_EXPIRY_DAYS = 364;
 
 const SCOPED_STYLES = `

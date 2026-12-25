@@ -37,7 +37,6 @@ export const POI_TYPE_LABELS: Record<PoiType, string> = {
 
 export const POI_TYPE_OPTIONS = POI_TYPE_WHITELIST.map((value) => ({ value, label: POI_TYPE_LABELS[value] }));
 
-/** 各分類的圖示名稱，與 timelineUtils.deriveTypeMeta 一致。 */
 export const CATEGORY_ICON: Record<PoiType, string> = {
   hotel: 'hotel',
   restaurant: 'utensils',

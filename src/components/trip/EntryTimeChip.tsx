@@ -73,7 +73,6 @@ export function EntryTimeChip({ tripId, entryId, dayNum, start, end, readOnly = 
   const saveRef = useRef(save);
   saveRef.current = save;
 
-  /** 關閉就是儲存；結束早於開始時留在編輯。回傳有沒有關上。 */
   const closeAndSave = useCallback(() => {
     if (invalid) return false;
     setOpen(false);

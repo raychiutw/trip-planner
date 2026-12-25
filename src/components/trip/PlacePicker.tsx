@@ -1,4 +1,3 @@
-/** 選地點：搜尋、收藏、自訂三個分頁。新增停留點、換景點與加入備選共用。 */
 import { useId, useRef, type ReactNode } from 'react';
 import { FormCheckRow, FormChoiceRow, FormGroup } from '../form/FormRows';
 import SearchField from '../shared/SearchField';
@@ -80,13 +79,9 @@ function PlaceList<T extends PickablePlace>({ title, places, single, isSelected,
 interface PlacePickerProps {
   picker: PlacePickerState;
   custom: CustomStop;
-  /** 自訂分頁地圖的起點。 */
   center: Coord;
-  /** 分頁按鈕組的讀屏名稱。 */
   label: string;
-  /** 測試用識別字首：`${testId}-tab-search`、`${testId}-search-input`… */
   testId: string;
-  /** 自訂內容的說明：自訂分頁在表單最下面，其他分頁在分頁鈕下方。 */
   notice?: ReactNode;
 }
 
