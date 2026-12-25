@@ -17,6 +17,10 @@ export function sameValue(a: unknown, b: unknown): boolean {
   return false;
 }
 
+export function pick(fields: Fields, keys: readonly string[]): Fields {
+  return Object.fromEntries(keys.filter((k) => k in fields).map((k) => [k, fields[k]]));
+}
+
 function groupView(group: readonly string[], side: Fields, base: Fields): Fields {
   return Object.fromEntries(group.map((f) => [f, f in side ? side[f] : base[f]]));
 }
@@ -43,4 +47,11 @@ export function rebaseMerge(base: Fields, ours: Fields, theirs: Fields, groups: 
 
 export function dirtyFields(base: Fields, ours: Fields): string[] {
   return Object.keys(ours).filter((f) => !sameValue(ours[f], base[f]));
+}
+
+export function reapply(base: Fields | null | undefined, ours: Fields, theirs: Fields, groups: readonly (readonly string[])[] = []): { mine: Fields; conflicts: string[] } {
+  const before = base ?? {};
+  const changed = pick(ours, dirtyFields(before, ours));
+  const conflicts = rebaseMerge(before, changed, theirs, groups);
+  return { mine: { ...pick(before, conflicts), ...changed }, conflicts };
 }

@@ -25,7 +25,9 @@ import type { LedgerOp } from '../../lib/expense/localLedger';
 import type { Repayment } from '../../lib/splitCore';
 import type { ExpenseLedger, ExpenseMember, LedgerExpense, LedgerRepayment } from '../../lib/expense/types';
 import type { ConflictRecord } from '../../lib/offline/conflictStore';
-import { parseConflictPath, type ConflictEntity } from '../../lib/expenseConflictView';
+import { reopenConflict } from '../../lib/offline/conflicts';
+import { FIELD_GROUPS } from '../../lib/expense/ops';
+import { joinLabels, parseConflictPath, type ConflictEntity } from '../../lib/expenseConflictView';
 
 export interface ExpenseConflictAccess {
   items: readonly ConflictRecord[];
@@ -70,6 +72,17 @@ function fieldsOf(e: LedgerExpense) {
 function referenced(ledger: ExpenseLedger, memberId: string): boolean {
   return ledger.expenses.some((e) => e.payerId === memberId || e.splits.some((s) => s.memberId === memberId));
 }
+
+interface Opened<Draft, Row> {
+  draft: Draft;
+  base: Row | null;
+  fix?: ConflictRecord | null;
+  clashes?: string[];
+}
+
+const clashLabels = (opened: Opened<unknown, object> | null, body: Record<string, unknown>) => joinLabels(
+  (opened?.clashes ?? []).filter((f) => JSON.stringify(body[f] ?? null) !== JSON.stringify((opened!.base as Record<string, unknown>)[f] ?? null)),
+);
 
 function useOpened<T>(key: string | null, open: () => T | null): T | null {
   const [opened, setOpened] = useState<{ key: string; value: T } | null>(null);
@@ -123,20 +136,17 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
     return at.entity === entity && at.entityId === id ? openedConflict : null;
   };
   const fix = op === 'edit' ? conflictOf('expense', sel) : null;
-  const fixFields = (() => {
-    if (!fix || !fix.body || typeof fix.body !== 'object') return null;
-    const { expectedVersion: _v, ...rest } = fix.body as Record<string, unknown>;
-    const current = expenseById(sel);
-    if (fix.method === 'PUT') return { ...rest, id: sel, version: 0 } as unknown as LedgerExpense;
-    return current ? ({ ...current, ...rest } as LedgerExpense) : null;
-  })();
+  const reopened = fix && reopenConflict(fix, expenseById(sel) as Record<string, unknown> | null, FIELD_GROUPS.expense);
   const sheetKey = op === 'expense' ? `new:${copyId ?? ''}` : op === 'edit' ? `edit:${sel ?? ''}:${fix?.id ?? ''}` : null;
-  const sheet = useOpened<{ draft: ExpenseDraft; base: LedgerExpense | null; fix?: ConflictRecord | null }>(currencies && canWrite ? sheetKey : null, () => {
+  const sheet = useOpened<Opened<ExpenseDraft, LedgerExpense>>(currencies && canWrite ? sheetKey : null, () => {
     if (!currencies) return null;
     const day = today ?? todayIso();
     const source = op === 'edit' ? expenseById(sel) : expenseById(copyId);
     if (op === 'edit') {
-      if (fixFields) return { draft: draftFromExpense(fixFields, ledger, currencies), base: fix?.method === 'PUT' ? null : source, fix };
+      if (fix && reopened) {
+        const draft = draftFromExpense({ ...reopened.fields, id: sel } as LedgerExpense, ledger, currencies);
+        return { draft, base: fix.method === 'PUT' ? null : source, fix, clashes: reopened.clashes };
+      }
       return source && editable(source) ? { draft: draftFromExpense(source, ledger, currencies), base: source } : null;
     }
     return { draft: source ? { ...draftFromExpense(source, ledger, currencies), id: newClientId(), date: day } : newExpenseDraft(ledger, newClientId(), day), base: null };
@@ -153,17 +163,15 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
   const repayId = repayParam && repayParam !== '1' ? repayParam : null;
   const editingRepayment = repayId ? ledger.repayments.find((r) => r.id === repayId && r.version > 0) ?? null : null;
   const repayFix = conflictOf('repayment', repayId);
-  const repayFields = (() => {
-    if (!repayFix || !repayFix.body || typeof repayFix.body !== 'object') return editingRepayment;
-    const { expectedVersion: _v, ...rest } = repayFix.body as Record<string, unknown>;
-    if (repayFix.method === 'PUT') return { ...rest, id: repayId } as unknown as LedgerRepayment;
-    return editingRepayment && ({ ...editingRepayment, ...rest } as LedgerRepayment);
-  })();
+  const repayReopened = repayFix && reopenConflict(repayFix, editingRepayment as Record<string, unknown> | null, FIELD_GROUPS.repayment);
   const repayKey = repayId ? `fix:${repayId}:${repayFix?.id ?? ''}` : repayParam ? `repay:${params.get('from') ?? ''}:${params.get('to') ?? ''}:${params.get('cur') ?? ''}:${params.get('amt') ?? ''}` : null;
-  const repay = useOpened<{ draft: RepaymentDraft; base: LedgerRepayment | null; fix?: ConflictRecord | null }>(currencies && canWrite ? repayKey : null, () => {
+  const repay = useOpened<Opened<RepaymentDraft, LedgerRepayment>>(currencies && canWrite ? repayKey : null, () => {
     if (!currencies) return null;
     if (!repayId) return { draft: newRepaymentDraft(ledger, newClientId(), today ?? todayIso(), currencies, repaySuggestion), base: null };
-    return repayFields ? { draft: draftFromRepayment(repayFields, currencies), base: repayFix?.method === 'PUT' ? null : editingRepayment, fix: repayFix } : null;
+    if (!repayFix) return editingRepayment && { draft: draftFromRepayment(editingRepayment, currencies), base: editingRepayment };
+    if (!repayReopened) return null;
+    const draft = draftFromRepayment({ ...repayReopened.fields, id: repayId } as LedgerRepayment, currencies);
+    return { draft, base: repayFix.method === 'PUT' ? null : editingRepayment, fix: repayFix, clashes: repayReopened.clashes };
   });
   const closeRepay = () => close({ repay: null, from: null, to: null, cur: null, amt: null, conflict: null });
 
@@ -367,10 +375,12 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
     <>
       {sheetKey && sheet && currencies && (
         <ExpenseSheet key={sheetKey} mode={fix ? 'fix' : op === 'edit' ? 'edit' : 'new'} initialDraft={sheet.draft} ledger={ledger} currencies={currencies}
+          clashesOf={(draft, evaluation) => clashLabels(sheet, evaluation.expense ? expenseBody(draft, evaluation.expense) : {})}
           onSubmit={submitExpense} onClose={() => close(fix ? { op: null, sel: null, conflict: null } : pageOp === 'detail' ? { op: 'detail', copy: null } : { op: null, sel: null, copy: null })} />
       )}
       {repayKey && repay && currencies && (
         <RepaymentSheet key={repayKey} mode={repayId ? 'fix' : 'new'} initialDraft={repay.draft} suggestedCurrency={repaySuggestion?.currency ?? null} ledger={ledger} currencies={currencies}
+          clashesOf={(draft, repayment) => clashLabels(repay, repayment ? repaymentBody(draft, repayment) : {})}
           onSubmit={submitRepayment} onClose={closeRepay} />
       )}
       {memberKey && (editingMember || (memberKey === NEW_MEMBER && canWrite)) && (

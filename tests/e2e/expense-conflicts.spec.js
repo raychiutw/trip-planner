@@ -73,6 +73,6 @@ test.describe('桌機', () => {
 
     await expect(page).toHaveURL(new RegExp(`/trip/${TRIP}/expense$`));
     await expect(page.getByTestId('expense-conflicts-entry')).toHaveCount(0);
-    expect(sent).toEqual([{ method: 'PATCH', body: { amount: 12500, title: '居酒屋', expectedVersion: 4 } }]);
+    expect(sent).toEqual([{ method: 'PATCH', body: { amount: 12500, splitMethod: 'equal', splits: BASE.splits, title: '居酒屋', expectedVersion: 4 } }]);
   });
 });

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import FormSheet from '../form/FormSheet';
+import KeepMineModal, { clashNotice } from '../shared/KeepMineModal';
 import { FormDateRow, FormGroup, FormRow, FormTextAreaRow } from '../form/FormRows';
 import { TripSelect } from '../TripSelect';
 import { allowedCurrencies, visibleMembers } from '../../lib/expense/expenseDraft';
@@ -27,12 +28,13 @@ function errorText(error: RepaymentDraftError | null, draft: RepaymentDraft, cur
   }
 }
 
-export default function RepaymentSheet({ mode, initialDraft, suggestedCurrency, ledger, currencies, onSubmit, onClose }: {
+export default function RepaymentSheet({ mode, initialDraft, suggestedCurrency, ledger, currencies, clashesOf, onSubmit, onClose }: {
   mode: 'new' | 'fix';
   initialDraft: RepaymentDraft;
   suggestedCurrency: string | null;
   ledger: ExpenseLedger;
   currencies: readonly CatalogCurrency[];
+  clashesOf?: (draft: RepaymentDraft, repayment: Repayment | null) => string;
   onSubmit: (draft: RepaymentDraft, repayment: Repayment) => Promise<boolean>;
   onClose: () => void;
 }) {
@@ -41,8 +43,12 @@ export default function RepaymentSheet({ mode, initialDraft, suggestedCurrency, 
   const [saveError, setSaveError] = useState<string | null>(null);
   const evaluation = useMemo(() => evaluateRepayment(draft, ledger, currencies), [draft, ledger, currencies]);
   const set = (patch: Partial<RepaymentDraft>) => setDraft({ ...draft, ...patch });
-  const submit = async () => {
+  const [confirmingKeep, setConfirmingKeep] = useState(false);
+  const clashes = clashesOf?.(draft, evaluation.repayment) ?? '';
+  const submit = async (keepMine = false) => {
     if (!evaluation.repayment || busy) return;
+    setConfirmingKeep(!!clashes && !keepMine);
+    if (clashes && !keepMine) return;
     setBusy(true);
     setSaveError(null);
     if (await onSubmit(draft, evaluation.repayment)) return;
@@ -63,38 +69,41 @@ export default function RepaymentSheet({ mode, initialDraft, suggestedCurrency, 
     : suggestedCurrency === null && allowedCurrencies(ledger).length > 1 ? '各幣別分開結算，還款只會沖抵同一幣別的債。' : null;
 
   return (
-    <FormSheet
-      title={mode === 'fix' ? '修正還款' : '記還款'}
-      testId="repayment-sheet"
-      onClose={onClose}
-      submit={{ label: mode === 'fix' ? '儲存' : '加入', onSubmit: () => void submit(), disabled: !evaluation.repayment, busy, testId: 'repayment-submit' }}
-      dirty={JSON.stringify(draft) !== JSON.stringify(initialDraft)}
-      error={saveError}
-      errorTestId="repayment-sheet-error"
-    >
-      <FormGroup note={memberError ?? hint} noteTone={memberError ? 'error' : undefined}>
-        <FormRow label="付錢的人" testId="repayment-from" accessory={
-          <TripSelect variant="menu" ariaLabel="付錢的人" value={draft.fromId} options={memberOptions(draft.fromId)} onChange={(fromId) => set({ fromId })} />
-        } />
-        <FormRow label="收錢的人" testId="repayment-to" accessory={
-          <TripSelect variant="menu" ariaLabel="收錢的人" value={draft.toId} options={memberOptions(draft.toId)} onChange={(toId) => set({ toId })} />
-        } />
-      </FormGroup>
-      <FormGroup note={amountError ?? currencyHint} noteTone={amountError ? 'error' : undefined}>
-        <label className="tp-form-line">
-          <span className="tp-form-line-label">金額</span>
-          <input className="tp-xp-repay-amount" aria-label="金額" placeholder="0" inputMode="decimal" autoComplete="off" value={draft.amount}
-            aria-invalid={evaluation.error === 'AMOUNT_FORMAT' && !!amountError ? true : undefined}
-            onChange={(e) => set({ amount: e.target.value })} data-testid="repayment-amount" />
-        </label>
-        <FormRow label="幣別" testId="repayment-currency" accessory={
-          <TripSelect variant="menu" ariaLabel="幣別" value={draft.currency} options={currencyOptions(draft.currency, ledger, currencies)} onChange={(currency) => set({ currency })} />
-        } />
-        <FormDateRow label="日期" value={draft.date} onChange={(date) => set({ date })} testId="repayment-date" />
-      </FormGroup>
-      <FormGroup title="備註">
-        <FormTextAreaRow label="備註" placeholder="選填" maxLength={2000} value={draft.note} onChange={(note) => set({ note })} testId="repayment-note" />
-      </FormGroup>
-    </FormSheet>
+    <>
+      <FormSheet
+        title={mode === 'fix' ? '修正還款' : '記還款'}
+        testId="repayment-sheet"
+        onClose={onClose}
+        submit={{ label: mode === 'fix' ? '儲存' : '加入', onSubmit: () => void submit(), disabled: !evaluation.repayment, busy, testId: 'repayment-submit' }}
+        dirty={JSON.stringify(draft) !== JSON.stringify(initialDraft)}
+        error={saveError ?? (clashes ? clashNotice(clashes) : null)}
+        errorTestId="repayment-sheet-error"
+      >
+        <FormGroup note={memberError ?? hint} noteTone={memberError ? 'error' : undefined}>
+          <FormRow label="付錢的人" testId="repayment-from" accessory={
+            <TripSelect variant="menu" ariaLabel="付錢的人" value={draft.fromId} options={memberOptions(draft.fromId)} onChange={(fromId) => set({ fromId })} />
+          } />
+          <FormRow label="收錢的人" testId="repayment-to" accessory={
+            <TripSelect variant="menu" ariaLabel="收錢的人" value={draft.toId} options={memberOptions(draft.toId)} onChange={(toId) => set({ toId })} />
+          } />
+        </FormGroup>
+        <FormGroup note={amountError ?? currencyHint} noteTone={amountError ? 'error' : undefined}>
+          <label className="tp-form-line">
+            <span className="tp-form-line-label">金額</span>
+            <input className="tp-xp-repay-amount" aria-label="金額" placeholder="0" inputMode="decimal" autoComplete="off" value={draft.amount}
+              aria-invalid={evaluation.error === 'AMOUNT_FORMAT' && !!amountError ? true : undefined}
+              onChange={(e) => set({ amount: e.target.value })} data-testid="repayment-amount" />
+          </label>
+          <FormRow label="幣別" testId="repayment-currency" accessory={
+            <TripSelect variant="menu" ariaLabel="幣別" value={draft.currency} options={currencyOptions(draft.currency, ledger, currencies)} onChange={(currency) => set({ currency })} />
+          } />
+          <FormDateRow label="日期" value={draft.date} onChange={(date) => set({ date })} testId="repayment-date" />
+        </FormGroup>
+        <FormGroup title="備註">
+          <FormTextAreaRow label="備註" placeholder="選填" maxLength={2000} value={draft.note} onChange={(note) => set({ note })} testId="repayment-note" />
+        </FormGroup>
+      </FormSheet>
+      <KeepMineModal open={confirmingKeep} what={clashes} onConfirm={() => void submit(true)} onCancel={() => setConfirmingKeep(false)} />
+    </>
   );
 }

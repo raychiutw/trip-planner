@@ -6,9 +6,8 @@ import ExpenseState from './ExpenseState';
 import { EXPENSE_STATE_STYLES } from './expenseStyles';
 import { useCloseSheet } from '../../contexts/SheetRouteContext';
 import { describeConflict, parseConflictPath, type ConflictView, type ConflictViewContext } from '../../lib/expenseConflictView';
-import type { ConflictChoice, ConflictInbox } from '../../lib/offline/conflictInbox';
+import type { ConflictChoice, ConflictInbox, ConflictPick } from '../../lib/offline/conflictInbox';
 import { sameContent } from '../../lib/offline/conflicts';
-import type { ConflictRecord } from '../../lib/offline/conflictStore';
 
 const CHANGED = '內容剛有更新，請重新選擇。';
 
@@ -16,11 +15,6 @@ const STYLES = `
 .tp-conflicts-intro { margin: 0 16px 16px; color: var(--color-muted); font-size: var(--font-size-callout); line-height: 1.5; }
 .tp-conflicts-count { margin: 0; text-align: center; color: var(--color-muted); font-size: var(--font-size-footnote); }
 `;
-
-interface Chosen {
-  seen: ConflictRecord;
-  choice: ConflictChoice;
-}
 
 interface GroupProps {
   view: ConflictView;
@@ -64,7 +58,7 @@ export default function ConflictsScreen({ inbox, tripId, ctx }: { inbox: Conflic
   const navigate = useNavigate();
   const close = useCloseSheet();
   const snapshot = useSyncExternalStore(inbox.subscribe, inbox.getSnapshot);
-  const [choices, setChoices] = useState<Record<number, Chosen | undefined>>({});
+  const [choices, setChoices] = useState<Record<number, ConflictPick | undefined>>({});
   const [error, setError] = useState<string | null>(null);
 
   const views = useMemo(
@@ -86,9 +80,7 @@ export default function ConflictsScreen({ inbox, tripId, ctx }: { inbox: Conflic
   const apply = async (): Promise<boolean | 'stay'> => {
     setError(null);
     try {
-      let changed = false;
-      for (const { seen, choice } of picked) changed = await inbox.resolve(seen, choice) === 'changed' || changed;
-      if (!changed) return true;
+      if ((await inbox.resolveAll(picked)).allApplied) return true;
       setError(CHANGED);
       return 'stay';
     } catch {

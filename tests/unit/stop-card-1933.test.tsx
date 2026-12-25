@@ -139,6 +139,15 @@ describe('直接改時間', () => {
     expect(screen.getByTestId('timeline-rail-time-chip-1')).toHaveFocus();
   });
 
+  it('存檔時帶上看到的版本', async () => {
+    renderRail([{ ...FULL, version: 7 }, BARE]);
+    openTime(1);
+    pick('結束', '11', '15');
+    fireEvent.click(screen.getByRole('button', { name: '完成' }));
+    await waitFor(() => expect(mutations.updateEntry).toHaveBeenCalledTimes(1));
+    expect(mutations.updateEntry.mock.calls[0]![4]).toMatchObject({ version: 7 });
+  });
+
   it('結束早於開始時不能完成，點別的地方也不會存', () => {
     renderRail();
     openTime(1);

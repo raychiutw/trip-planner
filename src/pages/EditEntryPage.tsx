@@ -11,6 +11,7 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import FormSheet, { type FormSheetStep } from '../components/form/FormSheet';
 import { FormGroup, FormRow, FormTextAreaRow, FormTimeRow } from '../components/form/FormRows';
 import ConfirmModal from '../components/shared/ConfirmModal';
+import KeepMineModal, { clashNotice } from '../components/shared/KeepMineModal';
 import ToastContainer, { showToast } from '../components/shared/Toast';
 import ChangePlaceStep, { CHANGE_PLACE_TEXT, type ChangePlaceMode } from '../components/trip/ChangePlaceStep';
 import PlaceInfoStep from '../components/trip/PlaceInfoStep';
@@ -581,7 +582,7 @@ function EditEntryPageContent() {
         }}
         dirty={stop.dirty}
         error={stop.conflictLabels
-          ? `協作者也修改了${stop.conflictLabels}。你的修改已保留；再次儲存前請確認是否覆蓋對方的版本。`
+          ? clashNotice(stop.conflictLabels)
           : error ?? stop.failure?.message}
         errorTestId="edit-entry-error"
         onRetry={!stop.conflictLabels && !error && stop.failure?.retry ? submitStop : undefined}
@@ -647,12 +648,9 @@ function EditEntryPageContent() {
         onConfirm={() => void handleDeleteStop()}
         onCancel={() => setShowDeleteStopConfirm(false)}
       />
-      <ConfirmModal
+      <KeepMineModal
         open={confirmingKeep}
-        title="保留你的版本？"
-        message={`協作者也修改了${stop.conflictLabels}。繼續會以你的版本覆蓋對方的版本。`}
-        confirmLabel="保留我的版本"
-        cancelLabel="繼續編輯"
+        what={stop.conflictLabels}
         onConfirm={() => void save(true)}
         onCancel={() => setConfirmingKeep(false)}
       />

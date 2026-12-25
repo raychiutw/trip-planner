@@ -17,13 +17,14 @@ const ORDER_ERROR = '結束時間要晚於開始時間。';
 
 interface Times { start: string; end: string }
 
-export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, readOnly = false }: {
+export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, version, readOnly = false }: {
   tripId: string | null;
   entryId: number | null;
   dayNum: number | null;
   name?: string;
   start: string | null;
   end: string | null;
+  version?: number;
   readOnly?: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -52,7 +53,7 @@ export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, readO
     if (draft.end !== savedEnd) body.end_time = draft.end || null;
     if (Object.keys(body).length === 0) return;
     savingRef.current = true;
-    const r = await updateEntry(tripId, entryId, dayNum, body, { queueWhenOffline: true, base: stopBase({ title: name, startTime: savedStart, endTime: savedEnd }) });
+    const r = await updateEntry(tripId, entryId, dayNum, body, { queueWhenOffline: true, base: stopBase({ title: name, startTime: savedStart, endTime: savedEnd }), version });
     savingRef.current = false;
     if (!r.ok) {
       const failed = r.status === 400 ? { ...r, code: 'ORDER', message: ORDER_ERROR } : r;

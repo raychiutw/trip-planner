@@ -2,8 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { typedApi, unwrap } from '../lib/api/typed';
 import { updateEntry } from '../lib/entryMutations';
 import { getReadCache } from '../lib/offline';
-import { pick } from '../lib/offline/conflicts';
-import { dirtyFields, rebaseMerge, type Fields } from '../lib/offline/fieldMerge';
+import { dirtyFields, pick, reapply, rebaseMerge, type Fields } from '../lib/offline/fieldMerge';
 import { entryKey, stopBase } from '../lib/offline/tripOfflineOps';
 import { noticeRecompute } from '../lib/recomputeNotice';
 
@@ -70,13 +69,11 @@ export function useStopForm(tripId: string, entryId: number, dayNum: number | nu
 
   const restore = useCallback((body: Fields, original?: Fields | null) => {
     const now = stateRef.current;
-    const ours = formFields(body);
-    const before = original ? formFields(original) : {};
-    const mine = pick(ours, dirtyFields(before, ours));
+    const { mine, conflicts } = reapply(original && formFields(original), formFields(body), { ...now.base });
     update({
       ...now,
       form: { ...now.form, ...mine },
-      conflicts: [...now.conflicts, ...rebaseMerge(before, mine, { ...now.base }) as (keyof StopForm)[]],
+      conflicts: [...now.conflicts, ...conflicts as (keyof StopForm)[]],
     });
   }, [update]);
 

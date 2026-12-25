@@ -83,7 +83,7 @@ function fieldValue(field: string, value: unknown, ctx: ConflictViewContext): st
   return String(value);
 }
 
-function joinLabels(fields: string[]): string {
+export function joinLabels(fields: readonly string[]): string {
   return fields.map((f) => FIELD_LABEL[f] ?? f).join('、');
 }
 

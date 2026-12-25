@@ -254,6 +254,7 @@ export const RailRow = memo(function RailRow({ entry, index, expanded, onToggle,
                 name={entryDisplayTitle}
                 start={parsed.start}
                 end={parsed.end}
+                version={entry.version}
                 readOnly={!canEdit || entryIdNum == null || sortMode}
               />
               <span className="tp-rail-sub-type">{typeLabel}</span>

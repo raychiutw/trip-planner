@@ -184,6 +184,11 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
     return sending;
   };
 
+  const dropConflicts = async (accountId: string, path: string) => {
+    const gone = ((await conflicts?.list(accountId)) ?? []).filter((c) => rowPath(c.path) === rowPath(path));
+    if (gone.length > 0) await conflicts?.apply(accountId, { remove: gone.map((c) => c.id) });
+  };
+
   const flushAccount = async (accountId: string): Promise<FlushResult> => {
     let synced = 0;
     const rejected: OfflineRejection[] = [];
@@ -205,7 +210,7 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
           const settled = await settleRejection(op, e as ApiError, spec, (o) => send(o.method, o.path, o.body));
           if (settled.outcome === 'conflict') {
             const combined = combineConflict(op, settled.conflict, await store.list(accountId), await conflicts.list(accountId), spec);
-            const kept = combined.conflict?.kind === 'deleteStale' ? { ...combined.conflict, undone: op.undone } : combined.conflict;
+            const kept = combined.conflict;
             const replaced = combined.replaced.map((c) => c.id);
             const reused = kept && combined.replaced[combined.replaced.length - 1];
             const record = reused ? { ...reused, ...kept } : kept ? await conflicts.apply(accountId, { add: kept }) : null;
@@ -232,6 +237,7 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
         break;
       }
       if (outcome === 'synced') await settleSaved(accountId, saved, op.seq).catch(() => undefined);
+      if (outcome === 'synced' && op.method === 'DELETE') await dropConflicts(accountId, op.path).catch(() => undefined);
       await store.remove(accountId, op.seq);
       if (outcome === 'synced') {
         synced++;

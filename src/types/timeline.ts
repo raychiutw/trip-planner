@@ -68,6 +68,7 @@ export interface TimelineEntryData {
   startTime?: string | null;
   /** 離開時間 "HH:MM"。schema source。 */
   endTime?: string | null;
+  version?: number;
   /** Display label used by list/map UI. Derived from the primary POI name only. */
   displayTitle?: string | null;
   /** Legacy raw entry title. Do not use for display. */

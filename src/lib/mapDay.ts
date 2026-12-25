@@ -102,6 +102,7 @@ type RawStopPoi = RawEntryPoi;
 interface RawEntry {
   id?: number | null;
   startTime?: string | null;
+  version?: number;
   endTime?: string | null;
   title?: string | null;
   description?: string | null;
@@ -226,6 +227,7 @@ export function toTimelineEntry(raw: RawEntry): TimelineEntryData {
     time: composedTime,
     startTime: raw.startTime ?? null,
     endTime: raw.endTime ?? null,
+    version: raw.version,
     displayTitle,
     title: null,
     description: raw.description ?? null,

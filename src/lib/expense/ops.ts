@@ -4,7 +4,7 @@ export const EXPENSE_MONEY_FIELDS = ['amount', 'currency', 'splitMethod', 'split
 
 export const REPAYMENT_MONEY_FIELDS = ['amount', 'currency', 'fromId', 'toId'] as const;
 
-const FIELD_GROUPS: Record<string, readonly (readonly string[])[]> = {
+export const FIELD_GROUPS: Record<'expense' | 'expenseMember' | 'repayment', readonly (readonly string[])[]> = {
   expense: [EXPENSE_MONEY_FIELDS],
   expenseMember: [],
   repayment: [REPAYMENT_MONEY_FIELDS],

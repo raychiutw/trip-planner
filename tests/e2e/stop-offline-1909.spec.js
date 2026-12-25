@@ -184,3 +184,27 @@ test('有衝突時直接改同一欄並存好：衝突提示消失', async ({ pa
   await expect(entry).toHaveCount(0);
   expect(server.description).toBe('兩人討論後的說明');
 });
+
+test('離線在卡片上直接改時間、旅伴也改了：提示同步衝突，不蓋掉旅伴的時間', async ({ page }) => {
+  const { server, writes } = await openTimeline(page);
+  await page.getByTestId('edit-entry-description-input').press('Escape');
+  await expect(page.getByTestId('edit-entry-page')).toHaveCount(0);
+  server.online = false;
+  await page.getByTestId('timeline-rail-time-chip-101').click();
+  await page.getByRole('button', { name: /，開始時間$/ }).click();
+  await page.locator('[data-h="08"]').click();
+  await page.locator('[data-m="15"]').click();
+  await page.getByRole('group', { name: '起訖時間' }).getByRole('button', { name: '完成' }).click();
+  await expect(page.getByTestId('timeline-rail-time-chip-101')).toContainText('08:15');
+  Object.assign(server, { version: 5, startTime: '07:00' });
+  await reconnect(page, server);
+
+  const entry = page.getByTestId('expense-conflicts-entry');
+  await expect(entry).toContainText('1 筆同步衝突', { timeout: 20000 });
+  expect(server.startTime).toBe('07:00');
+  await entry.getByRole('button', { name: '檢視' }).click();
+  await page.getByRole('radio', { name: /^你的：/ }).check();
+  await page.getByTestId('expense-conflicts-done').click();
+  await expect.poll(() => server.startTime).toBe('08:15');
+  expect(writes.at(-1)).toEqual({ start_time: '08:15', expectedVersion: 5 });
+});

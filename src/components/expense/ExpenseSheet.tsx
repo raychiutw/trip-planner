@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import FormSheet from '../form/FormSheet';
+import KeepMineModal, { clashNotice } from '../shared/KeepMineModal';
 import { FormDateRow, FormGroup, FormRow, FormTextAreaRow, FormTextRow } from '../form/FormRows';
 import { TripSelect } from '../TripSelect';
 import Icon from '../shared/Icon';
@@ -17,6 +18,7 @@ export interface ExpenseSheetProps {
   initialDraft: ExpenseDraft;
   ledger: ExpenseLedger;
   currencies: readonly CatalogCurrency[];
+  clashesOf?: (draft: ExpenseDraft, evaluation: DraftEvaluation) => string;
   onSubmit: (draft: ExpenseDraft, evaluation: DraftEvaluation) => Promise<boolean>;
   onClose: () => void;
 }
@@ -193,14 +195,18 @@ function SplitRow({ row, name, label, method, amount, onChange }: {
   );
 }
 
-export default function ExpenseSheet({ mode, initialDraft, ledger, currencies, onSubmit, onClose }: ExpenseSheetProps) {
+export default function ExpenseSheet({ mode, initialDraft, ledger, currencies, clashesOf, onSubmit, onClose }: ExpenseSheetProps) {
   const [draft, setDraft] = useState(initialDraft);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmingKeep, setConfirmingKeep] = useState(false);
   const evaluation = useMemo(() => evaluateDraft(draft, ledger, currencies), [draft, ledger, currencies]);
   const canSubmit = evaluation.error === null && evaluation.expense !== null;
-  const submit = async () => {
+  const clashes = clashesOf?.(draft, evaluation) ?? '';
+  const submit = async (keepMine = false) => {
     if (!canSubmit || busy) return;
+    setConfirmingKeep(!!clashes && !keepMine);
+    if (clashes && !keepMine) return;
     setBusy(true);
     setError(null);
     if (await onSubmit(draft, evaluation)) return;
@@ -208,16 +214,19 @@ export default function ExpenseSheet({ mode, initialDraft, ledger, currencies, o
     setError(SAVE_FAILED);
   };
   return (
-    <FormSheet
-      title={TITLE[mode]}
-      testId="expense-sheet"
-      onClose={onClose}
-      submit={{ label: mode === 'new' ? '加入' : '儲存', onSubmit: () => void submit(), disabled: !canSubmit, busy, testId: 'expense-submit' }}
-      dirty={JSON.stringify(draft) !== JSON.stringify(initialDraft)}
-      error={error}
-      errorTestId="expense-sheet-error"
-    >
-      <ExpenseForm draft={draft} onChange={setDraft} ledger={ledger} currencies={currencies} evaluation={evaluation} />
-    </FormSheet>
+    <>
+      <FormSheet
+        title={TITLE[mode]}
+        testId="expense-sheet"
+        onClose={onClose}
+        submit={{ label: mode === 'new' ? '加入' : '儲存', onSubmit: () => void submit(), disabled: !canSubmit, busy, testId: 'expense-submit' }}
+        dirty={JSON.stringify(draft) !== JSON.stringify(initialDraft)}
+        error={error ?? (clashes ? clashNotice(clashes) : null)}
+        errorTestId="expense-sheet-error"
+      >
+        <ExpenseForm draft={draft} onChange={setDraft} ledger={ledger} currencies={currencies} evaluation={evaluation} />
+      </FormSheet>
+      <KeepMineModal open={confirmingKeep} what={clashes} onConfirm={() => void submit(true)} onCancel={() => setConfirmingKeep(false)} />
+    </>
   );
 }

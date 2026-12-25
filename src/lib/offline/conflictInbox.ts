@@ -1,12 +1,17 @@
 import type { ConflictRecord, OfflineConflictStore } from './conflictStore';
-import { pick, rowPath, sameContent, stampedConflict, withoutFixed, withoutVersion } from './conflicts';
-import { dirtyFields } from './fieldMerge';
+import { rowPath, sameContent, stampedConflict, withoutFixed, withoutVersion, withPathVersion } from './conflicts';
+import { dirtyFields, pick, type Fields } from './fieldMerge';
 import type { OfflineQueue } from './queueEngine';
-import type { NewQueuedOp } from './queueStore';
+import type { EnteredAt, NewQueuedOp } from './queueStore';
 
 export type ConflictChoice = 'mine' | 'theirs' | 'discard';
 
-export type ConflictOutcome = 'applied' | 'changed';
+export type ConflictOutcome = 'applied' | 'changed' | 'conflictedAgain';
+
+export interface ConflictPick {
+  seen: ConflictRecord;
+  choice: ConflictChoice;
+}
 
 export interface ConflictInboxSnapshot {
   accountId: string | null;
@@ -24,11 +29,10 @@ export function autoMergedFields(c: ConflictRecord): string[] {
   return myChangedFields(c).filter((f) => !c.fields.includes(f));
 }
 
-function withExpectedVersion(path: string, version: number): string {
-  const [base, query = ''] = path.split('?');
-  const params = new URLSearchParams(query);
-  params.set('expectedVersion', String(version));
-  return `${base}?${params.toString()}`;
+function enteredFor(c: ConflictRecord, mine: Fields): EnteredAt {
+  const { entered } = stampedConflict(c);
+  const together = Math.max(0, ...Object.values(pick(entered, c.fields)) as number[]);
+  return Object.fromEntries(Object.keys(mine).map((f) => [f, entered[f] ?? together]));
 }
 
 function followUp(c: ConflictRecord, choice: ConflictChoice): NewQueuedOp | null {
@@ -37,13 +41,15 @@ function followUp(c: ConflictRecord, choice: ConflictChoice): NewQueuedOp | null
   const version = typeof c.theirs?.version === 'number' ? c.theirs.version : null;
   if (c.kind === 'deleteStale') {
     if (choice === 'theirs') return c.undone ?? null;
-    return { type: c.type, method: 'DELETE', path: version === null ? c.path : withExpectedVersion(c.path, version), ...(c.theirs ? { base: c.theirs } : {}), ...(c.undone && { undone: c.undone }) };
+    return { type: c.type, method: 'DELETE', path: version === null ? c.path : withPathVersion(c.path, version), ...(c.theirs ? { base: c.theirs } : {}), ...(c.undone && { undone: c.undone }) };
   }
-  const keys = choice === 'mine' ? myChangedFields(c) : autoMergedFields(c);
+  const ours = withoutVersion(c.body);
+  const mine = choice === 'mine' ? { ...pick(c.base ?? {}, c.fields), ...pick(ours, [...myChangedFields(c), ...c.fields]) } : pick(ours, autoMergedFields(c));
+  const keys = c.theirs ? dirtyFields(c.theirs, mine) : Object.keys(mine);
   if (keys.length === 0) return null;
-  const target = { type: c.type, method: c.method, path: c.path, entered: stampedConflict(c).entered, ...(c.args && { args: c.args }) };
+  const target = { type: c.type, method: c.method, path: c.path, entered: enteredFor(c, mine), ...(c.args && { args: c.args }) };
   if (version === null) return choice === 'mine' ? { ...target, body: c.body, ...(c.base ? { base: c.base } : {}) } : null;
-  return { ...target, body: { ...pick(withoutVersion(c.body), keys), expectedVersion: version }, base: c.theirs ?? undefined };
+  return { ...target, body: { ...pick(mine, keys), expectedVersion: version }, base: c.theirs ?? undefined };
 }
 
 export function createConflictInbox({ store, queue }: { store: OfflineConflictStore; queue: QueueLike }) {
@@ -90,6 +96,18 @@ export function createConflictInbox({ store, queue }: { store: OfflineConflictSt
     return { outcome: 'applied', sending: !!op };
   };
 
+  const resolve = async (seen: ConflictRecord, choice: ConflictChoice | 'fixed'): Promise<ConflictOutcome> => {
+    const accountId = queue.getSnapshot().accountId;
+    if (!accountId) throw new Error('尚未確認帳號');
+    const { outcome, sending } = await queue.exclusive(() => applyChoice(accountId, seen, choice));
+    await refresh();
+    if (!sending) return outcome;
+    const before = snapshot.items.map((c) => c.id);
+    await queue.flush().catch(() => undefined);
+    await refresh();
+    return choice !== 'fixed' && snapshot.items.some((c) => rowPath(c.path) === rowPath(seen.path) && !before.includes(c.id)) ? 'conflictedAgain' : outcome;
+  };
+
   return {
     getSnapshot: () => snapshot,
     subscribe(listener: () => void) {
@@ -97,13 +115,15 @@ export function createConflictInbox({ store, queue }: { store: OfflineConflictSt
       return () => { listeners.delete(listener); };
     },
     refresh,
-    async resolve(seen: ConflictRecord, choice: ConflictChoice | 'fixed'): Promise<ConflictOutcome> {
-      const accountId = queue.getSnapshot().accountId;
-      if (!accountId) throw new Error('尚未確認帳號');
-      const { outcome, sending } = await queue.exclusive(() => applyChoice(accountId, seen, choice));
-      await refresh();
-      if (sending) await queue.flush().catch(() => undefined);
-      return outcome;
+    resolve,
+    async resolveAll(picks: readonly ConflictPick[]): Promise<{ allApplied: boolean }> {
+      const letsGo = ({ seen, choice }: ConflictPick) => seen.kind !== 'deleteStale' && choice !== 'mine';
+      const askAgain = new Set<string>();
+      for (const { seen, choice } of [...picks.filter(letsGo), ...picks.filter((p) => !letsGo(p))]) {
+        const row = rowPath(seen.path);
+        if (!askAgain.has(row) && await resolve(seen, choice) !== 'applied') askAgain.add(row);
+      }
+      return { allApplied: askAgain.size === 0 };
     },
   };
 }
