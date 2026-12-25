@@ -303,7 +303,7 @@ API 的整合測試（miniflare + 真 D1）隨舊入口刪除，現在在 trip-p
 | [0003](docs/adr/0003-tailwind-4-theme-tokens.md) | Tailwind CSS 4 + `@theme`，不用 CSS modules |
 | [0004](docs/adr/0004-no-state-management-library.md) | 不引入 state management library |
 | [0005](docs/adr/0005-google-maps-platform-only.md) | 全套切換 Google Maps Platform，不留 fallback（v2.23.0，2026-05-23 鎖死） |
-| [0006](docs/adr/0006-occ-scoped-to-multi-poi-entry.md) | OCC 只用在 entry 的 multi-POI（v2.27.0） |
+| [0006](docs/adr/0006-occ-scoped-to-multi-poi-entry.md) | OCC 只用在 entry 的 multi-POI（v2.27.0；**範圍限制已被取代**，2026-12-26：筆記、分帳、停留點時間與備註、交通方式也帶版本） |
 | [0007](docs/adr/0007-request-termination-cancel-and-reap.md) | 請求終結：取消＝停止等待，終結原因獨立成欄、兩層收屍（**已被取代**，ADR-0015） |
 | [0008](docs/adr/0008-published-trips-are-fully-public.md) | 已發布行程對匿名讀者全公開：隱私邊界畫在『筆記區塊』，不在行程本體 |
 | [0009](docs/adr/0009-account-deletion-requires-fresh-google-reauth.md) | 刪除帳號需伺服器驗證的近期 Google 重新驗證，無法驗證就 fail-closed（**已被取代**，2026-11-08 #1643：Google 登入移除，刪除只走密碼確認，無密碼 fail-closed） |
