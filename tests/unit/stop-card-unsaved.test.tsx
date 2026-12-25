@@ -546,6 +546,29 @@ describe('寫備註時主要景點被換掉', () => {
     expect(screen.getByTestId('timeline-rail-toggle-1').getAttribute('aria-expanded')).toBe('true');
   });
 
+  it.each([['等待自動儲存', false], ['正在送出', true]])('%s時景點被換掉、放棄修改後又換回原本的景點：不送出已放棄的內容', async (_when, sending) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const reply = later();
+    if (sending) mutations.updateEntryPoi.mockImplementationOnce(() => reply.reply);
+    const original = server;
+    open();
+    editNote('寫到一半');
+    if (sending) await act(async () => { await vi.advanceTimersByTimeAsync(900); });
+    const sent = mutations.updateEntryPoi.mock.calls.length;
+    expect(sent).toBe(sending ? 1 : 0);
+    swapped();
+    await act(async () => show(server));
+    if (sending) await reply.fail();
+    await press('放棄修改');
+    server = original;
+    await act(async () => show(server));
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    expect(mutations.updateEntryPoi).toHaveBeenCalledTimes(sent);
+    expect(lost()).toBeNull();
+    expect(noteInput()).toBeNull();
+    expect(screen.getByTestId('timeline-rail-note-value-1').textContent).toContain('先看正殿');
+  });
+
   it('正在寫的時候畫面載入新的景點：輸入改放在旁邊，不送到新的景點', async () => {
     mutations.updateEntryPoi.mockImplementation(() => fail(404));
     open();

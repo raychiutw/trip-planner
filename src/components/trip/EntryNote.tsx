@@ -31,7 +31,8 @@ const LABELS = { note: '備註' };
 const CLASH: SaveFailure = { status: 409, clashes: [LABELS.note] };
 
 export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: loadedNote, version, onRestore }: NoteTarget) {
-  const scopeKey = `${tripId}:${entryId}:${poiId}`;
+  const scopeOf = (poi: number | null) => `${tripId}:${entryId}:${poi}`;
+  const scopeKey = scopeOf(poiId);
   const [note, commitNote] = useJustSaved(loadedNote, scopeKey);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
@@ -134,6 +135,7 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
   setAsideRef.current = () => {
     if (!editing || poiId == null || writtenForRef.current.poiId === poiId) return;
     if (draft.trim() !== live.current.base) beginSave({ base: { note: live.current.base }, mine: { note: draft }, turns: { note: turnRef.current } }, writtenForRef.current).left(POI_CHANGED);
+    cancel(scopeOf(writtenForRef.current.poiId));
     setEditing(false);
   };
   useLayoutEffect(() => setAsideRef.current(), [poiId]);

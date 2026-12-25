@@ -47,8 +47,8 @@ export interface UseAutosaveReturn<T> {
   restore: (updates: Partial<T>, error: string) => void;
   /** Force save on blur/submit; true only when this call's accepted edits are saved. */
   flush: () => Promise<boolean>;
-  /** Discard pending updates (clear timer + drop merged patch). */
-  cancel: () => void;
+  /** Discard pending updates (clear timer + drop merged patch) of the current scope, or of the given one. */
+  cancel: (scopeKey?: string) => void;
   /** 手動 retry — 失敗後 user click「重試」 button。 */
   retry: () => Promise<void>;
 }
@@ -241,9 +241,9 @@ export function useAutosave<T extends object>(
     return scope.key === scopeKey && scope.acceptedRevision > scope.savedRevision;
   }, [scopeKey]);
 
-  const cancel = useCallback((): void => {
-    const scope = activeScopeRef.current;
-    if (scope.key !== scopeKey) return;
+  const cancel = useCallback((key: string = scopeKey): void => {
+    const scope = scopesRef.current.get(key);
+    if (!scope) return;
     clearDebounceTimer(scope);
     scope.discardGeneration += 1;
     scope.pending = {};
