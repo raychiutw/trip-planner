@@ -118,9 +118,9 @@ export function createConflictInbox({ store, queue }: { store: OfflineConflictSt
     refresh,
     resolve,
     async resolveAll(picks: readonly ConflictPick[]): Promise<{ allApplied: boolean }> {
-      const letsGo = ({ seen, choice }: ConflictPick) => seen.kind !== 'deleteStale' && choice !== 'mine';
+      const givesUpMyEdit = ({ seen, choice }: ConflictPick) => seen.kind !== 'deleteStale' && choice !== 'mine';
       const askAgain = new Set<string>();
-      for (const { seen, choice } of [...picks.filter(letsGo), ...picks.filter((p) => !letsGo(p))]) {
+      for (const { seen, choice } of [...picks.filter(givesUpMyEdit), ...picks.filter((p) => !givesUpMyEdit(p))]) {
         const row = rowPath(seen.path);
         if (!askAgain.has(row) && await resolve(seen, choice) !== 'applied') askAgain.add(row);
       }
