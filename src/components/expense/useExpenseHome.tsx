@@ -80,6 +80,13 @@ function useOpened<T>(key: string | null, open: () => T | null): T | null {
   return value;
 }
 
+function useOpenedConflict(id: string | null, live: ConflictRecord | null): ConflictRecord | null {
+  const [held, setHeld] = useState<ConflictRecord | null>(null);
+  const next = live ?? (id !== null && String(held?.id) === id ? held : null);
+  if (next !== held) setHeld(next);
+  return next;
+}
+
 export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, pendingIds = [], today, banner, conflicts, saveSettings, currencySection }: ExpenseHomeOptions): ExpenseHome {
   const { params, op, sel, copyId, conflictId, go, close, closeAll } = useExpenseUrlState();
   const [menu, setMenu] = useState<{ id: string | null; x: number; y: number } | null>(null);
@@ -109,9 +116,12 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
 
   useExpenseShortcuts({ desktop, canWrite, op, repayOpen: !!params.get('repay'), overlayOpen: !!menu || !!confirm, openNew, closeAll });
 
-  const conflictOf = (entity: ConflictEntity, id: string | null) => (conflictId && id
-    ? conflicts?.items.find((c) => String(c.id) === conflictId && parseConflictPath(c.path).entity === entity && parseConflictPath(c.path).entityId === id) ?? null
-    : null);
+  const openedConflict = useOpenedConflict(conflictId, conflicts?.items.find((c) => String(c.id) === conflictId) ?? null);
+  const conflictOf = (entity: ConflictEntity, id: string | null) => {
+    if (!openedConflict || !id) return null;
+    const at = parseConflictPath(openedConflict.path);
+    return at.entity === entity && at.entityId === id ? openedConflict : null;
+  };
   const fix = op === 'edit' ? conflictOf('expense', sel) : null;
   const fixFields = (() => {
     if (!fix || !fix.body || typeof fix.body !== 'object') return null;

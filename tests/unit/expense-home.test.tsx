@@ -52,13 +52,13 @@ function Harness(props: ExpenseHomeOptions) {
 
 function setup(over: Partial<ExpenseHomeOptions> = {}, url = '/trip/t1/expense') {
   const submit = vi.fn().mockResolvedValue(undefined);
-  const page = (l: ExpenseLedger) => (
+  const page = (l: ExpenseLedger, next: Partial<ExpenseHomeOptions> = {}) => (
     <MemoryRouter initialEntries={[url]}>
-      <Harness canWrite={l.canWrite} currencies={CURRENCIES} submit={submit} desktop={false} today="2027-03-14" {...over} ledger={l} />
+      <Harness canWrite={l.canWrite} currencies={CURRENCIES} submit={submit} desktop={false} today="2027-03-14" {...over} {...next} ledger={l} />
     </MemoryRouter>
   );
   const { rerender } = render(page(over.ledger ?? ledger()));
-  return { submit, reload: (l: ExpenseLedger) => rerender(page(l)) };
+  return { submit, reload: (l: ExpenseLedger, next?: Partial<ExpenseHomeOptions>) => rerender(page(l, next)) };
 }
 
 describe('帳本列表', () => {
@@ -500,6 +500,27 @@ describe('衝突待處理的「修正…」', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: '儲存' }));
     await vi.waitFor(() => expect(submit).toHaveBeenCalledWith({ type: 'expense.patch', id: E1, expectedVersion: 1, body: { title: '一蘭拉麵（加點）' }, base: ledger().expenses[0] }));
     await vi.waitFor(() => expect(resolve).toHaveBeenCalledWith(conflict, 'fixed'));
+  });
+
+  it.each([
+    ['支出', `/trip/t1/expense?op=edit&sel=${E1}&conflict=8`, '名稱', {
+      type: 'expense.patch', method: 'PATCH' as const, path: `/api/trips/t1/expenses/${E1}`, body: { title: '離線名稱', expectedVersion: 1 },
+    }],
+    ['還款', '/trip/t1/expense?repay=r9&conflict=8', '備註', {
+      type: 'repayment.put', method: 'PUT' as const, path: '/api/trips/t1/repayments/r9', body: { currency: 'JPY', amount: 700, fromId: B, toId: A, date: '2027-03-13', note: '現金' },
+    }],
+  ])('修正%s打字到一半，那筆紀錄在背景移除：輸入的內容還在，存檔照常', async (what, url, field, op) => {
+    const resolve = vi.fn().mockResolvedValue(undefined);
+    const conflict = { id: 8, accountId: 'u2', createdAt: 'x', kind: 'rejected' as const, fields: [], errorCode: 'DATA_VALIDATION', ...op };
+    const { submit, reload } = setup({ conflicts: { items: [conflict], resolve } }, url);
+    fireEvent.change(screen.getByRole('textbox', { name: field }), { target: { value: '正在輸入' } });
+    reload(ledger(), { conflicts: { items: [], resolve } });
+    const dialog = screen.getByRole('dialog', { name: `修正${what}` });
+    expect(within(dialog).getByRole('textbox', { name: field })).toHaveValue('正在輸入');
+    fireEvent.click(within(dialog).getByRole('button', { name: '儲存' }));
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+    expect(JSON.stringify(submit.mock.calls[0]![0].body)).toContain('正在輸入');
+    await vi.waitFor(() => expect(screen.queryByRole('dialog', { name: `修正${what}` })).toBeNull());
   });
 });
 
