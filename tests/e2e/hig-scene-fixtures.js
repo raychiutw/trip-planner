@@ -972,7 +972,6 @@ const SCENES = [
   { name: 'expense-member-viewer', path: `${EXPENSE_PATH}?op=members&sel=${MOCK_LEDGER_MEMBERS[1].id}`, viewports: SHEET, stub: async (page) => { await asViewer(page); await stubLedger({ canWrite: false })(page); }, proof: 'expense-member-editor', proofAbsent: { selector: '[data-testid="expense-member-save"], [data-testid="expense-member-delete"]', why: '檢視成員只能看' } },
   { name: 'account', path: '/account' },
   { name: 'account-appearance', path: '/account/appearance' },
-  { name: 'account-notifications', path: '/account/notifications' },
   { name: 'account-sessions', path: '/account/sessions' },
   { name: 'account-session-detail', path: SESSION_IPHONE, viewports: SHEET, proof: 'session-detail-revoke', proofText: '登出此裝置' },
   { name: 'account-session-current', path: '/account/sessions/current', viewports: SHEET, proof: 'session-detail-card', proofText: '目前裝置', proofAbsent: { selector: '[data-testid="session-detail-revoke"]', why: '目前這台不提供登出此裝置' } },

@@ -160,7 +160,6 @@
 | 場景 | 桌機寬 | 手機寬 | 結論 | 檢查表 | 說明 |
 |---|---|---|---|---|---|
 | `account-appearance` | 淺深已看 | 淺深已看 | 未見明顯問題 | — | 目視未發現與檢查表衝突之處；僅看圖，未量字級與對比 |
-| `account-notifications` | 淺深已看 | 淺深已看 | 未見明顯問題 | — | 目視未發現與檢查表衝突之處；僅看圖，未量字級與對比 |
 | `account-sessions` | 淺深已看 | 淺深已看 | 疑慮 | 版面 | 頁面上方的小標（帳號／設定／開發者後台）被固定頁首壓住而被裁切或重疊，桌機與手機都有 |
 | `account` | 淺深已看 | 淺深已看 | 未見明顯問題 | — | 桌機、手機寬目視未發現與檢查表衝突之處；僅看圖，未量字級與對比 |
 | `chat` | 淺深已看 | 淺深已看 | 未見明顯問題 | — | 桌機、手機寬目視未發現與檢查表衝突之處；僅看圖，未量字級與對比 |
@@ -353,14 +352,14 @@ HIG 結論的依據：本輪沒有查 Apple 一手文件；A1（44px）是專案
 |---|---|---|---|
 | `/account` | 已取證 | [`account`](2026-11-04-hig-web-screenshots/mobile/light/account.png) | — |
 | `/account/appearance` | 已取證 | [`account-appearance`](2026-11-04-hig-web-screenshots/mobile/light/account-appearance.png) | — |
-| `/account/notifications` | 已取證 | [`account-notifications`](2026-11-04-hig-web-screenshots/mobile/light/account-notifications.png) | — |
+| `/account/notifications` | 已排除 | — | 轉址到 `/account`（#1932） |
 | `/account/sessions` | 已取證 | [`account-sessions`](2026-11-04-hig-web-screenshots/mobile/light/account-sessions.png) | — |
 | `/account/password` | 已取證 | [`change-password`](2026-11-04-hig-web-screenshots/mobile/light/change-password.png)、[`change-password-current-invalid`](2026-11-04-hig-web-screenshots/mobile/light/change-password-current-invalid.png)、[`change-password-too-short`](2026-11-04-hig-web-screenshots/mobile/light/change-password-too-short.png)、[`change-password-same`](2026-11-04-hig-web-screenshots/mobile/light/change-password-same.png)、[`change-password-rate-limited`](2026-11-04-hig-web-screenshots/mobile/light/change-password-rate-limited.png)、[`change-password-success`](2026-11-04-hig-web-screenshots/mobile/light/change-password-success.png) | — |
 | `/account/connected-apps` | 已排除 | — | 純轉址到 `/bot`（#1798） |
 | `/account/access-tokens/new` | 已排除 | — | 純轉址到 `/bot/connect`（#1799） |
 | `/account/access-tokens/*` | 已排除 | — | 純轉址到 `/bot`（#1798） |
 | `/settings/appearance` | 已取證 | [`account-appearance`](2026-11-04-hig-web-screenshots/mobile/light/account-appearance.png) | 路由別名，同元件 |
-| `/settings/notifications` | 已取證 | [`account-notifications`](2026-11-04-hig-web-screenshots/mobile/light/account-notifications.png) | 路由別名，同元件 |
+| `/settings/notifications` | 已排除 | — | 轉址到 `/account`（#1932） |
 | `/settings/sessions` | 已取證 | [`account-sessions`](2026-11-04-hig-web-screenshots/mobile/light/account-sessions.png) | 路由別名，同元件 |
 | `/settings/connected-apps` | 已排除 | — | 純轉址到 `/bot`（#1798） |
 | `/` | 已取證 | [`landing`](2026-11-04-hig-web-screenshots/mobile/light/landing.png) | — |
@@ -461,7 +460,7 @@ HIG 結論的依據：本輪沒有查 Apple 一手文件；A1（44px）是專案
 
 ## 場景索引
 
-場景總數：**242**（180 個頁面與狀態、62 個彈出層），截圖共 **1446** 張。場景沒有指定寬度時拍手機、iPad 直向（834×1194）與桌機；`pad-` 開頭與部分場景另拍 iPad 橫向（1194×834）。2026-12-25 全部重拍（#1923）。
+場景總數：**241**（179 個頁面與狀態、62 個彈出層），截圖共 **1440** 張。場景沒有指定寬度時拍手機、iPad 直向（834×1194）與桌機；`pad-` 開頭與部分場景另拍 iPad 橫向（1194×834）。2026-12-25 全部重拍（#1923）。
 
 | 場景 | 類型 | 截圖數 | 截圖（手機、iPad 直向、iPad 橫向、桌機 × 淺、深） | 對應清單項目 |
 |---|---|---|---|---|
@@ -512,7 +511,6 @@ HIG 結論的依據：本輪沒有查 Apple 一手文件；A1（44px）是專案
 | `expense-member-viewer` | 頁面／狀態 | 6 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/expense-member-viewer.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/expense-member-viewer.png) [直淺](2026-11-04-hig-web-screenshots/pad-portrait/light/expense-member-viewer.png) [直深](2026-11-04-hig-web-screenshots/pad-portrait/dark/expense-member-viewer.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/expense-member-viewer.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/expense-member-viewer.png) | `?op=members&sel=<id>`，檢視成員只能看 |
 | `account` | 頁面／狀態 | 6 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/account.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/account.png) [直淺](2026-11-04-hig-web-screenshots/pad-portrait/light/account.png) [直深](2026-11-04-hig-web-screenshots/pad-portrait/dark/account.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/account.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/account.png) | 路由 `/account` |
 | `account-appearance` | 頁面／狀態 | 6 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/account-appearance.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/account-appearance.png) [直淺](2026-11-04-hig-web-screenshots/pad-portrait/light/account-appearance.png) [直深](2026-11-04-hig-web-screenshots/pad-portrait/dark/account-appearance.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/account-appearance.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/account-appearance.png) | 路由 `/account/appearance` |
-| `account-notifications` | 頁面／狀態 | 6 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/account-notifications.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/account-notifications.png) [直淺](2026-11-04-hig-web-screenshots/pad-portrait/light/account-notifications.png) [直深](2026-11-04-hig-web-screenshots/pad-portrait/dark/account-notifications.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/account-notifications.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/account-notifications.png) | 路由 `/account/notifications` |
 | `account-sessions` | 頁面／狀態 | 6 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/account-sessions.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/account-sessions.png) [直淺](2026-11-04-hig-web-screenshots/pad-portrait/light/account-sessions.png) [直深](2026-11-04-hig-web-screenshots/pad-portrait/dark/account-sessions.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/account-sessions.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/account-sessions.png) | 路由 `/account/sessions` |
 | `popup-bot-connect-leave` | 彈出層 | 6 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/popup-bot-connect-leave.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/popup-bot-connect-leave.png) [直淺](2026-11-04-hig-web-screenshots/pad-portrait/light/popup-bot-connect-leave.png) [直深](2026-11-04-hig-web-screenshots/pad-portrait/dark/popup-bot-connect-leave.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/popup-bot-connect-leave.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/popup-bot-connect-leave.png) | 彈出層 ConfirmModal（#1799 接上新的 Bot，「放棄這次設定？」確認） |
 | `popup-bot-connect-revoke-old` | 彈出層 | 6 | [手淺](2026-11-04-hig-web-screenshots/mobile/light/popup-bot-connect-revoke-old.png) [手深](2026-11-04-hig-web-screenshots/mobile/dark/popup-bot-connect-revoke-old.png) [直淺](2026-11-04-hig-web-screenshots/pad-portrait/light/popup-bot-connect-revoke-old.png) [直深](2026-11-04-hig-web-screenshots/pad-portrait/dark/popup-bot-connect-revoke-old.png) [桌淺](2026-11-04-hig-web-screenshots/desktop/light/popup-bot-connect-revoke-old.png) [桌深](2026-11-04-hig-web-screenshots/desktop/dark/popup-bot-connect-revoke-old.png) | 彈出層 ConfirmModal（#1799 接上新的 Bot，撤銷舊權杖確認） |

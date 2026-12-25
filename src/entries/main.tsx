@@ -103,7 +103,6 @@ const SessionDetailPage = lazyWithRetry(() => import('../pages/SessionDetailPage
 const AccountPage = lazyWithRetry(() => import('../pages/AccountPage'));
 const AppearanceSettingsPage = lazyWithRetry(() => import('../pages/AppearanceSettingsPage'));
 const ChangePasswordPage = lazyWithRetry(() => import('../pages/ChangePasswordPage'));
-const NotificationsSettingsPage = lazyWithRetry(() => import('../pages/NotificationsSettingsPage'));
 const ConsentPage = lazyWithRetry(() => import('../pages/ConsentPage'));
 const OauthAuthorizePage = lazyWithRetry(() => import('../pages/OauthAuthorizePage'));
 const TripsListPage = lazyWithRetry(() => import('../pages/TripsListPage'));
@@ -216,7 +215,7 @@ function AccountModalRoutes({ children }: { children: (loc: ReturnType<typeof us
             <Routes>
               <Route path="/account" element={<AccountPage />} />
               <Route path="/account/appearance" element={<AppearanceSettingsPage />} />
-              <Route path="/account/notifications" element={<NotificationsSettingsPage />} />
+              <Route path="/account/notifications" element={<Navigate to="/account" replace />} />
               <Route path="/account/sessions" element={<SessionsPage />} />
               <Route path="/account/sessions/:sid" element={<SessionDetailPage />} />
               <Route path="/account/password" element={<ChangePasswordPage />} />
@@ -224,7 +223,7 @@ function AccountModalRoutes({ children }: { children: (loc: ReturnType<typeof us
               <Route path="/account/access-tokens/new" element={<Navigate to="/bot/connect" replace />} />
               <Route path="/account/access-tokens/*" element={<Navigate to="/bot" replace />} />
               <Route path="/settings/appearance" element={<AppearanceSettingsPage />} />
-              <Route path="/settings/notifications" element={<NotificationsSettingsPage />} />
+              <Route path="/settings/notifications" element={<Navigate to="/account" replace />} />
               <Route path="/settings/sessions" element={<SessionsPage />} />
               <Route path="/settings/sessions/:sid" element={<SessionDetailPage />} />
               <Route path="/settings/connected-apps" element={<Navigate to="/bot" replace />} />
@@ -366,7 +365,7 @@ if (el) {
               {/* Section 2 (terracotta-account-hub-page) routes */}
               <Route path="/account" element={<AccountPage />} />
               <Route path="/account/appearance" element={<AppearanceSettingsPage />} />
-              <Route path="/account/notifications" element={<NotificationsSettingsPage />} />
+              <Route path="/account/notifications" element={<Navigate to="/account" replace />} />
               {/* v2.32.4 cross-prefix aliases: account hub 用 /account/*, sessions/connected-apps
                   歷史在 /settings/*。User 直接打 URL 或舊書籤可能用任一 prefix → 兩個都 valid。 */}
               <Route path="/account/sessions" element={<SessionsPage />} />
@@ -376,7 +375,7 @@ if (el) {
               <Route path="/account/access-tokens/new" element={<Navigate to="/bot/connect" replace />} />
               <Route path="/account/access-tokens/*" element={<Navigate to="/bot" replace />} />
               <Route path="/settings/appearance" element={<AppearanceSettingsPage />} />
-              <Route path="/settings/notifications" element={<NotificationsSettingsPage />} />
+              <Route path="/settings/notifications" element={<Navigate to="/account" replace />} />
               <Route path="/oauth/consent" element={<ConsentPage />} />
               {/* 新 api 的第一方 App「瀏覽器登入」授權頁（登入＋一鍵繼續） */}
               <Route path="/oauth/authorize" element={<OauthAuthorizePage />} />
