@@ -90,7 +90,7 @@ beforeEach(() => {
   resetToasts();
   Object.values(mutations).forEach((m) => { m.mockReset(); m.mockImplementation(() => ok()); });
 });
-afterEach(() => { vi.unstubAllGlobals(); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('離開之後才知道沒存到', () => {
   it('時間：從通知回去，編輯器展開、輸入還在，可以再存', async () => {
@@ -415,6 +415,55 @@ describe('舊的儲存失敗較晚回來', () => {
     mutations.updateEntry.mockImplementation(() => ok(4));
     await press('完成');
     expect(times()).toEqual(['08:00，開始時間', '12:30，結束時間']);
+  });
+});
+
+describe('按完成後、儲存回來前', () => {
+  const pause = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+
+  it('備註：繼續打的字還沒存好就不關閉，存失敗時看得到原因、離開也留著', async () => {
+    vi.useFakeTimers();
+    const first = later();
+    mutations.updateEntryPoi.mockImplementationOnce(() => first.reply).mockImplementation(() => fail(500));
+    open();
+    editNote('第一段');
+    await press('完成');
+    fireEvent.change(noteInput()!, { target: { value: '第一段加上後面' } });
+    await first.save(4);
+    expect(noteInput()!.value).toBe('第一段加上後面');
+    await pause(1000);
+    expect(mutations.updateEntryPoi).toHaveBeenLastCalledWith('t1', 1, null, 11, { note: '第一段加上後面', expectedVersion: 4 });
+    expect(screen.getByRole('alert').textContent).toBe('備註沒有存到，輸入的內容還在。可以再試一次。');
+    await leave(); await home();
+    expect(noteInput()!.value).toBe('第一段加上後面');
+  });
+
+  it('備註：後面的字也存好後，按完成就關閉', async () => {
+    vi.useFakeTimers();
+    const first = later();
+    mutations.updateEntryPoi.mockImplementationOnce(() => first.reply).mockImplementation(() => ok(5));
+    open();
+    editNote('第一段');
+    await press('完成');
+    fireEvent.change(noteInput()!, { target: { value: '第一段加上後面' } });
+    await first.save(4);
+    await pause(1000);
+    expect(mutations.updateEntryPoi).toHaveBeenCalledTimes(2);
+    await press('完成');
+    expect(noteInput()).toBeNull();
+    expect(screen.getByTestId('timeline-rail-note-value-1').textContent).toContain('第一段加上後面');
+  });
+
+  it('時間：儲存中不能打開編輯，存失敗時帶回輸入的內容', async () => {
+    const first = later();
+    mutations.updateEntry.mockImplementationOnce(() => first.reply);
+    open();
+    editTime();
+    await press('完成');
+    fireEvent.click(chip());
+    expect(editor()).toBeNull();
+    await first.fail();
+    expect(times()).toEqual(['09:00，開始時間', '11:15，結束時間']);
   });
 });
 

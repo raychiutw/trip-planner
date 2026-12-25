@@ -112,10 +112,10 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
     patch({ note: value });
   };
   const close = useCallback(async () => {
-    const saved = await flush();
-    if (saved) setEditing(false);
-    return saved;
-  }, [flush]);
+    const done = await flush() && !hasUnsaved();
+    if (done) setEditing(false);
+    return done;
+  }, [flush, hasUnsaved]);
   const keepMine = useKeepMine(clashing ? [LABELS.note] : [], () => {
     rebase(note);
     void close();
