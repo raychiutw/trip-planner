@@ -477,9 +477,9 @@ const CHECKS = [
   })),
   {
     name: 'account', path: '/account', title: '手動深色時 color-scheme 隨之變深（UA 控制項與連結）', widths: [390], themes: ['forced-dark'],
-    run: async ({ page }) => {
+    run: async ({ page, theme }) => {
       const cs = await page.evaluate(() => getComputedStyle(document.body).colorScheme);
-      expect.soft(cs, `body.dark 的 color-scheme 是「${cs}」，應為 dark`).toBe('dark');
+      expect.soft(cs, `${theme}：body.dark 的 color-scheme 是「${cs}」，應為 dark`).toBe('dark');
     },
   },
   // 建立應用頁只能有一個「建立」送出動作（原本頂部 ✓ 與底部「建立應用」重複）。
