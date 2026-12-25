@@ -29,6 +29,7 @@ export interface ConflictView {
   entity: ConflictEntity | null;
   entityId: string | null;
   kindLabel: string;
+  problem: string | null;
   danger: boolean;
   title: string;
   theirsLabel: string;
@@ -40,7 +41,7 @@ export interface ConflictView {
   editHref: string | null;
 }
 
-const PATH_RE = /^\/api\/trips\/([^/]+)\/(entries|expenses|expense-members|repayments)\/([^/?]+)/;
+const PATH_RE = /^\/api\/trips\/([^/]+)(?:\/(entries|expenses|expense-members|repayments)\/([^/?]+))?/;
 const ENTITY_BY_SEGMENT: Record<string, ConflictEntity> = { entries: 'entry', expenses: 'expense', 'expense-members': 'expenseMember', repayments: 'repayment' };
 const ENTITY_LABEL: Record<ConflictEntity, string> = { entry: '停留點', expense: '支出', expenseMember: '分帳成員', repayment: '還款' };
 const UNTITLED: Record<ConflictEntity, string> = { entry: '停留點', expense: UNTITLED_EXPENSE, expenseMember: '未命名成員', repayment: '還款' };
@@ -55,7 +56,7 @@ const FIELD_LABEL: Record<string, string> = {
 export function parseConflictPath(path: string): { tripId: string | null; entity: ConflictEntity | null; entityId: string | null } {
   const m = PATH_RE.exec(path);
   if (!m) return { tripId: null, entity: null, entityId: null };
-  return { tripId: decodeURIComponent(m[1]!), entity: ENTITY_BY_SEGMENT[m[2]!] ?? null, entityId: decodeURIComponent(m[3]!) };
+  return { tripId: decodeURIComponent(m[1]!), entity: ENTITY_BY_SEGMENT[m[2]!] ?? null, entityId: m[3] ? decodeURIComponent(m[3]) : null };
 }
 
 function splitSummary(fields: Fields): string {
@@ -89,6 +90,7 @@ export function joinLabels(fields: readonly string[]): string {
 
 function rejectionMessage(c: ConflictRecord, fields: Fields): string {
   const code = c.reason ?? c.errorCode;
+  if (c.errorCode === 'PERM_DENIED') return `你沒有編輯這趟行程的權限，${c.method === 'DELETE' ? '沒有刪除' : '這筆沒有存進去'}。`;
   switch (code) {
     case 'CURRENCY_NOT_ALLOWED':
       return `幣別「${String(fields.currency ?? '')}」已不在這趟行程的旅行幣別裡，這筆沒有存進去。修正後再送出，或捨棄這筆。`;
@@ -109,7 +111,7 @@ function rejectionMessage(c: ConflictRecord, fields: Fields): string {
 }
 
 function editHrefFor(c: ConflictRecord, tripId: string | null, entity: ConflictEntity | null, entityId: string | null): string | null {
-  if (!tripId || !entity || !entityId || c.method === 'DELETE') return null;
+  if (!tripId || !entity || !entityId || c.method === 'DELETE' || c.errorCode === 'PERM_DENIED') return null;
   if (c.errorCode === 'DATA_NOT_FOUND' && c.method !== 'PUT') return null;
   if (entity === 'entry') return `${routes.tripStopSheet(tripId, Number(entityId), 'edit')}?conflict=${c.id}`;
   if (entity === 'repayment') return `/trip/${encodeURIComponent(tripId)}/expense?repay=${encodeURIComponent(entityId)}&conflict=${c.id}`;
@@ -123,21 +125,22 @@ export function describeConflict(c: ConflictRecord, ctx: ConflictViewContext): C
   const base = c.base ?? {};
   const theirs = c.theirs ?? {};
   const mineView: Fields = { ...base, ...ours };
-  const nameKey = entity === 'expenseMember' ? 'name' : 'title';
+  const nameKey = entity === 'expenseMember' || (!entity && 'name' in ours) ? 'name' : 'title';
   const pickTitle = (...sides: Fields[]) => sides.map((s) => s[nameKey]).find((v): v is string => typeof v === 'string' && v !== '');
   const entityLabel = entity ? ENTITY_LABEL[entity] : '變更';
   const updatedBy = typeof theirs.updatedBy === 'string' ? ctx.userName(theirs.updatedBy) : null;
 
   const view: ConflictView = {
     id: c.id, tripId, entity, entityId,
-    kindLabel: '', danger: false,
-    title: pickTitle(c.kind === 'deleteStale' ? theirs : mineView, theirs, base) ?? (entity ? UNTITLED[entity] : '未命名'),
+    kindLabel: '', problem: null, danger: false,
+    title: pickTitle(c.kind === 'deleteStale' ? theirs : mineView, theirs, base) ?? (entity ? UNTITLED[entity] : c.type.startsWith('note.') ? '行程筆記' : '停留點'),
     theirsLabel: updatedBy ? `${updatedBy}的` : '對方的',
     groups: [], autoMerged: null, summary: null, message: null, choices: [], editHref: null,
   };
 
   if (c.kind === 'rejected') {
-    view.kindLabel = `被拒絕、請修正 · ${entityLabel}`;
+    view.problem = c.errorCode === 'PERM_DENIED' ? '沒有權限' : '被拒絕、請修正';
+    view.kindLabel = `${view.problem} · ${entityLabel}`;
     view.danger = true;
     const parts = entity === 'expense'
       ? [...moneyLines(mineView, ctx).slice(0, 1), typeof mineView.payerId === 'string' ? `${ctx.memberName(mineView.payerId) ?? '已刪除的成員'}付` : '', splitSummary(mineView)]

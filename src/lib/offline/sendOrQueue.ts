@@ -16,15 +16,16 @@ export async function sendOrQueue<R>(
   stamped: Promise<NewQueuedOp> | null = null,
   queue: OfflineQueue = getOfflineQueue(),
 ): Promise<SendOrQueueResult<R>> {
+  const { accountId } = queue.getSnapshot();
   const path = queue.resolveTempIds(op.path);
   if (!hasTempId(path) && queue.getSnapshot().pending === 0) {
     try {
       return { queued: false, result: await direct() };
     } catch (error) {
-      if (!isNetworkFailure(error) || !queue.getSnapshot().accountId) throw error;
+      if (!isNetworkFailure(error) || !accountId || queue.getSnapshot().accountId !== accountId) throw error;
     }
   }
-  const queued = await queue.enqueue({ ...(await stamped ?? op), path });
+  const queued = await queue.enqueue({ ...(await stamped ?? op), path }, accountId);
   if (typeof navigator === 'undefined' || navigator.onLine) void queue.flush().catch(() => undefined);
   return { queued: true, op: queued };
 }

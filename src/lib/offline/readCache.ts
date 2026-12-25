@@ -120,12 +120,19 @@ export function createReadCache({ store, queue, ops }: { store: ReadCacheStore; 
     }
   };
 
+  const updateFor = (accountId: string | null) => async (key: string, fn: (cached: unknown) => unknown): Promise<void> => {
+    if (!accountId) return;
+    const cached = await safeGet(accountId, key);
+    if (cached === undefined) return;
+    await store.put(accountId, key, fn(cached)).catch(() => undefined);
+  };
+
   return {
-    async read<T>(key: string, load: () => Promise<T>): Promise<T> {
+    async read<T>(key: string, load: (cache: { update: ReturnType<typeof updateFor> }) => Promise<T>): Promise<T> {
       const accountId = queue.getSnapshot().accountId;
       let fresh: T;
       try {
-        fresh = await load();
+        fresh = await load({ update: updateFor(accountId) });
       } catch (error) {
         if (!accountId || !isNetworkFailure(error)) throw error;
         const cached = await safeGet(accountId, key);
@@ -143,13 +150,7 @@ export function createReadCache({ store, queue, ops }: { store: ReadCacheStore; 
       const cached = await safeGet(accountId, key);
       return cached === undefined ? undefined : ((await applyPending(key, cached)) as T);
     },
-    async update(key: string, fn: (cached: unknown) => unknown): Promise<void> {
-      const accountId = queue.getSnapshot().accountId;
-      if (!accountId) return;
-      const cached = await safeGet(accountId, key);
-      if (cached === undefined) return;
-      await store.put(accountId, key, fn(cached)).catch(() => undefined);
-    },
+    update: (key: string, fn: (cached: unknown) => unknown) => updateFor(queue.getSnapshot().accountId)(key, fn),
     clear: (accountId: string) => store.clear(accountId),
     clearAll: () => store.clearAll(),
   };

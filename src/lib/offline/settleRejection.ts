@@ -21,11 +21,13 @@ function errorBody(error: ApiError): Fields {
   return inner && typeof inner === 'object' ? (inner as Fields) : {};
 }
 
-function isRetryable(error: unknown): boolean {
+export function isRetryable(error: unknown): boolean {
   if (!(error instanceof ApiError)) return true;
-  const { status, code } = error;
-  return status === 0 || status >= 500 || status === 401 || status === 403 || status === 429 || code.startsWith('SYS_');
+  const { status, code, payload } = error;
+  return status === 0 || status >= 500 || status === 401 || (status === 403 && !payload) || status === 429 || code.startsWith('SYS_');
 }
+
+export const keepsRejection = (error: ApiError, spec?: ConflictAwareSpec) => !!spec?.keepWhenRejected || error.status === 403;
 
 function rejectedConflict(op: QueuedOp, error: ApiError): NewConflict {
   const reason = errorBody(error).reason;
@@ -46,7 +48,7 @@ function rejectedConflict(op: QueuedOp, error: ApiError): NewConflict {
 }
 
 function refused(op: QueuedOp, error: ApiError, spec: ConflictAwareSpec): RejectionOutcome {
-  if (spec.keepWhenRejected) return { outcome: 'conflict', conflict: rejectedConflict(op, error) };
+  if (keepsRejection(error, spec)) return { outcome: 'conflict', conflict: rejectedConflict(op, error) };
   return { outcome: 'rejected', error };
 }
 

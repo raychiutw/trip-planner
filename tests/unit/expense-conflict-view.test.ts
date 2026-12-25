@@ -81,6 +81,16 @@ describe('衝突卡片內容', () => {
     expect(view.message).toBe('這筆已被別人刪除，這次的修改沒有存進去。');
   });
 
+  it.each([
+    ['支出', { type: 'expense.patch', path: '/api/trips/t1/expenses/e1', body: { title: '居酒屋' } }, '居酒屋', '你沒有編輯這趟行程的權限，這筆沒有存進去。'],
+    ['刪除支出', { type: 'expense.delete', method: 'DELETE' as const, path: '/api/trips/t1/expenses/e1?expectedVersion=1', body: undefined, base: { title: '晚餐' } }, '晚餐', '你沒有編輯這趟行程的權限，沒有刪除。'],
+    ['新增停留點', { type: 'entry.add', method: 'POST' as const, path: '/api/trips/t1/days/1/entries', body: { name: '首里城' }, base: null }, '首里城', '你沒有編輯這趟行程的權限，這筆沒有存進去。'],
+    ['行程筆記', { type: 'note.update', path: '/api/trips/t1/notes/flights/3', body: { note: '靠窗' }, base: null }, '行程筆記', '你沒有編輯這趟行程的權限，這筆沒有存進去。'],
+  ])('沒有編輯權限的%s：說明原因，只能捨棄', (_what, c, title, message) => {
+    const view = describeConflict(record({ kind: 'rejected', theirs: null, fields: [], errorCode: 'PERM_DENIED', ...c }), ctx);
+    expect(view).toMatchObject({ tripId: 't1', title, message, problem: '沒有權限', choices: ['discard'], editHref: null });
+  });
+
   describe('停留點', () => {
     const stop = { type: 'entry.update', path: '/api/trips/t1/entries/5', base: { title: '金閣寺', start_time: '09:00', end_time: null, description: '原本' } };
 

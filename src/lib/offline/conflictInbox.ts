@@ -92,7 +92,7 @@ export function createConflictInbox({ store, queue }: { store: OfflineConflictSt
       return { outcome: 'applied', sending: false };
     }
     const op = choice === 'fixed' ? (left === 'empty' ? null : left.send) : followUp(record, choice);
-    if (op) await queue.enqueue(op);
+    if (op) await queue.enqueue(op, accountId);
     await store.remove(accountId, record.id);
     return { outcome: 'applied', sending: !!op };
   };

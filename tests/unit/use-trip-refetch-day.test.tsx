@@ -4,7 +4,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 const get = vi.hoisted(() => vi.fn());
 vi.mock('../../src/lib/api/typed', () => ({ typedApi: { get }, unwrap: (v: unknown) => v }));
 vi.mock('../../src/lib/offline', () => ({
-  getReadCache: () => ({ read: (_key: string, load: () => Promise<unknown>) => load(), update: async () => {}, peek: async () => undefined }),
+  getReadCache: () => ({ read: (_key: string, load: (cache: { update: () => Promise<void> }) => Promise<unknown>) => load({ update: async () => {} }), peek: async () => undefined }),
   onOfflineSynced: () => () => {},
   onOfflineConflict: () => () => {},
 }));

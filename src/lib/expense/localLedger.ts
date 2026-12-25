@@ -115,12 +115,17 @@ function createLocalLedger(accountId: string, tripId: string, { store, queue, fe
   };
 
   const fetchServer = async () => {
+    const isOthers = () => disposed || ![null, accountId].includes(queue.getSnapshot().accountId);
+    if (isOthers()) return;
     try {
-      server = await fetchLedger(tripId);
+      const fetched = await fetchLedger(tripId);
+      if (isOthers()) return;
+      server = fetched;
       await store.put(accountId, server).catch(() => undefined);
       ops = await readPending();
       project('ready');
     } catch (error) {
+      if (isOthers()) return;
       if (error instanceof ApiError && (error.status === 403 || error.status === 404)) {
         server = null;
         await store.remove(accountId, tripId).catch(() => undefined);
@@ -166,7 +171,7 @@ function createLocalLedger(accountId: string, tripId: string, { store, queue, fe
     async submit(op) {
       await enqueueWork(async () => {
         if (!state.canWrite) throw new Error('沒有這趟行程分帳的寫入權限');
-        await queue.enqueue(toRequest(tripId, op, currentRecord(state.ledger, op)));
+        await queue.enqueue(toRequest(tripId, op, currentRecord(state.ledger, op)), accountId);
         ops = await readPending();
         project();
       });

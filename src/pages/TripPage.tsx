@@ -258,8 +258,8 @@ function TripPage({ tripId: propTripId, noShell = false, usePortalMain = false, 
   const scrollDayRef = useRef(0);
   const jumpingRef = useRef(false);
   useEffect(() => { initialScrollDone.current = false; }, [activeTripId]);
-  useEffect(() => onOfflineConflict((op) => {
-    if (!op.type.startsWith('entry.') || op.args?.tripId !== activeTripId) return;
+  useEffect(() => onOfflineConflict((op, conflict) => {
+    if (conflict.errorCode === 'PERM_DENIED' || !op.type.startsWith('entry.') || op.args?.tripId !== activeTripId) return;
     showToast('離線時改的停留點有同步衝突', 'error', 10_000, { label: '檢視', onClick: () => navigate(`/trip/${encodeURIComponent(String(activeTripId))}/expense/conflicts`) });
   }), [activeTripId, navigate]);
 

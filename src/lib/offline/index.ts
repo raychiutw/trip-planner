@@ -4,7 +4,7 @@ import { createIdbQueueStore, type QueuedOp } from './queueStore';
 import { createIdbReadCacheStore, createReadCache, type ReadCache } from './readCache';
 import { TRIP_OFFLINE_OPS } from './tripOfflineOps';
 import { createConflictInbox, type ConflictInbox } from './conflictInbox';
-import { createIdbConflictStore } from './conflictStore';
+import { createIdbConflictStore, type ConflictRecord } from './conflictStore';
 import { EXPENSE_OFFLINE_OPS } from '../expense/ops';
 
 export const APP_OFFLINE_OPS: readonly OfflineOpSpec[] = [...TRIP_OFFLINE_OPS, ...EXPENSE_OFFLINE_OPS];
@@ -23,9 +23,10 @@ export function onOfflineRejected(listener: (rejection: OfflineRejection) => voi
   return () => { rejectionListeners.delete(listener); };
 }
 
-const conflictListeners = new Set<(op: QueuedOp) => void>();
+type ConflictListener = (op: QueuedOp, conflict: ConflictRecord) => void;
+const conflictListeners = new Set<ConflictListener>();
 
-export function onOfflineConflict(listener: (op: QueuedOp) => void): () => void {
+export function onOfflineConflict(listener: ConflictListener): () => void {
   conflictListeners.add(listener);
   return () => { conflictListeners.delete(listener); };
 }
@@ -49,7 +50,7 @@ export function getOfflineQueue(): OfflineQueue {
     onRejected: (rejection) => { for (const listener of rejectionListeners) listener(rejection); },
     onSynced: (op, response) => { for (const listener of syncedListeners) listener(op, response); },
     conflicts: conflictStore,
-    onConflict: (_conflict, op) => { for (const listener of conflictListeners) listener(op); },
+    onConflict: (conflict, op) => { for (const listener of conflictListeners) listener(op, conflict); },
   });
   return singleton;
 }
