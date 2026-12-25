@@ -299,6 +299,95 @@ describe('清單裡已有衝突，之後又存成功', () => {
   });
 });
 
+describe('較早輸入的修改不會蓋掉較晚輸入的', () => {
+  const EXP = { id: 'e1', title: '晚餐', amount: 1000, currency: 'JPY', splitMethod: 'equal', splits: [{ memberId: 'a' }] };
+  const later = (description: string, seen: string): NewQueuedOp => ({ ...edit({ description }, { description: seen }), body: { description, expectedVersion: 4 } });
+
+  it('較舊的衝突選「你的」存成功，較新的被拒絕紀錄仍在', async () => {
+    const t = await setup(stop({ description: 'C' }));
+    await t.enqueue(edit({ description: 'A' }));
+    const [older] = await t.sync();
+    t.refuse((method, _path, body) => { if (method === 'PATCH' && (body as Row).description === 'Z') throw t.fail(400, 'DATA_VALIDATION'); });
+    await t.enqueue(later('Z', 'C'));
+    await t.sync();
+    await t.inbox.resolve(older!.id, 'mine');
+    expect(t.rows[STOP]).toMatchObject({ description: 'A' });
+    expect(t.inbox.getSnapshot().items).toMatchObject([{ kind: 'rejected', body: { description: 'Z' } }]);
+  });
+
+  it('佇列裡已有較新的修改，再選舊衝突的「你的」：存成較新的', async () => {
+    const t = await setup(stop({ description: 'C' }));
+    await t.enqueue(edit({ description: 'A' }));
+    const [older] = await t.sync();
+    await t.enqueue(later('B', 'C'));
+    await t.inbox.resolve(older!.id, 'mine');
+    expect(t.rows[STOP]).toMatchObject({ description: 'B' });
+    expect(t.inbox.getSnapshot().items).toEqual([]);
+    expect(t.queue.getSnapshot().pending).toBe(0);
+  });
+
+  it('直接存檔的途中又離線改了一次：後改的留著', async () => {
+    const t = await setup(stop({ description: '原本' }, 3));
+    const saving = t.queue.stamp(edit({ description: 'A' }));
+    await t.enqueue(edit({ description: 'B' }, { description: 'A' }));
+    await t.queue.markSaved(saving);
+    expect(await t.queue.listPending()).toMatchObject([{ body: { description: 'B' } }]);
+  });
+
+  describe('刪除衝突選「保留對方的」', () => {
+    const title = (value: string, seen: string, expectedVersion: number): NewQueuedOp => ({ type: 'expense.patch', method: 'PATCH', path: EXPENSE, body: { title: value, expectedVersion }, base: { ...EXP, title: seen, version: expectedVersion } });
+    const deletedThenEdited = async () => {
+      const t = await setup({ [EXPENSE]: { ...EXP, title: '居酒屋', version: 4 } });
+      await t.enqueue(title('A', '晚餐', 3), { type: 'expense.delete', method: 'DELETE', path: `${EXPENSE}?expectedVersion=3`, base: { ...EXP, title: 'A', version: 3 } });
+      const [deletion] = await t.sync();
+      return { t, deletion: deletion! };
+    };
+
+    it('刪除前的舊修改不會取代之後的修改；接著選「你的」仍有作用', async () => {
+      const { t, deletion } = await deletedThenEdited();
+      Object.assign(t.rows[EXPENSE]!, { title: '旅伴二', version: 5 });
+      await t.enqueue(title('B', '居酒屋', 4));
+      const [, newer] = await t.sync();
+      await t.inbox.resolve(deletion.id, 'theirs');
+      expect(t.inbox.getSnapshot().items).toMatchObject([{ id: newer!.id, body: { title: 'B' }, theirs: { title: '旅伴二' } }]);
+      await t.inbox.resolve(newer!.id, 'mine');
+      expect(t.rows[EXPENSE]).toMatchObject({ title: 'B' });
+      expect(await t.conflicts.list('u1')).toEqual([]);
+    });
+
+    it('選「仍要刪除」後又和旅伴的新修改衝突：兩次修改都跟著刪除留下', async () => {
+      const { t, deletion } = await deletedThenEdited();
+      await t.enqueue({ ...title('', '', 4), body: { category: 'food', expectedVersion: 4 }, base: { ...EXP, category: null, version: 4 } });
+      t.refuse(() => { throw t.fail(0, 'NET_OFFLINE'); });
+      await t.inbox.resolve(deletion.id, 'mine');
+      t.refuse(null);
+      Object.assign(t.rows[EXPENSE]!, { category: 'transport', version: 5 });
+      expect(await t.sync()).toMatchObject([{ kind: 'deleteStale', undone: { body: { title: 'A', category: 'food' } } }]);
+    });
+
+    it('之後的修改已經存好：不再拿舊修改來問', async () => {
+      const { t, deletion } = await deletedThenEdited();
+      await t.enqueue(title('B', '居酒屋', 4));
+      await t.sync();
+      await t.inbox.resolve(deletion.id, 'theirs');
+      expect(await t.conflicts.list('u1')).toEqual([]);
+      expect(t.rows[EXPENSE]).toMatchObject({ title: 'B' });
+    });
+  });
+
+  it('舊版留下、沒有輸入時間的資料：衝突紀錄較早，佇列依排入順序', async () => {
+    const t = await setup(stop({ description: 'C' }));
+    const { fields, ...op } = { ...edit({ description: 'A' }), fields: ['description'] };
+    await t.conflicts.add('u1', { ...op, kind: 'stale', fields, theirs: { ...stopBase({ ...ORIGINAL, description: 'C' }), version: 4 } });
+    await t.store.append('u1', edit({ description: 'B' }, { description: 'A' }));
+    await t.store.append('u1', edit({ description: 'D' }, { description: 'B' }));
+    const items = await t.sync();
+    expect(items).toMatchObject([{ base: { description: '原本' }, body: { description: 'D' } }]);
+    await t.inbox.resolve(items[0]!.id, 'mine');
+    expect(t.rows[STOP]).toMatchObject({ description: 'D' });
+  });
+});
+
 describe('衝突紀錄與畫面、佇列一致', () => {
   it('合起來沒有衝突、重送時斷線：清單馬上更新，修改留在佇列', async () => {
     const t = await setup(stop({ description: 'C' }));

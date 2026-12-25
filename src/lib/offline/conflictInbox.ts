@@ -1,5 +1,5 @@
 import type { ConflictRecord, OfflineConflictStore } from './conflictStore';
-import { pick, withoutVersion } from './conflicts';
+import { pick, stampedConflict, withoutVersion } from './conflicts';
 import { dirtyFields } from './fieldMerge';
 import type { OfflineQueue } from './queueEngine';
 import type { NewQueuedOp } from './queueStore';
@@ -11,7 +11,7 @@ export interface ConflictInboxSnapshot {
   items: ConflictRecord[];
 }
 
-type QueueLike = Pick<OfflineQueue, 'getSnapshot' | 'subscribe' | 'enqueue' | 'flush'>;
+type QueueLike = Pick<OfflineQueue, 'getSnapshot' | 'subscribe' | 'enqueue' | 'flush' | 'exclusive'>;
 
 export function myChangedFields(c: ConflictRecord): string[] {
   const ours = withoutVersion(c.body);
@@ -39,7 +39,7 @@ function followUp(c: ConflictRecord, choice: ConflictChoice): NewQueuedOp | null
   }
   const keys = choice === 'mine' ? myChangedFields(c) : autoMergedFields(c);
   if (keys.length === 0) return null;
-  const target = { type: c.type, method: c.method, path: c.path, ...(c.args && { args: c.args }) };
+  const target = { type: c.type, method: c.method, path: c.path, entered: stampedConflict(c).entered, ...(c.args && { args: c.args }) };
   if (version === null) return choice === 'mine' ? { ...target, body: c.body, ...(c.base ? { base: c.base } : {}) } : null;
   return { ...target, body: { ...pick(withoutVersion(c.body), keys), expectedVersion: version }, base: c.theirs ?? undefined };
 }
@@ -79,13 +79,15 @@ export function createConflictInbox({ store, queue }: { store: OfflineConflictSt
     async resolve(id: number, choice: ConflictChoice) {
       const accountId = queue.getSnapshot().accountId;
       if (!accountId) throw new Error('尚未確認帳號');
-      const record = (await store.list(accountId)).find((c) => c.id === id);
-      if (!record) return;
-      const op = followUp(record, choice);
-      if (op) await queue.enqueue(op);
-      await store.remove(accountId, id);
+      const sending = await queue.exclusive(async () => {
+        const record = (await store.list(accountId)).find((c) => c.id === id);
+        const op = record ? followUp(record, choice) : null;
+        if (op) await queue.enqueue(op);
+        if (record) await store.remove(accountId, id);
+        return !!op;
+      });
       await refresh();
-      if (op) await queue.flush().catch(() => undefined);
+      if (sending) await queue.flush().catch(() => undefined);
     },
   };
 }
