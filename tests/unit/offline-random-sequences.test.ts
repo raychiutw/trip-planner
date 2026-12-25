@@ -193,8 +193,8 @@ async function runSequence(seed: number) {
           chosen.add(value);
           declined.delete(value);
         }
-        if (seen.kind === 'deleteStale') for (const f of FIELDS) shownBeforeDelete.add(seen.theirs?.[f]);
       }
+      for (const f of seen.kind === 'deleteStale' ? FIELDS : seen.fields) shownBeforeDelete.add(seen.theirs?.[f]);
       if (choice === 'theirs') for (const f of seen.fields) declined.add(shown[f]);
     }
     const { allApplied } = await inbox.resolveAll(picks);
