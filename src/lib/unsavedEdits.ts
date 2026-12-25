@@ -1,5 +1,6 @@
 import type { SaveFailure } from './cardSaveFailure';
 import { pick, type Fields } from './offline/fieldMerge';
+import { routes } from './routes';
 
 export type CardField = 'time' | 'note';
 
@@ -82,6 +83,12 @@ export const unsavedEdits = {
   },
   peek: (target: EditTarget) => edits.get(keyOf(target)),
   take,
+  any: () => edits.size > 0,
+  first: (): UnsavedEdit | undefined => edits.values().next().value,
+  placeOf: ({ tripId, entryId }: EditTarget): [string, { state: { scrollAnchor: string } }] => [
+    `${routes.tripsSelected(tripId)}&focus=${entryId}`,
+    { state: { scrollAnchor: `entry-${entryId}` } },
+  ],
   ofTrip: (tripId: string) => [...edits.values()].filter((edit) => edit.tripId === tripId),
   subscribe(listener: () => void): () => void {
     listeners.add(listener);

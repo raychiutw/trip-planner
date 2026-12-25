@@ -4,7 +4,6 @@ import { OfflineQueueStatus } from '../../src/components/OfflineQueueStatus';
 import { ApiError } from '../../src/lib/errors';
 import { createOfflineQueue, type OfflineSend } from '../../src/lib/offline/queueEngine';
 import { createMemoryQueueStore } from '../../src/lib/offline/queueStore';
-import { unsavedEdits } from '../../src/lib/unsavedEdits';
 
 const OPS = [{ type: 'note.create' }];
 
@@ -45,18 +44,6 @@ describe('離線佇列接上 app', () => {
 
     await waitFor(() => expect(calls).toHaveLength(2));
     await waitFor(() => expect(queue.getSnapshot().pending).toBe(0));
-  });
-
-  it('確認帳號時留著沒存到的草稿，換帳號才清掉', async () => {
-    const queue = await seededQueue(async () => ({}), 0);
-    const kept = () => unsavedEdits.ofTrip('t1').length;
-    const { rerender } = render(<OfflineQueueStatus queue={queue} userId="u1" />);
-    unsavedEdits.keep({ tripId: 't1', entryId: 1, field: 'time', base: { end: '10:30' }, mine: { end: '11:15' }, failure: { status: 500 } }, unsavedEdits.nextTurn(), () => () => undefined);
-    rerender(<OfflineQueueStatus queue={queue} userId={undefined} />);
-    rerender(<OfflineQueueStatus queue={queue} userId="u1" />);
-    expect(kept()).toBe(1);
-    rerender(<OfflineQueueStatus queue={queue} userId="u2" />);
-    expect(kept()).toBe(0);
   });
 
   it('恢復連線時重送', async () => {

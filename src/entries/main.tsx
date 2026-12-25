@@ -1,20 +1,14 @@
 import '../lib/polyfills';
 import { initSentry } from '../lib/sentry';
 import { flushPendingReports } from '../components/shared/ErrorPlaceholder';
+import { reloadOnNewWorker } from '../lib/reloadOnNewWorker';
 initSentry();
 
 // 上線後自動送出離線暫存的錯誤回報
 flushPendingReports();
 
 if ('serviceWorker' in navigator) {
-  const hadController = Boolean(navigator.serviceWorker.controller);
-  const reloadKey = 'tp-sw-controller-reload';
-  sessionStorage.removeItem(reloadKey);
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController || sessionStorage.getItem(reloadKey)) return;
-    sessionStorage.setItem(reloadKey, '1');
-    window.location.reload();
-  });
+  reloadOnNewWorker(navigator.serviceWorker);
   // SW load 失敗（iOS Chrome 偶發 TypeError/SecurityError）會讓 getRegistration 或
   // reg.update() reject。沒 catch 會 bubble 成 unhandled rejection 進 Sentry。
   // 真實 user 沒 functional impact（SW 是 enhancement），靜默吞 reject。
@@ -49,6 +43,7 @@ import ToastContainer from '../components/shared/Toast';
 import { OfflineQueueStatus } from '../components/OfflineQueueStatus';
 import { useOfflineAccessToast } from '../hooks/useOfflineAccessToast';
 import { useCurrentUser } from '../hooks/useCurrentUser';
+import { useUnsavedEditsOwner } from '../hooks/useUnsavedEditsOwner';
 import { getOfflineQueue } from '../lib/offline';
 
 /**
@@ -269,6 +264,12 @@ function OfflineQueueStatusHost() {
   return <OfflineQueueStatus queue={getOfflineQueue()} userId={user === undefined ? undefined : user?.id ?? null} />;
 }
 
+function UnsavedEditsOwner() {
+  const { user } = useCurrentUser();
+  useUnsavedEditsOwner(user === undefined ? undefined : user?.id ?? null);
+  return null;
+}
+
 /** DocumentTitleTracker — 全站掛一次 useDocumentTitle（#1696）。需在 ActiveTripProvider 內。 */
 function DocumentTitleTracker() {
   useDocumentTitle();
@@ -310,6 +311,7 @@ if (el) {
           <AccountSheetProvider>
           <DarkModeInit />
           <OfflineQueueStatusHost />
+          <UnsavedEditsOwner />
           <ToastContainer />
           <SheetRouteProvider>
           <BranchLocationTracker />

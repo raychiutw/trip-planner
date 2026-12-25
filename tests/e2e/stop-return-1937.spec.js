@@ -64,6 +64,35 @@ test('離開後才知道時間沒存到：在別頁看到通知，回去後編�
   expect(writes.at(-1)).toEqual({ end_time: '11:30', expectedVersion: 3 });
 });
 
+test('有沒存到的修改時，關閉分頁會先提醒；處理完就不提醒', async ({ page }) => {
+  const { server } = await openTimeline(page);
+  server.fail = 500;
+  await pickEnd(page);
+  await leave(page);
+  await expect(page.getByRole('button', { name: '回去處理' })).toBeVisible();
+  const asked = page.waitForEvent('dialog');
+  await page.close({ runBeforeUnload: true });
+  const dialog = await asked;
+  expect(dialog.type()).toBe('beforeunload');
+  await dialog.dismiss();
+  await page.getByRole('button', { name: '回去處理' }).click();
+  await editor(page).getByRole('button', { name: '放棄修改' }).click();
+  const closed = page.waitForEvent('close');
+  await page.close({ runBeforeUnload: true });
+  await closed;
+});
+
+test('下一頁的程式載入失敗：不自動重新載入，可以回去處理', async ({ page }) => {
+  const { server } = await openTimeline(page);
+  server.fail = 500;
+  await pickEnd(page);
+  await page.route(/ExpensePage[^/]*\.(tsx|js)/, (r) => r.abort());
+  await leave(page);
+  await expect(page.getByTestId('reload-to-continue')).toContainText('重新載入會失去還沒存到的修改，請先回去處理。');
+  await page.getByTestId('reload-to-continue').getByRole('button', { name: '回去處理' }).click();
+  await expect(editor(page).getByRole('button', { name: '11:30，結束時間' })).toBeVisible();
+});
+
 test('離開後才知道旅伴改過同一則備註：回去後先問，確認才存成我的', async ({ page }) => {
   const { server, writes } = await openTimeline(page);
   await page.getByTestId('timeline-rail-toggle-101').click();

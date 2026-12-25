@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { dismissToast, showToast } from '../components/shared/Toast';
 import { canReturnToEdit, leftSaveFailure, type SaveFailure } from '../lib/cardSaveFailure';
 import type { Fields } from '../lib/offline/fieldMerge';
-import { routes } from '../lib/routes';
 import { unsavedEdits, type CardField, type UnsavedEdit } from '../lib/unsavedEdits';
 
 interface Target {
@@ -48,7 +47,7 @@ export function useUnsavedEdit({ tripId, entryId, field, poiId, name, ready }: T
         unsavedEdits.keep({ ...target, ...draft, failure }, turn, () => {
           const notice = showToast(message, 'error', 10_000, {
             label: '回去處理',
-            onClick: () => navigate(`${routes.tripsSelected(target.tripId)}&focus=${target.entryId}`, { state: { scrollAnchor: `entry-${target.entryId}` } }),
+            onClick: () => navigate(...unsavedEdits.placeOf(target)),
           });
           return () => dismissToast(notice);
         });
