@@ -11,7 +11,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useAutosave } from '../../src/hooks/useAutosave';
-import { ApiError } from '../../src/lib/errors';
 
 vi.mock('../../src/lib/networkBus', () => ({
   registerNetworkCallbacks: () => () => {},
@@ -54,52 +53,52 @@ describe('useAutosave — in-flight 競態（Codex #4）', () => {
     await act(async () => { late.reject(new Error('晚到失敗')); });
     expect(await oldFlush).toBe(false);
     await act(async () => { expect(await result.current.flush()).toBe(true); });
-    expect(save).toHaveBeenNthCalledWith(2, { note: '新的內容' }, undefined);
+    expect(save).toHaveBeenNthCalledWith(2, { note: '新的內容' });
     expect(result.current.hasUnsaved()).toBe(false);
   });
 
-  it('切換 entity 後舊回覆不改新 entity 的 pending、版本或結果', async () => {
+  it('切換 entity 後舊回覆不改新 entity 的 pending 或結果', async () => {
     const oldSave = deferred<Record<string, unknown>>();
     const saveA = vi.fn().mockReturnValue(oldSave.promise);
     const saveB = vi.fn().mockResolvedValueOnce({ version: 11 }).mockResolvedValueOnce({ version: 12 });
     const { result, rerender } = renderHook(
-      ({ scopeKey, initialVersion, save }) => useAutosave<{ note: string }>({
-        scopeKey, initialVersion, save, debounceMs: 800,
+      ({ scopeKey, save }) => useAutosave<{ note: string }>({
+        scopeKey, save, debounceMs: 800,
       }),
-      { initialProps: { scopeKey: 'trip-A:entry-1', initialVersion: 1, save: saveA } },
+      { initialProps: { scopeKey: 'trip-A:entry-1', save: saveA } },
     );
 
     act(() => { result.current.patch({ note: 'A 的值' }); });
     await act(async () => { await vi.advanceTimersByTimeAsync(800); });
-    rerender({ scopeKey: 'trip-B:entry-1', initialVersion: 10, save: saveB });
+    rerender({ scopeKey: 'trip-B:entry-1', save: saveB });
     act(() => { result.current.patch({ note: 'B 的值' }); });
     await act(async () => { await vi.advanceTimersByTimeAsync(800); });
-    expect(saveB).toHaveBeenCalledWith({ note: 'B 的值' }, 10);
+    expect(saveB).toHaveBeenCalledWith({ note: 'B 的值' });
 
     await act(async () => { oldSave.resolve({ version: 2 }); });
     act(() => { result.current.patch({ note: 'B 的後續值' }); });
     await act(async () => { await vi.advanceTimersByTimeAsync(800); });
-    expect(saveB).toHaveBeenLastCalledWith({ note: 'B 的後續值' }, 11);
+    expect(saveB).toHaveBeenLastCalledWith({ note: 'B 的後續值' });
     expect(result.current.hasPending).toBe(false);
   });
 
-  it('A→B→A 保留 A 尚未送出的編輯，回來後才用 A 的版本儲存', async () => {
+  it('A→B→A 保留 A 尚未送出的編輯，回來後才儲存', async () => {
     const saveA = vi.fn().mockResolvedValue({ version: 2 });
     const saveB = vi.fn().mockResolvedValue({ version: 11 });
     const { result, rerender } = renderHook(
-      ({ scopeKey, initialVersion, save }) => useAutosave<{ note: string }>({
-        scopeKey, initialVersion, save, debounceMs: 800,
+      ({ scopeKey, save }) => useAutosave<{ note: string }>({
+        scopeKey, save, debounceMs: 800,
       }),
-      { initialProps: { scopeKey: 'trip-A:entry-1', initialVersion: 1, save: saveA } },
+      { initialProps: { scopeKey: 'trip-A:entry-1', save: saveA } },
     );
 
     act(() => { result.current.patch({ note: 'A 待存' }); });
-    rerender({ scopeKey: 'trip-B:entry-1', initialVersion: 10, save: saveB });
+    rerender({ scopeKey: 'trip-B:entry-1', save: saveB });
     expect(result.current.hasPending).toBe(false);
-    rerender({ scopeKey: 'trip-A:entry-1', initialVersion: 1, save: saveA });
+    rerender({ scopeKey: 'trip-A:entry-1', save: saveA });
     expect(result.current.hasPending).toBe(true);
     await act(async () => { expect(await result.current.flush()).toBe(true); });
-    expect(saveA).toHaveBeenCalledWith({ note: 'A 待存' }, 1);
+    expect(saveA).toHaveBeenCalledWith({ note: 'A 待存' });
     expect(saveB).not.toHaveBeenCalled();
   });
 
@@ -107,70 +106,42 @@ describe('useAutosave — in-flight 競態（Codex #4）', () => {
     const saveA = vi.fn().mockResolvedValue({ version: 2 });
     const saveB = vi.fn().mockResolvedValue({ version: 11 });
     const { result, rerender } = renderHook(
-      ({ scopeKey, initialVersion, save }) => useAutosave<{ note: string }>({
-        scopeKey, initialVersion, save, debounceMs: 800,
+      ({ scopeKey, save }) => useAutosave<{ note: string }>({
+        scopeKey, save, debounceMs: 800,
       }),
-      { initialProps: { scopeKey: 'trip-A:entry-1', initialVersion: 1, save: saveA } },
+      { initialProps: { scopeKey: 'trip-A:entry-1', save: saveA } },
     );
 
     act(() => { result.current.patch({ note: 'A 的待存值' }); });
-    rerender({ scopeKey: 'trip-B:entry-1', initialVersion: 10, save: saveB });
+    rerender({ scopeKey: 'trip-B:entry-1', save: saveB });
     await act(async () => { await vi.advanceTimersByTimeAsync(800); });
-    expect(saveA).toHaveBeenCalledWith({ note: 'A 的待存值' }, 1);
+    expect(saveA).toHaveBeenCalledWith({ note: 'A 的待存值' });
     expect(result.current.state).toBe('idle');
 
     act(() => { result.current.patch({ note: 'B 的值' }); });
     await act(async () => { expect(await result.current.flush()).toBe(true); });
-    expect(saveB).toHaveBeenCalledWith({ note: 'B 的值' }, 10);
+    expect(saveB).toHaveBeenCalledWith({ note: 'B 的值' });
   });
-  it('OCC 重試只消耗自己的批次，重試期間的新編輯接著儲存', async () => {
-    const retry = deferred<Record<string, unknown>>();
+  it('儲存失敗保留同欄新值及異欄舊值，flush 回報未存後仍可重試', async () => {
+    const first = deferred<Record<string, unknown>>();
     const save = vi.fn()
-      .mockRejectedValueOnce(new ApiError('STALE_ENTRY', 409))
-      .mockReturnValueOnce(retry.promise)
-      .mockResolvedValueOnce({ version: 5 });
-    const { result } = renderHook(() => useAutosave<{ note: string }>({
-      debounceMs: 800,
-      initialVersion: 2,
-      scopeKey: 'test-entry',
-      save,
-      onStale: async () => 3,
-    }));
-
-    act(() => { result.current.patch({ note: '第一版' }); });
-    await act(async () => { await vi.advanceTimersByTimeAsync(800); });
-    expect(save).toHaveBeenNthCalledWith(2, { note: '第一版' }, 3);
-
-    act(() => { result.current.patch({ note: '重試期間的新值' }); });
-    await act(async () => { retry.resolve({ version: 4 }); });
-    await act(async () => { await vi.advanceTimersByTimeAsync(800); });
-
-    expect(save).toHaveBeenNthCalledWith(3, { note: '重試期間的新值' }, 4);
-    expect(result.current.hasPending).toBe(false);
-  });
-
-  it('OCC 重試失敗保留同欄新值及異欄舊值，flush 回報未存後仍可重試', async () => {
-    const conflictRetry = deferred<Record<string, unknown>>();
-    const save = vi.fn()
-      .mockRejectedValueOnce(new ApiError('STALE_ENTRY', 409))
-      .mockReturnValueOnce(conflictRetry.promise)
+      .mockReturnValueOnce(first.promise)
       .mockResolvedValueOnce({ version: 4 });
     const { result } = renderHook(() => useAutosave<{ note: string; description: string }>({
-      scopeKey: 'test-entry', initialVersion: 1, debounceMs: 800, save,
-      onStale: async () => 3,
+      scopeKey: 'test-entry', debounceMs: 800, save,
     }));
 
     act(() => { result.current.patch({ note: '舊備註', description: '保留說明' }); });
     await act(async () => { await vi.advanceTimersByTimeAsync(800); });
     act(() => { result.current.patch({ note: '新備註' }); });
     const flush = result.current.flush();
-    await act(async () => { conflictRetry.reject(new Error('暫時故障')); });
+    await act(async () => { first.reject(new Error('暫時故障')); });
     expect(await flush).toBe(false);
     expect(result.current.state).toBe('error');
     expect(result.current.hasPending).toBe(true);
 
     await act(async () => { await result.current.retry(); });
-    expect(save).toHaveBeenNthCalledWith(3, { note: '新備註', description: '保留說明' }, 3);
+    expect(save).toHaveBeenNthCalledWith(2, { note: '新備註', description: '保留說明' });
     expect(result.current.hasPending).toBe(false);
   });
 
@@ -192,7 +163,7 @@ describe('useAutosave — in-flight 競態（Codex #4）', () => {
     expect(flushed).toBe(false);
     expect(result.current.state).toBe('saving');
     await act(async () => { await vi.advanceTimersByTimeAsync(800); });
-    expect(save).toHaveBeenNthCalledWith(2, { note: '第二批' }, 2);
+    expect(save).toHaveBeenNthCalledWith(2, { note: '第二批' });
     await act(async () => { second.resolve({ version: 3 }); await flush; });
     expect(flushed).toBe(true);
   });
@@ -212,7 +183,7 @@ describe('useAutosave — in-flight 競態（Codex #4）', () => {
   it('save 進行中再 patch → save 完成後接著存第二批（不遺失最後編輯）', async () => {
     const d1 = deferred<Record<string, unknown>>();
     const d2 = deferred<Record<string, unknown>>();
-    const save = vi.fn<(b: Partial<{ note: string }>, v: number | undefined) => Promise<Record<string, unknown>>>()
+    const save = vi.fn<(b: Partial<{ note: string }>) => Promise<Record<string, unknown>>>()
       .mockReturnValueOnce(d1.promise)
       .mockReturnValueOnce(d2.promise);
     const { result } = renderHook(() => useAutosave<{ note: string }>({ scopeKey: 'test-entry', debounceMs: 800, save }));
@@ -221,7 +192,7 @@ describe('useAutosave — in-flight 競態（Codex #4）', () => {
     act(() => { result.current.patch({ note: 'A' }); });
     await act(async () => { await vi.advanceTimersByTimeAsync(800); });
     expect(save).toHaveBeenCalledTimes(1);
-    expect(save).toHaveBeenLastCalledWith({ note: 'A' }, undefined);
+    expect(save).toHaveBeenLastCalledWith({ note: 'A' });
 
     // save 尚未回 → 第二批 patch；新 debounce fire 撞 inFlight → return
     act(() => { result.current.patch({ note: 'B' }); });
@@ -232,14 +203,14 @@ describe('useAutosave — in-flight 競態（Codex #4）', () => {
     await act(async () => { d1.resolve({ version: 2 }); });
     await act(async () => { await vi.advanceTimersByTimeAsync(800); });
     expect(save).toHaveBeenCalledTimes(2);
-    expect(save).toHaveBeenLastCalledWith({ note: 'B' }, 2); // 第二批，用 save 回的新 version
+    expect(save).toHaveBeenLastCalledWith({ note: 'B' }); // 第二批
 
     await act(async () => { d2.resolve({ version: 3 }); });
   });
 
   it('save 完成時無 pending → 不多餘 reschedule', async () => {
     const d1 = deferred<Record<string, unknown>>();
-    const save = vi.fn<(b: Partial<{ note: string }>, v: number | undefined) => Promise<Record<string, unknown>>>()
+    const save = vi.fn<(b: Partial<{ note: string }>) => Promise<Record<string, unknown>>>()
       .mockReturnValueOnce(d1.promise);
     const { result } = renderHook(() => useAutosave<{ note: string }>({ scopeKey: 'test-entry', debounceMs: 800, save }));
 
@@ -251,7 +222,7 @@ describe('useAutosave — in-flight 競態（Codex #4）', () => {
   });
 
   it('save 失敗 → 保留 pending 等 manual retry，不自動重排（避免無限重試）', async () => {
-    const save = vi.fn<(b: Partial<{ note: string }>, v: number | undefined) => Promise<Record<string, unknown>>>()
+    const save = vi.fn<(b: Partial<{ note: string }>) => Promise<Record<string, unknown>>>()
       .mockRejectedValueOnce(new Error('boom'));
     const { result } = renderHook(() => useAutosave<{ note: string }>({ scopeKey: 'test-entry', debounceMs: 800, save }));
 
@@ -282,7 +253,7 @@ describe('useAutosave — in-flight 競態（Codex #4）', () => {
 
   it('unmount 後 in-flight save resolve → 不排新 reschedule timer（Codex #2）', async () => {
     const d1 = deferred<Record<string, unknown>>();
-    const save = vi.fn<(b: Partial<{ note: string }>, v: number | undefined) => Promise<Record<string, unknown>>>()
+    const save = vi.fn<(b: Partial<{ note: string }>) => Promise<Record<string, unknown>>>()
       .mockReturnValueOnce(d1.promise);
     const { result, unmount } = renderHook(() => useAutosave<{ note: string }>({ scopeKey: 'test-entry', debounceMs: 800, save }));
 
@@ -299,7 +270,7 @@ describe('useAutosave — in-flight 競態（Codex #4）', () => {
 
   it('flush() 撞 in-flight save → await 到 save resolve 才完成（barrier，桌機備註 stale-on-return 修）', async () => {
     const d1 = deferred<Record<string, unknown>>();
-    const save = vi.fn<(b: Partial<{ note: string }>, v: number | undefined) => Promise<Record<string, unknown>>>()
+    const save = vi.fn<(b: Partial<{ note: string }>) => Promise<Record<string, unknown>>>()
       .mockReturnValueOnce(d1.promise);
     const { result } = renderHook(() => useAutosave<{ note: string }>({ scopeKey: 'test-entry', debounceMs: 800, save }));
 

@@ -4,7 +4,8 @@ import { mapRow } from '../lib/mapRow';
 import { ApiError } from '../lib/errors';
 import { showErrorToast } from '../components/shared/Toast';
 import type { Trip, Day, DaySummary } from '../types/trip';
-import { getReadCache, onOfflineSynced } from '../lib/offline';
+import type { QueuedOp } from '../lib/offline/queueStore';
+import { getReadCache, onOfflineConflict, onOfflineSynced } from '../lib/offline';
 import { dayKey, daysKey, tripMetaKey } from '../lib/offline/tripOfflineOps';
 import { isNetworkFailure } from '../lib/offline/readCache';
 
@@ -220,11 +221,13 @@ export function useTrip(tripId: string | null): UseTripReturn {
 
   useEffect(() => {
     if (!tripId) return;
-    return onOfflineSynced((op) => {
+    const reload = (op: QueuedOp) => {
       if (op.args?.tripId !== tripId || !op.type.startsWith('entry.')) return;
       const dayNum = Number(op.args.dayNum);
       if (Number.isInteger(dayNum)) refetchDay(dayNum);
-    });
+    };
+    const stops = [onOfflineSynced(reload), onOfflineConflict(reload)];
+    return () => stops.forEach((stop) => stop());
   }, [tripId, refetchDay]);
 
   /* --- Refetch the current day (legacy alias for refetchDay(currentDayNum)) --- */

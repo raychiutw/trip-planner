@@ -12,9 +12,8 @@ import DiscardPrompt from './DiscardPrompt';
 import FormTitleBar, { type FormTitleBarProps } from './FormTitleBar';
 
 export interface FormAutosave {
-  readonly pending: boolean;
+  pending: boolean;
   flush: () => Promise<boolean>;
-  discard?: () => void;
 }
 
 export interface FormSheetStep {
@@ -35,7 +34,7 @@ export interface FormSheetProps {
   title: string;
   testId: string;
   onClose: () => void;
-  submit?: { label: string; onSubmit: () => void; disabled?: boolean; busy?: boolean; testId?: string; text?: boolean };
+  submit?: { label: string; onSubmit: () => void; disabled?: boolean; busy?: boolean; testId?: string; text?: boolean; shortcut?: boolean };
   autosave?: FormAutosave & { testId?: string };
   closeAt?: 'start';
   dirty?: boolean;
@@ -103,9 +102,9 @@ export default function FormSheet({ title, testId, onClose, submit, autosave, cl
     setConfirming(null);
   }, [confirming]);
   const discard = () => {
+    if (busy) return;
     leavingRef.current = true;
     setConfirming(null);
-    if (!confirming?.stepOnly) autosave?.discard?.();
     confirming?.go();
   };
 
@@ -158,10 +157,26 @@ export default function FormSheet({ title, testId, onClose, submit, autosave, cl
     wasInStepRef.current = inStep;
   }, [inStep, stepKey]);
 
+  const trySubmit = () => {
+    if (submit && !submit.disabled && !busy && !confirming) submit.onSubmit();
+  };
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (submit && !submit.disabled && !busy) submit.onSubmit();
+    trySubmit();
   };
+  const trySubmitRef = useRef(trySubmit);
+  trySubmitRef.current = trySubmit;
+  const shortcut = !!submit?.shortcut && !inStep;
+  useEffect(() => {
+    if (!shortcut) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat || e.defaultPrevented || !(e.metaKey || e.ctrlKey) || (e.key !== 'Enter' && e.key !== 's')) return;
+      e.preventDefault();
+      trySubmitRef.current();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [shortcut]);
 
   const shouldBlock: BlockerFunction = ({ currentLocation, nextLocation, historyAction }) => {
     if (leavingRef.current || sheetRoute?.isClosing()) return false;
@@ -240,7 +255,7 @@ export default function FormSheet({ title, testId, onClose, submit, autosave, cl
           >
             {!inStep && discardMenu}
           </FormTitleBar>
-          {error && <FormErrorBanner message={error} testId={errorTestId} onRetry={onRetry} />}
+          {error && <FormErrorBanner message={error} testId={errorTestId} onRetry={onRetry && (() => { if (!confirming) onRetry(); })} />}
           <div className="tp-form-sheet-content">{children}</div>
         </form>
         {step && (

@@ -42,7 +42,7 @@ describe('EntryTimeChip（獨立 render）', () => {
     pickIn('開始時間', '09', '30');
     fireEvent.click(screen.getByText('完成'));
     await waitFor(() => expect(mutations.updateEntry).toHaveBeenCalledTimes(1));
-    expect(mutations.updateEntry).toHaveBeenCalledWith('t1', 42, 1, { start_time: '09:30' }, { queueWhenOffline: true });
+    expect(mutations.updateEntry).toHaveBeenCalledWith('t1', 42, 1, { start_time: '09:30' }, expect.objectContaining({ queueWhenOffline: true }));
   });
   it('沒改 → Escape 關閉，不呼叫 module', () => {
     render(<EntryTimeChip tripId="t1" entryId={42} dayNum={1} start="13:00" end="14:00" />);

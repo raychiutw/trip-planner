@@ -3,7 +3,7 @@
  *
  * Routes: `/trip/:tripId/stop/:entryId/(edit|places|place-info|change-poi)`
  * （由 main.tsx 的 SheetRoutes 畫出：手機是底部視窗，720 以上在右欄；四個網址共用同一份畫面，往下一步推入）。
- * 時間與說明在停下 800ms 後儲存；正選與備選即時送出；地點資訊、換景點按 ✓ 才送出。
+ * 時間與說明、地點資訊、換景點按 ✓ 才送出；正選與備選即時送出。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -18,20 +18,20 @@ import StopPlaces, { type StopPlace } from '../components/trip/StopPlaces';
 import { useCloseSheet, useSheetStepBack } from '../contexts/SheetRouteContext';
 import { canEditTrip, useMyTrips } from '../hooks/useMyTrips';
 import { useRequireAuth } from '../hooks/useRequireAuth';
+import { readStop, useStopForm } from '../hooks/useStopForm';
 import type { StepBar } from '../hooks/useStepBar';
 import { getReadCache } from '../lib/offline';
-import { dayKey, entryKey } from '../lib/offline/tripOfflineOps';
+import { dayKey } from '../lib/offline/tripOfflineOps';
 import { useTripDays, useTripDestinations } from '../hooks/useTripRead';
 import { shortenDateLabel } from '../lib/entryAction';
 import { POI_TYPE_LABELS, type PoiType } from '../lib/poiCategory';
 import { routes } from '../lib/routes';
 import { typedApi, unwrap } from '../lib/api/typed';
-import { setMaster, deleteEntry, updateEntry, removeAlternate, reorderAlternates } from '../lib/entryMutations';
+import { setMaster, deleteEntry, removeAlternate, reorderAlternates } from '../lib/entryMutations';
 import type { ErrorCodeType } from '../types/api';
 import { ApiError } from '../lib/errors';
 import { noticeRecompute, STOP_DELETED_RECOMPUTE_FAILED } from '../lib/recomputeNotice';
 import { EVENT } from '../lib/events';
-import { cappedSave } from '../lib/cappedSave';
 import { coordOf, selectDefaultCenter } from '../lib/locationPicker';
 import { haversineMeters, avgLatLng, CROSS_REGION_THRESHOLD_M, type LatLng } from '../lib/geo';
 
@@ -53,6 +53,7 @@ interface EntryApi {
   master?: PlaceApi | null;
   alternates?: PlaceApi[];
   entryPoisVersion?: string | number | null;
+  version?: number;
 }
 
 interface DayRow {
@@ -117,14 +118,6 @@ function extractSiblingCoords(
   return out;
 }
 
-interface StopForm {
-  startTime: string;
-  endTime: string;
-  description: string;
-}
-
-const EMPTY_FORM: StopForm = { startTime: '', endTime: '', description: '' };
-
 export default function EditEntryPage() {
   const { tripId, entryId } = useParams<{ tripId: string; entryId: string }>();
   return <EditEntryPageContent key={`${tripId}:${entryId}`} />;
@@ -164,10 +157,11 @@ function EditEntryPageContent() {
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const [form, setForm] = useState<StopForm>(EMPTY_FORM);
-  const [saved, setSaved] = useState<StopForm>(EMPTY_FORM);
-  const [failed, setFailed] = useState<StopForm | null>(null);
-  const setField = (field: keyof StopForm) => (value: string) => setForm((f) => ({ ...f, [field]: value }));
+  const { data: daysIndex, status: daysStatus, retry: retryDays } = useTripDays<DayRow>(tripId);
+  const day = daysIndex?.find((d) => d.id === entry?.dayId) ?? null;
+  const dayNum = day?.dayNum ?? null;
+  const stop = useStopForm(tripId, entryId, dayNum);
+  const { accept } = stop;
 
   const applyDay = useCallback((dayData: DayApi) => {
     const timeline = Array.isArray(dayData.timeline) ? dayData.timeline : [];
@@ -191,12 +185,10 @@ function EditEntryPageContent() {
     let cancelled = false;
     (async () => {
       try {
-        const data = await getReadCache().read(entryKey(tripId, entryId), async () => unwrap(await typedApi.get('/api/trips/{id}/entries/{eid}', { path: { id: tripId, eid: String(entryId) } })) as unknown as EntryApi);
+        const data = await readStop<EntryApi>(tripId, entryId);
         if (cancelled) return;
-        const loaded = { startTime: data.startTime ?? '', endTime: data.endTime ?? '', description: data.description ?? '' };
         setEntry(data);
-        setForm(loaded);
-        setSaved(loaded);
+        accept(data);
         const master = placeFrom(data.master);
         if (master) setMasterSummary(master);
         setAlternates(placesFrom(data.alternates ?? []));
@@ -206,11 +198,8 @@ function EditEntryPageContent() {
       }
     })();
     return () => { cancelled = true; };
-  }, [signedIn, tripId, entryId]);
+  }, [signedIn, tripId, entryId, accept]);
 
-  const { data: daysIndex, status: daysStatus, retry: retryDays } = useTripDays<DayRow>(tripId);
-  const day = daysIndex?.find((d) => d.id === entry?.dayId) ?? null;
-  const dayNum = day?.dayNum ?? null;
   // 2026-07-06 車程重算：entry 所在 dayNum，變更時只重算這一天；還不知道 → null → 全 trip 重算。
   const entryDayNumRef = useRef<number | null>(null);
   entryDayNumRef.current = dayNum;
@@ -229,16 +218,8 @@ function EditEntryPageContent() {
     else setDayAttempt((n) => n + 1);
   };
 
-  const { startTime, endTime, description } = form;
-  const endBeforeStart = !!startTime && !!endTime && startTime >= endTime;
+  const { startTime, endTime, description } = stop.form;
   const stayMinutes = durationMinutes(startTime, endTime);
-  const dirty = startTime !== saved.startTime || endTime !== saved.endTime || description !== saved.description;
-  const formRef = useRef({ form, saved });
-  formRef.current = { form, saved };
-  const formDirty = () => {
-    const { form: now, saved: was } = formRef.current;
-    return now.startTime !== was.startTime || now.endTime !== was.endTime || now.description !== was.description;
-  };
 
   // Cross-region warning for master swap confirm modal.
   // 新 master vs 當日其他 entries 平均座標 > CROSS_REGION_THRESHOLD_M → 紅字提示。
@@ -255,63 +236,16 @@ function EditEntryPageContent() {
     return `新正選距離本日其他點約 ${km} km，可能跨區，前後車程會誤算。確定要設為正選？`;
   }, [altSwapConfirm, siblingMasterCoords]);
 
-  const openRef = useRef(true);
-  useEffect(() => {
-    openRef.current = true;
-    return () => { openRef.current = false; };
-  }, []);
-
-  const saveTaskRef = useRef<Promise<boolean> | null>(null);
-  const save = useCallback((): Promise<boolean> => {
-    if (saveTaskRef.current) return saveTaskRef.current;
-    const send = async () => {
-      const { form: now, saved: was } = formRef.current;
-      const body: Record<string, unknown> = {};
-      if (now.startTime !== was.startTime) body.start_time = now.startTime || null;
-      if (now.endTime !== was.endTime) body.end_time = now.endTime || null;
-      if (now.description !== was.description) body.description = now.description.trim() ? now.description : null;
-      if (Object.keys(body).length === 0) return true;
-      if (now.startTime && now.endTime && now.startTime >= now.endTime) {
-        setError('結束時間要晚於開始時間，改好才能儲存。');
-        return false;
-      }
-      try {
-        const r = await updateEntry(tripId, entryId, entryDayNumRef.current, body, { queueWhenOffline: true });
-        if (!r.ok) throw new Error(r.message || '儲存失敗，請稍後再試。');
-        noticeRecompute(r.recompute);
-        setSaved(now);
-        formRef.current = { ...formRef.current, saved: now };
-        setFailed(null);
-        setError(null);
-        return true;
-      } catch (err) {
-        setFailed(now);
-        setError(err instanceof Error ? err.message : '儲存失敗，請稍後再試。');
-        return false;
-      }
-    };
-    const task = send().finally(() => { saveTaskRef.current = null; });
-    saveTaskRef.current = task;
-    return task;
-  }, [tripId, entryId]);
-
-  useEffect(() => {
-    if (!dirty || endBeforeStart || failed === form) return;
-    const timer = setTimeout(() => void save(), 800);
-    return () => clearTimeout(timer);
-  }, [dirty, endBeforeStart, failed, form, saved, save]);
-
-  const allSaved = async () => {
-    const saveForm = async () => {
-      while (saveTaskRef.current || formDirty()) {
-        if (!await save()) return false;
-      }
-      return true;
-    };
-    const formSaved = await cappedSave(saveForm());
-    if (!openRef.current) return false;
-    if (!formSaved) setError((e) => e ?? '還沒儲存完成。可以再按一次 ✓，或捨棄變更。');
-    return formSaved;
+  const [confirmingKeep, setConfirmingKeep] = useState(false);
+  const save = async (keepMine: boolean) => {
+    setConfirmingKeep(false);
+    setError(null);
+    if (await stop.save({ keepMine })) close();
+  };
+  const submitStop = () => {
+    if (altSwapConfirm || altRemoveConfirm || showDeleteStopConfirm || confirmingKeep) return;
+    if (stop.conflictLabels) setConfirmingKeep(true);
+    else void save(false);
   };
 
   // round 9 fix: refreshEntryPois 回傳新的 master + version 供 caller decision logic
@@ -332,6 +266,7 @@ function EditEntryPageContent() {
         typedApi.get('/api/trips/{id}/entries/{eid}', { path: { id: tripId, eid: String(entryId) } }).then(unwrap) as unknown as Promise<EntryApi>,
         typedApi.get('/api/trips/{id}/days', { path: { id: tripId } }).then(unwrap) as unknown as Promise<DayRow[]>,
       ]);
+      accept(data);
       const current = days.find((d) => d.id === data.dayId);
       if (!current) return null;
       const dayData = unwrap(await typedApi.get('/api/trips/{id}/days/{num}', {
@@ -349,7 +284,7 @@ function EditEntryPageContent() {
       // refresh 失敗不阻擋，UI 維持上次狀態
       return null;
     }
-  }, [tripId, entryId, applyDay]);
+  }, [tripId, entryId, applyDay, accept]);
 
   // 備選排序／移除收到 409 STALE_ENTRY：先重抓 entryPoisVersion，否則版本卡在舊值，
   // 之後每次操作都必然 409，只能整頁重載。不自動 retry —— 排序的 newOrder 與移除對象
@@ -485,20 +420,6 @@ function EditEntryPageContent() {
     }
   }, [tripId, entryId, close]);
 
-  // ⌘S／⌘Enter 立即儲存；確認視窗開著時不介入。
-  const confirming = !!altSwapConfirm || !!altRemoveConfirm || showDeleteStopConfirm;
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.repeat || e.defaultPrevented || confirming) return;
-      if ((e.metaKey || e.ctrlKey) && (e.key === 'Enter' || e.key === 's')) {
-        e.preventDefault();
-        void save();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [save, confirming]);
-
   const [bar, setBar] = useState<StepBar | null>(null);
   const stepDoneRef = useRef(false);
   const reportBar = useCallback((next: StepBar | null) => {
@@ -539,7 +460,7 @@ function EditEntryPageContent() {
   if (!signedIn) return null;
   if (viewOnly) {
     return (
-      <FormSheet routed title="編輯停留點" testId="edit-entry-page" onClose={close} autosave={{ pending: false, flush: async () => true, testId: 'edit-entry-done' }}>
+      <FormSheet routed title="編輯停留點" testId="edit-entry-page" onClose={close}>
         <p className="tp-form-status">你是檢視成員，只能看</p>
       </FormSheet>
     );
@@ -605,7 +526,7 @@ function EditEntryPageContent() {
           initialTab={query.get('tab')}
           ready={!!entry}
           currentName={masterSummary?.name}
-          time={[startTime, endTime].filter(Boolean).join('–')}
+          time={[stop.saved.startTime, stop.saved.endTime].filter(Boolean).join('–')}
           center={mapCenter}
           entryPoisVersion={entryPoisVersion}
           onStale={async () => !!await refreshEntryPois()}
@@ -631,29 +552,36 @@ function EditEntryPageContent() {
         title="編輯停留點"
         testId="edit-entry-page"
         onClose={close}
-        autosave={{
-          get pending() { return !!saveTaskRef.current || formDirty(); },
-          flush: allSaved,
-          testId: 'edit-entry-done',
+        submit={{
+          label: '儲存',
+          onSubmit: submitStop,
+          disabled: !entry || stop.endBeforeStart || stop.deleted,
+          busy: stop.saving,
+          testId: 'edit-entry-submit',
+          shortcut: true,
         }}
-        error={error}
+        dirty={stop.dirty}
+        error={stop.conflictLabels
+          ? `協作者也修改了${stop.conflictLabels}。你的修改已保留；再次儲存前請確認是否覆蓋對方的版本。`
+          : error ?? stop.failure?.message}
         errorTestId="edit-entry-error"
+        onRetry={!stop.conflictLabels && !error && stop.failure?.retry ? submitStop : undefined}
         step={steps[page]}
       >
         {loadError && <p className="tp-form-status" role="alert">{loadError}</p>}
         {!entry && !loadError && <p className="tp-form-status" role="status">載入中⋯</p>}
         {entry && (
-          <>
+          <div inert={stop.saving}>
             <FormGroup>
               <FormRow label={<b>{masterSummary?.name ?? '還沒有選地點'}</b>} detail={dayLabel} testId="edit-entry-heading" />
             </FormGroup>
-            <FormGroup title="時間" note={endBeforeStart ? '結束時間要晚於開始時間。' : '停留時間會自動算出。'} noteTone={endBeforeStart ? 'error' : undefined} testId="edit-entry-time-section">
-              <FormTimeRow label="開始" ariaLabel="開始時間" value={startTime} onChange={setField('startTime')} clearable testId="edit-entry-start-time" />
-              <FormTimeRow label="結束" ariaLabel="結束時間" value={endTime} onChange={setField('endTime')} clearable testId="edit-entry-end-time" />
+            <FormGroup title="時間" note={stop.endBeforeStart ? '結束時間要晚於開始時間。' : '停留時間會自動算出。'} noteTone={stop.endBeforeStart ? 'error' : undefined} testId="edit-entry-time-section">
+              <FormTimeRow label="開始" ariaLabel="開始時間" value={startTime} onChange={stop.setField('startTime')} clearable testId="edit-entry-start-time" />
+              <FormTimeRow label="結束" ariaLabel="結束時間" value={endTime} onChange={stop.setField('endTime')} clearable testId="edit-entry-end-time" />
               <FormRow label="停留" value={stayMinutes === null ? '—' : formatDuration(stayMinutes)} testId="edit-entry-duration" />
             </FormGroup>
             <FormGroup title="說明">
-              <FormTextAreaRow label="說明" placeholder="想記下的事" value={description} onChange={setField('description')} maxLength={2000} testId="edit-entry-description-input" />
+              <FormTextAreaRow label="說明" placeholder="想記下的事" value={description} onChange={stop.setField('description')} maxLength={2000} testId="edit-entry-description-input" />
             </FormGroup>
             <FormGroup title="地點" note={placesFailed ? PLACES_FAILED : undefined} noteTone="error" testId="edit-entry-place">
               {masterSummary && <FormRow label={<b>{masterSummary.name}</b>} detail={placeDetail} />}
@@ -663,7 +591,7 @@ function EditEntryPageContent() {
             <FormGroup>
               <FormRow label="刪除停留點" action danger onPress={() => setShowDeleteStopConfirm(true)} disabled={deleting} testId="edit-entry-delete-stop" />
             </FormGroup>
-          </>
+          </div>
         )}
       </FormSheet>
 
@@ -699,6 +627,15 @@ function EditEntryPageContent() {
         busy={deleting}
         onConfirm={() => void handleDeleteStop()}
         onCancel={() => setShowDeleteStopConfirm(false)}
+      />
+      <ConfirmModal
+        open={confirmingKeep}
+        title="保留你的版本？"
+        message={`協作者也修改了${stop.conflictLabels}。繼續會以你的版本覆蓋對方的版本。`}
+        confirmLabel="保留我的版本"
+        cancelLabel="繼續編輯"
+        onConfirm={() => void save(true)}
+        onCancel={() => setConfirmingKeep(false)}
       />
     </>
   );

@@ -103,6 +103,7 @@ const id = (v: number | string) => String(v);
 
 export interface OfflineOption {
   queueWhenOffline?: boolean;
+  base?: Record<string, unknown>;
 }
 
 type CallAfter<T> = Parameters<typeof call<T>>[1];
@@ -182,7 +183,7 @@ export function updateEntry<T = Record<string, unknown>>(tripId: string, entryId
   const send = () => typedApiRaw.patch('/api/trips/{id}/entries/{eid}', { path: { id: tripId, eid: id(eid) }, body });
   const after: CallAfter<T> = { tripId, entryId: eid, dayNums: [dayNum], recompute: true };
   if (!fields) return call<T>(send, after);
-  return callOrQueue<T>({ type: 'entry.update', method: 'PATCH', path: `${tripPath(tripId)}/entries/${eid}`, body, args: { tripId, dayNum, entryId: eid, fields } },
+  return callOrQueue<T>({ type: 'entry.update', method: 'PATCH', path: `${tripPath(tripId)}/entries/${eid}`, body, base: opts.base, args: { tripId, dayNum, entryId: eid } },
     send, after, {} as T);
 }
 

@@ -39,8 +39,9 @@ function followUp(c: ConflictRecord, choice: ConflictChoice): NewQueuedOp | null
   }
   const keys = choice === 'mine' ? myChangedFields(c) : autoMergedFields(c);
   if (keys.length === 0) return null;
-  if (version === null) return choice === 'mine' ? { type: c.type, method: c.method, path: c.path, body: c.body, ...(c.base ? { base: c.base } : {}) } : null;
-  return { type: c.type, method: c.method, path: c.path, body: { ...pick(withoutVersion(c.body), keys), expectedVersion: version }, base: c.theirs ?? undefined };
+  const target = { type: c.type, method: c.method, path: c.path, ...(c.args && { args: c.args }) };
+  if (version === null) return choice === 'mine' ? { ...target, body: c.body, ...(c.base ? { base: c.base } : {}) } : null;
+  return { ...target, body: { ...pick(withoutVersion(c.body), keys), expectedVersion: version }, base: c.theirs ?? undefined };
 }
 
 export function createConflictInbox({ store, queue }: { store: OfflineConflictStore; queue: QueueLike }) {

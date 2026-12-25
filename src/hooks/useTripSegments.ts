@@ -31,6 +31,7 @@ export interface TripSegment {
   source: string | null;
   computedAt: number | null;
   updatedAt: number | null;
+  version?: number;
   /** v2.55.46: 1 = 同一地點/免交通（收合此段）；null = 正常交通段。 */
   noTravel: number | null;
   description?: string | null;

@@ -237,6 +237,7 @@ const TimelineRail = memo(function TimelineRail({ events, nowIndex = -1, dayId, 
                     min: segment.min,
                     distanceM: segment.distanceM,
                     computedAt: segment.computedAt,
+                    version: segment.version,
                     noTravel: segment.noTravel,
                     description: segment.description,
                   } : undefined}

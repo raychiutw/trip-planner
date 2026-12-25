@@ -93,6 +93,35 @@ describe('FormSheet 離開', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it('問要不要捨棄時不能送出，送出中不能捨棄', () => {
+    const onSubmit = vi.fn();
+    const { onClose, update } = mount({ dirty: true, submit: { label: '建立', onSubmit, shortcut: true } });
+    fireEvent.click(cancel());
+    fireEvent.keyDown(window, { key: 's', metaKey: true });
+    fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
+    fireEvent.submit(screen.getByLabelText('名稱').closest('form')!);
+    expect(onSubmit).not.toHaveBeenCalled();
+    update({ dirty: true, submit: { label: '建立', onSubmit, busy: true } });
+    fireEvent.click(screen.getByRole('button', { name: '捨棄變更' }));
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('⌘S 與 ⌘Enter 等同按 ✓；停用、送出中或在下一步時不送出', () => {
+    const onSubmit = vi.fn();
+    const submit = { label: '儲存', onSubmit, shortcut: true };
+    const { update } = mount({ submit });
+    fireEvent.keyDown(window, { key: 's', metaKey: true });
+    fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
+    expect(onSubmit).toHaveBeenCalledTimes(2);
+    update({ submit: { ...submit, disabled: true } });
+    fireEvent.keyDown(window, { key: 's', metaKey: true });
+    update({ submit: { ...submit, busy: true } });
+    fireEvent.keyDown(window, { key: 's', metaKey: true });
+    update({ submit, step: { title: '下一步', onBack: vi.fn(), content: null } });
+    fireEvent.keyDown(window, { key: 's', metaKey: true });
+    expect(onSubmit).toHaveBeenCalledTimes(2);
+  });
+
   it('改過時關閉分頁會被瀏覽器攔下，沒改過不攔', () => {
     const { update } = mount({ dirty: true });
     const leave = () => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; };
