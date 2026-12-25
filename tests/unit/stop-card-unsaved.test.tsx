@@ -445,7 +445,13 @@ describe('寫備註時主要景點被換掉', () => {
     expect(lost()!.value).toBe('寫到一半');
     expect(noteInput()).toBeNull();
     expect(mutations.updateEntryPoi.mock.calls.filter((c) => c[3] === 12)).toEqual([]);
-    expect(screen.queryByRole('button', { name: '回去處理' })).toBeNull();
+
+    await leave();
+    await notice('「首里城」的備註沒有存到，輸入的內容還在。景點已更換。');
+    await press('回去處理');
+    expect(lost()!.value).toBe('寫到一半');
+    await press('放棄修改');
+    expect(screen.queryByText(/沒有存到/)).toBeNull();
   });
 
   it('只是打開編輯、沒有改過：換景點後直接關閉', async () => {

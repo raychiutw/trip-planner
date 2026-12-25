@@ -31,17 +31,17 @@ export function useUnsavedEdit({ tripId, entryId, field, poiId, name, ready }: U
     restoreRef.current(edit);
   }, [edit, ready]);
 
-  const beginSave = useCallback((draft: { base: Fields; mine: Fields }, writtenFor = poiId) => {
+  const beginSave = useCallback((draft: { base: Fields; mine: Fields }, writtenFor = { poiId, name }) => {
     const turn = unsavedEdits.nextTurn();
     const current = () => tripId != null && entryId != null && unsavedEdits.session() === session.current;
-    const target = { tripId: tripId!, entryId: entryId!, field, poiId: writtenFor };
+    const target = { tripId: tripId!, entryId: entryId!, field, poiId: writtenFor.poiId };
     return {
       saved() {
         if (current()) unsavedEdits.saved(target, Object.keys(draft.mine), turn);
       },
       left(failure: SaveFailure) {
         if (!current()) return;
-        const message = leftSaveFailure(name ?? '停留點', LABELS[field], failure);
+        const message = leftSaveFailure(writtenFor.name ?? '停留點', LABELS[field], failure);
         if (!canReturnToEdit(failure)) {
           showToast(message, 'error', 10_000);
           return;

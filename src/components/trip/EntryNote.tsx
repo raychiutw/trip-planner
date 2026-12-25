@@ -44,7 +44,7 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
   };
   const failureRef = useRef<SaveFailure>({ status: 0 });
   const goneScopeRef = useRef<string | null>(null);
-  const writtenForRef = useRef(poiId);
+  const writtenForRef = useRef({ poiId, name });
   const autosave = useAutosave<{ note: string }>({
     scopeKey,
     debounceMs: 800,
@@ -86,23 +86,20 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
   }, (edit) => {
     const mine = edit.mine.note as string;
     if (mine.trim() === note) return;
-    writtenForRef.current = poiId;
+    writtenForRef.current = { poiId, name };
     setDraft(mine);
     rebase(edit.base.note as string);
     setEditing(true);
     restore({ note: mine }, cardSaveFailure('備註', edit.failure));
     onRestore?.();
   });
-  const showReplacedRef = useRef<(edit: UnsavedEdit) => void>(() => {});
-  showReplacedRef.current = (edit) => {
-    edit.dismissNotice();
-    onRestore?.();
-  };
-  useEffect(() => { if (replaced) showReplacedRef.current(replaced); }, [replaced]);
+  const onRestoreRef = useRef(onRestore);
+  onRestoreRef.current = onRestore;
+  useEffect(() => { if (replaced) onRestoreRef.current?.(); }, [replaced]);
 
   const begin = () => {
     if (poiId == null) return;
-    writtenForRef.current = poiId;
+    writtenForRef.current = { poiId, name };
     setDraft(note);
     rebase(note);
     setEditing(true);
@@ -128,7 +125,7 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
 
   const setAsideRef = useRef<() => void>(() => {});
   setAsideRef.current = () => {
-    if (!editing || poiId == null || writtenForRef.current === poiId) return;
+    if (!editing || poiId == null || writtenForRef.current.poiId === poiId) return;
     if (draft.trim() !== live.current.base) beginSave({ base: { note: live.current.base }, mine: { note: draft } }, writtenForRef.current).left(POI_CHANGED);
     setEditing(false);
   };
