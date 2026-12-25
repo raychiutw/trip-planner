@@ -145,3 +145,42 @@ test('離線的修改被拒絕：按「修正…」帶入當時改的內容，�
   await expect(entry).toHaveCount(0);
   expect(server.description).toBe('離線改的說明');
 });
+
+test('被拒絕後旅伴也改了同一欄：按「修正…」先問，確認才存成我的', async ({ page }) => {
+  const { server } = await openTimeline(page);
+  await saveOffline(page, server);
+  server.reject = true;
+  await reconnect(page, server);
+  const entry = page.getByTestId('expense-conflicts-entry');
+  await expect(entry).toBeVisible({ timeout: 20000 });
+  Object.assign(server, { reject: false, version: 6, description: '旅伴後來改的' });
+
+  await entry.getByRole('button', { name: '檢視' }).click();
+  await page.getByRole('button', { name: '修正…' }).click();
+  await expect(page.getByTestId('edit-entry-description-input')).toHaveValue('離線改的說明');
+  await expect(page.getByTestId('edit-entry-error')).toContainText('協作者也修改了說明');
+  await page.getByTestId('edit-entry-submit').click();
+  await page.getByRole('button', { name: '保留我的版本' }).click();
+  await expect(page.getByTestId('edit-entry-page')).toHaveCount(0);
+  await expect(entry).toHaveCount(0);
+  expect(server.description).toBe('離線改的說明');
+});
+
+test('有衝突時直接改同一欄並存好：衝突提示消失', async ({ page }) => {
+  const { server } = await openTimeline(page);
+  await saveOffline(page, server);
+  Object.assign(server, { version: 5, description: '旅伴改的說明' });
+  await reconnect(page, server);
+  const entry = page.getByTestId('expense-conflicts-entry');
+  await expect(entry).toBeVisible({ timeout: 20000 });
+
+  await page.getByTestId('timeline-rail-menu-101').click();
+  await page.getByTestId('timeline-rail-edit-101').click();
+  const input = page.getByTestId('edit-entry-description-input');
+  await expect(input).toHaveValue('旅伴改的說明');
+  await input.fill('兩人討論後的說明');
+  await page.getByTestId('edit-entry-submit').click();
+  await expect(page.getByTestId('edit-entry-page')).toHaveCount(0);
+  await expect(entry).toHaveCount(0);
+  expect(server.description).toBe('兩人討論後的說明');
+});

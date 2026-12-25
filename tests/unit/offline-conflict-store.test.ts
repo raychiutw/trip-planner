@@ -22,6 +22,27 @@ function conflict(path: string, extra: Partial<NewConflict> = {}): NewConflict {
 }
 
 describe.each(adapters)('衝突待處理儲存（%s）', (_name, make) => {
+  it('一次新增、改寫、移除；別的帳號的不受影響，每次變動都通知', async () => {
+    const store = make();
+    const first = await store.add('u1', conflict('/1'));
+    const second = await store.add('u1', conflict('/2'));
+    const other = await store.add('u2', conflict('/x'));
+    let changes = 0;
+    const stop = store.subscribe(() => { changes += 1; });
+
+    const added = await store.apply('u1', { add: conflict('/3'), put: { ...second, path: '/2b' }, remove: [first.id, other.id] });
+
+    expect((await store.list('u1')).map((c) => [c.id, c.path])).toEqual([[second.id, '/2b'], [added!.id, '/3']]);
+    expect((await store.list('u2')).map((c) => c.path)).toEqual(['/x']);
+    expect(changes).toBe(1);
+    await store.remove('u1', second.id);
+    await store.clear('u1');
+    expect(changes).toBe(3);
+    stop();
+    await store.clear('u2');
+    expect(changes).toBe(3);
+  });
+
   it('依加入順序列出，依帳號分開', async () => {
     const store = make();
     await store.add('u1', conflict('/api/trips/t1/expenses/a'));
