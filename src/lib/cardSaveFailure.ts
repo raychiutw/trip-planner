@@ -1,9 +1,11 @@
-export interface SaveFailure { status: number; message?: string; code?: string; clashes?: string }
+export interface SaveFailure { status: number; message?: string; code?: string; clashes?: readonly string[] }
 
-export const POI_CHANGED: SaveFailure = { status: 409, code: 'POI_CHANGED' };
+export const clashReason = (clashes: readonly string[]) => `協作者也修改了${clashes.join('、')}。`;
+
+export const POI_CHANGED = { status: 409, code: 'POI_CHANGED', message: '' };
 
 function reasonOf({ status, message, code, clashes }: SaveFailure): string {
-  if (clashes) return `協作者也修改了${clashes}。`;
+  if (clashes?.length) return clashReason(clashes);
   if (status === 404) return '此停留點已被刪除。';
   if (status === 403) return '你沒有編輯這趟行程的權限。';
   if (status === 0) return '目前無法連線，請檢查網路後再試。';

@@ -27,7 +27,7 @@ import type { ExpenseLedger, ExpenseMember, LedgerExpense, LedgerRepayment } fro
 import type { ConflictRecord } from '../../lib/offline/conflictStore';
 import { reopenConflict } from '../../lib/offline/reopenConflict';
 import { FIELD_GROUPS } from '../../lib/expense/ops';
-import { joinLabels, parseConflictPath, type ConflictEntity } from '../../lib/expenseConflictView';
+import { labelsOf, parseConflictPath, type ConflictEntity } from '../../lib/expenseConflictView';
 
 export interface ExpenseConflictAccess {
   items: readonly ConflictRecord[];
@@ -80,7 +80,7 @@ interface Opened<Draft, Row> {
   clashes?: string[];
 }
 
-const clashLabels = (opened: Opened<unknown, object> | null, body: Record<string, unknown>) => joinLabels(
+const clashLabels = (opened: Opened<unknown, object> | null, body: Record<string, unknown>) => labelsOf(
   (opened?.clashes ?? []).filter((f) => JSON.stringify(body[f] ?? null) !== JSON.stringify((opened!.base as Record<string, unknown>)[f] ?? null)),
 );
 

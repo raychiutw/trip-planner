@@ -34,7 +34,7 @@ export default function RepaymentSheet({ mode, initialDraft, suggestedCurrency, 
   suggestedCurrency: string | null;
   ledger: ExpenseLedger;
   currencies: readonly CatalogCurrency[];
-  clashesOf?: (draft: RepaymentDraft, repayment: Repayment | null) => string;
+  clashesOf?: (draft: RepaymentDraft, repayment: Repayment | null) => string[];
   onSubmit: (draft: RepaymentDraft, repayment: Repayment) => Promise<boolean>;
   onClose: () => void;
 }) {
@@ -43,7 +43,7 @@ export default function RepaymentSheet({ mode, initialDraft, suggestedCurrency, 
   const [saveError, setSaveError] = useState<string | null>(null);
   const evaluation = useMemo(() => evaluateRepayment(draft, ledger, currencies), [draft, ledger, currencies]);
   const set = (patch: Partial<RepaymentDraft>) => setDraft({ ...draft, ...patch });
-  const clashes = clashesOf?.(draft, evaluation.repayment) ?? '';
+  const clashes = clashesOf?.(draft, evaluation.repayment) ?? [];
   const save = async () => {
     if (!evaluation.repayment || busy) return;
     setBusy(true);

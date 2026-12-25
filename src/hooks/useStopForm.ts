@@ -150,6 +150,6 @@ export function useStopForm(tripId: string, entryId: number, dayNum: number | nu
     deleted,
     dirty: changesOf(state).length > 0,
     endBeforeStart: endsBeforeStart(state.form),
-    conflictLabels: state.conflicts.map((field) => FIELDS[field].label).join('、'),
+    conflictLabels: state.conflicts.map((field) => FIELDS[field].label),
   };
 }

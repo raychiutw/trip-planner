@@ -255,6 +255,7 @@ function EditEntryPageContent() {
   }, [altSwapConfirm, siblingMasterCoords]);
 
   const [confirmingKeep, setConfirmingKeep] = useState(false);
+  const clashing = stop.conflictLabels.length > 0;
   const save = async (keepMine: boolean) => {
     setConfirmingKeep(false);
     setError(null);
@@ -264,7 +265,7 @@ function EditEntryPageContent() {
   };
   const submitStop = () => {
     if (altSwapConfirm || altRemoveConfirm || showDeleteStopConfirm || confirmingKeep) return;
-    if (stop.conflictLabels) setConfirmingKeep(true);
+    if (clashing) setConfirmingKeep(true);
     else void save(false);
   };
 
@@ -581,11 +582,9 @@ function EditEntryPageContent() {
           shortcut: true,
         }}
         dirty={stop.dirty}
-        error={stop.conflictLabels
-          ? clashNotice(stop.conflictLabels)
-          : error ?? stop.failure?.message}
+        error={clashNotice(stop.conflictLabels) ?? error ?? stop.failure?.message}
         errorTestId="edit-entry-error"
-        onRetry={!stop.conflictLabels && !error && stop.failure?.retry ? submitStop : undefined}
+        onRetry={!clashing && !error && stop.failure?.retry ? submitStop : undefined}
         step={steps[page]}
       >
         {loadError && <p className="tp-form-status" role="alert">{loadError}</p>}
@@ -650,7 +649,7 @@ function EditEntryPageContent() {
       />
       <KeepMineModal
         open={confirmingKeep}
-        what={stop.conflictLabels}
+        clashes={stop.conflictLabels}
         onConfirm={() => void save(true)}
         onCancel={() => setConfirmingKeep(false)}
       />

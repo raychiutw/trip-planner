@@ -5,7 +5,7 @@ import { canReturnToEdit, leftSaveFailure, type SaveFailure } from '../lib/cardS
 import type { Fields } from '../lib/offline/fieldMerge';
 import { unsavedEdits, type CardField, type EditTarget, type UnsavedEdit } from '../lib/unsavedEdits';
 
-interface Target {
+export interface UnsavedTarget {
   tripId: string | null;
   entryId: number | null;
   field: CardField;
@@ -16,7 +16,7 @@ interface Target {
 
 const LABELS: Record<CardField, string> = { time: '時間', note: '備註' };
 
-export function useUnsavedEdit({ tripId, entryId, field, poiId, name, ready }: Target, restore: (edit: UnsavedEdit) => void) {
+export function useUnsavedEdit({ tripId, entryId, field, poiId, name, ready }: UnsavedTarget, restore: (edit: UnsavedEdit) => void) {
   const navigate = useNavigate();
   const session = useRef(unsavedEdits.session());
   const find = (read: (target: EditTarget) => UnsavedEdit | undefined) => () => (tripId && entryId != null ? read({ tripId, entryId, field, poiId }) : undefined);

@@ -84,8 +84,8 @@ function fieldValue(field: string, value: unknown, ctx: ConflictViewContext): st
   return String(value);
 }
 
-export function joinLabels(fields: readonly string[]): string {
-  return fields.map((f) => FIELD_LABEL[f] ?? f).join('、');
+export function labelsOf(fields: readonly string[]): string[] {
+  return fields.map((f) => FIELD_LABEL[f] ?? f);
 }
 
 function rejectionMessage(c: ConflictRecord, fields: Fields): string {
@@ -173,7 +173,7 @@ export function describeConflict(c: ConflictRecord, ctx: ConflictViewContext): C
     view.groups.push({ label: FIELD_LABEL[f] ?? f, mine: [fieldValue(f, mineView[f], ctx)], theirs: [fieldValue(f, theirs[f], ctx)] });
   }
   const merged = autoMergedFields(c);
-  if (merged.length > 0) view.autoMerged = `${joinLabels(merged)}只有你改到，會自動合併。`;
+  if (merged.length > 0) view.autoMerged = `${labelsOf(merged).join('、')}只有你改到，會自動合併。`;
   view.choices = ['mine', 'theirs', 'discard'];
   return view;
 }

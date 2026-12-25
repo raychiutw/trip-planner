@@ -8,7 +8,7 @@ export type SaveOutcome =
   | { ok: true; saved: Snapshot; recompute: Promise<boolean> }
   | { ok: false; failure: SaveFailure; latest?: Snapshot; clashes: string[] };
 
-type Send = (changes: Fields, all: Fields, seen: Snapshot) => Promise<MutationResult<{ version?: number }>>;
+export type Send = (changes: Fields, all: Fields, seen: Snapshot) => Promise<MutationResult<{ version?: number }>>;
 
 export async function saveOverLatest(seen: Snapshot, mine: Fields, send: Send, readLatest: () => Promise<Snapshot>): Promise<SaveOutcome> {
   const wanted = pick(mine, dirtyFields(seen.fields, mine));

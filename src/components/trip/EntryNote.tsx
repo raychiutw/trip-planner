@@ -2,12 +2,10 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import clsx from 'clsx';
 import { updateEntryPoi } from '../../lib/entryMutations';
 import { cardSaveFailure, POI_CHANGED, type SaveFailure } from '../../lib/cardSaveFailure';
-import { saveOverLatest } from '../../lib/saveOverLatest';
 import { useJustSaved } from '../../hooks/useJustSaved';
 import { useAutosave } from '../../hooks/useAutosave';
-import { useKnownVersion } from '../../hooks/useKnownVersion';
 import { fetchStop, type StopVersion } from '../../hooks/useStopForm';
-import { useUnsavedEdit } from '../../hooks/useUnsavedEdit';
+import { useCardSave } from '../../hooks/useCardSave';
 import { unsavedEdits, type UnsavedEdit } from '../../lib/unsavedEdits';
 import InlineError from '../shared/InlineError';
 import { clashNotice, useKeepMine } from '../shared/KeepMineModal';
@@ -28,12 +26,12 @@ interface NoteTarget {
 
 type NoteStop = StopVersion & { master?: { poiId?: number; note?: string | null; version?: number } | null };
 
-const CLASH: SaveFailure = { status: 409, clashes: '備註' };
+const LABELS = { note: '備註' };
+const CLASH: SaveFailure = { status: 409, clashes: [LABELS.note] };
 
 export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: loadedNote, version, onRestore }: NoteTarget) {
   const scopeKey = `${tripId}:${entryId}:${poiId}`;
   const [note, commitNote] = useJustSaved(loadedNote, scopeKey);
-  const known = useKnownVersion(version, scopeKey);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [base, setBase] = useState('');
@@ -54,41 +52,38 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
       if (!tripId || entryId == null || poiId == null) throw new Error('Missing tripId / entryId / masterPoiId');
       const refuse = (failure: SaveFailure) => {
         failureRef.current = failure;
-        return new Error(failure.clashes ? clashNotice(failure.clashes) : cardSaveFailure('備註', failure));
+        return new Error(clashNotice(failure.clashes ?? []) ?? cardSaveFailure('備註', failure));
       };
       const mine = (body.note ?? '').trim();
       const { note: seen, base: started } = live.current;
-      const attempt = beginSave({ base: { note: started }, mine: { note: mine } });
       if (seen !== started && seen !== mine) throw refuse(CLASH);
-      const outcome = await saveOverLatest({ fields: { note: seen }, version: known.current }, { note: mine }, (changes, _all, from) => (
-        updateEntryPoi(tripId, entryId, dayNum, poiId, { ...changes, ...(from.version !== undefined && { expectedVersion: from.version }) })
-      ), async () => {
+      const result = await saveCard({ note: seen }, { note: mine }, async (changes, _all, from) => {
+        const sent = await updateEntryPoi(tripId, entryId, dayNum, poiId, { ...changes, ...(from.version !== undefined && { expectedVersion: from.version }) });
+        if (sent.ok || sent.status !== 404) return sent;
+        const poiChanged = await fetchStop<NoteStop>(tripId, entryId).then(({ master }) => master?.poiId !== poiId, () => false);
+        return poiChanged ? { ok: false, ...POI_CHANGED } : sent;
+      }, async () => {
         const { master } = await fetchStop<NoteStop>(tripId, entryId);
         if (master?.poiId !== poiId) throw new Error('POI changed');
         return { fields: { note: master.note?.trim() ?? '' }, version: master.version };
       });
-      const now = outcome.ok ? outcome.saved : outcome.latest;
-      if (now) {
-        known.learn(now.version);
-        live.current.note = now.fields.note as string;
-        commitNote(live.current.note);
-      }
-      if (outcome.ok) {
-        attempt.saved();
+      if (result.ok) {
         rebase(mine);
         return;
       }
-      if (outcome.failure.status === 404) {
-        const replaced = await fetchStop<NoteStop>(tripId, entryId).then(({ master }) => master?.poiId !== poiId, () => false);
-        if (replaced) throw refuse(POI_CHANGED);
-        goneScopeRef.current = scopeKey;
-      }
-      throw refuse(outcome.clashes.length > 0 ? CLASH : outcome.failure);
+      if (result.failure.status === 404) goneScopeRef.current = scopeKey;
+      throw refuse(result.failure);
     },
   });
   const { state, error, patch, restore, flush, cancel, hasUnsaved } = autosave;
 
-  const { beginSave, replaced } = useUnsavedEdit({ tripId, entryId, field: 'note', poiId, name, ready: poiId != null && !editing }, (edit) => {
+  const { save: saveCard, beginSave, replaced } = useCardSave({
+    tripId, entryId, field: 'note', poiId, name, version, labels: LABELS, ready: poiId != null && !editing,
+    commit: (now) => {
+      live.current.note = now.note as string;
+      commitNote(live.current.note);
+    },
+  }, (edit) => {
     const mine = edit.mine.note as string;
     if (mine.trim() === note) return;
     writtenForRef.current = poiId;
@@ -121,7 +116,7 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
     if (saved) setEditing(false);
     return saved;
   }, [flush]);
-  const keepMine = useKeepMine(clashing ? '備註' : '', () => {
+  const keepMine = useKeepMine(clashing ? [LABELS.note] : [], () => {
     rebase(note);
     void close();
   });

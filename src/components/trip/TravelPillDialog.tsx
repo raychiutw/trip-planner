@@ -257,7 +257,7 @@ export default function TravelPillDialog({
       </FormSheet>
       <KeepMineModal
         open={confirmingKeep}
-        what="交通設定"
+        clashes={['交通設定']}
         onConfirm={() => void save()}
         onCancel={() => setConfirmingKeep(false)}
       />

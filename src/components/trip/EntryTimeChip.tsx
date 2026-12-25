@@ -2,15 +2,13 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { updateEntry } from '../../lib/entryMutations';
-import { cardSaveFailure, type SaveFailure } from '../../lib/cardSaveFailure';
+import { cardSaveFailure } from '../../lib/cardSaveFailure';
 import { dirtyFields, pick, type Fields } from '../../lib/offline/fieldMerge';
-import { saveOverLatest } from '../../lib/saveOverLatest';
 import { stopBase } from '../../lib/offline/tripOfflineOps';
 import { noticeRecompute } from '../../lib/recomputeNotice';
 import { useJustSaved } from '../../hooks/useJustSaved';
-import { useKnownVersion } from '../../hooks/useKnownVersion';
 import { fetchStop, type StopVersion } from '../../hooks/useStopForm';
-import { useUnsavedEdit } from '../../hooks/useUnsavedEdit';
+import { useCardSave } from '../../hooks/useCardSave';
 import { isAnySheetOpen } from '../../hooks/useSheetBehavior';
 import { showToast } from '../shared/Toast';
 import InlineError from '../shared/InlineError';
@@ -20,10 +18,10 @@ import { formatTimeRange } from '../../lib/timelineUtils';
 import UnsavedEditGuard from './UnsavedEditGuard';
 
 const ORDER_ERROR = '結束時間要晚於開始時間。';
-const ORDER: SaveFailure = { status: 400, code: 'ORDER', message: ORDER_ERROR };
+const ORDER = { status: 400, code: 'ORDER', message: ORDER_ERROR };
 
 interface Times { start: string; end: string }
-const LABELS: Times = { start: '開始時間', end: '結束時間' };
+const LABELS = { start: '開始時間', end: '結束時間' };
 const FIELDS = Object.keys(LABELS) as (keyof Times)[];
 const outOfOrder = ({ start, end }: Times) => !!start && !!end && start >= end;
 
@@ -40,13 +38,12 @@ export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, versi
   const [open, setOpen] = useState(false);
   const [savedStart, commitStart] = useJustSaved(start ?? '', `${tripId}:${entryId}`);
   const [savedEnd, commitEnd] = useJustSaved(end ?? '', `${tripId}:${entryId}`);
-  const known = useKnownVersion(version, `${tripId}:${entryId}`);
   const [edits, setEdits] = useState<Partial<Times>>({});
   const [base, setBase] = useState<Partial<Times>>({});
   const saved: Times = { start: savedStart, end: savedEnd };
   const draft: Times = { ...saved, ...edits };
   const clashes = FIELDS.filter((f) => f in edits && f in base && base[f] !== saved[f] && edits[f] !== saved[f]);
-  const clashLabels = clashes.map((f) => LABELS[f]).join('、');
+  const clashLabels = clashes.map((f) => LABELS[f]);
   const [failure, setFailure] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const editorId = useId();
@@ -62,7 +59,13 @@ export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, versi
     setFailure(null);
   };
 
-  const { beginSave } = useUnsavedEdit({ tripId, entryId, field: 'time', name, ready: !readOnly && !open && !saving }, (edit) => {
+  const { save: saveCard, beginSave } = useCardSave({
+    tripId, entryId, field: 'time', name, version, labels: LABELS, ready: !readOnly && !open && !saving,
+    commit: (now) => {
+      commitStart(now.start as string);
+      commitEnd(now.end as string);
+    },
+  }, (edit) => {
     const mine = pick(edit.mine, dirtyFields({ ...saved }, edit.mine)) as Partial<Times>;
     if (Object.keys(mine).length === 0) return;
     discardedRef.current = false;
@@ -75,45 +78,34 @@ export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, versi
 
   const save = async () => {
     if (!tripId || entryId == null || dirtyFields({ ...saved }, { ...draft }).length === 0) return;
-    const attempt = beginSave({ base: { ...saved }, mine: { ...edits } });
     setSaving(true);
-    const outcome = await saveOverLatest({ fields: { ...saved }, version: known.current }, { ...draft }, async (changes, all, seen) => {
-      if (outOfOrder(all as unknown as Times)) return { ok: false, status: 400, message: ORDER_ERROR };
+    const result = await saveCard({ ...saved }, { ...edits }, async (changes, all, seen) => {
+      if (outOfOrder(all as unknown as Times)) return { ok: false, ...ORDER };
       const from = seen.fields as unknown as Times;
       const body: Fields = Object.fromEntries(Object.entries(changes).map(([f, value]) => [`${f}_time`, value || null]));
-      return updateEntry(tripId, entryId, dayNum, { ...body, ...(seen.version !== undefined && { expectedVersion: seen.version }) }, { queueWhenOffline: true, base: stopBase({ title: name, startTime: from.start, endTime: from.end }) });
+      const sent = await updateEntry(tripId, entryId, dayNum, { ...body, ...(seen.version !== undefined && { expectedVersion: seen.version }) }, { queueWhenOffline: true, base: stopBase({ title: name, startTime: from.start, endTime: from.end }) });
+      return !sent.ok && sent.status === 400 ? { ...sent, ...ORDER } : sent;
     }, async () => {
       const stop = await fetchStop<StopVersion>(tripId, entryId);
       return { fields: { start: stop.startTime ?? '', end: stop.endTime ?? '' }, version: stop.version };
     });
     setSaving(false);
-    const now = outcome.ok ? outcome.saved : outcome.latest;
-    if (now) {
-      known.learn(now.version);
-      commitStart(now.fields.start as string);
-      commitEnd(now.fields.end as string);
-    }
-    if (outcome.ok) {
-      attempt.saved();
+    if (result.ok) {
       setEdits({});
       setBase({});
-      noticeRecompute(outcome.recompute, '時間已儲存，車程更新失敗，重新整理後再試');
+      noticeRecompute(result.recompute, '時間已儲存，車程更新失敗，重新整理後再試');
       return;
     }
-    const failure = {
-      ...outcome.failure,
-      ...(outcome.failure.status === 400 && ORDER),
-      clashes: outcome.clashes.map((f) => LABELS[f as keyof Times]).join('、'),
-    };
+    const { failure } = result;
     if (!mountedRef.current) {
-      attempt.left(failure);
+      result.left();
       return;
     }
     if (failure.status === 404) {
       showToast(cardSaveFailure('時間', failure), 'error', 5000);
       return;
     }
-    if (!failure.clashes) setFailure(cardSaveFailure('時間', failure));
+    if (!failure.clashes?.length) setFailure(cardSaveFailure('時間', failure));
     setOpen(true);
   };
   const saveRef = useRef(save);

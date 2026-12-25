@@ -18,7 +18,7 @@ export interface ExpenseSheetProps {
   initialDraft: ExpenseDraft;
   ledger: ExpenseLedger;
   currencies: readonly CatalogCurrency[];
-  clashesOf?: (draft: ExpenseDraft, evaluation: DraftEvaluation) => string;
+  clashesOf?: (draft: ExpenseDraft, evaluation: DraftEvaluation) => string[];
   onSubmit: (draft: ExpenseDraft, evaluation: DraftEvaluation) => Promise<boolean>;
   onClose: () => void;
 }
@@ -201,7 +201,7 @@ export default function ExpenseSheet({ mode, initialDraft, ledger, currencies, c
   const [error, setError] = useState<string | null>(null);
   const evaluation = useMemo(() => evaluateDraft(draft, ledger, currencies), [draft, ledger, currencies]);
   const canSubmit = evaluation.error === null && evaluation.expense !== null;
-  const clashes = clashesOf?.(draft, evaluation) ?? '';
+  const clashes = clashesOf?.(draft, evaluation) ?? [];
   const save = async () => {
     if (!canSubmit || busy) return;
     setBusy(true);
