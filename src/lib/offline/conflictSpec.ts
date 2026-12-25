@@ -7,5 +7,6 @@ interface OfflineRebaseSpec {
 
 export interface ConflictAwareSpec {
   keepWhenRejected?: boolean;
+  editType?: string;
   rebase?: OfflineRebaseSpec;
 }

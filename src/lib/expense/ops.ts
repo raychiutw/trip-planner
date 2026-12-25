@@ -11,7 +11,7 @@ export const FIELD_GROUPS: Record<'expense' | 'expenseMember' | 'repayment', rea
 };
 
 export const EXPENSE_OFFLINE_OPS: readonly OfflineOpSpec[] = Object.entries(FIELD_GROUPS).flatMap(([entity, fieldGroups]) => [
-  { type: `${entity}.put`, keepWhenRejected: true },
+  { type: `${entity}.put`, keepWhenRejected: true, editType: `${entity}.patch` },
   { type: `${entity}.patch`, keepWhenRejected: true, rebase: { fieldGroups } },
   { type: `${entity}.delete`, keepWhenRejected: true },
 ]);

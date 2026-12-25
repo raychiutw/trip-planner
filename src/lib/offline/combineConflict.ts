@@ -24,13 +24,12 @@ interface LaterEdits {
   deletion: QueuedOp | null;
 }
 
-function laterEdits(op: QueuedOp, queued: readonly QueuedOp[]): LaterEdits {
+function laterEdits(op: QueuedOp, queued: readonly QueuedOp[], editType = op.type): LaterEdits {
   const absorbed: QueuedOp[] = [];
-  const patchType = op.type.replace(/\.put$/, '.patch');
   for (const later of queued) {
     if (later.seq <= op.seq || rowPath(later.path) !== op.path) continue;
     if (later.method === 'DELETE') return { absorbed, deletion: later };
-    if (later.method !== 'PATCH' || later.type !== patchType) break;
+    if (later.method !== 'PATCH' || later.type !== editType) break;
     absorbed.push(later);
   }
   return { absorbed, deletion: null };
@@ -74,7 +73,7 @@ export function combineConflict(op: QueuedOp, conflict: NewConflict, queued: rea
   if (conflict.kind === 'deleteStale') return combineIntoDeletion(op, conflict, sameRow);
   if (!isRefusedCreate(conflict) && !canCombine(conflict)) return { absorbed: [], replaced: [], conflict };
 
-  const later = laterEdits(op, queued);
+  const later = laterEdits(op, queued, spec.editType);
   const { absorbed } = later;
   const edits = absorbed.map(stampedOp);
   if (isRefusedCreate(conflict)) return { absorbed, replaced: [], conflict: combineIntoCreate(conflict, edits) };
