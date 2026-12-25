@@ -2,7 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Icon from '../shared/Icon';
 import { useContextMenuTrigger } from '../../hooks/useContextMenuTrigger';
-import { clampToViewport } from '../../lib/menuPosition';
+import { clampToViewport, layoutWidth } from '../../lib/menuPosition';
 import { categoryLabel, categoryLook, dateLabel, memberName, myPart, myShare, nameWithMe, splitSummary, UNTITLED_EXPENSE } from '../../lib/expense/ledgerView';
 import { formatMoney } from '../../lib/expense/money';
 import type { CatalogCurrency } from '../../lib/expense/currencyCatalog';
@@ -23,7 +23,7 @@ export function ExpenseMenu({ at, items, label, onClose }: { at: { x: number; y:
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    setPos(clampToViewport(at.x, at.y, el.offsetWidth, el.offsetHeight, window.innerWidth, window.innerHeight));
+    setPos(clampToViewport(at.x, at.y, el.offsetWidth, el.offsetHeight, layoutWidth(), window.innerHeight));
     el.querySelector<HTMLButtonElement>('button')?.focus();
   }, [at.x, at.y]);
   useEffect(() => {

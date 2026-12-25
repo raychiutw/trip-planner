@@ -4,7 +4,7 @@ import { flushSync } from 'react-dom';
 import clsx from 'clsx';
 import Icon from '../shared/Icon';
 import { useContextMenuTrigger } from '../../hooks/useContextMenuTrigger';
-import { clampToViewport } from '../../lib/menuPosition';
+import { clampToViewport, layoutWidth } from '../../lib/menuPosition';
 
 type IconName = React.ComponentProps<typeof Icon>['name'];
 
@@ -87,7 +87,7 @@ export function RailRowMenu({ menuId, menuTestid = menuId, label, items, context
       x = r.right - mw;
       y = window.innerHeight - r.bottom > mh + 12 ? r.bottom + 6 : Math.max(8, r.top - mh - 6);
     }
-    const { left, top } = clampToViewport(x, y, mw, mh, window.innerWidth, window.innerHeight);
+    const { left, top } = clampToViewport(x, y, mw, mh, layoutWidth(), window.innerHeight);
     m.style.top = `${top}px`;
     m.style.left = `${left}px`;
   };
