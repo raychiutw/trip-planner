@@ -39,9 +39,7 @@ tests/
    `vitest.config.js` 現有 `projects: [unit-dom, unit-node]`：`*.test.ts` 走
    `environment: 'node'`（不載 jsdom / setup polyfill），`*.test.tsx`／`*.test.js`
    加上明列的 `TS_DOM_FILES` 走 jsdom。
-   **殘留**：2026-07-25 實測仍有 **20 支「純 source-grep 卻跑在 jsdom」** —— 它們是
-   `.tsx`／`.js` 副檔名（因此被 include 規則歸到 jsdom），但內容完全不碰 DOM。要收乾
-   得改副檔名或把它們列進 node project 的 include，屬小額整理而非原本估的大型 refactor。
+   `.tsx`／`.js` 但完全不碰 DOM 的測試（只讀原始碼或測純函式）列在 `NODE_FILES`，走 node。
 3. **shared mock factory `tests/unit/__factories__/`** — makeTrip / makeEntry /
    makeUser / renderWithProviders。防 v2.31.14/15/27 family camelCase drift bug。
 4. **4 untested core pages** — CollabPage / TripLayout / AppearanceSettingsPage /
@@ -68,7 +66,7 @@ npm test -- --run <file> # single file rerun (for flaky debug)
 - `clearMocks: true` + `restoreMocks: true` (v2.33.65) — 自動 reset mock state
   between every `it()`，所以**整套 unit test 都可以省略 afterEach**（不必逐檔清）。
 - `projects: [unit-dom, unit-node]` — **不是全套跑 jsdom**：`*.test.ts` 走
-  `environment: 'node'`，`*.test.tsx`／`*.test.js` 與明列的 `TS_DOM_FILES` 走 jsdom。
+  `environment: 'node'`，`*.test.tsx`／`*.test.js` 與明列的 `TS_DOM_FILES` 走 jsdom（`NODE_FILES` 例外）。
   改測試檔副檔名會連帶換掉它的執行環境，`document` 之類的全域可能就沒了。
 - `setupFiles: ['./tests/setup-dom.js']` — `@testing-library/jest-dom` matchers
   + ResizeObserver / matchMedia / localStorage polyfill
@@ -76,5 +74,7 @@ npm test -- --run <file> # single file rerun (for flaky debug)
 ## playwright config
 
 - `retries: process.env.CI ? 2 : 0`
-- `workers: process.env.CI ? 2 : 1`
+- `workers: process.env.CI ? 3 : 1`
+- 等畫面用 `tests/e2e/_helpers/page-ready.js`：`openPage()` 進頁、`settled()` 等畫面靜止；
+  要證明「一段時間內沒有發生」才用 `nothingHappensFor()`。測試檔不直接寫 `waitForTimeout`／`networkidle`。
 - `webServer: npm run build && vite preview --port 3000`

@@ -28,6 +28,23 @@ const TS_DOM_FILES = [
   'tests/unit/v2_31_79-marker-label-text-outline.test.ts',
 ];
 
+const NODE_FILES = [
+  'tests/unit/nav-glass-batch.test.js',
+  'tests/unit/map-page-overview-url.test.tsx',
+  'tests/unit/round7a-security.test.tsx',
+  'tests/unit/account-delete-ui.test.tsx',
+  'tests/unit/tp-map-imperative-effects.test.tsx',
+  'tests/unit/map-row.test.js',
+  'tests/unit/api-server-process-loop.test.js',
+  'tests/unit/new-trip-page-smoke.test.tsx',
+  'tests/unit/trip-map-rail-fit-reset.test.tsx',
+  'tests/unit/tabbar-glass-material.test.js',
+  'tests/unit/tp-map-pinsByDay.test.tsx',
+  'tests/unit/menu-position-and-access.test.tsx',
+  'tests/unit/map-page-polyline-color.test.tsx',
+  'tests/unit/trip-page-focus-id.test.tsx',
+];
+
 export default defineConfig({
   define: versionDefine,
   test: {
@@ -56,6 +73,7 @@ export default defineConfig({
             'tests/unit/**/*.test.js',
             ...TS_DOM_FILES,
           ],
+          exclude: NODE_FILES,
           environment: 'jsdom',
           // v2.33.65: renamed from setup-jest-dom.js
           setupFiles: ['./tests/setup-dom.js', './tests/setup-auth-passthrough.ts'],
@@ -73,7 +91,7 @@ export default defineConfig({
         extends: true,
         test: {
           name: 'unit-node',
-          include: ['tests/unit/**/*.test.ts'],
+          include: ['tests/unit/**/*.test.ts', ...NODE_FILES],
           exclude: TS_DOM_FILES,
           environment: 'node',
           // 不需 jsdom polyfill setup；只套用認證穿透 mock（見該檔說明）

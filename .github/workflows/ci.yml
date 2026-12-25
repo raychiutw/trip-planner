@@ -131,13 +131,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build
-        run: npm run build
-
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium
 
-      # HIG 取證場景（觸控目標棘輪）：另開 config，因為需要第二份新 api 旗標建置；Build 步驟已建好主 dist，這裡只多建 dist-newapi。
+      # HIG 取證場景（觸控目標棘輪）：另開 config，因為需要第二份新 api 旗標建置；兩份 dist 都由 config 自己建。
       - name: Playwright HIG evidence (chromium)
         run: npx playwright test -c playwright.hig.config.js --project=chromium
 
