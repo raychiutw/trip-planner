@@ -110,6 +110,7 @@ describe('離開之後才知道沒存到', () => {
     await leave();
     await notice('「首里城」的時間沒有存到，輸入的內容還在。可以再試一次。');
     await act(async () => go('/trips?selected=t1'));
+    expect(screen.queryByRole('button', { name: '回去處理' })).toBeNull();
     await press('放棄修改');
     expect(chip().textContent).toBe('09:00–10:30');
     await leave();
@@ -288,6 +289,19 @@ describe('在卡片上直接存檔時旅伴改過', () => {
     expect(mutations.updateEntry).not.toHaveBeenCalled();
     await press('保留我的版本');
     expect(mutations.updateEntry.mock.lastCall![3]).toEqual({ end_time: '11:15', expectedVersion: 4 });
+  });
+
+  it.each([['時間', editTime, '結束時間'], ['備註', () => editNote('我的'), '備註']] as const)('編輯途中畫面已經載入旅伴的%s就離開：不蓋掉，回去後先問', async (what, edit, label) => {
+    open();
+    edit();
+    server = [stop({ endTime: '12:00', version: 4 }, '對方的', 4), other];
+    act(() => show(server));
+    await leave();
+    await notice(`「首里城」的${what}沒有存到，輸入的內容還在。協作者也修改了${label}。`);
+    expect(mutations.updateEntry).not.toHaveBeenCalled();
+    expect(mutations.updateEntryPoi).not.toHaveBeenCalled();
+    await back();
+    expect(screen.getByRole('alert').textContent).toContain(`協作者也修改了${label}。`);
   });
 
   it('旅伴改了開始時間，合起來早於開始：不送出，請我修正', async () => {

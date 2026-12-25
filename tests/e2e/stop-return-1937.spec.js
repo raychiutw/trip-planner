@@ -84,6 +84,22 @@ test('離開後才知道旅伴改過同一則備註：回去後先問，確認�
   expect(writes.at(-1)).toEqual({ note: '我寫的', expectedVersion: 7 });
 });
 
+test('已經看到沒存到、確認捨棄才離開：不再提醒，回來也沒有草稿', async ({ page }) => {
+  const { server, writes } = await openTimeline(page);
+  server.fail = 500;
+  await pickEnd(page);
+  await editor(page).getByRole('button', { name: '完成' }).click();
+  await expect(editor(page).getByRole('alert')).toBeVisible();
+  await page.getByRole('link', { name: '分帳' }).click();
+  await page.getByRole('button', { name: '捨棄變更' }).click();
+  await expect(page).toHaveURL(/\/expense/);
+  await expect(page.getByText('沒有存到')).toHaveCount(0);
+  await page.goBack();
+  await expect(page.getByTestId('timeline-rail-time-chip-101')).toContainText('10:30');
+  await expect(editor(page)).toHaveCount(0);
+  expect(writes).toHaveLength(1);
+});
+
 test('離開後停留點被旅伴刪除：回去時說明無法儲存', async ({ page }) => {
   const { server } = await openTimeline(page);
   server.fail = 500;
