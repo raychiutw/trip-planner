@@ -33,6 +33,29 @@ describe('選單位置', () => {
   });
 });
 
+describe('開啟時的焦點', () => {
+  const items = ['分享', '下移一格'].map((label) => ({ kind: 'item' as const, label, onSelect: () => {} }));
+  const open = (before?: () => void) => {
+    render(<RailRowMenu menuId="m" label="行程" testid="t" items={items} />);
+    fireEvent.click(screen.getByTestId('t'));
+    const menu = document.getElementById('m')!;
+    menu.removeAttribute('popover');
+    before?.();
+    fireEvent(menu, Object.assign(new Event('toggle'), { newState: 'open', oldState: 'closed' }));
+  };
+  const item = (name: string) => screen.getByRole('menuitem', { name, hidden: true });
+
+  it('移到第一項', () => {
+    open();
+    expect(item('分享')).toHaveFocus();
+  });
+
+  it('使用者已經移到別項，就不拉回第一項', () => {
+    open(() => item('下移一格').focus());
+    expect(item('下移一格')).toHaveFocus();
+  });
+});
+
 describe('長按開啟的選單', () => {
   afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
