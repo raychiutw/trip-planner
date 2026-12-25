@@ -97,6 +97,7 @@ describe('頁面載入失敗要重新載入時', () => {
     await openBroken();
     expect(reload).not.toHaveBeenCalled();
     expect(screen.getByRole('alert').textContent).toContain('重新載入後再試一次。');
+    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['這個頁面載入失敗']);
     unmount();
     expect(reloadOnceForStaleChunk()).toBe(true);
   });
