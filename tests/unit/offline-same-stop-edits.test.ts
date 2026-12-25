@@ -13,7 +13,11 @@ const EXPENSE = '/api/trips/t1/expenses/e1';
 const ORIGINAL = { title: '首里城', startTime: '09:00', endTime: '10:30', description: '原本' };
 const NAMES: Record<string, string> = { start_time: 'startTime', end_time: 'endTime', description: 'description' };
 
+type Fields = Record<string, unknown>;
 type Row = Record<string, unknown> & { version: number };
+
+const unversioned: string[] = [];
+afterEach(() => { expect(unversioned.splice(0)).toEqual([]); });
 
 async function setup(rows: Record<string, Row | null>) {
   const sent: string[] = [];
@@ -26,8 +30,11 @@ async function setup(rows: Record<string, Row | null>) {
     if (method === 'PUT') { rows[path] = { ...(body as object), version: 1 }; return rows[path]; }
     if (!row) throw fail(404, 'DATA_NOT_FOUND');
     if (method === 'GET') return row;
-    const { expectedVersion, ...fields } = (body ?? { expectedVersion: Number(new URLSearchParams(query).get('expectedVersion')) }) as Row & { expectedVersion: number };
-    if (expectedVersion !== row.version) throw fail(409, 'STALE_ENTRY', path !== STOP ? { current: { ...row } } : {});
+    const { expectedVersion = new URLSearchParams(query).get('expectedVersion'), ...fields } = (body ?? {}) as Fields;
+    if (expectedVersion == null) {
+      unversioned.push(`${method} ${path}`);
+      if (path !== STOP) throw fail(400, 'DATA_VALIDATION');
+    } else if (Number(expectedVersion) !== row.version) throw fail(409, 'STALE_ENTRY', path !== STOP ? { current: { ...row } } : {});
     if (method === 'DELETE') { rows[path] = null; return {}; }
     for (const [k, v] of Object.entries(fields)) row[path === STOP ? NAMES[k]! : k] = v;
     row.version += 1;

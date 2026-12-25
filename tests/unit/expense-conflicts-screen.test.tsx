@@ -131,7 +131,8 @@ describe('選好之後內容又換了', () => {
   async function live() {
     let row: Fields & { version: number } = { id: 'e1', title: '晚餐', note: '備註', amount: 1000, currency: 'JPY', splitMethod: 'equal', splits: [{ memberId: 'a' }], version: 1 };
     const send: OfflineSend = async (method, url, body) => {
-      const { expectedVersion, ...fields } = (body ?? { expectedVersion: Number(new URLSearchParams(url.split('?')[1]).get('expectedVersion')) }) as Fields;
+      const { expectedVersion, ...fields } = (body ?? Object.fromEntries([...new URLSearchParams(url.split('?')[1])].map(([k, v]) => [k, Number(v)]))) as Fields;
+      if (expectedVersion === undefined) throw err(400, 'DATA_VALIDATION');
       if (method !== 'PATCH' || expectedVersion !== row.version) throw err(409, 'STALE_ENTRY', { current: { ...row } });
       row = { ...row, ...fields, version: row.version + 1 };
       return { ...row };

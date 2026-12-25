@@ -182,7 +182,8 @@ export function combineConflict(op: QueuedOp, conflict: NewConflict, queued: rea
   if (conflict.kind === 'deleteStale') {
     const replaced = sameRow.filter(canCombine);
     const [last] = replaced.slice(-1);
-    const undone = last ? editOp(last, combineEdits([...replaced.map(recordedEdit), ...undoneEdit(op.undone)])) : op.undone;
+    const edit = combineEdits([...replaced.map(recordedEdit), ...undoneEdit(op.undone)]);
+    const undone = last ? editOp(last, { ...edit, body: { ...(last.body as Fields), ...(edit.body as Fields) } }) : op.undone;
     return { absorbed: [], replaced, conflict: { ...conflict, undone } };
   }
   if (isRefusedCreate(conflict)) {

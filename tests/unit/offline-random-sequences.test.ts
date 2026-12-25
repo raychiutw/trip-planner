@@ -89,6 +89,11 @@ async function runSequence(seed: number) {
     return fail(409, 'STALE_ENTRY', { current: { ...row } });
   };
 
+  const unversioned = (method: string) => {
+    problems.push(`${method} 沒有帶版本`);
+    return fail(400, 'DATA_VALIDATION');
+  };
+
   const send: OfflineSend = async (method, url, body) => {
     if (!online || dropAfter-- <= 0) throw fail(0, 'NET_OFFLINE');
     if (partnerInterrupts > 0 && chance(0.5)) {
@@ -109,13 +114,16 @@ async function runSequence(seed: number) {
     if (method === 'GET') return { ...row };
     if (method === 'DELETE') {
       if (refuseDelete) throw fail(409, 'DATA_CONFLICT', { reason: 'EXPENSE_MEMBER_IN_USE' });
-      if (Number(new URLSearchParams(url.split('?')[1]).get('expectedVersion')) !== row.version) throw stale();
+      const seen = new URLSearchParams(url.split('?')[1]).get('expectedVersion');
+      if (seen === null) throw unversioned(method);
+      if (Number(seen) !== row.version) throw stale();
       show('  雲端：刪除');
       row = null;
       deleted = true;
       return {};
     }
     const { expectedVersion, ...fields } = body as Row & { expectedVersion: number };
+    if (expectedVersion === undefined) throw unversioned(method);
     if (expectedVersion !== row.version) throw stale();
     if (refusePatch) throw fail(400, 'DATA_VALIDATION');
     show('  雲端：存入', fields);
