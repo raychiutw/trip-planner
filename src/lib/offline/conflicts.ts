@@ -36,6 +36,17 @@ export function withoutVersion(body: unknown): Fields {
   return rest;
 }
 
+const META = ['version', 'createdAt', 'updatedAt', 'updatedBy', 'updatedByBot'];
+
+function withoutMeta(row: Fields | null | undefined): Fields | null {
+  return row ? Object.fromEntries(Object.entries(row).filter(([f]) => !META.includes(f))) : null;
+}
+
+export function sameContent(a: ConflictRecord, b: ConflictRecord): boolean {
+  const content = (c: ConflictRecord) => ({ kind: c.kind, method: c.method, path: rowPath(c.path), body: withoutVersion(c.body), theirs: withoutMeta(c.theirs), fields: [...c.fields].sort() });
+  return sameValue(content(a), content(b));
+}
+
 export function pick(fields: Fields, keys: readonly string[]): Fields {
   return Object.fromEntries(keys.filter((k) => k in fields).map((k) => [k, fields[k]]));
 }
@@ -149,16 +160,34 @@ export function dropOlder<T extends StampedEdit>(edit: T, saved: StampedEdit): T
   return changedFields({ body, base }).length === 0 ? 'empty' : { ...edit, body, base };
 }
 
-export function withoutSaved(record: ConflictRecord, saved: StampedEdit, spec?: ConflictAwareSpec): { keep: ConflictRecord } | { send: NewQueuedOp } | 'empty' | null {
-  const rest = dropOlder(stampedConflict(record), saved);
-  if (!rest || rest === 'empty') return rest;
+type Leftover = { keep: ConflictRecord } | { send: NewQueuedOp } | 'empty';
+
+const groupOf = (f: string, spec?: ConflictAwareSpec) => spec?.rebase?.fieldGroups?.find((g) => g.includes(f)) ?? [f];
+
+function leftover(record: ConflictRecord, rest: ConflictRecord & StampedEdit, spec?: ConflictAwareSpec): Leftover {
   const left = changedFields(rest);
-  const groupOf = (f: string) => spec?.rebase?.fieldGroups?.find((g) => g.includes(f)) ?? [f];
-  const fields = record.fields.filter((f) => groupOf(f).some((g) => left.includes(g)));
+  if (left.length === 0) return 'empty';
+  const fields = record.fields.filter((f) => groupOf(f, spec).some((g) => left.includes(g)));
   const { type, method, path, args, body, base, entered } = rest;
   if (record.fields.length > 0 && fields.length === 0) return { send: { type, method, path, args, body, base: base ?? undefined, entered } };
-  const settled = Object.keys(withoutVersion(record.body)).filter((f) => !(f in (body as Fields)));
-  return { keep: { ...rest, fields, theirs: record.theirs && { ...record.theirs, ...pick(withoutVersion(saved.body), settled) } } };
+  return { keep: { ...rest, fields } };
+}
+
+export function withoutSaved(record: ConflictRecord, saved: StampedEdit, spec?: ConflictAwareSpec): Leftover | null {
+  const rest = dropOlder(stampedConflict(record), saved);
+  if (!rest || rest === 'empty') return rest;
+  const settled = Object.keys(withoutVersion(record.body)).filter((f) => !(f in (rest.body as Fields)));
+  const theirs = record.theirs && { ...record.theirs, ...pick(withoutVersion(saved.body), settled) };
+  return leftover(record, { ...rest, theirs }, spec);
+}
+
+export function withoutFixed(record: ConflictRecord, seen: ConflictRecord, spec?: ConflictAwareSpec): Leftover {
+  if (record.method !== 'PATCH') return 'empty';
+  const now = withoutVersion(record.body);
+  const fixed = withoutVersion(seen.body);
+  const isFixed = (f: string) => !(f in now) || sameValue(now[f], fixed[f]);
+  const left = Object.keys(now).filter((f) => !groupOf(f, spec).every(isFixed));
+  return leftover(record, { ...stampedConflict(record), body: pick(asFields(record.body) ?? {}, ['expectedVersion', ...left]) }, spec);
 }
 
 function rejectedConflict(op: QueuedOp, error: ApiError): NewConflict {

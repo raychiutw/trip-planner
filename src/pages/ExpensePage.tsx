@@ -163,7 +163,7 @@ function ReadyExpensePage({ tripId, state, handle, ledger, switcher, authed, cou
     desktop,
     pendingIds: state.pendingIds,
     banner: <ConflictsEntry inbox={inbox} tripId={tripId} />,
-    conflicts: { items: conflictItems, resolve: (id, choice) => inbox.resolve(id, choice) },
+    conflicts: { items: conflictItems, resolve: (seen, choice) => inbox.resolve(seen, choice) },
     saveSettings: async (patch) => {
       const message = await saveSettlementSettings(tripId, ledger, patch, handle);
       void currencySettings.reload();

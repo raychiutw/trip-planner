@@ -22,6 +22,7 @@ import { readStop, useStopForm } from '../hooks/useStopForm';
 import type { StepBar } from '../hooks/useStepBar';
 import { getConflictInbox, getReadCache } from '../lib/offline';
 import { withoutVersion } from '../lib/offline/conflicts';
+import type { ConflictRecord } from '../lib/offline/conflictStore';
 import { parseConflictPath } from '../lib/expenseConflictView';
 import { dayKey } from '../lib/offline/tripOfflineOps';
 import { useTripDays, useTripDestinations } from '../hooks/useTripRead';
@@ -172,10 +173,10 @@ function EditEntryPageContent() {
     const at = parseConflictPath(c.path);
     return String(c.id) === conflictId && at.tripId === tripId && at.entity === 'entry' && at.entityId === String(entryId);
   }) : undefined;
-  const restoredRef = useRef(false);
+  const restoredRef = useRef<ConflictRecord | null>(null);
   useEffect(() => {
     if (!entry || !fix || restoredRef.current) return;
-    restoredRef.current = true;
+    restoredRef.current = fix;
     restore(withoutVersion(fix.body), fix.base);
   }, [entry, fix, restore]);
 
@@ -257,7 +258,7 @@ function EditEntryPageContent() {
     setConfirmingKeep(false);
     setError(null);
     if (!await stop.save({ keepMine })) return;
-    if (fix) void inbox.resolve(fix.id, 'discard').catch(() => undefined);
+    if (restoredRef.current) void inbox.resolve(restoredRef.current, 'fixed').catch(() => undefined);
     close();
   };
   const submitStop = () => {

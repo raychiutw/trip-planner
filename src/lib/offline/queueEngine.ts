@@ -111,17 +111,20 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
 
   const countPending = async (accountId: string | null) => (accountId ? (await store.list(accountId)).length : 0);
 
-  const recallEntered = async (accountId: string | null) => {
-    if (!accountId) return;
-    const kept = [...(await store.list(accountId)).map(stampedOp), ...((await conflicts?.list(accountId).catch(() => [])) ?? []).map(stampedConflict)];
+  const lastKept = async (accountId: string): Promise<number> => {
+    const [queued, records] = await Promise.all([store.list(accountId), conflicts?.list(accountId) ?? []]);
+    const kept = [...queued.map(stampedOp), ...records.map(stampedConflict)];
     const undone = kept.flatMap((k) => (k.undone ? [withEntered(k.undone, 0)] : []));
-    lastEntered = Math.max(lastEntered, ...[...kept, ...undone].flatMap((k) => Object.values(k.entered)));
+    return Math.max(0, ...[...kept, ...undone].flatMap((k) => Object.values(k.entered)));
   };
 
-  const stamp = <T extends NewQueuedOp>(op: T): T => {
+  const stamp = async <T extends NewQueuedOp>(op: T): Promise<T> => {
     if (op.method !== 'PATCH' || op.entered) return op;
-    lastEntered = Math.max(Date.now(), lastEntered + 1);
-    return withEntered(op, lastEntered);
+    let entered = lastEntered = Math.max(Date.now(), lastEntered + 1);
+    const accountId = snapshot.accountId;
+    const kept = accountId ? await lastKept(accountId).catch(() => 0) : 0;
+    if (kept >= entered) entered = lastEntered = Math.max(lastEntered, kept) + 1;
+    return withEntered(op, entered);
   };
 
   const refresh = async () => {
@@ -255,7 +258,6 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
     async restore() {
       const accountId = await store.getAccountId();
       const pending = await countPending(accountId);
-      await recallEntered(accountId);
       if (accountConfirmed) return;
       update({ accountId, pending, paused: true });
     },
@@ -266,7 +268,6 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
       }
       accountConfirmed = true;
       await store.setAccountId(accountId);
-      await recallEntered(accountId);
       update({ accountId, pending: await countPending(accountId), paused: false });
     },
     async logout() {
@@ -282,11 +283,12 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
       return accountId ? store.list(accountId) : [];
     },
     stamp,
+    specOf: (type: string): ConflictAwareSpec | undefined => specs.get(type),
     async enqueue(op: NewQueuedOp): Promise<QueuedOp> {
       if (!types.has(op.type)) throw new Error(`未註冊的離線操作：${op.type}`);
       const accountId = snapshot.accountId;
       if (!accountId) throw new Error('尚未確認帳號，不能排入離線佇列');
-      const queued = await store.append(accountId, resolveOp(stamp(op)));
+      const queued = await store.append(accountId, resolveOp(await stamp(op)));
       await refresh();
       return queued;
     },
@@ -303,7 +305,7 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
       return accountId ? lockQueue(accountId, fn) : fn();
     },
     async markSaved(op: NewQueuedOp): Promise<void> {
-      const saved = stamp(op);
+      const saved = await stamp(op);
       const accountId = snapshot.accountId;
       if (!accountId) return;
       await lockQueue(accountId, async () => {

@@ -484,7 +484,7 @@ describe('衝突待處理的「修正…」', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: '儲存' }));
     await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
     expect(submit.mock.calls[0]![0]).toMatchObject({ type: 'expense.put', id: NEW, body: { currency: 'JPY', amount: 4000, title: '藥妝店' } });
-    await vi.waitFor(() => expect(resolve).toHaveBeenCalledWith(7, 'discard'));
+    await vi.waitFor(() => expect(resolve).toHaveBeenCalledWith(conflict, 'fixed'));
   });
 
   it('被拒絕的修改：以目前那筆加上我的修改打開，送出相對目前版本的修改', async () => {
@@ -499,7 +499,7 @@ describe('衝突待處理的「修正…」', () => {
     expect(within(dialog).getByRole('textbox', { name: '名稱' })).toHaveValue('一蘭拉麵（加點）');
     fireEvent.click(within(dialog).getByRole('button', { name: '儲存' }));
     await vi.waitFor(() => expect(submit).toHaveBeenCalledWith({ type: 'expense.patch', id: E1, expectedVersion: 1, body: { title: '一蘭拉麵（加點）' }, base: ledger().expenses[0] }));
-    await vi.waitFor(() => expect(resolve).toHaveBeenCalledWith(8, 'discard'));
+    await vi.waitFor(() => expect(resolve).toHaveBeenCalledWith(conflict, 'fixed'));
   });
 });
 
@@ -636,7 +636,7 @@ describe('記一筆還款', () => {
     expect(within(dialog).getByRole('textbox', { name: '備註' })).toHaveValue('現金');
     fireEvent.click(within(dialog).getByRole('button', { name: '儲存' }));
     await vi.waitFor(() => expect(submit).toHaveBeenCalledWith({ type: 'repayment.put', id: 'r9', body: { currency: 'JPY', amount: 700, fromId: B, toId: A, date: '2027-03-13', note: '現金' } }));
-    await vi.waitFor(() => expect(resolve).toHaveBeenCalledWith(9, 'discard'));
+    await vi.waitFor(() => expect(resolve).toHaveBeenCalledWith(conflict, 'fixed'));
   });
 
   it('viewer 的「⋯」選單只有結算，沒有記一筆還款', () => {

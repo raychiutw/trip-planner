@@ -157,7 +157,7 @@ describe('離線時的停留點寫入', () => {
       expect(conflict).toMatchObject({ kind: 'stale', fields: ['start_time'], base: BASE, theirs: { title: '金閣寺', start_time: '08:00', version: 5 } });
       expect(conflicted).toEqual([{ tripId: 't1', dayNum: 2, entryId: 5 }]);
 
-      await getConflictInbox().resolve(conflict!.id, 'mine');
+      await getConflictInbox().resolve(conflict!, 'mine');
       expect(writes().at(-1)!.body).toEqual({ start_time: '10:00', description: '我的', expectedVersion: 5 });
       expect(synced).toEqual([{ tripId: 't1', dayNum: 2, entryId: 5 }]);
       expect(await inbox()).toEqual([]);
@@ -167,7 +167,7 @@ describe('離線時的停留點寫入', () => {
     it('選「對方的」：衝突欄位不送，只有我改到的欄位仍送出', async () => {
       latest = { ...LATEST, startTime: '08:00' };
       await editOffline({ start_time: '10:00', description: '我的' });
-      await getConflictInbox().resolve((await inbox())[0]!.id, 'theirs');
+      await getConflictInbox().resolve((await inbox())[0]!, 'theirs');
       expect(writes().at(-1)!.body).toEqual({ description: '我的', expectedVersion: 5 });
     });
 

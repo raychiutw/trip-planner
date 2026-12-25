@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../src/lib/errors';
 import { EXPENSE_OFFLINE_OPS } from '../../src/lib/expense/ops';
 import { createConflictInbox } from '../../src/lib/offline/conflictInbox';
@@ -35,12 +35,16 @@ async function setup(rows: Record<string, Row | null>) {
   };
   const conflicts = createMemoryConflictStore();
   const store = createMemoryQueueStore();
-  const queue = createOfflineQueue({ send: (...args) => { refuse?.(...args); return send(...args); }, store, ops: [...TRIP_OFFLINE_OPS, ...EXPENSE_OFFLINE_OPS], conflicts });
+  const openTab = async () => {
+    const opened = createOfflineQueue({ send: (...args) => { refuse?.(...args); return send(...args); }, store, ops: [...TRIP_OFFLINE_OPS, ...EXPENSE_OFFLINE_OPS], conflicts });
+    await opened.setAccount('u1');
+    return opened;
+  };
+  const queue = await openTab();
   const inbox = createConflictInbox({ store: conflicts, queue });
-  await queue.setAccount('u1');
   const enqueue = async (...ops: NewQueuedOp[]) => { for (const op of ops) await queue.enqueue(op); };
   return {
-    rows, sent, store, queue, inbox, conflicts, enqueue, fail,
+    rows, sent, store, queue, inbox, conflicts, enqueue, fail, openTab,
     refuse: (fn: typeof refuse) => { refuse = fn; },
     async sync() { await queue.flush(); await inbox.refresh(); return inbox.getSnapshot().items; },
   };
@@ -62,7 +66,7 @@ describe('離線時連續改同一個停留點，旅伴也改過', () => {
     expect(items).toMatchObject([{ fields: ['description'], base: { description: '原本' }, body: { description: 'B' }, theirs: { description: 'C' } }]);
     expect(t.queue.getSnapshot().pending).toBe(0);
 
-    await t.inbox.resolve(items[0]!.id, 'mine');
+    await t.inbox.resolve(items[0]!, 'mine');
     expect(t.rows[STOP]).toMatchObject({ description: 'B' });
     expect(await t.conflicts.list('u1')).toEqual([]);
     expect(t.queue.getSnapshot().pending).toBe(0);
@@ -72,7 +76,7 @@ describe('離線時連續改同一個停留點，旅伴也改過', () => {
     const t = await setup(stop({ description: 'C' }));
     await t.enqueue(...twice);
     const [item] = await t.sync();
-    await t.inbox.resolve(item!.id, 'theirs');
+    await t.inbox.resolve(item!, 'theirs');
     expect(t.rows[STOP]).toMatchObject({ description: 'C' });
     expect(await t.conflicts.list('u1')).toEqual([]);
   });
@@ -82,7 +86,7 @@ describe('離線時連續改同一個停留點，旅伴也改過', () => {
     await t.enqueue(edit({ start_time: '08:00', description: 'A' }), edit({ end_time: '11:00' }, { startTime: '08:00', description: 'A' }));
     const items = await t.sync();
     expect(items).toMatchObject([{ fields: ['description'] }]);
-    await t.inbox.resolve(items[0]!.id, 'theirs');
+    await t.inbox.resolve(items[0]!, 'theirs');
     expect(t.rows[STOP]).toMatchObject({ startTime: '08:00', endTime: '11:00', description: 'C' });
   });
 
@@ -165,7 +169,7 @@ describe('支出用同一套規則', () => {
     await t.enqueue(patch({ amount: 1100 }), patch({ amount: 1200 }, { amount: 1100 }));
     const items = await t.sync();
     expect(items).toMatchObject([{ base: { amount: 1000 }, body: { amount: 1200 } }]);
-    await t.inbox.resolve(items[0]!.id, 'mine');
+    await t.inbox.resolve(items[0]!, 'mine');
     expect(t.rows[EXPENSE]).toMatchObject({ amount: 1200 });
     expect(await t.conflicts.list('u1')).toEqual([]);
   });
@@ -175,7 +179,7 @@ describe('支出用同一套規則', () => {
     await t.enqueue(patch({ amount: 1100 }), remove({ amount: 1100 }));
     const items = await t.sync();
     expect(items).toMatchObject([{ kind: 'deleteStale', base: { amount: 1000 }, theirs: { amount: 1300 } }]);
-    await t.inbox.resolve(items[0]!.id, 'mine');
+    await t.inbox.resolve(items[0]!, 'mine');
     expect(t.rows[EXPENSE]).toBeNull();
     expect(await t.conflicts.list('u1')).toEqual([]);
   });
@@ -184,7 +188,7 @@ describe('支出用同一套規則', () => {
     const t = await setup(theirs());
     await t.enqueue(patch({ amount: 1100 }), remove({ amount: 1100 }));
     const [item] = await t.sync();
-    await t.inbox.resolve(item!.id, 'theirs');
+    await t.inbox.resolve(item!, 'theirs');
     expect(await t.conflicts.list('u1')).toMatchObject([{ kind: 'stale', base: { amount: 1000 }, body: { amount: 1100 }, theirs: { amount: 1300 } }]);
     expect(t.inbox.getSnapshot().items).toHaveLength(1);
     expect(t.rows[EXPENSE]).toMatchObject({ amount: 1300 });
@@ -251,7 +255,7 @@ describe('清單裡已有衝突，之後又存成功', () => {
     const items = await t.sync();
     expect(items).toMatchObject([{ id: before!.id, fields: ['start_time'], body: { start_time: '08:00' } }]);
     expect(items[0]!.body).not.toHaveProperty('description');
-    await t.inbox.resolve(items[0]!.id, 'mine');
+    await t.inbox.resolve(items[0]!, 'mine');
     expect(t.rows[STOP]).toMatchObject({ startTime: '08:00', description: 'B' });
     expect(await t.conflicts.list('u1')).toEqual([]);
   });
@@ -310,7 +314,7 @@ describe('較早輸入的修改不會蓋掉較晚輸入的', () => {
     t.refuse((method, _path, body) => { if (method === 'PATCH' && (body as Row).description === 'Z') throw t.fail(400, 'DATA_VALIDATION'); });
     await t.enqueue(later('Z', 'C'));
     await t.sync();
-    await t.inbox.resolve(older!.id, 'mine');
+    await t.inbox.resolve(older!, 'mine');
     expect(t.rows[STOP]).toMatchObject({ description: 'A' });
     expect(t.inbox.getSnapshot().items).toMatchObject([{ kind: 'rejected', body: { description: 'Z' } }]);
   });
@@ -320,7 +324,7 @@ describe('較早輸入的修改不會蓋掉較晚輸入的', () => {
     await t.enqueue(edit({ description: 'A' }));
     const [older] = await t.sync();
     await t.enqueue(later('B', 'C'));
-    await t.inbox.resolve(older!.id, 'mine');
+    await t.inbox.resolve(older!, 'mine');
     expect(t.rows[STOP]).toMatchObject({ description: 'B' });
     expect(t.inbox.getSnapshot().items).toEqual([]);
     expect(t.queue.getSnapshot().pending).toBe(0);
@@ -330,7 +334,7 @@ describe('較早輸入的修改不會蓋掉較晚輸入的', () => {
     const t = await setup(stop({ description: '原本' }, 3));
     const saving = t.queue.stamp(edit({ description: 'A' }));
     await t.enqueue(edit({ description: 'B' }, { description: 'A' }));
-    await t.queue.markSaved(saving);
+    await t.queue.markSaved(await saving);
     expect(await t.queue.listPending()).toMatchObject([{ body: { description: 'B' } }]);
   });
 
@@ -348,9 +352,9 @@ describe('較早輸入的修改不會蓋掉較晚輸入的', () => {
       Object.assign(t.rows[EXPENSE]!, { title: '旅伴二', version: 5 });
       await t.enqueue(title('B', '居酒屋', 4));
       const [, newer] = await t.sync();
-      await t.inbox.resolve(deletion.id, 'theirs');
+      await t.inbox.resolve(deletion, 'theirs');
       expect(t.inbox.getSnapshot().items).toMatchObject([{ id: newer!.id, body: { title: 'B' }, theirs: { title: '旅伴二' } }]);
-      await t.inbox.resolve(newer!.id, 'mine');
+      await t.inbox.resolve(newer!, 'mine');
       expect(t.rows[EXPENSE]).toMatchObject({ title: 'B' });
       expect(await t.conflicts.list('u1')).toEqual([]);
     });
@@ -359,7 +363,7 @@ describe('較早輸入的修改不會蓋掉較晚輸入的', () => {
       const { t, deletion } = await deletedThenEdited();
       await t.enqueue({ ...title('', '', 4), body: { category: 'food', expectedVersion: 4 }, base: { ...EXP, category: null, version: 4 } });
       t.refuse(() => { throw t.fail(0, 'NET_OFFLINE'); });
-      await t.inbox.resolve(deletion.id, 'mine');
+      await t.inbox.resolve(deletion, 'mine');
       t.refuse(null);
       Object.assign(t.rows[EXPENSE]!, { category: 'transport', version: 5 });
       expect(await t.sync()).toMatchObject([{ kind: 'deleteStale', undone: { body: { title: 'A', category: 'food' } } }]);
@@ -369,9 +373,66 @@ describe('較早輸入的修改不會蓋掉較晚輸入的', () => {
       const { t, deletion } = await deletedThenEdited();
       await t.enqueue(title('B', '居酒屋', 4));
       await t.sync();
-      await t.inbox.resolve(deletion.id, 'theirs');
+      await t.inbox.resolve(deletion, 'theirs');
       expect(await t.conflicts.list('u1')).toEqual([]);
       expect(t.rows[EXPENSE]).toMatchObject({ title: 'B' });
+    });
+  });
+
+  describe('時間往回調或重送之後，仍分得出先後', () => {
+    const HOUR = 3600_000;
+    const at = (time: number) => vi.useFakeTimers({ toFake: ['Date'], now: time });
+    const NOW = 1_900_000_000_000;
+    afterEach(() => { vi.useRealTimers(); });
+
+    it.each([['另一個已開著的分頁', false], ['重開的分頁', true]])('時間往回調一小時，在%s再改一次：留下後改的', async (_where, reopened) => {
+      at(NOW);
+      const t = await setup(stop({ description: 'C' }));
+      const opened = reopened ? null : await t.openTab();
+      await t.enqueue(edit({ description: 'A' }));
+      at(NOW - HOUR);
+      await (opened ?? await t.openTab()).enqueue(edit({ description: 'B' }, { description: 'A' }));
+      expect(await t.sync()).toMatchObject([{ body: { description: 'B' } }]);
+    });
+
+    it('時間往回調一小時，在另一個分頁按儲存卻斷線：排入佇列後仍算後改的，之後再改的更晚', async () => {
+      at(NOW);
+      const t = await setup(stop({ description: 'C' }));
+      const other = await t.openTab();
+      await t.enqueue(edit({ description: 'A' }));
+      at(NOW - HOUR);
+      const saving = other.stamp(edit({ description: 'B' }, { description: 'A' }));
+      await other.enqueue(edit({ description: 'D' }, { description: 'B' }));
+      await other.enqueue(await saving);
+      expect(await t.sync()).toMatchObject([{ body: { description: 'D' } }]);
+    });
+
+    it('重開分頁後只剩衝突紀錄：再改一次仍算後改的', async () => {
+      at(NOW);
+      const t = await setup(stop({ description: 'C' }));
+      await t.enqueue(edit({ description: 'A' }));
+      await t.sync();
+      at(NOW - HOUR);
+      Object.assign(t.rows[STOP]!, { description: 'D', version: 5 });
+      await (await t.openTab()).enqueue(later('B', 'C'));
+      expect(await t.sync()).toMatchObject([{ body: { description: 'B' } }]);
+    });
+
+    it('合併後重送斷線：各欄仍記得原本的先後，較晚存好的不會被蓋掉', async () => {
+      at(NOW);
+      const t = await setup(stop({ description: 'C' }));
+      await t.enqueue(edit({ description: 'A', start_time: '08:00' }));
+      await t.sync();
+      at(NOW + HOUR);
+      const saving = await t.queue.stamp(edit({ start_time: '08:30' }, { startTime: '08:00' }));
+      at(NOW + 2 * HOUR);
+      await t.enqueue(edit({ description: '原本' }, { description: 'A', startTime: '08:00' }));
+      let patches = 0;
+      t.refuse((method) => { if (method === 'PATCH' && ++patches === 2) throw t.fail(0, 'NET_OFFLINE'); });
+      await t.queue.flush();
+      expect(await t.queue.listPending()).toMatchObject([{ body: { start_time: '08:00' } }]);
+      await t.queue.markSaved(saving);
+      expect(await t.queue.listPending()).toEqual([]);
     });
   });
 
@@ -383,8 +444,64 @@ describe('較早輸入的修改不會蓋掉較晚輸入的', () => {
     await t.store.append('u1', edit({ description: 'D' }, { description: 'B' }));
     const items = await t.sync();
     expect(items).toMatchObject([{ base: { description: '原本' }, body: { description: 'D' } }]);
-    await t.inbox.resolve(items[0]!.id, 'mine');
+    await t.inbox.resolve(items[0]!, 'mine');
     expect(t.rows[STOP]).toMatchObject({ description: 'D' });
+  });
+});
+
+describe('「修正…」存檔後，只移除當初帶入的內容', () => {
+  const EXP = { id: 'e1', title: '晚餐', note: '備註', amount: 1000, currency: 'JPY', splitMethod: 'equal', splits: [{ memberId: 'a' }] };
+  const patch = (body: Record<string, unknown>, seen: Record<string, unknown>): NewQueuedOp => ({ type: 'expense.patch', method: 'PATCH', path: EXPENSE, body: { ...body, expectedVersion: 3 }, base: { ...EXP, ...seen, version: 3 } });
+  const opened = async (body: Record<string, unknown>, theirs: Record<string, unknown>) => {
+    const t = await setup({ [EXPENSE]: { ...EXP, ...theirs, version: 4 } });
+    await t.enqueue(patch(body, {}));
+    const [seen] = await t.sync();
+    return { t, seen: seen! };
+  };
+
+  it('沒有再改：整筆移除', async () => {
+    const { t, seen } = await opened({ title: 'A' }, { title: '旅伴' });
+    expect(await t.inbox.resolve(seen, 'fixed')).toBe('applied');
+    expect(t.inbox.getSnapshot().items).toEqual([]);
+    expect(t.queue.getSnapshot().pending).toBe(0);
+  });
+
+  it('打開後又併進別欄的衝突：那一欄還在', async () => {
+    const { t, seen } = await opened({ title: 'A' }, { title: '旅伴', note: '旅伴備註' });
+    await t.enqueue(patch({ note: '我的備註' }, { title: 'A' }));
+    await t.sync();
+    await t.inbox.resolve(seen, 'fixed');
+    const [left] = t.inbox.getSnapshot().items;
+    expect(left).toMatchObject({ id: seen.id, fields: ['note'], theirs: { note: '旅伴備註' } });
+    expect(left!.body).toEqual({ note: '我的備註', expectedVersion: 3 });
+  });
+
+  it('打開後又併進沒有衝突的修改：直接存好', async () => {
+    const { t, seen } = await opened({ title: 'A' }, { title: '旅伴' });
+    await t.enqueue(patch({ note: '我的備註' }, { title: 'A' }));
+    await t.sync();
+    await t.inbox.resolve(seen, 'fixed');
+    expect(t.inbox.getSnapshot().items).toEqual([]);
+    expect(t.rows[EXPENSE]).toMatchObject({ title: '旅伴', note: '我的備註' });
+  });
+
+  it('打開後同一欄又改了：後改的留著', async () => {
+    const { t, seen } = await opened({ title: 'A' }, { title: '旅伴' });
+    await t.enqueue(patch({ title: 'B' }, { title: 'A' }));
+    await t.sync();
+    await t.inbox.resolve(seen, 'fixed');
+    expect(t.inbox.getSnapshot().items).toMatchObject([{ body: { title: 'B' }, fields: ['title'] }]);
+  });
+
+  it('打開後只改了分攤：金額跟著分攤一起留下', async () => {
+    const { t, seen } = await opened({ amount: 1500, title: 'A' }, { amount: 1300, title: '旅伴' });
+    await t.enqueue(patch({ splits: [{ memberId: 'b' }] }, { amount: 1500, title: 'A' }));
+    await t.sync();
+    await t.inbox.resolve(seen, 'fixed');
+    const [left] = t.inbox.getSnapshot().items;
+    expect(left!.body).toEqual({ amount: 1500, splits: [{ memberId: 'b' }], expectedVersion: 3 });
+    expect(left!.fields).toEqual(expect.arrayContaining(['amount', 'splits']));
+    expect(left!.fields).not.toContain('title');
   });
 });
 
