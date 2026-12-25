@@ -103,7 +103,7 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
   const listeners = new Set<() => void>();
   let snapshot: OfflineQueueSnapshot = { accountId: null, pending: 0, paused: true };
   let accountConfirmed = false;
-  let logouts = 0;
+  const logouts = new Map<string, number>();
   let lastEntered = 0;
 
   const update = (next: Partial<OfflineQueueSnapshot>) => {
@@ -194,11 +194,11 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
   };
 
   const flushAccount = async (accountId: string): Promise<FlushResult> => {
-    const startedAt = logouts;
+    const startedAt = logouts.get(accountId);
     try {
       return await sendQueued(accountId);
     } finally {
-      if (logouts !== startedAt && snapshot.accountId !== accountId) {
+      if (logouts.get(accountId) !== startedAt && snapshot.accountId !== accountId) {
         await store.clear(accountId);
         await conflicts?.clear(accountId);
       }
@@ -299,7 +299,7 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
     },
     async logout() {
       const current = snapshot.accountId;
-      logouts += 1;
+      if (current) logouts.set(current, (logouts.get(current) ?? 0) + 1);
       accountConfirmed = false;
       update({ accountId: null, pending: 0, paused: true });
       const accountId = current ?? (await store.getAccountId());

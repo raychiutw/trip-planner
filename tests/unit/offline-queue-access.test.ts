@@ -116,6 +116,24 @@ describe('送出途中登出或換帳號，之後才收到回應', () => {
     expect(queue.getSnapshot()).toEqual({ accountId: 'u2', pending: 0, paused: false });
   });
 
+  it.each([['離線', () => new ApiError('NET_OFFLINE', 0), 2, 1], ['存好了', null, 1, 1]] as const)('換帳號後新帳號登出，原本帳號才收到%s：原本帳號其餘待送的修改都還在', async (_what, error, left, records) => {
+    const server = held();
+    const { queue, store, conflicts } = await setup(server.send);
+    await conflicts.apply('u1', { add: { kind: 'conflict', type: 'expense.patch', method: 'PATCH', path: expense('C'), body: { title: '我的' }, base: null, theirs: null, fields: ['title'] } as never });
+    await queue.enqueue(patch('A'));
+    await queue.enqueue(put('B'));
+    const flushing = queue.flush();
+    await server.waiting;
+    await queue.setAccount('u2');
+    await queue.enqueue(put('C'));
+    await queue.logout();
+    if (error) server.refuse(error()); else server.release({});
+    await flushing;
+    expect(await store.list('u1')).toHaveLength(left);
+    expect(await conflicts.list('u1')).toHaveLength(records);
+    expect(await store.list('u2')).toEqual([]);
+  });
+
   it.each([['衝突', stale, 1], ['被拒絕', () => fail(400, 'DATA_VALIDATION'), 1], ['可以合併的衝突', mergeable, 0], ['登入過期', () => fail(401, 'AUTH_EXPIRED'), 0]])('換帳號後才回%s：只記在原本的帳號，不通知、不用新帳號重送', async (_what, error, kept) => {
     const server = held();
     const { queue, store, conflicts, told, inbox } = await setup(server.send);
