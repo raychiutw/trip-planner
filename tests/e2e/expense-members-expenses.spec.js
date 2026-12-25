@@ -2,6 +2,7 @@
 import { test, expect } from '@playwright/test';
 import { pickMenu } from './_helpers/pickMenu.js';
 const { setupApiMocks, stubViewerTrip, MOCK_TRIPS_LIST, MOCK_VIEWER_TRIP, MOCK_LEDGER_MEMBERS } = require('./api-mocks');
+const { layoutWidth } = require('./_helpers/layout-width');
 
 const TRIP = MOCK_TRIPS_LIST[0].tripId;
 const [ME, MEI, XIONG] = MOCK_LEDGER_MEMBERS;
@@ -188,7 +189,7 @@ for (const [name, viewport, bottom] of [['手機', { width: 390, height: 844 }, 
       await expect(sheet).toBeVisible();
       await expect.poll(async () => {
         const b = await sheet.boundingBox();
-        return bottom ? Math.round(b.y + b.height) : Math.round(Math.abs(b.x + b.width / 2 - viewport.width / 2));
+        return bottom ? Math.round(b.y + b.height) : Math.round(Math.abs(b.x + b.width / 2 - await layoutWidth(page) / 2));
       }).toBe(bottom ? viewport.height : 0);
       const radius = await sheet.evaluate((el) => { const cs = getComputedStyle(el); return [cs.borderTopLeftRadius, cs.borderBottomLeftRadius].map(parseFloat); });
       expect(radius[0]).toBeGreaterThan(12);

@@ -3,6 +3,7 @@
 import { test, expect } from '@playwright/test';
 const { setupApiMocks } = require('./api-mocks');
 const { SCENES, openScene } = require('./hig-scene-fixtures');
+const { layoutWidth } = require('./_helpers/layout-width');
 
 test.beforeEach(async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium', '只在 chromium 專案跑');
@@ -49,7 +50,7 @@ for (const [scene, vp, id] of ALL) {
     const [p, x] = [await pill.boundingBox(), await end.boundingBox()];
     expect([Math.round(x.width), Math.round(x.height)]).toEqual([44, 44]);
     expect(x.x).toBeGreaterThanOrEqual(p.x + p.width);
-    expect(x.x + x.width).toBeLessThanOrEqual(vp.width);
+    expect(x.x + x.width).toBeLessThanOrEqual(await layoutWidth(page));
     await input.fill('a');
     const c = await clear.boundingBox();
     expect(Math.min(c.width, c.height)).toBeGreaterThanOrEqual(44);

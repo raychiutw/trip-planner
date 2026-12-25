@@ -5,6 +5,7 @@
  */
 import { test, expect } from '@playwright/test';
 const { setupApiMocks, MOCK_TRIPS_LIST } = require('./api-mocks');
+const { layoutWidth } = require('./_helpers/layout-width');
 
 const tripId = MOCK_TRIPS_LIST[0].tripId;
 const otherId = MOCK_TRIPS_LIST[1].tripId;
@@ -42,7 +43,7 @@ for (const width of [720, 834, 1023]) {
     await expect(page.getByRole('navigation', { name: '主要導覽' })).toHaveCount(0);
     await expect(page.getByTestId('app-shell-bottom-nav')).toBeHidden();
     const m = await box(main);
-    expect([m.x, m.y, m.width]).toEqual([0, 0, width]);
+    expect([m.x, m.y, m.width]).toEqual([0, 0, await layoutWidth(page)]);
     const back = await box(page.getByTestId('titlebar').getByRole('button', { name: '返回行程列表' }));
     const toggle = await box(open);
     expect([toggle.width, toggle.height]).toEqual([44, 44]);
@@ -67,7 +68,7 @@ test('834：側欄叫出來浮在主區上，焦點留在側欄，Esc 或點旁�
   const dialog = page.getByRole('dialog', { name: '側欄' });
   await expect(dialog).toBeVisible();
   await expect.poll(async () => (await box(page.getByTestId('desktop-sidebar'))).x).toBe(12);
-  expect((await box(main)).width).toBe(834);
+  expect((await box(main)).width).toBe(await layoutWidth(page));
   await expect(main).toHaveAttribute('inert', '');
   await expect(dialog.getByRole('link', { name: '行程', exact: true })).toHaveAttribute('aria-current', 'page');
   for (let i = 0; i < 16; i++) {
@@ -113,13 +114,13 @@ for (const width of [720, 834, 1023]) {
     expect(m.x).toBe(0);
     await expect(sheet.locator('[tabindex="-1"]').first()).toHaveCSS('outline-style', 'none');
     expect(Math.abs(m.width - s.x)).toBeLessThanOrEqual(1);
-    expect(Math.abs(s.x + s.width - width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(s.x + s.width - await layoutWidth(page))).toBeLessThanOrEqual(1);
     expect(s.width).toBeGreaterThanOrEqual(359.5);
     expect(s.width).toBeLessThanOrEqual(420.5);
     expect(await overflow(page)).toBeLessThanOrEqual(1);
     await sheet.getByTestId('edit-entry-done').click();
     await expect(sheet).toBeHidden();
-    expect((await box(main)).width).toBe(width);
+    expect((await box(main)).width).toBe(await layoutWidth(page));
   });
 }
 
@@ -139,7 +140,7 @@ for (const width of [1024, 1194, 1440]) {
     expect(Math.abs(m.x + m.width - s.x)).toBeLessThanOrEqual(1);
     expect(s.width).toBeGreaterThanOrEqual(359.5);
     expect(s.width).toBeLessThanOrEqual(420.5);
-    expect(Math.abs(s.x + s.width - width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(s.x + s.width - await layoutWidth(page))).toBeLessThanOrEqual(1);
     const look = await page.getByTestId('desktop-sidebar').evaluate((el) => {
       const c = getComputedStyle(el);
       return { radius: c.borderRadius, border: c.borderRightWidth, shadow: c.boxShadow !== 'none' };

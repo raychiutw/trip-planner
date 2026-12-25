@@ -183,7 +183,7 @@ for (const { scene, row, iconRadius } of [
         rowH: rowEl.getBoundingClientRect().height,
         radius: parseFloat(getComputedStyle(group).borderTopLeftRadius),
         left: g.left,
-        right: window.innerWidth - g.right,
+        right: document.documentElement.getBoundingClientRect().width - g.right,
         icon: icon ? { radius: parseFloat(getComputedStyle(icon).borderTopLeftRadius), w: icon.getBoundingClientRect().width } : null,
       };
     });

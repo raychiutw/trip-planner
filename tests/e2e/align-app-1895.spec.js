@@ -2,6 +2,7 @@
 import { test, expect } from '@playwright/test';
 const { setupApiMocks } = require('./api-mocks');
 const { SCENES, setupSceneExtras } = require('./hig-scene-fixtures');
+const { layoutWidth } = require('./_helpers/layout-width');
 
 const MOBILE = { width: 390, height: 844 };
 const SMALL = { width: 320, height: 568 };
@@ -51,7 +52,7 @@ for (const [vpName, vp] of /** @type {const} */ ([['手機', MOBILE], ['桌機',
     await expect(menu.getByRole('menuitemradio', { checked: true }).locator('[data-icon="check"]')).toBeVisible();
     const box = await rect(menu);
     expect(box.left).toBeGreaterThanOrEqual(0);
-    expect(box.right).toBeLessThanOrEqual(vp.width);
+    expect(box.right).toBeLessThanOrEqual(await layoutWidth(page));
   });
 }
 

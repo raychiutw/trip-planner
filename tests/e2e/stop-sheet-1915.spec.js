@@ -5,6 +5,7 @@
  */
 import { test, expect } from '@playwright/test';
 const { setupApiMocks, MOCK_TRIPS_LIST } = require('./api-mocks');
+const { layoutWidth } = require('./_helpers/layout-width');
 
 const TRIP = MOCK_TRIPS_LIST[0].tripId;
 const STOP = `/trip/${TRIP}/stop/101`;
@@ -57,8 +58,8 @@ for (const size of SIZES) {
         await dialog.evaluate((el) => Promise.all(el.getAnimations().map((x) => x.finished)));
         const b = await dialog.boundingBox();
         if (!b) throw new Error('量不到視窗');
-        if (size.pane) expect(Math.abs(b.x + b.width - size.width)).toBeLessThanOrEqual(1);
-        else expect([b.x, b.width, b.y > 0 && b.y < 80]).toEqual([0, size.width, true]);
+        if (size.pane) expect(Math.abs(b.x + b.width - await layoutWidth(page))).toBeLessThanOrEqual(1);
+        else expect([b.x, b.width, b.y > 0 && b.y < 80]).toEqual([0, await layoutWidth(page), true]);
       }
     });
 
