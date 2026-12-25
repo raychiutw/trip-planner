@@ -1,10 +1,11 @@
 import { withoutFixed } from './conflictLeftover';
 import type { ConflictRecord, OfflineConflictStore } from './conflictStore';
-import { stampedConflict } from './editHistory';
+import { changedFields, stampedConflict } from './editHistory';
 import { dirtyFields, pick, type Fields } from './fieldMerge';
 import type { OfflineQueue } from './queueEngine';
 import type { EnteredAt, NewQueuedOp } from './queueStore';
-import { rowPath, sameContent, withoutVersion, withPathVersion } from './rowVersion';
+import { rowPath, withoutVersion, withPathVersion } from './rowVersion';
+import { sameContent } from './sameRecord';
 
 export type ConflictChoice = 'mine' | 'theirs' | 'discard';
 
@@ -22,13 +23,8 @@ export interface ConflictInboxSnapshot {
 
 type QueueLike = Pick<OfflineQueue, 'getSnapshot' | 'subscribe' | 'enqueue' | 'flush' | 'exclusive' | 'specOf'>;
 
-export function myChangedFields(c: ConflictRecord): string[] {
-  const ours = withoutVersion(c.body);
-  return c.base ? dirtyFields(c.base, ours) : Object.keys(ours);
-}
-
 export function autoMergedFields(c: ConflictRecord): string[] {
-  return myChangedFields(c).filter((f) => !c.fields.includes(f));
+  return changedFields(c).filter((f) => !c.fields.includes(f));
 }
 
 function enteredFor(c: ConflictRecord, mine: Fields): EnteredAt {
@@ -45,7 +41,7 @@ function followUp(c: ConflictRecord, choice: ConflictChoice): NewQueuedOp | null
     return { type: c.type, method: 'DELETE', path: version === null ? c.path : withPathVersion(c.path, version), ...(c.theirs ? { base: c.theirs } : {}), ...(c.undone && { undone: c.undone }) };
   }
   const ours = withoutVersion(c.body);
-  const mine = choice === 'mine' ? { ...pick(c.base ?? {}, c.fields), ...pick(ours, [...myChangedFields(c), ...c.fields]) } : pick(ours, autoMergedFields(c));
+  const mine = choice === 'mine' ? { ...pick(c.base ?? {}, c.fields), ...pick(ours, [...changedFields(c), ...c.fields]) } : pick(ours, autoMergedFields(c));
   const keys = c.theirs ? dirtyFields(c.theirs, mine) : Object.keys(mine);
   if (keys.length === 0) return null;
   const target = { type: c.type, method: c.method, path: c.path, entered: enteredFor(c, mine), ...(c.args && { args: c.args }) };

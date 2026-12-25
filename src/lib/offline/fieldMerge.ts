@@ -1,5 +1,9 @@
 export type Fields = Record<string, unknown>;
 
+export function asFields(value: unknown): Fields | null {
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Fields) : null;
+}
+
 export function sameValue(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   if (a === undefined || b === undefined) return a === b;

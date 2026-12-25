@@ -1,7 +1,7 @@
 import type { ConflictRecord, NewConflict } from './conflictStore';
-import { dirtyFields, pick, rebaseMerge, sameValue, type Fields } from './fieldMerge';
+import { asFields, dirtyFields, pick, rebaseMerge, sameValue, type Fields } from './fieldMerge';
 import type { EnteredAt, NewQueuedOp, QueuedOp } from './queueStore';
-import { asFields, versionOf, withoutVersion } from './rowVersion';
+import { versionOf, withoutVersion } from './rowVersion';
 
 export type Edit = Pick<QueuedOp, 'body'> & { base?: Fields | null };
 export type StampedEdit = Edit & { entered: EnteredAt };

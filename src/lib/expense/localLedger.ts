@@ -115,17 +115,17 @@ function createLocalLedger(accountId: string, tripId: string, { store, queue, fe
   };
 
   const fetchServer = async () => {
-    const isOthers = () => disposed || ![null, accountId].includes(queue.getSnapshot().accountId);
-    if (isOthers()) return;
+    const isAbandoned = () => disposed || ![null, accountId].includes(queue.getSnapshot().accountId);
+    if (isAbandoned()) return;
     try {
       const fetched = await fetchLedger(tripId);
-      if (isOthers()) return;
+      if (isAbandoned()) return;
       server = fetched;
       await store.put(accountId, server).catch(() => undefined);
       ops = await readPending();
       project('ready');
     } catch (error) {
-      if (isOthers()) return;
+      if (isAbandoned()) return;
       if (error instanceof ApiError && (error.status === 403 || error.status === 404)) {
         server = null;
         await store.remove(accountId, tripId).catch(() => undefined);

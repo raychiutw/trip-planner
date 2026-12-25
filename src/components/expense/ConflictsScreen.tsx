@@ -7,7 +7,7 @@ import { EXPENSE_STATE_STYLES } from './expenseStyles';
 import { useCloseSheet } from '../../contexts/SheetRouteContext';
 import { describeConflict, parseConflictPath, type ConflictView, type ConflictViewContext } from '../../lib/expenseConflictView';
 import type { ConflictChoice, ConflictInbox, ConflictPick } from '../../lib/offline/conflictInbox';
-import { sameContent } from '../../lib/offline/rowVersion';
+import { sameContent } from '../../lib/offline/sameRecord';
 
 const CHANGED = '內容剛有更新，請重新選擇。';
 

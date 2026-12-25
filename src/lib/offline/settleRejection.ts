@@ -2,9 +2,10 @@ import { ApiError } from '../errors';
 import type { ConflictAwareSpec } from './conflictSpec';
 import type { NewConflict } from './conflictStore';
 import { unsentFields } from './editHistory';
-import type { Fields } from './fieldMerge';
+import { asFields, type Fields } from './fieldMerge';
 import type { QueuedOp } from './queueStore';
-import { asFields, sameRow, withPathVersion } from './rowVersion';
+import { withPathVersion } from './rowVersion';
+import { sameRow } from './sameRecord';
 import { rebaseOnto, staleFields } from './rebase';
 
 export type RejectionOutcome =

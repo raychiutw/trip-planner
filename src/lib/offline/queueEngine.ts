@@ -3,9 +3,10 @@ import { combineConflict } from './combineConflict';
 import { withoutSaved } from './conflictLeftover';
 import type { ConflictAwareSpec } from './conflictSpec';
 import type { ConflictRecord, OfflineConflictStore } from './conflictStore';
+import { deleteFromFirstSeenVersion } from './deletionVersion';
 import { dropOlder, stampedConflict, stampedOp, withEntered } from './editHistory';
 import type { NewQueuedOp, OfflineMethod, OfflineQueueStore, QueuedOp } from './queueStore';
-import { rowPath, seenBeforeEdits } from './rowVersion';
+import { rowPath } from './rowVersion';
 import { isRetryable, keepsRejection, settleRejection } from './settleRejection';
 
 export type OfflineSend = (method: OfflineMethod | 'GET', path: string, body?: unknown) => Promise<unknown>;
@@ -317,7 +318,7 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
       if (!types.has(op.type)) throw new Error(`未註冊的離線操作：${op.type}`);
       const accountId = snapshot.accountId;
       if (!accountId) throw new Error('尚未確認帳號，不能排入離線佇列');
-      const next = seenBeforeEdits(resolveOp(await stamp(op)), await store.list(accountId));
+      const next = deleteFromFirstSeenVersion(resolveOp(await stamp(op)), await store.list(accountId));
       if (madeBy !== accountId || snapshot.accountId !== accountId) throw new Error('帳號已經換了，這筆不排入離線佇列');
       const queued = await store.append(accountId, next);
       await refresh();

@@ -1,9 +1,9 @@
 import type { ConflictAwareSpec } from './conflictSpec';
 import type { ConflictRecord } from './conflictStore';
 import { changedFields, dropOlder, stampedConflict, unsentFields, type StampedEdit } from './editHistory';
-import { pick, sameValue, type Fields } from './fieldMerge';
+import { asFields, pick, sameValue, type Fields } from './fieldMerge';
 import type { NewQueuedOp } from './queueStore';
-import { asFields, withoutVersion } from './rowVersion';
+import { withoutVersion } from './rowVersion';
 
 type Leftover = { keep: ConflictRecord } | { send: NewQueuedOp } | 'empty';
 const groupOf = (f: string, spec?: ConflictAwareSpec) => spec?.rebase?.fieldGroups?.find((g) => g.includes(f)) ?? [f];
