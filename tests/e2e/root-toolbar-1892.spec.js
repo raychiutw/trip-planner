@@ -2,6 +2,7 @@
 import { test, expect } from '@playwright/test';
 const { setupApiMocks } = require('./api-mocks');
 const { SCENES, setupSceneExtras } = require('./hig-scene-fixtures');
+const { openPage } = require('./_helpers/page-ready');
 
 const MOBILE = { width: 390, height: 844 };
 const DESKTOP = { width: 1440, height: 900 };
@@ -24,8 +25,7 @@ async function open(page, name, vp = MOBILE, scheme = 'light') {
   if (name === 'favorites') {
     await page.route(/\/api\/poi-favorites$/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(FAVORITES) }));
   }
-  await page.goto(scene.path);
-  await page.waitForLoadState('networkidle');
+  await openPage(page, scene.path);
   if (scene.proof) await page.getByTestId(scene.proof).first().waitFor();
 }
 

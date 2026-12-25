@@ -4,6 +4,7 @@
  */
 import { test, expect } from '@playwright/test';
 const { setupApiMocks } = require('./api-mocks');
+const { settled } = require('./_helpers/page-ready');
 
 const TRIP_ID = 'okinawa-trip-2026-Ray';
 
@@ -119,9 +120,9 @@ test('鍵盤拖曳排序後，用新的版本繼續編輯', async ({ page }) => 
   await page.goto(`/trip/${TRIP_ID}/notes/pretrip`);
   await page.getByRole('button', { name: /^拖移排序：貨幣/ }).focus();
   await page.keyboard.press('Space');
-  await page.waitForTimeout(150);
+  await settled(page);
   await page.keyboard.press('ArrowDown');
-  await page.waitForTimeout(150);
+  await settled(page);
   const reread = page.waitForResponse((r) => r.request().method() === 'GET' && r.url().endsWith('/notes'));
   await page.keyboard.press('Space');
   await reread;

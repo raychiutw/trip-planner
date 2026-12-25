@@ -21,6 +21,7 @@
  */
 import { test, expect } from '@playwright/test';
 const { setupApiMocks } = require('./api-mocks');
+const { settled } = require('./_helpers/page-ready');
 
 const TRIP_ID = 'okinawa-trip-2026-Ray';
 
@@ -69,7 +70,7 @@ test.describe('TripPageHost — 開關第三欄面板不重新抓中欄行程資
     // title-only fetch —— 它是 async fire-and-forget，portal visible 那一刻不保證
     // 已經送出，等一小段時間讓它穩定下來再當基準）。重點驗證是「關閉」這一步
     // 不再額外多打，不是「開啟」這一步打幾次。
-    await page.waitForTimeout(500);
+    await settled(page);
     const countAfterPanelOpen = daysRequests.length;
 
     // 關閉面板，回到 /trips?selected=X。這是本次修復的核心場景：owner 回報

@@ -8,6 +8,7 @@ import { test, expect } from '@playwright/test';
 const { setupApiMocks } = require('./api-mocks');
 const { SCENES, setupSceneExtras } = require('./hig-scene-fixtures');
 const { layoutWidth } = require('./_helpers/layout-width');
+const { openPage, settled } = require('./_helpers/page-ready');
 
 test.beforeEach(async ({}, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium', '只在 chromium 專案跑');
@@ -23,9 +24,7 @@ async function open(page, name, vp) {
   await setupApiMocks(page);
   await setupSceneExtras(page);
   if (scene.stub) await scene.stub(page);
-  await page.goto(scene.path);
-  await page.waitForLoadState('networkidle');
-  await page.waitForTimeout(400);
+  await openPage(page, scene.path);
 }
 
 // 發現 1：帳號子頁上方小標緊貼固定頁首（無間距、被壓住）
@@ -110,7 +109,7 @@ for (const [vpName, vp] of [['手機', MOBILE], ['桌機', DESKTOP]]) {
     const before = await measure();
     await actOf(page, 'popup-server-status-banner');
     await expect(page.getByTestId('server-status-banner')).toBeVisible({ timeout: 6000 });
-    await page.waitForTimeout(200);
+    await settled(page);
     const after = await measure();
     expect(after.scrollHeight, '離線前後整頁高度').toBe(before.scrollHeight);
     expect(after.scrollHeight, '整頁高度不超過視窗').toBeLessThanOrEqual(after.inner);
@@ -213,7 +212,7 @@ for (const [name, vp, vpName] of [['trip-detail', MOBILE, '手機'], ['trip-deta
     const before = await measure();
     await page.evaluate(() => window.dispatchEvent(new Event('offline')));
     await expect(page.getByTestId('server-status-banner')).toBeVisible({ timeout: 6000 });
-    await page.waitForTimeout(200);
+    await settled(page);
     const after = await measure();
     expect(after.scrollHeight, '離線前後整頁高度').toBe(before.scrollHeight);
     expect(after.maxBottom, `欄位下緣不超出視窗（離線前 ${before.maxBottom}）`).toBeLessThanOrEqual(after.inner + 1);
@@ -307,7 +306,7 @@ for (const [vpName, vp] of [['手機', MOBILE], ['iPad', { width: 834, height: 1
   }
   test(`外形：${vpName === '手機' ? '底部視窗' : '置中視窗'} · ${vpName}`, async ({ page }) => {
     await open(page, 'trips-new', vp);
-    await page.waitForTimeout(400);
+    await settled(page);
     const b = await page.getByTestId('new-trip-page').boundingBox();
     const available = await layoutWidth(page);
     if (vpName === '手機') {

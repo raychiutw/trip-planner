@@ -4,6 +4,7 @@
  */
 import { test, expect } from '@playwright/test';
 const { setupApiMocks, MOCK_TRIPS_LIST } = require('./api-mocks');
+const { openPage } = require('./_helpers/page-ready');
 
 const TRIP_A = MOCK_TRIPS_LIST[0].tripId;
 const TRIP_B = MOCK_TRIPS_LIST[1].tripId;
@@ -20,16 +21,14 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('地圖：點側欄行程留在該行程的地圖', async ({ page }) => {
-  await page.goto(`/trip/${TRIP_A}/map?day=all`);
-  await page.waitForLoadState('networkidle');
+  await openPage(page, `/trip/${TRIP_A}/map?day=all`);
   await page.getByTestId(`sidebar-trip-${TRIP_B}`).click();
   await expect(page).toHaveURL(new RegExp(`/trip/${TRIP_B}/map`));
   await expect(page.getByTestId(`sidebar-trip-${TRIP_B}`)).toHaveAttribute('aria-current', 'page');
 });
 
 test('收藏：點側欄行程進行程詳情', async ({ page }) => {
-  await page.goto('/favorites');
-  await page.waitForLoadState('networkidle');
+  await openPage(page, '/favorites');
   await page.getByTestId(`sidebar-trip-${TRIP_B}`).click();
   await expect(page).toHaveURL(new RegExp(`/trips\\?selected=${TRIP_B}`));
   await expect(page.getByTestId(`sidebar-trip-${TRIP_B}`)).toHaveAttribute('aria-current', 'page');

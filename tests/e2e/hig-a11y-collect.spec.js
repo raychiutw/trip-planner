@@ -17,6 +17,7 @@
 import { test } from '@playwright/test';
 const { setupApiMocks } = require('./api-mocks');
 const { SCENES, setupSceneExtras, openScene, proveScene } = require('./hig-scene-fixtures');
+const { settled } = require('./_helpers/page-ready');
 const axePath = require.resolve('axe-core');
 
 test.beforeEach(async ({}, testInfo) => {
@@ -79,7 +80,7 @@ for (const scene of SCENES) {
     });
     const f1 = await probe();
     await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
-    await page.waitForTimeout(300);
+    await settled(page);
     const r2 = await over();
     const f2 = await probe();
     // fontScale 明顯小於 2 代表該頁字級不是 rem／em，這個 zoom 檢查對它沒有意義

@@ -22,6 +22,7 @@
  */
 import { test, expect } from '@playwright/test';
 const { setupApiMocks } = require('./api-mocks');
+const { settled } = require('./_helpers/page-ready');
 
 const TRIP_ID = 'okinawa-trip-2026-Ray';
 const sheetChildCount = (page) =>
@@ -53,7 +54,7 @@ test.describe('桌機第三欄 — scroll 保持 + sheet portal 重接（HIGH �
 
     const main = page.locator('.app-shell-main').first();
     await main.evaluate((el) => { el.scrollTop = 250; });
-    await page.waitForTimeout(250); // 讓 rememberScroll 的 rAF listener 記下位置
+    await settled(page);
     const scrolled = await main.evaluate((el) => el.scrollTop);
     test.skip(scrolled < 40, `mock 內容不足以捲動（scrollTop=${scrolled}），跳過捲動保持驗證`);
 

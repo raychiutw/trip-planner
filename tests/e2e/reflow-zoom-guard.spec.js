@@ -6,6 +6,7 @@
 import { test, expect } from '@playwright/test';
 const { setupApiMocks } = require('./api-mocks');
 const { SCENES, setupSceneExtras } = require('./hig-scene-fixtures');
+const { openPage, settled } = require('./_helpers/page-ready');
 
 for (const name of ['signup-check-email', 'invite']) {
   test(`320px + 字級 200%：${name} 不橫向捲動`, async ({ page }) => {
@@ -16,11 +17,10 @@ for (const name of ['signup-check-email', 'invite']) {
     await page.route(/\/api\/oauth\/userinfo$/, (r) =>
       r.fulfill({ status: 401, contentType: 'application/json', body: '{"error":"unauthorized"}' }));
     if (scene.stub) await scene.stub(page);
-    await page.goto(scene.path);
-    await page.waitForLoadState('networkidle');
+    await openPage(page, scene.path);
     await expect(page.getByText(scene.proofText).first()).toBeVisible();
     await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
-    await page.waitForTimeout(300);
+    await settled(page);
     const { scrollWidth, clientWidth } = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth,
     }));

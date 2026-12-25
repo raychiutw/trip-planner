@@ -2,6 +2,7 @@
 import { test, expect } from '@playwright/test';
 const { setupApiMocks, MOCK_TRIPS_LIST } = require('./api-mocks');
 const { layoutWidth } = require('./_helpers/layout-width');
+const { openPage, settled } = require('./_helpers/page-ready');
 
 const TRIP = MOCK_TRIPS_LIST[0].tripId;
 const STOP = `/trip/${TRIP}/stop/101`;
@@ -26,12 +27,10 @@ const discard = (page) => page.getByTestId('edit-entry-page-discard');
 
 /** @param {import('@playwright/test').Page} page */
 async function openEditFromTimeline(page) {
-  await page.goto(`/trips?selected=${TRIP}`);
-  await expect(page.getByTestId('timeline-rail-menu-101')).toBeVisible();
-  await page.waitForTimeout(1200);
+  await openPage(page, `/trips?selected=${TRIP}`);
   const menu = page.getByTestId('timeline-rail-menu-101');
   await menu.scrollIntoViewIfNeeded();
-  await page.waitForTimeout(300);
+  await settled(page);
   const top = await main(page).evaluate((el) => el.scrollTop);
   await menu.click();
   await page.getByTestId('timeline-rail-edit-101').click();
@@ -73,7 +72,7 @@ for (const size of SIZES) {
       await expect(page).toHaveURL(/\/trips\?selected=/);
       await expect(page.getByTestId('edit-entry-page')).toHaveCount(0);
       await expect(menu).toBeFocused();
-      await page.waitForTimeout(400);
+      await settled(page);
       expect(Math.abs((await main(page).evaluate((el) => el.scrollTop)) - top)).toBeLessThanOrEqual(2);
     });
 
@@ -197,4 +196,18 @@ test('移動選了自訂時間又取消：問是否捨棄', async ({ page }) => 
   await expect(page.getByTestId('entry-action-page-discard')).toBeVisible();
   await page.getByTestId('entry-action-page-discard').click();
   await expect(page).toHaveURL(/\/trips\?selected=/);
+});
+
+test('地點資訊：打完字馬上按上一頁，也會先問要不要捨棄', async ({ page }) => {
+  await page.setViewportSize({ width: 834, height: 1112 });
+  await openPage(page, `${STOP}/places`);
+  await page.getByTestId('edit-entry-place-info').click();
+  await expect(page).toHaveURL(/\/place-info\?poi=101/);
+  await page.getByTestId('place-info-reservation').evaluate((/** @type {HTMLInputElement} */ el) => {
+    const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(proto, 'value')?.set?.call(el, '已訂');
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    history.back();
+  });
+  await expect(discard(page)).toBeVisible();
 });

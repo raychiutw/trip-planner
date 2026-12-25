@@ -1,6 +1,7 @@
 // @ts-check
 import { test, expect } from '@playwright/test';
 const { setupApiMocks, MOCK_DAY1_OKINAWA } = require('./api-mocks');
+const { settled } = require('./_helpers/page-ready');
 
 const TRIP = 'okinawa-trip-2026-Ray';
 const template = MOCK_DAY1_OKINAWA.timeline[1];
@@ -49,9 +50,9 @@ async function drag(page, id, target) {
   await page.mouse.move(from.x, from.y + 12, { steps: 3 });
   const to = await target();
   await page.mouse.move(from.x, to.y, { steps: 12 });
-  await page.waitForTimeout(100);
-  const settled = await target();
-  await page.mouse.move(from.x, settled.y, { steps: 3 });
+  await settled(page);
+  const landing = await target();
+  await page.mouse.move(from.x, landing.y, { steps: 3 });
   await page.mouse.up();
 }
 

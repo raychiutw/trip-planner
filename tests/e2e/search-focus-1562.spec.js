@@ -6,6 +6,7 @@
  */
 import { test, expect } from '@playwright/test';
 const { setupApiMocks } = require('./api-mocks');
+const { settled } = require('./_helpers/page-ready');
 
 test.beforeEach(async ({}, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium', '只在 chromium 專案跑');
@@ -25,7 +26,7 @@ for (const [vpName, vp] of [['手機 390', { width: 390, height: 844 }], ['桌�
       await page.keyboard.press('Shift+Tab');
       await page.keyboard.press('Tab');
       await expect(input).toBeFocused();
-      await page.waitForTimeout(300);
+      await settled(page);
       const m = await input.evaluate((el) => {
         const box = /** @type {HTMLElement} */ (el.closest('.tp-search-pill'));
         const cs = getComputedStyle(box);

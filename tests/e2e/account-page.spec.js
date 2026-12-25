@@ -8,6 +8,7 @@
  */
 import { test, expect } from '@playwright/test';
 const { setupApiMocks } = require('./api-mocks');
+const { nothingHappensFor } = require('./_helpers/page-ready');
 
 test.beforeEach(async ({ page }) => {
   await setupApiMocks(page);
@@ -52,7 +53,7 @@ test.describe('AccountPage — Section 2', () => {
     await expect(light).toBeFocused();
     await expect(light).toBeChecked();
     await page.emulateMedia({ colorScheme: 'dark' });
-    await page.waitForTimeout(100);
+    await nothingHappensFor(page, 100);
     await expect(page.locator('body')).not.toHaveClass(/\bdark\b/);
     await page.reload();
     await expect(page.getByTestId('appearance-theme-light')).toBeChecked();
@@ -86,7 +87,7 @@ test.describe('AccountPage — Section 2', () => {
     await expect(page.locator('body')).toHaveClass(/\bdark\b/);
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.emulateMedia({ colorScheme: 'light' });
-    await page.waitForTimeout(100);
+    await nothingHappensFor(page, 100);
     await expect(page.locator('body')).toHaveClass(/\bdark\b/);
   });
 

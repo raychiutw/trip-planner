@@ -3,6 +3,7 @@
  */
 import { test, expect } from '@playwright/test';
 const { setupApiMocks } = require('./api-mocks');
+const { openPage } = require('./_helpers/page-ready');
 
 const day = (offset) => {
   const d = new Date();
@@ -24,8 +25,7 @@ test.beforeEach(async ({ page }) => {
   await setupApiMocks(page);
   await page.route(/maps\.googleapis\.com/, (r) => r.abort());
   await page.route(/\/api\/my-trips$/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(TRIPS) }));
-  await page.goto('/trips');
-  await page.waitForLoadState('networkidle');
+  await openPage(page, '/trips');
 });
 
 test('進行中與即將出發同組、過去預設折疊並顯示筆數、已歸檔不列入', async ({ page }) => {

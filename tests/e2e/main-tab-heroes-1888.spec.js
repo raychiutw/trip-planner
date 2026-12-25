@@ -2,6 +2,7 @@
 import { test, expect } from '@playwright/test';
 const { setupApiMocks } = require('./api-mocks');
 const { SCENES, setupSceneExtras } = require('./hig-scene-fixtures');
+const { openPage, settled } = require('./_helpers/page-ready');
 
 test.beforeEach(async ({}, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium', '只在 chromium 專案跑');
@@ -26,11 +27,10 @@ async function open(page, name, vp = MOBILE, { scheme = 'light', contrast = 'no-
       ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(FAVORITES) })
       : r.fallback()));
   }
-  await page.goto(scene.path);
-  await page.waitForLoadState('networkidle');
+  await openPage(page, scene.path);
   if (scene.proof) await page.getByTestId(scene.proof).first().waitFor();
   if (scene.proofText) await page.getByText(scene.proofText).first().waitFor();
-  await page.waitForTimeout(300);
+  await settled(page);
 }
 
 const FAVORITE = (id, poiName, poiAddress, poiType) => ({ id, poiId: 100 + id, poiName, poiAddress, poiType, poiRating: null, favoritedAt: '2026-12-01T00:00:00Z', note: null, usages: [] });

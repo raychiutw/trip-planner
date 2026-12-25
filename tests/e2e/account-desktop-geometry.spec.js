@@ -7,6 +7,7 @@
  */
 import { test, expect } from '@playwright/test';
 const { setupApiMocks } = require('./api-mocks');
+const { openPage, settled } = require('./_helpers/page-ready');
 
 const TRIP_ID = 'okinawa-trip-2026-Ray';
 const EPS = 1.5;
@@ -16,7 +17,7 @@ async function measure(page) {
   await page.goto('/account');
   await page.getByTestId('account-hero').waitFor();
   await page.getByTestId('account-hero').getByText('個行程').waitFor();
-  await page.waitForLoadState('networkidle');
+  await settled(page);
   return page.evaluate(() => {
     /** @param {Element | null} e */
     const r = (e) => { const b = e?.getBoundingClientRect(); return b ? { left: b.left, right: b.right, top: b.top, bottom: b.bottom, width: b.width } : null; };
@@ -97,9 +98,7 @@ test.describe('帳號頁桌機版面 A／側邊欄 B 幾何', () => {
         await page.emulateMedia({ colorScheme: scheme });
         await page.setViewportSize({ width, height: width >= 1024 ? 900 : 844 });
         for (const [name, path] of [['account', '/account'], ['bot', '/bot'], ['trip', `/trip/${TRIP_ID}`]]) {
-          await page.goto(path);
-          await page.waitForLoadState('networkidle');
-          await page.waitForTimeout(300);
+          await openPage(page, path);
           await page.screenshot({ path: `${SHOTS}/${name}-${scheme}-${width}.png` });
         }
       });

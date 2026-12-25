@@ -19,6 +19,7 @@
  */
 import { test, expect } from '@playwright/test';
 const { setupApiMocks, MOCK_TRIPS_LIST, MOCK_TRIP_META_BUSAN } = require('./api-mocks');
+const { openPage } = require('./_helpers/page-ready');
 
 // 從 fixture 取 id，不在這裡再抄一份字面值 —— fixture 的 owner 欄位是人名，
 // 多寫一次就多一個要跟著改的地方（pre-push 的 PII 掃描也會多命中一處）。
@@ -40,8 +41,7 @@ test.beforeEach(async ({ page }) => {
 
 test('#1140 story 6：trip switcher 選另一條行程 → 畫面真的切過去', async ({ page }) => {
   // 不能用 /map：GlobalMapPage 有 trips 時會無條件轉址到 /trip/:id/map。
-  await page.goto(`/trip/${TRIP_A}/map?day=all`);
-  await page.waitForLoadState('networkidle');
+  await openPage(page, `/trip/${TRIP_A}/map?day=all`);
 
   await page.getByTestId('map-trip-title').click();
   const pickB = page.getByTestId(`map-trip-pick-${TRIP_B}`);
@@ -56,8 +56,7 @@ test('#1140 story 6：trip switcher 選另一條行程 → 畫面真的切過去
 });
 
 test('#1140 story 1–3：切 tab 帶著同一個 active trip，重整後仍在', async ({ page }) => {
-  await page.goto(`/trip/${TRIP_A}/map?day=all`);
-  await page.waitForLoadState('networkidle');
+  await openPage(page, `/trip/${TRIP_A}/map?day=all`);
 
   // 在地圖 tab 切到 B
   await page.getByTestId('map-trip-title').click();
