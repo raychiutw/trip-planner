@@ -1,6 +1,5 @@
 import { lazy } from 'react';
 import type { ComponentType } from 'react';
-import ReloadToContinue from '../components/shared/ReloadToContinue';
 import { hasUnsavedWork } from './unsavedWork';
 
 /**
@@ -20,6 +19,11 @@ import { hasUnsavedWork } from './unsavedWork';
  */
 const RELOAD_KEY = 'lazyWithRetry_reloaded';
 const RELOAD_COOLDOWN_MS = 60_000;
+let ReloadNotice: ComponentType | null = null;
+
+export function setReloadNotice(notice: ComponentType): void {
+  ReloadNotice = notice;
+}
 
 export function reloadOnceForStaleChunk(): boolean {
   if (hasUnsavedWork()) return false;
@@ -44,8 +48,8 @@ export function lazyWithRetry<P = any>(
               .catch(() => {
                 // Return a never-resolving promise while reload happens
                 if (reloadOnceForStaleChunk()) return;
-                if (hasUnsavedWork()) {
-                  resolve({ default: ReloadToContinue as ComponentType<P> });
+                if (ReloadNotice && hasUnsavedWork()) {
+                  resolve({ default: ReloadNotice as ComponentType<P> });
                   return;
                 }
                 reject(new Error('Failed to load module after retry and reload'));

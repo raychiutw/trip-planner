@@ -4,7 +4,8 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useUnloadWarning } from '../../src/hooks/useUnloadWarning';
 import { useUnsavedEditsOwner } from '../../src/hooks/useUnsavedEditsOwner';
-import { lazyWithRetry, reloadOnceForStaleChunk } from '../../src/lib/lazyWithRetry';
+import ReloadToContinue from '../../src/components/shared/ReloadToContinue';
+import { lazyWithRetry, reloadOnceForStaleChunk, setReloadNotice } from '../../src/lib/lazyWithRetry';
 import { reloadOnNewWorker } from '../../src/lib/reloadOnNewWorker';
 import { unsavedEdits } from '../../src/lib/unsavedEdits';
 
@@ -19,6 +20,8 @@ const closing = () => {
   window.dispatchEvent(event);
   return event.defaultPrevented;
 };
+
+setReloadNotice(ReloadToContinue);
 
 const reload = vi.fn();
 beforeEach(() => {
