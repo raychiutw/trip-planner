@@ -2,7 +2,7 @@
 import { test, expect } from '@playwright/test';
 // #1721：只做轉址的路由若掛在 TripLayout 底下，轉址前會先抓一次行程，轉到 /trips 後 TripPage 又抓一次。
 const { setupApiMocks, MOCK_TRIPS_LIST } = require('./api-mocks');
-const { settled } = require('./_helpers/page-ready');
+const { nothingHappensFor } = require('./_helpers/page-ready');
 
 const tripId = MOCK_TRIPS_LIST[0].tripId;
 
@@ -18,7 +18,7 @@ for (const [w, h, path] of [[1280, 800, `/trips?selected=${tripId}`], [375, 844,
     await page.setViewportSize({ width: w, height: h });
     await page.goto(path);
     await expect(page.locator('[data-day="1"]').first()).toBeVisible();
-    await settled(page);
+    await nothingHappensFor(page, 1500);
     const meta = log.filter((l) => l.endsWith(`/api/trips/${tripId}`)).length;
     const days = log.filter((l) => l.includes(`/api/trips/${tripId}/days?all=1`)).length;
     expect({ meta, days }, log.join('\n')).toEqual({ meta: 1, days: 1 });

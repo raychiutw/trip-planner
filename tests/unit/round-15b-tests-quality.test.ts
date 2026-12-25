@@ -46,13 +46,19 @@ describe('v2.33.65 #2 — playwright CI retries + workers', () => {
 });
 
 describe('#1939 — e2e 等條件，不等固定時間', () => {
-  const files = readdirSync(path.resolve(__dirname, '../e2e')).filter((f) => /\.(js|ts)$/.test(f));
+  const files = (readdirSync(path.resolve(__dirname, '../e2e'), { recursive: true }) as string[])
+    .filter((f) => /\.(js|cjs|ts)$/.test(f) && !f.includes('.wt.') && f !== path.join('_helpers', 'page-ready.js'));
+  const DELAY = /\.waitForTimeout\(|['"]networkidle['"]|new Promise\(\(?[^)]*\)? => (?:\{ )?setTimeout\(/;
+  const ALLOWED = [
+    'cold-load-waterfall.spec.js',
+    'hig-chrome-rules.js',
+  ];
 
   it('固定等待只留在 page-ready 的 nothingHappensFor', () => {
     const fixed = files.flatMap((f) => read(`tests/e2e/${f}`).split('\n')
       .map((line, i) => ({ line: line.trim(), at: `${f}:${i + 1}` }))
-      .filter(({ line }) => !/^(\/\/|\*|\/\*)/.test(line) && /\.waitForTimeout\(|'networkidle'/.test(line))
-      .map(({ at }) => at));
+      .filter(({ line }) => !/^(\/\/|\*|\/\*)/.test(line) && DELAY.test(line))
+      .map(({ at }) => at)).filter((at) => !ALLOWED.some((f) => at.startsWith(`${f}:`)));
     expect(files.length).toBeGreaterThan(50);
     expect(fixed).toEqual([]);
   });

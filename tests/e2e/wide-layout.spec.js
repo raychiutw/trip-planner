@@ -6,7 +6,7 @@
 import { test, expect } from '@playwright/test';
 const { setupApiMocks, MOCK_TRIPS_LIST } = require('./api-mocks');
 const { layoutWidth } = require('./_helpers/layout-width');
-const { settled } = require('./_helpers/page-ready');
+const { nothingHappensFor, settled } = require('./_helpers/page-ready');
 
 const tripId = MOCK_TRIPS_LIST[0].tripId;
 const otherId = MOCK_TRIPS_LIST[1].tripId;
@@ -217,7 +217,7 @@ test('跨過 720 時時間軸不重新載入，捲動位置還在', async ({ pag
   await settled(page);
   const before = dayRequests;
   await page.setViewportSize({ width: 834, height: 700 });
-  await settled(page);
+  await nothingHappensFor(page, 500);
   await expect(page.getByTestId('trip-hero-trip-title')).toBeAttached();
   expect(Math.abs((await main.evaluate((el) => el.scrollTop)) - 420)).toBeLessThanOrEqual(80);
   expect(dayRequests).toBe(before);

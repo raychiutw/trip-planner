@@ -20,6 +20,7 @@
 import { test, expect } from '@playwright/test';
 const { setupApiMocks } = require('./api-mocks');
 const { openPage, settled } = require('./_helpers/page-ready');
+const { expectRendered } = require('./_helpers/rendered');
 
 // 只在 chromium 專案跑：用到 CDP（Emulation.setEmulatedMedia）／以固定 viewport 自行量版面；
 // master CI 的 mobile-chrome／mobile-safari 矩陣不該為這些測試製造噪音（PR 只跑 chromium）。
@@ -91,9 +92,6 @@ async function open(page, path, anon = false) {
   // 匿名頁必須真的停在該路由（沒被「上次已登入」提示或其他轉址帶走），否則玻璃面從沒被驗到。
   // 每一頁都要真的停在該路由——被轉走（或落到別的玻璃頁）會讓對照與降級掃描都空洞通過。
   expect(new URL(page.url()).pathname, `${path} 被轉址走了`).toBe(path.split('?')[0]);
-  // 頁面真的載入了（不是 error boundary／空白頁）才算數。
-  await expect(page.locator('body')).not.toContainText('Unexpected Application Error');
-  expect((await page.locator('body').innerText()).length, `${path} 空白頁`).toBeGreaterThan(15);
 }
 
 test('自我檢查：掃描函式抓得到植入的玻璃元素', async ({ page }) => {
@@ -124,6 +122,7 @@ for (const [w, h] of VIEWPORTS) {
           await settled(page, { skipMotion: true });
         };
         await emulate([]);
+        await expectRendered(page, `${path} ${scheme}`);
         if (expectGlass && !(phoneOnly && w > 760)) {
           const glass = (await glassElements(page)).filter((g) => g.alpha < 1);
           expect.soft(glass.length, `${path} ${scheme} 一般模式找不到任何玻璃面 — 掃描可能壞了`).toBeGreaterThan(0);

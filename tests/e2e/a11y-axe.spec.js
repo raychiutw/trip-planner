@@ -38,6 +38,7 @@
 import { test, expect } from '@playwright/test';
 const { setupApiMocks } = require('./api-mocks');
 const { openPage, settled } = require('./_helpers/page-ready');
+const { expectRendered } = require('./_helpers/rendered');
 const axePath = require.resolve('axe-core');
 
 const PAGES = [
@@ -485,9 +486,6 @@ test.describe('a11y 全頁面（淺/深 × 手機/桌機／手機提高對比）
         }
         await page.emulateMedia({ colorScheme: 'light', contrast: 'no-preference' });
         await openPage(page, p, { skipMotion: true });
-        // 頁面真的載入了（不是 error boundary／空白頁）。
-        await expect(page.locator('body'), `${p} 進了 error boundary`).not.toContainText('Unexpected Application Error');
-        expect((await page.locator('body').innerText()).length, `${p} 空白頁`).toBeGreaterThan(15);
 
         if (!canaryChecked) {
           // 自我檢查：植入 1.26:1 的低對比文字，axe 一定要抓得到，否則整支掃描不可信。
@@ -509,6 +507,7 @@ test.describe('a11y 全頁面（淺/深 × 手機/桌機／手機提高對比）
           await expect(page.locator('body')).toHaveClass(scheme === 'dark' ? /dark/ : /^(?!.*dark)/);
           expect(await page.evaluate(() => matchMedia('(prefers-contrast: more)').matches), `${look} 的對比模擬沒生效`).toBe(contrast === 'more');
           await settled(page, { skipMotion: true });
+          await expectRendered(page, `${p} ${look}`);
           const shot = await page.screenshot({ type: 'jpeg', quality: 60 });
           await testInfo.attach(`${look}-${w}-${p.replace(/[^a-z0-9]+/gi, '_').slice(0, 50)}`, { body: shot, contentType: 'image/jpeg' });
 

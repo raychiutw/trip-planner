@@ -21,7 +21,7 @@
  */
 import { test, expect } from '@playwright/test';
 const { setupApiMocks } = require('./api-mocks');
-const { settled } = require('./_helpers/page-ready');
+const { nothingHappensFor, settled } = require('./_helpers/page-ready');
 
 const TRIP_ID = 'okinawa-trip-2026-Ray';
 
@@ -81,6 +81,7 @@ test.describe('TripPageHost — 開關第三欄面板不重新抓中欄行程資
 
     // 核心斷言：關閉面板回到 /trips?selected=X 不應該再多打一次 —— 多打就代表
     // TripPage 被 unmount/remount 重新抓過資料（owner 講的「刷新」）。
+    await nothingHappensFor(page, 500);
     expect(daysRequests.length).toBe(countAfterPanelOpen);
   });
 

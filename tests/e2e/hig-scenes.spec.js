@@ -142,6 +142,14 @@ async function checkDisplaySettings(page, scene, vp, scheme) {
   if (!COLLECT) expect.soft(settings, `顯示設定（#1923）：${scene.name} · ${scheme}`).toEqual({});
 }
 
+/** 證明渲染的是該頁面：有 proof 就必須出現；否則至少要有內容、沒有未捕捉的頁面錯誤。 */
+async function proveContent(page, scene) {
+  await proveScene(page, scene);
+  const textLength = await page.evaluate(() => document.body.innerText.trim().length);
+  // 有 proof／proofText 就已經證明內容是對的；錯誤頁（如邀請無效）本來就只有幾個字，不套用空白頁檢查。
+  if (!scene.proof && !scene.proofText) expect(textLength, `${scene.name} 幾乎沒有內容（空白頁？）`).toBeGreaterThan(20);
+}
+
 /**
  * 開啟場景，並證明畫面就是要取證的那一種狀態。
  * @returns 還要再確認一次「沒有未捕捉的錯誤、也沒有漏 mock 的 api」的函式，換主題之後也適用。
@@ -164,11 +172,7 @@ async function openProven(page, scene, vp, scheme) {
   page.on('pageerror', (e) => consoleErrors.push(String(e)));
   await openScene(page, scene);
 
-  // 證明渲染的是該頁面：有 proof 就必須出現；否則至少要有內容、沒有未捕捉的頁面錯誤。
-  await proveScene(page, scene);
-  const textLength = await page.evaluate(() => document.body.innerText.trim().length);
-  // 有 proof／proofText 就已經證明內容是對的；錯誤頁（如邀請無效）本來就只有幾個字，不套用空白頁檢查。
-  if (!scene.proof && !scene.proofText) expect(textLength, `${scene.name} 幾乎沒有內容（空白頁？）`).toBeGreaterThan(20);
+  await proveContent(page, scene);
 
   return () => {
     expect(consoleErrors, `${scene.name} 有未捕捉的頁面錯誤`).toEqual([]);
@@ -198,6 +202,7 @@ for (const scene of SCENES) {
           await checkLooks(page, scene, vp, scheme);
           if (measuresTaps && scheme === 'light') await checkTapTargets(page, scene);
           await checkDisplaySettings(page, scene, vp, scheme);
+          stayedHealthy();
         });
       }
       continue;
@@ -212,7 +217,7 @@ for (const scene of SCENES) {
       await page.emulateMedia({ colorScheme: 'dark' });
       await expect(page.locator('body')).toHaveClass(/\bdark\b/);
       await settled(page, { skipMotion: true });
-      await proveScene(page, scene);
+      await proveContent(page, scene);
       await checkLooks(page, scene, vp, 'dark');
       await checkDisplaySettings(page, scene, vp, 'dark');
 

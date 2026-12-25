@@ -14,6 +14,7 @@ import { test, expect } from '@playwright/test';
 const { setupApiMocks } = require('./api-mocks');
 const { openByActivation } = require('./open-by-activation');
 const { openPage, settled } = require('./_helpers/page-ready');
+const { expectRendered } = require('./_helpers/rendered');
 const axePath = require.resolve('axe-core');
 
 const TRIP_ID = 'okinawa-trip-2026-Ray';
@@ -389,7 +390,7 @@ async function stripsWithoutScrollHint(page, selector) {
     // 以輪詢（最多 2 秒）等遮罩出現，而不是固定睡一段時間再斷言：scroll handler 與樣式重算的完成時間不固定。
     const waitForMask = async () => {
       const deadline = Date.now() + 2000;
-      while (!maskOf() && Date.now() < deadline) await new Promise((r) => setTimeout(r, 50));
+      while (!maskOf() && Date.now() < deadline) await new Promise((r) => requestAnimationFrame(r));
       return maskOf();
     };
     /** @type {string[]} */
@@ -419,6 +420,7 @@ async function contrastViolations(page) {
  * @param {(typeof THEMES)[number]} theme
  */
 async function useTheme(page, theme) {
+  if (theme !== 'light' && await page.locator('body.dark').count()) await useTheme(page, 'light');
   await page.emulateMedia({ colorScheme: theme === 'dark' ? 'dark' : 'light' });
   await page.evaluate((forced) => {
     if (forced) localStorage.setItem('tp-color-mode', JSON.stringify({ v: 'dark', exp: Date.now() + 180 * 86400000 }));
@@ -635,7 +637,23 @@ test.describe('設計審查守門（#1445）', () => {
             await page.setViewportSize({ width, height: heightOf(width) });
             await scrollEverythingTo(page, 'top');
             await useTheme(page, theme);
+            await expectRendered(page, `${path} @ ${theme} ${width}px`);
             for (const c of due) await test.step(`${theme}：${c.title}：${c.name}`, () => c.run({ page, name: c.name, width, theme }));
+          }
+        });
+      }
+
+      for (const theme of themesAt(width).filter((t) => width === 390 && t !== 'light')) {
+        test(`直接以 ${theme} 載入 /account`, async ({ page }) => {
+          await page.emulateMedia({ colorScheme: theme === 'dark' ? 'dark' : 'light' });
+          if (theme === 'forced-dark') {
+            await page.addInitScript(() => localStorage.setItem('tp-color-mode', JSON.stringify({ v: 'dark', exp: Date.now() + 180 * 86400000 })));
+          }
+          await openPage(page, '/account', { skipMotion: true });
+          await expect(page.locator('body')).toHaveClass(/\bdark\b/);
+          await expectRendered(page, `/account @ ${theme} ${width}px`);
+          for (const c of CHECKS.filter((x) => x.path === '/account' && x.widths.includes(width) && x.themes.includes(theme))) {
+            await test.step(`${theme}：${c.title}：${c.name}`, () => c.run({ page, name: c.name, width, theme }));
           }
         });
       }

@@ -86,7 +86,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 800 
 
     await expect(page).toHaveURL(/focus=401/);
     await expect(stop).toBeInViewport({ ratio: 0.99 });
-    await settled(page);
+    await nothingHappensFor(page, 1200);
     const reachable = await stop.locator('.tp-rail-name').evaluate((el) => {
       const r = el.getBoundingClientRect();
       return el.contains(document.elementFromPoint(r.left + 8, r.top + r.height / 2));
