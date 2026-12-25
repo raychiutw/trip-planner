@@ -102,10 +102,10 @@ export function createConflictInbox({ store, queue }: { store: OfflineConflictSt
     const { outcome, sending } = await queue.exclusive(() => applyChoice(accountId, seen, choice));
     await refresh();
     if (!sending) return outcome;
-    const before = snapshot.items.map((c) => c.id);
+    const before = snapshot.items;
     await queue.flush().catch(() => undefined);
     await refresh();
-    return choice !== 'fixed' && snapshot.items.some((c) => rowPath(c.path) === rowPath(seen.path) && !before.includes(c.id)) ? 'conflictedAgain' : outcome;
+    return choice !== 'fixed' && snapshot.items.some((c) => rowPath(c.path) === rowPath(seen.path) && !before.some((b) => b.id === c.id && sameContent(b, c))) ? 'conflictedAgain' : outcome;
   };
 
   return {

@@ -678,6 +678,17 @@ describe('已有修改衝突時刪除那筆支出', () => {
     expect(await t.inbox.resolve(items[0]!, 'theirs')).toBe('conflictedAgain');
     expect(t.inbox.getSnapshot().items).toMatchObject([{ kind: 'stale', body: { title: 'A' }, theirs: { title: '旅伴二' } }]);
   });
+
+  it('保留之後又有衝突，併進同一筆既有的衝突：也要說又有衝突', async () => {
+    const t = await conflicted();
+    Object.assign(t.rows[EXPENSE]!, { title: '旅伴二', version: 5 });
+    const [deletion] = await t.sync();
+    await t.enqueue({ type: 'expense.patch', method: 'PATCH', path: EXPENSE, body: { amount: 1500, expectedVersion: 4 }, base: { ...EXP, title: '旅伴一', version: 4 } });
+    Object.assign(t.rows[EXPENSE]!, { amount: 1300, version: 6 });
+    expect(await t.sync()).toHaveLength(2);
+    expect(await t.inbox.resolve(deletion!, 'theirs')).toBe('conflictedAgain');
+    expect(t.inbox.getSnapshot().items).toMatchObject([{ kind: 'stale', body: { title: 'A', amount: 1500 } }]);
+  });
 });
 
 describe('衝突紀錄與畫面、佇列一致', () => {
