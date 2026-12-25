@@ -691,6 +691,41 @@ describe('已有修改衝突時刪除那筆支出', () => {
   });
 });
 
+describe('同一筆支出另有還沒處理的修改', () => {
+  const EXP = { id: 'e1', title: '晚餐', note: '備註', amount: 1000, currency: 'JPY', splitMethod: 'equal', splits: [{ memberId: 'a' }] };
+  const both = [{ memberId: 'a' }, { memberId: 'b' }];
+  const patch = (body: Fields, version: number, seen: Fields = {}): NewQueuedOp => ({ type: 'expense.patch', method: 'PATCH', path: EXPENSE, body: { ...body, expectedVersion: version }, base: { ...EXP, ...seen, version } });
+  const remove = (version: number, seen: Fields = {}): NewQueuedOp => ({ type: 'expense.delete', method: 'DELETE', path: `${EXPENSE}?expectedVersion=${version}`, base: { ...EXP, ...seen, version } });
+  const open = () => setup({ [EXPENSE]: { ...EXP, version: 3 } });
+  const partner = (t: Awaited<ReturnType<typeof setup>>, fields: Fields) => Object.assign(t.rows[EXPENSE]!, fields, { version: t.rows[EXPENSE]!.version + 1 });
+  const gone = [{ memberId: 'gone' }];
+
+  it('金額衝突選「你的」：被拒絕的分攤修改還在', async () => {
+    const t = await open();
+    t.refuse((method, _path, body) => { if (method === 'PATCH' && JSON.stringify(body).includes('gone')) throw t.fail(400, 'DATA_VALIDATION'); });
+    await t.enqueue(patch({ splits: gone }, 3));
+    await t.sync();
+    await t.enqueue(patch({ amount: 1100 }, 3));
+    partner(t, { amount: 1300, splits: both });
+    const stale = (await t.sync()).find((c) => c.kind === 'stale')!;
+    await t.inbox.resolve(stale, 'mine');
+    expect(t.rows[EXPENSE]).toMatchObject({ amount: 1100, splits: EXP.splits });
+    expect(t.inbox.getSnapshot().items).toMatchObject([{ kind: 'rejected', body: { splits: gone } }]);
+  });
+
+  it('金額衝突選「你的」：刪除衝突帶著的分攤修改還在', async () => {
+    const t = await open();
+    await t.enqueue(patch({ splits: gone }, 3), remove(3, { splits: gone }));
+    partner(t, { splits: both });
+    await t.sync();
+    await t.enqueue(patch({ amount: 1100 }, 3));
+    const stale = (await t.sync()).find((c) => c.kind === 'stale')!;
+    await t.inbox.resolve(stale, 'mine');
+    expect(t.rows[EXPENSE]).toMatchObject({ amount: 1100 });
+    expect(t.inbox.getSnapshot().items).toMatchObject([{ kind: 'deleteStale', undone: { body: { splits: gone } } }]);
+  });
+});
+
 describe('衝突紀錄與畫面、佇列一致', () => {
   it('合起來沒有衝突、重送時斷線：清單馬上更新，修改留在佇列', async () => {
     const t = await setup(stop({ description: 'C' }));

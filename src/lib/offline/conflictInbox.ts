@@ -31,8 +31,7 @@ export function autoMergedFields(c: ConflictRecord): string[] {
 
 function enteredFor(c: ConflictRecord, mine: Fields): EnteredAt {
   const { entered } = stampedConflict(c);
-  const together = Math.max(0, ...Object.values(pick(entered, c.fields)) as number[]);
-  return Object.fromEntries(Object.keys(mine).map((f) => [f, entered[f] ?? together]));
+  return Object.fromEntries(Object.keys(mine).map((f) => [f, entered[f] ?? 0]));
 }
 
 function followUp(c: ConflictRecord, choice: ConflictChoice): NewQueuedOp | null {
