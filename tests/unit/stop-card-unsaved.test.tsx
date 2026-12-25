@@ -322,12 +322,14 @@ describe('舊的儲存失敗較晚回來', () => {
     expect(unsavedEdits.ofTrip('t1')).toEqual([]);
   });
 
-  it('時間：合起來才有效時，不再說順序不對', async () => {
+  it.each(['離開之前', '離開之後'])('時間：合起來才有效時，不再說順序不對（舊失敗在再次%s才到）', async (when) => {
     const { first } = twoSaves();
     open();
     editTime(); await leave(); await home();
-    fireEvent.click(chip()); pick('開始', '10', '45'); await leave();
-    await first.fail();
+    fireEvent.click(chip()); pick('開始', '10', '45');
+    if (when === '離開之前') await first.fail();
+    await leave();
+    if (when === '離開之後') await first.fail();
     await back();
     expect(times()).toEqual(['10:45，開始時間', '11:15，結束時間']);
     expect(screen.getByRole('alert').textContent).toBe('時間沒有存到，輸入的內容還在。可以再試一次。');
@@ -443,6 +445,7 @@ describe('寫備註時主要景點被換掉', () => {
     expect(lost()!.value).toBe('寫到一半');
     expect(noteInput()).toBeNull();
     expect(mutations.updateEntryPoi.mock.calls.filter((c) => c[3] === 12)).toEqual([]);
+    expect(screen.queryByRole('button', { name: '回去處理' })).toBeNull();
   });
 
   it('只是打開編輯、沒有改過：換景點後直接關閉', async () => {
