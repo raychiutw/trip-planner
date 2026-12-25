@@ -84,6 +84,11 @@ const clashLabels = (opened: Opened<unknown, object> | null, body: Record<string
   (opened?.clashes ?? []).filter((f) => JSON.stringify(body[f] ?? null) !== JSON.stringify((opened!.base as Record<string, unknown>)[f] ?? null)),
 );
 
+function openFix<Draft, Row extends object>(fix: ConflictRecord, row: Row | null, entity: keyof typeof FIELD_GROUPS, draftOf: (fields: Row) => Draft): Opened<Draft, Row> | null {
+  const reopened = reopenConflict(fix, row as Record<string, unknown> | null, FIELD_GROUPS[entity]);
+  return reopened && { draft: draftOf(reopened.fields as Row), base: fix.method === 'PUT' ? null : row, fix, clashes: reopened.clashes };
+}
+
 function useOpened<T>(key: string | null, open: () => T | null): T | null {
   const [opened, setOpened] = useState<{ key: string; value: T } | null>(null);
   if (key !== null && opened?.key === key) return opened.value;
@@ -136,17 +141,13 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
     return at.entity === entity && at.entityId === id ? openedConflict : null;
   };
   const fix = op === 'edit' ? conflictOf('expense', sel) : null;
-  const reopened = fix && reopenConflict(fix, expenseById(sel) as Record<string, unknown> | null, FIELD_GROUPS.expense);
   const sheetKey = op === 'expense' ? `new:${copyId ?? ''}` : op === 'edit' ? `edit:${sel ?? ''}:${fix?.id ?? ''}` : null;
   const sheet = useOpened<Opened<ExpenseDraft, LedgerExpense>>(currencies && canWrite ? sheetKey : null, () => {
     if (!currencies) return null;
     const day = today ?? todayIso();
     const source = op === 'edit' ? expenseById(sel) : expenseById(copyId);
     if (op === 'edit') {
-      if (fix && reopened) {
-        const draft = draftFromExpense({ ...reopened.fields, id: sel } as LedgerExpense, ledger, currencies);
-        return { draft, base: fix.method === 'PUT' ? null : source, fix, clashes: reopened.clashes };
-      }
+      if (fix) return openFix(fix, source, 'expense', (fields) => draftFromExpense({ ...fields, id: sel! }, ledger, currencies));
       return source && editable(source) ? { draft: draftFromExpense(source, ledger, currencies), base: source } : null;
     }
     return { draft: source ? { ...draftFromExpense(source, ledger, currencies), id: newClientId(), date: day } : newExpenseDraft(ledger, newClientId(), day), base: null };
@@ -163,15 +164,12 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
   const repayId = repayParam && repayParam !== '1' ? repayParam : null;
   const editingRepayment = repayId ? ledger.repayments.find((r) => r.id === repayId && r.version > 0) ?? null : null;
   const repayFix = conflictOf('repayment', repayId);
-  const repayReopened = repayFix && reopenConflict(repayFix, editingRepayment as Record<string, unknown> | null, FIELD_GROUPS.repayment);
   const repayKey = repayId ? `fix:${repayId}:${repayFix?.id ?? ''}` : repayParam ? `repay:${params.get('from') ?? ''}:${params.get('to') ?? ''}:${params.get('cur') ?? ''}:${params.get('amt') ?? ''}` : null;
   const repay = useOpened<Opened<RepaymentDraft, LedgerRepayment>>(currencies && canWrite ? repayKey : null, () => {
     if (!currencies) return null;
     if (!repayId) return { draft: newRepaymentDraft(ledger, newClientId(), today ?? todayIso(), currencies, repaySuggestion), base: null };
-    if (!repayFix) return editingRepayment && { draft: draftFromRepayment(editingRepayment, currencies), base: editingRepayment };
-    if (!repayReopened) return null;
-    const draft = draftFromRepayment({ ...repayReopened.fields, id: repayId } as LedgerRepayment, currencies);
-    return { draft, base: repayFix.method === 'PUT' ? null : editingRepayment, fix: repayFix, clashes: repayReopened.clashes };
+    if (repayFix) return openFix(repayFix, editingRepayment, 'repayment', (fields) => draftFromRepayment({ ...fields, id: repayId }, currencies));
+    return editingRepayment && { draft: draftFromRepayment(editingRepayment, currencies), base: editingRepayment };
   });
   const closeRepay = () => close({ repay: null, from: null, to: null, cur: null, amt: null, conflict: null });
 
