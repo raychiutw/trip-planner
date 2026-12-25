@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import FormSheet from '../form/FormSheet';
-import { useKeepMine } from '../shared/KeepMineModal';
 import { FormDateRow, FormGroup, FormRow, FormTextAreaRow } from '../form/FormRows';
 import { TripSelect } from '../TripSelect';
 import { allowedCurrencies, visibleMembers } from '../../lib/expense/expenseDraft';
@@ -9,7 +8,8 @@ import { nameWithMe } from '../../lib/expense/ledgerView';
 import type { CatalogCurrency } from '../../lib/expense/currencyCatalog';
 import type { ExpenseLedger } from '../../lib/expense/types';
 import type { Repayment } from '../../lib/splitCore';
-import { currencyOptions, SAVE_FAILED } from './ExpenseSheet';
+import { currencyOptions } from './ExpenseSheet';
+import { useSheetSave } from './useSheetSave';
 
 function errorText(error: RepaymentDraftError | null, draft: RepaymentDraft, currency: CatalogCurrency | undefined): string | null {
   switch (error) {
@@ -39,24 +39,14 @@ export default function RepaymentSheet({ mode, initialDraft, suggestedCurrency, 
   onClose: () => void;
 }) {
   const [draft, setDraft] = useState(initialDraft);
-  const [busy, setBusy] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
   const evaluation = useMemo(() => evaluateRepayment(draft, ledger, currencies), [draft, ledger, currencies]);
   const set = (patch: Partial<RepaymentDraft>) => setDraft({ ...draft, ...patch });
-  const clashes = clashesOf?.(draft, evaluation.repayment) ?? [];
-  const save = async () => {
-    if (!evaluation.repayment || busy) return;
-    setBusy(true);
-    setSaveError(null);
-    if (await onSubmit(draft, evaluation.repayment)) return;
-    setBusy(false);
-    setSaveError(SAVE_FAILED);
-  };
-  const keepMine = useKeepMine(clashes, () => void save());
-  const submit = () => {
-    if (!evaluation.repayment || busy || keepMine.askFirst()) return;
-    void save();
-  };
+  const { repayment } = evaluation;
+  const { submit, busy, error: saveError, modal } = useSheetSave({
+    canSave: !!repayment,
+    clashes: clashesOf?.(draft, repayment) ?? [],
+    save: async () => !!repayment && onSubmit(draft, repayment),
+  });
 
   const nameOfCurrency = (code: string) => currencies.find((c) => c.code === code)?.name ?? code;
   const error = errorText(evaluation.error, draft, currencies.find((c) => c.code === draft.currency));
@@ -78,7 +68,7 @@ export default function RepaymentSheet({ mode, initialDraft, suggestedCurrency, 
         onClose={onClose}
         submit={{ label: mode === 'fix' ? '儲存' : '加入', onSubmit: submit, disabled: !evaluation.repayment, busy, testId: 'repayment-submit' }}
         dirty={JSON.stringify(draft) !== JSON.stringify(initialDraft)}
-        error={saveError ?? keepMine.notice}
+        error={saveError}
         errorTestId="repayment-sheet-error"
       >
         <FormGroup note={memberError ?? hint} noteTone={memberError ? 'error' : undefined}>
@@ -105,7 +95,7 @@ export default function RepaymentSheet({ mode, initialDraft, suggestedCurrency, 
           <FormTextAreaRow label="備註" placeholder="選填" maxLength={2000} value={draft.note} onChange={(note) => set({ note })} testId="repayment-note" />
         </FormGroup>
       </FormSheet>
-      {keepMine.modal}
+      {modal}
     </>
   );
 }

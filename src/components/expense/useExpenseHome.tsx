@@ -25,6 +25,7 @@ import type { LedgerOp } from '../../lib/expense/localLedger';
 import type { Repayment } from '../../lib/splitCore';
 import type { ExpenseLedger, ExpenseMember, LedgerExpense, LedgerRepayment } from '../../lib/expense/types';
 import type { ConflictRecord } from '../../lib/offline/conflictStore';
+import { sameValue } from '../../lib/offline/fieldMerge';
 import { reopenConflict } from '../../lib/offline/reopenConflict';
 import { FIELD_GROUPS } from '../../lib/expense/ops';
 import { labelsOf, parseConflictPath, type ConflictEntity } from '../../lib/expenseConflictView';
@@ -81,7 +82,7 @@ interface Opened<Draft, Row> {
 }
 
 const clashLabels = (opened: Opened<unknown, object> | null, body: Record<string, unknown>) => labelsOf(
-  (opened?.clashes ?? []).filter((f) => JSON.stringify(body[f] ?? null) !== JSON.stringify((opened!.base as Record<string, unknown>)[f] ?? null)),
+  (opened?.clashes ?? []).filter((f) => !sameValue(body[f] ?? null, (opened!.base as Record<string, unknown>)[f] ?? null)),
 );
 
 function openFix<Draft, Row extends object>(fix: ConflictRecord, row: Row | null, entity: keyof typeof FIELD_GROUPS, draftOf: (fields: Row) => Draft): Opened<Draft, Row> | null {
