@@ -650,6 +650,18 @@ describe('記一筆還款', () => {
 describe('結算畫面', () => {
   const settleUrl = '/trip/t1/expense?op=settle';
 
+  it('先畫出上次存的帳本，抓到新設定的結算幣別後直接顯示合併；自己選過就不改', () => {
+    const settings = { tripId: 't1', homeCurrency: 'TWD', travelCurrencies: ['JPY'], settlementCurrency: null, rates: {}, version: 1, updatedAt: null };
+    const synced = ledger({ settings: { ...settings, settlementCurrency: 'TWD', rates: { JPY: '0.2' }, version: 2 } });
+    const { reload } = setup({ ledger: ledger({ settings }) }, settleUrl);
+    expect(screen.getByRole('radio', { name: '分開' })).toHaveAttribute('aria-checked', 'true');
+    reload(synced);
+    expect(screen.getByRole('radio', { name: '合併' })).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(screen.getByRole('radio', { name: '分開' }));
+    reload({ ...synced });
+    expect(screen.getByRole('radio', { name: '分開' })).toHaveAttribute('aria-checked', 'true');
+  });
+
   it('分開結算：每個幣別一張卡片，列出每人已付與應付和建議轉帳', () => {
     setup({}, settleUrl);
     const card = screen.getByRole('group', { name: '每個人' });

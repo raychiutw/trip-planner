@@ -5,6 +5,8 @@ import { typedApi, unwrap } from '../api/typed';
 export type CatalogCurrency = components['schemas']['Currency'];
 
 const STORAGE_KEY = 'tripline-currencies';
+const FIRST_RETRY_MS = 1000;
+const MAX_RETRY_MS = 30_000;
 let memory: CatalogCurrency[] | null = null;
 let inflight: Promise<CatalogCurrency[] | null> | null = null;
 
@@ -44,9 +46,29 @@ export function useCurrencyCatalog(): CatalogCurrency[] | null {
   const [items, setItems] = useState<CatalogCurrency[] | null>(readCachedCurrencies);
   useEffect(() => {
     let cancelled = false;
-    inflight ??= loadCurrencyCatalog();
-    void inflight.then((next) => { if (!cancelled && next) setItems(next); });
-    return () => { cancelled = true; };
+    let delay = FIRST_RETRY_MS;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const load = async () => {
+      clearTimeout(timer);
+      const request = (inflight ??= loadCurrencyCatalog());
+      const next = await request;
+      if (!next && inflight === request) inflight = null;
+      if (cancelled) return;
+      if (next) {
+        setItems(next);
+        return;
+      }
+      timer = setTimeout(() => void load(), delay);
+      delay = Math.min(delay * 2, MAX_RETRY_MS);
+    };
+    const retryNow = () => void load();
+    retryNow();
+    window.addEventListener('online', retryNow);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      window.removeEventListener('online', retryNow);
+    };
   }, []);
   return items;
 }
