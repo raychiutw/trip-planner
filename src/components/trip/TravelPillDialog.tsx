@@ -112,7 +112,7 @@ export default function TravelPillDialog({
   const selectMethod = (next: TravelMethod) => {
     if (next.key !== key) setChoice(next.key === saved.key ? saved : { ...NOTHING, key: next.key });
   };
-  const calculate = () => edit({ manual: false, min: '' });
+  const switchToAutomatic = () => edit({ manual: false, min: '' });
 
   const readLatest = async (): Promise<LatestSegment> => {
     const res = await typedApiRaw.get('/api/trips/{id}/segments', { path: { id: tripId } });
@@ -232,13 +232,13 @@ export default function TravelPillDialog({
           {method && (
             <FormGroup title="時間" note={minError ?? (needsMin ? '這個方式要自己填分鐘。' : manual ? '填了之後不會再自動更新。' : null)} noteTone={minError ? 'error' : undefined}>
               {!needsMin && (
-                <FormSwitchRow label="手動填分鐘" checked={manual} onChange={(on) => (on ? edit({ manual: true }) : calculate())} testId="travel-manual" />
+                <FormSwitchRow label="手動填分鐘" checked={manual} onChange={(on) => (on ? edit({ manual: true }) : switchToAutomatic())} testId="travel-manual" />
               )}
               {(needsMin || manual) && (
                 <FormInputRow label="分鐘" inputMode="numeric" placeholder="例如 30" maxLength={4} value={min} onChange={(value) => edit({ min: value })} testId="travel-min-input" />
               )}
               {!needsMin && manual && saved.manual && key === saved.key && (
-                <FormRow label="恢復自動計算" action onPress={calculate} testId="travel-revert" />
+                <FormRow label="恢復自動計算" action onPress={switchToAutomatic} testId="travel-revert" />
               )}
             </FormGroup>
           )}

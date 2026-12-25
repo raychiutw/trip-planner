@@ -142,26 +142,40 @@ const discardExpense = async (page) => {
   await fillExpense()(page);
   await page.locator(EXPENSE_SHEET).getByRole('button', { name: '取消' }).click();
 };
-const seedExpenseConflicts = async (page) => {
-  const base = { id: EXPENSE_ID, title: '居酒屋', amount: 12000, currency: 'TWD', payerId: MOCK_LEDGER_MEMBERS[0].id, splitMethod: 'equal', splits: MOCK_LEDGER_MEMBERS.map((m) => ({ memberId: m.id })), version: 3 };
-  await page.evaluate(async (conflicts) => {
+const seedConflicts = (conflicts) => async (page) => {
+  await page.evaluate(async (rows) => {
     await new Promise((resolve, reject) => {
       const req = indexedDB.open('tripline-offline-conflicts', 1);
       req.onupgradeneeded = () => req.result.createObjectStore('conflicts', { keyPath: 'id', autoIncrement: true }).createIndex('accountId', 'accountId');
       req.onerror = () => reject(req.error);
       req.onsuccess = () => {
         const tx = req.result.transaction(['conflicts'], 'readwrite');
-        for (const c of conflicts) tx.objectStore('conflicts').add({ ...c, accountId: 'user-ray', createdAt: '2026-07-03T12:00:00Z' });
+        for (const c of rows) tx.objectStore('conflicts').add({ ...c, accountId: 'user-ray', createdAt: '2026-07-03T12:00:00Z' });
         tx.oncomplete = () => { req.result.close(); resolve(undefined); };
         tx.onerror = () => reject(tx.error);
       };
     });
-  }, [
-    { kind: 'stale', type: 'expense.patch', method: 'PATCH', path: `/api/trips/${TRIP}/expenses/${EXPENSE_ID}`, body: { amount: 12500, expectedVersion: 3 }, base, theirs: { ...base, amount: 13200, version: 4 }, fields: ['amount', 'currency', 'splitMethod', 'splits'] },
-    { kind: 'rejected', type: 'expense.put', method: 'PUT', path: `/api/trips/${TRIP}/expenses/e2`, body: { title: '藥妝店', amount: 38000, currency: 'KRW', payerId: MOCK_LEDGER_MEMBERS[0].id, splitMethod: 'equal', splits: [{ memberId: MOCK_LEDGER_MEMBERS[0].id }] }, base: null, theirs: null, fields: [], errorCode: 'DATA_VALIDATION', reason: 'CURRENCY_NOT_ALLOWED' },
-  ]);
+  }, conflicts);
   await page.reload();
   await page.waitForLoadState('networkidle');
+};
+const CONFLICT_BASE = { id: EXPENSE_ID, title: '居酒屋', amount: 12000, currency: 'TWD', payerId: MOCK_LEDGER_MEMBERS[0].id, splitMethod: 'equal', splits: MOCK_LEDGER_MEMBERS.map((m) => ({ memberId: m.id })), version: 3 };
+const seedExpenseConflicts = seedConflicts([
+  { kind: 'stale', type: 'expense.patch', method: 'PATCH', path: `/api/trips/${TRIP}/expenses/${EXPENSE_ID}`, body: { amount: 12500, expectedVersion: 3 }, base: CONFLICT_BASE, theirs: { ...CONFLICT_BASE, amount: 13200, version: 4 }, fields: ['amount', 'currency', 'splitMethod', 'splits'] },
+  { kind: 'rejected', type: 'expense.put', method: 'PUT', path: `/api/trips/${TRIP}/expenses/e2`, body: { title: '藥妝店', amount: 38000, currency: 'KRW', payerId: MOCK_LEDGER_MEMBERS[0].id, splitMethod: 'equal', splits: [{ memberId: MOCK_LEDGER_MEMBERS[0].id }] }, base: null, theirs: null, fields: [], errorCode: 'DATA_VALIDATION', reason: 'CURRENCY_NOT_ALLOWED' },
+]);
+const STOP_CONFLICT_BASE = { title: '首里城', start_time: '09:00', end_time: '10:30', description: '世界遺產' };
+const seedStopConflicts = seedConflicts([
+  { kind: 'stale', type: 'entry.update', method: 'PATCH', path: `/api/trips/${TRIP}/entries/101`, body: { start_time: '10:00', description: '先去玉陵', expectedVersion: 3 }, base: STOP_CONFLICT_BASE, theirs: { ...STOP_CONFLICT_BASE, start_time: '08:30', version: 4 }, fields: ['start_time'] },
+  { kind: 'rejected', type: 'entry.update', method: 'PATCH', path: `/api/trips/${TRIP}/entries/199`, body: { description: '吃完再逛商店街' }, base: { title: '牧志公設市場' }, theirs: null, fields: [], errorCode: 'DATA_NOT_FOUND' },
+]);
+const showStopConflictsBanner = async (page) => {
+  await seedStopConflicts(page);
+  await page.getByTestId('expense-conflicts-entry').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+};
+const openStopConflicts = async (page) => {
+  await seedStopConflicts(page);
+  await page.getByTestId('expense-conflicts-entry').getByRole('button', { name: '檢視' }).click();
 };
 const openConflicts = async (page) => {
   await seedExpenseConflicts(page);
@@ -1016,6 +1030,7 @@ const SCENES = [
   { name: 'oauth-consent-unknown-scope', path: `/oauth/consent?${CONSENT_QUERY}&scope=openid%20admin%3Aall`, stub: stubClientInfo, proof: 'consent-scope-admin:all' },
   { name: 'oauth-consent-error', path: '/oauth/consent?scope=openid', proof: 'consent-error' },
   { name: 'trip-detail', path: `/trip/${TRIP}` },
+  { name: 'trip-detail-conflicts', path: `/trip/${TRIP}`, viewports: SHEET, act: showStopConflictsBanner, proof: 'expense-conflicts-entry', proofText: '2 筆同步衝突' },
   { name: 'trip-stop-expanded', path: `/trip/${TRIP}`, viewports: SHEET, stub: stubFullStop, act: showStopCard, proof: 'timeline-rail-set-master-101-201' },
   { name: 'trip-stop-expanded-viewer', path: `/trip/${TRIP}`, viewports: SHEET, stub: async (page) => { await stubFullStop(page); await asViewer(page); }, act: showStopCard, proof: 'timeline-rail-alternates-101', proofAbsent: { selector: '[data-testid^="timeline-rail-time-chip-"], [data-testid^="timeline-rail-set-master-"], [data-testid^="timeline-rail-note-value-"][role="button"], button[data-testid="travel-pill"]', why: '檢視成員不該有編輯入口' } },
   { name: 'trip-stop-time-edit', path: `/trip/${TRIP}`, viewports: SHEET, stub: stubFullStop, act: editStopTime, proof: 'timeline-rail-time-edit-101' },
@@ -1111,6 +1126,7 @@ const SCENES = [
   { name: 'popup-expense-discard', path: `${EXPENSE_PATH}?op=expense`, viewports: SHEET, stub: stubLedgerBlank, act: discardExpense, scope: '.tp-form-discard', proofText: '捨棄變更' },
   { name: 'popup-expense-edit', path: `${EXPENSE_PATH}?op=edit&sel=${EXPENSE_ID}`, viewports: EVERY, stub: stubLedgerWithExpenses, scope: EXPENSE_SHEET, proof: 'expense-split-rows', proofText: '編輯支出' },
   { name: 'popup-expense-delete', path: `${EXPENSE_PATH}?op=detail&sel=${EXPENSE_ID}`, viewports: SHEET, stub: stubLedgerWithExpenses, act: (page) => page.getByTestId('expense-delete').click(), scope: '[data-testid="confirm-modal"]', proofText: '結算也會跟著更新' },
+  { name: 'popup-stop-conflicts', path: `/trip/${TRIP}`, viewports: SHEET, act: openStopConflicts, scope: '[data-testid="expense-conflicts"]', proof: 'expense-conflicts-done', proofText: '這個停留點已被刪除' },
   { name: 'popup-expense-conflicts', path: EXPENSE_PATH, viewports: EVERY, stub: stubLedgerWithExpenses, act: openConflicts, scope: '[data-testid="expense-conflicts"]', proof: 'expense-conflicts-done', proofText: '藥妝店 · 被拒絕、請修正' },
   { name: 'popup-repayment-sheet', path: EXPENSE_PATH, viewports: EVERY, stub: stubLedgerForSettlement, act: (page) => page.getByTestId('expense-transfer-repay').first().click(), scope: REPAYMENT_SHEET, proof: 'repayment-amount', proofText: '記還款' },
   { name: 'popup-repayment-fix', path: `${EXPENSE_PATH}?op=settle&repay=${REPAYMENT_ID}`, viewports: SHEET, stub: stubLedgerForSettlement, scope: REPAYMENT_SHEET, proof: 'repayment-amount', proofText: '修正還款' },

@@ -142,7 +142,7 @@ for (const size of SIZES) {
       expect(saved).toEqual([]);
 
       await page.getByTestId('edit-entry-submit').click();
-      await expect(page.getByTestId('edit-entry-error')).toContainText('儲存失敗，請稍後再試');
+      await expect(page.getByTestId('edit-entry-error')).toContainText('停留點沒有存到，輸入的內容還在。可以再試一次。');
       await expect(input).toHaveValue('還沒存的說明');
       fail = false;
       await page.getByTestId('edit-entry-error').getByRole('button', { name: '重試' }).click();

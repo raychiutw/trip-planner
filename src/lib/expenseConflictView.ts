@@ -6,9 +6,10 @@ import type { Fields } from './offline/fieldMerge';
 import { EXPENSE_MONEY_FIELDS } from './expense/ops';
 import { categoryLabel, UNTITLED_EXPENSE } from './expense/ledgerView';
 import { formatMoney } from './expense/money';
+import { routes } from './routes';
 import type { Currency } from './splitCore';
 
-export type ConflictEntity = 'expense' | 'expenseMember' | 'repayment';
+export type ConflictEntity = 'entry' | 'expense' | 'expenseMember' | 'repayment';
 
 export interface ConflictViewContext {
   currencies: readonly Currency[];
@@ -39,15 +40,16 @@ export interface ConflictView {
   editHref: string | null;
 }
 
-const PATH_RE = /^\/api\/trips\/([^/]+)\/(expenses|expense-members|repayments)\/([^/?]+)/;
-const ENTITY_BY_SEGMENT: Record<string, ConflictEntity> = { expenses: 'expense', 'expense-members': 'expenseMember', repayments: 'repayment' };
-const ENTITY_LABEL: Record<ConflictEntity, string> = { expense: '支出', expenseMember: '分帳成員', repayment: '還款' };
-const UNTITLED: Record<ConflictEntity, string> = { expense: UNTITLED_EXPENSE, expenseMember: '未命名成員', repayment: '還款' };
+const PATH_RE = /^\/api\/trips\/([^/]+)\/(entries|expenses|expense-members|repayments)\/([^/?]+)/;
+const ENTITY_BY_SEGMENT: Record<string, ConflictEntity> = { entries: 'entry', expenses: 'expense', 'expense-members': 'expenseMember', repayments: 'repayment' };
+const ENTITY_LABEL: Record<ConflictEntity, string> = { entry: '停留點', expense: '支出', expenseMember: '分帳成員', repayment: '還款' };
+const UNTITLED: Record<ConflictEntity, string> = { entry: '停留點', expense: UNTITLED_EXPENSE, expenseMember: '未命名成員', repayment: '還款' };
 
 const FIELD_LABEL: Record<string, string> = {
   title: '名稱', date: '日期', category: '分類', note: '備註', payerId: '付款人',
   name: '名字', userId: '對應帳號', defaultIncluded: '新支出預設包含', defaultShares: '預設份數', sortOrder: '順序',
   fromId: '付款人', toId: '收款人', amount: '金額', currency: '幣別', splitMethod: '分攤方式', splits: '分攤',
+  start_time: '開始時間', end_time: '結束時間', description: '說明',
 };
 
 export function parseConflictPath(path: string): { tripId: string | null; entity: ConflictEntity | null; entityId: string | null } {
@@ -95,6 +97,7 @@ function rejectionMessage(c: ConflictRecord, fields: Fields): string {
     case 'MEMBER_UNKNOWN':
       return '引用的分帳成員已被刪除，這筆沒有存進去。修正後再送出，或捨棄這筆。';
     case 'DATA_NOT_FOUND':
+      if (c.type.startsWith('entry.')) return '這個停留點已被刪除，這次的修改沒有存進去。';
       return c.method === 'PUT' ? '這趟行程或這筆已不存在，這筆沒有存進去。' : '這筆已被別人刪除，這次的修改沒有存進去。';
     case 'EXPENSE_MEMBER_IN_USE':
       return '這位分帳成員已被支出或還款引用，不能刪除。';
@@ -108,6 +111,7 @@ function rejectionMessage(c: ConflictRecord, fields: Fields): string {
 function editHrefFor(c: ConflictRecord, tripId: string | null, entity: ConflictEntity | null, entityId: string | null): string | null {
   if (!tripId || !entity || !entityId || c.method === 'DELETE') return null;
   if (c.errorCode === 'DATA_NOT_FOUND' && c.method !== 'PUT') return null;
+  if (entity === 'entry') return routes.tripStopSheet(tripId, Number(entityId), 'edit');
   if (entity === 'repayment') return `/trip/${encodeURIComponent(tripId)}/expense?repay=${encodeURIComponent(entityId)}&conflict=${c.id}`;
   const op = entity === 'expense' ? 'edit' : 'members';
   return `/trip/${encodeURIComponent(tripId)}/expense?op=${op}&sel=${encodeURIComponent(entityId)}&conflict=${c.id}`;
@@ -137,7 +141,7 @@ export function describeConflict(c: ConflictRecord, ctx: ConflictViewContext): C
     view.danger = true;
     const parts = entity === 'expense'
       ? [...moneyLines(mineView, ctx).slice(0, 1), typeof mineView.payerId === 'string' ? `${ctx.memberName(mineView.payerId) ?? '已刪除的成員'}付` : '', splitSummary(mineView)]
-      : [];
+      : entity === 'entry' ? Object.keys(ours).map((f) => `${FIELD_LABEL[f] ?? f}：${fieldValue(f, ours[f], ctx)}`) : [];
     view.summary = parts.filter(Boolean).join(' · ') || null;
     view.message = rejectionMessage(c, mineView);
     view.choices = ['discard'];

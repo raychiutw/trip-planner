@@ -478,7 +478,7 @@ describe('EditEntryPage — 按 ✓ 才儲存（#1909）', () => {
     const router = renderPage();
     await typeDescription('仍在本頁的說明');
     pressSubmit();
-    expect(await screen.findByTestId('edit-entry-error')).toHaveTextContent('儲存失敗，請稍後再試');
+    expect(await screen.findByTestId('edit-entry-error')).toHaveTextContent('停留點沒有存到，輸入的內容還在。可以再試一次。');
     expect(await description()).toHaveValue('仍在本頁的說明');
     expect(router.state.location.pathname).toBe(EDIT_PATH);
     await new Promise((resolve) => setTimeout(resolve, 950));

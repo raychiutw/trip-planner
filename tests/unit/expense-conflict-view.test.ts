@@ -80,4 +80,30 @@ describe('衝突卡片內容', () => {
     expect(view.title).toBe('阿福');
     expect(view.message).toBe('這筆已被別人刪除，這次的修改沒有存進去。');
   });
+
+  describe('停留點', () => {
+    const stop = { type: 'entry.update', path: '/api/trips/t1/entries/5', base: { title: '金閣寺', start_time: '09:00', end_time: null, description: '原本' } };
+
+    it('雙方都改到：用停留點名稱與欄位名稱，兩邊的值都看得到', () => {
+      const view = describeConflict(record({
+        ...stop, body: { start_time: '10:00', description: '我的', expectedVersion: 3 },
+        theirs: { title: '金閣寺', start_time: '08:00', end_time: null, description: '原本', version: 5 }, fields: ['start_time'],
+      }), ctx);
+      expect(view).toMatchObject({
+        tripId: 't1', entity: 'entry', title: '金閣寺', kindLabel: '雙方都改到 · 停留點',
+        groups: [{ label: '開始時間', mine: ['10:00'], theirs: ['08:00'] }], autoMerged: '說明只有你改到，會自動合併。',
+        choices: ['mine', 'theirs', 'discard'],
+      });
+    });
+
+    it('停留點已刪除：列出沒存進去的內容，只能捨棄', () => {
+      const view = describeConflict(record({ ...stop, kind: 'rejected', errorCode: 'DATA_NOT_FOUND', body: { end_time: null, description: '我的' }, theirs: null, fields: [] }), ctx);
+      expect(view).toMatchObject({ title: '金閣寺', summary: '結束時間：（空白） · 說明：我的', message: '這個停留點已被刪除，這次的修改沒有存進去。', editHref: null, choices: ['discard'] });
+    });
+
+    it('其他原因被拒絕：可以回到編輯停留點修正', () => {
+      const view = describeConflict(record({ ...stop, kind: 'rejected', errorCode: 'DATA_VALIDATION', body: { start_time: '12:00' }, theirs: null, fields: [] }), ctx);
+      expect(view.editHref).toBe('/trip/t1/stop/5/edit');
+    });
+  });
 });

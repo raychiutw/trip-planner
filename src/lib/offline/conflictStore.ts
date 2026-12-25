@@ -9,6 +9,7 @@ export interface NewConflict {
   method: OfflineMethod;
   path: string;
   body?: unknown;
+  args?: Record<string, unknown>;
   base?: Fields | null;
   theirs?: Fields | null;
   fields: string[];

@@ -4,7 +4,7 @@ import { updateEntry } from '../lib/entryMutations';
 import { getReadCache } from '../lib/offline';
 import { pick } from '../lib/offline/conflicts';
 import { dirtyFields, rebaseMerge } from '../lib/offline/fieldMerge';
-import { entryKey } from '../lib/offline/tripOfflineOps';
+import { entryKey, stopBase } from '../lib/offline/tripOfflineOps';
 import { noticeRecompute } from '../lib/recomputeNotice';
 
 export interface StopForm {
@@ -15,9 +15,11 @@ export interface StopForm {
 
 export interface StopVersion extends Partial<Record<keyof StopForm, string | null>> {
   version?: number;
+  master?: { name?: string | null } | null;
 }
 
 interface State {
+  title: string | undefined;
   form: StopForm;
   base: StopForm;
   version: number | undefined;
@@ -31,18 +33,20 @@ const FIELDS: Record<keyof StopForm, { label: string; column: string }> = {
 };
 const FIELD_KEYS = Object.keys(FIELDS) as (keyof StopForm)[];
 const EMPTY: StopForm = { startTime: '', endTime: '', description: '' };
-const SAVE_FAILED = '儲存失敗，請稍後再試';
+const SAVE_FAILED = '停留點沒有存到，輸入的內容還在。可以再試一次。';
 
 const changesOf = ({ form, base }: Pick<State, 'form' | 'base'>) => dirtyFields({ ...base }, { ...form }) as (keyof StopForm)[];
 const endsBeforeStart = ({ startTime, endTime }: StopForm) => !!startTime && !!endTime && startTime >= endTime;
 
+const fetchStop = async <T extends StopVersion>(tripId: string, entryId: number) =>
+  unwrap(await typedApi.get('/api/trips/{id}/entries/{eid}', { path: { id: tripId, eid: String(entryId) } })) as unknown as T;
+
 export function readStop<T extends StopVersion>(tripId: string, entryId: number): Promise<T> {
-  return getReadCache().read(entryKey(tripId, entryId), async () =>
-    unwrap(await typedApi.get('/api/trips/{id}/entries/{eid}', { path: { id: tripId, eid: String(entryId) } })) as unknown as T);
+  return getReadCache().read(entryKey(tripId, entryId), () => fetchStop<T>(tripId, entryId));
 }
 
 export function useStopForm(tripId: string, entryId: number, dayNum: number | null) {
-  const [state, setState] = useState<State>({ form: EMPTY, base: EMPTY, version: undefined, conflicts: [] });
+  const [state, setState] = useState<State>({ title: undefined, form: EMPTY, base: EMPTY, version: undefined, conflicts: [] });
   const stateRef = useRef(state);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
@@ -65,6 +69,7 @@ export function useStopForm(tripId: string, entryId: number, dayNum: number | nu
     const theirs: StopForm = { startTime: stop.startTime ?? '', endTime: stop.endTime ?? '', description: stop.description ?? '' };
     const clashing = new Set<string>([...conflicts, ...rebaseMerge({ ...base }, { ...form }, { ...theirs })]);
     update({
+      title: stop.master?.name ?? undefined,
       form: { ...theirs, ...pick({ ...form }, changesOf({ form, base })) },
       base: theirs,
       version: stop.version,
@@ -74,11 +79,11 @@ export function useStopForm(tripId: string, entryId: number, dayNum: number | nu
 
   const send = async (): Promise<boolean> => {
     for (let attempt = 0; attempt < 2; attempt += 1) {
-      const { form, base, version } = stateRef.current;
+      const { title, form, base, version } = stateRef.current;
       const changes = changesOf({ form, base });
       if (changes.length === 0) return true;
       const body = Object.fromEntries(changes.map((field) => [FIELDS[field].column, form[field].trim() ? form[field] : null]));
-      const result = await updateEntry(tripId, entryId, dayNum, { ...body, ...(version !== undefined && { expectedVersion: version }) }, { queueWhenOffline: true });
+      const result = await updateEntry(tripId, entryId, dayNum, { ...body, ...(version !== undefined && { expectedVersion: version }) }, { queueWhenOffline: true, base: stopBase({ title, ...base }) });
       if (result.ok) {
         noticeRecompute(result.recompute);
         return true;
@@ -90,7 +95,7 @@ export function useStopForm(tripId: string, entryId: number, dayNum: number | nu
       }
       if (result.code !== 'STALE_ENTRY') break;
       try {
-        accept(await readStop(tripId, entryId));
+        accept(await fetchStop(tripId, entryId));
       } catch {
         setFailure({ message: '無法載入最新版本；你的修改仍保留。', retry: true });
         return false;

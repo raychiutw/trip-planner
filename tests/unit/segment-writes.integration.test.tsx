@@ -211,6 +211,31 @@ it('別人先改成別的交通方式 → 不蓋掉，確認後才存成我的�
   expect(bodies.map((body) => [body.mode, body.expectedVersion])).toEqual([['walking', 2], ['walking', 3]]);
 });
 
+it.each([
+  ['讀不到最新設定 → 內容留著、可以重試', () => new Response('{}', { status: 500 }), '無法載入最新交通設定。你的修改已保留，請重試。'],
+  ['旅伴已改成一樣的方式 → 視為存好，關閉視窗', () => new Response(JSON.stringify([{ ...segments[0], mode: 'walking', submode: null, min: 6, version: 3 }]), { status: 200 }), null],
+])('交通方式版本衝突：%s', async (_name, latest, message) => {
+  segments = [{ ...segments[0], version: 2 }];
+  let conflicted = false;
+  let sent = 0;
+  writes.mockImplementation(async (path) => {
+    if (path.endsWith('/segments/9')) { sent += 1; conflicted = true; return new Response(JSON.stringify({ error: { code: 'STALE_ENTRY' } }), { status: 409 }); }
+    if (path.endsWith('/segments')) return conflicted ? latest() : new Response(JSON.stringify(segments), { status: 200 });
+    return new Response('{}', { status: 200 });
+  });
+  renderRail();
+  fireEvent.click(await screen.findByTestId('travel-pill'));
+  chooseWalking();
+  if (message) {
+    expect(await screen.findByTestId('travel-error')).toHaveTextContent(message);
+    expect(screen.getByTestId('travel-method-walking')).toBeChecked();
+    expect(screen.getByRole('button', { name: '重試' })).toBeEnabled();
+  } else {
+    await waitFor(() => expect(screen.queryByTestId('travel-pill-dialog')).toBeNull());
+  }
+  expect(sent).toBe(1);
+});
+
 it('換到別的停留點：改過先問；儲存中不能走；存不了的錯誤不會帶到新的停留點', async () => {
   const readT1 = reads.getMockImplementation()!;
   reads.mockImplementation(async (path) => {

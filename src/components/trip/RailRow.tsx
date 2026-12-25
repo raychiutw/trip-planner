@@ -251,6 +251,7 @@ export const RailRow = memo(function RailRow({ entry, index, expanded, onToggle,
                 tripId={tripId ?? null}
                 entryId={entryIdNum}
                 dayNum={dayNum}
+                name={entryDisplayTitle}
                 start={parsed.start}
                 end={parsed.end}
                 readOnly={!canEdit || entryIdNum == null || sortMode}

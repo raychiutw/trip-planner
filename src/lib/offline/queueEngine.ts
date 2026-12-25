@@ -3,7 +3,7 @@ import type { ConflictRecord, OfflineConflictStore } from './conflictStore';
 import { settleRejection, type ConflictAwareSpec } from './conflicts';
 import type { NewQueuedOp, OfflineMethod, OfflineQueueStore, QueuedOp } from './queueStore';
 
-export type OfflineSend = (method: OfflineMethod, path: string, body?: unknown) => Promise<unknown>;
+export type OfflineSend = (method: OfflineMethod | 'GET', path: string, body?: unknown) => Promise<unknown>;
 
 export interface SyncedRow {
   id: number;
@@ -44,7 +44,7 @@ export interface OfflineQueueOptions {
   onSynced?: (op: QueuedOp, response: unknown) => void;
   lock?: OfflineLock;
   conflicts?: OfflineConflictStore;
-  onConflict?: (conflict: ConflictRecord) => void;
+  onConflict?: (conflict: ConflictRecord, op: QueuedOp) => void;
 }
 
 type Outcome = 'synced' | 'retryLater' | 'rejected';
@@ -153,8 +153,8 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
           const settled = await settleRejection(op, e as ApiError, spec, (o) => send(o.method, o.path, o.body));
           if (settled.outcome === 'conflict') {
             const record = await conflicts.add(accountId, settled.conflict);
-            onConflict?.(record);
             await store.remove(accountId, op.seq);
+            onConflict?.(record, op);
             continue;
           }
           outcome = settled.outcome;

@@ -115,8 +115,25 @@ export const entryAdd: OfflineOpSpec = {
   }),
 };
 
+export interface StopFields {
+  title?: unknown;
+  startTime?: string | null;
+  endTime?: string | null;
+  description?: string | null;
+}
+
+export function stopBase({ title, startTime, endTime, description }: StopFields): Record<string, unknown> {
+  return { title, start_time: startTime || null, end_time: endTime || null, description: description || null };
+}
+
 export const entryUpdate: OfflineOpSpec = {
   type: 'entry.update',
+  keepWhenRejected: true,
+  rebase: {
+    latestFrom: (stop) => (isRow(stop)
+      ? { ...stopBase({ ...stop, title: isRow(stop.master) ? stop.master.name : stop.title }), version: stop.version }
+      : null),
+  },
   syncedRow: (op, response) => {
     const row = rowFromResponse(op, response);
     return row?.version === undefined ? row : { ...row, previousVersion: row.version - 1 };
@@ -126,9 +143,10 @@ export const entryUpdate: OfflineOpSpec = {
     return [daysKey(String(tripId), true), dayKey(String(tripId), String(dayNum)), entryKey(String(tripId), String(entryId))];
   },
   patch: (cached, op, key) => {
-    const { tripId, entryId, fields } = argsOf(op);
-    if (key === entryKey(String(tripId), String(entryId))) return isRow(cached) ? { ...cached, ...(fields as Args) } : cached;
-    const merge = (timeline: Row[]) => timeline.map((e) => (e.id === entryId ? { ...e, ...(fields as Args) } : e));
+    const { tripId, entryId } = argsOf(op);
+    const fields = offlineEntryFields(op.body as Args) ?? {};
+    if (key === entryKey(String(tripId), String(entryId))) return isRow(cached) ? { ...cached, ...fields } : cached;
+    const merge = (timeline: Row[]) => timeline.map((e) => (e.id === entryId ? { ...e, ...fields } : e));
     if (Array.isArray(cached)) return cached.map((day: unknown) => (isRow(day) ? withTimeline(day, merge) : day));
     return isRow(cached) ? withTimeline(cached, merge) : cached;
   },

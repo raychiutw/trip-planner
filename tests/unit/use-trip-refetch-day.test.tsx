@@ -6,6 +6,7 @@ vi.mock('../../src/lib/api/typed', () => ({ typedApi: { get }, unwrap: (v: unkno
 vi.mock('../../src/lib/offline', () => ({
   getReadCache: () => ({ read: (_key: string, load: () => Promise<unknown>) => load(), update: async () => {}, peek: async () => undefined }),
   onOfflineSynced: () => () => {},
+  onOfflineConflict: () => () => {},
 }));
 
 import { useTrip } from '../../src/hooks/useTrip';

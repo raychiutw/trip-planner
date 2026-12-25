@@ -243,12 +243,10 @@ function EditEntryPageContent() {
     if (await stop.save({ keepMine })) close();
   };
   const submitStop = () => {
-    if (!entry || stop.endBeforeStart || stop.deleted) return;
+    if (altSwapConfirm || altRemoveConfirm || showDeleteStopConfirm || confirmingKeep) return;
     if (stop.conflictLabels) setConfirmingKeep(true);
     else void save(false);
   };
-  const submitStopRef = useRef(submitStop);
-  submitStopRef.current = submitStop;
 
   // round 9 fix: refreshEntryPois 回傳新的 master + version 供 caller decision logic
   // 使用（如 cross-tab safety check in handleSetAsMaster）。useState setter 是 async，
@@ -422,20 +420,6 @@ function EditEntryPageContent() {
     }
   }, [tripId, entryId, close]);
 
-  // ⌘S／⌘Enter 等同按 ✓；確認視窗開著時不介入。
-  const confirming = !!altSwapConfirm || !!altRemoveConfirm || showDeleteStopConfirm || confirmingKeep;
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (page !== 'edit' || e.repeat || e.defaultPrevented || confirming) return;
-      if ((e.metaKey || e.ctrlKey) && (e.key === 'Enter' || e.key === 's')) {
-        e.preventDefault();
-        submitStopRef.current();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [page, confirming]);
-
   const [bar, setBar] = useState<StepBar | null>(null);
   const stepDoneRef = useRef(false);
   const reportBar = useCallback((next: StepBar | null) => {
@@ -574,6 +558,7 @@ function EditEntryPageContent() {
           disabled: !entry || stop.endBeforeStart || stop.deleted,
           busy: stop.saving,
           testId: 'edit-entry-submit',
+          shortcut: true,
         }}
         dirty={stop.dirty}
         error={stop.conflictLabels
