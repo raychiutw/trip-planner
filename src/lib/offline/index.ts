@@ -23,8 +23,15 @@ export function onOfflineRejected(listener: (rejection: OfflineRejection) => voi
   return () => { rejectionListeners.delete(listener); };
 }
 
+const conflictListeners = new Set<(op: QueuedOp) => void>();
+
+export function onOfflineConflict(listener: (op: QueuedOp) => void): () => void {
+  conflictListeners.add(listener);
+  return () => { conflictListeners.delete(listener); };
+}
+
 type UntypedCaller = (path: string, options?: { body?: unknown }) => Promise<{ ok: boolean }>;
-const callers = typedApi as unknown as Record<'post' | 'put' | 'patch' | 'delete', UntypedCaller>;
+const callers = typedApi as unknown as Record<'get' | 'post' | 'put' | 'patch' | 'delete', UntypedCaller>;
 
 export const sendViaTypedApi: OfflineSend = async (method, path, body) =>
   unwrap(await callers[method.toLowerCase() as Lowercase<typeof method>](path, body === undefined ? {} : { body }));
@@ -42,7 +49,10 @@ export function getOfflineQueue(): OfflineQueue {
     onRejected: (rejection) => { for (const listener of rejectionListeners) listener(rejection); },
     onSynced: (op, response) => { for (const listener of syncedListeners) listener(op, response); },
     conflicts: conflictStore,
-    onConflict: () => { void getConflictInbox().refresh().catch(() => undefined); },
+    onConflict: (_conflict, op) => {
+      void getConflictInbox().refresh().catch(() => undefined);
+      for (const listener of conflictListeners) listener(op);
+    },
   });
   return singleton;
 }

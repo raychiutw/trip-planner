@@ -107,18 +107,13 @@ test.describe('AccountPage — Section 2', () => {
     await expect(page.locator('body')).toHaveClass(/\bdark\b/);
   });
 
-  test('通知 row click → /account/notifications', async ({ page }) => {
-    await page.goto('/account');
-    await expect(page.getByTestId('account-row-notifications')).toContainText('尚未開放');
-    await page.getByTestId('account-row-notifications').click();
-    await expect(page).toHaveURL(/\/account\/notifications$/);
-    await expect(page.getByRole('heading', { name: '通知', exact: true })).toBeVisible();
-    await expect(page.getByText('通知功能尚未開放，目前無法設定或接收通知。')).toBeVisible();
-    await expect(page.getByRole('group', { name: '規劃中的通知類型' }).getByText('規劃中', { exact: true })).toHaveCount(3);
-    await expect(page.getByRole('switch')).toHaveCount(0);
-    await expect(page.getByRole('checkbox')).toHaveCount(0);
-    await page.getByRole('button', { name: /^返回/ }).click();
-    await expect(page).toHaveURL(/\/account$/);
+  test('通知設定已移除：帳號頁沒有這一列，舊網址回到帳號頁', async ({ page }) => {
+    for (const url of ['/account/notifications', '/settings/notifications']) {
+      await page.goto(url);
+      await expect(page).toHaveURL(/\/account$/);
+      await expect(page.getByTestId('account-row-appearance')).toBeVisible();
+      await expect(page.getByTestId('account-row-notifications')).toHaveCount(0);
+    }
   });
 
   test('登出 row click → confirm modal 開啟', async ({ page }) => {

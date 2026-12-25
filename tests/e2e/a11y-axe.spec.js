@@ -401,7 +401,7 @@ const ALL_TRIP = 'okinawa-trip-2026-Ray';
 const ALL_ENTRY = 101;
 const ALL_PAGES_AUTHED = [
   '/trips', '/trips/new', '/bot', '/explore', `/trip/${ALL_TRIP}/expense`, '/favorites', '/favorites/1/add-to-trip', '/add-to-trip',
-  '/account', '/account/appearance', '/account/notifications', '/account/sessions',
+  '/account', '/account/appearance', '/account/sessions',
   '/bot/connect', '/bot/token/at-1', '/bot/token/at-2', '/bot/oauth/https%3A%2F%2Fclaude.ai%2Foauth%2Fmcp-client-metadata',
   '/developer/apps', '/developer/apps/new', '/privacy', '/invite',
   `/trip/${ALL_TRIP}/map?day=all`, `/trip/${ALL_TRIP}/print`, `/trip/${ALL_TRIP}/edit`,

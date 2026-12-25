@@ -128,7 +128,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 834, height: 1194 
     const finding = page.getByRole('button', { name: /前往停留點/ });
     await openByActivation(finding, page, browserName);
     await expect(page).toHaveURL(/\/stop\/101\/edit/);
-    await page.getByRole('button', { name: '完成' }).click();
+    await page.getByRole('button', { name: '儲存', exact: true }).click();
     await expect(page).toHaveURL(/\/health$/);
     await expect(finding).toBeFocused();
     await page.getByRole('button', { name: '返回行程' }).click();

@@ -5,6 +5,7 @@ import type { QueuedOp } from './queueStore';
 
 export interface OfflineRebaseSpec {
   fieldGroups?: readonly (readonly string[])[];
+  latestFrom?: (response: unknown) => Fields | null;
 }
 
 export interface ConflictAwareSpec {
@@ -18,7 +19,7 @@ export type RejectionOutcome =
   | { outcome: 'conflict'; conflict: NewConflict }
   | { outcome: 'rejected'; error: ApiError };
 
-type Send = (op: QueuedOp) => Promise<unknown>;
+type Send = (op: Pick<QueuedOp, 'path' | 'body'> & { method: QueuedOp['method'] | 'GET' }) => Promise<unknown>;
 
 function errorBody(error: ApiError): Fields {
   const payload = error.payload as { error?: unknown } | undefined;
@@ -59,6 +60,7 @@ function rejectedConflict(op: QueuedOp, error: ApiError): NewConflict {
     method: op.method,
     path: op.path,
     body: op.body,
+    args: op.args,
     base: op.base ?? null,
     theirs: null,
     fields: [],
@@ -67,12 +69,24 @@ function rejectedConflict(op: QueuedOp, error: ApiError): NewConflict {
   };
 }
 
+function refused(op: QueuedOp, error: ApiError, spec: ConflictAwareSpec): RejectionOutcome {
+  if (spec.keepWhenRejected) return { outcome: 'conflict', conflict: rejectedConflict(op, error) };
+  return { outcome: 'rejected', error };
+}
+
 export async function settleRejection(op: QueuedOp, error: ApiError, spec: ConflictAwareSpec, send: Send, retried = false): Promise<RejectionOutcome> {
   if (error.status === 409 && error.code === 'STALE_ENTRY') {
-    const theirs = asFields(errorBody(error).current);
+    let theirs = asFields(errorBody(error).current);
+    if (!theirs && spec.rebase?.latestFrom) {
+      try {
+        theirs = spec.rebase.latestFrom(await send({ method: 'GET', path: op.path }));
+      } catch (e) {
+        return isRetryable(e) ? { outcome: 'retryLater', error: e } : refused(op, e as ApiError, spec);
+      }
+    }
     const conflict = (kind: NewConflict['kind'], fields: string[]): RejectionOutcome => ({
       outcome: 'conflict',
-      conflict: { kind, type: op.type, method: op.method, path: op.path, body: op.body, base: op.base ?? null, theirs, fields },
+      conflict: { kind, type: op.type, method: op.method, path: op.path, body: op.body, args: op.args, base: op.base ?? null, theirs, fields },
     });
     if (op.method === 'DELETE') return conflict('deleteStale', []);
     if (!theirs || typeof theirs.version !== 'number') return conflict('stale', []);
@@ -92,6 +106,5 @@ export async function settleRejection(op: QueuedOp, error: ApiError, spec: Confl
       );
     }
   }
-  if (spec.keepWhenRejected) return { outcome: 'conflict', conflict: rejectedConflict(op, error) };
-  return { outcome: 'rejected', error };
+  return refused(op, error, spec);
 }

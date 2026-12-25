@@ -3,7 +3,7 @@
  *
  * 驗：
  *   - 欄位順序與既有值；停留時間自動算出；交通方式不在這裡（由時間軸的交通段處理）
- *   - 停下 800ms 自動儲存；按 ✓ 立刻存完再關；失敗時留在原處，明確捨棄才離開
+ *   - 按 ✓ 才送出，一次送完改過的欄位；失敗、衝突時留在原處，改過要離開先問
  *   - 管理地點：正選、備選的排序／移除／設為正選，分類、訂位、備註見 place-info-1930.test.tsx
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -197,10 +197,17 @@ function renderPage(step: 'edit' | 'places' = 'edit') {
 
 const EDIT_PATH = '/trip/okinawa-2026/stop/42/edit';
 const PLACES_PATH = '/trip/okinawa-2026/stop/42/places';
-const pressDone = () => fireEvent.click(screen.getByTestId('edit-entry-done'));
+const submitButton = () => screen.getByTestId('edit-entry-submit');
+const cancelButton = () => screen.getByTestId('edit-entry-page-cancel');
+const pressSubmit = () => fireEvent.click(submitButton());
+const pressCancel = () => fireEvent.click(cancelButton());
 const pressBack = () => fireEvent.click(screen.getByTestId('edit-entry-places-back'));
 const discardButton = () => screen.queryByTestId('edit-entry-page-discard');
 const openMenu = (poiId: number) => fireEvent.click(screen.getByTestId(`edit-entry-alt-more-${poiId}`));
+
+const patches = () => (apiFetchRaw as ReturnType<typeof vi.fn>).mock.calls
+  .filter((c: unknown[]) => String(c[0]).endsWith('/entries/42') && (c[1] as RequestInit)?.method === 'PATCH')
+  .map((c: unknown[]) => JSON.parse((c[1] as RequestInit).body as string));
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -316,170 +323,286 @@ describe('EditEntryPage — 載入 + 初始呈現', () => {
   });
 });
 
-describe('EditEntryPage — 驗證 (v2.33.108)', () => {
-  it('結束早於開始 → 欄位下方說明原因，不儲存；✓ 留在原處', async () => {
-    const router = renderPage();
-    await screen.findByTestId('edit-entry-start-time');
-    pickTime('edit-entry-start-time', '14:00');
-    expect(screen.getByTestId('edit-entry-time-section')).toHaveTextContent('結束時間要晚於開始時間。');
-    pressDone();
-    await waitFor(() => expect(discardButton()).toBeTruthy());
-    expect(router.state.location.pathname).toBe(EDIT_PATH);
-    expect(apiFetchRaw).not.toHaveBeenCalled();
-  });
-});
-
-describe('EditEntryPage — auto-save (v2.33.108)', () => {
-  it('改 start_time → debounce 後 PATCH /entries 含 start_time', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    renderPage();
-    await waitFor(() => {
-      expect(screen.queryByTestId('edit-entry-start-time')).toBeTruthy();
+describe('EditEntryPage — 按 ✓ 才儲存（#1909）', () => {
+  const answer = (status = 200, body: unknown = {}) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+  const stale = () => answer(409, { error: { code: 'STALE_ENTRY', message: 'expected version 3, current 4' } });
+  const respond = (...answers: Array<() => Response | Promise<Response>>) => {
+    let sent = 0;
+    (apiFetchRaw as ReturnType<typeof vi.fn>).mockImplementation(async (url: string, init?: RequestInit) => {
+      if (!url.endsWith('/entries/42') || init?.method !== 'PATCH') return answer();
+      return (answers[sent++] ?? answers[answers.length - 1]!)();
     });
-    pickTime('edit-entry-start-time', '11:30');
-    // useEffect debounce 800ms 後 fire handleSave
-    await vi.advanceTimersByTimeAsync(900);
-    await waitFor(() => {
-      const calls = (apiFetchRaw as ReturnType<typeof vi.fn>).mock.calls;
-      const patchCall = calls.find((c: unknown[]) => {
-        const opts = c[1] as { method?: string };
-        return opts?.method === 'PATCH';
-      });
-      expect(patchCall).toBeTruthy();
-      const opts = patchCall![1] as { body: string };
-      const body = JSON.parse(opts.body);
-      expect(body.start_time).toBe('11:30');
-    });
-    vi.useRealTimers();
-  });
-});
-
-describe('EditEntryPage — 離開', () => {
-  const ok = () => new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
-  const rawMock = (fn: (url: string) => Promise<Response> | undefined) =>
-    (apiFetchRaw as ReturnType<typeof vi.fn>).mockImplementation((url: string) => fn(url) ?? Promise.resolve(ok()));
-  const saves = () => (apiFetchRaw as ReturnType<typeof vi.fn>).mock.calls.filter((c: unknown[]) => String(c[0]).includes('/entries/42'));
-  const typeDescription = async (value: string) => {
-    fireEvent.change(await screen.findByTestId('edit-entry-description-input'), { target: { value } });
   };
+  const serveEntry = (...versions: Array<Record<string, unknown> | Error>) => {
+    let reads = 0;
+    const rest = (apiFetch as ReturnType<typeof vi.fn>).getMockImplementation()!;
+    (apiFetch as ReturnType<typeof vi.fn>).mockImplementation((url: string) => {
+      if (!url.endsWith('/entries/42')) return rest(url);
+      const next = versions[Math.min(reads++, versions.length - 1)]!;
+      return next instanceof Error ? Promise.reject(next) : Promise.resolve({ ...ENTRY, ...next });
+    });
+  };
+  const description = () => screen.findByTestId('edit-entry-description-input') as Promise<HTMLTextAreaElement>;
+  const typeDescription = async (value: string) => fireEvent.change(await description(), { target: { value } });
+  const closed = (router: ReturnType<typeof renderPage>) => waitFor(() => expect(router.state.location.pathname).toBe('/trips'));
 
-  it('沒改東西按 ✓ → 直接關閉回到行程', async () => {
-    const router = renderPage();
-    await screen.findByTestId('edit-entry-start-time');
-    pressDone();
-    await waitFor(() => expect(router.state.location.pathname).toBe('/trips'));
-    expect(router.state.location.search).toBe('?selected=okinawa-2026');
-    expect(apiFetchRaw).not.toHaveBeenCalled();
+  it('左上 ✕ 讀作「取消」，右上 ✓ 讀作「儲存」', async () => {
+    renderPage();
+    await description();
+    expect(cancelButton()).toHaveAccessibleName('取消');
+    expect(submitButton()).toHaveAccessibleName('儲存');
   });
 
-  it('改值後馬上按 ✓ → 先存完再關，不問捨棄', async () => {
+  it('改了時間與說明，沒按 ✓ 就不送出', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      renderPage();
+      await typeDescription('還在想');
+      pickTime('edit-entry-start-time', '11:30');
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(apiFetchRaw).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('按 ✓ 一次送出這次改過的欄位，帶版本號，存好就關', async () => {
+    serveEntry({ version: 3 });
     const router = renderPage();
-    await screen.findByTestId('edit-entry-start-time');
+    await typeDescription('新的說明');
     pickTime('edit-entry-start-time', '11:30');
-    pressDone();
-    await waitFor(() => expect(router.state.location.pathname).toBe('/trips'));
-    const patch = (apiFetchRaw as ReturnType<typeof vi.fn>).mock.calls.find((c) => (c[1] as RequestInit)?.method === 'PATCH');
-    expect(JSON.parse((patch![1] as RequestInit).body as string)).toEqual({ start_time: '11:30' });
+    pressSubmit();
+    await closed(router);
+    expect(router.state.location.search).toBe('?selected=okinawa-2026');
+    expect(patches()).toEqual([{ start_time: '11:30', description: '新的說明', expectedVersion: 3 }]);
     expect(discardButton()).toBeNull();
   });
 
-  it('說明還在儲存時按 ✓：等 PATCH 完成才關（stale-race barrier）', async () => {
-    let resolvePatch!: () => void;
-    const patchGate = new Promise<void>((r) => { resolvePatch = r; });
-    rawMock((url) => (url.includes('/entries/42') ? patchGate.then(ok) : undefined));
+  it('⌘S 與按 ✓ 相同', async () => {
     const router = renderPage();
-    await typeDescription('新說明內容');
-    pressDone();
-    await new Promise((r) => setTimeout(r, 0));
-    expect(router.state.location.pathname).toBe(EDIT_PATH);
-    resolvePatch();
-    await waitFor(() => expect(router.state.location.pathname).toBe('/trips'));
-    expect(saves()).toHaveLength(1);
-    expect(JSON.parse((saves()[0]![1] as { body: string }).body).description).toBe('新說明內容');
+    await typeDescription('用鍵盤存');
+    fireEvent.keyDown(window, { key: 's', metaKey: true });
+    await closed(router);
+    expect(patches()).toEqual([{ description: '用鍵盤存' }]);
   });
 
-  it('說明 PATCH 超過等待上限時留在原處，晚到成功不會自行導覽或重送', async () => {
-    let resolvePatch!: () => void;
-    const gate = new Promise<void>((resolve) => { resolvePatch = resolve; });
-    rawMock((url) => (url.includes('/entries/42') ? gate.then(ok) : undefined));
+  it.each([['✓', pressSubmit], ['✕', pressCancel]])('沒改過按 %s → 直接關閉，不送出', async (_name, press) => {
     const router = renderPage();
-    await typeDescription('慢網保留內容');
-    pressDone();
-    await waitFor(() => expect(discardButton()).toBeTruthy(), { timeout: 1800 });
+    await description();
+    press();
+    await closed(router);
+    expect(apiFetchRaw).not.toHaveBeenCalled();
+  });
+
+  it('改過又改回原樣 → 視為沒改過', async () => {
+    const router = renderPage();
+    await typeDescription('改一下');
+    await typeDescription(ENTRY.description);
+    pressCancel();
+    await closed(router);
+  });
+
+  it('改過按 ✕ → 先問；留下來內容還在，捨棄才離開且不送出', async () => {
+    const router = renderPage();
+    await typeDescription('改到一半');
+    pressCancel();
+    await waitFor(() => expect(discardButton()).toBeTruthy());
     fireEvent.click(screen.getByTestId('edit-entry-page-discard-scrim'));
-    resolvePatch();
-    await waitFor(() => expect(discardButton()).toBeNull());
+    expect(discardButton()).toBeNull();
+    expect(await description()).toHaveValue('改到一半');
     expect(router.state.location.pathname).toBe(EDIT_PATH);
-    pressDone();
-    await waitFor(() => expect(router.state.location.pathname).toBe('/trips'));
-    expect(saves()).toHaveLength(1);
+    pressCancel();
+    fireEvent.click(await screen.findByTestId('edit-entry-page-discard'));
+    await closed(router);
+    expect(apiFetchRaw).not.toHaveBeenCalled();
   });
 
-  it('明確捨棄後才離開失敗的說明，且不再重送', async () => {
-    rawMock((url) => (url.includes('/entries/42') ? Promise.resolve(new Response('無法儲存', { status: 503 })) : undefined));
+  it('改過按瀏覽器上一頁 → 先問，捨棄才離開', async () => {
     const router = renderPage();
-    await typeDescription('放棄內容');
-    pressDone();
+    await typeDescription('改到一半');
+    await router.navigate(-1);
     await waitFor(() => expect(discardButton()).toBeTruthy());
     expect(router.state.location.pathname).toBe(EDIT_PATH);
-    const sent = saves().length;
     fireEvent.click(discardButton()!);
-    await waitFor(() => expect(router.state.location.pathname).toBe('/trips'));
-    expect(saves()).toHaveLength(sent);
-  });
-
-  it('瀏覽器上一頁也等說明保存，失敗時保留原位置', async () => {
-    let attempts = 0;
-    rawMock((url) => (url.includes('/entries/42') && ++attempts === 1 ? Promise.resolve(new Response('無法儲存', { status: 503 })) : undefined));
-    const router = renderPage();
-    await typeDescription('上一頁前的筆記');
-    await router.navigate(-1);
-    await waitFor(() => expect(discardButton()).toBeTruthy());
-    expect(router.state.location.pathname).toBe(EDIT_PATH);
-    fireEvent.click(screen.getByTestId('edit-entry-page-discard-scrim'));
-    await waitFor(() => expect(discardButton()).toBeNull());
-    await router.navigate(-1);
-    await waitFor(() => expect(router.state.location.pathname).toBe('/trips'));
+    await closed(router);
     expect(router.state.location.search).toBe('?selected=old');
-    expect(attempts).toBe(2);
+    expect(apiFetchRaw).not.toHaveBeenCalled();
   });
 
-  it('說明儲存失敗時留在原頁，不自動重送；再按 ✓ 重試', async () => {
-    let attempts = 0;
-    rawMock((url) => (url.includes('/entries/42') && ++attempts === 1 ? Promise.resolve(new Response('無法儲存', { status: 503 })) : undefined));
-    const router = renderPage();
-    const input = await screen.findByTestId('edit-entry-description-input') as HTMLTextAreaElement;
-    fireEvent.change(input, { target: { value: '仍在本頁的說明' } });
-    pressDone();
-    await waitFor(() => expect(discardButton()).toBeTruthy());
-    expect(screen.getByTestId('edit-entry-error')).toBeTruthy();
-    expect(router.state.location.pathname).toBe(EDIT_PATH);
-    expect(input.value).toBe('仍在本頁的說明');
-    await new Promise((resolve) => setTimeout(resolve, 950));
-    expect(attempts).toBe(1);
-    fireEvent.click(screen.getByTestId('edit-entry-page-discard-scrim'));
-    pressDone();
-    await waitFor(() => expect(router.state.location.pathname).toBe('/trips'));
-    expect(attempts).toBe(2);
-  });
-
-  it('上一頁在未保存時被擋住，明確捨棄後才離開', async () => {
-    rawMock(() => Promise.resolve(new Response('暫時無法儲存', { status: 503 })));
-    const router = renderPage();
-    fireEvent.change(await screen.findByTestId('edit-entry-description-input'), { target: { value: '未存的說明' } });
-    await router.navigate(-1);
-    await waitFor(() => expect(discardButton()).toBeTruthy());
-    expect(router.state.location.pathname).toBe(EDIT_PATH);
-    fireEvent.click(discardButton()!);
-    await waitFor(() => expect(router.state.location.pathname).toBe('/trips'));
-  });
-
-  it('整頁卸載時對未存表單請求瀏覽器原生提示', async () => {
+  it('改過點視窗外 → 先問', async () => {
     renderPage();
-    fireEvent.change(await screen.findByTestId('edit-entry-description-input'), { target: { value: '尚未送出的內容' } });
-    const event = new Event('beforeunload', { cancelable: true });
-    window.dispatchEvent(event);
-    expect(event.defaultPrevented).toBe(true);
+    await typeDescription('改到一半');
+    fireEvent.click(screen.getByTestId('edit-entry-page-backdrop'));
+    await waitFor(() => expect(discardButton()).toBeTruthy());
+  });
+
+  it('改過時重新整理 → 請瀏覽器先提醒；沒改過不提醒', async () => {
+    renderPage();
+    await description();
+    const reload = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(reload()).toBe(false);
+    await typeDescription('尚未送出的內容');
+    expect(reload()).toBe(true);
+  });
+
+  it('進出「管理地點」不影響輸入到一半的內容', async () => {
+    setupAltsMocks();
+    const router = renderPage();
+    await typeDescription('改到一半');
+    fireEvent.click(screen.getByTestId('edit-entry-manage-places'));
+    await waitFor(() => expect(router.state.location.pathname).toBe(PLACES_PATH));
+    pressBack();
+    await waitFor(() => expect(router.state.location.pathname).toBe(EDIT_PATH));
+    expect(await description()).toHaveValue('改到一半');
+    expect(apiFetchRaw).not.toHaveBeenCalled();
+  });
+
+  it('結束早於開始 → 欄位下方說明，✓ 不能按；離開仍會問', async () => {
+    renderPage();
+    await description();
+    pickTime('edit-entry-start-time', '14:00');
+    expect(screen.getByTestId('edit-entry-time-section')).toHaveTextContent('結束時間要晚於開始時間。');
+    expect(submitButton()).toBeDisabled();
+    fireEvent.keyDown(window, { key: 's', metaKey: true });
+    pressCancel();
+    await waitFor(() => expect(discardButton()).toBeTruthy());
+    expect(apiFetchRaw).not.toHaveBeenCalled();
+  });
+
+  it('存不了 → 視窗不關、內容留著，不自動重送；按重試再送一次', async () => {
+    respond(() => answer(503), () => answer());
+    const router = renderPage();
+    await typeDescription('仍在本頁的說明');
+    pressSubmit();
+    expect(await screen.findByTestId('edit-entry-error')).toHaveTextContent('停留點沒有存到，輸入的內容還在。可以再試一次。');
+    expect(await description()).toHaveValue('仍在本頁的說明');
+    expect(router.state.location.pathname).toBe(EDIT_PATH);
+    await new Promise((resolve) => setTimeout(resolve, 950));
+    expect(patches()).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: '重試' }));
+    await closed(router);
+    expect(patches()).toHaveLength(2);
+  });
+
+  it('儲存中：不能重複送出，也不能關掉、離開或再改', async () => {
+    let finish!: () => void;
+    const gate = new Promise<void>((resolve) => { finish = resolve; });
+    respond(() => gate.then(() => answer()));
+    const router = renderPage();
+    await typeDescription('慢慢存');
+    pressSubmit();
+    await waitFor(() => expect(submitButton()).toHaveAttribute('aria-busy', 'true'));
+    expect(cancelButton()).toBeDisabled();
+    expect((await description()).closest('[inert]')).toBeTruthy();
+    pressSubmit();
+    fireEvent.keyDown(window, { key: 's', metaKey: true });
+    fireEvent.click(screen.getByTestId('edit-entry-page-backdrop'));
+    await router.navigate(-1);
+    expect(router.state.location.pathname).toBe(EDIT_PATH);
+    expect(discardButton()).toBeNull();
+    finish();
+    await closed(router);
+    expect(patches()).toHaveLength(1);
+  });
+
+  it('停留點已被刪除 → 說明原因、內容留著，不能再送', async () => {
+    respond(() => answer(404, { error: { code: 'DATA_NOT_FOUND' } }));
+    renderPage();
+    await typeDescription('來不及了');
+    pressSubmit();
+    expect(await screen.findByTestId('edit-entry-error')).toHaveTextContent('此停留點已被刪除，無法再儲存；你的修改仍保留。');
+    expect(await description()).toHaveValue('來不及了');
+    expect(submitButton()).toBeDisabled();
+    expect(screen.queryByRole('button', { name: '重試' })).toBeNull();
+  });
+
+  describe('別人同時改過', () => {
+    it('改的是不同欄位 → 帶新版本再送一次，只送自己改的', async () => {
+      serveEntry({ version: 3 }, { version: 4, endTime: '15:00' });
+      respond(stale, () => answer());
+      const router = renderPage();
+      await typeDescription('我的說明');
+      pressSubmit();
+      await closed(router);
+      expect(patches()).toEqual([{ description: '我的說明', expectedVersion: 3 }, { description: '我的說明', expectedVersion: 4 }]);
+    });
+
+    it('改的是同一欄 → 不蓋掉，說明是哪一欄；確認後才存成我的版本', async () => {
+      serveEntry({ version: 3 }, { version: 4, description: '別人的說明', endTime: '15:00' });
+      respond(stale, () => answer());
+      const router = renderPage();
+      await typeDescription('我的說明');
+      pressSubmit();
+      expect(await screen.findByTestId('edit-entry-error')).toHaveTextContent('協作者也修改了說明。你的修改已保留；再次儲存前請確認是否覆蓋對方的版本。');
+      expect(await description()).toHaveValue('我的說明');
+      expect(screen.getByTestId('edit-entry-end-time')).toHaveTextContent('15:00');
+      expect(patches()).toHaveLength(1);
+
+      pressSubmit();
+      expect(await screen.findByRole('alertdialog', { name: '保留你的版本？' })).toHaveTextContent('協作者也修改了說明。');
+      fireEvent.click(screen.getByRole('button', { name: '繼續編輯' }));
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(patches()).toHaveLength(1);
+
+      pressSubmit();
+      fireEvent.click(await screen.findByRole('button', { name: '保留我的版本' }));
+      await closed(router);
+      expect(patches()[1]).toEqual({ description: '我的說明', expectedVersion: 4 });
+    });
+
+    it('把衝突的欄位改成對方的內容 → 沒有衝突，也沒有東西要送', async () => {
+      serveEntry({ version: 3 }, { version: 4, description: '別人的說明' });
+      respond(stale, () => answer());
+      const router = renderPage();
+      await typeDescription('我的說明');
+      pressSubmit();
+      await screen.findByTestId('edit-entry-error');
+      await typeDescription('別人的說明');
+      expect(screen.queryByTestId('edit-entry-error')).toBeNull();
+      pressSubmit();
+      await closed(router);
+      expect(patches()).toHaveLength(1);
+    });
+
+    it('伺服器上已經是我的內容 → 當作存好，不重送', async () => {
+      serveEntry({ version: 3 }, { version: 4, description: '我的說明' });
+      respond(stale);
+      const router = renderPage();
+      await typeDescription('我的說明');
+      pressSubmit();
+      await closed(router);
+      expect(patches()).toHaveLength(1);
+    });
+
+    it('合併後時間不合理 → 不送出，在欄位旁說明', async () => {
+      serveEntry({ version: 3 }, { version: 4, endTime: '12:15' });
+      respond(stale, () => answer());
+      renderPage();
+      await description();
+      pickTime('edit-entry-start-time', '12:30');
+      pressSubmit();
+      await waitFor(() => expect(screen.getByTestId('edit-entry-end-time')).toHaveTextContent('12:15'));
+      expect(await screen.findByTestId('edit-entry-error')).toHaveTextContent('已載入最新資料；你的修改已保留。');
+      expect(screen.getByTestId('edit-entry-time-section')).toHaveTextContent('結束時間要晚於開始時間。');
+      expect(submitButton()).toBeDisabled();
+      expect(patches()).toHaveLength(1);
+    });
+
+    it('讀不到最新版本 → 內容留著，可以重試', async () => {
+      serveEntry({ version: 3 }, new Error('斷線'), { version: 4 });
+      respond(stale, stale, () => answer());
+      const router = renderPage();
+      await typeDescription('我的說明');
+      pressSubmit();
+      expect(await screen.findByTestId('edit-entry-error')).toHaveTextContent('無法載入最新版本；你的修改仍保留。');
+      fireEvent.click(screen.getByRole('button', { name: '重試' }));
+      await closed(router);
+      expect(patches().map((body) => body.expectedVersion)).toEqual([3, 3, 4]);
+    });
   });
 });
 
@@ -888,7 +1011,7 @@ describe('EditEntryPage — 車程重算失敗要說明', () => {
     renderPage();
     await screen.findByTestId('edit-entry-start-time');
     pickTime('edit-entry-start-time', '11:00');
-    pressDone();
+    pressSubmit();
     await waitFor(() => expect(messages()).toContain('停留點已儲存，但車程更新失敗，重新整理後再試'));
     expect(recomputes()).toHaveLength(1);
   });
@@ -1012,61 +1135,18 @@ describe('EditEntryPage — entry.description 說明欄（v2.55.x）', () => {
     });
   });
 
-  it('改說明 → debounce 後 PATCH /entries/42 含 description', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+  it('清空說明（純空白）→ 送出 null', async () => {
     renderPage();
-    await waitFor(() => {
-      expect(screen.queryByTestId('edit-entry-description-input')).toBeTruthy();
-    });
-    fireEvent.change(screen.getByTestId('edit-entry-description-input'), { target: { value: '改成新的活動說明' } });
-    await vi.advanceTimersByTimeAsync(900);
-    await waitFor(() => {
-      const patchCall = (apiFetchRaw as ReturnType<typeof vi.fn>).mock.calls.find((c: unknown[]) => {
-        const opts = c[1] as { method?: string } | undefined;
-        return String(c[0]).includes('/entries/42') && opts?.method === 'PATCH';
-      });
-      expect(patchCall).toBeTruthy();
-      expect(JSON.parse((patchCall![1] as { body: string }).body).description).toBe('改成新的活動說明');
-    });
-    vi.useRealTimers();
+    fireEvent.change(await screen.findByTestId('edit-entry-description-input'), { target: { value: '   ' } });
+    pressSubmit();
+    await waitFor(() => expect(patches()).toEqual([{ description: null }]));
   });
 
-  it('清空說明（純空白）→ PATCH body.description 為 null', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+  it('展開的時間可以清除 → 送出 null', async () => {
     renderPage();
-    await waitFor(() => {
-      expect(screen.queryByTestId('edit-entry-description-input')).toBeTruthy();
-    });
-    fireEvent.change(screen.getByTestId('edit-entry-description-input'), { target: { value: '   ' } });
-    await vi.advanceTimersByTimeAsync(900);
-    await waitFor(() => {
-      const patchCall = (apiFetchRaw as ReturnType<typeof vi.fn>).mock.calls.find((c: unknown[]) => {
-        const opts = c[1] as { method?: string } | undefined;
-        return String(c[0]).includes('/entries/42') && opts?.method === 'PATCH';
-      });
-      expect(patchCall).toBeTruthy();
-      expect(JSON.parse((patchCall![1] as { body: string }).body).description).toBeNull();
-    });
-    vi.useRealTimers();
-  });
-
-  it('展開的時間可以清除→ 點擊後 PATCH start_time null', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    renderPage();
-    await waitFor(() => {
-      expect(screen.queryByTestId('edit-entry-start-time')).toBeTruthy();
-    });
-    fireEvent.click(screen.getByTestId('edit-entry-start-time').querySelector('button')!);
+    fireEvent.click((await screen.findByTestId('edit-entry-start-time')).querySelector('button')!);
     fireEvent.click(screen.getByRole('button', { name: '清除時間' }));
-    await vi.advanceTimersByTimeAsync(900);
-    await waitFor(() => {
-      const patchCall = (apiFetchRaw as ReturnType<typeof vi.fn>).mock.calls.find((c: unknown[]) => {
-        const opts = c[1] as { method?: string } | undefined;
-        return String(c[0]).includes('/entries/42') && opts?.method === 'PATCH';
-      });
-      expect(patchCall).toBeTruthy();
-      expect(JSON.parse((patchCall![1] as { body: string }).body).start_time).toBeNull();
-    });
-    vi.useRealTimers();
+    pressSubmit();
+    await waitFor(() => expect(patches()).toEqual([{ start_time: null }]));
   });
 });

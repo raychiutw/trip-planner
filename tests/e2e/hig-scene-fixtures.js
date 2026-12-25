@@ -143,26 +143,40 @@ const discardExpense = async (page) => {
   await fillExpense()(page);
   await page.locator(EXPENSE_SHEET).getByRole('button', { name: '取消' }).click();
 };
-const seedExpenseConflicts = async (page) => {
-  const base = { id: EXPENSE_ID, title: '居酒屋', amount: 12000, currency: 'TWD', payerId: MOCK_LEDGER_MEMBERS[0].id, splitMethod: 'equal', splits: MOCK_LEDGER_MEMBERS.map((m) => ({ memberId: m.id })), version: 3 };
-  await page.evaluate(async (conflicts) => {
+const seedConflicts = (conflicts) => async (page) => {
+  await page.evaluate(async (rows) => {
     await new Promise((resolve, reject) => {
       const req = indexedDB.open('tripline-offline-conflicts', 1);
       req.onupgradeneeded = () => req.result.createObjectStore('conflicts', { keyPath: 'id', autoIncrement: true }).createIndex('accountId', 'accountId');
       req.onerror = () => reject(req.error);
       req.onsuccess = () => {
         const tx = req.result.transaction(['conflicts'], 'readwrite');
-        for (const c of conflicts) tx.objectStore('conflicts').add({ ...c, accountId: 'user-ray', createdAt: '2026-07-03T12:00:00Z' });
+        for (const c of rows) tx.objectStore('conflicts').add({ ...c, accountId: 'user-ray', createdAt: '2026-07-03T12:00:00Z' });
         tx.oncomplete = () => { req.result.close(); resolve(undefined); };
         tx.onerror = () => reject(tx.error);
       };
     });
-  }, [
-    { kind: 'stale', type: 'expense.patch', method: 'PATCH', path: `/api/trips/${TRIP}/expenses/${EXPENSE_ID}`, body: { amount: 12500, expectedVersion: 3 }, base, theirs: { ...base, amount: 13200, version: 4 }, fields: ['amount', 'currency', 'splitMethod', 'splits'] },
-    { kind: 'rejected', type: 'expense.put', method: 'PUT', path: `/api/trips/${TRIP}/expenses/e2`, body: { title: '藥妝店', amount: 38000, currency: 'KRW', payerId: MOCK_LEDGER_MEMBERS[0].id, splitMethod: 'equal', splits: [{ memberId: MOCK_LEDGER_MEMBERS[0].id }] }, base: null, theirs: null, fields: [], errorCode: 'DATA_VALIDATION', reason: 'CURRENCY_NOT_ALLOWED' },
-  ]);
+  }, conflicts);
   await page.reload();
   await settled(page);
+};
+const CONFLICT_BASE = { id: EXPENSE_ID, title: '居酒屋', amount: 12000, currency: 'TWD', payerId: MOCK_LEDGER_MEMBERS[0].id, splitMethod: 'equal', splits: MOCK_LEDGER_MEMBERS.map((m) => ({ memberId: m.id })), version: 3 };
+const seedExpenseConflicts = seedConflicts([
+  { kind: 'stale', type: 'expense.patch', method: 'PATCH', path: `/api/trips/${TRIP}/expenses/${EXPENSE_ID}`, body: { amount: 12500, expectedVersion: 3 }, base: CONFLICT_BASE, theirs: { ...CONFLICT_BASE, amount: 13200, version: 4 }, fields: ['amount', 'currency', 'splitMethod', 'splits'] },
+  { kind: 'rejected', type: 'expense.put', method: 'PUT', path: `/api/trips/${TRIP}/expenses/e2`, body: { title: '藥妝店', amount: 38000, currency: 'KRW', payerId: MOCK_LEDGER_MEMBERS[0].id, splitMethod: 'equal', splits: [{ memberId: MOCK_LEDGER_MEMBERS[0].id }] }, base: null, theirs: null, fields: [], errorCode: 'DATA_VALIDATION', reason: 'CURRENCY_NOT_ALLOWED' },
+]);
+const STOP_CONFLICT_BASE = { title: '首里城', start_time: '09:00', end_time: '10:30', description: '世界遺產' };
+const seedStopConflicts = seedConflicts([
+  { kind: 'stale', type: 'entry.update', method: 'PATCH', path: `/api/trips/${TRIP}/entries/101`, body: { start_time: '10:00', description: '先去玉陵', expectedVersion: 3 }, base: STOP_CONFLICT_BASE, theirs: { ...STOP_CONFLICT_BASE, start_time: '08:30', version: 4 }, fields: ['start_time'] },
+  { kind: 'rejected', type: 'entry.update', method: 'PATCH', path: `/api/trips/${TRIP}/entries/199`, body: { description: '吃完再逛商店街' }, base: { title: '牧志公設市場' }, theirs: null, fields: [], errorCode: 'DATA_NOT_FOUND' },
+]);
+const showStopConflictsBanner = async (page) => {
+  await seedStopConflicts(page);
+  await page.getByTestId('expense-conflicts-entry').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+};
+const openStopConflicts = async (page) => {
+  await seedStopConflicts(page);
+  await page.getByTestId('expense-conflicts-entry').getByRole('button', { name: '檢視' }).click();
 };
 const openConflicts = async (page) => {
   await seedExpenseConflicts(page);
@@ -490,11 +504,12 @@ const openTravelOther = async (page) => {
 };
 const discardTravel = async (page) => {
   await openTravelOther(page);
-  await page.getByTestId('travel-dialog-close').click();
+  await page.getByTestId('travel-pill-dialog-cancel').click();
 };
 const failTravel = async (page) => {
   await openTravel(page);
   await page.getByTestId('travel-method-walking').click();
+  await page.getByTestId('travel-submit').click();
 };
 
 const STOP = `/trip/${TRIP}/stop/101`;
@@ -598,12 +613,21 @@ const openStopPlaceMenu = async (page) => {
   await page.getByTestId('edit-entry-alt-more-201').click();
   await page.locator('[role="menu"].tp-rail-menu:popover-open').evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
 };
-const failStopSave = async (page) => {
-  await page.route(/\/entries\/101$/, (r) => (r.request().method() === 'PATCH' ? r.fulfill(json({ error: { message: '網路異常' } }, 500)) : r.fallback()));
+const overtakeStop = (page) => {
+  let overtaken = false;
+  const { id, master, stopPois } = MOCK_DAY1_OKINAWA.timeline[0];
+  return page.route(/\/entries\/101$/, (r) => {
+    if (r.request().method() === 'PATCH') { overtaken = true; return r.fulfill(json(errBody('STALE_ENTRY'), 409)); }
+    return r.fulfill(json({ id, dayId: MOCK_DAY1_OKINAWA.id, startTime: '09:00', endTime: '10:30', description: overtaken ? '旅伴剛改過的說明' : '世界遺產', master, alternates: stopPois.filter((p) => p.sortOrder > 1), version: overtaken ? 2 : 1 }));
+  });
+};
+const overwriteStop = async (page) => {
+  await page.getByTestId('edit-entry-description-input').fill('我改的說明');
+  await page.getByTestId('edit-entry-submit').click();
 };
 const discardStopChanges = async (page) => {
   await page.getByTestId('edit-entry-description-input').fill('改到一半的說明');
-  await page.getByTestId('edit-entry-done').click();
+  await page.getByTestId('edit-entry-page-cancel').click();
 };
 const pickCustomMoveTime = async (page) => {
   await page.getByTestId('entry-action-slot-custom').check({ force: true });
@@ -964,7 +988,6 @@ const SCENES = [
   { name: 'expense-member-viewer', path: `${EXPENSE_PATH}?op=members&sel=${MOCK_LEDGER_MEMBERS[1].id}`, viewports: SHEET, stub: async (page) => { await asViewer(page); await stubLedger({ canWrite: false })(page); }, proof: 'expense-member-editor', proofAbsent: { selector: '[data-testid="expense-member-save"], [data-testid="expense-member-delete"]', why: '檢視成員只能看' } },
   { name: 'account', path: '/account' },
   { name: 'account-appearance', path: '/account/appearance' },
-  { name: 'account-notifications', path: '/account/notifications' },
   { name: 'account-sessions', path: '/account/sessions' },
   { name: 'account-session-detail', path: SESSION_IPHONE, viewports: SHEET, proof: 'session-detail-revoke', proofText: '登出此裝置' },
   { name: 'account-session-current', path: '/account/sessions/current', viewports: SHEET, proof: 'session-detail-card', proofText: '目前裝置', proofAbsent: { selector: '[data-testid="session-detail-revoke"]', why: '目前這台不提供登出此裝置' } },
@@ -1009,6 +1032,7 @@ const SCENES = [
   { name: 'oauth-consent-unknown-scope', path: `/oauth/consent?${CONSENT_QUERY}&scope=openid%20admin%3Aall`, stub: stubClientInfo, proof: 'consent-scope-admin:all' },
   { name: 'oauth-consent-error', path: '/oauth/consent?scope=openid', proof: 'consent-error' },
   { name: 'trip-detail', path: `/trip/${TRIP}` },
+  { name: 'trip-detail-conflicts', path: `/trip/${TRIP}`, viewports: SHEET, act: showStopConflictsBanner, proof: 'expense-conflicts-entry', proofText: '2 筆同步衝突' },
   { name: 'trip-stop-expanded', path: `/trip/${TRIP}`, viewports: SHEET, stub: stubFullStop, act: showStopCard, proof: 'timeline-rail-set-master-101-201' },
   { name: 'trip-stop-expanded-viewer', path: `/trip/${TRIP}`, viewports: SHEET, stub: async (page) => { await stubFullStop(page); await asViewer(page); }, act: showStopCard, proof: 'timeline-rail-alternates-101', proofAbsent: { selector: '[data-testid^="timeline-rail-time-chip-"], [data-testid^="timeline-rail-set-master-"], [data-testid^="timeline-rail-note-value-"][role="button"], button[data-testid="travel-pill"]', why: '檢視成員不該有編輯入口' } },
   { name: 'trip-stop-time-edit', path: `/trip/${TRIP}`, viewports: SHEET, stub: stubFullStop, act: editStopTime, proof: 'timeline-rail-time-edit-101' },
@@ -1089,7 +1113,8 @@ const SCENES = [
   { name: 'trip-stop-places-viewer', path: `${STOP}/places`, viewports: SHEET, scope: EDIT_STOP, stub: asViewer, proofText: '你是檢視成員，只能看', proofAbsent: { selector: '[data-testid="edit-entry-place-info"], [data-testid="edit-entry-change-poi"], [data-testid="edit-entry-alt-add"]', why: '檢視成員不能編輯地點' } },
   { name: 'trip-stop-edit', path: `${STOP}/edit`, viewports: SHEET, scope: EDIT_STOP, proof: 'edit-entry-manage-places', proofText: '備選 2' },
   { name: 'trip-stop-edit-time', path: `${STOP}/edit`, viewports: SHEET, scope: EDIT_STOP, act: expandStopStart, proof: 'edit-entry-start-time', proofText: '清除時間' },
-  { name: 'trip-stop-edit-discard', path: `${STOP}/edit`, viewports: SHEET, scope: EDIT_STOP, stub: failStopSave, act: discardStopChanges, proof: 'edit-entry-page-discard', intended: `500 /api/trips/${TRIP}/entries/101` },
+  { name: 'trip-stop-edit-discard', path: `${STOP}/edit`, viewports: SHEET, scope: EDIT_STOP, act: discardStopChanges, proof: 'edit-entry-page-discard' },
+  { name: 'trip-stop-edit-conflict', path: `${STOP}/edit`, viewports: SHEET, scope: EDIT_STOP, stub: overtakeStop, act: overwriteStop, proof: 'edit-entry-error', proofText: '協作者也修改了說明', intended: `409 /api/trips/${TRIP}/entries/101` },
   { name: 'trip-stop-places', path: `${STOP}/places`, viewports: SHEET, scope: EDIT_STOP, proof: 'edit-entry-alt-row-202' },
   { name: 'trip-stop-places-failed', path: `${STOP}/edit`, viewports: SHEET, scope: EDIT_STOP, stub: (page) => page.route(new RegExp(`/api/trips/${TRIP}/days/1$`), (r) => r.fulfill(json(errBody('SYS_INTERNAL'), 500))), proof: 'edit-entry-places-reload', proofText: '地點資料讀取失敗', intended: '500 /api/trips/' },
   { name: 'popup-stop-place-menu', path: `${STOP}/places`, viewports: SHEET, act: openStopPlaceMenu, scope: '[role="menu"].tp-rail-menu:popover-open', proofText: '移除備選' },
@@ -1103,6 +1128,7 @@ const SCENES = [
   { name: 'popup-expense-discard', path: `${EXPENSE_PATH}?op=expense`, viewports: SHEET, stub: stubLedgerBlank, act: discardExpense, scope: '.tp-form-discard', proofText: '捨棄變更' },
   { name: 'popup-expense-edit', path: `${EXPENSE_PATH}?op=edit&sel=${EXPENSE_ID}`, viewports: EVERY, stub: stubLedgerWithExpenses, scope: EXPENSE_SHEET, proof: 'expense-split-rows', proofText: '編輯支出' },
   { name: 'popup-expense-delete', path: `${EXPENSE_PATH}?op=detail&sel=${EXPENSE_ID}`, viewports: SHEET, stub: stubLedgerWithExpenses, act: (page) => page.getByTestId('expense-delete').click(), scope: '[data-testid="confirm-modal"]', proofText: '結算也會跟著更新' },
+  { name: 'popup-stop-conflicts', path: `/trip/${TRIP}`, viewports: SHEET, act: openStopConflicts, scope: '[data-testid="expense-conflicts"]', proof: 'expense-conflicts-done', proofText: '這個停留點已被刪除' },
   { name: 'popup-expense-conflicts', path: EXPENSE_PATH, viewports: EVERY, stub: stubLedgerWithExpenses, act: openConflicts, scope: '[data-testid="expense-conflicts"]', proof: 'expense-conflicts-done', proofText: '藥妝店 · 被拒絕、請修正' },
   { name: 'popup-repayment-sheet', path: EXPENSE_PATH, viewports: EVERY, stub: stubLedgerForSettlement, act: (page) => page.getByTestId('expense-transfer-repay').first().click(), scope: REPAYMENT_SHEET, proof: 'repayment-amount', proofText: '記還款' },
   { name: 'popup-repayment-fix', path: `${EXPENSE_PATH}?op=settle&repay=${REPAYMENT_ID}`, viewports: SHEET, stub: stubLedgerForSettlement, scope: REPAYMENT_SHEET, proof: 'repayment-amount', proofText: '修正還款' },

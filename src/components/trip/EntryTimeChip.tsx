@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { updateEntry } from '../../lib/entryMutations';
+import { stopBase } from '../../lib/offline/tripOfflineOps';
 import { noticeRecompute } from '../../lib/recomputeNotice';
 import { useJustSaved } from '../../hooks/useJustSaved';
 import { isAnySheetOpen } from '../../hooks/useSheetBehavior';
@@ -15,10 +16,11 @@ const ORDER_ERROR = '結束時間要晚於開始時間。';
 
 interface Times { start: string; end: string }
 
-export function EntryTimeChip({ tripId, entryId, dayNum, start, end, readOnly = false }: {
+export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, readOnly = false }: {
   tripId: string | null;
   entryId: number | null;
   dayNum: number | null;
+  name?: string;
   start: string | null;
   end: string | null;
   readOnly?: boolean;
@@ -49,7 +51,7 @@ export function EntryTimeChip({ tripId, entryId, dayNum, start, end, readOnly = 
     if (draft.end !== savedEnd) body.end_time = draft.end || null;
     if (Object.keys(body).length === 0) return;
     savingRef.current = true;
-    const r = await updateEntry(tripId, entryId, dayNum, body, { queueWhenOffline: true });
+    const r = await updateEntry(tripId, entryId, dayNum, body, { queueWhenOffline: true, base: stopBase({ title: name, startTime: savedStart, endTime: savedEnd }) });
     savingRef.current = false;
     if (!r.ok) {
       const reason = r.status === 400 ? ORDER_ERROR : r.status === 404 ? '停留點已被刪除，無法儲存時間' : '時間儲存失敗，請稍後再試';

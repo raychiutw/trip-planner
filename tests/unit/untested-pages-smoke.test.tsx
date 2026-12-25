@@ -1,8 +1,8 @@
 /**
  * untested-pages-smoke.test.tsx — Round 22 (v2.33.72)
  *
- * Round 15 finding: 4 core pages 沒 unit test (CollabPage / TripLayout /
- * AppearanceSettingsPage / NotificationsSettingsPage) + VerifyEmailPage
+ * Round 15 finding: core pages 沒 unit test (CollabPage / TripLayout /
+ * AppearanceSettingsPage) + VerifyEmailPage
  * (Round 13 新加未補測)。本檔提供 smoke render guard — 確認 page mount 不 throw
  * + 含預期 testid/text。完整 behavior test 留 follow-up。
  */
@@ -73,15 +73,6 @@ describe('Round 22 — AppearanceSettingsPage smoke', () => {
     expect(container).toBeTruthy();
     // Section label 「外觀」或三個外觀選項應 render
     expect(container.textContent ?? '').toMatch(/外觀|主題|淺|深|自動/);
-  });
-});
-
-describe('Round 22 — NotificationsSettingsPage smoke', () => {
-  it('mount + 含 placeholder/toggle UI', async () => {
-    const { default: NotificationsSettingsPage } = await import('../../src/pages/NotificationsSettingsPage');
-    const { container } = wrap(<NotificationsSettingsPage />, '/account/notifications');
-    expect(container).toBeTruthy();
-    expect(container.textContent ?? '').toMatch(/通知|notification|提醒/i);
   });
 });
 

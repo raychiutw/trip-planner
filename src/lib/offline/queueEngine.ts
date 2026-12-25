@@ -3,11 +3,12 @@ import type { ConflictRecord, OfflineConflictStore } from './conflictStore';
 import { settleRejection, type ConflictAwareSpec } from './conflicts';
 import type { NewQueuedOp, OfflineMethod, OfflineQueueStore, QueuedOp } from './queueStore';
 
-export type OfflineSend = (method: OfflineMethod, path: string, body?: unknown) => Promise<unknown>;
+export type OfflineSend = (method: OfflineMethod | 'GET', path: string, body?: unknown) => Promise<unknown>;
 
 export interface SyncedRow {
   id: number;
   version?: number;
+  previousVersion?: number;
 }
 
 export interface OfflineOpSpec extends ConflictAwareSpec {
@@ -43,7 +44,7 @@ export interface OfflineQueueOptions {
   onSynced?: (op: QueuedOp, response: unknown) => void;
   lock?: OfflineLock;
   conflicts?: OfflineConflictStore;
-  onConflict?: (conflict: ConflictRecord) => void;
+  onConflict?: (conflict: ConflictRecord, op: QueuedOp) => void;
 }
 
 type Outcome = 'synced' | 'retryLater' | 'rejected';
@@ -85,9 +86,10 @@ function remapOp<T extends NewQueuedOp>(op: T, from: number, to: number): T {
   return path === op.path && args === op.args ? op : { ...op, path, args };
 }
 
-function withExpectedVersion(op: QueuedOp, version: number): QueuedOp {
+function withExpectedVersion(op: QueuedOp, { version, previousVersion }: SyncedRow): QueuedOp {
   const body = op.body as Record<string, unknown> | undefined;
-  if (!body || typeof body !== 'object' || typeof body.expectedVersion !== 'number' || body.expectedVersion === version) return op;
+  if (version === undefined || !body || typeof body !== 'object' || typeof body.expectedVersion !== 'number' || body.expectedVersion === version) return op;
+  if (previousVersion !== undefined && body.expectedVersion !== previousVersion) return op;
   return { ...op, body: { ...body, expectedVersion: version } };
 }
 
@@ -127,7 +129,7 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
     if (op.tempId != null) resolvedIds.set(op.tempId, row.id);
     for (const later of await store.list(accountId)) {
       let next = op.tempId != null ? remapOp(later, op.tempId, row.id) : later;
-      if (typeof row.version === 'number' && next.path === rowPath) next = withExpectedVersion(next, row.version);
+      if (typeof row.version === 'number' && next.path === rowPath) next = withExpectedVersion(next, row);
       if (next !== later) await store.replace(accountId, next);
     }
   };
@@ -151,8 +153,8 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
           const settled = await settleRejection(op, e as ApiError, spec, (o) => send(o.method, o.path, o.body));
           if (settled.outcome === 'conflict') {
             const record = await conflicts.add(accountId, settled.conflict);
-            onConflict?.(record);
             await store.remove(accountId, op.seq);
+            onConflict?.(record, op);
             continue;
           }
           outcome = settled.outcome;

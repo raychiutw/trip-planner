@@ -4,7 +4,7 @@
  * 驗 mockup section 19 align：
  *   - hero (avatar + name + email + 3 stats)
  *   - 設定分組：偏好 / 安全性 / 隱私與帳號，登出自成一組
- *   - row Link to= /account/appearance / /account/notifications / /settings/* /
+ *   - row Link to= /account/appearance / /settings/* /
  *     登出 (button onClick → confirm modal)
  *   - logout confirm modal open + 確認 → logoutSession()（撤銷新 api 的 token，見 logout.ts）+ navigate /login
  *   - stats fetch /account/stats render values
@@ -119,7 +119,7 @@ describe('AccountPage', () => {
       within(group).getAllByTestId(/^account-row-/).map((row) => row.textContent?.trim()),
     ]);
     expect(groups).toEqual([
-      ['偏好', ['外觀 跟隨系統', '通知 尚未開放']],
+      ['偏好', ['外觀 跟隨系統']],
       ['安全性', ['變更密碼', '登入裝置', '開發者應用']],
       ['隱私與帳號', ['隱私權政策', '刪除帳號永久刪除帳號與擁有的行程']],
       [null, ['登出']],
@@ -154,16 +154,14 @@ describe('AccountPage', () => {
   it('每個 settings row 有對應 testid', () => {
     renderPage();
     expect(screen.getByTestId('account-row-appearance')).toBeTruthy();
-    expect(screen.getByTestId('account-row-notifications')).toBeTruthy();
     expect(screen.getByTestId('account-row-developer')).toBeTruthy();
     expect(screen.getByTestId('account-row-sessions')).toBeTruthy();
     expect(screen.getByTestId('account-row-logout')).toBeTruthy();
   });
 
-  it('row Link href: appearance → /account/appearance, notifications → /account/notifications', () => {
+  it('row Link href: appearance → /account/appearance', () => {
     renderPage();
     expect(screen.getByTestId('account-row-appearance').getAttribute('href')).toBe('/account/appearance');
-    expect(screen.getByTestId('account-row-notifications').getAttribute('href')).toBe('/account/notifications');
     // 1c15055 fix: row to=/developer/apps (was /settings/developer-apps which 404'd —
     // canonical route per src/lib/routes.ts:36 developerApps())
     expect(screen.getByTestId('account-row-developer').getAttribute('href')).toBe('/developer/apps');

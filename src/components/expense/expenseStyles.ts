@@ -72,8 +72,8 @@ export const EXPENSE_STYLES = `
 .tp-xp-op > .tp-form-group { margin: 22px 0 0; }
 .tp-xp-op > .tp-brand-hero, .tp-xp-op > .tp-alert-panel { margin: 0; }
 .tp-xp-op > .tp-alert-panel + *, .tp-xp-op > .tp-brand-hero + * { margin-top: 14px; }
-.tp-xp-inner > .tp-brand-hero, .tp-xp-inner > .tp-alert-panel, .tp-xp-conflicts-entry > .tp-alert-panel { margin: 0 0 14px; }
-.tp-xp-op > .tp-alert-panel, .tp-xp-inner > .tp-alert-panel, .tp-xp-conflicts-entry > .tp-alert-panel { align-items: center; padding: 8px 12px; border: 0; }
+.tp-xp-inner > .tp-brand-hero, .tp-xp-inner > .tp-alert-panel { margin: 0 0 14px; }
+.tp-xp-op > .tp-alert-panel, .tp-xp-inner > .tp-alert-panel { align-items: center; padding: 8px 12px; border: 0; }
 .tp-xp-date { margin-top: 22px; }
 .tp-xp-op-page { max-width: 640px; margin: 0 auto; width: 100%; box-sizing: border-box; padding-bottom: calc(24px + var(--nav-overlay-h)); }
 .tp-xp-error { color: var(--color-destructive); font-size: var(--font-size-footnote); margin: 0 4px; }

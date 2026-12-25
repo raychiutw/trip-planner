@@ -68,7 +68,7 @@ for (const size of SIZES) {
       await page.getByTestId('edit-entry-places-back').click();
       await expect(page).toHaveURL(/\/edit(#|$)/);
       await expect(page.getByTestId('edit-entry-manage-places')).toBeFocused();
-      await page.getByTestId('edit-entry-done').click();
+      await page.getByTestId('edit-entry-submit').click();
       await expect(page).toHaveURL(/\/trips\?selected=/);
       await expect(page.getByTestId('edit-entry-page')).toHaveCount(0);
       await expect(menu).toBeFocused();
@@ -115,7 +115,7 @@ for (const size of SIZES) {
       await expect(page).toHaveURL(/\/edit(#|$)/);
     });
 
-    test('輸入中按 Esc：先存好才關；存不了就留著問', async ({ page }) => {
+    test('按 ✓ 才存：改過要離開先問，按 ✓ 一次送出後關閉', async ({ page }) => {
       let fail = true;
       /** @type {any[]} */
       const saved = [];
@@ -126,18 +126,52 @@ for (const size of SIZES) {
       });
       await openEditFromTimeline(page);
       const input = page.getByTestId('edit-entry-description-input');
-      await input.fill('按 Esc 前的說明');
+      await input.fill('還沒存的說明');
       await page.keyboard.press('Escape');
       await expect(discard(page)).toBeVisible();
-      await expect(input).toHaveValue('按 Esc 前的說明');
       await page.keyboard.press('Escape');
       await expect(discard(page)).toHaveCount(0);
-      await expect(page.getByTestId('edit-entry-page')).toBeVisible();
-      fail = false;
-      await input.focus();
+      await page.getByTestId('edit-entry-page-cancel').click();
+      await expect(discard(page)).toBeVisible();
       await page.keyboard.press('Escape');
+      await page.goBack();
+      await expect(discard(page)).toBeVisible();
+      await expect(page).toHaveURL(/\/edit(#|$)/);
+      await page.keyboard.press('Escape');
+      expect(saved).toEqual([]);
+
+      await page.getByTestId('edit-entry-submit').click();
+      await expect(page.getByTestId('edit-entry-error')).toContainText('停留點沒有存到，輸入的內容還在。可以再試一次。');
+      await expect(input).toHaveValue('還沒存的說明');
+      fail = false;
+      await page.getByTestId('edit-entry-error').getByRole('button', { name: '重試' }).click();
       await expect(page.getByTestId('edit-entry-page')).toHaveCount(0);
-      expect(saved.at(-1)).toEqual({ description: '按 Esc 前的說明' });
+      await expect(page).toHaveURL(/\/trips\?selected=/);
+      expect(saved).toEqual([{ description: '還沒存的說明' }, { description: '還沒存的說明' }]);
+    });
+
+    test('捨棄變更：關閉視窗，什麼都不送出', async ({ page }) => {
+      let writes = 0;
+      page.on('request', (r) => { if (r.method() === 'PATCH') writes += 1; });
+      await openEditFromTimeline(page);
+      await page.getByTestId('edit-entry-description-input').fill('不要了');
+      await page.getByTestId('edit-entry-page-cancel').click();
+      await discard(page).click();
+      await expect(page.getByTestId('edit-entry-page')).toHaveCount(0);
+      expect(writes).toBe(0);
+    });
+
+    test('改過時重新整理：瀏覽器先提醒', async ({ page }) => {
+      await page.goto(`${STOP}/edit`);
+      const input = page.getByTestId('edit-entry-description-input');
+      await input.click();
+      await input.fill('還沒存');
+      const asked = page.waitForEvent('dialog');
+      void page.reload().catch(() => undefined);
+      const dialog = await asked;
+      expect(dialog.type()).toBe('beforeunload');
+      await dialog.dismiss();
+      await expect(input).toHaveValue('還沒存');
     });
 
     test('時間在欄位下方展開；停留時間自動算出', async ({ page }) => {
@@ -158,7 +192,6 @@ for (const size of SIZES) {
 
 test('縮放視窗：手機視窗與右欄互換時，輸入、展開的時間與推入的下一步都還在', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.route(/\/entries\/101$/, (r) => (r.request().method() === 'PATCH' ? r.fulfill({ status: 500, contentType: 'application/json', body: '{}' }) : r.fallback()));
   await page.goto(`${STOP}/edit`);
   const input = page.getByTestId('edit-entry-description-input');
   await input.fill('改到一半');
@@ -170,17 +203,22 @@ test('縮放視窗：手機視窗與右欄互換時，輸入、展開的時間�
     await expect(stopPane(page)).toHaveCount(width >= 720 ? 1 : 0);
     await expect(page.getByRole('dialog')).toHaveCount(1);
   }
+  page.once('dialog', (d) => d.accept());
   await page.goto(`${STOP}/place-info?poi=101`);
   await page.getByTestId('place-info-note').fill('備註打到一半');
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect(stopPane(page).getByTestId('place-info-note')).toHaveValue('備註打到一半');
 });
 
-test('右欄開著時點側欄離開：存不了就留在原處，捨棄才走', async ({ page }) => {
+test('右欄開著時換到別的地方：改過先問，捨棄才走', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.route(/\/entries\/101$/, (r) => (r.request().method() === 'PATCH' ? r.fulfill({ status: 500, contentType: 'application/json', body: '{}' }) : r.fallback()));
   await page.goto(`${STOP}/edit`);
   await page.getByTestId('edit-entry-description-input').fill('還沒存');
+  await page.getByTestId('timeline-rail-menu-102').click();
+  await page.getByTestId('timeline-rail-edit-102').click();
+  await expect(discard(page)).toBeVisible();
+  await expect(page).toHaveURL(/\/stop\/101\/edit(#|$)/);
+  await page.keyboard.press('Escape');
   await page.getByTestId('sidebar-nav-favorites').click();
   await expect(discard(page)).toBeVisible();
   await expect(page).toHaveURL(/\/edit(#|$)/);

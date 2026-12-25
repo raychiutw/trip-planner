@@ -43,6 +43,8 @@ const TripSheet = lazyWithRetry(() => import('../components/trip/TripSheet'));
 // deleted in same commit. FooterArt (decorative SVG, ThemeArt module, unrelated)
 // stays.
 import AlertPanel from '../components/shared/AlertPanel';
+import { ConflictsEntry } from '../components/expense/ConflictsEntry';
+import { getConflictInbox, onOfflineConflict } from '../lib/offline';
 import GlobalBottomNav from '../components/shell/GlobalBottomNav';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import AppShell from '../components/shell/AppShell';
@@ -255,6 +257,10 @@ function TripPage({ tripId: propTripId, noShell = false, usePortalMain = false, 
   const scrollDayRef = useRef(0);
   const jumpingRef = useRef(false);
   useEffect(() => { initialScrollDone.current = false; }, [activeTripId]);
+  useEffect(() => onOfflineConflict((op) => {
+    if (!op.type.startsWith('entry.') || op.args?.tripId !== activeTripId) return;
+    showToast('離線時改的停留點有同步衝突', 'error', 10_000, { label: '檢視', onClick: () => navigate(`/trip/${encodeURIComponent(String(activeTripId))}/expense/conflicts`) });
+  }), [activeTripId, navigate]);
 
   /* --- Scroll restore when returning from StopDetailPage --- */
   useScrollRestoreOnBack();
@@ -791,6 +797,7 @@ function TripPage({ tripId: propTripId, noShell = false, usePortalMain = false, 
       <ToastContainer />
 
       <main className="tp-page">
+        {!loading && trip && <ConflictsEntry inbox={getConflictInbox()} tripId={trip.id} />}
         {!loading && trip && (
           <TripHero
             title={(

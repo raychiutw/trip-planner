@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createEntry, deleteEntry, updateEntry } from '../../src/lib/entryMutations';
 import { EVENT } from '../../src/lib/events';
-import { getOfflineQueue, getReadCache } from '../../src/lib/offline';
+import { getConflictInbox, getOfflineQueue, getReadCache, onOfflineConflict, onOfflineSynced } from '../../src/lib/offline';
 import { daysKey } from '../../src/lib/offline/tripOfflineOps';
 
 type Call = { method: string; path: string; body: unknown };
@@ -97,6 +97,115 @@ describe('離線時的停留點寫入', () => {
     const r = await updateEntry('t1', 5, 2, { day_id: 9 }, { queueWhenOffline: true });
     expect(r.ok).toBe(false);
     expect(getOfflineQueue().getSnapshot().pending).toBe(0);
+  });
+
+  it('帶版本號的修改照樣排入；自己先前排的修改同步後，改用新的版本號', async () => {
+    online = false;
+    await updateEntry('t1', 5, 2, { start_time: '10:00' }, { queueWhenOffline: true });
+    const r = await updateEntry('t1', 5, 2, { description: '說明', expectedVersion: 3 }, { queueWhenOffline: true });
+    expect(r).toMatchObject({ ok: true, queued: true });
+
+    let version = 3;
+    respond = () => json({ id: 5, version: ++version });
+    online = true;
+    expect((await getOfflineQueue().flush()).rejected).toEqual([]);
+    expect(writes().map((c) => c.body)).toEqual([{ start_time: '10:00' }, { description: '說明', expectedVersion: 4 }]);
+  });
+
+  describe('離線期間旅伴也改過同一個停留點', () => {
+    const BASE = { title: '金閣寺', start_time: '09:00', end_time: '10:00', description: '原本' };
+    const LATEST = { id: 5, version: 5, startTime: '09:00', endTime: '10:00', description: '原本', master: { poiId: 1, name: '金閣寺' } };
+    let latest: Record<string, unknown>;
+
+    const editOffline = async (body: Record<string, unknown>) => {
+      online = false;
+      await updateEntry('t1', 5, 2, { ...body, expectedVersion: 3 }, { queueWhenOffline: true, base: BASE });
+      respond = (call) => {
+        if (call.method === 'GET') return json(latest);
+        return (call.body as { expectedVersion?: number }).expectedVersion === 5
+          ? json({ id: 5, version: 6 })
+          : json({ error: { code: 'STALE_ENTRY', message: 'expected version 3, current 5' } }, 409);
+      };
+      online = true;
+      return getOfflineQueue().flush();
+    };
+    const inbox = async () => {
+      await getConflictInbox().refresh();
+      return getConflictInbox().getSnapshot().items;
+    };
+
+    it('改的是不同欄位 → 自動合併重送，只送自己改的', async () => {
+      latest = { ...LATEST, startTime: '09:30', description: '原本' };
+      expect(await editOffline({ description: '我的', end_time: '11:00' })).toEqual({ synced: 1, rejected: [] });
+      expect(writes().at(-1)!.body).toEqual({ description: '我的', end_time: '11:00', expectedVersion: 5 });
+      expect(await inbox()).toEqual([]);
+    });
+
+    it('旅伴改成和我一樣 → 視為存好，不重送', async () => {
+      latest = { ...LATEST, startTime: '09:30' };
+      expect((await editOffline({ start_time: '09:30' })).synced).toBe(1);
+      expect(writes()).toHaveLength(1);
+    });
+
+    it('改到同一欄 → 進同步衝突，畫面改顯示對方的；選「你的」以新版本送出', async () => {
+      latest = { ...LATEST, startTime: '08:00' };
+      const conflicted: unknown[] = [];
+      const synced: unknown[] = [];
+      const stop = [onOfflineConflict((op) => conflicted.push(op.args)), onOfflineSynced((op) => synced.push(op.args))];
+      expect(await editOffline({ start_time: '10:00', description: '我的' })).toEqual({ synced: 0, rejected: [] });
+      const [conflict] = await inbox();
+      expect(conflict).toMatchObject({ kind: 'stale', fields: ['start_time'], base: BASE, theirs: { title: '金閣寺', start_time: '08:00', version: 5 } });
+      expect(conflicted).toEqual([{ tripId: 't1', dayNum: 2, entryId: 5 }]);
+
+      await getConflictInbox().resolve(conflict!.id, 'mine');
+      expect(writes().at(-1)!.body).toEqual({ start_time: '10:00', description: '我的', expectedVersion: 5 });
+      expect(synced).toEqual([{ tripId: 't1', dayNum: 2, entryId: 5 }]);
+      expect(await inbox()).toEqual([]);
+      stop.forEach((off) => off());
+    });
+
+    it('選「對方的」：衝突欄位不送，只有我改到的欄位仍送出', async () => {
+      latest = { ...LATEST, startTime: '08:00' };
+      await editOffline({ start_time: '10:00', description: '我的' });
+      await getConflictInbox().resolve((await inbox())[0]!.id, 'theirs');
+      expect(writes().at(-1)!.body).toEqual({ description: '我的', expectedVersion: 5 });
+    });
+
+    it('讀最新版本時又斷線 → 留在待送，不遺失', async () => {
+      online = false;
+      await updateEntry('t1', 5, 2, { description: '我的', expectedVersion: 3 }, { queueWhenOffline: true, base: BASE });
+      respond = (call) => {
+        if (call.method === 'GET') throw new TypeError('Failed to fetch');
+        return json({ error: { code: 'STALE_ENTRY' } }, 409);
+      };
+      online = true;
+      expect(await getOfflineQueue().flush()).toEqual({ synced: 0, rejected: [] });
+      expect(getOfflineQueue().getSnapshot().pending).toBe(1);
+      expect(await inbox()).toEqual([]);
+    });
+
+    it.each([
+      ['儲存時就發現已刪除', (call: Call) => (call.method === 'GET' ? json(LATEST) : json({ error: { code: 'DATA_NOT_FOUND' } }, 404))],
+      ['讀最新版本時發現已刪除', (call: Call) => (call.method === 'GET' ? json({ error: { code: 'DATA_NOT_FOUND' } }, 404) : json({ error: { code: 'STALE_ENTRY' } }, 409))],
+    ])('%s → 內容留在同步衝突', async (_name, reply) => {
+      online = false;
+      await updateEntry('t1', 5, 2, { description: '我的', expectedVersion: 3 }, { queueWhenOffline: true, base: BASE });
+      respond = reply;
+      online = true;
+      await getOfflineQueue().flush();
+      expect(await inbox()).toMatchObject([{ kind: 'rejected', errorCode: 'DATA_NOT_FOUND', body: { description: '我的' }, base: { title: '金閣寺' } }]);
+    });
+  });
+
+  it('卡片上直接改時間沒有版本號：照樣以最後寫入為準，被拒絕時留在同步衝突', async () => {
+    online = false;
+    await updateEntry('t1', 5, 2, { start_time: '12:00' }, { queueWhenOffline: true, base: { title: '金閣寺', start_time: '09:00', end_time: '11:00', description: null } });
+    respond = () => json({ error: { code: 'DATA_VALIDATION' } }, 400);
+    online = true;
+    await getOfflineQueue().flush();
+    expect(writes()).toEqual([{ method: 'PATCH', path: '/api/trips/t1/entries/5', body: { start_time: '12:00' } }]);
+    await getConflictInbox().refresh();
+    expect(getConflictInbox().getSnapshot().items).toMatchObject([{ kind: 'rejected', errorCode: 'DATA_VALIDATION', base: { title: '金閣寺' }, body: { start_time: '12:00' } }]);
   });
 
   it('刪除停留點不在離線範圍：離線時回「需要連線」', async () => {

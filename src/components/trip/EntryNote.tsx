@@ -29,7 +29,6 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, poiId, note: loadedN
       const r = await updateEntryPoi(tripId, entryId, dayNum, poiId, body);
       if (!r.ok) throw new Error(r.status === 404 ? '停留點已被刪除，無法儲存' : r.message || '請稍後再試');
       if (body.note !== undefined) commitNote(body.note.trim());
-      return r.data;
     },
   });
   const { state, error, patch, flush, cancel, hasUnsaved } = autosave;

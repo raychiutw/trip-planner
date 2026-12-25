@@ -492,7 +492,6 @@ export default function AccountPage() {
         <div className="tp-account-groups" inert={!loaded}>
           <FormGroup title="偏好" testId="account-group-preferences">
             <FormRow label="外觀" value={COLOR_MODE_LABEL[colorMode]} leading={icon('palette')} to="/account/appearance" testId="account-row-appearance" />
-            <FormRow label="通知" value="尚未開放" leading={icon('bell')} to="/account/notifications" testId="account-row-notifications" />
           </FormGroup>
           <FormGroup title="安全性" testId="account-group-security">
             {previewFailed && (

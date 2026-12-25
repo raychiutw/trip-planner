@@ -42,8 +42,7 @@ tests/
    `.tsx`／`.js` 但完全不碰 DOM 的測試（只讀原始碼或測純函式）列在 `NODE_FILES`，走 node。
 3. **shared mock factory `tests/unit/__factories__/`** — makeTrip / makeEntry /
    makeUser / renderWithProviders。防 v2.31.14/15/27 family camelCase drift bug。
-4. **4 untested core pages** — CollabPage / TripLayout / AppearanceSettingsPage /
-   NotificationsSettingsPage。Smoke render at minimum。
+4. **3 untested core pages** — CollabPage / TripLayout / AppearanceSettingsPage。Smoke render at minimum。
 5. **25 untested API endpoint** — admin/maps-* / JWKS / openid-configuration /
    places/autocomplete / poi-search 等。Security-relevant，建議 200/401/403 status test。
 6. **E2E mocks 959 LOC stale schema** — `tests/e2e/api-mocks.js` 含 v2.19.x 已 dropped

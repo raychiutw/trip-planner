@@ -274,7 +274,7 @@ export default function EmailVerifyPendingPage() {
       <AuthBrandHero
         eyebrow="就快好了"
         headline={<>差最後一步<br />就能開始。</>}
-        sub="驗證電子郵件是為了確保你能收到旅伴邀請、行程更新通知，以及哪天忘記密碼時的重設連結。"
+        sub="驗證電子郵件是為了確保你能收到旅伴邀請，以及哪天忘記密碼時的重設連結。"
         items={[
           {
             icon: <polyline points="20,6 9,17 4,12" />,

@@ -1,20 +1,16 @@
 /**
- * useAutosave — debounce + onBlur + OCC retry 統一 autosave primitive
+ * useAutosave — debounce + onBlur 統一 autosave primitive（停留點卡片上直接改備註）
  *
- * 設計目標：取代 explicit「儲存」button UX，使用者編輯欄位後 800ms debounce 或
- * onBlur 即觸發背景 PATCH，視覺以 `SaveStatus` indicator 取代 button reassurance。
+ * 設計目標：使用者編輯欄位後 800ms debounce 或 onBlur 即觸發背景 PATCH。
  *
  * 行為：
- *   - scopeKey 分開保存各 entity 的 pending、版本與結果；切換後舊回覆只更新舊 scope
+ *   - scopeKey 分開保存各 entity 的 pending 與結果；切換後舊回覆只更新舊 scope
  *   - patch(updates) → merge into current scope pending + 重置 debounce timer
  *   - flush() → 立即清 timer + 走 save flow（onBlur / form submit / unmount caller）
  *   - cancel() → 清 timer + 丟 pendingPatch（用於 cancel button 路徑）
- *   - save success → bump version；只消耗已送批次，沒有新 pending 才顯示 'saved'
- *   - 409 STALE_ENTRY → onStale() refresh version + retry once with same patch
- *   - 其他 error → 'error' + 保留 patch 等 manual retry
+ *   - save success → 只消耗已送批次，沒有新 pending 才顯示 'saved'
+ *   - error → 'error' + 保留 patch 等 manual retry
  *   - offline (networkBus) → 'offline' + 保留 patch，online 重連時 flush 重送
- *
- * OCC：save() 接受 expectedVersion；handler 不符回 409，hook 自動 refresh + retry。
  *
  * 不負責：
  *   - LocalStorage offline queue（A8 task 另作）
@@ -22,27 +18,18 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { registerNetworkCallbacks } from '../lib/networkBus';
-import { ApiError } from '../lib/errors';
 
 export type SaveState = 'idle' | 'pending' | 'saving' | 'saved' | 'error' | 'offline';
 
 export interface UseAutosaveOptions<T> {
   /** Stable identity of the entity and field group being saved. */
   scopeKey: string;
-  /** 初始 entity version（OCC）。若 entity 沒 version 欄位 → omit；hook skip OCC。 */
-  initialVersion?: number;
   /** Debounce ms。Default 800. */
   debounceMs?: number;
   /**
-   * 實際 PATCH 函式。caller 提供，hook call with merged body + expectedVersion。
-   * 回傳新 entity（含 version）— hook 取出 .version bump 內部 token。
+   * 實際 PATCH 函式。caller 提供，hook call with merged body。
    */
-  save: (body: Partial<T>, expectedVersion: number | undefined) => Promise<Record<string, unknown>>;
-  /**
-   * STALE_ENTRY refresh hook — 回傳最新 version。caller 通常做 GET 取 latest。
-   * 不提供 → 失敗直接顯 error 不 retry。
-   */
-  onStale?: () => Promise<number>;
+  save: (body: Partial<T>) => Promise<unknown>;
   /** 'saved' 狀態自動轉 'idle' 的延遲 (ms). Default 2000. */
   savedDisplayMs?: number;
 }
@@ -71,7 +58,6 @@ interface SaveScope<T extends object> {
   savedRevision: number;
   sendingRevision: number;
   discardGeneration: number;
-  version: number | undefined;
   inFlight: Promise<boolean> | null;
   timer: ReturnType<typeof setTimeout> | null;
   savedTimer: ReturnType<typeof setTimeout> | null;
@@ -82,14 +68,14 @@ interface SaveScope<T extends object> {
 export function useAutosave<T extends object>(
   options: UseAutosaveOptions<T>,
 ): UseAutosaveReturn<T> {
-  const { scopeKey, initialVersion, debounceMs = 800, save, onStale, savedDisplayMs = 2000 } = options;
+  const { scopeKey, debounceMs = 800, save, savedDisplayMs = 2000 } = options;
   // ponytail: scopes live for this hook instance; evict clean scopes if one mounted row visits unbounded entities.
   const scopesRef = useRef<Map<string, SaveScope<T>>>(new Map());
   let renderScope = scopesRef.current.get(scopeKey);
   if (!renderScope) {
     renderScope = {
       key: scopeKey, pending: {}, acceptedRevision: 0, savedRevision: 0, sendingRevision: 0, discardGeneration: 0,
-      version: initialVersion, inFlight: null, timer: null, savedTimer: null,
+      inFlight: null, timer: null, savedTimer: null,
       state: 'idle', error: null,
     };
     scopesRef.current.set(scopeKey, renderScope);
@@ -153,8 +139,7 @@ export function useAutosave<T extends object>(
     publish(scope);
 
     let saveSucceeded = false;
-    const complete = (result: Record<string, unknown>) => {
-      if (typeof result.version === 'number') scope.version = result.version;
+    const complete = () => {
       if (scope.discardGeneration !== discardGeneration) {
         scope.state = Object.keys(scope.pending).length > 0 ? 'pending' : 'idle';
         publish(scope);
@@ -188,17 +173,9 @@ export function useAutosave<T extends object>(
     };
 
     try {
-      return complete(await save(body, scope.version));
+      await save(body);
+      return complete();
     } catch (err) {
-      if (err instanceof ApiError && err.code === 'STALE_ENTRY' && onStale) {
-        try {
-          scope.version = await onStale();
-          // The retry owns only body; edits accepted during either request stay pending.
-          return complete(await save(body, scope.version));
-        } catch (retryErr) {
-          return fail(retryErr, '儲存衝突，請重新整理');
-        }
-      }
       return fail(err, '儲存失敗');
     } finally {
       scope.inFlight = null;
@@ -213,7 +190,7 @@ export function useAutosave<T extends object>(
         }, debounceMs);
       }
     }
-  }, [save, onStale, savedDisplayMs, debounceMs, clearDebounceTimer, clearSavedTimer, publish]);
+  }, [save, savedDisplayMs, debounceMs, clearDebounceTimer, clearSavedTimer, publish]);
   performSaveRef.current = performSave;
 
   const patch = useCallback((updates: Partial<T>): void => {

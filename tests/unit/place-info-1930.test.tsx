@@ -192,7 +192,7 @@ describe('檢視成員', () => {
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.queryByRole('searchbox')).toBeNull();
     expect(screen.queryByTestId('edit-entry-place-info')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: '完成' }));
+    fireEvent.click(screen.getByRole('button', { name: '關閉' }));
     expect(await screen.findByText('行程頁')).toBeVisible();
   });
 });

@@ -134,7 +134,7 @@ describe('直接改時間', () => {
     expect(screen.queryByTestId('timeline-rail-detail-1')).toBeNull();
     pick('結束', '11', '15');
     fireEvent.click(screen.getByRole('button', { name: '完成' }));
-    await waitFor(() => expect(mutations.updateEntry).toHaveBeenCalledWith('t1', 1, null, { end_time: '11:15' }, { queueWhenOffline: true }));
+    await waitFor(() => expect(mutations.updateEntry).toHaveBeenCalledWith('t1', 1, null, { end_time: '11:15' }, { queueWhenOffline: true, base: expect.objectContaining({ title: expect.any(String), end_time: expect.any(String) }) }));
     expect(timeEditor()).toBeNull();
     expect(screen.getByTestId('timeline-rail-time-chip-1')).toHaveFocus();
   });

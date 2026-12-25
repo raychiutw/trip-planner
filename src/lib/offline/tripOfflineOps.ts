@@ -115,16 +115,38 @@ export const entryAdd: OfflineOpSpec = {
   }),
 };
 
+export interface StopFields {
+  title?: unknown;
+  startTime?: string | null;
+  endTime?: string | null;
+  description?: string | null;
+}
+
+export function stopBase({ title, startTime, endTime, description }: StopFields): Record<string, unknown> {
+  return { title, start_time: startTime || null, end_time: endTime || null, description: description || null };
+}
+
 export const entryUpdate: OfflineOpSpec = {
   type: 'entry.update',
+  keepWhenRejected: true,
+  rebase: {
+    latestFrom: (stop) => (isRow(stop)
+      ? { ...stopBase({ ...stop, title: isRow(stop.master) ? stop.master.name : stop.title }), version: stop.version }
+      : null),
+  },
+  syncedRow: (op, response) => {
+    const row = rowFromResponse(op, response);
+    return row?.version === undefined ? row : { ...row, previousVersion: row.version - 1 };
+  },
   cacheKeys: (op) => {
     const { tripId, dayNum, entryId } = argsOf(op);
     return [daysKey(String(tripId), true), dayKey(String(tripId), String(dayNum)), entryKey(String(tripId), String(entryId))];
   },
   patch: (cached, op, key) => {
-    const { tripId, entryId, fields } = argsOf(op);
-    if (key === entryKey(String(tripId), String(entryId))) return isRow(cached) ? { ...cached, ...(fields as Args) } : cached;
-    const merge = (timeline: Row[]) => timeline.map((e) => (e.id === entryId ? { ...e, ...(fields as Args) } : e));
+    const { tripId, entryId } = argsOf(op);
+    const fields = offlineEntryFields(op.body as Args) ?? {};
+    if (key === entryKey(String(tripId), String(entryId))) return isRow(cached) ? { ...cached, ...fields } : cached;
+    const merge = (timeline: Row[]) => timeline.map((e) => (e.id === entryId ? { ...e, ...fields } : e));
     if (Array.isArray(cached)) return cached.map((day: unknown) => (isRow(day) ? withTimeline(day, merge) : day));
     return isRow(cached) ? withTimeline(cached, merge) : cached;
   },
@@ -162,7 +184,7 @@ const ENTRY_FIELD_NAMES: Record<string, string[]> = {
 };
 
 export function offlineEntryFields(body: Record<string, unknown>): Record<string, unknown> | null {
-  const keys = Object.keys(body);
+  const keys = Object.keys(body).filter((k) => k !== 'expectedVersion');
   if (keys.length === 0 || keys.some((k) => !ENTRY_FIELD_NAMES[k])) return null;
   const fields: Record<string, unknown> = {};
   for (const k of keys) for (const name of ENTRY_FIELD_NAMES[k]!) fields[name] = body[k];
