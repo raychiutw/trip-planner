@@ -176,7 +176,7 @@ function EditEntryPageContent() {
   useEffect(() => {
     if (!entry || !fix || restoredRef.current) return;
     restoredRef.current = true;
-    restore(withoutVersion(fix.body));
+    restore(withoutVersion(fix.body), fix.base);
   }, [entry, fix, restore]);
 
   const applyDay = useCallback((dayData: DayApi) => {

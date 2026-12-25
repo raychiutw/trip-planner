@@ -397,7 +397,7 @@ describe('EditEntryPage — 按 ✓ 才儲存（#1909）', () => {
   });
 
   describe('修正被拒絕的離線修改', () => {
-    const rejected = { id: 9, accountId: 'u', createdAt: '', kind: 'rejected', type: 'entry.update', method: 'PATCH', path: '/api/trips/okinawa-2026/entries/42', body: { start_time: '11:30', description: '離線改的', expectedVersion: 2 }, fields: [], errorCode: 'DATA_VALIDATION' } as ConflictRecord;
+    const rejected = { id: 9, accountId: 'u', createdAt: '', kind: 'rejected', type: 'entry.update', method: 'PATCH', path: '/api/trips/okinawa-2026/entries/42', body: { start_time: '11:30', description: '離線改的', expectedVersion: 2 }, base: { start_time: ENTRY.startTime, end_time: ENTRY.endTime, description: ENTRY.description }, fields: [], errorCode: 'DATA_VALIDATION' } as ConflictRecord;
     const withConflict = (record: ConflictRecord) => {
       const snapshot = { accountId: 'u', items: [record] };
       const resolve = vi.fn(async () => undefined);
@@ -437,6 +437,32 @@ describe('EditEntryPage — 按 ✓ 才儲存（#1909）', () => {
       pressSubmit();
       expect(await screen.findByTestId('edit-entry-error')).toHaveTextContent('停留點沒有存到');
       expect(resolve).not.toHaveBeenCalled();
+      restore();
+    });
+
+    it('被拒絕後旅伴也改了同一欄 → 說明是哪一欄，確認後才存成我的版本；沒改的欄位用雲端的', async () => {
+      const { resolve, restore } = withConflict({ ...rejected, body: { end_time: ENTRY.endTime, description: '離線改的', expectedVersion: 2 } });
+      serveEntry({ version: 3, endTime: '15:00', description: '旅伴剛改的' });
+      const router = renderPage('edit?conflict=9');
+      await waitFor(async () => expect(await description()).toHaveValue('離線改的'));
+      expect(screen.getByTestId('edit-entry-end-time')).toHaveTextContent('15:00');
+      expect(screen.getByTestId('edit-entry-error')).toHaveTextContent('協作者也修改了說明。');
+      pressSubmit();
+      fireEvent.click(await screen.findByRole('button', { name: '保留我的版本' }));
+      await closed(router);
+      expect(patches()).toEqual([{ description: '離線改的', expectedVersion: 3 }]);
+      expect(resolve).toHaveBeenCalledExactlyOnceWith(9, 'discard');
+      restore();
+    });
+
+    it('舊紀錄沒有原始內容 → 和目前不同的欄位都要確認', async () => {
+      const { restore } = withConflict({ ...rejected, base: null, body: { start_time: '11:30', end_time: ENTRY.endTime, description: '離線改的' } });
+      renderPage('edit?conflict=9');
+      await waitFor(async () => expect(await description()).toHaveValue('離線改的'));
+      expect(screen.getByTestId('edit-entry-error')).toHaveTextContent('協作者也修改了開始時間、說明。');
+      pressSubmit();
+      expect(await screen.findByText('保留你的版本？')).toBeInTheDocument();
+      expect(patches()).toEqual([]);
       restore();
     });
 
