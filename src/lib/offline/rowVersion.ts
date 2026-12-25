@@ -1,7 +1,10 @@
 import { asFields, type Fields } from './fieldMerge';
 
 export const versionOf = (value: unknown) => (typeof value === 'number' ? value : null);
+export const bodyVersion = (body: unknown) => versionOf(asFields(body)?.expectedVersion);
 export const rowPath = (path: string) => path.split('?')[0]!;
+
+export const pathVersion = (path: string) => Number(new URLSearchParams(path.split('?')[1]).get('expectedVersion')) || null;
 
 export function withPathVersion(path: string, version: number): string {
   const [base, query = ''] = path.split('?');
