@@ -232,6 +232,15 @@ describe('直接改時間', () => {
     expect(mutations.updateEntry).toHaveBeenCalledTimes(1);
   });
 
+  it('離開頁面後時間不被接受：說明原因，不提供重試', async () => {
+    mutations.updateEntry.mockImplementationOnce(() => fail(400));
+    const { unmount } = renderRail();
+    openTime(1);
+    pick('結束', '11', '15');
+    unmount();
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith('時間沒有存到。結束時間要晚於開始時間。', 'error', 10_000, undefined));
+  });
+
   it('離開頁面後時間沒存到：可以從通知重試，送出同一個時間', async () => {
     mutations.updateEntry.mockImplementationOnce(() => fail(500));
     const { unmount } = renderRail();
@@ -337,6 +346,17 @@ describe('直接改備註', () => {
     fireEvent.change(beginNote(), { target: { value: '改走小路' } });
     unmount();
     await waitFor(() => expect(showToast).toHaveBeenCalledWith('備註沒有存到。此停留點已被刪除。', 'error', 10_000, undefined));
+  });
+
+  it('已經知道停留點被刪除，離開頁面時只說明，不再送一次', async () => {
+    mutations.updateEntryPoi.mockImplementation(() => fail(404));
+    const { unmount } = renderRail();
+    fireEvent.change(beginNote(), { target: { value: '改走小路' } });
+    expand(1);
+    await screen.findByRole('alert');
+    unmount();
+    await waitFor(() => expect(showToast).toHaveBeenCalledWith('備註沒有存到。此停留點已被刪除。', 'error', 10_000, undefined));
+    expect(mutations.updateEntryPoi).toHaveBeenCalledTimes(1);
   });
 
   it('放棄修改後回到原本的備註，不再送出', async () => {
