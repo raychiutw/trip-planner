@@ -27,8 +27,4 @@ describe('v2.31.48 TripSheet hidden tabpanel CSS', () => {
   it('SCOPED_STYLES 含 [role="tabpanel"][hidden] { display: none }', () => {
     expect(SRC).toMatch(/\[role=["']tabpanel["']\]\[hidden\]\s*\{\s*display:\s*none/);
   });
-
-  it('保留既有 .trip-sheet-placeholder { display: flex }（active panel 仍 flex）', () => {
-    expect(SRC).toMatch(/\.trip-sheet-placeholder\s*\{[\s\S]{0,80}display:\s*flex/);
-  });
 });

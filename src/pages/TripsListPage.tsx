@@ -22,6 +22,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useCoveredBySheet } from '../contexts/SheetRouteContext';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useMediaQuery } from '../hooks/useMediaQuery';
@@ -42,25 +43,28 @@ import GlobalBottomNav from '../components/shell/GlobalBottomNav';
 import TitleBar from '../components/shell/TitleBar';
 import AccountCircle from '../components/shell/AccountCircle';
 import TripCardMenu from '../components/trip/TripCardMenu';
-import ShareLinkModal from '../components/share/ShareLinkModal';
 import TripActionsMenu from '../components/trip/TripActionsMenu';
+import { useTripMenuActions } from '../hooks/useTripMenuActions';
+import { useStopSort } from '../hooks/useStopSort';
 // v2.18.0:CollabSheet → CollabPage(獨立路由),InfoSheet wrapper 移除
 import Icon from '../components/shared/Icon';
+import SearchField from '../components/shared/SearchField';
+import FilterCondition from '../components/shared/FilterCondition';
+import { setTripSearch, tripMatchesSearch, useTripSearch } from '../lib/tripSearch';
 import ToastContainer from '../components/shared/Toast';
 import PageErrorState from '../components/shared/PageErrorState';
-import TripPage, { type TripPageHandle } from './TripPage';
-import { useTripPageHandle } from '../contexts/TripPageHandleContext';
 import { useTripMainPortal } from '../contexts/TripMainPortalContext';
 import { TRIP_MAIN_PORTAL_ID } from '../lib/tripStackRoutes';
+import { routes, viewedDay } from '../lib/routes';
 import { shortcutAttrs, shortcutTitle } from '../lib/globalShortcuts';
-import { useTripSelection, refreshMyTrips, isTripOwner, type MyTrip } from '../hooks/useMyTrips';
+import { useTripSelection, refreshMyTrips, isTripOwner, canEditTrip, type MyTrip } from '../hooks/useMyTrips';
 
 const SCOPED_STYLES = `
 /* Terracotta preview v2 Section 16 parity: desktop 240px auto-fill cards,
  * compact 2-column cards, and embedded trip detail remains full-page. */
 .tp-trips-shell {
   min-height: 100%;
-  background: var(--color-secondary);
+  background: var(--color-background);
   height: 100%;
   overflow-y: auto;
   /* TitleBar sticky 從 viewport edge 開始;inner 自己 handle 水平 padding。 */
@@ -117,8 +121,6 @@ const SCOPED_STYLES = `
   display: block;
   min-height: 100%;
 }
-/* .tp-embedded-menu* 樣式已抽到 TripActionsMenu.tsx（TRIP_ACTIONS_MENU_STYLES），
- * 該元件自己 render <style>，這裡不再重複定義。 */
 @media (min-width: 1024px) {
   .tp-trips-grid {
     grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
@@ -131,7 +133,7 @@ const SCOPED_STYLES = `
   position: relative;
 }
 .tp-trip-card {
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-grouped);
   padding: 0;
@@ -165,12 +167,7 @@ const SCOPED_STYLES = `
   vertical-align: 1px;
   border-radius: var(--radius-full);
   background: var(--color-accent);
-  box-shadow: 0 0 0 3px var(--color-accent-subtle);
-}
-.tp-trip-card-cover {
-  height: 88px;
-  background: var(--color-tertiary);
-  flex-shrink: 0;
+  box-shadow: 0 0 0 3px var(--color-accent-bg);
 }
 .tp-trip-card-body {
   display: flex;
@@ -184,7 +181,7 @@ const SCOPED_STYLES = `
   display: flex; align-items: center; gap: 6px;
   min-height: 58px;
   padding: 12px 48px 12px 16px;
-  background: linear-gradient(135deg, var(--color-accent-bg), var(--color-accent-subtle));
+  background: var(--color-hero);
   color: var(--color-accent-text);
   flex-shrink: 0;
 }
@@ -210,7 +207,7 @@ const SCOPED_STYLES = `
   flex-shrink: 0;
   padding: 2px 8px;
   border-radius: var(--radius-full);
-  background: var(--color-background);
+  background: var(--color-secondary);
   color: var(--color-foreground);
   font-size: var(--font-size-caption2);
   font-weight: 600;
@@ -222,21 +219,6 @@ const SCOPED_STYLES = `
 .tp-trip-card[data-ended] .tp-trip-card-band .tp-trip-card-eyebrow { color: var(--color-foreground); }
 .tp-trip-card-chevron { display: inline-flex; flex-shrink: 0; margin-left: auto; color: var(--color-muted); }
 .tp-trip-card-chevron .svg-icon { width: 15px; height: 15px; }
-/* v2.54.8「依目的地三色切換」：行程卡依 destinationTone(countries) 整卡同色（mockup V3）。
-   日本=accent 柔褐／台灣=sage／韓國=pink／其餘 hash 輪替。cover 用 tone 漸層、卡身 tone 淡底、
-   hover/選取框與選取點都跟 tone。字一律 --color-foreground / --color-muted（不用 --t-deep
-   當字 —— light mode sage/粉 -deep 對 -subtle 對比 <4.5:1；色由 cover 漸層 + 卡底承載）。 */
-/* v2.55.89 V3 Phase 3：行程卡去封面 + neutral surface（design.md「行程頁不用封面」+ §2.3
-   「所有卡同一 system surface」）。destination 三色退場 → 卡身中性 secondary；--t 保留柔褐
-   供 hover/選取框/avatar 承載 accent。 */
-.tp-trip-card[data-tone="accent"],
-.tp-trip-card[data-tone="sage"],
-.tp-trip-card[data-tone="pink"] { --t: var(--color-accent); --t-deep: var(--color-accent-deep); --t-subtle: var(--color-secondary); --t-bg: var(--color-tertiary); }
-.tp-trip-card[data-tone] { background: var(--color-background); border-color: var(--color-border); }
-.tp-trip-card[data-tone]:hover { border-color: var(--t); }
-.tp-trip-card[data-tone].is-active { border-color: var(--t); }
-.tp-trip-card[data-tone].is-active .tp-trip-card-eyebrow::before { background: var(--t); box-shadow: 0 0 0 3px var(--t-subtle); }
-.tp-trip-card[data-tone] .tp-trip-card-avatar { background: var(--t-bg); color: var(--color-foreground); }
 
 .tp-trip-card-eyebrow {
   font-size: var(--font-size-eyebrow);
@@ -289,118 +271,35 @@ const SCOPED_STYLES = `
 /* v2.18.0:tabs 在窄螢幕(375px)會把「全部 N」 文字壓到換行(每 tab ~85px)。
  * 改 horizontal scroll 對齊 mockup .tp-add-subtab pattern — tab 不換行,
  * user 滑動切換。Inner-flex 不必 flex:1 等寬,讓內容自然寬度。 */
-.tp-trips-tabs {
-  display: inline-flex; align-items: center;
-  /* §2（owner「功能 tab 一片白色」）：原 --color-secondary 容器與 --color-background
-   * active thumb 幾乎同色（#FAF4EA vs #FFFBF5），只靠弱 shadow-sm 分隔 → thumb 讀不出、
-   * 整條像一片白色塊。改用略深暖底 track + inset 邊界界定，讓白 thumb 明確浮起。 */
-  background: var(--color-hover);
-  box-shadow: inset 0 0 0 1px var(--color-border);
-  border-radius: var(--radius-full);
-  padding: 4px;
-  max-width: 100%;
-  overflow-x: auto;
-  scrollbar-width: none; /* Firefox */
-}
 .tp-trips-tabs::-webkit-scrollbar { display: none; }
-.tp-trips-tab {
-  border: 0; background: transparent; cursor: pointer;
-  padding: 6px 14px; border-radius: var(--radius-full);
-  font: inherit; font-size: var(--font-size-footnote); font-weight: 600;
-  color: var(--color-muted);
-  display: inline-flex; align-items: center; gap: 6px;
-  min-height: var(--spacing-tap-min);
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-.tp-trips-tab:hover { color: var(--color-foreground); }
-/* Dark track is --color-hover (#48484A); --color-muted is only 3.54:1 on it. */
-body.dark .tp-trips-tab:not(.is-active) { color: var(--color-foreground); }
-.tp-trips-tab.is-active {
-  background: var(--color-background);
-  /* W15 a11y：原 --color-accent（舊淺棕） 在 #FFFBF5 上僅 3.65:1（<4.5，axe serious）。
-   * 改用較深的 --color-accent-text（#8A6038 ≈ 5.5:1），仍是品牌 terracotta、對比達標。 */
-  color: var(--color-accent-text);
-  /* 明顯浮起的 thumb 陰影（取代弱 shadow-sm）— 在暖 track 上清楚可辨。 */
-  box-shadow: 0 1px 3px rgba(42, 31, 24, 0.16), 0 1px 1px rgba(42, 31, 24, 0.06);
-}
+.tp-trips-tabs { grid-auto-columns: auto; }
+.tp-trips-tab { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .tp-trips-tab-count {
   font-size: var(--font-size-caption2);
   font-weight: 700;
   padding: 1px 6px;
   border-radius: var(--radius-full);
-  background: var(--color-secondary);
+  background: var(--color-tertiary);
   color: var(--color-muted);
 }
 .tp-trips-tab.is-active .tp-trips-tab-count {
-  background: var(--color-accent-subtle);
-  /* #1156：底是 tonal → --color-accent-text-on-tonal。規則見 DESIGN.md §Color Approach。
+  background: var(--color-accent-bg);
+  /* #1156：底是 tonal → --color-accent-text。規則見 DESIGN.md §Color Approach。
    * ⚠ 計數是個位數時 axe 掃不到這一處：axe 的 color-contrast 對「內容恰好 1 個字元」的
    *   元素降級成 incomplete（visibleText.length === 1 → messageKey: shortTextContent），
    *   不會進 violations。行程滿 10 筆變兩位數才掃得到。守衛見
    *   tests/unit/trips-list-accent-text.test.ts。 */
-  color: var(--color-accent-text-on-tonal);
+  color: var(--color-accent-text);
 }
-.tp-trips-search {
-  display: inline-flex; align-items: center; gap: 6px;
-  background: var(--color-background);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-full);
-  min-height: var(--spacing-tap-min);
-  transition: width 160ms ease;
-  overflow: hidden;
-  /* rev2 D-review #2：collapsed = 44×44 圓、icon 置中。原 36px 寬 + padding 10+8=18px
-     內容區塞不下 24px toggle → overflow:hidden 把 icon 裁掉、偏左上（破版）。 */
-  width: var(--spacing-tap-min);
-  justify-content: center;
-  padding: 0;
-}
-.tp-trips-search.is-open {
-  width: 220px;
-  justify-content: flex-start;
-  padding: 4px 8px 4px 10px;
-}
-.tp-trips-search.is-persistent {
-  flex: 1 1 220px; min-width: 220px; max-width: 360px;
-  width: auto; justify-content: flex-start;
-  padding: 4px 12px; color: var(--color-muted);
-}
-/* 快捷鍵提示只給有實體鍵盤／指標裝置的人；觸控裝置隱藏 */
-.tp-trips-toolbar:has(.is-persistent) .tp-trips-tabs { margin-left: auto; }
-.tp-trips-search-hint {
-  font: inherit; font-size: var(--font-size-caption2); color: var(--color-muted);
-  white-space: nowrap;
-}
-@media (hover: none), (pointer: coarse) { .tp-trips-search-hint { display: none; } }
-.tp-trips-search input {
-  flex: 1; min-width: 0;
-  border: 0; background: transparent;
-  /* 16px：iOS Safari 對 <16px 的 input 聚焦會自動放大頁面 */
-  font: inherit; font-size: var(--font-size-body); outline: none;
-  color: var(--color-foreground);
-}
-/* input 自己沒有框，焦點畫在外層膠囊；用 :has 限定 input 聚焦，免得 toggle 鈕聚焦時與它自己的 focus ring 疊成兩圈 */
-.tp-trips-search:has(input:focus-visible) {
-  outline: 2px solid var(--color-focus-ring); outline-offset: 2px;
-}
-.tp-trips-search-toggle {
-  border: 0; background: transparent; cursor: pointer;
-  display: grid; place-items: center;
-  width: 24px; height: 24px;
-  color: var(--color-muted); flex-shrink: 0;
-}
-.tp-trips-search-toggle:hover { color: var(--color-foreground); }
-.tp-trips-search-toggle .svg-icon { width: 16px; height: 16px; }
-.tp-trips-search-count {
-  font-size: var(--font-size-caption2); color: var(--color-muted);
-}
+.tp-trips-list-search,
+.tp-trips-condition { margin-top: 12px; }
 
 /* Section 4.7：owner avatar — 32x32 circle with first letter fallback。 */
 .tp-trip-card-avatar {
   width: 22px; height: 22px;
   border-radius: 50%;
-  background: var(--color-accent-subtle);
-  color: var(--color-accent-deep);
+  background: var(--color-accent-bg);
+  color: var(--color-accent-text);
   display: grid; place-items: center;
   font: inherit; font-weight: 700; font-size: var(--font-size-caption2);
   flex-shrink: 0;
@@ -421,20 +320,20 @@ body.dark .tp-trips-tab:not(.is-active) { color: var(--color-foreground); }
 .tp-trip-card-new:hover {
   /* border 是非文字 UI，門檻 3:1，維持柔褐（DESIGN.md §Color Approach）。 */
   border-color: var(--color-accent);
-  /* #1156：hover 後底色換成 --color-accent-subtle（tonal）→ 文字改 -text-on-tonal。
+  /* #1156：hover 後底色換成 --color-accent-bg → 文字用 --color-accent-text。
    * 這一處 e2e 掃得到，見 tests/e2e/a11y-axe.spec.js 的 hover 場景。 */
-  color: var(--color-accent-text-on-tonal);
-  background: var(--color-accent-subtle);
+  color: var(--color-accent-text);
+  background: var(--color-accent-bg);
   transform: none;
   box-shadow: none;
 }
 .tp-trip-card-new .tp-new-icon {
   width: 40px; height: 40px;
   border-radius: 50%;
-  background: var(--color-accent-subtle);
+  background: var(--color-accent-bg);
   /* #1156 刻意不改：aria-hidden 裝飾圖示，走 3:1 門檻的例外（DESIGN.md §Color Approach）。
    * hover 態另有 --color-accent-fill 覆寫（見下），本來就沒有對比問題。 */
-  color: var(--color-accent);
+  color: var(--color-accent-text);
   display: grid; place-items: center;
   font-size: var(--font-size-title3);
   font-weight: 700;
@@ -450,9 +349,6 @@ body.dark .tp-trips-tab:not(.is-active) { color: var(--color-foreground); }
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
   }
-  .tp-trip-card-cover {
-    height: 64px;
-  }
   .tp-trip-card-new {
     min-height: var(--list-row-min-h);
     flex-direction: row;
@@ -467,7 +363,7 @@ body.dark .tp-trips-tab:not(.is-active) { color: var(--color-foreground); }
 
 /* Empty state hero — when user has 0 trips */
 .tp-trips-empty-hero {
-  background: var(--gradient-brand);
+  background: var(--color-hero);
   border-radius: var(--radius-hero);
   padding: 40px 24px 32px;
   text-align: center;
@@ -480,7 +376,7 @@ body.dark .tp-trips-tab:not(.is-active) { color: var(--color-foreground); }
   border-radius: 50%;
   background: transparent;
   /* #1156 刻意不改：aria-hidden 裝飾 svg，同 .tp-new-icon 的 3:1 例外。 */
-  color: var(--color-accent);
+  color: var(--color-accent-text);
   display: grid; place-items: center;
 }
 .tp-trips-empty-hero .tp-hero-icon-art {
@@ -504,25 +400,9 @@ body.dark .tp-trips-tab:not(.is-active) { color: var(--color-foreground); }
   margin: 0 auto 24px;
   line-height: 1.5;
 }
-.tp-trips-empty-hero .tp-hero-cta {
-  display: inline-flex; align-items: center; gap: 8px;
-  min-height: var(--spacing-tap-min);
-  padding: 12px 28px;
-  border: 0;
-  border-radius: var(--radius-full);
-  background: var(--color-accent-fill);
-  color: var(--color-accent-foreground);
-  font-weight: 700;
-  font-size: var(--font-size-callout);
-  text-decoration: none;
-  cursor: pointer;
-}
-.tp-trips-empty-hero .tp-hero-cta:hover { filter: brightness(0.92); }
-.tp-trips-empty-hero .tp-hero-cta .svg-icon { width: 18px; height: 18px; }
-.tp-trips-empty-hero .tp-hero-cta:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
 
 .tp-trips-loading {
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   padding: 48px 24px;
@@ -533,46 +413,13 @@ body.dark .tp-trips-tab:not(.is-active) { color: var(--color-foreground); }
 .tp-trips-load-error {
   display: flex; flex-direction: column; align-items: center; gap: 12px;
   margin-top: 24px; padding: 32px 24px; text-align: center;
-  background: var(--color-background); border: 1px solid var(--color-border); border-radius: var(--radius-lg);
+  background: var(--color-secondary); border: 1px solid var(--color-border); border-radius: var(--radius-lg);
 }
 .tp-trips-load-error-title { margin: 0; font-weight: 700; color: var(--color-destructive); }
 .tp-trips-load-error-desc { margin: 0; font-size: var(--font-size-footnote); color: var(--color-muted); }
-.tp-trips-load-error-btn {
-  min-height: var(--spacing-tap-min); padding: 8px 16px;
-  border: 1px solid var(--color-border-control); border-radius: var(--radius-full);
-  background: var(--color-secondary); color: var(--color-foreground);
-  font: inherit; font-weight: 600; cursor: pointer;
-}
-.tp-trips-load-error-btn:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
 `;
 
 type TripInfo = MyTrip;
-
-/**
- * destinationTone — 行程卡「依目的地三色切換」(v2.54.8)。
- *
- * 三色當分類/wayfinding 用：每個目的地穩定對應一個 tone，行程一覽照去的地方分色。
- * 常見國家**錨定**（日本=accent 柔褐、台灣=sage、韓國=pink，沿用 coverClass 的
- * .includes + JP>KR>TW 優先序，讓最常見的目的地穩定好看）；其餘國家用 deterministic
- * hash **輪替**這三色（不固定哪國哪色，但每國穩定一色、可擴到任何國家、不退化成全 neutral）。
- * 空/未知 → accent（柔褐，主色預設）。
- *
- * 注意這是「分類用色」（粉在此 = 某目的地，非 POI 語意的吃/收藏）—— DESIGN.md 已記此例外。
- */
-export type DestinationTone = 'accent' | 'sage' | 'pink';
-const DEST_TONE_CYCLE: readonly DestinationTone[] = ['accent', 'sage', 'pink'];
-export function destinationTone(countries: string | null | undefined): DestinationTone {
-  const c = (countries ?? '').toUpperCase().trim();
-  if (c.includes('JP')) return 'accent';
-  if (c.includes('KR')) return 'pink';
-  if (c.includes('TW')) return 'sage';
-  if (!c) return 'accent';
-  // 未錨定國家：FNV-ish 32-bit hash → 三色之一，穩定且分布均勻。
-  let h = 0;
-  for (let i = 0; i < c.length; i++) h = (Math.imul(h, 31) + c.charCodeAt(i)) >>> 0;
-  // h % 3 ∈ {0,1,2} 永遠命中；?? 只為滿足 noUncheckedIndexedAccess，不會觸發。
-  return DEST_TONE_CYCLE[h % DEST_TONE_CYCLE.length] ?? 'accent';
-}
 
 /** 行程卡外框：持有自己的 ref 給右鍵 / Shift+F10 / Delete（#1695）。 */
 function TripCardWrap({ children, renderMenu, className }: {
@@ -631,9 +478,6 @@ function cardMeta(trip: TripInfo): string {
   return '';
 }
 
-// EmbeddedActionMenu（行程動作「⋯」選單）v2.57.x 抽到 ../components/trip/TripActionsMenu
-// 供 TripStackLayout 共用（owner「第三欄開啟後第二欄 header actions 消失」）。
-
 export default function TripsListPage() {
   useRequireAuth();
   const { user } = useCurrentUser();
@@ -642,7 +486,6 @@ export default function TripsListPage() {
   const compact = useMediaQuery(MQ_COMPACT);
   const [searchParams, setSearchParams] = useSearchParams();
   // v2.39.0: 分享連結 modal — 由 card ⋯ / 行程頁 ⋯ 的「分享連結」開啟。
-  const [shareTripId, setShareTripId] = useState<string | null>(null);
   const navigate = useNavigate();
   const selectedFromUrl = searchParams.get('selected');
   const { openModal: openNewTrip } = useNewTrip();
@@ -661,10 +504,7 @@ export default function TripsListPage() {
   // mockup-parity-qa-fixes: 加「已歸檔」第 4 顆 filter tab
   const [filterTab, setFilterTab] = useState<'all' | 'mine' | 'collab' | 'archived'>('all');
   const [sortBy, setSortBy] = useState<TripsSort>('default');
-  // #1712：≥720px 搜尋欄常駐在工具列最左（原型 #1705 變體 A）；窄螢幕維持點開才展開。
-  const searchPersistent = useMediaQuery(MQ_WIDE);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [searchTerm, setSearchTerm] = useState('');
+  const searchTerm = useTripSearch();
   const userEmail = (user?.email ?? '').toLowerCase();
 
   // userEmail 空（未登入）時一律不算「我的」。少了 !!userEmail 這道，未登入時
@@ -690,13 +530,7 @@ export default function TripsListPage() {
         list = list.filter((t) => !isOwnedByUser(t));
       }
     }
-    const term = searchTerm.trim().toLowerCase();
-    if (term) {
-      list = list.filter((t) => {
-        const haystack = `${t.title ?? ''} ${t.name ?? ''} ${t.countries ?? ''}`.toLowerCase();
-        return haystack.includes(term);
-      });
-    }
+    list = list.filter((t) => tripMatchesSearch(t, searchTerm));
     if (sortBy === 'name') {
       list.sort((a, b) => (a.title || a.name || '').localeCompare(b.title || b.name || ''));
     } else if (sortBy === 'start') {
@@ -721,53 +555,6 @@ export default function TripsListPage() {
     [visibleTrips, nextTrip],
   );
 
-  const searchField = (
-    <div className={`tp-trips-search ${searchPersistent ? 'is-persistent' : searchOpen ? 'is-open' : ''}`}>
-      {searchPersistent ? (
-        <Icon name="search" />
-      ) : (
-      <button
-        type="button"
-        className="tp-trips-search-toggle"
-        onClick={() => {
-          setSearchOpen((o) => {
-            if (o) setSearchTerm('');
-            return !o;
-          });
-        }}
-        aria-label={searchOpen ? '關閉搜尋' : '開啟搜尋'}
-        title={searchOpen ? undefined : shortcutTitle('搜尋', 'search')}
-        data-testid="trips-list-search-toggle"
-        {...(searchOpen ? {} : shortcutAttrs('search'))}
-      >
-        <Icon name={searchOpen ? 'x-mark' : 'search'} />
-      </button>
-      )}
-      {(searchPersistent || searchOpen) && (
-        <>
-          <input
-            type="text"
-            placeholder="搜尋行程名稱或地區"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            autoFocus={!searchPersistent}
-            data-testid="trips-list-search-input"
-            title={searchPersistent ? shortcutTitle('搜尋', 'search') : undefined}
-            {...shortcutAttrs('search')}
-            aria-label="搜尋行程"
-          />
-          {searchTerm ? (
-            <span className="tp-trips-search-count" data-testid="trips-list-search-count">
-              {visibleTrips.length} 筆
-            </span>
-          ) : searchPersistent && (
-            <kbd className="tp-trips-search-hint" aria-hidden="true" data-testid="trips-list-search-hint">⌥⌘F</kbd>
-          )}
-        </>
-      )}
-    </div>
-  );
-
   // For badge counts shown on filter subtabs — counts on the unfiltered set.
   const tabCounts = useMemo(() => {
     const active = myTrips.filter((t) => t.archivedAt == null);
@@ -789,8 +576,9 @@ export default function TripsListPage() {
   // 清單難以觸及，故手機不自動還原。用可存取清單驗證；搜尋與分類只控制卡片呈現，
   // 不改變 active trip 和上次閱讀位置。
   const didRestoreViewRef = useRef(false);
+  const covered = useCoveredBySheet();
   useEffect(() => {
-    if (didRestoreViewRef.current) return;
+    if (didRestoreViewRef.current || covered) return;
     if (!isWide) return; // 手機不自動還原（見上）；resize 到桌機再跑
     if (selectedFromUrl) { didRestoreViewRef.current = true; return; }
     if (tripsStatus !== 'ready' || myTrips.length === 0) return;
@@ -805,7 +593,7 @@ export default function TripsListPage() {
     if (!restoreId) return;
     const hash = last && last.tripId === restoreId && last.dayNum > 0 ? `#day${last.dayNum}` : '';
     navigate(`/trips?selected=${encodeURIComponent(restoreId)}${hash}`, { replace: true });
-  }, [myTrips, selectedFromUrl, navigate, isWide, activeTripId, tripsStatus]);
+  }, [myTrips, selectedFromUrl, navigate, isWide, activeTripId, tripsStatus, covered]);
 
   // Card click 同步寫 ActiveTripContext — 不能等 embedded TripPage mount 才設，
   // 否則 user 點完立刻切 bottom-nav 到 /map，會拿到舊 activeTripId。
@@ -818,37 +606,19 @@ export default function TripsListPage() {
     setSearchParams(next, { replace: false });
   }
 
-  // owner 2026-07-21 回報 #2「開關第三欄面板會刷新第二欄」修復：桌機不再 inline
+  // owner 2026-07-21 回報 #2「開關第三欄面板會刷新第二欄」修復：不 inline
   // render <TripPage>（見下方 embedded main JSX）—— main.tsx 的 TripPageHost 是
-  // 唯一持續存在的實例，其 ref 透過 TripPageHandleContext 往下發，這裡 desktop
-  // 用該 ref；手機仍 inline render 自己的 <TripPage>，繼續用 localTripPageRef。
-  const localTripPageRef = useRef<TripPageHandle>(null);
-  const sharedTripPageRef = useTripPageHandle();
-  const tripPageRef = isWide ? sharedTripPageRef : localTripPageRef;
+  // 唯一持續存在的實例。
   // portal placeholder 的 callback ref —— TripPageHost 持有的 <TripPage> 靠這個
   // 知道「現在該把內容 portal 去哪」（push-based，見 TripMainPortalContext 註解）。
   const { setPortalNode } = useTripMainPortal();
-  const handleMenuCollab = useCallback(
-    (tripId: string) => { navigate(`/trip/${encodeURIComponent(tripId)}/collab`); },
-    [navigate],
-  );
-
-  const handleMenuEdit = useCallback(
-    (tripId: string) => { navigate(`/trip/${encodeURIComponent(tripId)}/edit`); },
-    [navigate],
-  );
-
-  const handleMenuHealthCheck = useCallback(
-    (tripId: string) => { navigate(`/trip/${encodeURIComponent(tripId)}/health`); },
-    [navigate],
-  );
-
   const { requestDelete, requestArchive, dialog: lifecycleDialog } = useTripLifecycleConfirm((kind, tripId) => {
     if (kind === 'delete') {
       // Clear ?selected= if user just deleted the open trip
       if (selectedFromUrl === tripId) {
         const next = new URLSearchParams(searchParams);
         next.delete('selected');
+        next.delete('sort');
         setSearchParams(next, { replace: true });
       }
       return;
@@ -875,21 +645,19 @@ export default function TripsListPage() {
     [visibleTrips, requestDelete],
   );
 
-  const renderTripMenu = (t: TripInfo) => (contextTargetRef: React.RefObject<HTMLDivElement | null>) => (
-    <TripCardMenu
-      tripId={t.tripId}
-      contextTargetRef={contextTargetRef}
-      onArchive={isTripOwner(t, user?.id) ? handleMenuArchive : undefined}
-      archived={t.archivedAt != null}
-      onCollab={handleMenuCollab}
-      onEdit={handleMenuEdit}
-      onHealthCheck={handleMenuHealthCheck}
-      onNotes={(id) => navigate(`/trip/${encodeURIComponent(id)}/notes`)}
-      onShare={(id) => setShareTripId(id)}
-      onDelete={isTripOwner(t, user?.id) ? handleMenuDelete : undefined}
-      onDeleteKey={isTripOwner(t, user?.id) ? () => handleMenuDelete(t.tripId) : undefined}
-    />
-  );
+  const tripMenuActions = useTripMenuActions({ userId: user?.id, onArchive: handleMenuArchive, onDelete: handleMenuDelete });
+
+  const renderTripMenu = (t: TripInfo) => (contextTargetRef: React.RefObject<HTMLDivElement | null>) => {
+    const actions = tripMenuActions(t);
+    return (
+      <TripCardMenu
+        tripId={t.tripId}
+        contextTargetRef={contextTargetRef}
+        {...actions}
+        onDeleteKey={actions.onDelete && (() => handleMenuDelete(t.tripId))}
+      />
+    );
+  };
 
   const loading = tripsStatus === 'loading' && !sharedTrips;
 
@@ -942,10 +710,20 @@ export default function TripsListPage() {
             />
           )}
 
+          {!loading && !error && myTrips.length > 0 && !isWide && (
+            <SearchField
+              className="tp-trips-list-search"
+              label="搜尋行程"
+              value={searchTerm}
+              onChange={setTripSearch}
+              shortcut
+              data-testid="trips-list-search-input"
+            />
+          )}
+
           {!loading && !error && myTrips.length > 0 && (
             <div className="tp-trips-toolbar" data-testid="trips-list-toolbar">
-              {searchPersistent && searchField}
-              <div className="tp-trips-tabs" role="group" aria-label="行程分類">
+              <div className="tp-trips-tabs tp-segment" role="group" aria-label="行程分類">
                 {([
                   { key: 'all', label: '全部', count: tabCounts.all },
                   { key: 'mine', label: '我的', count: tabCounts.mine },
@@ -965,7 +743,12 @@ export default function TripsListPage() {
                   </button>
                 ))}
               </div>
-              {!searchPersistent && searchField}
+            </div>
+          )}
+
+          {!loading && !error && myTrips.length > 0 && isWide && searchTerm.trim() && (
+            <div className="tp-filter-conditions tp-trips-condition">
+              <FilterCondition label={`搜尋「${searchTerm.trim()}」`} onClear={() => setTripSearch('')} testId="trips-list-search-condition" />
             </div>
           )}
 
@@ -986,7 +769,7 @@ export default function TripsListPage() {
               <button
                 type="button"
                 onClick={openNewTrip}
-                className="tp-hero-cta"
+                className="tp-hero-cta tp-btn tp-btn-primary"
                 data-testid="trips-list-new-trip-hero"
               >
                 <Icon name="plus" />
@@ -1083,7 +866,6 @@ export default function TripsListPage() {
                       type="button"
                       onClick={(e) => handleCardClick(t.tripId, e)}
                       className={`tp-trip-card ${isActive ? 'is-active' : ''}`}
-                      data-tone={destinationTone(t.countries)}
                       data-ended={ended ? '' : undefined}
                       data-testid={`trips-list-card-${t.tripId}`}
                       aria-current={isActive ? 'true' : undefined}
@@ -1137,6 +919,7 @@ export default function TripsListPage() {
     const targetId = effectiveSelectedId;
     const next = new URLSearchParams(searchParams);
     next.delete('selected');
+    next.delete('sort');
     setSearchParams(next, { replace: false });
     if (targetId && typeof window !== 'undefined') {
       requestAnimationFrame(() => {
@@ -1149,6 +932,15 @@ export default function TripsListPage() {
   const embeddedTrip = showEmbeddedTrip
     ? myTrips.find((t) => t.tripId === effectiveSelectedId)
     : null;
+  const canEditEmbedded = canEditTrip(embeddedTrip ?? undefined, user?.id);
+  const stopSort = useStopSort(selectedFromUrl, canEditEmbedded);
+  const wasSortingRef = useRef(false);
+  useEffect(() => {
+    if (stopSort.sorting === wasSortingRef.current) return;
+    wasSortingRef.current = stopSort.sorting;
+    const testId = stopSort.sorting ? 'trip-sort-done' : 'trips-embedded-menu-trigger';
+    document.querySelector<HTMLElement>(`[data-testid="${testId}"]`)?.focus({ preventScroll: true });
+  }, [stopSort.sorting]);
 
   // Mobile route: when ?selected, render TripPage as main (replaces cards).
   // When no ?selected, render the card grid.
@@ -1165,6 +957,7 @@ export default function TripsListPage() {
               setActiveTrip(id);
               const next = new URLSearchParams(searchParams);
               next.set('selected', id);
+              next.delete('sort');
               setSearchParams(next, { replace: false });
             }}
             testIdPrefix="trips"
@@ -1177,36 +970,23 @@ export default function TripsListPage() {
         // 某行程）先前只有 ＋/⋯、缺帳號圓圈。補上 —— 與聊天/地圖/行程列表 header 一致（HIG trailing
         // 順序：主要動作 · ⋯ · 帳號，TitleBar 把 account 排在 actions 之後即最右）。桌機由 CSS 隱藏。
         account={<AccountCircle />}
-        actions={effectiveSelectedId && (
+        confirm={stopSort.sorting ? { label: '完成', onPress: stopSort.finish, testId: 'trip-sort-done' } : undefined}
+        actions={!stopSort.sorting && effectiveSelectedId && (
           <>
-            {/* v2.32.0：「新增景點」入口改 navigate /add-entry（EditEntryPage 形狀 +
-                day 下拉），取代 v2.31.99 直接進 /add-stop。/add-stop 仍是 backward-
-                compat 直連 URL（bulk add 用），但新 entry-creation 主流程走 /add-entry。 */}
             {/* §9.5：trip detail 在窄中欄，「新增景點」+ 切換 + ⋯ 三控會擠壓長標題。
                 改 icon-only（aria-label/title 保留語意），讓標題有空間可讀。 */}
             <button
               type="button"
               className="tp-titlebar-action tp-titlebar-action--icon-only"
-              onClick={() => navigate(`/trip/${encodeURIComponent(effectiveSelectedId)}/add-entry`)}
-              aria-label="新增景點"
-              title={shortcutTitle('新增景點', 'new')}
+              onClick={() => navigate(routes.tripAddStop(effectiveSelectedId, { day: viewedDay() }))}
+              aria-label="新增停留點"
+              title={shortcutTitle('新增停留點', 'new')}
               data-testid="trip-add-stop-trigger"
               {...shortcutAttrs('new')}
             >
               <Icon name="plus" />
             </button>
-            <TripActionsMenu
-              tripId={effectiveSelectedId}
-              onArchive={isTripOwner(embeddedTrip ?? undefined, user?.id) ? () => handleMenuArchive(effectiveSelectedId) : undefined}
-              archived={embeddedTrip?.archivedAt != null}
-              tripPageRef={tripPageRef}
-              onEdit={() => navigate(`/trip/${encodeURIComponent(effectiveSelectedId)}/edit`)}
-              onCollab={() => navigate(`/trip/${encodeURIComponent(effectiveSelectedId)}/collab`)}
-              onHealthCheck={() => navigate(`/trip/${encodeURIComponent(effectiveSelectedId)}/health`)}
-              onNotes={() => navigate(`/trip/${encodeURIComponent(effectiveSelectedId)}/notes`)}
-              onPrint={() => navigate(`/trip/${encodeURIComponent(effectiveSelectedId)}/print`)}
-              onShare={() => setShareTripId(effectiveSelectedId)}
-            />
+            <TripActionsMenu tripId={effectiveSelectedId} {...tripMenuActions(embeddedTrip ?? undefined)} />
           </>
         )}
       />
@@ -1214,13 +994,8 @@ export default function TripsListPage() {
           TripPageHost（唯一持續存在的 <TripPage>）會把內容 portal 進來 ——
           路由切換到 /trip/:id/edit 等操作面板時，這個 placeholder 會跟著
           TripsListPage 一起 unmount，但 TripPage 本身（掛在 TripPageHost，
-          <Routes> 之上）不受影響，不會重新抓資料。手機沒有這個機制，維持
-          原本 inline render（tripPageRef 此時是 localTripPageRef）。 */}
-      {isWide ? (
-        <div ref={setPortalNode} data-testid={TRIP_MAIN_PORTAL_ID} />
-      ) : (
-        <TripPage ref={localTripPageRef} tripId={effectiveSelectedId!} noShell />
-      )}
+          <Routes> 之上）不受影響，不會重新抓資料。手機也用同一份（#1926）。 */}
+      <div ref={setPortalNode} data-testid={TRIP_MAIN_PORTAL_ID} />
     </div>
   ) : cardGridMain;
 
@@ -1238,9 +1013,6 @@ export default function TripsListPage() {
         sheetPortalId={showEmbeddedTrip ? 'trip-sheet-portal' : undefined}
         bottomNav={<GlobalBottomNav authed={user !== null} />}
       />
-      {shareTripId && (
-        <ShareLinkModal tripId={shareTripId} open onClose={() => setShareTripId(null)} />
-      )}
     </>
   );
 }

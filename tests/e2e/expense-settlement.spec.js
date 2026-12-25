@@ -41,19 +41,24 @@ test.describe('手機', () => {
     const view = page.getByTestId('settle-view');
     await expect(view.getByRole('radio', { name: '分開' })).toHaveAttribute('aria-checked', 'true');
     const jpy = view.getByTestId('settle-card-JPY');
-    await expect(jpy.getByTestId(`settle-balance-${MEI.id}`)).toContainText('已付 ¥3,000');
-    await expect(jpy.getByTestId('expense-transfer')).toHaveCount(2);
-    await expect(view.getByTestId('settle-card-TWD').getByTestId('expense-transfer')).toHaveCount(2);
+    await expect(jpy.getByTestId(`settle-balance-${MEI.id}`)).toContainText('已付 3,000');
+    await expect(view.getByTestId('settle-card-TWD').getByTestId(`settle-balance-${ME.id}`)).toContainText('應收 600');
+    await expect(view.getByTestId('expense-transfer')).toHaveCount(4);
 
     await view.getByRole('radio', { name: '合併' }).click();
-    await expect(view.getByRole('alert')).toContainText('還缺 日圓 JPY 的匯率');
-    await view.getByRole('textbox', { name: '1 日圓 換多少新台幣' }).fill('0.2');
-    await view.getByRole('button', { name: '儲存匯率' }).click();
+    await expect(view.getByRole('status')).toContainText('還缺日圓的匯率，補上後才能合併結算。');
+    await view.getByRole('button', { name: '填匯率' }).click();
+    const rates = page.getByTestId('expense-op-currencies');
+    await rates.getByRole('textbox', { name: '1 日圓 換多少新台幣' }).fill('0.2');
+    const saved = page.waitForResponse((r) => r.request().method() === 'PATCH' && r.url().endsWith('/expense-settings'));
+    await rates.getByRole('button', { name: '儲存' }).click();
+    await saved;
+    await page.goto(`/trip/${TRIP}/expense?op=settle`);
 
     const combined = view.getByTestId('settle-card-combined');
-    await expect(combined).toContainText('合併成 新台幣 TWD');
-    await expect(view.getByRole('alert')).toHaveCount(0);
-    const transfers = combined.getByTestId('expense-transfer');
+    await expect(combined).toContainText('合併成新台幣。');
+    await expect(view.getByRole('status')).toHaveCount(0);
+    const transfers = view.getByTestId('expense-transfer');
     await expect(transfers).toHaveCount(2);
     await expect(transfers.first()).toContainText(`${XIONG.name} → ${ME.name}（你）`);
     await expect(transfers.first()).toContainText('NT$400');
@@ -64,34 +69,35 @@ test.describe('手機', () => {
     await setupApiMocks(page, { ledgers: { [TRIP]: seeded } });
     await page.goto(`/trip/${TRIP}/expense`);
 
-    const mine = page.getByRole('region', { name: '跟你有關的轉帳' });
+    const mine = page.getByRole('group', { name: '跟你有關的轉帳' });
     await mine.getByRole('button', { name: `記還款：${ME.name}（你）付給${MEI.name} ¥1,000` }).click();
-    const sheet = page.getByRole('dialog', { name: '新增還款' });
+    const sheet = page.getByRole('dialog', { name: '記還款' });
     await expect(sheet.getByRole('textbox', { name: '金額' })).toHaveValue('1000');
     await sheet.getByRole('button', { name: '加入' }).click();
     await expect(sheet).toHaveCount(0);
     await expect(mine.getByRole('button', { name: /付給小美 ¥1,000/ })).toHaveCount(0);
     await expect.poll(() => puts).toEqual([expect.objectContaining({ currency: 'JPY', amount: 1000, fromId: ME.id, toId: MEI.id })]);
 
-    await page.getByTestId('expense-summary-settle').click();
-    const jpy = page.getByTestId('settle-card-JPY');
-    await expect(jpy.getByTestId('expense-transfer')).toHaveCount(1);
-    await expect(jpy.getByTestId('expense-transfer')).toContainText(`${XIONG.name} → ${MEI.name}`);
+    await page.getByTestId('expense-more').click();
+    await page.getByRole('menuitem', { name: '結算' }).click();
+    const jpy = page.getByTestId('expense-transfer').filter({ hasText: '¥' });
+    await expect(jpy).toHaveCount(1);
+    await expect(jpy).toContainText(`${XIONG.name} → ${MEI.name}`);
     await expect(page.getByTestId('settle-repayment')).toContainText(`${ME.name}（你） → ${MEI.name}`);
   });
 
   test('離線記的還款，結算也算進去', async ({ page, context }) => {
     await setupApiMocks(page, { ledgers: { [TRIP]: seeded } });
     await page.goto(`/trip/${TRIP}/expense?op=settle`);
-    await expect(page.getByTestId('settle-card-JPY').getByTestId('expense-transfer')).toHaveCount(2);
+    await expect(page.getByTestId('expense-transfer').filter({ hasText: '¥' })).toHaveCount(2);
 
     const cutOff = (route) => route.abort('internetdisconnected');
     await page.route(/\/api\/trips\/[^/]+\/(repayments|ledger)/, cutOff);
     await context.setOffline(true);
-    await page.getByTestId('settle-card-JPY').getByRole('button', { name: new RegExp(`^記還款：${XIONG.name}`) }).click();
-    await page.getByRole('dialog', { name: '新增還款' }).getByRole('button', { name: '加入' }).click();
+    await page.getByRole('button', { name: new RegExp(`^記還款：${XIONG.name}.*¥`) }).click();
+    await page.getByRole('dialog', { name: '記還款' }).getByRole('button', { name: '加入' }).click();
 
-    await expect(page.getByTestId('settle-card-JPY').getByTestId('expense-transfer')).toHaveCount(1);
+    await expect(page.getByTestId('expense-transfer').filter({ hasText: '¥' })).toHaveCount(1);
     await expect(page.getByTestId('settle-repayment')).toContainText('未同步');
   });
 
@@ -99,30 +105,43 @@ test.describe('手機', () => {
     await setupApiMocks(page, { ledgers: { [MOCK_VIEWER_TRIP.tripId]: seeded } });
     await stubViewerTrip(page);
     await page.goto(`/trip/${MOCK_VIEWER_TRIP.tripId}/expense?op=settle`);
-    await expect(page.getByTestId('settle-card-JPY').getByTestId('expense-transfer')).toHaveCount(2);
+    await expect(page.getByTestId('expense-transfer').filter({ hasText: '¥' })).toHaveCount(2);
     await expect(page.getByRole('button', { name: /^記還款/ })).toHaveCount(0);
     await page.getByRole('radio', { name: '合併' }).click();
-    await expect(page.getByRole('textbox', { name: /換多少/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: '填匯率' })).toHaveCount(0);
   });
 });
 
 test.describe('桌機', () => {
   test.use({ viewport: { width: 1280, height: 860 } });
 
-  test('結算 hero 在中欄頂端；跟你有關的轉帳在帳本右側；結算開在右欄', async ({ page }) => {
+  test('單欄由上往下是 hero、跟你有關的轉帳、帳本；結算從「⋯」開在右欄', async ({ page }) => {
     await setupApiMocks(page, { ledgers: { [TRIP]: seeded } });
     await page.goto(`/trip/${TRIP}/expense`);
     const hero = page.getByTestId('expense-hero');
     await expect(hero.getByRole('heading', { level: 2 })).toContainText('應收');
-    const summary = page.getByTestId('expense-summary');
-    await expect(summary.getByRole('region', { name: '跟你有關的轉帳' })).toBeVisible();
-    const table = await page.locator('.tp-xp-ledger').boundingBox();
-    const side = await summary.boundingBox();
-    const top = await hero.boundingBox();
-    expect(side.x).toBeGreaterThan(table.x + table.width - 1);
-    expect(top.y + top.height).toBeLessThanOrEqual(table.y + 1);
+    const [top, mine, table] = await Promise.all([hero, page.getByTestId('expense-summary'), page.getByTestId('expense-ledger-table')].map((l) => l.boundingBox()));
+    expect(top.y + top.height).toBeLessThanOrEqual(mine.y);
+    expect(mine.y + mine.height).toBeLessThanOrEqual(table.y);
 
-    await page.getByTestId('expense-summary-settle').click();
+    await page.getByTestId('expense-more').click();
+    await page.getByRole('menuitem', { name: '結算' }).click();
     await expect(page.locator('.tp-xp-pane').getByTestId('settle-view')).toBeVisible();
+  });
+
+  test('修正還款：從還款紀錄打開，改金額後結算跟著更新', async ({ page }) => {
+    const repayment = {
+      id: '9b1c2d3e-0000-4000-8000-0000000000f1', currency: 'JPY', amount: 1000, fromId: ME.id, toId: MEI.id, date: '2026-07-03', note: null,
+      createdBy: 'user-ray', updatedBy: 'user-ray', createdByBot: null, updatedByBot: null, version: 1, createdAt: '2026-07-03T12:00:00Z', updatedAt: '2026-07-03T12:00:00Z',
+    };
+    await setupApiMocks(page, { ledgers: { [TRIP]: { ...seeded, repayments: [repayment] } } });
+    await page.goto(`/trip/${TRIP}/expense?op=settle`);
+    await page.getByTestId('settle-repayment').click();
+    const sheet = page.getByRole('dialog', { name: '修正還款' });
+    await sheet.getByRole('textbox', { name: '金額' }).fill('600');
+    await sheet.getByRole('button', { name: '儲存' }).click();
+    await expect(sheet).toHaveCount(0);
+    await expect(page.getByTestId('settle-repayment')).toContainText('¥600');
+    await expect(page.getByTestId('settle-transfers').getByRole('button', { name: `記還款：${ME.name}（你）付給${MEI.name} ¥400` })).toBeVisible();
   });
 });

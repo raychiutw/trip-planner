@@ -50,6 +50,33 @@ function makeResponse(body: unknown, ok = true, status = 200): Response {
   });
 }
 
+const NO_POI_ISSUES = { version: 1, closed: 0, missing: 0, items: [] };
+
+const POI_ISSUES = {
+  version: 1, closed: 1, missing: 1,
+  items: [
+    { poi_id: 11, poi_name: '舊海軍壕', status: 'closed', reason: 'CLOSED_PERMANENTLY' },
+    { poi_id: 12, poi_name: '琉球茶房', status: 'missing', reason: 'NO_HOURS_DATA' },
+  ],
+};
+const DAYS_WITH_ISSUES = [
+  { dayNum: 1, timeline: [
+    { id: 101, stopPois: [{ poiId: 1, sortOrder: 1 }] },
+    { id: 102, stopPois: [{ poiId: 12, sortOrder: 1 }] },
+  ] },
+  { dayNum: 2, timeline: [{ id: 201, stopPois: [{ poiId: 11, sortOrder: 1 }] }] },
+];
+
+function mockPoiHealth(poiHealth: () => Response, days: unknown = DAYS_WITH_ISSUES, report: unknown = null) {
+  apiFetchRawMock.mockReset();
+  apiFetchRawMock.mockImplementation(async (path: string) => {
+    if (path.includes('/days?all=1')) return makeResponse(days);
+    if (path.endsWith('/health-check')) return makeResponse({ report });
+    if (path.endsWith('/health')) return poiHealth();
+    return makeResponse({ id: 'T1', title: '2026 沖繩七日遊' });
+  });
+}
+
 function mockSequence(responses: Response[]) {
   apiFetchRawMock.mockReset();
   let i = 0;
@@ -61,6 +88,7 @@ function mockSequence(responses: Response[]) {
         { dayNum: 1, timeline: [{ id: 1 }, { id: 2 }, { id: 3 }] },
       ]);
     }
+    if (path.endsWith('/health')) return makeResponse(NO_POI_ISSUES);
     // Trip name request 永遠回 same trip
     if (path.startsWith('/trips/T1') && !path.includes('/health-check')) {
       return makeResponse({ id: 'T1', title: '2026 沖繩七日遊' });
@@ -114,10 +142,8 @@ describe('TripHealthCheckPage', () => {
     mockSequence([makeResponse({ report: null })]);
     renderPage();
 
-    const ask = await screen.findByRole('button', { name: '請你的 Bot 處理' });
-    await waitFor(() => expect(screen.getByTestId('ai-health-title').textContent).toBe('2026 沖繩七日遊'));
-    fireEvent.click(ask);
-    expect(screen.getByTestId('ask-bot-command').textContent).toBe('幫我健檢『2026 沖繩七日遊』');
+    await screen.findByRole('heading', { name: '請你的 Bot 處理' });
+    await waitFor(() => expect(screen.getByTestId('ask-bot-command').textContent).toBe('幫我健檢『2026 沖繩七日遊』'));
     fireEvent.click(screen.getByRole('button', { name: '複製指令' }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('幫我健檢『2026 沖繩七日遊』'));
     expect(await screen.findByRole('button', { name: '已複製指令' })).toBeTruthy();
@@ -131,7 +157,7 @@ describe('TripHealthCheckPage', () => {
 
     await waitFor(() => expect(screen.getByTestId('ai-health-empty')).toBeTruthy());
     expect(screen.queryByTestId('ai-health-ask-bot')).toBeNull();
-    expect(screen.queryByRole('button', { name: '請你的 Bot 處理' })).toBeNull();
+    expect(screen.queryByText('請你的 Bot 處理')).toBeNull();
   });
 
   it('檢視成員的空狀態只說尚未有健檢報告，不提請 Bot', async () => {
@@ -178,7 +204,7 @@ describe('TripHealthCheckPage', () => {
     expect(screen.getByTestId('ai-health-source').textContent).toBe('產生於 2026/12/10');
   });
 
-  it('completed state — render severity groups + counts，沒有重新生成按鈕', async () => {
+  it('上方寫幾件事可以調整與高、中、低數量，沒有重新生成按鈕', async () => {
     mockSequence([
       makeResponse({
         report: {
@@ -202,9 +228,10 @@ describe('TripHealthCheckPage', () => {
     await waitFor(() => {
       expect(screen.getByTestId('ai-health-results')).toBeTruthy();
     });
-    expect(screen.getByTestId('ai-health-group-high')).toBeTruthy();
-    expect(screen.getByTestId('ai-health-group-medium')).toBeTruthy();
-    expect(screen.getByTestId('ai-health-group-low')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: '3 件事可以調整' })).toBeTruthy();
+    expect(within(screen.getByRole('list', { name: '建議數量' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['高優先1', '中等1', '低1']);
+    await waitFor(() => expect(screen.getByTestId('ai-health-hero').textContent).toContain('1 天、3 個停留點'));
+    expect(screen.queryByTestId('ai-health-clean')).toBeNull();
     expect(screen.getByText('Day 3 行程過密')).toBeTruthy();
     expect(screen.queryByTestId('ai-health-start-btn')).toBeNull();
   });
@@ -222,7 +249,25 @@ describe('TripHealthCheckPage', () => {
     renderPage();
 
     await waitFor(() => expect(screen.getByTestId('ai-health-noissues')).toBeTruthy());
-    expect(screen.getByText('看起來沒有問題')).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 2, name: '看起來沒有問題' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: '沒有問題' }).textContent).toBe('沒有問題時間移動餐飲景點住宿');
+  });
+
+  const CLEAN_REPORT = { tripId: 'T1', userId: 'u1', status: 'completed', requestId: null, findings: [], createdAt: '2026-12-10 04:00:00', completedAt: '2026-12-10 04:00:00' };
+
+  it('沒有建議但有歇業或缺資料的景點：標題寫「N 個景點要留意」', async () => {
+    mockPoiHealth(() => makeResponse(POI_ISSUES), DAYS_WITH_ISSUES, CLEAN_REPORT);
+    renderPage();
+    expect(await screen.findByRole('heading', { level: 2, name: '2 個景點要留意' })).toBeTruthy();
+    expect(screen.queryByText('看起來沒有問題')).toBeNull();
+  });
+
+  it('沒有建議、景點狀態讀不到時，不說沒有問題', async () => {
+    mockPoiHealth(() => makeResponse({}, false, 500), DAYS_WITH_ISSUES, CLEAN_REPORT);
+    renderPage();
+    expect(await screen.findByText(/無法讀取景點狀態/)).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: '行程安排沒有建議' })).toBeTruthy();
+    expect(screen.queryByText('看起來沒有問題')).toBeNull();
   });
 
   it('讀取失敗顯示重試，重試成功後顯示報告', async () => {
@@ -245,7 +290,7 @@ describe('TripHealthCheckPage', () => {
     expect(screen.queryByTestId('ai-health-read-error')).toBeNull();
   });
 
-  it('Phase 2: dimension chip + suggestion 顯示', async () => {
+  it('依面向分組，寫出優先程度與建議；沒有建議的面向列在「沒有問題」', async () => {
     mockSequence([
       makeResponse({
         report: {
@@ -280,14 +325,17 @@ describe('TripHealthCheckPage', () => {
     await waitFor(() => {
       expect(screen.getByTestId('ai-health-results')).toBeTruthy();
     });
-    expect(screen.getByTestId('ai-health-finding-dimension-high-0').textContent).toBe('時間');
-    expect(screen.getByTestId('ai-health-finding-dimension-medium-0').textContent).toBe('餐飲');
-    expect(screen.getByTestId('ai-health-finding-suggestion-high-0')).toBeTruthy();
-    expect(screen.getByText('把末站換成更近的景點')).toBeTruthy();
-    expect(screen.queryByTestId('ai-health-finding-suggestion-medium-0')).toBeNull();
+    const timing = screen.getByRole('group', { name: '時間' });
+    expect(timing.textContent).toContain('高優先 · 17:10 結束');
+    expect(within(timing).getByText('建議：把末站換成更近的景點')).toBeTruthy();
+    const meals = screen.getByRole('group', { name: '餐飲' });
+    expect(meals.textContent).toContain('中等 · 11:30–14:30 連續景點');
+    expect(meals.textContent).not.toContain('建議');
+    expect(within(meals).queryByRole('button')).toBeNull();
+    expect(screen.getByRole('group', { name: '沒有問題' }).textContent).toBe('沒有問題移動景點住宿');
   });
 
-  it('Phase 2: action_target.entry_id → 「前往景點」優先於 day-only button', async () => {
+  it('Phase 2: action_target.entry_id → 「前往停留點」優先於 day-only button', async () => {
     mockSequence([
       makeResponse({
         report: {
@@ -314,8 +362,7 @@ describe('TripHealthCheckPage', () => {
     await waitFor(() => {
       expect(screen.getByTestId('ai-health-results')).toBeTruthy();
     });
-    const entryBtn = screen.getByTestId('ai-health-finding-goto-entry-high-0');
-    expect(entryBtn.textContent).toBe('前往景點');
+    const entryBtn = screen.getByRole('button', { name: /前往停留點/ });
     expect(screen.queryByText('前往 Day 2')).toBeNull();
     fireEvent.click(entryBtn);
     expect(navigateMock).toHaveBeenCalledWith('/trip/T1/stop/42/edit');
@@ -343,8 +390,125 @@ describe('TripHealthCheckPage', () => {
     await waitFor(() => {
       expect(screen.getByTestId('ai-health-results')).toBeTruthy();
     });
-    const dayBtn = screen.getByText('前往 Day 3');
+    const dayBtn = screen.getByRole('button', { name: /前往 Day 3/ });
     fireEvent.click(dayBtn);
-    expect(navigateMock).toHaveBeenCalledWith('/trip/T1?day=3');
+    expect(navigateMock).toHaveBeenCalledWith('/trips?selected=T1#day3', { state: { jumpToDay: true } });
+  });
+});
+
+describe('TripHealthCheckPage — 景點狀態（#1929）', () => {
+  it('還沒有報告時，上方有數量，清單列出名稱、位置與原因，點了到該停留點', async () => {
+    mockPoiHealth(() => makeResponse(POI_ISSUES));
+    renderPage();
+
+    const section = await screen.findByRole('region', { name: '景點狀態' });
+    expect(screen.getByTestId('ai-health-empty')).toBeTruthy();
+    expect(screen.getByTestId('ai-health-poi-counts').textContent).toBe('已歇業 1缺少資料 1');
+
+    const rows = within(section).getAllByRole('listitem');
+    expect(rows).toHaveLength(2);
+    expect(rows[0]!.textContent).toContain('舊海軍壕');
+    expect(rows[0]!.textContent).toContain('Day 2 第 1 站 · 已永久歇業');
+    expect(rows[1]!.textContent).toContain('琉球茶房');
+    expect(rows[1]!.textContent).toContain('Day 1 第 2 站 · 缺少營業資料');
+    expect(within(rows[0]!).getByRole('link').getAttribute('href')).toBe('/trip/T1/stop/201/edit');
+    expect(within(rows[1]!).getByRole('link').getAttribute('href')).toBe('/trip/T1/stop/102/edit');
+  });
+
+  it('沒有問題時說明目前都正常，上方不顯示數量', async () => {
+    mockPoiHealth(() => makeResponse(NO_POI_ISSUES));
+    renderPage();
+
+    const section = await screen.findByRole('region', { name: '景點狀態' });
+    expect(await within(section).findByText('景點狀態看起來正常')).toBeTruthy();
+    expect(within(section).queryByRole('link')).toBeNull();
+    expect(screen.queryByTestId('ai-health-poi-counts')).toBeNull();
+  });
+
+  it('行程還沒有停留點時不說景點正常', async () => {
+    mockPoiHealth(() => makeResponse(NO_POI_ISSUES), [{ dayNum: 1, timeline: [] }]);
+    renderPage();
+
+    await screen.findByTestId('ai-health-empty');
+    await waitFor(() => expect(screen.queryByRole('region', { name: '景點狀態' })).toBeNull());
+  });
+
+  it('載入失敗不影響報告，重試後列出景點', async () => {
+    let fail = true;
+    mockPoiHealth(() => (fail ? makeResponse({}, false, 500) : makeResponse(POI_ISSUES)));
+    renderPage();
+
+    const section = await screen.findByRole('region', { name: '景點狀態' });
+    expect((await within(section).findByRole('alert')).textContent).toContain('無法讀取景點狀態');
+    expect(screen.getByTestId('ai-health-empty')).toBeTruthy();
+    expect(within(section).queryByText('景點狀態看起來正常')).toBeNull();
+    fail = false;
+    fireEvent.click(within(section).getByRole('button', { name: '重試讀取景點狀態' }));
+    expect(await within(section).findByText('舊海軍壕')).toBeTruthy();
+    expect(within(section).queryByRole('alert')).toBeNull();
+  });
+
+  it('同一景點在多個停留點時，數量只算一個，每個停留點各有連結', async () => {
+    mockPoiHealth(
+      () => makeResponse({ version: 1, closed: 1, missing: 0, items: [POI_ISSUES.items[0]] }),
+      [
+        { dayNum: 3, timeline: [{ id: 301, stopPois: [{ poiId: 5, sortOrder: 1 }, { poiId: 11, sortOrder: 2 }] }] },
+        { dayNum: 2, timeline: [{ id: 201, stopPois: [{ poiId: 11, sortOrder: 1 }] }] },
+      ],
+    );
+    renderPage();
+
+    const section = await screen.findByRole('region', { name: '景點狀態' });
+    await within(section).findByText('舊海軍壕');
+    expect(screen.getByTestId('ai-health-poi-counts').textContent).toBe('已歇業 1');
+    expect(within(section).getAllByText('舊海軍壕')).toHaveLength(1);
+    expect(within(section).getAllByText('已永久歇業')).toHaveLength(1);
+    const links = within(section).getAllByRole('link');
+    expect(links.map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['Day 2 第 1 站', '/trip/T1/stop/201/edit'],
+      ['Day 3 第 1 站備選', '/trip/T1/stop/301/edit'],
+    ]);
+  });
+
+  it('行程裡找不到對應停留點時仍列出景點，但不做成連結', async () => {
+    mockPoiHealth(() => makeResponse(POI_ISSUES), [{ dayNum: 1, timeline: [{ id: 101, stopPois: [{ poiId: 1, sortOrder: 1 }] }] }]);
+    renderPage();
+
+    const section = await screen.findByRole('region', { name: '景點狀態' });
+    expect(await within(section).findByText('舊海軍壕')).toBeTruthy();
+    expect(within(section).queryByRole('link')).toBeNull();
+  });
+
+  it.each([
+    ['CLOSED_TEMPORARILY', 'closed', '暫時歇業'],
+    ['MISSING_HOURS', 'missing', '缺少營業資料'],
+    ['搬到新址', 'closed', '搬到新址'],
+    ['SOMETHING_NEW', 'closed', '店家可能已歇業'],
+    ['SOMETHING_NEW', 'missing', '店家資料不完整'],
+  ])('原因 %s（%s）顯示「%s」', async (reason, status, label) => {
+    mockPoiHealth(() => makeResponse({
+      version: 1, closed: status === 'closed' ? 1 : 0, missing: status === 'missing' ? 1 : 0,
+      items: [{ poi_id: 11, poi_name: '舊海軍壕', status, reason }],
+    }));
+    renderPage();
+
+    expect(await screen.findByText(`Day 2 第 1 站 · ${label}`)).toBeTruthy();
+  });
+
+  it('檢視成員看得到清單，連結與報告的「前往停留點」都到行程裡的停留點，不進編輯頁', async () => {
+    myTripsMock.mockReturnValue({ trips: [{ tripId: 'T1', name: 't', role: 'viewer' }], status: 'ready' });
+    mockPoiHealth(() => makeResponse(POI_ISSUES), DAYS_WITH_ISSUES, {
+      tripId: 'T1', userId: 'u1', status: 'completed', requestId: null,
+      findings: [{ severity: 'high', title: 'X', description: 'd', actionTarget: { day: 2, entryId: 201 } }],
+      createdAt: '2026-12-10 04:00:00', completedAt: '2026-12-10 04:00:00',
+    });
+    renderPage();
+
+    const section = await screen.findByRole('region', { name: '景點狀態' });
+    const row = (await within(section).findByText('舊海軍壕')).closest('a')!;
+    expect(row.getAttribute('href')).toBe('/trips?selected=T1&focus=201&focusDay=2');
+    expect(document.querySelector('a[href*="/edit"]')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /前往停留點/ }));
+    expect(navigateMock).toHaveBeenCalledWith('/trips?selected=T1&focus=201&focusDay=2', { state: { scrollAnchor: 'entry-201' } });
   });
 });

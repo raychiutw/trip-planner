@@ -1,7 +1,7 @@
 /**
  * TripTimePicker scoped styles.
  *
- * Trigger reuses tp-input-short solo visual (22px bold center, 44px).
+ * Trigger: 22px bold center, 44px.
  * Popover: 2-column scrolling lists (hour + minute).
  */
 export const TRIP_TIME_PICKER_STYLES = `
@@ -20,7 +20,7 @@ export const TRIP_TIME_PICKER_STYLES = `
   min-height: var(--spacing-tap-min, 44px);
   border: 1.5px solid var(--color-border);
   border-radius: var(--radius-md);
-  background-color: var(--color-background);
+  background-color: var(--color-secondary);
   color: var(--color-foreground);
   font: inherit;
   font-size: 1.375rem;
@@ -40,7 +40,7 @@ export const TRIP_TIME_PICKER_STYLES = `
   border-color: var(--color-accent);
 }
 .tp-time-trigger[data-open] {
-  box-shadow: 0 0 0 3px var(--color-accent-subtle);
+  box-shadow: 0 0 0 3px var(--color-accent-bg);
 }
 .tp-time-trigger:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
 .tp-time-trigger:disabled {
@@ -65,7 +65,7 @@ export const TRIP_TIME_PICKER_STYLES = `
 
 /* === Popover === */
 .tp-time-popover {
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1.5px solid var(--color-border);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-lg);
@@ -77,78 +77,6 @@ export const TRIP_TIME_PICKER_STYLES = `
 @keyframes tp-time-pop {
   from { opacity: 0; transform: translateY(-4px); }
   to { opacity: 1; transform: translateY(0); }
-}
-
-.tp-time-cols {
-  display: flex;
-  gap: 12px;
-}
-.tp-time-col {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-width: 72px;
-}
-.tp-time-col-label {
-  text-align: center;
-  font-size: var(--font-size-footnote);
-  font-weight: 700;
-  color: var(--color-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--color-border);
-  margin-bottom: 6px;
-}
-.tp-time-col-scroll {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  height: 240px;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scroll-snap-type: y proximity;
-  padding: 4px 2px;
-}
-.tp-time-col-scroll::-webkit-scrollbar {
-  width: 4px;
-}
-.tp-time-col-scroll::-webkit-scrollbar-thumb {
-  background: var(--color-border);
-  border-radius: var(--radius-full);
-}
-
-.tp-time-cell {
-  flex-shrink: 0;
-  width: 100%;
-  min-height: 40px;
-  padding: 8px 12px;
-  border: none;
-  background: transparent;
-  border-radius: var(--radius-md);
-  font: inherit;
-  font-size: 1.125rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--color-foreground);
-  cursor: pointer;
-  transition: background-color var(--transition-duration-fast), color var(--transition-duration-fast);
-  scroll-snap-align: center;
-  text-align: center;
-}
-.tp-time-cell:hover {
-  background: var(--color-accent-subtle);
-  color: var(--color-accent-deep);
-}
-.tp-time-cell.is-selected {
-  background: var(--color-accent-fill);
-  color: var(--color-accent-foreground);
-  font-weight: 700;
-}
-.tp-time-cell:focus-visible {
-  outline: 2px solid var(--color-focus-ring);
-  outline-offset: 2px;
-  box-shadow: 0 0 0 2px var(--color-background);
 }
 
 /* clearable：popover 底部「清除時間」按鈕（把值設回空字串）。 */
@@ -164,7 +92,7 @@ export const TRIP_TIME_PICKER_STYLES = `
   padding: 0 18px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-full);
-  background: var(--color-background);
+  background: var(--color-tertiary);
   color: var(--color-muted);
   font: inherit;
   font-size: var(--font-size-footnote);

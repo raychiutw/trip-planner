@@ -25,8 +25,9 @@ export interface TripSelectProps<V extends string | number> {
   disabled?: boolean;
   className?: string;
   id?: string;
-  /** 'default' = 44px form field; 'pill' = 32px compact toolbar pill. */
-  variant?: 'default' | 'pill';
+  /** 'default' = 44px form field; 'pill' = 32px compact toolbar pill; 'menu' = 表單列裡的選單欄位（無底、上下箭頭）; 'value' = 36px 灰底膠囊。 */
+  variant?: 'default' | 'pill' | 'menu' | 'value';
+  display?: string;
 }
 
 export function TripSelect<V extends string | number>({
@@ -39,9 +40,11 @@ export function TripSelect<V extends string | number>({
   className,
   id,
   variant = 'default',
+  display: shortText,
 }: TripSelectProps<V>) {
   const current = options.find((opt) => opt.value === value);
-  const display = current?.label ?? placeholder;
+  const label = current?.label ?? placeholder;
+  const display = shortText ?? label;
   const isPlaceholder = !current;
   const rootClass = `tp-select tp-select--${variant} ${className ?? ''}`.trim();
   const triggerClass = `tp-select-trigger ${isPlaceholder ? 'is-placeholder' : ''}`;
@@ -54,15 +57,15 @@ export function TripSelect<V extends string | number>({
           id={id}
           className={triggerClass}
           // WCAG 2.5.3 Label in Name：無障礙名稱必須包含畫面上看得到的目前值。
-          aria-label={ariaLabel ? `${ariaLabel} ${display}` : undefined}
+          aria-label={ariaLabel ? `${ariaLabel} ${label}${shortText ? ` ${shortText}` : ''}` : undefined}
         >
           <span className="tp-select-value">{display}</span>
           <svg className="tp-select-chev" viewBox="0 0 20 20" aria-hidden="true">
-            <path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            <path d={variant === 'menu' ? 'M6 8l4-4 4 4M6 12l4 4 4-4' : 'M5 8l5 5 5-5'} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </ListboxButton>
         <ListboxOptions
-          anchor={{ to: 'bottom start', gap: 8 }}
+          anchor={{ to: variant === 'menu' ? 'bottom end' : 'bottom start', gap: 8 }}
           className="tp-select-list"
         >
           {options.map((opt) => (

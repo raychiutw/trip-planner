@@ -29,7 +29,7 @@ const SCOPED_STYLES = `
 .tp-confirm-modal {
   width: min(420px, 100%);
   border-radius: var(--radius-xl);
-  background: var(--color-background);
+  background: var(--color-secondary);
   color: var(--color-foreground);
   box-shadow: var(--shadow-lg);
   border: 1px solid var(--color-border);
@@ -72,41 +72,7 @@ const SCOPED_STYLES = `
 .tp-confirm-actions {
   display: flex; gap: 8px; flex-wrap: wrap;
 }
-.tp-confirm-btn {
-  flex: 1; min-width: 112px;
-  min-height: var(--spacing-tap-min);
-  border-radius: var(--radius-full);
-  font: inherit;
-  font-weight: 700;
-  font-size: var(--font-size-footnote);
-  cursor: pointer;
-  border: 1px solid;
-  transition: background 120ms, border-color 120ms;
-}
-.tp-confirm-btn-cancel {
-  background: var(--color-secondary);
-  color: var(--color-foreground);
-  border-color: var(--color-border);
-}
-.tp-confirm-btn-cancel:hover { background: var(--color-tertiary); border-color: var(--color-line-strong); }
-.tp-confirm-btn-cancel:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; box-shadow: 0 0 0 2px var(--color-background); }
-
-.tp-confirm-btn-danger {
-  background: var(--color-priority-high-dot);
-  color: var(--color-accent-foreground);
-  border-color: var(--color-priority-high-dot);
-}
-.tp-confirm-btn-danger:hover { filter: brightness(0.92); }
-.tp-confirm-btn-danger:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; box-shadow: 0 0 0 2px var(--color-background); }
-.tp-confirm-btn-danger:disabled { opacity: 0.6; cursor: not-allowed; }
-.tp-confirm-btn-primary {
-  background: var(--color-accent-fill);
-  color: var(--color-accent-foreground);
-  border-color: var(--color-accent-fill);
-}
-.tp-confirm-btn-primary:hover { filter: brightness(0.92); }
-.tp-confirm-btn-primary:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; box-shadow: 0 0 0 2px var(--color-background); }
-.tp-confirm-btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+.tp-confirm-btn { flex: 1; }
 `;
 
 export interface ConfirmModalProps {
@@ -202,7 +168,7 @@ export default function ConfirmModal({
             <button
               ref={cancelRef}
               type="button"
-              className="tp-confirm-btn tp-confirm-btn-cancel"
+              className="tp-confirm-btn tp-btn tp-confirm-btn-cancel"
               onClick={onCancel}
               disabled={busy}
               data-testid="confirm-modal-cancel"
@@ -212,7 +178,7 @@ export default function ConfirmModal({
             <button
               ref={confirmRef}
               type="button"
-              className={`tp-confirm-btn ${confirmTone === 'primary' ? 'tp-confirm-btn-primary' : 'tp-confirm-btn-danger'}`}
+              className={`tp-confirm-btn tp-btn ${confirmTone === 'primary' ? 'tp-confirm-btn-primary tp-btn-primary' : 'tp-confirm-btn-danger tp-btn-destructive'}`}
               onClick={onConfirm}
               disabled={busy || confirmDisabled}
               data-testid="confirm-modal-confirm"

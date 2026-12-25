@@ -1,11 +1,9 @@
 // @ts-check
 /**
- * QA flows E2E — 4 個核心使用者流程
+ * QA flows E2E — 3 個核心使用者流程
  *
  * 1. 新增行程 (NewTripPage /trips/new)
  *    POST /api/trips → navigate /trips?selected=:id
- * 2. 新增景點 (AddStopPage /trip/:id/add-stop?day=N)
- *    custom tab → 填 title → 完成 → POST /api/trips/:id/days/:n/entries
  * 3. 搜尋景點加入收藏 (ExplorePage)
  *    搜尋 → 點 heart → POST /api/poi-favorites → saved view 出現
  * 4. 移除收藏 (ExplorePage saved view)
@@ -40,13 +38,14 @@ test.describe('QA Flow 1 — 新增行程', () => {
     await expect(page.getByTestId('new-trip-page')).toBeVisible();
 
     // 搜尋目的地 → mock 回沖繩美麗海水族館 (place_id ChIJPZ5hUjH65DQR_p_dD3CmCOo)
-    await page.getByTestId('new-trip-destination-input').fill('沖繩');
-    await expect(page.getByTestId('new-trip-dest-dropdown')).toBeVisible();
-    await page.getByTestId('new-trip-dest-result-ChIJPZ5hUjH65DQR_p_dD3CmCOo').click();
-    await expect(page.getByTestId('new-trip-destination-row-ChIJPZ5hUjH65DQR_p_dD3CmCOo')).toBeVisible();
+    await page.getByTestId('new-trip-destinations').click();
+    await page.getByTestId('destination-search-input').fill('沖繩');
+    await expect(page.getByTestId('destination-results')).toBeVisible();
+    await page.getByTestId('destination-result-ChIJPZ5hUjH65DQR_p_dD3CmCOo').click();
+    await expect(page.getByTestId('destination-selected-ChIJPZ5hUjH65DQR_p_dD3CmCOo')).toBeVisible();
+    await page.getByRole('button', { name: '返回', exact: true }).click();
 
-    // 預設 dateMode = select → 用 TripDatePicker helper 選 start/end
-    // (v2.33.17 之後 native <input type="date"> 已換成 TripDatePicker)
+    // 預設「固定日期」→ 日期在欄位下方展開
     await pickDate(page, 'new-trip-start-input', '2026-08-01');
     await pickDate(page, 'new-trip-end-input', '2026-08-05');
 
@@ -67,43 +66,6 @@ test.describe('QA Flow 1 — 新增行程', () => {
   });
 });
 
-test.describe('QA Flow 2 — 新增景點 (custom tab wedge guard)', () => {
-  // v2.31.94：自訂 tab 新 contract — 必須 title + map pin coord 雙備齊才能 submit
-  // (per design doc wedge: 保證有 coord 才能 submit)。POST entries 流程移到 search
-  // tab E2E 覆蓋 (search 路徑無 map 依賴) — 此 test 改驗 guard 行為。
-  test('custom tab title-only 維持 disabled — 無 map pin coord 不能 submit', async ({ page }, testInfo) => {
-    // v2.31.94 設計：mobile 切自訂 tab 會 redirect 到 /add-custom-stop，testid 不同。
-    // 本 test 鎖 desktop inline tab 路徑（map IME wedge）。mobile fullpage 由
-    // add-custom-stop tests 覆蓋。
-    testInfo.skip(testInfo.project.name.startsWith('mobile-'), 'desktop-only inline tab; mobile uses /add-custom-stop fullpage');
-    /** @type {string[]} */
-    const entryPostUrls = [];
-    page.on('request', (req) => {
-      if (req.method() === 'POST' && /\/api\/trips\/[^/]+\/days\/\d+\/entries$/.test(req.url())) {
-        entryPostUrls.push(req.url());
-      }
-    });
-
-    await page.goto('/trip/okinawa-trip-2026-Ray');
-    await page.goto('/trip/okinawa-trip-2026-Ray/add-stop?day=1');
-    await expect(page.getByTestId('add-stop-page')).toBeVisible();
-
-    await page.getByTestId('add-stop-tab-custom').click();
-    await page.getByTestId('add-stop-custom-title').fill('海邊散步 — QA test');
-
-    // CI 無 Google Maps browser key → map fail-load → customCoord 永遠 null →
-    // 完成 disabled，不會 fire POST entries。確認 guard 阻擋。
-    // rev2「6 條全接」：桌機 add-stop 改右欄 stack panel（無 titlebar confirm）→
-    // 驗標題列右側完成鈕 disabled（#1559：stack 模式唯一 confirm 入口）。
-    const bottomConfirm = page.getByTestId('add-stop-confirm'); // #1559：已在標題列，變數名沿用
-    await expect(bottomConfirm).toBeDisabled();
-
-    // 確認沒 POST 漏出去
-    await page.waitForTimeout(500);
-    expect(entryPostUrls.length).toBe(0);
-  });
-});
-
 test.describe('QA Flow 3 — 搜尋景點加入收藏', () => {
   test('Explore 搜尋 → 點 heart → POST /api/poi-favorites → 切到 /favorites 看到該 POI (v2.21.0)', async ({ page }) => {
     /** @type {string[]} */
@@ -119,7 +81,7 @@ test.describe('QA Flow 3 — 搜尋景點加入收藏', () => {
 
     // 搜尋
     await page.getByTestId('explore-search-input').fill('沖繩');
-    await page.getByTestId('explore-search-submit').click();
+    await page.getByTestId('explore-search-input').press('Enter');
 
     // mock results → place_id ChIJPZ5hUjH65DQR_p_dD3CmCOo 卡片
     const heartBtn = page.getByTestId('explore-save-btn-ChIJPZ5hUjH65DQR_p_dD3CmCOo');
@@ -151,7 +113,7 @@ test.describe('QA Flow 4 — 移除收藏 (v2.22.0 PoiFavoritesPage)', () => {
     // Step 1: 先 explore 加一個收藏
     await page.goto('/explore');
     await page.getByTestId('explore-search-input').fill('沖繩');
-    await page.getByTestId('explore-search-submit').click();
+    await page.getByTestId('explore-search-input').press('Enter');
     await Promise.all([
       page.waitForResponse((res) => /\/api\/poi-favorites$/.test(res.url()) && res.request().method() === 'POST'),
       page.getByTestId('explore-save-btn-ChIJPZ5hUjH65DQR_p_dD3CmCOo').click(),
@@ -162,7 +124,9 @@ test.describe('QA Flow 4 — 移除收藏 (v2.22.0 PoiFavoritesPage)', () => {
     await expect(page.getByTestId('favorites-page')).toBeVisible();
     await expect(page.getByTestId('favorites-count')).toContainText('1 個');
 
-    // Step 3: 勾選第一張卡
+    // Step 3: 進入多選，勾選第一筆
+    await page.getByTestId('favorites-more-trigger').click();
+    await page.getByTestId('favorites-select-trigger').click();
     const firstCheck = page.locator('[data-testid^="favorites-check-"]').first();
     await firstCheck.check();
 
@@ -224,7 +188,7 @@ test.describe('QA Flow 5 — 編輯行程 (v2.33.108 auto-save)', () => {
   });
 });
 
-test.describe('QA Flow 6 — 編輯景點 (note inline, v2.33.108 auto-save)', () => {
+test.describe('QA Flow 6 — 編輯停留點 (note inline, v2.33.108 auto-save)', () => {
   test('TimelineRail 展開 entry → 編輯備註 → onBlur → PATCH /api/trips/:id/entries/:eid/pois/:poiId (v2.43.0 per-POI 備註)', async ({ page }) => {
     /** @type {string[]} */
     const patches = [];
@@ -254,12 +218,12 @@ test.describe('QA Flow 6 — 編輯景點 (note inline, v2.33.108 auto-save)', (
   });
 });
 
-test.describe('QA Flow 7 — 移動景點 (cross-day)', () => {
-  test('開 ⋯ menu → 移到其他天 → 選 day 2 → 確認 → PATCH { day_id }', async ({ page }) => {
+test.describe('QA Flow 7 — 移動停留點 (cross-day)', () => {
+  test('開 ⋯ menu → 移到其他天 → 選 day 2 → 確認 → 依開始時間排進 Day 2', async ({ page }) => {
     /** @type {Array<{url: string, body: string | null}>} */
     const patches = [];
     page.on('request', (req) => {
-      if (req.method() === 'PATCH' && /\/api\/trips\/[^/]+\/entries\/\d+$/.test(req.url())) {
+      if (req.method() === 'PATCH' && /\/api\/trips\/[^/]+\/entries\/batch$/.test(req.url())) {
         patches.push({ url: req.url(), body: req.postData() });
       }
     });
@@ -284,12 +248,14 @@ test.describe('QA Flow 7 — 移動景點 (cross-day)', () => {
     // ALLOWED_FIELDS (functions/api/trips/[id]/entries/[eid].ts:28 + `'day_id' in body`).
     // The prior `dayId` (camelCase) was never read by the backend → move was a no-op;
     // this mock-API test asserted the broken shape and passed as a false green.
-    expect(body.day_id).toBe(2);
+    expect(patches).toHaveLength(1);
+    expect(body.updates.filter((u) => 'day_id' in u)).toEqual([{ id: 101, day_id: 2, sort_order: expect.any(Number) }]);
+    expect(body.updates.map((u) => u.sort_order)).toEqual(body.updates.map((_, i) => i));
   });
 });
 
-test.describe('QA Flow 8 — 刪除景點', () => {
-  test('開 ⋯ menu → 刪除景點 → ConfirmModal 確認 → DELETE /api/trips/:id/entries/:eid', async ({ page }) => {
+test.describe('QA Flow 8 — 刪除停留點', () => {
+  test('開 ⋯ menu → 刪除停留點 → ConfirmModal 確認 → DELETE /api/trips/:id/entries/:eid', async ({ page }) => {
     /** @type {string[]} */
     const deletes = [];
     page.on('request', (req) => {
@@ -359,7 +325,7 @@ test.describe('QA Flow 10 — 帳號頁', () => {
       await expect(page.getByTestId(`account-row-${key}`)).toBeVisible();
     }
 
-    // 「開發者選項」 to=/developer/apps (regression: AccountPage.tsx 原 to=/settings/developer-apps 404,
+    // 「開發者應用」 to=/developer/apps (regression: AccountPage.tsx 原 to=/settings/developer-apps 404,
     // 1c15055 修。此 spec lock canonical route。)
     const devRow = page.getByTestId('account-row-developer');
     await expect(devRow).toHaveAttribute('href', '/developer/apps');

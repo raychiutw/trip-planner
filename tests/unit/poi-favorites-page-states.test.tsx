@@ -31,6 +31,7 @@ vi.mock('react-router-dom', async () => {
   return { ...actual, useNavigate: () => navigateMock };
 });
 
+import { chooseFavorite } from './__helpers__/favorites';
 import PoiFavoritesPage from '../../src/pages/PoiFavoritesPage';
 
 const SAMPLE_ROW = {
@@ -112,6 +113,22 @@ describe('PoiFavoritesPage — 8-state matrix', () => {
     expect(screen.getByTestId('favorites-clear-filters')).toBeTruthy();
   });
 
+  it('套用的篩選逐項寫在清單上方，各自可清除；清除搜尋文字不影響篩選', async () => {
+    apiFetchMock.mockResolvedValue([makeRow(1, { poiType: 'restaurant' }), makeRow(2, { poiType: 'attraction' })]);
+    renderPage();
+    await screen.findByTestId('favorites-card-1');
+    expect(screen.queryByRole('group', { name: '套用中的篩選' })).toBeNull();
+    fireEvent.click(screen.getByTestId('favorites-type-attraction'));
+    const clear = screen.getByRole('button', { name: /景點.*清除/ });
+    fireEvent.change(screen.getByTestId('favorites-search-input'), { target: { value: '找不到的字' } });
+    fireEvent.click(screen.getByRole('button', { name: '清除文字' }));
+    expect(screen.queryByTestId('favorites-card-1')).toBeNull();
+    expect(screen.getByTestId('favorites-card-2')).toBeTruthy();
+    fireEvent.click(clear);
+    expect(screen.getByTestId('favorites-card-1')).toBeTruthy();
+    expect(screen.queryByRole('group', { name: '套用中的篩選' })).toBeNull();
+  });
+
   it('state=error: role="alert" + retry button', async () => {
     apiFetchMock.mockRejectedValue(new Error('5xx'));
     renderPage();
@@ -121,12 +138,12 @@ describe('PoiFavoritesPage — 8-state matrix', () => {
     expect(screen.getByTestId('favorites-error-retry')).toBeTruthy();
   });
 
-  it('state=data: grid + per-card add-to-trip link 永遠存在', async () => {
+  it('state=data: 每一列都有「…」', async () => {
     apiFetchMock.mockResolvedValue([makeRow(1), makeRow(2)]);
     renderPage();
     await waitFor(() => expect(screen.getByTestId('favorites-card-1')).toBeTruthy());
-    expect(screen.getByTestId('favorites-add-to-trip-1')).toBeTruthy();
-    expect(screen.getByTestId('favorites-add-to-trip-2')).toBeTruthy();
+    expect(screen.getByTestId('favorites-more-1')).toBeTruthy();
+    expect(screen.getByTestId('favorites-more-2')).toBeTruthy();
   });
 
   it('state=optimistic-delete: deleting card 加 aria-live="polite"', async () => {
@@ -138,7 +155,7 @@ describe('PoiFavoritesPage — 8-state matrix', () => {
     renderPage();
     await waitFor(() => expect(screen.getByTestId('favorites-card-1')).toBeTruthy());
     // select + delete
-    fireEvent.click(screen.getByTestId('favorites-check-1'));
+    chooseFavorite(1);
     fireEvent.click(screen.getByTestId('favorites-delete-selected'));
     // confirm modal
     await waitFor(() => expect(screen.getByTestId('confirm-modal-confirm')).toBeTruthy());
@@ -158,7 +175,7 @@ describe('PoiFavoritesPage — 8-state matrix', () => {
     });
     renderPage();
     await waitFor(() => expect(screen.getByTestId('favorites-card-1')).toBeTruthy());
-    fireEvent.click(screen.getByTestId('favorites-check-1'));
+    chooseFavorite(1);
     fireEvent.click(screen.getByTestId('favorites-check-2'));
     const toolbar = screen.getByTestId('favorites-toolbar');
     expect(toolbar.getAttribute('role')).toBe('region');

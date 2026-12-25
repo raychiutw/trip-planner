@@ -54,10 +54,10 @@ const PoiStatusBadgeStyles = `
 }
 .tp-badge.is-warning .tp-badge-dot { background: var(--color-warning, #C88500); }
 .tp-badge.is-destructive {
-  background: var(--color-destructive-bg, #FDECEC);
-  color: var(--color-destructive, #C13515);
+  background: var(--color-destructive-bg);
+  color: var(--color-destructive);
 }
-.tp-badge.is-destructive .tp-badge-dot { background: var(--color-destructive, #C13515); }
+.tp-badge.is-destructive .tp-badge-dot { background: var(--color-destructive); }
 `;
 
 export default function PoiStatusBadge({

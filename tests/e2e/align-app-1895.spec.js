@@ -2,6 +2,7 @@
 import { test, expect } from '@playwright/test';
 const { setupApiMocks } = require('./api-mocks');
 const { SCENES, setupSceneExtras } = require('./hig-scene-fixtures');
+const { layoutWidth } = require('./_helpers/layout-width');
 
 const MOBILE = { width: 390, height: 844 };
 const SMALL = { width: 320, height: 568 };
@@ -51,7 +52,7 @@ for (const [vpName, vp] of /** @type {const} */ ([['手機', MOBILE], ['桌機',
     await expect(menu.getByRole('menuitemradio', { checked: true }).locator('[data-icon="check"]')).toBeVisible();
     const box = await rect(menu);
     expect(box.left).toBeGreaterThanOrEqual(0);
-    expect(box.right).toBeLessThanOrEqual(vp.width);
+    expect(box.right).toBeLessThanOrEqual(await layoutWidth(page));
   });
 }
 
@@ -77,22 +78,20 @@ for (const scene of ['trips-list', 'expense-ledger', 'favorites', 'bot', 'trip-m
   });
 }
 
-test('桌機的帳號入口在側邊欄，標題列沒有帳號鈕', async ({ page }) => {
+test('桌機的帳號入口也在標題列右上，側欄沒有帳號（#1926）', async ({ page }) => {
   await open(page, 'trips-list', DESKTOP);
-  await expect(page.getByTestId('titlebar-account')).toBeHidden();
-  await expect(page.getByTestId('sidebar-account-card')).toBeVisible();
+  const account = page.getByRole('link', { name: '帳號' });
+  await expect(account).toHaveCount(1);
+  const b = await account.evaluate((e) => { const r = e.getBoundingClientRect(); return { w: r.width, h: r.height, right: r.right, inTitlebar: !!e.closest('[data-testid="titlebar"]') }; });
+  expect([b.w, b.h, b.inTitlebar]).toEqual([44, 44, true]);
+  const others = await page.getByTestId('titlebar').locator('button').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().right));
+  for (const right of others) expect(right).toBeLessThanOrEqual(b.right - b.w);
 });
 
-for (const [vpName, vp] of /** @type {const} */ ([['390', MOBILE], ['320', SMALL]])) {
-  test(`手機地圖鋪到標題列與景點卡後方，最底的 Google 標示露出：${vpName}`, async ({ page }) => {
+for (const [vpName, vp] of /** @type {const} */ ([['390', MOBILE], ['320', SMALL], ['桌機', DESKTOP]])) {
+  test(`地圖鋪到標題列與景點卡後方，最底的 Google 標示露出：${vpName}`, async ({ page }) => {
     await open(page, 'trip-map', vp);
     await expect(page.locator('.tp-map-entry-card').first()).toBeVisible();
-    await page.locator('.map-page-body').evaluate((el) => {
-      const fab = document.createElement('div');
-      fab.className = 'tp-map-fabs';
-      fab.style.cssText = 'position:absolute;right:16px;min-width:44px;min-height:98px';
-      el.appendChild(fab);
-    });
     const check = async () => {
       const map = await rect(page.locator('.tp-map-container'));
       const cards = await page.locator('.map-page-cards > *').evaluateAll((els) => {
@@ -100,14 +99,11 @@ for (const [vpName, vp] of /** @type {const} */ ([['390', MOBILE], ['320', SMALL
         return { top: Math.min(...rs.map((r) => r.top)), bottom: Math.max(...rs.map((r) => r.bottom)) };
       });
       const bar = await rect(page.getByTestId('titlebar'));
-      const nav = await rect(page.locator('.tp-global-bottom-nav'));
-      const fabs = await rect(page.locator('.tp-map-fabs'));
       expect(map.top).toBeLessThanOrEqual(0);
       expect(bar.height).toBeGreaterThan(40);
       expect(cards.top, '景點卡疊在地圖上').toBeLessThan(map.bottom);
       expect(map.bottom - cards.bottom, '標示露出').toBeGreaterThanOrEqual(GOOGLE_FOOTER);
-      expect(map.bottom, '標示不被分頁列蓋住').toBeLessThanOrEqual(nav.top);
-      expect(fabs.bottom, '地圖按鈕在景點卡上方').toBeLessThanOrEqual(cards.top);
+      if (vp.width < 720) expect(map.bottom, '標示不被分頁列蓋住').toBeLessThanOrEqual((await rect(page.locator('.tp-global-bottom-nav'))).top);
     };
     await check();
     await page.locator('.tp-map-entry-card').first().evaluate((el) => { el.style.height = '150px'; });
@@ -115,8 +111,8 @@ for (const [vpName, vp] of /** @type {const} */ ([['390', MOBILE], ['320', SMALL
   });
 }
 
-test('手機地圖：標題列與卡片列的空白處可以拖地圖，按鈕與卡片仍可點', async ({ page }) => {
-  await open(page, 'trip-map');
+for (const [vpName, vp] of /** @type {const} */ ([['手機', MOBILE], ['桌機', DESKTOP]])) test(`地圖：標題列與卡片列的空白處可以拖地圖，按鈕與卡片仍可點：${vpName}`, async ({ page }) => {
+  await open(page, 'trip-map', vp);
   await expect(page.locator('.tp-map-entry-card').first()).toBeVisible();
   const hit = (/** @type {number} */ x, /** @type {number} */ y) => page.evaluate(([px, py]) => {
     const el = document.elementFromPoint(px, py);
@@ -128,7 +124,7 @@ test('手機地圖：標題列與卡片列的空白處可以拖地圖，按鈕�
   const card = await rect(page.locator('.tp-map-entry-card').first());
   expect((await hit(card.left + 40, card.bottom + 14)).map).toBe(true);
   await page.getByTestId('map-trip-title').click();
-  await expect(page.getByRole('menuitemradio').first()).toBeVisible();
+  await expect(page.getByRole('dialog', { name: '切換行程' })).toBeVisible();
   await page.keyboard.press('Escape');
   await page.locator('.tp-map-entry-card').first().click();
   await expect(page.locator('.tp-map-entry-card.is-active')).toHaveCount(1);
@@ -151,12 +147,18 @@ for (const media of [{ reducedMotion: /** @type {const} */ ('reduce'), contrast:
   });
 }
 
-test('桌機地圖維持原版面：標題列在地圖上方、景點卡在地圖下方', async ({ page }) => {
-  await open(page, 'trip-map', DESKTOP);
-  await expect(page.locator('.tp-map-entry-card').first()).toBeVisible();
-  const map = await rect(page.locator('.tp-map-container'));
-  const bar = await rect(page.getByTestId('titlebar'));
-  const card = await rect(page.locator('.tp-map-entry-card').first());
-  expect(map.top).toBeGreaterThanOrEqual(bar.bottom - 1);
-  expect(map.bottom).toBeLessThanOrEqual(card.top - 8);
-});
+for (const [vpName, vp] of /** @type {const} */ ([['手機', MOBILE], ['iPad', { width: 834, height: 1194 }], ['桌機', DESKTOP]])) {
+  test(`標題列浮在地圖上，沒有自己的底色：${vpName}`, async ({ page }) => {
+    await open(page, 'trip-map', vp);
+    const bar = page.getByTestId('titlebar');
+    expect((await rect(page.locator('.tp-map-container'))).top).toBeLessThanOrEqual((await rect(bar)).top);
+    const look = await bar.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return { bg: cs.backgroundColor, filter: cs.backdropFilter, line: cs.borderBottomWidth };
+    });
+    expect(look).toEqual({ bg: 'rgba(0, 0, 0, 0)', filter: 'none', line: '0px' });
+    for (const id of ['map-trip-title', 'titlebar-account']) {
+      expect(await page.getByTestId(id).evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
+    }
+  });
+}

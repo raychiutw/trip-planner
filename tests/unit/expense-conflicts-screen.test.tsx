@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import ConflictsScreen from '../../src/components/expense/ConflictsScreen';
 import { ApiError } from '../../src/lib/errors';
 import { createConflictInbox } from '../../src/lib/offline/conflictInbox';
@@ -20,6 +20,10 @@ const THEIRS = { ...BASE, amount: 13200, updatedBy: 'u-b', version: 4 };
 
 function err(status: number, code: string, extra: Record<string, unknown> = {}) {
   return new ApiError(code as ErrorCodeType, status, undefined, { error: { code, ...extra } });
+}
+
+function BackToExpense() {
+  return <div data-testid="back-to-expense">{useLocation().search}</div>;
 }
 
 async function setup() {
@@ -45,7 +49,7 @@ async function setup() {
     <MemoryRouter initialEntries={['/trip/t1/expense/conflicts']}>
       <Routes>
         <Route path="/trip/:tripId/expense/conflicts" element={<ConflictsScreen inbox={inbox} tripId="t1" ctx={CTX} />} />
-        <Route path="/trip/:tripId/expense" element={<div data-testid="back-to-expense" />} />
+        <Route path="/trip/:tripId/expense" element={<BackToExpense />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -53,29 +57,34 @@ async function setup() {
 }
 
 describe('衝突待處理畫面', () => {
-  it('逐筆卡片：雙方的值依幣別格式化，被拒絕的有說明與修正連結', async () => {
+  it('逐筆一組：雙方的值依幣別格式化，沒有預先選好，被拒絕的有說明', async () => {
     await setup();
-    const cards = screen.getAllByRole('article');
-    expect(cards).toHaveLength(2);
+    expect(screen.getByRole('dialog', { name: '同步衝突' })).toBeTruthy();
+    expect(screen.getAllByTestId('expense-conflict')).toHaveLength(2);
 
-    const stale = within(cards[0]);
-    expect(stale.getByText('雙方都改到 · 支出')).toBeTruthy();
-    expect(stale.getByRole('radio', { name: /你的.*12,500/ })).toBeTruthy();
-    expect(stale.getByRole('radio', { name: /小美的.*13,200/ })).toBeTruthy();
-    expect(stale.getByRole('radio', { name: /放棄/ })).toBeTruthy();
+    const stale = within(screen.getByRole('group', { name: '居酒屋 · 金額與分攤（一起選）' }));
+    expect(stale.getByRole('radio', { name: /^你的：.*12,500/ })).not.toBeChecked();
+    expect(stale.getByRole('radio', { name: /^小美的：.*13,200/ })).not.toBeChecked();
 
-    const rejected = within(cards[1]);
-    expect(rejected.getByText('被拒絕、請修正 · 支出')).toBeTruthy();
+    const rejected = within(screen.getByRole('group', { name: '藥妝店 · 被拒絕、請修正' }));
     expect(rejected.getByText(/幣別「KRW」已不在/)).toBeTruthy();
-    expect(rejected.getByRole('link', { name: '修正…' }).getAttribute('href')).toMatch(/^\/trip\/t1\/expense\?op=edit&sel=e2&conflict=\d+$/);
+    expect(screen.getByText('已選 0 / 2 筆')).toBeTruthy();
   });
 
-  it('選好後按右上「完成」才套用：保留我的重送，捨棄的移除，全部處理完回到分帳', async () => {
-    const { calls, inbox } = await setup();
-    const [stale, rejected] = screen.getAllByRole('article');
+  it('「修正…」打開那筆的編輯視窗，已經選好的先套用', async () => {
+    const { calls } = await setup();
+    fireEvent.click(screen.getByRole('radio', { name: /^你的/ }));
+    fireEvent.click(screen.getByRole('button', { name: '修正…' }));
+    await waitFor(() => expect(screen.getByTestId('back-to-expense')).toHaveTextContent(/^\?op=edit&sel=e2&conflict=\d+$/));
+    expect(calls).toHaveLength(1);
+  });
 
-    fireEvent.click(within(stale).getByRole('radio', { name: /^你的/ }));
-    fireEvent.click(within(rejected).getByRole('button', { name: '捨棄' }));
+  it('選好後按「完成」才套用：保留我的重送，捨棄的移除，全部處理完回到分帳', async () => {
+    const { calls, inbox } = await setup();
+
+    fireEvent.click(screen.getByRole('radio', { name: /^你的/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: '捨棄這筆' }));
+    expect(screen.getByText('已選 2 / 2 筆')).toBeTruthy();
     expect(calls).toEqual([]);
 
     fireEvent.click(screen.getByRole('button', { name: '完成' }));
@@ -85,21 +94,38 @@ describe('衝突待處理畫面', () => {
     expect(inbox.getSnapshot().items).toEqual([]);
   });
 
-  it('沒選的那筆留著，畫面不離開', async () => {
+  it('只選一部分也能完成，沒選的留到下次', async () => {
     const { inbox } = await setup();
-    const [stale] = screen.getAllByRole('article');
 
-    fireEvent.click(within(stale).getByRole('radio', { name: /小美的/ }));
+    fireEvent.click(screen.getByRole('radio', { name: /^小美的/ }));
     fireEvent.click(screen.getByRole('button', { name: '完成' }));
 
-    await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(1));
+    await waitFor(() => expect(screen.getByTestId('back-to-expense')).toBeTruthy());
     expect(inbox.getSnapshot().items).toHaveLength(1);
-    expect(screen.queryByTestId('back-to-expense')).toBeNull();
+  });
+
+  it('沒處理成功時視窗留著，可以再試一次', async () => {
+    const { inbox } = await setup();
+    const resolve = vi.spyOn(inbox, 'resolve').mockRejectedValueOnce(new Error('x'));
+    fireEvent.click(screen.getByRole('radio', { name: /^你的/ }));
+    fireEvent.click(screen.getByRole('button', { name: '完成' }));
+    expect(await screen.findByText('有變更沒處理成功，請再試一次。')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('expense-conflicts-discard-scrim'));
+    fireEvent.click(screen.getByRole('button', { name: '完成' }));
+    await waitFor(() => expect(screen.getByTestId('back-to-expense')).toBeTruthy());
+    expect(resolve).toHaveBeenCalledTimes(2);
+  });
+
+  it('沒有衝突時說明都已同步', async () => {
+    const { inbox } = await setup();
+    await inbox.resolve(inbox.getSnapshot().items[0]!.id, 'discard');
+    await inbox.resolve(inbox.getSnapshot().items[0]!.id, 'discard');
+    expect(await screen.findByText('沒有待處理的衝突')).toBeTruthy();
   });
 });
 
 describe('分帳頁的衝突入口', () => {
-  it('這趟行程有待處理的衝突時顯示筆數，連到衝突待處理頁；別趟的不算', async () => {
+  it('這趟行程有待處理的衝突時顯示筆數，按「檢視」打開衝突視窗；別趟的不算', async () => {
     const { ConflictsEntry } = await import('../../src/components/expense/ConflictsEntry');
     const store = createMemoryConflictStore();
     const queue = createOfflineQueue({ send: async () => ({}), store: createMemoryQueueStore(), ops: EXPENSE_OFFLINE_OPS, conflicts: store });
@@ -111,8 +137,17 @@ describe('分帳頁的衝突入口', () => {
     await store.add('u1', { ...c, path: '/api/trips/t2/expenses/c' });
     await inbox.refresh();
 
-    render(<MemoryRouter><ConflictsEntry inbox={inbox} tripId="t1" /></MemoryRouter>);
+    render(
+      <MemoryRouter initialEntries={['/trip/t1/expense']}>
+        <Routes>
+          <Route path="/trip/:tripId/expense" element={<ConflictsEntry inbox={inbox} tripId="t1" />} />
+          <Route path="/trip/:tripId/expense/conflicts" element={<div data-testid="conflicts" />} />
+        </Routes>
+      </MemoryRouter>,
+    );
 
-    expect(screen.getByRole('link', { name: /2 筆離線時的變更需要處理/ }).getAttribute('href')).toBe('/trip/t1/expense/conflicts');
+    expect(screen.getByRole('alert')).toHaveTextContent('2 筆同步衝突');
+    fireEvent.click(screen.getByRole('button', { name: '檢視' }));
+    expect(screen.getByTestId('conflicts')).toBeTruthy();
   });
 });

@@ -2,10 +2,6 @@
  * AppearanceSettingsPage — Section 2 (terracotta-account-hub-page) sub-page
  *
  * Route: /account/appearance
- * 既有 sidebar `<ThemeToggle>` 拆出來作 standalone page，Account hub「外觀設定」row 點進來。
- *
- * v2.30.10: 移除「主題色 / 選擇色票」card grid section — 跟「深淺模式」ThemeToggle
- * 操控同一個 colorMode state（淺/自動/深），功能重複。
  */
 import { useNavigate } from 'react-router-dom';
 import { useRequireAuth } from '../hooks/useRequireAuth';
@@ -13,60 +9,31 @@ import AppShell from '../components/shell/AppShell';
 import DesktopSidebarConnected from '../components/shell/DesktopSidebarConnected';
 import GlobalBottomNav from '../components/shell/GlobalBottomNav';
 import TitleBar from '../components/shell/TitleBar';
-import ThemeToggle from '../components/shared/ThemeToggle';
+import { FormChoiceRow, FormGroup } from '../components/form/FormRows';
+import { COLOR_MODE_LABEL, useDarkMode, type ColorMode } from '../hooks/useDarkMode';
 
 const SCOPED_STYLES = `
-.tp-appearance-shell {
-  min-height: 100%;
-  background: var(--color-secondary);
-  overflow-y: auto;
-}
-.tp-appearance-inner {
-  max-width: 720px; margin: 0 auto;
-  padding: 24px 16px 64px;
-  display: flex; flex-direction: column; gap: 24px;
-}
-@media (min-width: 768px) {
-  .tp-appearance-inner { padding: 40px 24px 80px; gap: 32px; }
-}
-.tp-appearance-section {
-  background: var(--color-background);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: 20px;
-  display: flex; flex-direction: column; gap: 16px;
-}
-.tp-appearance-section-label {
-  font-size: var(--font-size-eyebrow); font-weight: 700;
-  letter-spacing: 0.16em; text-transform: uppercase;
-  color: var(--color-muted);
-}
-.tp-appearance-section h2 {
-  font-size: var(--font-size-title3); font-weight: 800;
-  color: var(--color-foreground);
-  margin: 0;
-}
-.tp-appearance-helper {
-  font-size: var(--font-size-callout);
-  color: var(--color-muted);
-}
+.tp-appearance-shell { min-height: 100%; background: var(--color-background); overflow-y: auto; }
+.tp-appearance-inner { max-width: 560px; margin: 0 auto; padding: 16px 16px 64px; }
 `;
+
+const OPTIONS: readonly ColorMode[] = ['auto', 'light', 'dark'];
 
 export default function AppearanceSettingsPage() {
   useRequireAuth();
   const navigate = useNavigate();
+  const { colorMode, setColorMode } = useDarkMode();
 
   const sidebar = <DesktopSidebarConnected />;
   const main = (
     <div className="tp-appearance-shell" data-testid="appearance-page">
-      <TitleBar title="外觀設定" back={() => navigate('/account')} backLabel="帳號" />
+      <TitleBar title="外觀" back={() => navigate('/account')} backLabel="帳號" />
       <div className="tp-appearance-inner">
-        <section className="tp-appearance-section">
-          <div className="tp-appearance-section-label">深淺模式</div>
-          <h2>選擇外觀</h2>
-          <p className="tp-appearance-helper">跟隨系統會依裝置設定切換；淺色與深色會固定顯示。</p>
-          <ThemeToggle testId="appearance-theme" />
-        </section>
+        <FormGroup title="深淺模式" note="跟隨系統會依裝置設定切換；淺色與深色會固定顯示。" testId="appearance-theme-toggle">
+          {OPTIONS.map((key) => (
+            <FormChoiceRow key={key} name="color-mode" label={COLOR_MODE_LABEL[key]} checked={colorMode === key} onSelect={() => setColorMode(key)} testId={`appearance-theme-${key}`} />
+          ))}
+        </FormGroup>
       </div>
     </div>
   );

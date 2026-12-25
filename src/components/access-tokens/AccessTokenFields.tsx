@@ -88,12 +88,12 @@ export function ExpiryFields({ value, onChange, now = Date.now() }: { value: Exp
       <span className="tp-at-label" id="access-token-expiry-label">到期</span>
       <div className="tp-at-seg" role="group" aria-labelledby="access-token-expiry-label">
         {ACCESS_TOKEN_EXPIRY_PRESETS.map((n) => (
-          <button key={n} type="button" aria-pressed={!value.customDate && value.days === n} data-testid={`access-token-expiry-${n}`}
+          <button key={n} type="button" className="tp-btn tp-btn-inline" aria-pressed={!value.customDate && value.days === n} data-testid={`access-token-expiry-${n}`}
             onClick={() => onChange({ days: n, customDate: null })}>
             {n} 天{n === ACCESS_TOKEN_DEFAULT_DAYS ? '（預設）' : n === ACCESS_TOKEN_MAX_DAYS ? '（上限）' : ''}
           </button>
         ))}
-        <button type="button" aria-pressed={value.customDate !== null} data-testid="access-token-expiry-custom"
+        <button type="button" className="tp-btn tp-btn-inline" aria-pressed={value.customDate !== null} data-testid="access-token-expiry-custom"
           onClick={() => onChange({ ...value, customDate: value.customDate ?? formatLocalDate(expiryDateAfter(value.days, now), '-') })}>
           自訂日期…
         </button>

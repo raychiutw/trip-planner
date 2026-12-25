@@ -16,6 +16,7 @@ interface UseSheetBehaviorOptions {
    * 「還原 activeElement」。有些觸發元件關閉後會重繪，指名 ref 比記快照可靠。
    */
   triggerRef?: React.RefObject<HTMLElement | null>;
+  opener?: Element | null;
   /** Extra callback to run when Escape is pressed (before setIsOpen(false)). */
   onEscape?: () => void;
   /**
@@ -74,6 +75,57 @@ function connectedTrigger(ref?: React.RefObject<HTMLElement | null>): HTMLElemen
   return ref?.current?.isConnected ? ref.current : null;
 }
 
+function hasOpenPopover(root: ParentNode | null): boolean {
+  try {
+    return !!root?.querySelector(':popover-open');
+  } catch {
+    return false;
+  }
+}
+
+function isTypingOutside(panel: HTMLElement | null): boolean {
+  const el = document.activeElement;
+  const surface = panel?.parentElement?.closest('[role="dialog"]') ?? panel;
+  return !!el && !surface?.contains(el) && el.matches('input, textarea, select, [contenteditable="true"]');
+}
+
+export function findReplacement(opener: HTMLElement): HTMLElement | null {
+  const { testid } = opener.dataset;
+  if (opener.id) return document.getElementById(opener.id);
+  return testid ? document.querySelector<HTMLElement>(`[data-testid=${JSON.stringify(testid)}]`) : null;
+}
+
+export function restoreFocus(target: HTMLElement, fallback: HTMLElement | null = null) {
+  if (target.isConnected) {
+    target.focus();
+    return;
+  }
+  const focusFallback = () => {
+    if (fallback?.isConnected && document.activeElement === document.body) {
+      if (!fallback.hasAttribute('tabindex')) fallback.tabIndex = -1;
+      fallback.focus();
+    }
+  };
+  // A route may remove the opener and mount its replacement only after userinfo loads.
+  // Observe a stable ID when one exists; otherwise return to the surviving landmark.
+  const replacement = findReplacement(target);
+  if (replacement) {
+    replacement.focus();
+  } else if (target.id || target.dataset.testid) {
+    const observer = new MutationObserver(() => {
+      const next = findReplacement(target);
+      if (!next) return;
+      observer.disconnect();
+      window.clearTimeout(timeout);
+      if (document.activeElement === document.body) next.focus();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    const timeout = window.setTimeout(() => { observer.disconnect(); focusFallback(); }, 5000);
+  } else {
+    focusFallback();
+  }
+}
+
 /**
  * 是否有任何 engine sheet/modal 開啟中（ConfirmModal / AiConsent 等只在開啟時
  * 註冊）。給 OperationShell 桌機 Escape 判斷「內層有 modal 開著就別關整個 panel」——比掃 DOM
@@ -102,6 +154,7 @@ export function useSheetBehavior(
   const {
     restorePreviousFocus = false,
     triggerRef,
+    opener = null,
     onEscape,
     preventAllBackdropScroll = false,
     initialFocusRef,
@@ -113,6 +166,10 @@ export function useSheetBehavior(
   const backdropRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<Element | null>(null);
   const fallbackFocusRef = useRef<HTMLElement | null>(null);
+  const openerRef = useRef(opener);
+  openerRef.current = opener;
+  const modalRef = useRef(modal);
+  modalRef.current = modal;
   const idRef = useRef<symbol>(Symbol('sheet'));
 
   /* 1. Open-sheet registry (top-most tracking for nested Escape) */
@@ -145,47 +202,22 @@ export function useSheetBehavior(
    */
   useEffect(() => {
     if (!isOpen) return;
-    previousFocusRef.current = document.activeElement;
+    previousFocusRef.current = openerRef.current ?? document.activeElement;
     fallbackFocusRef.current = previousFocusRef.current instanceof HTMLElement
       ? previousFocusRef.current.closest<HTMLElement>('main, [role="main"], aside, [role="complementary"], [role="dialog"]')
       : null;
+    const focusedAtOpen = document.activeElement;
     const frame = requestAnimationFrame(() => {
-      if (isTopSheet(idRef.current)) (initialFocusRef?.current ?? panelRef.current)?.focus();
+      const focused = document.activeElement;
+      const movedByUser = focused !== focusedAtOpen && focused !== document.body && focused !== panelRef.current
+        && (!modalRef.current || !!panelRef.current?.contains(focused));
+      if (isTopSheet(idRef.current) && !movedByUser) (initialFocusRef?.current ?? panelRef.current)?.focus();
     });
     return () => {
       cancelAnimationFrame(frame);
       // Also runs when a route removes an open sheet without an open=false render.
       const target = (!restorePreviousFocus && connectedTrigger(triggerRef)) || previousFocusRef.current;
-      if (target instanceof HTMLElement && target.isConnected) {
-        target.focus();
-      } else if (target instanceof HTMLElement) {
-        const fallback = fallbackFocusRef.current;
-        const focusFallback = () => {
-          if (fallback?.isConnected && document.activeElement === document.body) {
-            if (!fallback.hasAttribute('tabindex')) fallback.tabIndex = -1;
-            fallback.focus();
-          }
-        };
-        // A route may remove the opener and mount its replacement only after userinfo loads.
-        // Observe a stable ID when one exists; otherwise return to the surviving landmark.
-        const id = target.id;
-        const replacement = id ? document.getElementById(id) : null;
-        if (replacement instanceof HTMLElement) {
-          replacement.focus();
-        } else if (id) {
-          const observer = new MutationObserver(() => {
-            const next = document.getElementById(id);
-            if (!(next instanceof HTMLElement)) return;
-            observer.disconnect();
-            window.clearTimeout(timeout);
-            if (document.activeElement === document.body) next.focus();
-          });
-          observer.observe(document.body, { childList: true, subtree: true });
-          const timeout = window.setTimeout(() => { observer.disconnect(); focusFallback(); }, 5000);
-        } else {
-          focusFallback();
-        }
-      }
+      if (target instanceof HTMLElement) restoreFocus(target, fallbackFocusRef.current);
       previousFocusRef.current = null;
       fallbackFocusRef.current = null;
     };
@@ -196,6 +228,9 @@ export function useSheetBehavior(
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
+      if (e.defaultPrevented) return;
+      if (hasOpenPopover(modal ? panelRef.current : document)) return;
+      if (!modal && isTypingOutside(panelRef.current)) return;
       if (e.isComposing) return; // IME 組字中的 Escape 交給輸入法取消 composition，不關 sheet
       if (!isTopSheet(idRef.current)) return; // 巢狀時只有最上層回應
       if (!canDismiss) return; // busy（送出中）鎖住
@@ -208,14 +243,14 @@ export function useSheetBehavior(
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose, onEscape, restorePreviousFocus, triggerRef, canDismiss]);
+  }, [isOpen, onClose, onEscape, restorePreviousFocus, triggerRef, canDismiss, modal]);
 
   /* 5. Focus trap on Tab key */
   const handlePanelKeyDown = useCallback((e: React.KeyboardEvent) => {
     if (e.key !== 'Tab') return;
     const panel = panelRef.current;
     if (!panel) return;
-    const focusable = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE));
+    const focusable = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => !el.closest('[inert]'));
     if (focusable.length === 0) return;
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
@@ -235,7 +270,7 @@ export function useSheetBehavior(
     if (!panel.contains(e.target as Node)) return;
     const wrapTarget = e.shiftKey ? last : first;
     window.setTimeout(() => {
-      if (panel.isConnected && !panel.contains(document.activeElement)) wrapTarget?.focus();
+      if (isTopSheet(idRef.current) && panel.isConnected && !panel.contains(document.activeElement)) wrapTarget?.focus();
     }, 0);
   }, []);
 

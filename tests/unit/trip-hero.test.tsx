@@ -54,7 +54,7 @@ describe('TripHero', () => {
     expect(screen.getByText('日本 · 韓國')).toBeTruthy();
   });
 
-  it('標題放行程切換器時，h1 內是切換行程鈕：開啟行程選單、選了就切換', () => {
+  it('標題放行程切換器時，h1 內是切換行程鈕：開啟「切換行程」、選了就切換', () => {
     const onPick = vi.fn();
     const trips = [
       { tripId: 'okinawa', title: '2026 沖繩自駕五日遊' },
@@ -63,12 +63,12 @@ describe('TripHero', () => {
     render(<TripHero {...BASE} now={new Date('2026-06-19T12:00:00+09:00')} title={<TripTitleSwitcher label={BASE.title} trips={trips} activeTripId="okinawa" onPick={onPick} testIdPrefix="trip-hero" />} />);
     const h1 = screen.getByRole('heading', { level: 1, name: '2026 沖繩自駕五日遊' });
     const trigger = within(h1).getByRole('button', { name: '2026 沖繩自駕五日遊' });
-    expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
+    expect(trigger).toHaveAttribute('aria-haspopup', 'dialog');
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     expect(trigger).toHaveAttribute('data-testid', 'trip-hero-trip-title');
     fireEvent.click(trigger);
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
-    fireEvent.click(screen.getByRole('menuitemradio', { name: /釜山三日/ }));
+    fireEvent.click(screen.getByRole('button', { name: /釜山三日/ }));
     expect(onPick).toHaveBeenCalledWith('busan');
   });
 

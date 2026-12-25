@@ -1,98 +1,28 @@
 /**
- * CollabPage — 共編設定 `/trip/:tripId/collab`(v2.18.0)
- *
- * 取代 v2.17 的 CollabSheet bottom-sheet pattern。User 拍板「獨立頁面 + 共用 title +
- * back 回前頁,右側無 actions」。
- *
- * v2.57.x：遷入 TripStackLayout（owner 2026-07-21「桌機三欄 shell panel 化」）——
- *   桌機（TripStackLayout host，inStack=true）：OperationShell bare panel 塞右欄，
- *     中欄行程詳情（含新補的 TitleBar）保留，不再是獨立整頁。
- *   手機（inStack=false，無 host）：OperationShell 整頁 AppShell（既有行為，
- *     GlobalBottomNav 透過新增的 `bottomNav` prop 保留 — 遷移前手機版本來就有底部 tab）。
- * 詳見 docs/design-sessions/2026-07-21-desktop-third-column-panelization.html。
- *
- * 進入路徑:
- *   - TripsList card kebab menu 「共編」
- *   - TripsListPage embedded mode 的 EmbeddedActionMenu「共編設定」
- *   - TripCardMenu 「共編」
+ * CollabPage — 共編 `/trip/:tripId/collab`：主區整頁，手機從右推入。
  */
 import { useNavigate, useParams } from 'react-router-dom';
 import { useEffect, useState } from 'react';
+import { useReturnFocus } from '../hooks/useReturnFocus';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { typedApi, unwrap } from '../lib/api/typed';
 import type { CollabRole } from '../types/api';
 import GlobalBottomNav from '../components/shell/GlobalBottomNav';
-import OperationShell from '../components/shell/OperationShell';
+import AppShell from '../components/shell/AppShell';
+import DesktopSidebarConnected from '../components/shell/DesktopSidebarConnected';
+import TitleBar from '../components/shell/TitleBar';
+import { FormGroup, FormRow } from '../components/form/FormRows';
+import { routes } from '../lib/routes';
 import CollabPanel from '../components/trip/CollabPanel';
 import ToastContainer from '../components/shared/Toast';
 import PageErrorState from '../components/shared/PageErrorState';
 
 const SCOPED_STYLES = `
-.tp-collab-shell {
-  min-height: 100%;
-  background: var(--color-secondary);
-  height: 100%;
-  overflow-y: auto;
-  /* #1445 F14：手機整頁模式保留浮動 GlobalBottomNav，底部有「新增成員」表單與角色選項，
-   * 不讓出導覽高度就會被 tab bar 蓋住且捲不出來（桌機右欄 --nav-overlay-h 為 0，不受影響）。 */
-  padding-bottom: var(--nav-overlay-h, 0px);
-  box-sizing: border-box;
-}
-/* 2026-07-21 dark-mode elevation audit：桌機第三欄（TripStackLayout 右欄 bare panel）
- * 內比中欄內容再高一階 — 面板自己不透明背景需對齊 .app-shell-sheet 的
- * --color-tertiary，否則覆蓋掉那層 base（見 AppShell.tsx 註解）。手機整頁模式
- * （面板在 .app-shell-main 內）不受此 override 影響，維持原本 --color-secondary。 */
-.app-shell-sheet .tp-collab-shell {
-  background: var(--color-tertiary);
-}
-.tp-collab-page-title {
-  /* page-title under TitleBar — DESIGN.md page-title token (28/36/700) */
-  font-size: var(--font-size-title2);
-  font-weight: 700;
-  color: var(--color-foreground);
-  letter-spacing: -0.01em;
-  margin: 0;
-  padding: 24px 16px 0;
-  max-width: 720px;
-  margin-left: auto; margin-right: auto;
-}
-.tp-collab-page-state {
-  max-width: 720px;
-  margin: 16px auto 0;
-  padding: 20px 16px;
-  color: var(--color-muted);
-  line-height: 1.55;
-}
-.tp-collab-page-error {
-  max-width: 720px;
-  margin: 24px 16px;
-  padding: 20px 16px;
-  border: 1px solid var(--color-destructive);
-  border-radius: var(--radius-md);
-  background: var(--color-destructive-bg);
-  color: var(--color-destructive);
-}
-.tp-collab-page-error-title { margin: 0 0 8px; font-weight: 700; }
-.tp-collab-page-error-desc { margin: 0 0 16px; line-height: 1.55; }
-.tp-collab-page-error-btn {
-  min-height: var(--spacing-tap-min);
-  padding: 0 16px;
-  border: 1px solid var(--color-destructive);
-  border-radius: var(--radius-full);
-  background: var(--color-background);
-  color: var(--color-destructive);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-.tp-collab-page-error-btn:focus-visible {
-  outline: 2px solid var(--color-focus-ring);
-  outline-offset: 2px;
-}
-@media (min-width: 768px) {
-  .tp-collab-page-title { font-size: var(--font-size-title); padding: 32px 24px 0; }
-  .tp-collab-page-error { margin: 24px auto; }
-}
+.tp-collab-shell { min-height: 100dvh; background: var(--color-background); }
+.tp-collab-inner { max-width: 640px; margin: 0 auto; padding: 16px 16px calc(24px + var(--nav-overlay-h, 0px)); }
+.tp-collab-trip { margin: 0 16px 4px; font-size: var(--font-size-headline); font-weight: 600; color: var(--color-foreground); overflow-wrap: anywhere; }
+.tp-collab-ability { margin: 0 16px 22px; font-size: var(--font-size-footnote); line-height: 1.5; color: var(--color-muted); }
+.tp-collab-inner .tp-select--menu { flex-shrink: 0; }
 `;
 
 interface TripMeta {
@@ -102,8 +32,15 @@ interface TripMeta {
   role: CollabRole;
 }
 
+const ABILITY: Record<CollabRole, string> = {
+  owner: '你是擁有者，可以邀請、變更角色與移除成員。',
+  member: '你是共編成員，可以檢視與編輯此行程。只有擁有者能管理邀請與成員。',
+  viewer: '你是檢視成員，只能檢視此行程。只有擁有者能管理邀請與成員。',
+};
+
 export default function CollabPage() {
   const auth = useRequireAuth();
+  useReturnFocus();
   const { tripId } = useParams<{ tripId: string }>();
   const navigate = useNavigate();
 
@@ -141,21 +78,6 @@ export default function CollabPage() {
   };
 
   if (!auth.user) return null;
-  if (!tripId) {
-    return (
-      <OperationShell
-        shellClassName="tp-collab-shell"
-        testId="collab-page"
-        title="共編設定"
-        back={() => navigate('/trips')}
-        bottomNav={<GlobalBottomNav authed={auth.user !== null} />}
-      >
-        <div style={{ padding: 24, textAlign: 'center', color: 'var(--color-muted)' }}>
-          無效的行程 ID
-        </div>
-      </OperationShell>
-    );
-  }
 
   const current = tripResult?.tripId === tripId ? tripResult : null;
   const trip = current?.trip;
@@ -163,39 +85,37 @@ export default function CollabPage() {
 
   return (
     <>
+      <style>{SCOPED_STYLES}</style>
       <ToastContainer />
-      <OperationShell
-        shellClassName="tp-collab-shell"
-        testId="collab-page"
-        title="共編設定"
-        back={handleBack}
-        bottomNav={<GlobalBottomNav authed={auth.user !== null} />}
-      >
-        <style>{SCOPED_STYLES}</style>
-        {tripName ? <h2 className="tp-collab-page-title">{tripName}</h2> : null}
-        {!current && <div className="tp-collab-page-state">正在確認行程…</div>}
-        {current?.error && (
-          <PageErrorState
-            className="tp-collab-page-error"
-            title="無法確認行程"
-            message={`${current.error}（ID：${tripId}）`}
-            onRetry={() => setRetry((value) => value + 1)}
-            testId="collab-page-error"
-          />
+      <AppShell
+        sidebar={<DesktopSidebarConnected />}
+        bottomNav={<GlobalBottomNav authed />}
+        main={(
+          <div className="tp-collab-shell" data-testid="collab-page">
+            <TitleBar title="共編" back={handleBack} backLabel="行程" />
+            <div className="tp-collab-inner">
+              {!tripId && <p className="tp-form-status">無效的行程 ID</p>}
+              {tripName && <h2 className="tp-collab-trip">{tripName}</h2>}
+              {trip && <p className="tp-collab-ability">{ABILITY[trip.role]}</p>}
+              {tripId && !current && <p className="tp-form-status" role="status">正在確認行程…</p>}
+              {current?.error && (
+                <PageErrorState
+                  title="無法確認行程"
+                  message={`${current.error}（ID：${tripId}）`}
+                  onRetry={() => setRetry((value) => value + 1)}
+                  testId="collab-page-error"
+                />
+              )}
+              {tripId && trip?.role === 'owner' && <CollabPanel tripId={tripId} myEmail={auth.user.email} />}
+              {tripId && trip && trip.role !== 'viewer' && (
+                <FormGroup>
+                  <FormRow label="分享連結" onPress={() => navigate(routes.tripShare(tripId), { state: { depth: 2 } })} testId="collab-share" />
+                </FormGroup>
+              )}
+            </div>
+          </div>
         )}
-        {trip?.role === 'owner' && (
-          <>
-            <div className="tp-collab-page-state">你是擁有者，可以邀請、變更角色與移除成員。</div>
-            <CollabPanel tripId={tripId} />
-          </>
-        )}
-        {trip?.role === 'member' && (
-          <div className="tp-collab-page-state">你是共編成員，可以檢視與編輯此行程。只有擁有者能管理邀請與成員。</div>
-        )}
-        {trip?.role === 'viewer' && (
-          <div className="tp-collab-page-state">你是檢視成員，只能檢視此行程。只有擁有者能管理邀請與成員。</div>
-        )}
-      </OperationShell>
+      />
     </>
   );
 }

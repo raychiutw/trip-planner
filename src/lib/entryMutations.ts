@@ -12,7 +12,6 @@
  */
 import type { paths } from '../api/schema';
 import { typedApiRaw } from './api/typed';
-import type { CrossDayMoveUpdate } from './crossDayMove';
 import { requestTravelRecompute } from './travelRecompute';
 import { EVENT } from './events';
 import { resolveTempId, sendOrQueue } from './offline/sendOrQueue';
@@ -30,6 +29,8 @@ type RawResult = { ok: boolean; status: number; data?: unknown; error?: unknown 
 
 /** 契約中 POST /days/:num/entries 的 JSON body 型別（source、poi_type 是列舉，打錯字編譯期就擋）。 */
 export type CreateEntryBody = NonNullable<NonNullable<paths['/api/trips/{id}/days/{num}/entries']['post']['requestBody']>['content']['application/json']>;
+
+type BatchUpdate = NonNullable<paths['/api/trips/{id}/entries/batch']['patch']['requestBody']>['content']['application/json']['updates'][number];
 
 function emit(detail: { tripId: string; entryId?: number | string; dayNum?: DayNum }): void {
   const d: Record<string, unknown> = { tripId: detail.tripId };
@@ -52,11 +53,16 @@ function recompute(tripId: string, dayNums: DayNum[]): { initial: Promise<boolea
   return { initial: retry(), retry };
 }
 
+function announce(after: { tripId: string; dayNums: DayNum[]; quiet?: boolean }, entryId?: number | string): void {
+  if (after.quiet) return;
+  for (const dayNum of after.dayNums.length ? after.dayNums : [undefined]) emit({ tripId: after.tripId, entryId, dayNum });
+}
+
 const NO_RECOMPUTE = Promise.resolve(true);
 
 async function call<T>(
   send: () => Promise<RawResult>,
-  after: { tripId: string; entryId?: number | string; dayNums: DayNum[]; recompute: boolean; entryIdFrom?: (data: T) => number | string | undefined },
+  after: { tripId: string; entryId?: number | string; dayNums: DayNum[]; recompute: boolean; quiet?: boolean; entryIdFrom?: (data: T) => number | string | undefined },
 ): Promise<MutationResult<T>> {
   let res: RawResult;
   try {
@@ -81,7 +87,7 @@ async function call<T>(
       }
     }
     // 失敗也 emit：LWW（未帶 version）不會 STALE 409，畫面 refetch resync。
-    for (const dayNum of after.dayNums.length ? after.dayNums : [undefined]) emit({ tripId: after.tripId, entryId: after.entryId, dayNum });
+    announce(after, after.entryId);
     return { ok: false, status: res.status, message, code, payload };
   }
   // 2xx 但 body 不是 JSON（空 body、閘道純文字）也算成功：data 不是物件就當 undefined
@@ -89,7 +95,7 @@ async function call<T>(
   const entryId = after.entryId ?? after.entryIdFrom?.(data);
   const rc = after.recompute ? recompute(after.tripId, after.dayNums) : { initial: NO_RECOMPUTE, retry: () => NO_RECOMPUTE };
   // 先觸發 recompute 再 emit：listener 的 refetch 才看得到 in-flight 狀態。
-  for (const dayNum of after.dayNums.length ? after.dayNums : [undefined]) emit({ tripId: after.tripId, entryId, dayNum });
+  announce(after, entryId);
   return { ok: true, data, recompute: rc.initial, retryRecompute: rc.retry };
 }
 
@@ -113,21 +119,46 @@ async function callOrQueue<T>(op: NewQueuedOp, send: () => Promise<RawResult>, a
     return call<T>(() => Promise.resolve(raw), after);
   }
   const entryId = after.entryId ?? after.entryIdFrom?.(optimistic);
-  for (const dayNum of after.dayNums.length ? after.dayNums : [undefined]) emit({ tripId: after.tripId, entryId, dayNum });
+  announce(after, entryId);
   return { ok: true, data: optimistic, queued: true, recompute: NO_RECOMPUTE, retryRecompute: () => NO_RECOMPUTE };
 }
 
 const tripPath = (tripId: string) => `/api/trips/${encodeURIComponent(tripId)}`;
 
-/** POST /trips/:id/days/:n/entries —— 新增 entry（搜尋結果、自訂地點）。 */
-export function createEntry(tripId: string, dayNum: DayNum, body: CreateEntryBody, opts: OfflineOption = {}): Promise<MutationResult<{ id?: number }>> {
+type Added = { id?: number };
+
+function postEntry(tripId: string, dayNum: DayNum, body: CreateEntryBody, batch: boolean, queueWhenOffline = false): Promise<MutationResult<Added>> {
   const send = () => typedApiRaw.post('/api/trips/{id}/days/{num}/entries', { path: { id: tripId, num: String(dayNum) }, body });
-  const after: CallAfter<{ id?: number }> = { tripId, dayNums: [dayNum], recompute: true, entryIdFrom: (d) => d?.id };
-  if (!opts.queueWhenOffline) return call(send, after);
+  const after: CallAfter<Added> = { tripId, dayNums: [dayNum], recompute: !batch, quiet: batch, entryIdFrom: (d) => d?.id };
+  if (!queueWhenOffline) return call(send, after);
   const tempId = newTempId();
   const entry = optimisticEntry(tempId, body as Record<string, unknown>);
   return callOrQueue({ type: 'entry.add', method: 'POST', path: `${tripPath(tripId)}/days/${dayNum}/entries`, body, tempId, args: { tripId, dayNum, entry } },
     send, after, { id: tempId });
+}
+
+/** POST /trips/:id/days/:n/entries —— 新增 entry（搜尋結果、自訂地點）。 */
+export function createEntry(tripId: string, dayNum: DayNum, body: CreateEntryBody, opts: OfflineOption = {}): Promise<MutationResult<Added>> {
+  return postEntry(tripId, dayNum, body, false, opts.queueWhenOffline);
+}
+
+export async function createEntries(
+  tripId: string,
+  dayNum: DayNum,
+  bodies: ReadonlyArray<() => CreateEntryBody | Promise<CreateEntryBody>>,
+  onAdded: (index: number) => void,
+): Promise<{ failure: Extract<MutationResult, { ok: false }> | null; recompute: Promise<boolean> }> {
+  let failure: Extract<MutationResult, { ok: false }> | null = null;
+  let sent = false;
+  for (const [index, body] of bodies.entries()) {
+    const result = await postEntry(tripId, dayNum, await body(), true, true);
+    if (!result.ok) { failure = result; break; }
+    sent ||= !result.queued;
+    onAdded(index);
+  }
+  const recomputed = sent ? recompute(tripId, [dayNum]).initial : NO_RECOMPUTE;
+  emit({ tripId, dayNum });
+  return { failure, recompute: recomputed };
 }
 
 /** PATCH /trips/:id/entries/:eid/master —— 備選升正選。 */
@@ -155,15 +186,16 @@ export function updateEntry<T = Record<string, unknown>>(tripId: string, entryId
     send, after, {} as T);
 }
 
-/** PATCH /trips/:id/entries/:eid { day_id } —— 跨天搬移：來源日與目標日都要重算。 */
-export function moveEntry(tripId: string, entryId: number | string, to: { fromDayNum: DayNum; toDayNum: DayNum; toDayId: number; sortOrder?: number; time?: { start: string; end: string } }): Promise<MutationResult> {
-  const body: { day_id: number; sort_order?: number; start_time?: string; end_time?: string } = { day_id: to.toDayId };
-  if (to.sortOrder !== undefined) body.sort_order = to.sortOrder;
-  if (to.time) {
-    body.start_time = to.time.start;
-    body.end_time = to.time.end;
-  }
-  return call(() => typedApiRaw.patch('/api/trips/{id}/entries/{eid}', { path: { id: tripId, eid: id(entryId) }, body }),
+type TimeRange = { start: string; end: string };
+type Slot = { before: readonly number[]; after: readonly number[] };
+const sendBatch = (tripId: string, updates: BatchUpdate[]) => () => typedApiRaw.patch('/api/trips/{id}/entries/batch', { path: { id: tripId }, body: { updates } });
+const inOrder = ({ before, after }: Slot, moved: Omit<BatchUpdate, 'sort_order'>): BatchUpdate[] =>
+  [...before.map((entryId) => ({ id: entryId })), moved, ...after.map((entryId) => ({ id: entryId }))].map((u, i) => ({ ...u, sort_order: i }));
+
+/** PATCH /trips/:id/entries/batch —— 跨天搬移並排進目標日的位置：來源日與目標日都要重算。 */
+export function moveEntry(tripId: string, entryId: number, to: Slot & { fromDayNum: DayNum; toDayNum: DayNum; toDayId: number; time?: TimeRange }): Promise<MutationResult> {
+  const moved = { id: entryId, day_id: to.toDayId, ...(to.time ? { start_time: to.time.start, end_time: to.time.end } : {}) };
+  return call(sendBatch(tripId, inOrder(to, moved)),
     { tripId, entryId, dayNums: to.fromDayNum === to.toDayNum ? [to.toDayNum] : [to.toDayNum, to.fromDayNum], recompute: true });
 }
 
@@ -205,17 +237,21 @@ export function replaceMasterPoi(tripId: string, entryId: number | string, dayNu
     { tripId, entryId, dayNums: [dayNum], recompute: true });
 }
 
-/** POST /trips/:id/entries/:eid/copy —— 複製到目標天。只重算目標天。 */
-export function copyEntry(tripId: string, entryId: number | string, to: { targetDayId: number; targetDayNum: DayNum; time?: { start: string; end: string } }): Promise<MutationResult<{ id?: number }>> {
+/** POST /trips/:id/entries/:eid/copy —— 複製到目標天，後面還有停留點時再調整順序。只重算目標天一次；`reordered: false` 是已複製但順序沒有更新。 */
+export async function copyEntry(tripId: string, entryId: number | string, to: Slot & { targetDayId: number; targetDayNum: DayNum; time?: TimeRange }): Promise<MutationResult<{ id?: number; reordered: boolean }>> {
   const body = { targetDayId: to.targetDayId, ...(to.time ? { time: `${to.time.start} - ${to.time.end}` } : {}) };
-  return call<{ id?: number }>(() => typedApiRaw.post('/api/trips/{id}/entries/{eid}/copy', { path: { id: tripId, eid: id(entryId) }, body }),
-    { tripId, entryId, dayNums: [to.targetDayNum], recompute: true });
-}
-
-/** PATCH /trips/:id/entries/batch 帶 day_id —— 跨天拖拉：來源日與目標日各重算一次。 */
-export function moveEntriesBatch(tripId: string, updates: readonly CrossDayMoveUpdate[], days: { fromDayNum: DayNum; toDayNum: DayNum }): Promise<MutationResult> {
-  return call(() => typedApiRaw.patch('/api/trips/{id}/entries/batch', { path: { id: tripId }, body: { updates: [...updates] } }),
-    { tripId, dayNums: days.fromDayNum == null || days.fromDayNum === days.toDayNum ? [days.toDayNum] : [days.toDayNum, days.fromDayNum], recompute: true });
+  const after = { tripId, dayNums: [to.targetDayNum], recompute: false, quiet: true };
+  const copied = await call<{ id?: number } | undefined>(() => typedApiRaw.post('/api/trips/{id}/entries/{eid}/copy', { path: { id: tripId, eid: id(entryId) }, body }), after);
+  if (!copied.ok) {
+    emit({ tripId, entryId, dayNum: to.targetDayNum });
+    return copied;
+  }
+  const newId = copied.data?.id;
+  const reordered = to.after.length === 0
+    || (newId != null && (await call(sendBatch(tripId, inOrder(to, { id: newId })), after)).ok);
+  const rc = recompute(tripId, [to.targetDayNum]);
+  emit({ tripId, entryId: newId ?? entryId, dayNum: to.targetDayNum });
+  return { ok: true, data: { id: newId, reordered }, recompute: rc.initial, retryRecompute: rc.retry };
 }
 
 /** POST /poi-favorites/:id/add-to-trip —— 收藏加入行程 fast-path（後端建 entry），同樣要重算該日。startTime／endTime 後端必填。 */

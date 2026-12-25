@@ -91,12 +91,12 @@ describe('毛玻璃面 module', () => {
 
 /** 每個玻璃面：class 掛在哪個檔、參數宣告在哪個檔（可能不同檔，例如 MapPage 的覆寫 → MapEntryCard 的 class）。 */
 const SITES: Array<{ name: string; classIn: string; paramsIn: string; alpha: string; filter: string }> = [
-  { name: 'StackPanelHeader', classIn: 'src/components/shell/StackPanelHeader.tsx', paramsIn: 'src/components/shell/StackPanelHeader.tsx', alpha: '88%', filter: 'blur(14px)' },
+  { name: 'StackPanelHeader', classIn: 'src/components/shell/StackPanelHeader.tsx', paramsIn: 'css/tokens.css', alpha: '92%', filter: 'blur(14px)' },
   { name: 'GooglePoiCard', classIn: 'src/components/trip/GooglePoiCard.tsx', paramsIn: 'src/components/trip/GooglePoiCard.tsx', alpha: '88%', filter: 'blur(20px) saturate(1.5)' },
   { name: 'MapEntryCard（參數在 MapPage）', classIn: 'src/components/trip/MapEntryCard.tsx', paramsIn: 'src/pages/MapPage.tsx', alpha: '90%', filter: 'none' }, // #1445 F6：卡片列不各自模糊（一次 N 層 blur）
   { name: 'LandingPage nav', classIn: 'src/pages/LandingPage.tsx', paramsIn: 'src/pages/LandingPage.tsx', alpha: '88%', filter: 'blur(20px) saturate(180%)' },
 ];
-const src = (path: string) => strip(SRC.find((f) => f.p === path)!.s);
+const src = (path: string) => strip(SRC_AND_TOKENS.find((f) => f.p === path)!.s);
 
 describe('毛玻璃面 call site：class 與參數都在（拿掉 class 就沒底色也沒模糊，e2e 降級掃描看不出來）', () => {
   it.each(SITES)('$name', ({ classIn, paramsIn, alpha, filter }) => {
@@ -111,7 +111,7 @@ describe('毛玻璃面 call site：class 與參數都在（拿掉 class 就沒�
 
   it('宣告 --glass-alpha／--glass-filter／--glass-base 的檔案，一定有人掛 tp-glass（反向：只給參數沒 class）', () => {
     const declarers = SRC.filter(({ p, s }) => p.endsWith('.tsx') && /--glass-(alpha|filter|base)\s*['"]?\s*:/.test(strip(s))).map(({ p }) => p);
-    const declared = new Set(SITES.map((x) => x.paramsIn));
+    const declared = new Set(SITES.map((x) => x.paramsIn).filter((p) => p.endsWith('.tsx')));
     expect(declarers.sort()).toEqual([...declared].sort());
   });
 });

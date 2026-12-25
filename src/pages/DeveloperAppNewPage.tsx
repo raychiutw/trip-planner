@@ -12,8 +12,7 @@
  * → navigate 回 /developer/apps + dispatch tp-developer-app-created event
  * 讓列表頁 refresh。
  *
- * 結構: AppShell + sticky TitleBar(返回 + 「建立新應用」 + 「建立」 action with
- *       .tp-titlebar-action.is-primary) + form (name + redirect_uris +
+ * 結構: AppShell + sticky TitleBar(✕ + 「建立新應用」 + ✓) + form (name + redirect_uris +
  *       client_type radio + scopes checkbox + InlineError) + secret modal
  *       (driven by submit success state)。
  */
@@ -31,71 +30,15 @@ import DesktopSidebarConnected from '../components/shell/DesktopSidebarConnected
 import TitleBar from '../components/shell/TitleBar';
 import GlobalBottomNav from '../components/shell/GlobalBottomNav';
 import { useCurrentUser } from '../hooks/useCurrentUser';
+import { FormCheckRow, FormChoiceRow, FormGroup, FormTextAreaRow, FormTextRow } from '../components/form/FormRows';
 import InlineError from '../components/shared/InlineError';
 
 const SCOPED_STYLES = `
 .tp-dev-new-shell {
   min-height: 100dvh;
-  background: var(--color-secondary);
-}
-.tp-dev-new-inner {
-  max-width: 720px;
-  margin: 0 auto;
-  padding: 24px 16px 96px;
-}
-.tp-dev-new-card {
   background: var(--color-background);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  padding: 28px 32px;
 }
-.tp-dev-new-intro h2 {
-  margin: 0 0 6px;
-  font-size: var(--font-size-headline);
-  font-weight: 800;
-  color: var(--color-foreground);
-}
-.tp-dev-new-intro p {
-  margin: 0 0 24px;
-  font-size: var(--font-size-footnote);
-  color: var(--color-muted);
-}
-
-/* .tp-form / .tp-form-row / .tp-hint 移到 css/tokens.css 共用（DeveloperAppNew 用密集預設）。 */
-.tp-dev-new-group { border: 0; padding: 0; margin: 0; min-width: 0; }
-.tp-dev-new-group > legend {
-  width: 100%; padding: 0; margin-bottom: 6px;
-  font-size: var(--font-size-footnote); font-weight: 600;
-}
-
-.tp-radio-group {
-  display: flex; gap: 8px;
-}
-.tp-radio-card {
-  flex: 1; padding: 12px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  display: flex; gap: 10px; align-items: center;
-}
-.tp-radio-card input { margin: 0; }
-.tp-radio-card-active {
-  border: 2px solid var(--color-accent);
-  padding: 11px;
-}
-.tp-radio-card-content strong {
-  display: block;
-  font-size: var(--font-size-footnote); font-weight: 700;
-}
-.tp-radio-card-content span {
-  font-size: var(--font-size-caption2);
-  color: var(--color-muted);
-}
-
-/* sticky bottom bar 已移到 css/tokens.css .tp-page-bottom-bar 共用,DeveloperAppNew 用 --end variant + buttons flex:1 撐滿。 */
-.tp-page-bottom-bar.tp-page-bottom-bar--end .tp-btn { flex: 1; }
-
-/* .tp-btn family 移到 css/tokens.css 共用。 */
+.tp-dev-new-inner { max-width: 560px; margin: 0 auto; padding: 16px 16px 96px; }
 
 /* Secret reveal modal — 沿用原 DeveloperAppsPage block，critical attention UX */
 .tp-modal-backdrop {
@@ -105,7 +48,7 @@ const SCOPED_STYLES = `
   z-index: 200; padding: 16px;
 }
 .tp-modal {
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   width: 100%; max-width: 540px;
@@ -142,8 +85,8 @@ const SCOPED_STYLES = `
 .tp-secret-icon-circle svg { width: 28px; height: 28px; }
 
 .tp-code-block {
-  background: var(--color-foreground);
-  color: var(--color-background);
+  background: var(--color-background);
+  color: var(--color-foreground);
   font-family: 'SF Mono', ui-monospace, monospace;
   font-size: var(--font-size-caption);
   padding: 12px 16px;
@@ -152,24 +95,10 @@ const SCOPED_STYLES = `
   display: flex; align-items: center; justify-content: space-between;
   gap: 12px; word-break: break-all;
 }
-.tp-code-block-secret {
-  background: var(--color-destructive); color: var(--color-accent-foreground);
-}
 .tp-code-block code { flex: 1; user-select: all; }
-.tp-code-block button {
-  flex-shrink: 0; padding: 4px 10px;
-  border-radius: var(--radius-xs);
-  background: rgba(255, 255, 255, 0.18); color: var(--color-background);
-  border: none; font-size: var(--font-size-caption2);
-  font-weight: 600; cursor: pointer; font-family: inherit;
-}
-.tp-code-block-secret button {
-  background: rgba(255, 255, 255, 0.2);
-  color: var(--color-accent-foreground);
-}
 .tp-secret-warning {
   font-size: var(--font-size-caption);
-  color: var(--color-destructive);
+  color: var(--color-warning-deep);
   margin-top: 4px;
 }
 `;
@@ -184,11 +113,11 @@ interface NewAppResult {
   allowed_scopes: string[];
 }
 
-const SCOPE_OPTIONS: Array<{ key: string; label: string; default?: boolean }> = [
-  { key: 'openid', label: 'openid — OIDC 識別', default: true },
-  { key: 'profile', label: 'profile — 名稱/頭像', default: true },
-  { key: 'email', label: 'email — Email 地址', default: true },
-  { key: 'offline_access', label: 'offline_access — 離線存取' },
+const SCOPE_OPTIONS: Array<{ key: string; detail: string; default?: boolean }> = [
+  { key: 'openid', detail: 'OIDC 識別', default: true },
+  { key: 'profile', detail: '名稱與頭像', default: true },
+  { key: 'email', detail: '電子郵件地址', default: true },
+  { key: 'offline_access', detail: '離線存取' },
 ];
 
 export default function DeveloperAppNewPage() {
@@ -207,7 +136,9 @@ export default function DeveloperAppNewPage() {
   const [createError, setCreateError] = useState<string | null>(null);
   const [secretResult, setSecretResult] = useState<NewAppResult | null>(null);
   const [copyState, setCopyState] = useState<{ field: 'id' | 'secret'; success: boolean } | null>(null);
-  const redirectUrisRef = useRef<HTMLTextAreaElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const focusUris = () => formRef.current?.querySelector('textarea')?.focus();
+  const uriError = createError?.startsWith('Redirect URI') ?? false;
 
   function toggleScope(key: string) {
     setForm((f) => {
@@ -230,7 +161,7 @@ export default function DeveloperAppNewPage() {
     }
     if (redirect_uris.length === 0) {
       setCreateError('Redirect URI 至少需要 1 個');
-      redirectUrisRef.current?.focus();
+      focusUris();
       return;
     }
     setSubmitting(true);
@@ -248,12 +179,12 @@ export default function DeveloperAppNewPage() {
     } catch (err) {
       if (err instanceof ApiError) {
         // ApiError.detail = backend `error.message` 人話；err.message = code (例 'invalid_redirect')
-        const uriError = /^redirect_uris\[(\d+)\] (.+)$/.exec(err.detail ?? '');
+        const uriMatch = /^redirect_uris\[(\d+)\] (.+)$/.exec(err.detail ?? '');
         const isUriError = err.detail?.startsWith('redirect_uris') ?? false;
-        setCreateError(uriError
-          ? `Redirect URI 第 ${uriLines[Number(uriError[1])]?.line ?? Number(uriError[1]) + 1} 行：${uriError[2]}`
+        setCreateError(uriMatch
+          ? `Redirect URI 第 ${uriLines[Number(uriMatch[1])]?.line ?? Number(uriMatch[1]) + 1} 行：${uriMatch[2]}`
           : isUriError ? err.detail!.replace('redirect_uris', 'Redirect URIs') : err.detail ?? '建立失敗，請稍後再試。');
-        if (isUriError) redirectUrisRef.current?.focus();
+        if (isUriError) focusUris();
       } else {
         setCreateError('網路連線失敗，請稍後再試。');
       }
@@ -299,9 +230,6 @@ export default function DeveloperAppNewPage() {
 
   if (!auth.user) return null;
 
-  // #1445 F22：頂部原本另有一顆「建立」（TitleBarPrimaryAction）與底部「建立應用」重複送出。
-  // 只留底部這顆（旁邊有「取消」成對），標題列只剩返回。
-
   return (
     <AppShell
       sidebar={<DesktopSidebarConnected />}
@@ -310,115 +238,30 @@ export default function DeveloperAppNewPage() {
         <div className="tp-dev-new-shell" data-testid="dev-app-new-page">
           <TitleBar
             title="建立新應用"
-            back={handleCancel}
-            backLabel="應用列表"
+            cancel={handleCancel}
+            dirty={!!form.app_name.trim() || !!form.redirect_uris.trim()}
+            confirm={{ label: '建立', onPress: () => void handleSubmit(), busy: submitting, testId: 'dev-app-new-submit' }}
           />
-          <div className="tp-dev-new-inner">
-            <div className="tp-dev-new-card">
-              <div className="tp-dev-new-intro">
-                <h2>OAuth Client 設定</h2>
-                <p>填寫基本資訊，下一步將產生 client_id 與 client_secret。</p>
-              </div>
-              <form className="tp-form" onSubmit={handleSubmit} noValidate>
-                <div className="tp-form-row">
-                  <label htmlFor="da-name">應用名稱 <span className="tp-hint">使用者會在同意畫面看到</span></label>
-                  <input
-                    id="da-name"
-                    type="text"
-                    value={form.app_name}
-                    onChange={(e) => setForm({ ...form, app_name: e.target.value })}
-                    required
-                    minLength={2}
-                    maxLength={80}
-                    data-testid="dev-app-new-name"
-                  />
-                </div>
-                <div className="tp-form-row">
-                  <label htmlFor="da-uris">Redirect URIs <span className="tp-hint">每行一個，HTTPS only（localhost 例外）</span></label>
-                  <textarea
-                    id="da-uris"
-                    ref={redirectUrisRef}
-                    rows={3}
-                    value={form.redirect_uris}
-                    onChange={(e) => setForm({ ...form, redirect_uris: e.target.value })}
-                    aria-invalid={createError?.startsWith('Redirect URI') || undefined}
-                    aria-describedby={createError?.startsWith('Redirect URI') ? 'dev-app-new-error' : undefined}
-                    placeholder="https://your-app.com/auth/callback"
-                    data-testid="dev-app-new-uris"
-                  />
-                </div>
-                <fieldset className="tp-form-row tp-dev-new-group" role="radiogroup">
-                  <legend>類型</legend>
-                  <div className="tp-radio-group">
-                    <label className={`tp-radio-card ${form.client_type === 'public' ? 'tp-radio-card-active' : ''}`}>
-                      <input
-                        type="radio"
-                        name="client_type"
-                        checked={form.client_type === 'public'}
-                        onChange={() => setForm({ ...form, client_type: 'public' })}
-                        data-testid="dev-app-new-type-public"
-                      />
-                      <div className="tp-radio-card-content">
-                        <strong>Public</strong>
-                        <span>App 端 / SPA — 無 secret，PKCE 強制</span>
-                      </div>
-                    </label>
-                    <label className={`tp-radio-card ${form.client_type === 'confidential' ? 'tp-radio-card-active' : ''}`}>
-                      <input
-                        type="radio"
-                        name="client_type"
-                        checked={form.client_type === 'confidential'}
-                        onChange={() => setForm({ ...form, client_type: 'confidential' })}
-                        data-testid="dev-app-new-type-confidential"
-                      />
-                      <div className="tp-radio-card-content">
-                        <strong>Confidential</strong>
-                        <span>Server-side — 配 client_secret</span>
-                      </div>
-                    </label>
-                  </div>
-                </fieldset>
-                <fieldset className="tp-form-row tp-dev-new-group">
-                  <legend>申請的 scopes</legend>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                    {SCOPE_OPTIONS.map((opt) => (
-                      <label key={opt.key} style={{ display: 'flex', gap: '10px', alignItems: 'center', fontSize: 'var(--font-size-footnote)' }}>
-                        <input
-                          type="checkbox"
-                          checked={form.scopes.has(opt.key)}
-                          onChange={() => toggleScope(opt.key)}
-                          data-testid={`dev-app-new-scope-${opt.key}`}
-                        />
-                        <span>{opt.label}</span>
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
-                {createError && <InlineError message={createError} testId="dev-app-new-error" />}
-              </form>
-            </div>
-          </div>
-
-          <div className="tp-page-bottom-bar tp-page-bottom-bar--end">
-            <button
-              type="button"
-              className="tp-btn"
-              onClick={handleCancel}
-              disabled={submitting}
-              data-testid="dev-app-new-cancel"
-            >
-              取消
-            </button>
-            <button
-              type="button"
-              className="tp-btn tp-btn-primary"
-              onClick={() => void handleSubmit()}
-              disabled={submitting}
-              data-testid="dev-app-new-submit"
-            >
-              {submitting ? '建立中…' : '建立應用'}
-            </button>
-          </div>
+          <form className="tp-dev-new-inner" ref={formRef} onSubmit={handleSubmit} noValidate>
+            {createError && !uriError && <InlineError message={createError} testId="dev-app-new-error" />}
+            <FormGroup title="應用程式名稱" note="使用者會在同意畫面看到。">
+              <FormTextRow label="應用程式名稱" value={form.app_name} onChange={(app_name) => setForm({ ...form, app_name })} placeholder="必填" maxLength={80} testId="dev-app-new-name" />
+            </FormGroup>
+            <FormGroup title="重新導向 URI" note="每行一個，只接受 HTTPS（localhost 例外）。">
+              <FormTextAreaRow label="重新導向 URI" value={form.redirect_uris} onChange={(redirect_uris) => setForm({ ...form, redirect_uris })} autoCapitalize="none" spellCheck={false} placeholder="https://your-app.com/auth/callback" testId="dev-app-new-uris" aria-invalid={uriError || undefined} aria-describedby={uriError ? 'dev-app-new-error' : undefined} />
+            </FormGroup>
+            {uriError && <InlineError message={createError!} testId="dev-app-new-error" />}
+            <FormGroup title="類型" note="建立後不能變更。">
+              <FormChoiceRow name="client_type" label="Public" detail="App 端／SPA：沒有 secret，強制使用 PKCE" checked={form.client_type === 'public'} onSelect={() => setForm({ ...form, client_type: 'public' })} testId="dev-app-new-type-public" />
+              <FormChoiceRow name="client_type" label="Confidential" detail="Server-side：會產生 client_secret" checked={form.client_type === 'confidential'} onSelect={() => setForm({ ...form, client_type: 'confidential' })} testId="dev-app-new-type-confidential" />
+            </FormGroup>
+            <FormGroup title="申請的權限">
+              {SCOPE_OPTIONS.map(({ key, detail }) => (
+                <FormCheckRow key={key} label={key} detail={detail} checked={form.scopes.has(key)} onChange={() => toggleScope(key)} testId={`dev-app-new-scope-${key}`} />
+              ))}
+            </FormGroup>
+            <button type="submit" hidden tabIndex={-1} />
+          </form>
         </div>
 
         {/* Secret reveal — 沿用 modal-style 是 critical attention UX 例外

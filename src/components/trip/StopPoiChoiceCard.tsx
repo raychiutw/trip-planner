@@ -2,8 +2,10 @@
 import { memo, useState } from 'react';
 import { setMaster } from '../../lib/entryMutations';
 import { POI_TYPE_LABELS, poiCategoryLabel, type PoiType } from '../../lib/poiCategory';
+import { useCanEditEntries } from '../../contexts/EntryEditAccessContext';
 import Icon from '../shared/Icon';
 import { showToast } from '../shared/Toast';
+import { noticeRecompute } from '../../lib/recomputeNotice';
 import MarkdownText from '../shared/MarkdownText';
 import MapLinks from './MapLinks';
 import type { StopPoiOptionData } from './TimelineEvent';
@@ -38,7 +40,8 @@ export const StopPoiChoiceCard = memo(function StopPoiChoiceCard({
   // 全編輯頁；inline 走輕量快速 path，重算後 TravelPill 會顯示真實距離。
   // OCC：timeline 資料不帶 entry_pois_version，故 inline promote 走 LWW（同 inline 備註）；
   // 需嚴格防丟更新時走全編輯頁（帶 version）。
-  const canPromote = poi.poiId != null && tripId != null && entryId != null;
+  const canEdit = useCanEditEntries();
+  const canPromote = canEdit && poi.poiId != null && tripId != null && entryId != null;
   const handleSetMaster = async (e: React.MouseEvent) => {
     e.stopPropagation();
     if (!canPromote || promoting) return;
@@ -51,6 +54,7 @@ export const StopPoiChoiceCard = memo(function StopPoiChoiceCard({
         return;
       }
       showToast(`已將「${poi.name}」設為正選`, 'success', 3000);
+      noticeRecompute(r.recompute);
     } finally {
       setPromoting(false);
     }
@@ -64,7 +68,6 @@ export const StopPoiChoiceCard = memo(function StopPoiChoiceCard({
       <div className="tp-rail-poi-head">
         <span className="tp-rail-poi-name">{poi.name}</span>
         {typeLabel && <span className="tp-rail-poi-type">{typeLabel}</span>}
-        {poi.location && <MapLinks location={poi.location} inline />}
       </div>
       {metaParts.length > 0 && (
         <div className="tp-rail-poi-card-meta">{metaParts.join(' · ')}</div>
@@ -75,33 +78,21 @@ export const StopPoiChoiceCard = memo(function StopPoiChoiceCard({
       {poi.note && (
         <MarkdownText text={poi.note} as="div" className="tp-rail-poi-note" inline />
       )}
-      {canPromote && (
+      {(poi.location || canPromote) && (
         <div className="tp-rail-poi-actions">
-          <button
+          {poi.location && <MapLinks location={poi.location} inline />}
+          {canPromote && <button
             type="button"
-            className="tp-rail-set-master"
+            className="tp-rail-set-master tp-btn tp-btn-inline"
             onClick={handleSetMaster}
             disabled={promoting}
             data-testid={`timeline-rail-set-master-${entryId}-${poi.poiId}`}
           >
             <Icon name="swap-horizontal" />
             設為正選
-          </button>
+          </button>}
         </div>
       )}
     </article>
   );
 });
-
-/**
- * EntryTimeChip — timeline 展開列 header 內「起訖時間」可點 chip（V2）。點 chip → portal
- * 浮出共用 TripTimePicker（抵達 / 離開），就地改時間，不必進全編輯頁、不必展開列。
- *
- * 為何 portal：header 的 .tp-rail-content 是 overflow:hidden，inline 浮層會被裁切；portal
- * 到 document.body 逃離裁切，用 chip rect 定位（fixed）。outside-click 排除內層
- * TripTimePicker 的 .tp-time-popover portal，避免點時/分格誤關本 popup。
- *
- * 存檔：PATCH /trips/:id/entries/:eid { start_time | end_time }。後端會依抵達時間重排當日
- * （resortDayByArrival）；前端 dispatch entryUpdated + requestTravelRecompute 觸發重算與
- * refetch。LWW（同 inline 備註）— 不帶 OCC token。
- */

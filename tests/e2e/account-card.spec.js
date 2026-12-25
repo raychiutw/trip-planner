@@ -5,10 +5,11 @@
  */
 import { test, expect } from '@playwright/test';
 const { setupApiMocks } = require('./api-mocks');
+const { layoutWidth } = require('./_helpers/layout-width');
 
-async function openSheet(page, width) {
+async function openSheet(page) {
   await page.goto('/trips');
-  await page.getByTestId(width < 1024 ? 'titlebar-account' : 'sidebar-account-card').click();
+  await page.getByTestId('titlebar-account').click();
   const sheet = page.getByRole('dialog', { name: '帳號' });
   await sheet.getByTestId('account-hero').getByText('個行程').waitFor();
   return sheet;
@@ -23,7 +24,7 @@ test.describe('帳號置中卡片', () => {
 
   test('1280×900：560×720 置中、個人卡直式、Esc 關閉並還原焦點', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
-    const sheet = await openSheet(page, 1280);
+    const sheet = await openSheet(page);
     const p = await box(sheet.locator('.account-sheet-panel'));
     expect(Math.abs(p.w - 560)).toBeLessThan(1.5);
     expect(Math.abs(p.h - 720)).toBeLessThan(1.5);
@@ -34,12 +35,12 @@ test.describe('帳號置中卡片', () => {
     expect(await sheet.getByTestId('account-hero').evaluate((e) => getComputedStyle(e).flexDirection)).toBe('column');
     await page.keyboard.press('Escape');
     await expect(sheet).toHaveCount(0);
-    await expect(page.getByTestId('sidebar-account-card')).toBeFocused();
+    await expect(page.getByTestId('titlebar-account')).toBeFocused();
   });
 
   test('1280：卡片內 .tp-account-inner 不吃 viewport 的 768 規則（padding 16／gap 24）；全頁 /account 仍是 24／32', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
-    const sheet = await openSheet(page, 1280);
+    const sheet = await openSheet(page);
     const read = (loc) => loc.evaluate((e) => { const c = getComputedStyle(e); return { pl: c.paddingLeft, pt: c.paddingTop, gap: c.rowGap }; });
     expect(await read(sheet.locator('.tp-account-inner'))).toEqual({ pl: '16px', pt: '24px', gap: '24px' });
     await page.keyboard.press('Escape');
@@ -50,15 +51,15 @@ test.describe('帳號置中卡片', () => {
 
   test('1280×600：矮視窗卡片縮到 100vh-48', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 600 });
-    const sheet = await openSheet(page, 1280);
+    const sheet = await openSheet(page);
     expect(Math.abs((await box(sheet.locator('.account-sheet-panel'))).h - 552)).toBeLessThan(1.5);
   });
 
   test('390 手機：全螢幕不變', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    const sheet = await openSheet(page, 390);
+    const sheet = await openSheet(page);
     const p = await box(sheet.locator('.account-sheet-panel'));
-    expect(p.w).toBeCloseTo(390, 0);
+    expect(p.w).toBeCloseTo(await layoutWidth(page), 0);
     expect(p.h).toBeCloseTo(844, 0);
   });
 

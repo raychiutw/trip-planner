@@ -12,9 +12,10 @@ const read = (p: string) => readFileSync(join(__dirname, '../..', p), 'utf8');
 
 describe('原生控制項不可寫死 color-scheme: light', () => {
   for (const f of [
-    'src/components/TripDatePicker.styles.ts',
+    'src/components/TripCalendar.styles.ts',
     'src/components/TripSelect.styles.ts',
     'src/components/TripTimePicker.styles.ts',
+    'src/components/TripTimeColumns.styles.ts',
   ]) {
     it(`${f} 跟著 body 的 color-scheme`, () => {
       expect(read(f)).not.toMatch(/color-scheme:\s*light/);
@@ -28,16 +29,6 @@ describe('原生控制項不可寫死 color-scheme: light', () => {
     // 唯一合法的是「body:not(.dark) { color-scheme: light; }」那行
     expect(lines.filter((l) => !l.includes('body:not(.dark)'))).toEqual([]);
   });
-});
-
-describe('地圖座標 pill 不可淺底寫死', () => {
-  for (const f of ['src/components/trip/CustomPoiForm.tsx', 'src/pages/AddCustomStopPage.tsx']) {
-    it(`${f} 的 .tp-custom-picker-coord 底色走 token`, () => {
-      const block = read(f).match(/\.tp-custom-picker-coord\s*\{[^}]*\}/)![0];
-      expect(block).not.toMatch(/rgba\(\s*255/);
-      expect(block).toMatch(/background:\s*var\(--color-/);
-    });
-  }
 });
 
 describe('下拉更新失敗 pill 深色對比', () => {

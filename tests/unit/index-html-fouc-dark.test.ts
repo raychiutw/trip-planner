@@ -61,7 +61,7 @@ describe('v2.33.136 dark-mode-init.js content (mirrors useDarkMode hook)', () =>
 
   it('dark 時加 body.dark class + 更新 meta theme-color', () => {
     expect(DARK_INIT).toContain("classList.add('dark')");
-    expect(DARK_INIT).toContain("'#1C1C1E'");
+    expect(DARK_INIT).toContain("'#1E1712'");
   });
 
   it('body 不存在時 fallback 到 DOMContentLoaded (head 內載入也安全)', () => {

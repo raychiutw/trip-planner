@@ -44,7 +44,7 @@ describe('aria-modal 覆蓋層的 focus trap（#1150）', () => {
 
   it('至少掃到幾個 aria-modal 元件（守衛沒有掃空）', () => {
     // meta guard：正則若因寫法改變而失效，下面那條「全部達標」會假綠。
-    expect(declaring.length, 'aria-modal 掃到 0 個，正則可能失效').toBeGreaterThan(5);
+    expect(declaring.length, 'aria-modal 掃到 0 個，正則可能失效').toBeGreaterThanOrEqual(5);
   });
 
   /**

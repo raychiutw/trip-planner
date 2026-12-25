@@ -1,7 +1,6 @@
 /**
  * TripSelect scoped styles (Variant B Spacious mockup).
  *
- * Trigger reuses .tp-input-short solo (short-text variant, 16px / 600).
  * Popover uses headlessui anchor positioning + terracotta tokens.
  */
 export const TRIP_SELECT_STYLES = `
@@ -25,7 +24,7 @@ export const TRIP_SELECT_STYLES = `
   min-height: var(--spacing-tap-min, 44px);
   border: 1.5px solid var(--color-border-control);
   border-radius: var(--radius-md);
-  background-color: var(--color-background);
+  background-color: var(--color-secondary);
   color: var(--color-foreground);
   font: inherit;
   font-size: 1rem;
@@ -44,7 +43,7 @@ export const TRIP_SELECT_STYLES = `
   border-color: var(--color-accent);
 }
 .tp-select-trigger[data-open] {
-  box-shadow: 0 0 0 3px var(--color-accent-subtle);
+  box-shadow: 0 0 0 3px var(--color-accent-bg);
 }
 .tp-select-trigger:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
 .tp-select-trigger:disabled {
@@ -60,6 +59,26 @@ export const TRIP_SELECT_STYLES = `
   font-weight: 600;
   width: auto;
 }
+.tp-select--menu, .tp-select--value { width: auto; min-width: 0; }
+.tp-form-line .tp-select--menu .tp-select-trigger, .tp-form-line .tp-select--menu .tp-select-trigger[data-open] { color: var(--color-accent-text); }
+.tp-select--menu .tp-select-value { text-align: right; }
+.tp-select--menu .tp-select-chev { width: 16px; height: 16px; color: inherit; }
+.tp-select--menu .tp-select-trigger[data-open] .tp-select-chev { transform: none; }
+.tp-select--value .tp-select-trigger {
+  position: relative;
+  gap: 4px;
+  width: auto;
+  height: 36px;
+  min-height: 36px;
+  padding: 0 12px 0 14px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background-color: var(--color-tertiary);
+  color: var(--color-accent-text);
+  font-size: var(--font-size-button);
+  font-weight: 400;
+}
+.tp-select--value .tp-select-trigger::after { content: ''; position: absolute; inset: -4px 0; }
 .tp-select-trigger.is-placeholder .tp-select-value {
   color: var(--color-muted);
   font-weight: 500;
@@ -79,12 +98,12 @@ export const TRIP_SELECT_STYLES = `
 }
 .tp-select-trigger[data-open] .tp-select-chev {
   transform: rotate(180deg);
-  color: var(--color-accent);
+  color: var(--color-accent-text);
 }
 
 /* === ListboxOptions popover === */
 .tp-select-list {
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1.5px solid var(--color-border);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-lg);
@@ -92,7 +111,7 @@ export const TRIP_SELECT_STYLES = `
   min-width: var(--button-width, 200px);
   max-height: 320px;
   overflow-y: auto;
-  z-index: var(--z-popover, 1100);
+  z-index: calc(var(--z-modal) + 1);
   outline: none;
   animation: tp-select-pop var(--transition-duration-fast) ease-out;
 }
@@ -120,11 +139,11 @@ export const TRIP_SELECT_STYLES = `
 }
 .tp-select-item[data-focus],
 .tp-select-item:hover:not([data-disabled]) {
-  background: var(--color-accent-subtle);
+  background: var(--color-accent-bg);
 }
 .tp-select-item[data-selected] {
-  background: var(--color-accent-subtle);
-  color: var(--color-accent-deep);
+  background: var(--color-accent-bg);
+  color: var(--color-accent-text);
   font-weight: 700;
 }
 .tp-select-item[data-disabled] {
@@ -140,7 +159,7 @@ export const TRIP_SELECT_STYLES = `
 .tp-select-check {
   width: 18px;
   height: 18px;
-  color: var(--color-accent);
+  color: var(--color-accent-text);
   flex-shrink: 0;
 }
 `;

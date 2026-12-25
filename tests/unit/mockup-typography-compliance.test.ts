@@ -19,13 +19,8 @@ describe('mockup-parity-qa-fixes typography compliance', () => {
   const tokens = readFile('css/tokens.css');
   const tripsList = readFile('src/pages/TripsListPage.tsx');
   // 2026-05-03 modal-to-fullpage migration: NewTripModal.tsx 已 DEL，
-  // form 移到 src/pages/NewTripPage.tsx。typography rules 仍在 _tripFormStyles
-  // shared module + NewTripPage SCOPED_STYLES。
+  // form 移到 src/pages/NewTripPage.tsx，樣式在 tokens.css 的表單視窗區塊。
   const newTripPage = readFile('src/pages/NewTripPage.tsx');
-  const tripFormStyles = readFile('src/components/trip/_tripFormStyles.ts');
-  // 2026-05-03 modal-to-fullpage migration: AddStopModal.tsx 已 DEL，
-  // form 移到 src/pages/AddStopPage.tsx。
-  const addStopPage = readFile('src/pages/AddStopPage.tsx');
   // rev2「6 條全接」：操作頁 chrome（整頁 TitleBar / 桌機右欄 StackPanelHeader）
   // 由 OperationShell 統一負責，page heading 走它的 title prop。
   const opShell = readFile('src/components/shell/OperationShell.tsx');
@@ -50,7 +45,7 @@ describe('mockup-parity-qa-fixes typography compliance', () => {
   it('.tp-titlebar-title compact 對齊 mockup 18px', () => {
     // compact ≤760px rule 內 hardcoded 18px (allow comment / whitespace between rules)
     // #1445 F16：18px 改 rem（手機 root 17px → 18/17 = 1.0588rem）才會隨使用者字級放大；實際像素不變。
-    expect(tokens).toMatch(/font-size:\s*(?:18px|1\.0588rem);[\s\S]*?line-height:\s*24px/);
+    expect(tokens).toMatch(/font-size:\s*(?:18px|1\.0588rem);[\s\S]*?line-height:\s*1\.333/);
   });
 
   it('.tp-trip-card-eyebrow 對齊 mockup .tp-list-card-eyebrow 10px / 0.12em', () => {
@@ -63,27 +58,21 @@ describe('mockup-parity-qa-fixes typography compliance', () => {
     expect(tripsList).toMatch(/\.tp-trip-card-title\s*\{[\s\S]*?line-height:\s*1\.35/);
   });
 
-  it('NewTripPage h2 / page heading typography 對齊 mockup spec', () => {
-    // 2026-05-03 modal-to-fullpage migration: 原本檢查 .tp-new-modal h2 + .tp-edit-modal h2
-    // 共用 rule 在 _tripFormStyles.ts。EditTripPage / NewTripPage 都改全頁後沒 h2 inside
-    // form pane (TitleBar 用 h1)，font-weight 規則由 TitleBar tokens.css 已 cover。
-    // 此處改驗 NewTripPage 仍 import TRIP_FORM_STYLES 共用模組（保留 dedupe path）。
-    expect(newTripPage).toContain('TRIP_FORM_STYLES');
-    expect(tripFormStyles).toContain('--font-size-title');
+  it('NewTripPage 的標題走共用標題列，字級用 token', () => {
+    expect(newTripPage).toMatch(/<FormSheet\b[\s\S]*?title="新增行程"/);
+    expect(tokens).toMatch(/\.tp-form-bar-title\s*\{[^}]*font-size:\s*var\(--font-size-/);
   });
 
-  it('AddStopPage 經 OperationShell 用共用 StackPanelHeader 處理 page heading (font-weight 700 token 治理)', () => {
+  it('OperationShell 用共用 StackPanelHeader 處理 page heading (font-weight token 治理)', () => {
     // 2026-05-03 modal-to-fullpage：page heading 由 chrome 統一 render，font-weight token 化。
-    // rev2「6 條全接 → 手機也做」（2026-07-18）：AddStopPage 走 <OperationShell title=...>，
+    // rev2「6 條全接 → 手機也做」（2026-07-18）：操作頁走 <OperationShell title=...>，
     // 兩形態（桌機 panel + 手機 drill-down）都用共用 StackPanelHeader（非 TitleBar）。
-    // 驗 AddStopPage → OperationShell → StackPanelHeader 這條鏈 + heading weight 700 token 化。
-    expect(addStopPage).toMatch(/import OperationShell from/);
-    expect(addStopPage).toMatch(/<OperationShell[\s\S]*?title=/);
+    // 驗 OperationShell → StackPanelHeader 這條鏈 + heading weight 700 token 化。
     expect(opShell).toMatch(/import StackPanelHeader from/);
     expect(opShell).toMatch(/<StackPanelHeader\s/);
-    // StackPanelHeader 標題 weight 700（操作頁 heading 治理）
+    // StackPanelHeader 標題 weight 600，和表單視窗的標題相同（操作頁 heading 治理）
     const stackHeader = readFile('src/components/shell/StackPanelHeader.tsx');
-    expect(stackHeader).toMatch(/tp-stack-head-title[\s\S]*?font-weight:\s*700/);
+    expect(stackHeader).toMatch(/tp-stack-head-title[\s\S]*?font-weight:\s*600/);
     // .tp-titlebar-title 700 仍在（走 TitleBar 的根頁/詳情用）
     expect(tokens).toMatch(/\.tp-titlebar-title\s*\{[\s\S]*?font-weight:\s*700/);
   });
@@ -91,7 +80,7 @@ describe('mockup-parity-qa-fixes typography compliance', () => {
   it('mobile bottom nav label 對齊 mockup .ph-tab 10/12/700（玻璃膠囊窄 tab）', () => {
     // rev2「手機也做」：手機底部改浮動玻璃膠囊（iOS 26 .ph-tabs），tab 窄 → label 降
     // 10px/700（mockup .ph-tab）。桌機 @≥1024 才回 caption2/14px（row layout）。
-    const labelBlock = bnav.match(/\.tp-global-bottom-nav-btn span\s*\{[\s\S]*?font-size:\s*var\(--font-size-eyebrow\)[\s\S]*?line-height:\s*12px[\s\S]*?font-weight:\s*700/);
+    const labelBlock = bnav.match(/\.tp-global-bottom-nav-btn span\s*\{[\s\S]*?font-size:\s*var\(--font-size-eyebrow\)[\s\S]*?line-height:\s*1\.2[\s\S]*?font-weight:\s*700/);
     expect(labelBlock).not.toBeNull();
   });
 

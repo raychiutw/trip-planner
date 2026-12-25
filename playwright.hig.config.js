@@ -7,6 +7,7 @@ export default defineConfig({
   testDir: './tests/e2e',
   testMatch: HIG_SPECS,
   timeout: 30000,
+  fullyParallel: true,
   retries: process.env.CI ? 2 : 0,
   workers: process.env.CI ? 2 : 1,
   use: { baseURL: 'http://localhost:3000', headless: true, serviceWorkers: 'block' },

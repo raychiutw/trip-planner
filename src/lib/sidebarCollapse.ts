@@ -1,47 +1,58 @@
 import { useSyncExternalStore } from 'react';
-import { MQ_BELOW_SIDEBAR_AUTO_COLLAPSE } from './breakpoints';
+import { MQ_DESKTOP, MQ_WIDE } from './breakpoints';
 
 /**
  * 狀態寫法與 hooks/useMyTrips.ts 一致（模組層變數＋手刻 subscribe/emit＋useSyncExternalStore）：
  * 專案沒有其他共用 store 慣例，且這份狀態要在 React 之外（matchMedia 監聽）就開始追蹤。
  *
- * 桌機側欄整欄隱藏（#1708，原型 #1704 變體 A）。
- * - 寬視窗：手動偏好 `pref` 存 localStorage，跨頁、跨 session 保留。
- * - 窄視窗（<1200px）：預設收合；手動展開只是暫時的 `narrowOpen`（推開內容），不寫入偏好，
- *   跨過門檻就重設 —— 自動行為因此永遠不會覆寫手動偏好。
+ * 側欄的顯示狀態（#1708）。
+ * - 1024 以上：固定在左側；手動隱藏存 localStorage，跨頁、跨 session 保留。
+ * - 1024 以下：收起；叫出來時浮在主區上，只是暫時的，換頁、跨過 720 或 1024 就收起，不寫入偏好。
  */
 const KEY = 'tp-sidebar-collapsed';
-const QUERY = MQ_BELOW_SIDEBAR_AUTO_COLLAPSE;
 
-const mql = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia(QUERY) : null;
+export type SidebarState = 'inline' | 'hidden' | 'drawer';
+
+const media = (query: string) =>
+  typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia(query) : null;
+const desktopMql = media(MQ_DESKTOP);
+const wideMql = media(MQ_WIDE);
 
 function readPref(): boolean {
   try { return localStorage.getItem(KEY) === '1'; } catch { return false; }
 }
 
 let pref = readPref();
-let narrow = mql?.matches ?? false;
-let narrowOpen = false;
+let desktop = desktopMql?.matches ?? true;
+let drawerOpen = false;
 let snapshot = compute();
 const subs = new Set<() => void>();
 
-function compute() { return narrow ? !narrowOpen : pref; }
+function compute(): SidebarState {
+  if (desktop) return pref ? 'hidden' : 'inline';
+  return drawerOpen ? 'drawer' : 'hidden';
+}
 function emit() {
   const next = compute();
   if (next !== snapshot) { snapshot = next; subs.forEach((f) => f()); }
 }
 
-mql?.addEventListener('change', (e) => { narrow = e.matches; narrowOpen = false; emit(); });
+desktopMql?.addEventListener?.('change', (e) => { desktop = e.matches; drawerOpen = false; emit(); });
+wideMql?.addEventListener?.('change', () => { drawerOpen = false; emit(); });
 
 export function toggleSidebar(): void {
-  if (narrow) narrowOpen = !narrowOpen;
-  else {
+  if (desktop) {
     pref = !pref;
     try { localStorage.setItem(KEY, pref ? '1' : '0'); } catch { /* 無痕模式等：本次 session 仍有效 */ }
-  }
+  } else drawerOpen = !drawerOpen;
   emit();
 }
 
-export function useSidebarCollapsed(): boolean {
-  return useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => snapshot, () => false);
+export function closeSidebarDrawer(): void {
+  drawerOpen = false;
+  emit();
+}
+
+export function useSidebarState(): SidebarState {
+  return useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => snapshot, () => 'inline');
 }

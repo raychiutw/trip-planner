@@ -1,0 +1,86 @@
+import { useRef, useState, type ComponentProps, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import clsx from 'clsx';
+import { shortcutAttrs, shortcutTitle } from '../../lib/globalShortcuts';
+import Icon from './Icon';
+
+type InputProps = Omit<ComponentProps<'input'>, 'ref' | 'type' | 'value' | 'defaultValue' | 'onChange' | 'onSubmit' | 'onFocus' | 'aria-label'>;
+
+export interface SearchFieldProps extends InputProps {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  onSubmit?: () => void;
+  trailing?: ReactNode;
+  shortcut?: boolean;
+  inputRef?: RefObject<HTMLInputElement | null>;
+}
+
+const keepInputFocus = (e: MouseEvent) => e.preventDefault();
+
+export default function SearchField({
+  label, value, onChange, onSubmit, trailing, shortcut = false, placeholder = label, className, onKeyDown, inputRef: givenRef, ...input
+}: SearchFieldProps) {
+  const ownRef = useRef<HTMLInputElement>(null);
+  const inputRef = givenRef ?? ownRef;
+  const [active, setActive] = useState(false);
+
+  const clear = () => {
+    if (value) onChange('');
+    inputRef.current?.focus();
+  };
+  const end = () => {
+    if (value) onChange('');
+    inputRef.current?.blur();
+    setActive(false);
+  };
+  const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    onKeyDown?.(e);
+    if (e.defaultPrevented || e.nativeEvent.isComposing || e.keyCode === 229) return;
+    if (e.key === 'Escape' && value) {
+      e.preventDefault();
+      onChange('');
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      onSubmit?.();
+      if (window.matchMedia?.('(pointer: coarse)').matches) e.currentTarget.blur();
+    }
+  };
+
+  return (
+    <div
+      className={clsx('tp-search', className)}
+      role="search"
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setActive(false); }}
+    >
+      <div className="tp-search-pill">
+        <Icon name="search" />
+        <input
+          autoComplete="off"
+          enterKeyHint="search"
+          title={shortcut ? shortcutTitle('搜尋', 'search') : undefined}
+          {...(shortcut ? shortcutAttrs('search') : {})}
+          {...input}
+          ref={inputRef}
+          type="search"
+          className="tp-search-input"
+          aria-label={label}
+          placeholder={placeholder}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          onFocus={() => setActive(true)}
+          onKeyDown={handleKeyDown}
+        />
+        {value && (
+          <button type="button" className="tp-search-clear" aria-label="清除文字" onMouseDown={keepInputFocus} onClick={clear}>
+            <span><Icon name="x-mark" /></span>
+          </button>
+        )}
+      </div>
+      {active ? (
+        <button type="button" className="tp-btn tp-btn-circle" aria-label="結束搜尋" title="結束搜尋" onMouseDown={keepInputFocus} onClick={end}>
+          <Icon name="x-mark" />
+        </button>
+      ) : trailing}
+    </div>
+  );
+}

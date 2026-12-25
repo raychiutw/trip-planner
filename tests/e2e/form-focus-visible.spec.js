@@ -3,7 +3,7 @@
  * 表單欄位鍵盤焦點外框一致性（#1595 搜尋框、#1628 textarea 的統一寫法）。
  * 用真鍵盤 Tab 進欄位（:focus-visible 才成立），量 computed outline：樣式非 none、寬度 ≥2px、
  * 對底色對比 ≥3:1；同時記錄欄位字級（iOS 聚焦自動放大門檻 16px，不足只回報不擋）。
- * 淺／深色各跑一次。MobileOnlyRoute 路由只在 ≤1023px 渲染，故全部用 390 寬。
+ * 淺／深色各跑一次。MobileOnlyRoute 路由只在 ≤719px 渲染，故全部用 390 寬。
  * 無法在 mock 下到達的欄位（需特殊狀態）不在這裡，只由 tests/unit/focus-visible-consistency.test.ts 守。
  * 執行：npx playwright test tests/e2e/form-focus-visible.spec.js --project=chromium
  * 環境變數：SHOT_DIR（存截圖）、SHOT_TAG（檔名前綴）。
@@ -24,22 +24,21 @@ test.beforeEach(async ({}, testInfo) => {
  * @type {Case[]}
  */
 const CASES = [
-  { name: 'AddStop 搜尋框', url: `/trip/${TRIP}/add-stop?day=1`, field: '.tp-add-stop-search-input' },
-  { name: 'ChangePoi 搜尋框', url: `/trip/${TRIP}/stop/101/change-poi`, field: '.tp-change-poi-search input' },
-  { name: 'CustomPoiForm input（ChangePoi 自訂）', url: `/trip/${TRIP}/stop/101/change-poi?tab=custom`, field: '.tp-custom-poi-form-field input' },
-  { name: 'EditEntry 說明 textarea', url: `/trip/${TRIP}/stop/101/edit`, field: '.tp-edit-entry-desc-input' },
-  { name: 'Collab 邀請輸入', url: `/trip/${TRIP}/collab`, field: '.tp-collab-add-input' },
-  { name: 'Explore 搜尋框', url: '/explore', field: '.explore-search input', ring: '.explore-search' },
-  { name: 'Favorites 搜尋框', url: '/favorites', field: '.favorites-search input', ring: '.favorites-search',
+  { name: 'AddStop 搜尋框', url: `/trip/${TRIP}/add-stop?day=1`, field: '[data-testid="add-stop-search-input"]', ring: '.tp-search-pill' },
+  { name: 'ChangePoi 搜尋框', url: `/trip/${TRIP}/stop/101/change-poi`, field: '[data-testid="change-poi-search-input"]', ring: '.tp-search-pill' },
+  { name: 'ChangePoi 自訂地點名稱', url: `/trip/${TRIP}/stop/101/change-poi?tab=custom`, field: '[data-testid="add-stop-custom-name"]' },
+  { name: 'EditEntry 說明 textarea', url: `/trip/${TRIP}/stop/101/edit`, field: '[data-testid="edit-entry-description-input"]' },
+  { name: 'Collab 邀請輸入', url: `/trip/${TRIP}/collab`, field: '[data-testid="collab-add-email"]' },
+  { name: 'Explore 搜尋框', url: '/explore', field: '[data-testid="explore-search-input"]', ring: '.tp-search-pill' },
+  { name: 'Favorites 搜尋框', url: '/favorites', field: '[data-testid="favorites-search-input"]', ring: '.tp-search-pill',
     // 空收藏不會顯示搜尋框：先對 mock 建一筆收藏再重載
     prepare: async (p) => { await p.evaluate(() => fetch('/api/poi-favorites', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ poiId: 1 }) })); await p.reload(); } },
-  { name: 'NewTrip 欄位', url: '/trips/new', field: '.tp-new-form-row input[type="text"], .tp-new-form-row textarea' },
-  { name: 'EditTrip 文字欄位', url: `/trip/${TRIP}/edit`, field: '.tp-edit-row input[type="text"]' },
+  { name: 'NewTrip 欄位', url: '/trips/new', field: '[data-testid="new-trip-title-input"]' },
+  { name: 'EditTrip 文字欄位', url: `/trip/${TRIP}/edit`, field: '[data-testid="edit-trip-title-input"]' },
   { name: 'EditTrip TripSelect trigger', url: `/trip/${TRIP}/edit`, field: '.tp-select-trigger' },
-  { name: 'NewTrip TripDatePicker trigger', url: '/trips/new', field: '.tp-date-trigger' },
-  { name: 'EditEntry TripTimePicker trigger', url: `/trip/${TRIP}/stop/101/edit`, field: '.tp-time-trigger' },
-  { name: 'EditEntry POI 備註 textarea', url: `/trip/${TRIP}/stop/101/edit`, field: '.tp-poi-note-input',
-    prepare: async (p) => { await p.getByTestId('edit-entry-poi-note-read-101').click(); } },
+  { name: 'NewTrip 日期列', url: '/trips/new', field: '.tp-form-picker-trigger' },
+  { name: 'EditEntry 時間列', url: `/trip/${TRIP}/stop/101/edit`, field: '.tp-form-picker-trigger' },
+  { name: '編輯地點資訊 備註', url: `/trip/${TRIP}/stop/101/place-info?poi=101`, field: '[data-testid="place-info-note"]' },
   { name: 'Login 表單欄位（.tp-form-row）', url: '/login', field: '.tp-form-row > input' },
 ];
 

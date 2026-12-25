@@ -1,15 +1,16 @@
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useMyBots } from '../hooks/useMyBots';
 import { useMyTrips, type MyTrip } from '../hooks/useMyTrips';
-import { isWriteScope, scopeDescription, scopeLabel } from '../lib/accessScopes';
+import { scopeDescription, scopeLabel } from '../lib/accessScopes';
 import { MY_BOT_KIND_LABEL, expiringInDays, myBotDetailFacts, revokeConfirmMessage, type MyBot } from '../lib/myBots';
 import { routes } from '../lib/routes';
 import AppShell from '../components/shell/AppShell';
 import DesktopSidebarConnected from '../components/shell/DesktopSidebarConnected';
 import GlobalBottomNav from '../components/shell/GlobalBottomNav';
 import TitleBar from '../components/shell/TitleBar';
+import { FormGroup, FormRow } from '../components/form/FormRows';
 import ErrorBanner from '../components/shared/ErrorBanner';
 import ConfirmModal from '../components/shared/ConfirmModal';
 import { ACCESS_TOKENS_STYLES } from '../components/access-tokens/accessTokensStyles';
@@ -33,48 +34,31 @@ function Detail({ bot, trips, onRevoke }: { bot: MyBot; trips: MyTrip[] | undefi
           </div>
         </div>
       )}
-      <section className="tp-at-section" aria-label="基本資料">
-        <dl className="tp-mybot-dl">
-          <dt>類型</dt>
-          <dd className="tp-at-name">
-            <span className="tp-at-pill">{MY_BOT_KIND_LABEL[bot.kind]}</span>
-            {daysLeft !== null && <span className="tp-at-badge-soon">即將到期</span>}
-          </dd>
-          {myBotDetailFacts(bot).map((f) => (
-            <Fragment key={f.label}>
-              <dt>{f.label}</dt>
-              <dd>{f.value}</dd>
-            </Fragment>
-          ))}
-        </dl>
-      </section>
+      <FormGroup testId="my-bot-facts">
+        <FormRow label="類型" value={MY_BOT_KIND_LABEL[bot.kind]} />
+        {daysLeft !== null && <FormRow label="狀態" value="即將到期" />}
+        {myBotDetailFacts(bot).map((f) => <FormRow key={f.label} label={f.label} value={f.value} />)}
+      </FormGroup>
 
-      <section className="tp-at-section" aria-labelledby="my-bot-scopes-h">
-        <div className="tp-at-section-h"><h2 id="my-bot-scopes-h">存取範圍</h2></div>
-        <ul className="tp-mybot-list" data-testid="my-bot-scopes">
-          {bot.scopes.length === 0 && <li>無</li>}
-          {bot.scopes.map((s) => (
-            <li key={s}>
-              <span className={`tp-at-pill${isWriteScope(s) ? ' is-write' : ''}`} title={s}>{scopeLabel(s)}</span>
-              {scopeDescription(s) && <span className="tp-mybot-desc">{scopeDescription(s)}</span>}
-            </li>
-          ))}
-        </ul>
-      </section>
+      <FormGroup title="存取範圍" testId="my-bot-scopes">
+        {bot.scopes.length === 0 && <FormRow label="無" />}
+        {bot.scopes.map((s) => <FormRow key={s} label={<span title={s}>{scopeLabel(s)}</span>} detail={scopeDescription(s)} />)}
+      </FormGroup>
 
-      <section className="tp-at-section" aria-labelledby="my-bot-trips-h">
-        <div className="tp-at-section-h"><h2 id="my-bot-trips-h">行程範圍</h2></div>
-        <ul className="tp-mybot-list" data-testid="my-bot-trips">
-          {bot.tripRange.kind === 'all'
-            ? <li><span>全部行程</span><span className="tp-mybot-desc">包含之後新建或加入的行程</span></li>
-            : bot.tripRange.tripIds.map((id) => <li key={id}>{tripLabel(id, trips)}</li>)}
-        </ul>
-      </section>
+      <FormGroup title="行程範圍" testId="my-bot-trips">
+        {bot.tripRange.kind === 'all'
+          ? <FormRow label="全部行程" detail="包含之後新建或加入的行程" />
+          : bot.tripRange.tripIds.map((id) => <FormRow key={id} label={<span>{tripLabel(id, trips)}</span>} />)}
+      </FormGroup>
 
-      <div className="tp-mybot-actions">
-        {bot.kind === 'token' && <Link className="tp-btn" to={routes.botConnect(bot.id)} data-testid="my-bot-recreate">重新建立</Link>}
-        <button type="button" className="tp-btn tp-btn-destructive" onClick={onRevoke} data-testid="my-bot-revoke">撤銷</button>
-      </div>
+      {bot.kind === 'token' && (
+        <FormGroup note="用同樣的設定建立新的一組，再換進 Bot 的設定。">
+          <Link className="tp-form-line is-action tp-mybot-recreate" to={routes.botConnect(bot.id)} data-testid="my-bot-recreate"><span className="tp-form-line-label">重新建立</span></Link>
+        </FormGroup>
+      )}
+      <FormGroup>
+        <FormRow label="撤銷" action danger onPress={onRevoke} testId="my-bot-revoke" />
+      </FormGroup>
     </>
   );
 }
@@ -111,7 +95,7 @@ export default function MyBotDetailPage() {
   const main = (
     <div className="tp-at-shell" data-testid="my-bot-detail">
       <TitleBar title={bot?.name ?? 'Bot'} back={backToList} backLabel="我的 Bot" />
-      <div className="tp-at-inner">
+      <div className="tp-at-inner is-form">
         {error && <ErrorBanner message={error} testId="my-bot-error" />}
         {bots === null && !error && <div className="tp-at-loading">載入中…</div>}
         {bots !== null && !bot && (

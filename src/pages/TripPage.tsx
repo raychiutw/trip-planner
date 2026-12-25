@@ -1,15 +1,17 @@
-import { Suspense, useState, useEffect, useMemo, useCallback, useRef, useImperativeHandle, forwardRef, type ReactNode } from 'react';
+import { Suspense, useState, useEffect, useMemo, useCallback, useRef, type ReactNode } from 'react';
 import { lazyWithRetry } from '../lib/lazyWithRetry';
 import { createPortal } from 'react-dom';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useLocation, useParams, useNavigate } from 'react-router-dom';
+import { useCoveredBySheet } from '../contexts/SheetRouteContext';
+import { isStopSheetPath } from '../lib/sheetRoutes';
 import { DndContext, closestCenter, type DragEndEvent } from '@dnd-kit/core';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useOfflineToast } from '../hooks/useOfflineToast';
 import { useDragDrop } from '../hooks/useDragDrop';
 import { TP_DRAG_ACCESSIBILITY } from '../lib/drag-announcements';
-import { buildCrossDayMoves, railItemsFirstCollision } from '../lib/crossDayMove';
-import { moveEntriesBatch } from '../lib/entryMutations';
-import { restoreDragScroll, rememberScroll, recallScroll, restoreScrollTo } from '../lib/preserveScroll';
+import { dropSlot, railCollision } from '../lib/crossDayMove';
+import { moveEntry } from '../lib/entryMutations';
+import { restoreDragScroll, rememberScroll, recallScroll, restoreScrollTo, scrollToStop } from '../lib/preserveScroll';
 import { writeTripView } from '../lib/tripViewState';
 import { EVENT } from '../lib/events';
 import { lsRenewAll } from '../lib/localStorage';
@@ -20,11 +22,9 @@ import { useDarkMode } from '../hooks/useDarkMode';
 import { usePrintMode } from '../hooks/usePrintMode';
 import { getLocalToday } from '../lib/constants';
 import { resolveTripTimeZone } from '../lib/tripTimeZone';
-import { downloadTripJson } from '../lib/tripExport';
-import { renderTripPrintPdf } from '../components/print/renderTripPrintPdf';
 import { showToast } from '../lib/toastBus';
 import { computeActiveDayIndex, getStableViewportH, computeInitialHash, getDayStripOffset } from '../lib/scrollSpy';
-import { useScrollRestoreOnBack } from '../hooks/useScrollRestoreOnBack';
+import { useScrollRestoreOnBack, type ScrollAnchorState } from '../hooks/useScrollRestoreOnBack';
 import { TripIdContext } from '../contexts/TripIdContext';
 import { TripDaysContext } from '../contexts/TripDaysContext';
 import { TripSegmentsContext } from '../contexts/TripSegmentsContext';
@@ -93,12 +93,12 @@ const SCOPED_STYLES = `
 .trip-content {
   min-width: 0;
 }
-/* 疊在全域 .tp-shell（tokens.css，background: var(--color-background)）之上；兩個
+/* 疊在全域 .tp-shell（tokens.css，background: var(--color-secondary)）之上；兩個
  * class 的組合選擇器特異度大於單一 class，不受 import 順序影響一定覆蓋成功。
  * TripPage 現在永遠 noShell=true（embedded），這個 outer div 就是中欄/embedded 詳情
  * 唯一涵蓋整個欄寬的節點，在這裡上色才能讓兩側 padding 區、DayNav 等都被涵蓋到。 */
 .tp-shell.tp-trip-page-shell {
-  background: var(--color-secondary);
+  background: var(--color-background);
 }
 
 /* Compact-hidden TitleBar actions — 桌機(>=761px) 顯示「建議 / 共編 / 下載」
@@ -108,14 +108,8 @@ const SCOPED_STYLES = `
 }
 
 /* Print mode */
-.print-mode .print-exit-btn { display: block; }
-.print-mode .page-layout { padding-right: 0 !important; }
 .print-mode #tripContent section { background: var(--color-background) !important; }
-.print-mode .day-header { background: var(--color-background); position: relative !important; flex-wrap: wrap; padding: 8px 12px; }
 .print-mode .container { max-width: 210mm; margin: 0 auto; box-shadow: var(--shadow-lg); }
-@media print {
-  .print-exit-btn { display: none !important; }
-}
 `;
 
 /* ===== Static early-return views (#13: hoist to module level) ===== */
@@ -222,20 +216,15 @@ export interface TripPageProps {
   portalNode?: Element | null;
 }
 
-/* PR-SS/UU 2026-04-27：embedded mode 用 ref 從外部 trigger 各 actions。
- * TripsListPage 的 embedded topbar ⋯ 漢堡選單透過此 handle 呼叫。 */
-export interface TripPageHandle {
-  triggerDownload: (format: 'pdf' | 'json') => void;
-  togglePrint: () => void;
-  /** Section 3 (terracotta-add-stop-modal) E2E follow-up：embedded mode 也能
-   *  trigger AddStopModal，TripsListPage 的 embedded TitleBar 開放此 entry。 */
-  openAddStop: () => void;
+const TRIP_PATH = /^\/(trips|trip\/[^/]+)\/?$/;
+
+function replaceDayHash(covered: boolean, hash: string) {
+  const { pathname } = window.location;
+  if (covered || !(TRIP_PATH.test(pathname) || isStopSheetPath(pathname))) return;
+  history.replaceState(history.state, '', hash);
 }
 
-function TripPageInner(
-  { tripId: propTripId, noShell = false, usePortalMain = false, portalNode = null }: TripPageProps,
-  ref: React.Ref<TripPageHandle>,
-) {
+function TripPage({ tripId: propTripId, noShell = false, usePortalMain = false, portalNode = null }: TripPageProps) {
   const { tripId: urlTripId } = useParams<{ tripId: string }>();
   // Prefer prop tripId (embedded mode) over URL (route mode).
   const effectiveUrlTripId = propTripId ?? urlTripId;
@@ -269,6 +258,13 @@ function TripPageInner(
 
   /* --- Scroll restore when returning from StopDetailPage --- */
   useScrollRestoreOnBack();
+  const scrollAnchorRef = useRef<string | undefined>(undefined);
+  const coveredRef = useRef(false);
+  coveredRef.current = useCoveredBySheet();
+  const jumpToDayRef = useRef(false);
+  const locationState = useLocation().state as (ScrollAnchorState & { jumpToDay?: boolean }) | null;
+  scrollAnchorRef.current = locationState?.scrollAnchor;
+  jumpToDayRef.current = !!locationState?.jumpToDay;
 
   /* --- Online status + offline/reconnect toasts --- */
   const isOnline = useOnlineStatus();
@@ -315,7 +311,7 @@ function TripPageInner(
   /* --- Dark mode + Print mode (#2: coordinated via shared state) --- */
   const { isDark, setIsDark } = useDarkMode();
 
-  const { isPrintMode, togglePrint } = usePrintMode({ isDark, setIsDark });
+  const { isPrintMode } = usePrintMode({ isDark, setIsDark });
 
   /**
    * v2.31.46 #143：portal target lookup for embedded mode sticky map sheet。
@@ -356,13 +352,14 @@ function TripPageInner(
   // 持續記住 .app-shell-main 捲動位置（rAF-throttled），供編輯 / 新增景點 / 子頁返回
   // 時還原（不移動頁面）。不能等 unmount 才讀 — 屆時 timeline 已被移除、scrollTop 被
   // clamp 成 0。scroll listener 只在真的捲動時 fire，fresh mount 停在 0 不會誤存。
+  // 切換行程時容器沿用，內容變短會觸發一次捲動；初始定位完成前不記，免得存成新行程的位置。
   useEffect(() => {
     if (!activeTripId) return;
     const el = document.querySelector<HTMLElement>('.app-shell-main');
     if (!el) return;
     let raf = 0;
     const onScroll = () => {
-      if (raf) return;
+      if (raf || !initialScrollDone.current) return;
       raf = requestAnimationFrame(() => { raf = 0; rememberScroll(activeTripId); });
     };
     el.addEventListener('scroll', onScroll, { passive: true });
@@ -378,7 +375,7 @@ function TripPageInner(
   // （initialScrollDone 尚 false）交給初始 effect，這裡不搶。restoreScrollTo 自帶雙層讓位
   // （見 preserveScroll），user 一動即停手。
   useEffect(() => {
-    if (!activeTripId || !portalNode || !initialScrollDone.current) return;
+    if (!activeTripId || !portalNode || !initialScrollDone.current || scrollAnchorRef.current) return;
     const saved = recallScroll(activeTripId);
     if (saved != null) restoreScrollTo(saved);
   }, [portalNode, activeTripId]);
@@ -410,23 +407,6 @@ function TripPageInner(
   }, [activeTripId, currentDayNum]);
 
   /** Direct download by format — JSON via lib, PDF via the data-driven print doc. */
-  const handleDownloadFormat = useCallback(async (format: 'pdf' | 'json') => {
-    if (!activeTripId) return;
-    try {
-      if (format === 'json') await downloadTripJson({ tripId: activeTripId, trip });
-      else {
-        const result = await renderTripPrintPdf({
-          tripId: activeTripId, trip,
-          onPhase: (phase) => showToast(phase === 'preparing' ? '正在準備 PDF…' : '正在輸出 PDF…', 'info', 1500),
-        });
-        showToast(result === 'saved' ? 'PDF 已下載' : 'PDF 正在產生中', 'info', 3000);
-      }
-    } catch (err) {
-      console.error(`[handleDownloadFormat] ${format} 失敗:`, err);
-      showToast(format === 'pdf' ? 'PDF 產生失敗，請重試' : '下載失敗，請稍後再試', 'error', 3000);
-    }
-  }, [activeTripId, trip]);
-
   /* --- Update meta（分頁標題由 useDocumentTitle 統一設定）--- */
   useEffect(() => {
     if (trip?.description) {
@@ -502,10 +482,12 @@ function TripPageInner(
       .map((t) => (t as { id?: number | null }).id)
       .filter((id): id is number => typeof id === 'number');
     const overEntryId = overData?.railContainer ? null : (typeof over.id === 'number' ? over.id : null);
-    const updates = buildCrossDayMoves(active.id, targetDayId, targetIds, overEntryId);
     try {
       // #1261：跨天 batch + 兩天重算 + 兩天各一個 emit（detail.dayNum → refetchDay）在 module。
-      const r = await moveEntriesBatch(activeTripId, updates, { fromDayNum: sourceOpt?.dayNum ?? null, toDayNum: targetOpt.dayNum });
+      const r = await moveEntry(activeTripId, active.id, {
+        ...dropSlot(active.id, targetIds, overEntryId),
+        fromDayNum: sourceOpt?.dayNum ?? null, toDayNum: targetOpt.dayNum, toDayId: targetDayId,
+      });
       if (operationGeneration.current !== generation) return;
       if (!r.ok) throw new Error(`batch ${r.status}`);
       showToast(`已移到 Day ${targetOpt.dayNum}`, 'success');
@@ -550,7 +532,7 @@ function TripPageInner(
       scrollDayRef.current = dayNum;
       switchDay(dayNum);
       scrollToDay(dayNum);
-      history.replaceState(null, '', '#day' + dayNum);
+      replaceDayHash(coveredRef.current, '#day' + dayNum);
     },
     [switchDay],
   );
@@ -572,7 +554,7 @@ function TripPageInner(
     // module-map 有值 = 本 session 在 SPA 內導航返回；冷開 / reload 沒值 → 落到下面
     // 的 ?focus / hash / auto-locate 預設行為。?focus 的 entry 展開由 TimelineRail
     // 自行讀 ?focus= 處理，這裡只負責「不捲走」。
-    const savedTop = activeTripId ? recallScroll(activeTripId) : undefined;
+    const savedTop = activeTripId && !scrollAnchorRef.current && !jumpToDayRef.current ? recallScroll(activeTripId) : undefined;
     if (savedTop != null) {
       const returnParams = new URLSearchParams(window.location.search);
       const fDay = parseInt(returnParams.get('focusDay') ?? '', 10);
@@ -608,8 +590,7 @@ function TripPageInner(
       requestAnimationFrame(() => {
         const sel = `[data-scroll-anchor="entry-${CSS.escape(focusParam)}"]`;
         const el = document.querySelector<HTMLElement>(sel);
-        // block:'nearest' — 已在視野就不捲（不移動頁面），離屏才最小捲入。
-        if (el) el.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+        if (el) scrollToStop(el);
       });
       return;
     }
@@ -635,7 +616,7 @@ function TripPageInner(
     // 在初始 resolve 完同步推合法 hash 進 URL，避免分享連結時沒有日期錨點。
     const initialHash = computeInitialHash(dayNums, hash, localToday, autoScrollDates);
     if (initialHash && window.location.hash !== initialHash) {
-      history.replaceState(null, '', initialHash);
+      replaceDayHash(coveredRef.current, initialHash);
     }
 
     // Auto-locate to today (timezone-aware)
@@ -704,7 +685,7 @@ function TripPageInner(
           switchDay(activeDayNum);
           const newHash = '#day' + activeDayNum;
           if (window.location.hash !== newHash) {
-            history.replaceState(null, '', newHash);
+            replaceDayHash(coveredRef.current, newHash);
           }
         }
       }
@@ -747,16 +728,6 @@ function TripPageInner(
   /* PR-SS/UU 2026-04-27:embedded mode 把 download/print/add-stop handlers 開放
    * 給父層。TripsListPage 的 ⋯ 漢堡選單(共編 / 列印 / 下載)透過 ref 呼叫。
    * v2.17.17 起 sheet 已整批移除,共編走獨立頁 CollabPage;InfoSheet/openSheet 隨之刪除。 */
-  useImperativeHandle(ref, () => ({
-    triggerDownload: (format: 'pdf' | 'json') => { void handleDownloadFormat(format); },
-    togglePrint,
-    openAddStop: () => {
-      const tid = trip?.id ?? effectiveUrlTripId;
-      if (!tid) return;
-      navigate(`/trip/${encodeURIComponent(tid)}/add-stop?day=${currentDayNum}`);
-    },
-  }), [handleDownloadFormat, togglePrint, trip, effectiveUrlTripId, navigate, currentDayNum]);
-
   // v2.31.54 simplify follow-up：useMemo 避免每次 TripPage render 重建
   // sheetContent JSX tree → portal subtree React reconcile 浪費。Deps =
   // 實質會影響 TripSheet render 的 props（mapRailData 已是 useMemo stable
@@ -793,7 +764,7 @@ function TripPageInner(
               onAction={() => window.location.reload()}
             />
             <div className="text-center p-10 text-foreground">
-              <a className="inline-block py-3 px-6 bg-accent text-accent-foreground rounded-md no-underline font-semibold text-callout transition-[filter] duration-fast ease-apple hover:brightness-110" href="/trips">回行程列表</a>
+              <a className="tp-btn tp-btn-primary" href="/trips">回行程列表</a>
             </div>
           </div>
         </div>
@@ -869,7 +840,7 @@ function TripPageInner(
             <DndContext
               sensors={crossDaySensors}
               accessibility={TP_DRAG_ACCESSIBILITY}
-              collisionDetection={(args) => railItemsFirstCollision(closestCenter, args)}
+              collisionDetection={(args) => railCollision(closestCenter, args)}
               onDragEnd={(e) => void handleCrossDayDragEnd(e)}
               onDragCancel={restoreDragScroll}
             >
@@ -897,20 +868,10 @@ function TripPageInner(
       </main>
 
       {/* 2026-05-03 modal-to-fullpage migration: AddStopModal 由 /trip/:id/add-stop?day=N
-        * page 取代。openAddStop handle 直接 navigate，不再 mount modal。
+        * page 取代，不再 mount modal。
         * Page 自己 fetch days 取 dayLabel + 處理 region selector。AddStop 完成後
         * dispatch tp-entry-updated event，TripPage 既有 listener (line 277) 觸發
         * refetchCurrentDay。 */}
-
-      {isPrintMode && (
-        <button
-          className="print-exit-btn hidden fixed top-[10px] left-1/2 -translate-x-1/2 z-(--z-print-exit) bg-destructive text-accent-foreground border-none py-3 px-6 rounded-sm text-callout font-system font-semibold hover:brightness-[0.85] focus-visible:outline-none"
-          id="printExitBtn"
-          onClick={togglePrint}
-        >
-          退出列印模式
-        </button>
-      )}
     </div>
   );
 
@@ -959,6 +920,4 @@ function TripPageInner(
   );
 }
 
-const TripPage = forwardRef<TripPageHandle, TripPageProps>(TripPageInner);
-TripPage.displayName = 'TripPage';
 export default TripPage;

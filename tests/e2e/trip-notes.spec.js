@@ -1,27 +1,11 @@
 // @ts-check
 /**
- * Trip Notes E2E happy path — v2.34.x 行程筆記 PR17
- *
- * Verify:
- *   - /trip/:id/notes renders 5 sections with TitleBar + trip name
- *   - Each section has correct meta count
- *   - 沒有 AI 生成按鈕、不查 AI 狀態；「請你的 Bot 處理」與 Bot 來源標示
- *   - Click section head → expand/collapse
- *   - Empty trip → empty hero with 5 dot progress
+ * 行程筆記：總覽 → 單類清單 → 在視窗裡編輯、刪除（#1919）。
  */
 import { test, expect } from '@playwright/test';
 const { setupApiMocks } = require('./api-mocks');
 
 const TRIP_ID = 'okinawa-trip-2026-Ray';
-
-async function ensureSectionOpen(page, key) {
-  const head = page.getByTestId(`trip-notes-section-head-${key}`);
-  await expect(head).toBeVisible();
-  if ((await head.getAttribute('aria-expanded')) !== 'true') {
-    await head.click();
-    await expect(head).toHaveAttribute('aria-expanded', 'true');
-  }
-}
 
 const NOTES_FIXTURE = {
   flights: [
@@ -50,85 +34,104 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test.describe('TripNotesPage E2E happy path', () => {
-  test('render header + 5 section accordion', async ({ page }) => {
-    await page.goto(`/trip/${TRIP_ID}/notes`);
-    await expect(page.getByTestId('trip-notes-page')).toBeVisible({ timeout: 10000 });
+test('五類總覽有數量，點進去是該類清單，瀏覽器返回回到總覽', async ({ page }) => {
+  const aiCalls = [];
+  page.on('request', (req) => { if (/\/notes\/(ai-state|[^/]+\/generate)$|\/exclusions/.test(req.url())) aiCalls.push(req.url()); });
+  await page.goto(`/trip/${TRIP_ID}/notes`);
+  await expect(page.getByTestId('trip-notes-tile-flights')).toHaveAccessibleName('航班，1 筆', { timeout: 10000 });
+  await expect(page.getByTestId('trip-notes-tile-pretrip')).toHaveAccessibleName('行前須知，2 筆');
+  await expect(page.getByTestId('ask-bot-command')).toContainText('的行程筆記');
+  await expect(page.getByRole('link', { name: '還沒接 Bot？' })).toHaveAttribute('href', '/bot');
 
-    // v2.57.x：外殼從 TitleBar 換成 OperationShell 的共用 StackPanelHeader（‹/✕）。
-    await expect(page.getByTestId('stack-panel-header')).toContainText('行程筆記');
+  await page.getByTestId('trip-notes-tile-pretrip').click();
+  await expect(page).toHaveURL(new RegExp(`/trip/${TRIP_ID}/notes/pretrip$`));
+  await expect(page.getByTestId('note-row-2')).toContainText('Bot 維護');
+  await expect(page.getByTestId('note-row-2').getByTestId('note-bot-source')).toHaveText('由 MuseBot 產生於 2026/12/10');
+  await expect(page.getByTestId('note-row-1').getByText('Bot 維護', { exact: true })).toHaveCount(0);
+  await page.goBack();
+  await expect(page.getByTestId('trip-notes-tile-flights')).toBeVisible();
+  expect(aiCalls).toEqual([]);
+});
 
-    // 5 section render
-    await expect(page.getByTestId('trip-notes-section-flights')).toBeVisible();
-    await expect(page.getByTestId('trip-notes-section-lodgings')).toBeVisible();
-    await expect(page.getByTestId('trip-notes-section-reservations')).toBeVisible();
-    await expect(page.getByTestId('trip-notes-section-pretrip')).toBeVisible();
-    await expect(page.getByTestId('trip-notes-section-emergency')).toBeVisible();
+test('航班填艙等：日期在欄位下方展開，按 ✓ 才存，清單馬上顯示', async ({ page }) => {
+  const patches = [];
+  await page.route(new RegExp(`/api/trips/${TRIP_ID}/notes/flights/1$`), (route) => {
+    const body = route.request().postDataJSON();
+    patches.push(body);
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...NOTES_FIXTURE.flights[0], cabinClass: body.cabin_class, departAt: body.depart_at, version: 1 }) });
   });
+  await page.goto(`/trip/${TRIP_ID}/notes/flights`);
+  await page.getByTestId('note-open-1').click();
+  await expect(page.getByRole('dialog', { name: '編輯航班' })).toBeVisible();
+  await page.getByTestId('note-field-cabinClass').fill('經濟艙');
+  const date = page.getByTestId('note-field-departAt-date');
+  const before = (await date.boundingBox())?.height ?? 0;
+  await date.getByRole('button').first().click();
+  await expect.poll(async () => (await date.boundingBox())?.height ?? 0).toBeGreaterThan(before + 100);
+  await date.getByRole('button', { name: /27/ }).first().click();
+  expect(patches).toEqual([]);
+  await page.getByTestId('note-submit').click();
+  await expect(page.getByTestId('note-sheet')).toHaveCount(0);
+  expect(patches).toEqual([{ cabin_class: '經濟艙', depart_at: '2026-07-27T09:35', expectedVersion: 0 }]);
+  await expect(page.getByTestId('note-row-1')).toContainText('7/27 09:35 出發 · 經濟艙');
+});
 
-  test('section meta counts correct (per fixture)', async ({ page }) => {
-    await page.goto(`/trip/${TRIP_ID}/notes`);
-    await expect(page.getByTestId('trip-notes-page')).toBeVisible({ timeout: 10000 });
-    await expect(page.getByTestId('trip-notes-section-flights')).toContainText('1 個航段');
-    await expect(page.getByTestId('trip-notes-section-lodgings')).toContainText('1 間');
-    await expect(page.getByTestId('trip-notes-section-reservations')).toContainText('1 筆');
-    await expect(page.getByTestId('trip-notes-section-pretrip')).toContainText('2 項');
-    await expect(page.getByTestId('trip-notes-section-emergency')).toContainText('2 個聯絡人');
+test('改過按 ✕ 先問；瀏覽器返回也會問，不會離開筆記頁', async ({ page }) => {
+  await page.goto(`/trip/${TRIP_ID}/notes`);
+  await page.getByTestId('trip-notes-tile-lodgings').click();
+  await page.getByTestId('note-open-1').click();
+  await page.getByTestId('note-field-note').fill('晚到');
+  await page.goBack();
+  await expect(page.getByTestId('note-sheet-discard')).toBeVisible();
+  await expect(page).toHaveURL(new RegExp('/notes/lodgings$'));
+  await page.getByTestId('note-sheet-discard').click();
+  await expect(page.getByTestId('note-sheet')).toHaveCount(0);
+  await expect(page.getByTestId('note-row-1')).toBeVisible();
+});
+
+test('刪除要確認，刪完提示已刪除', async ({ page }) => {
+  await page.route(new RegExp(`/api/trips/${TRIP_ID}/notes/pretrip/2$`), (route) => {
+    if (route.request().method() !== 'DELETE') return route.fallback();
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) });
   });
+  await page.goto(`/trip/${TRIP_ID}/notes/pretrip`);
+  await page.getByTestId('note-open-2').click();
+  await page.getByTestId('note-delete').click();
+  await expect(page.getByTestId('confirm-modal')).toContainText('會永久刪除，無法復原。');
+  await page.getByTestId('confirm-modal-confirm').click();
+  await expect(page.getByTestId('note-row-2')).toHaveCount(0);
+  await expect(page.locator('.tp-toast-region')).toContainText('已刪除');
+});
 
-  test('沒有 AI 生成按鈕也不查 AI 狀態；請你的 Bot 處理與 Bot 來源標示', async ({ page }) => {
-    const aiCalls = [];
-    page.on('request', (req) => { if (/\/notes\/(ai-state|[^/]+\/generate)$/.test(req.url())) aiCalls.push(req.url()); });
-    await page.goto(`/trip/${TRIP_ID}/notes`);
-    await expect(page.getByTestId('trip-notes-page')).toBeVisible({ timeout: 10000 });
-    await ensureSectionOpen(page, 'pretrip');
-    await ensureSectionOpen(page, 'emergency');
-    await expect(page.getByTestId('trip-notes-ai-btn-pretrip')).toHaveCount(0);
-    await expect(page.getByTestId('trip-notes-ai-btn-emergency')).toHaveCount(0);
-    await expect(page.getByTestId('pretrip-row-2').getByTestId('note-bot-source')).toHaveText('由 MuseBot 產生於 2026/12/10');
-    await expect(page.getByTestId('pretrip-row-1').getByTestId('note-bot-source')).toHaveCount(0);
-
-    await page.getByRole('button', { name: '請你的 Bot 處理' }).click();
-    await expect(page.getByTestId('ask-bot-command')).toContainText('的行程筆記');
-    await expect(page.getByRole('link', { name: '還沒接 Bot？' })).toHaveAttribute('href', '/bot');
-    expect(aiCalls).toEqual([]);
+test('鍵盤拖曳排序後，用新的版本繼續編輯', async ({ page }) => {
+  const rows = NOTES_FIXTURE.pretripNotes.map((row) => ({ ...row }));
+  const patches = [];
+  await page.route(new RegExp(`/api/trips/${TRIP_ID}/notes(/pretrip/.*)?$`), (route) => {
+    const req = route.request();
+    if (req.method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...NOTES_FIXTURE, pretripNotes: rows }) });
+    patches.push(req.postDataJSON());
+    if (req.url().endsWith('/reorder')) {
+      rows.reverse().forEach((row) => { row.version += 1; });
+      return route.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' });
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...rows[1], title: '換錢', version: 2 }) });
   });
-
-  test('Bot 維護的項目標「Bot 維護」，沒有已排除項目入口；刪除只提示已刪除、不查排除清單', async ({ page }) => {
-    const exclusionCalls = [];
-    page.on('request', (req) => { if (/\/exclusions/.test(req.url())) exclusionCalls.push(req.url()); });
-    await page.route(new RegExp(`/api/trips/${TRIP_ID}/notes/pretrip/2$`), (route) => {
-      if (route.request().method() !== 'DELETE') return route.fallback();
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) });
-    });
-    await page.goto(`/trip/${TRIP_ID}/notes`);
-    await expect(page.getByTestId('trip-notes-page')).toBeVisible({ timeout: 10000 });
-    await ensureSectionOpen(page, 'pretrip');
-    await ensureSectionOpen(page, 'emergency');
-    await expect(page.getByTestId('pretrip-row-2').getByText('Bot 維護', { exact: true })).toBeVisible();
-    await expect(page.getByTestId('emergency-row-2').getByText('Bot 維護', { exact: true })).toBeVisible();
-    await expect(page.getByTestId('pretrip-row-1').getByText('Bot 維護', { exact: true })).toHaveCount(0);
-    await expect(page.getByText(/AI 產生|已排除/)).toHaveCount(0);
-
-    await page.getByTestId('pretrip-delete-2').click();
-    await expect(page.getByTestId('confirm-modal')).toContainText('將被刪除，此操作無法復原。');
-    await page.getByTestId('confirm-modal-confirm').click();
-    await expect(page.getByTestId('pretrip-row-2')).toHaveCount(0);
-    await expect(page.locator('.tp-toast-region')).toContainText('已刪除');
-    expect(exclusionCalls).toEqual([]);
-  });
-
-  test('empty trip → empty hero with 5 dot progress', async ({ page }) => {
-    await page.route(new RegExp(`/api/trips/${TRIP_ID}/notes$`), (route) => {
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ flights: [], lodgings: [], reservations: [], pretripNotes: [], emergencyContacts: [] }),
-      });
-    });
-    await page.goto(`/trip/${TRIP_ID}/notes`);
-    await expect(page.getByTestId('trip-notes-page')).toBeVisible({ timeout: 10000 });
-    await expect(page.getByTestId('trip-notes-empty-hero')).toBeVisible();
-    await expect(page.getByTestId('trip-notes-empty-hero')).toContainText('建立行程筆記');
-  });
+  await page.goto(`/trip/${TRIP_ID}/notes/pretrip`);
+  await page.getByRole('button', { name: /^拖移排序：貨幣/ }).focus();
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(150);
+  await page.keyboard.press('ArrowDown');
+  await page.waitForTimeout(150);
+  const reread = page.waitForResponse((r) => r.request().method() === 'GET' && r.url().endsWith('/notes'));
+  await page.keyboard.press('Space');
+  await reread;
+  await expect(page.locator('[data-testid^="note-row-"]').first()).toHaveAttribute('data-testid', 'note-row-2');
+  await page.getByTestId('note-open-1').click();
+  await page.getByTestId('note-field-title').fill('換錢');
+  await page.getByTestId('note-submit').click();
+  await expect(page.getByTestId('note-sheet')).toHaveCount(0);
+  expect(patches).toEqual([
+    { items: [{ id: 2, sortOrder: 0 }, { id: 1, sortOrder: 1 }] },
+    { title: '換錢', expectedVersion: 1 },
+  ]);
 });

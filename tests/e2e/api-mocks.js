@@ -44,7 +44,7 @@ const MOCK_TRIPS_LIST = [
 
 const MOCK_USER = {
   id: 'user-ray',
-  email: 'lean.lean@gmail.com',
+  email: 'demo@example.com',
   emailVerified: true,
   displayName: 'Ray',
   avatarUrl: null,
@@ -841,6 +841,9 @@ async function setupApiMocks(page, { ledgers: ledgerSeed } = {}) {
         body: JSON.stringify({ sessions }),
       });
     }
+    if (request.method() === 'DELETE' && !request.postDataJSON()?.password) {
+      return route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ error: { code: 'SESSION_REVOKE_PASSWORD_INVALID', message: '密碼不正確' } }) });
+    }
     if (request.method() === 'DELETE' && path === '/api/account/sessions') {
       const current = sessions.find((s) => s.is_current);
       sessions.splice(0, sessions.length, ...(current ? [current] : []));
@@ -1001,6 +1004,9 @@ async function setupApiMocks(page, { ledgers: ledgerSeed } = {}) {
             id: eidNum,
             dayId: day?.id ?? 1,
             title: entry?.title ?? `Mock entry ${eid}`,
+            startTime: entry?.time?.split('-')[0] ?? null,
+            endTime: entry?.time?.split('-')[1] ?? null,
+            description: entry?.description ?? null,
             master: entry?.master ?? null,
             alternates: (entry?.stopPois ?? []).filter((p) => p.sortOrder > 1),
             stopPois: entry?.stopPois ?? [],
@@ -1017,7 +1023,7 @@ async function setupApiMocks(page, { ledgers: ledgerSeed } = {}) {
       }
     }
 
-    // Pattern: POST /api/trips/:id/entries/:eid/copy → 複製景點
+    // Pattern: POST /api/trips/:id/entries/:eid/copy → 複製停留點
     const entryCopyMatch = path.match(/^\/api\/trips\/([^/]+)\/entries\/(\d+)\/copy$/);
     if (entryCopyMatch && method === 'POST') {
       return route.fulfill({
@@ -1089,6 +1095,10 @@ async function setupApiMocks(page, { ledgers: ledgerSeed } = {}) {
         return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(daysPayload) });
       }
       return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'Not found' }) });
+    }
+
+    if (/^\/api\/trips\/[^/]+\/health$/.test(path)) {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ version: 1, closed: 0, missing: 0, items: [] }) });
     }
 
     // Pattern: /api/trips/:id (trip meta)

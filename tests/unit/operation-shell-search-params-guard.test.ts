@@ -7,15 +7,12 @@ import { resolve, join } from 'path';
  *
  * ## 為什麼需要「類級」而不只是行為測試
  *
- * `tests/unit/change-poi-tab-preserves-stack-depth.test.tsx` 守的是 ChangePoiPage 這一個
- * 已知的呼叫點。但這個坑是**整類**的：任何用 `OperationShell` 的頁面，只要更新查詢字串
+ * 這個坑是**整類**的：任何用 `OperationShell` 的頁面，只要更新查詢字串
  * 就會把 `location.state` 清成 `null`（react-router 的 setter 只做
  * `navigate('?'+params, opts)`，`createLocation` 的 state 只取 `opts.state`、不合併）
  * → `OperationShell` 讀不到 `state.depth` → 桌機「‹ 返回上一層」消失。
  *
- * **行為測試擋不到還不存在的呼叫點。** 今天 AddStopPage / AddEntryPage 是 latent
- * （它們的入口沒帶 depth），但只要哪天有人 push 進去時帶了 depth，同一個 bug 就復活。
- * 所以這裡鎖「寫法」而不是「行為」—— 一旦有人在面板頁寫裸 setter，這支就紅。
+ * **行為測試擋不到還不存在的呼叫點。** 所以這裡鎖「寫法」而不是「行為」—— 一旦有人在面板頁寫裸 setter，這支就紅。
  *
  * 寫法沿用 repo 慣用的 source-grep 守衛（prior art：
  * tests/unit/silent-savestatus-explicit-back-nav.test.ts 的 scanDir + ALLOWLIST）。
@@ -53,7 +50,7 @@ describe('#1162 — 用 OperationShell 的頁面不得直接用 useSearchParams 
     expect(files.length).toBeGreaterThan(10);
   });
 
-  it('每一個引用 OperationShell 的頁面都走 useStackSearchParams', () => {
+  it('引用 OperationShell 的頁面都沒有直接呼叫 useSearchParams', () => {
     const offenders: string[] = [];
     let panelPageCount = 0;
 
@@ -68,25 +65,14 @@ describe('#1162 — 用 OperationShell 的頁面不得直接用 useSearchParams 
     }
 
     // 先確認真的掃到了面板頁 —— 否則「零違規」只是因為條件沒命中任何檔案。
-    expect(panelPageCount, '沒有掃到任何使用 OperationShell 的頁面 —— 守衛條件失效').toBeGreaterThanOrEqual(3);
+    expect(panelPageCount, '沒有掃到任何使用 OperationShell 的頁面 —— 守衛條件失效').toBeGreaterThanOrEqual(2);
 
     expect(
       offenders,
       `這些操作面板頁直接用了 useSearchParams 的 setter，會把 location.state 清成 null、`
-        + `讓桌機的「‹ 返回上一層」消失（#1162）。改用 src/hooks/useStackSearchParams：`
+        + `讓桌機的「‹ 返回上一層」消失（#1162）。更新查詢字串時要把 location.state 一起帶過去：`
         + offenders.join(', '),
     ).toEqual([]);
-  });
-
-  it('useStackSearchParams 本體確實會把堆疊 state 帶到新 location', () => {
-    // 守衛叫大家用這支 hook，那就得順手鎖住「這支 hook 真的有做那件事」——
-    // 否則所有頁面都乖乖改用它，而它其實什麼都沒做。
-    const hook = stripComments(
-      readFileSync(resolve(__dirname, '../../src/hooks/useStackSearchParams.ts'), 'utf8'),
-    );
-    expect(hook, 'hook 沒有讀 location.state').toMatch(/pickStackState\(location\.state\)/);
-    expect(hook, 'hook 沒有把 state 交給 setter').toMatch(/state:\s*stackState/);
-    expect(hook, 'hook 沒有保留 depth').toMatch(/'depth'/);
   });
 });
 
@@ -96,24 +82,10 @@ describe('#1162 — 操作面板 push 進更深一層時必須帶 depth', () => 
   const read = (rel: string) =>
     readFileSync(resolve(__dirname, '../..', rel), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
-  it('AddEntryPage 的「選來源」push 帶 depth（原本漏了，桌機一進去就沒有 ‹）', () => {
-    const code = read('src/pages/AddEntryPage.tsx');
-    const m = /navigate\(\s*`\/trip\/\$\{encodeURIComponent\(tripId\)\}\/stop\/0\/change-poi[^`]*`\s*,([\s\S]{0,120}?)\)/.exec(code);
-    expect(m, '找不到 AddEntryPage 進 change-poi 的 navigate —— 呼叫形狀改了，守衛要跟著改').not.toBeNull();
-    expect(m![1], 'push 進更深一層卻沒帶 state.depth').toMatch(/depth:\s*2/);
-  });
-
-  it('EditEntryPage 三個同型 push 都帶 depth（回歸鎖，不要在重構時掉掉）', () => {
+  it('EditEntryPage 的下一步都走帶 depth 的 push（回歸鎖，不要在重構時掉掉）', () => {
     const code = read('src/pages/EditEntryPage.tsx');
-    // ⚠ 逐行比對，不要用 /navigate\([^)]*change-poi[^)]*\)/ —— 呼叫裡有
-    // `encodeURIComponent(tripId!)`，`[^)]*` 會在那個 `)` 提前停住而抓到 0 筆，
-    // 讓「數量 >= 3」這條變成唯一擋住假綠的東西（第一版正是這樣紅的）。
-    const pushes = code
-      .split('\n')
-      .filter((l) => l.includes('change-poi') && l.includes('navigate('));
-    expect(pushes.length, 'EditEntryPage 進 change-poi 的 push 數量變了 —— 守衛要跟著更新').toBeGreaterThanOrEqual(3);
-    for (const p of pushes) {
-      expect(p, `這個 push 沒帶 depth：${p.trim().slice(0, 100)}`).toMatch(/depth:\s*2/);
-    }
+    expect(code).toMatch(/const push = [^\n]*depth: depth \+ 1/);
+    expect(code.match(/push\(/g)?.length, '下一步的 push 數量變了 —— 守衛要跟著更新').toBeGreaterThanOrEqual(3);
+    expect(code.match(/[^A-Za-z.]navigate\(/g), '下一步不要繞過 push 直接 navigate').toHaveLength(1);
   });
 });

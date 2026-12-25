@@ -1,7 +1,7 @@
 /**
- * owner 2026-07-22 回報的桌機 shell 視覺 4 項（v2.57.12 #1105 的 followup）。
+ * owner 2026-07-22 回報的桌機 shell 視覺 3 項（v2.57.12 #1105 的 followup）。
  *
- * 四項都是「修了一個地方、漏掉兄弟」或「統一材質時推翻了原本的理由」，
+ * 都是「修了一個地方、漏掉兄弟」或「統一材質時推翻了原本的理由」，
  * 靜態斷言鎖住，避免下一輪統一 token 時再退回去。
  *
  * #1 day tab 可讀性 —— 2026-07-21 把 .tp-map-day-tabs 從 `secondary 88% + blur(14px)`
@@ -17,9 +17,6 @@
  *
  * #3 .trip-sheet-header 仍用 padding 撐高。#1105 只把 .tp-stack-head 改吃 --titlebar-h，
  *    漏了這個右欄 header（截圖裡「地圖 / 聊天」那條）→ 與中欄 TitleBar 不等高。
- *
- * #4 .tp-notes-section 的 overflow:hidden（給 accordion 裁圓角）會裁掉 .tp-date-popover
- *    （position:absolute）。z-index 救不了 overflow clipping → 月曆下半被切掉。
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -27,7 +24,6 @@ import { join } from 'node:path';
 
 const TOKENS = readFileSync(join(__dirname, '../../css/tokens.css'), 'utf8');
 const TRIP_SHEET = readFileSync(join(__dirname, '../../src/components/trip/TripSheet.tsx'), 'utf8');
-const NOTES = readFileSync(join(__dirname, '../../src/pages/TripNotesPage.tsx'), 'utf8');
 const MAP_PAGE = readFileSync(join(__dirname, '../../src/pages/MapPage.tsx'), 'utf8');
 
 /** 取某個 selector 的規則本體（第一個匹配的 { ... } 區塊）。 */
@@ -100,9 +96,9 @@ describe('#2 中欄 .tp-stack-mid 要有自己的表面色（TitleBar 下方不�
     expect(TOKENS).toMatch(/\.tp-stack-mid\s*\{/);
   });
 
-  it('.tp-stack-mid 用 --color-secondary（與 TripPage 的 .tp-trip-page-shell 同階）', () => {
+  it('.tp-stack-mid 用頁面底（與 TripPage 的 .tp-trip-page-shell 同階）', () => {
     const body = ruleBody(TOKENS, '.tp-stack-mid');
-    expect(body).toMatch(/background:\s*var\(--color-secondary\)/);
+    expect(body).toMatch(/background:\s*var\(--color-background\)/);
   });
 
   it('.tp-stack-mid 撐滿欄高，短內容時下方也不露 base', () => {
@@ -144,18 +140,5 @@ describe('#7 地圖模式的 Google POI 卡插槽水平置中（owner 2026-07-22
   it('不動到行程 POI 卡那排的靠左排列（owner 先前明確要求「夠寬靠左」）', () => {
     const m = MAP_PAGE.match(/\.map-page-cards\s*\{([^}]*)\}/);
     expect(m?.[1]).toMatch(/justify-content:\s*flex-start/);
-  });
-});
-
-describe('#4 行程筆記的日期 popover 不被 accordion 裁掉', () => {
-  it('.tp-notes-section 不再用 overflow: hidden 裁子內容', () => {
-    const m = NOTES.match(/\.tp-notes-section\s*\{([^}]*)\}/);
-    expect(m?.[1]).toBeTruthy();
-    expect(m?.[1]).not.toMatch(/overflow:\s*hidden/);
-  });
-
-  it('圓角裁切改用 clip-path 之外的等效手段時，仍保留 border-radius 視覺', () => {
-    const m = NOTES.match(/\.tp-notes-section\s*\{([^}]*)\}/);
-    expect(m?.[1]).toMatch(/border-radius:/);
   });
 });

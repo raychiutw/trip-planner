@@ -88,7 +88,7 @@ async function chromeColors(page) {
     const probe = document.createElement('span');
     document.body.appendChild(probe);
     const resolve = (v) => { probe.style.backgroundColor = v; return getComputedStyle(probe).backgroundColor; };
-    const accents = ['--color-accent', '--color-accent-fill', '--color-accent-bg', '--color-accent-subtle', '--color-accent-deep']
+    const accents = ['--color-accent', '--color-accent-fill', '--color-accent-bg', '--color-hero', '--color-accent-deep']
       .map((t) => resolve(`var(${t})`));
     probe.remove();
     const surface = (el) => {
@@ -154,25 +154,7 @@ for (const scene of ['trips-list', 'favorites', 'trip-detail', 'expense-ledger',
   });
 }
 
-test('主要動作單獨一組，不和圖示鈕共用玻璃：trips-new', async ({ page }) => {
-  await open(page, 'trips-new');
-  const s = await titlebarSurfaces(page);
-  const primary = s.controls.find((c) => c.label === '建立');
-  expect(primary, JSON.stringify(s.controls)).toBeTruthy();
-  expect(primary.solid, '主要動作是實心底').toBe(true);
-  const sharing = s.controls.filter((c) => c.surface === primary.surface);
-  expect(sharing.length, '主要動作那組只有它自己').toBe(1);
-  const onGlass = await page.getByTestId('titlebar').getByRole('button', { name: '建立' }).evaluate((el) => {
-    const bar = el.closest('[data-testid="titlebar"]');
-    for (let n = el.parentElement; n && n !== bar; n = n.parentElement) {
-      if (getComputedStyle(n).backdropFilter !== 'none') return true;
-    }
-    return false;
-  });
-  expect(onGlass, '主要動作不放在圖示鈕那塊玻璃裡').toBe(false);
-});
-
-for (const scene of ['trip-detail', 'trips-new', 'explore', 'expense-detail', 'bot-token-detail', 'account-appearance', 'account-sessions', 'developer-apps', 'trip-map', 'bot-connect-mode']) {
+for (const scene of ['trip-detail', 'explore', 'expense-detail', 'bot-token-detail', 'account-appearance', 'account-sessions', 'developer-apps', 'trip-map', 'bot-oauth-detail']) {
   test(`返回只用 chevron、沒有文字，aria-label 寫明去哪：${scene}`, async ({ page }) => {
     await open(page, scene);
     const back = page.getByTestId('titlebar').first().getByRole('button', { name: /^返回/ }).first();
@@ -184,9 +166,9 @@ for (const scene of ['trip-detail', 'trips-new', 'explore', 'expense-detail', 'b
   });
 }
 
-for (const { scene, row } of [
-  { scene: 'account', row: (page) => page.getByText('外觀設定', { exact: true }) },
-  { scene: 'expense-ledger', row: (page) => page.getByText('海鮮丼', { exact: true }) },
+for (const { scene, row, iconRadius } of [
+  { scene: 'account', row: (page) => page.getByTestId('account-row-appearance') },
+  { scene: 'expense-ledger', row: (page) => page.getByText('海鮮丼', { exact: true }), iconRadius: 12 },
   { scene: 'bot', row: (page) => page.getByTestId('my-bot-token-at-2') },
 ]) {
   test(`列表是 inset grouped：圓角加大、左右內縮、列高 ≥60：${scene}`, async ({ page }) => {
@@ -201,7 +183,7 @@ for (const { scene, row } of [
         rowH: rowEl.getBoundingClientRect().height,
         radius: parseFloat(getComputedStyle(group).borderTopLeftRadius),
         left: g.left,
-        right: window.innerWidth - g.right,
+        right: document.documentElement.getBoundingClientRect().width - g.right,
         icon: icon ? { radius: parseFloat(getComputedStyle(icon).borderTopLeftRadius), w: icon.getBoundingClientRect().width } : null,
       };
     });
@@ -209,7 +191,8 @@ for (const { scene, row } of [
     expect(m.radius, '群組圓角').toBeGreaterThanOrEqual(24);
     expect(m.left, '左內縮').toBeGreaterThanOrEqual(12);
     expect(m.right, '右內縮').toBeGreaterThanOrEqual(12);
-    if (m.icon) expect(m.icon.radius, '類型圖示是圓底').toBeGreaterThanOrEqual(m.icon.w / 2 - 0.5);
+    if (iconRadius) expect(m.icon?.radius, '帳本類型圖示是圓角方塊，和 App 相同').toBe(iconRadius);
+    else if (m.icon) expect(m.icon.radius, '類型圖示是圓底').toBeGreaterThanOrEqual(m.icon.w / 2 - 0.5);
   });
 }
 

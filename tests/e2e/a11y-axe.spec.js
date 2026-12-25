@@ -214,12 +214,10 @@ test('a11y: titlebar action hover 態（共用 chrome）無 serious/critical 違
   const vp = page.viewportSize();
   test.skip(!vp || vp.width <= 760, 'label 在 ≤760px 隱藏，hover 文字對比只在桌機成立');
 
-  // 用 /settings/sessions 的「登出其他裝置」action 當樣本：它是 .tp-titlebar-action 且帶
-  // 可見 label。要 render 出來需要 mock 裡有「非目前」的工作階段 —— api-mocks 的
-  // MOCK_SESSIONS 已有 sid 'iphone'，不必新增 mock。
-  await page.goto('/settings/sessions');
+  // 用 /trips 的「新增行程」當樣本：它是 .tp-titlebar-action 且帶可見 label。
+  await page.goto('/trips');
   await page.waitForLoadState('networkidle');
-  const action = page.getByTestId('sessions-revoke-all');
+  const action = page.getByTestId('trips-list-new-trip-titlebar');
   await action.waitFor({ state: 'visible' });
   // 真滑鼠移入才會觸發 :hover 偽類，加 class 模擬不算。
   await action.hover();
@@ -227,33 +225,34 @@ test('a11y: titlebar action hover 態（共用 chrome）無 serious/critical 違
   // getComputedStyle 回的是插值，對比會落在起訖值之間 —— 太早取樣，回歸（改回
   // --color-accent）會量到假綠。等超過 150ms 再掃，同 #1156 在 hover 卡那支學到的。
   await page.waitForTimeout(200);
-  // 掃描範圍縮到 titlebar 子樹：本頁其餘部分還有一個「目前」pill 的語意色違規（2.35:1，
-  // 追蹤於 #1176），整頁掃會為了別的原因紅、把這支守衛的訊號蓋掉。同一頁的那個違規已由
-  // 下面「登入工作階段頁」那支的指紋斷言負責鎖住，不會因為這裡縮範圍而失去守備。
   await expectNoSeriousCritical(page, 'titlebar action hover 態', '.tp-titlebar');
 });
 
-test('a11y: titlebar 帶文字返回鈕 hover 態無 serious/critical 違規', async ({ page }) => {
-  // #1169 的票說「不要順手改 .tp-titlebar-back:hover，它沒有可見文字、非文字門檻 3:1 已達標」
-  // —— 那個前提只對 icon-only 變體成立。.tp-titlebar-back--labeled 會顯示可見的
-  // 「‹ <label>」文字（TitleBar.tsx 依 backLabelVisible 掛上，用於 /privacy 與 /explore），
-  // callout(16px) + 600 屬一般文字、門檻 4.5。它非 hover 時是 --color-accent-deep（4.78:1
-  // 達標），一 hover 就被 .tp-titlebar-back:hover 的色蓋掉 → 原本 light 3.27 / dark 3.82。
-  //
-  // 所以那條規則也改了，這支就是它的守衛 —— 不然這是一個沒有任何測試覆蓋的修正。
-  const vp = page.viewportSize();
-  test.skip(!vp || vp.width <= 760, 'label 在 ≤760px 隱藏，hover 文字對比只在桌機成立');
-
-  // /privacy 是靜態頁（不需要登入或 API mock），是最便宜的 labeled 返回鈕樣本。
+test('a11y: titlebar 返回鈕 hover 態的圖示對比達 3:1', async ({ page }) => {
   await page.goto('/privacy');
   await page.waitForLoadState('networkidle');
-  await page.getByTestId('privacy-page').waitFor({ state: 'visible' });
-  const back = page.locator('.tp-titlebar-back--labeled');
-  await expect(back, 'labeled 返回鈕不存在 —— 這支守的東西沒 render，別讓它靜默通過').toHaveCount(1);
+  const back = page.locator('.tp-titlebar-back');
+  await expect(back).toHaveCount(1);
   await back.hover();
-  // 同 action 那支：transition 150ms，等超過再掃，否則量到插值假綠。
   await page.waitForTimeout(200);
-  await expectNoSeriousCritical(page, 'titlebar labeled 返回鈕 hover 態', '.tp-titlebar');
+  const ratio = await back.evaluate((el) => {
+    const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    const over = (colors) => {
+      ctx.clearRect(0, 0, 1, 1);
+      for (const c of colors) { ctx.fillStyle = c; ctx.fillRect(0, 0, 1, 1); }
+      return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3);
+    };
+    const lum = (rgb) => {
+      const [r, g, b] = rgb.map((v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const page_ = getComputedStyle(document.body).backgroundColor;
+    const style = getComputedStyle(el);
+    const bg = [page_, style.backgroundColor];
+    const [a, b] = [lum(over(bg)), lum(over([...bg, style.color]))].sort((x, y) => y - x);
+    return (a + 0.05) / (b + 0.05);
+  });
+  expect(ratio).toBeGreaterThanOrEqual(3);
 });
 
 test('a11y: 登入工作階段頁 — 語意色 pill 與說明文字都無對比違規', async ({ page }) => {
@@ -282,7 +281,7 @@ test('a11y: 登入工作階段頁 — 語意色 pill 與說明文字都無對比
 // 票（與下游 #1157）的前提是「選中列同時有背景與文字兩個柔褐 token，只需要換文字那個」。
 // 那個文字 token 早就換掉了 —— css/tokens.css 的
 //   .tp-titlebar-trip-row.is-active { background: --color-accent-subtle; color: --color-accent-text; }
-// 是 PR #1078（fix(a11y): 淺色 HIG 稽核 A 組）改的，早於本批工作。#8A6038 疊 #F4EDE3
+// （#1922 起清單改成「切換行程」視窗）是 PR #1078（fix(a11y): 淺色 HIG 稽核 A 組）改的，早於本批工作。#8A6038 疊 #F4EDE3
 // = 4.74:1，門檻 4.5，通過。checkmark 同樣已是 -text 且 aria-hidden。
 // 所以這支的價值不是「證明現在是紅的」，而是把已經修好的狀態鎖住不再退回去。
 //
@@ -303,17 +302,18 @@ test('a11y: 地圖頁 trip switcher 下拉無 serious/critical 違規（鎖住 #
   await page.waitForLoadState('networkidle');
   // switcher 只在 trips.length > 1 時可展開；mock 給了兩筆。
   await page.getByTestId('map-trip-title').click();
-  await page.locator('.tp-titlebar-trip-row.is-active').waitFor({ state: 'visible' });
-  await expectNoSeriousCritical(page, '地圖頁 trip switcher 下拉', '.tp-titlebar-trip-dropdown');
+  await page.locator('[data-testid="map-trip-picker"] [aria-current="true"]').waitFor({ state: 'visible' });
+  await page.getByTestId('map-trip-picker').evaluate((el) => Promise.all((el.parentElement ?? el).getAnimations({ subtree: true }).map((a) => a.finished)));
+  await expectNoSeriousCritical(page, '地圖頁「切換行程」視窗', '[data-testid="map-trip-picker"]');
 
   // Negative control —— 這是本檔唯一「一開始就是綠」的守衛，沒有這段就沒有任何證據
   // 證明它抓得到東西（縮範圍的 include 打錯、選擇器失效都會靜默全綠）。
   // 把選中列的文字改成對比不足的淡棕 #C9A27A（品牌色收斂為 #8A6038 後，--color-accent 本身已達標，
   // 不能再當壞值），同一支掃描必須立刻紅。
   await page.addStyleTag({
-    content: '.tp-titlebar-trip-row.is-active { color: #C9A27A !important; }',
+    content: '[data-testid="map-trip-picker"] [aria-current="true"] strong { color: #C9A27A !important; }',
   });
-  const injected = await scanSeriousCritical(page, '.tp-titlebar-trip-dropdown');
+  const injected = await scanSeriousCritical(page, '[data-testid="map-trip-picker"]');
   expect(
     injected.some((v) => v.id === 'color-contrast'),
     'negative control 失效：把選中列改成低對比色後掃描仍是綠的，代表這支守衛沒有在守',
@@ -323,20 +323,10 @@ test('a11y: 地圖頁 trip switcher 下拉無 serious/critical 違規（鎖住 #
 test('a11y: 帳號 sheet（帳號圓圈開啟）無 serious/critical axe 違規', async ({ page }) => {
   await page.goto('/trips');
   await page.waitForLoadState('networkidle');
-  // 帳號入口每個 form factor 各一顆，另一顆由 CSS 藏起來：手機是 header 圓圈
-  // （AccountCircle 的 `titlebar-account`，.tp-account-circle 在 ≥1024 display:none），
-  // 桌機是側欄左下 chip（DesktopSidebar 的 `sidebar-account-card`）。兩顆都在 DOM 裡。
-  //
-  // ⚠ 這裡不能用 `.first()`：`.or()` 是**按 DOM 順序**挑，不是「挑第一個有 match 的
-  // locator」。手機視窗下 DOM 裡先出現的是隱藏的桌機 chip → click 永遠等不到 visible，
-  // 30s 逾時（master 連紅 30 小時的根因，另一半是原本寫的 `account-circle` 這個 testid
-  // 在 src/ 根本不存在，於是 `.or()` 每次都只剩桌機那顆）。必須 filter visible。
-  const trigger = page
-    .getByTestId('titlebar-account')
-    .or(page.getByTestId('sidebar-account-card'))
-    .filter({ visible: true });
-  // 恰好一顆：0 顆代表 testid 又漂了（原本的 `if (count)` 會直接跳過互動、只掃 /trips
-  // 就綠 —— fail-open）；2 顆代表 form factor 的 display 切換壞了。
+  // 帳號入口每個寬度都是標題列右上那一顆（#1926）。
+  const trigger = page.getByTestId('titlebar-account');
+  // 恰好一顆：不是一顆代表 testid 又漂了（原本的 `if (count)` 會直接跳過互動、只掃 /trips
+  // 就綠 —— fail-open）。
   await expect(trigger, '帳號入口在當前 viewport 應恰好一顆可見').toHaveCount(1);
   await trigger.click();
   // sheet 真的開了才算掃到 sheet。openSheet 只設 flag，導航仍是 <Link to="/account">：
@@ -368,10 +358,7 @@ test('a11y: 帳號 sheet 的焦點真的關在裡面（aria-modal 不是空頭�
   // 根本不會動 —— 在那裡寫這條測試會恆綠。
   await page.goto('/trips');
   await page.waitForLoadState('networkidle');
-  const trigger = page
-    .getByTestId('titlebar-account')
-    .or(page.getByTestId('sidebar-account-card'))
-    .filter({ visible: true });
+  const trigger = page.getByTestId('titlebar-account');
   await expect(trigger, '帳號入口在當前 viewport 應恰好一顆可見').toHaveCount(1);
   await trigger.click();
   const sheet = page.getByRole('dialog', { name: '帳號' });
@@ -427,8 +414,9 @@ const ALL_PAGES_AUTHED = [
   '/developer/apps', '/developer/apps/new', '/privacy', '/invite',
   `/trip/${ALL_TRIP}/map?day=all`, `/trip/${ALL_TRIP}/print`, `/trip/${ALL_TRIP}/edit`,
   `/trip/${ALL_TRIP}/stop/${ALL_ENTRY}/edit`, `/trip/${ALL_TRIP}/stop/${ALL_ENTRY}/copy`,
+  `/trip/${ALL_TRIP}/stop/${ALL_ENTRY}/places`, `/trip/${ALL_TRIP}/stop/${ALL_ENTRY}/place-info?poi=101`,
   `/trip/${ALL_TRIP}/stop/${ALL_ENTRY}/move`, `/trip/${ALL_TRIP}/stop/${ALL_ENTRY}/change-poi`,
-  `/trip/${ALL_TRIP}/add-stop`, `/trip/${ALL_TRIP}/add-entry`, `/trip/${ALL_TRIP}/collab`,
+  `/trip/${ALL_TRIP}/add-stop`, `/trip/${ALL_TRIP}/add-stop?tab=custom`, `/trip/${ALL_TRIP}/collab`, `/trip/${ALL_TRIP}/share`,
   `/trip/${ALL_TRIP}/health`, `/trip/${ALL_TRIP}/notes`,
   // 行程頁本身（手機會轉到 /trips?selected=…，渲染時間軸；時間 chip 的 target-size 在這裡才量得到）。
   `/trip/${ALL_TRIP}`,
@@ -465,12 +453,12 @@ async function runAxeContrastAndTarget(page) {
   });
 }
 
-test.describe('a11y 全頁面（淺/深 × 手機/桌機）', () => {
-  // 四組彼此獨立；每組走 40 頁約 2–3 分鐘，單 worker 會串起來，CI 兩個 worker 可分攤。
+test.describe('a11y 全頁面（淺/深 × 手機/桌機／手機提高對比）', () => {
+  // 六組彼此獨立；每組走 40 頁約 2–3 分鐘，單 worker 會串起來，CI 兩個 worker 可分攤。
   test.describe.configure({ mode: 'parallel' });
 for (const scheme of ['light', 'dark']) {
-  for (const [w, h] of [[390, 844], [1440, 900]]) {
-    test(`a11y 全頁面：color-contrast 與 target-size 零違規 — ${scheme} ${w}px`, async ({ page }, testInfo) => {
+  for (const [w, h, contrast] of [[390, 844], [1440, 900], [390, 844, 'more']]) {
+    test(`a11y 全頁面：color-contrast 與 target-size 零違規 — ${scheme} ${w}px${contrast ? ' 提高對比' : ''}`, async ({ page }, testInfo) => {
       test.skip(testInfo.project.name !== 'chromium', '只在 chromium 專案跑（固定 viewport 自行量；master 矩陣不製造噪音）');
       test.setTimeout(480000); // 40 頁 × (networkidle ≤4s + 0.8s + 擷圖 + 2 次 axe)；慢 runner 也要有餘裕
       await setupApiMocks(page);
@@ -492,7 +480,8 @@ for (const scheme of ['light', 'dark']) {
         body: JSON.stringify({ app_name: '示範應用程式', app_description: '測試用', app_logo_url: null, homepage_url: null }),
       }));
       await page.setViewportSize({ width: w, height: h });
-      await page.emulateMedia({ colorScheme: scheme });
+      await page.emulateMedia({ colorScheme: scheme, contrast });
+      if (contrast) expect(await page.evaluate(() => matchMedia('(prefers-contrast: more)').matches), '提高對比模擬沒生效').toBe(true);
 
       const bad = [];
       const incomplete = [];
@@ -548,9 +537,9 @@ for (const scheme of ['light', 'dark']) {
 }
 });
 
-// 深色第三欄 sheet 的局部提亮（#1423）不得蓋掉「提高對比」的加強階（code review 抓到的回歸）：
-// sheet 元素上的局部宣告離子孫更近，會把 body.dark 的 --color-destructive: #FFB9AB 蓋回 #FF806A。
-test('a11y: 深色 sheet 內 destructive — 一般取局部提亮值、提高對比時取加強階', async ({ page }, testInfo) => {
+// 第三欄的紅字用全站值（#1925 起不再局部提亮），「提高對比」時也要真的換成加強階（#1423 的回歸）：
+// 第三欄元素上若有局部宣告，會離子孫更近而把加強階蓋回去。
+test('a11y: 深色 sheet 內 destructive — 一般取全站值、提高對比時取加強階', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium', '用到 CDP，只在 chromium 專案跑');
   await setupApiMocks(page);
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -559,10 +548,10 @@ test('a11y: 深色 sheet 內 destructive — 一般取局部提亮值、提高�
     const el = document.querySelector('.app-shell-sheet');
     return el ? getComputedStyle(el).getPropertyValue('--color-destructive').trim().toLowerCase() : null;
   });
-  await page.goto(`/trip/${ALL_TRIP}/edit`);
+  await page.goto(`/trip/${ALL_TRIP}/history`);
   await expect(page.locator('.app-shell-sheet')).toBeVisible();
-  expect(await read(), '一般深色：sheet 內 destructive 應為局部提亮值').toBe('#ff806a');
+  expect(await read(), '一般深色：sheet 內 destructive 應為全站值').toBe('#ff8a7a');
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-contrast', value: 'more' }] });
-  expect(await read(), '提高對比：應取加強階 #FFB9AB，不可被 sheet 的局部覆寫蓋回').toBe('#ffb9ab');
+  expect(await read(), '提高對比：應取加強階 #FFC4BA，不可被 sheet 的局部覆寫蓋回').toBe('#ffc4ba');
 });

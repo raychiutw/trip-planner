@@ -17,22 +17,6 @@ import { useTripSegments, type TripSegment } from '../../hooks/useTripSegments';
 import type { Day, DaySummary } from '../../types/trip';
 
 /* ===== 看地圖 chip + hero chips layout + 加景點 footer (scoped styles) ===== */
-const MAP_CHIP_STYLES = `
-.day-map-chip {
-  display: inline-flex; align-items: center; gap: 4px;
-  min-height: 44px; /* F010: Apple HIG 最小 tap target 44pt */
-  font-size: var(--font-size-eyebrow); font-weight: 600;
-  letter-spacing: 0.14em; text-transform: uppercase;
-  color: var(--color-accent);
-  text-decoration: none;
-  padding: 2px 0;
-  white-space: nowrap;
-  transition: opacity 160ms var(--transition-timing-function-apple);
-}
-.day-map-chip:hover { opacity: 0.75; }
-.day-map-chip .svg-icon { width: 12px; height: 12px; }
-`;
-
 export interface DaySectionProps {
   dayNum: number;
   day: Day | undefined;
@@ -188,7 +172,6 @@ const DaySection = React.memo(function DaySection({
 
   return (
     <section className="tp-day day-section" data-day={dayNum}>
-      <style>{MAP_CHIP_STYLES}</style>
       <div className="tp-day-card" id={`day${dayNum}`} data-testid="day-card">
         <span className="tp-day-card-badge" aria-hidden="true">
           <span className="tp-day-card-badge-label">Day</span>

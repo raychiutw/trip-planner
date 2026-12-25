@@ -14,7 +14,7 @@ afterEach(() => cleanup());
  *   1. **引擎層** —— Tab / Shift+Tab 真的在 panel 內繞回。trap 是純 JS
  *      （`handlePanelKeyDown` 攔 Tab + preventDefault + focus()），jsdom 量得準。
  *      這跟 #1160 的焦點**還原**不同 —— 那個依賴瀏覽器原生行為，只能在真瀏覽器驗。
- *   2. **接線層** —— 兩個手刻覆蓋層（ShareLinkModal / TravelPillDialog）確實把
+ *   2. **接線層** —— 共用確認框（ConfirmModal）確實把
  *      `panelRef` 與 `onKeyDown={handlePanelKeyDown}` 掛上去了。引擎再對，沒接上就沒用；
  *      而「有沒有接上」正是本票要修的東西，所以它需要自己的斷言。
  */
@@ -158,14 +158,12 @@ describe('#1161 引擎層 — Tab 在 panel 內繞回', () => {
   });
 });
 
-describe('#1161 接線層 — 兩個手刻覆蓋層確實接上引擎', () => {
-  // 這兩個元件在 e2e 都要多步導航才碰得到（分享要先開行程動作選單、交通方式要先進
-  // timeline 點膠囊），而「有沒有接上引擎」是可以直接從原始碼判定的事實。
+describe('#1161 接線層 — 手刻覆蓋層確實接上引擎', () => {
+  // 這個元件在 e2e 要多步導航才碰得到（要先開選單），而「有沒有接上引擎」是可以直接從原始碼判定的事實。
   // 用原始碼斷言換取確定性，並在下面同時鎖住「手刻的 Escape listener 已移除」——
   // 留著會與引擎的 top-most 判定打架（巢狀時兩個一起關）。
   const CASES = [
-    { name: 'ShareLinkModal', path: 'src/components/share/ShareLinkModal.tsx' },
-    { name: 'TravelPillDialog', path: 'src/components/trip/TravelPillDialog.tsx' },
+    { name: 'ConfirmModal', path: 'src/components/shared/ConfirmModal.tsx' },
   ];
 
   for (const { name, path } of CASES) {
@@ -196,23 +194,4 @@ describe('#1161 接線層 — 兩個手刻覆蓋層確實接上引擎', () => {
       });
     });
   }
-});
-
-describe('#1161 交通方式對話框不得有假拖曳把手', () => {
-  const src = readFileSync(
-    resolve(__dirname, '../../src/components/trip/TravelPillDialog.tsx'),
-    'utf8',
-  );
-  const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-
-  it('.tp-travel-dialog-handle 的 CSS 與 JSX 都不存在', () => {
-    // 固定高度的覆蓋層畫不出可拖曳行為，畫一個看起來可拖的把手會讓使用者一直嘗試
-    // 一個不存在的手勢（誠實介面）。刪視覺元素，不新增手勢。
-    expect(code, 'CSS 規則還在').not.toMatch(/\.tp-travel-dialog-handle\s*\{/);
-    expect(code, 'JSX 節點還在').not.toMatch(/className="tp-travel-dialog-handle"/);
-  });
-
-  it('沒有偷偷改成綁真手勢（本票明確不新增手勢）', () => {
-    expect(code).not.toMatch(/onTouchStart|onTouchMove|onPointerDown/);
-  });
 });

@@ -12,15 +12,24 @@ export const routes = {
   trips: () => '/trips',
   tripsNew: () => '/trips/new',
   tripsSelected: (tripId: string) => `/trips?selected=${encodeURIComponent(tripId)}`,
+  tripSort: (tripId: string) => `/trips?selected=${encodeURIComponent(tripId)}&sort=1`,
   trip: (tripId: string) => `/trip/${encodeURIComponent(tripId)}`,
   tripEdit: (tripId: string) => `/trip/${encodeURIComponent(tripId)}/edit`,
   tripCollab: (tripId: string) => `/trip/${encodeURIComponent(tripId)}/collab`,
   tripHealth: (tripId: string) => `/trip/${encodeURIComponent(tripId)}/health`,
+  tripNotes: (tripId: string, section?: string) => `/trip/${encodeURIComponent(tripId)}/notes${section ? `/${section}` : ''}`,
+  tripHistory: (tripId: string) => `/trip/${encodeURIComponent(tripId)}/history`,
+  tripShare: (tripId: string) => `/trip/${encodeURIComponent(tripId)}/share`,
+  tripPrint: (tripId: string) => `/trip/${encodeURIComponent(tripId)}/print`,
   tripMap: (tripId: string) => `/trip/${encodeURIComponent(tripId)}/map`,
-  tripAddStop: (tripId: string, dayNum: number) =>
-    `/trip/${encodeURIComponent(tripId)}/add-stop?day=${dayNum}`,
+  tripAddStop: (tripId: string, open: { day?: string | null; tab?: string | null } = {}) => {
+    const query = new URLSearchParams(Object.entries(open).filter((pair): pair is [string, string] => !!pair[1])).toString();
+    return `/trip/${encodeURIComponent(tripId)}/add-stop${query && `?${query}`}`;
+  },
   tripStopAction: (tripId: string, entryId: number, action: 'copy' | 'move') =>
     `/trip/${encodeURIComponent(tripId)}/stop/${entryId}/${action}`,
+  tripStopSheet: (tripId: string, entryId: number, page: 'edit' | 'places' | 'place-info' | 'change-poi') =>
+    `/trip/${encodeURIComponent(tripId)}/stop/${entryId}/${page}`,
 
   // Auth
   login: () => '/login',
@@ -37,6 +46,7 @@ export const routes = {
   // Developer
   developerApps: () => '/developer/apps',
   developerAppNew: () => '/developer/apps/new',
+  developerAppEdit: (clientId: string) => `/developer/apps/${encodeURIComponent(clientId)}/edit`,
 
   // Other top-level
   bot: () => '/bot',
@@ -44,6 +54,10 @@ export const routes = {
   map: () => '/map',
   explore: () => '/explore',
 } as const;
+
+export function viewedDay(): string | null {
+  return /^#day(\d+)$/.exec(window.location.hash)?.[1] ?? null;
+}
 
 /**
  * Validate an untrusted `?returnTo=` / `?next=` style redirect target.

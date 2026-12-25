@@ -203,24 +203,24 @@ describe('AddPoiFavoriteToTripPage — summary tone (v2.54.2 三色)', () => {
     return renderPage();
   }
 
-  it('吃（restaurant）→ 摘要框 data-tone="pink"', async () => {
+  it('吃（restaurant）→ 摘要框 data-tone="cocoa"', async () => {
     renderWithFavoriteType('restaurant');
     await waitFor(() => expect(screen.getByTestId('favorites-add-to-trip-empty')).toBeTruthy());
     const summary = document.querySelector('.tp-form-poi-summary');
-    expect(summary?.getAttribute('data-tone')).toBe('pink');
+    expect(summary?.getAttribute('data-tone')).toBe('cocoa');
   });
 
-  it('住（hotel）→ 摘要框 data-tone="sage"（證明 tone 跟 poiType 走，非寫死）', async () => {
+  it('住（hotel）→ 摘要框 data-tone="caramel"（證明 tone 跟 poiType 走，非寫死）', async () => {
     renderWithFavoriteType('hotel');
     await waitFor(() => expect(screen.getByTestId('favorites-add-to-trip-empty')).toBeTruthy());
     const summary = document.querySelector('.tp-form-poi-summary');
-    expect(summary?.getAttribute('data-tone')).toBe('sage');
+    expect(summary?.getAttribute('data-tone')).toBe('caramel');
   });
 
   // Direct mode（從 ExplorePage ➕ 進來）的 poiType 是 raw Google primaryType（如 lodging），
   // 非 canonical。摘要 tone 必須先 mapGooglePrimaryTypeToPoiType 正規化才上色，否則 lodging
-  // 直接餵 poiTypeToTone 會落 neutral（warm），跟 ExplorePage 卡的 sage 不一致。
-  it('direct mode：raw category「lodging」正規化後 → data-tone="sage"', async () => {
+  // 直接餵 poiTypeToTone 會落 neutral（warm），跟 ExplorePage 卡的 caramel 不一致。
+  it('direct mode：raw category「lodging」正規化後 → data-tone="caramel"', async () => {
     apiFetchMock.mockImplementation((path) => {
       if (path === '/my-trips') return Promise.resolve([]);
       return Promise.resolve({});
@@ -238,7 +238,7 @@ describe('AddPoiFavoriteToTripPage — summary tone (v2.54.2 三色)', () => {
     );
     await waitFor(() => expect(screen.getByTestId('favorites-add-to-trip-empty')).toBeTruthy());
     const summary = document.querySelector('.tp-form-poi-summary');
-    expect(summary?.getAttribute('data-tone')).toBe('sage');
+    expect(summary?.getAttribute('data-tone')).toBe('caramel');
   });
 });
 

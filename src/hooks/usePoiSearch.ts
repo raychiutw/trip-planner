@@ -20,11 +20,6 @@ interface UsePoiSearchOptions {
   limit?: number;
   /** Debounce window in ms. Default: 300. */
   debounceMs?: number;
-  /**
-   * Optional normaliser for callers with a different POI row shape.
-   * Default accepts the POI search API's `{ results: [...] }` and bare arrays.
-   */
-  normalise?: (raw: unknown) => PoiSearchResult[];
 }
 
 export interface PoiSearchError {
@@ -71,8 +66,6 @@ function isValidPoi(row: unknown): row is PoiSearchResult {
  *   - AbortController per request: rapid typing cancels inflight requests so
  *     the most recent query always wins (no last-write-wins race)
  *   - Cleanup on unmount + on `query`/`enabled`/`limit` change
- *   - `normalise` 透過 ref 引用，callers 不必 useCallback 也不會
- *     觸發 effect re-run (PR #459 fix)。
  *   - Schema guard：drop rows missing place_id/name/lat/lng，避免 malformed
  *     POI 進入 React state 造成 key collision / lat/lng undefined runtime crash
  */
@@ -82,7 +75,6 @@ export function usePoiSearch({
   region,
   limit = 20,
   debounceMs = 300,
-  normalise,
 }: UsePoiSearchOptions): UsePoiSearchResult {
   const [result, setResult] = useState<{
     key: object;
@@ -99,11 +91,6 @@ export function usePoiSearch({
   currentKeyRef.current = key;
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const abortRef = useRef<AbortController | null>(null);
-
-  // Stable ref for callbacks — drop from effect deps so caller-side
-  // inline arrows don't re-trigger the effect on every parent render.
-  const normaliseRef = useRef(normalise);
-  useEffect(() => { normaliseRef.current = normalise; }, [normalise]);
 
   useEffect(() => {
     if (!enabled || trimmed.length < 2) return;
@@ -123,10 +110,8 @@ export function usePoiSearch({
           return;
         }
         const raw = jsonData(resp) as unknown;
-        const normalised = normaliseRef.current
-          ? normaliseRef.current(raw)
-          : Array.isArray(raw) ? raw : (raw as { results?: unknown } | null)?.results;
-        const rows = Array.isArray(normalised) ? normalised.filter(isValidPoi) : [];
+        const found = Array.isArray(raw) ? raw : (raw as { results?: unknown } | null)?.results;
+        const rows = Array.isArray(found) ? found.filter(isValidPoi) : [];
         if (currentKeyRef.current === key && !ctrl.signal.aborted) {
           setResult({ key, status: 'success', results: rows, error: null });
         }

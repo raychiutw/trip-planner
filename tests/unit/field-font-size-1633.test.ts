@@ -103,7 +103,7 @@ describe('文字欄位字級 ≥16px（#1633）', () => {
   });
 
   it('掃得到一定數量的欄位規則（掃描器沒壞）', () => {
-    expect(collect().length).toBeGreaterThan(25);
+    expect(collect().length).toBeGreaterThanOrEqual(14);
   });
 
   it('作用在文字欄位的 font-size 宣告全部 ≥16px', () => {

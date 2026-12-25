@@ -5,18 +5,18 @@
  * Bot / 帳號 / Day** 不顯 page-level 搜尋。現況已合規（無違規），本 guard 鎖住現況，防未來
  * 有人在這些頁加上 page-level search UI 而破壞 scoped-search 語意。
  *
- * 判定：source 內是否含 `type="search"` 或 aria-label 含「搜尋」的搜尋輸入標記。
+ * 判定：source 內是否含 `<SearchField>`、`type="search"` 或 aria-label 含「搜尋」的搜尋輸入標記。
  */
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 function src(rel: string): string {
   return readFileSync(join(__dirname, '../../src', rel), 'utf8');
 }
 
-// page-level 搜尋 UI 標記：type="search" 或 aria-label 含「搜尋」。
-const SEARCH_UI = /type=["']search["']|aria-label=["'][^"']*搜尋/;
+// page-level 搜尋 UI 標記：<SearchField>、type="search" 或 aria-label 含「搜尋」。
+const SEARCH_UI = /<SearchField\b|type=["']search["']|aria-label=["'][^"']*搜尋/;
 
 describe('W7 — page-level 搜尋不該出現在地圖/Bot/帳號/Day', () => {
   const DISALLOWED: Array<[string, string]> = [
@@ -40,8 +40,7 @@ describe('W7 — scoped 搜尋允許範圍（清單頁 + 加 POI scoped task）'
     'pages/PoiFavoritesPage.tsx',
     'pages/AddStopPage.tsx',
     'pages/ExplorePage.tsx',
-    'pages/ChangePoiPage.tsx',
-    'pages/AddEntryPage.tsx',
+    'components/trip/PlacePicker.tsx',
     'pages/EditEntryPage.tsx',
   ];
 
@@ -49,5 +48,13 @@ describe('W7 — scoped 搜尋允許範圍（清單頁 + 加 POI scoped task）'
     for (const rel of ALLOWED) {
       expect(() => src(rel), `${rel} 應存在於允許清單`).not.toThrow();
     }
+  });
+});
+
+describe('搜尋欄只有一份實作（#1914）', () => {
+  it('src 裡只有 SearchField 自己寫 type="search"', () => {
+    const files = readdirSync(join(__dirname, '../../src'), { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.tsx'));
+    expect(files.length).toBeGreaterThan(100);
+    expect(files.filter((f) => /type=["']search["']/.test(src(f)))).toEqual([join('components', 'shared', 'SearchField.tsx')]);
   });
 });

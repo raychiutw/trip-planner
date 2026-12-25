@@ -113,7 +113,7 @@ describe('poiCategoryLabel — 顯示用中文 label（含拉丁字母才映射�
     expect(poiCategoryLabel('restaurant')).toBe('餐廳'); // 8 粗類 whitelist 值
     expect(poiCategoryLabel('other')).toBe('其他');
     expect(poiCategoryLabel('tourist_attraction')).toBe('景點'); // 細類表 generic 收錄
-    expect(poiCategoryLabel('lodging')).toBe('飯店');
+    expect(poiCategoryLabel('lodging')).toBe('住宿');
     expect(poiCategoryLabel('point_of_interest')).toBe('景點');
   });
 
@@ -262,8 +262,8 @@ describe('mapNominatimCategory', () => {
 });
 
 describe('POI_TYPE_LABELS — canonical zh-TW labels', () => {
-  it('hotel = 飯店 (PR-1 canonical, was 住宿 historically)', () => {
-    expect(POI_TYPE_LABELS.hotel).toBe('飯店');
+  it('hotel = 住宿，和收藏的篩選、App 相同', () => {
+    expect(POI_TYPE_LABELS.hotel).toBe('住宿');
   });
 
   it('attraction = 景點 / restaurant = 餐廳 / shopping = 購物', () => {

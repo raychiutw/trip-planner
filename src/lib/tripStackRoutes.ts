@@ -3,7 +3,7 @@
  * root-cause 修復用：判斷「桌機中欄現在該顯示哪個 tripId」的純函式。
  *
  * Context：`/trips?selected=X`（TripsListPage embedded 詳情，2-pane）與
- * `/trip/:tripId/{edit|add-stop|...}`（TripStackLayout 中欄，3-pane）過去是
+ * `/trip/:tripId/{history|share|...}`（TripStackLayout 中欄，3-pane）過去是
  * 兩個完全獨立的頂層 Route element，各自 inline render 一份 <TripPage>。
  * 路由切換時 React 必然 unmount 一份、mount 另一份 → TripPage 內部 useTrip
  * 重新打 API，中欄可見的 loading 閃爍（owner 講的「刷新」）。
@@ -18,19 +18,17 @@
  */
 
 /**
- * TripStackLayout 底下「操作面板」的 9 條相對路徑（相對於 /trip/:tripId/）。
+ * TripStackLayout 底下「操作面板」的 8 條相對路徑（相對於 /trip/:tripId/）。
  * 對應 src/entries/main.tsx 的 `<Route element={<TripStackLayout />}>` 區塊。
  */
 export const TRIP_STACK_OPERATION_PATTERNS: readonly RegExp[] = [
-  /^edit$/,
-  /^add-stop$/,
-  /^add-entry$/,
-  /^collab$/,
-  /^health$/,
-  /^notes$/,
+  /^history$/,
+  /^share$/,
   /^stop\/[^/]+\/copy$/,
   /^stop\/[^/]+\/move$/,
   /^stop\/[^/]+\/change-poi$/,
+  /^stop\/[^/]+\/places$/,
+  /^stop\/[^/]+\/place-info$/,
   /^stop\/[^/]+\/edit$/,
 ] as const;
 

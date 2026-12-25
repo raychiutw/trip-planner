@@ -40,8 +40,8 @@ export const AUTH_LAYOUT_STYLES = `
 const HERO_STYLES = `
 .tp-auth-brand-hero {
   display: none;
-  background: linear-gradient(135deg, var(--color-foreground) 0%, var(--color-accent-deep, #8A6038) 100%);
-  color: var(--color-background);
+  background: var(--color-hero);
+  color: var(--color-foreground);
   padding: 56px 48px;
   position: relative;
   overflow: hidden;
@@ -54,19 +54,15 @@ const HERO_STYLES = `
 .tp-auth-brand-hero::before {
   content: '';
   position: absolute;
-  top: -100px; right: -100px;
-  width: 400px; height: 400px;
+  top: -36px; right: -36px;
+  width: 200px; height: 200px;
   border-radius: 50%;
-  background: rgba(247, 223, 203, 0.1);
-  pointer-events: none;
-}
-.tp-auth-brand-hero::after {
-  content: '';
-  position: absolute;
-  bottom: -80px; left: -80px;
-  width: 300px; height: 300px;
-  border-radius: 50%;
-  background: rgba(138, 96, 56, 0.18);
+  background: color-mix(in srgb, var(--color-accent) 30%, var(--color-hero));
+  box-shadow:
+    0 0 0 60px var(--color-hero),
+    0 0 0 62px color-mix(in srgb, var(--color-accent) 45%, var(--color-hero)),
+    0 0 0 120px var(--color-hero),
+    0 0 0 122px color-mix(in srgb, var(--color-accent) 35%, var(--color-hero));
   pointer-events: none;
 }
 .tp-bs-eyebrow {
@@ -103,10 +99,10 @@ const HERO_STYLES = `
 .tp-bs-feature .tp-feat-icon {
   width: 36px; height: 36px;
   border-radius: var(--radius-md);
-  background: rgba(255, 251, 245, 0.12);
+  background: var(--color-secondary);
   display: grid; place-items: center;
   flex-shrink: 0;
-  color: var(--color-background);
+  color: var(--color-accent-text);
 }
 .tp-bs-feature .tp-feat-icon svg {
   width: 18px; height: 18px;

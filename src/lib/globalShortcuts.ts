@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { isEditableTarget } from './isEditableTarget';
+import { toggleSidebar } from './sidebarCollapse';
 
 /**
  * 全域快捷鍵（桌機 HIG，#1697）。一律帶修飾鍵，避開瀏覽器保留鍵（⌘N/⌘W/⌘T…）；不做 ⌘Z（產品沒有 Undo）。
@@ -41,9 +42,16 @@ export function shortcutTitle(label: string, action: string): string {
 }
 
 function runAction(action: string): boolean {
-  const els = document.querySelectorAll<HTMLElement>(`[data-shortcut="${action}"]`);
-  const el = Array.from(els).find((x) => x.offsetParent !== null && !(x as HTMLButtonElement).disabled);
-  if (!el) return false;
+  const els = Array.from(document.querySelectorAll<HTMLElement>(`[data-shortcut="${action}"]`))
+    .filter((x) => x.offsetParent !== null && !(x as HTMLButtonElement).disabled);
+  const el = els.find((x) => getComputedStyle(x).visibility !== 'hidden');
+  if (!el) {
+    const inSidebar = els.find((x) => x.closest('.app-shell-sidebar'));
+    if (!inSidebar) return false;
+    toggleSidebar();
+    requestAnimationFrame(() => requestAnimationFrame(() => inSidebar.focus()));
+    return true;
+  }
   if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) el.focus();
   else el.click();
   return true;

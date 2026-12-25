@@ -9,17 +9,17 @@
  * Auth: useRequireAuth — page is for logged-in users.
  * TitleBar 右上 action 拔除 (v2.33.140) — back ← 已回 /favorites，重複入口。
  */
-import { shortcutAttrs } from '../lib/globalShortcuts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { typedApi, unwrap } from '../lib/api/typed';
 import { ApiError } from '../lib/errors';
 import { mapsUnavailableMessage } from '../lib/mapsUnavailable';
-import { mapNominatimCategory, poiCategoryLabel } from '../lib/poiCategory';
+import { CATEGORY_ICON, mapNominatimCategory, poiCategoryLabel } from '../lib/poiCategory';
 import { poiTypeToTone } from '../lib/timelineUtils';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import Icon from '../components/shared/Icon';
+import SearchField from '../components/shared/SearchField';
 import ToastContainer, { showToast } from '../components/shared/Toast';
 import InlineError from '../components/shared/InlineError';
 import InputModal from '../components/shared/InputModal';
@@ -38,6 +38,8 @@ const MAX_SEARCH_PAGES = 3;
 import type { PoiSearchResult } from '../types/poi';
 import { regionToApiParam } from '../lib/maps/region';
 import { useNavigateBack } from '../hooks/useNavigateBack';
+import { useMediaQuery } from '../hooks/useMediaQuery';
+import { MQ_BELOW_WIDE } from '../lib/breakpoints';
 
 /**
  * Mini-fetch shape — favoriteKeyMap 用 (poiType, poiName) → favorite row id。
@@ -58,14 +60,34 @@ interface ExploreContext {
   results: PoiSearchResult[];
   nextPageToken: string | null;
   pagesLoaded: number;
-  searchScope: { query: string; region: string } | null;
+  searchScope: SearchScope | null;
+  showsSearch: boolean;
+}
+
+interface SearchScope { query: string; region: string }
+
+interface SearchResults {
+  results: PoiSearchResult[];
+  nextPageToken: string | null;
+  pages: number;
+}
+
+const scopeKey = (scope: SearchScope) => JSON.stringify([scope.query, scope.region]);
+const landingScope = (region: string): SearchScope => ({ query: region === '全部地區' ? '東京' : region, region });
+
+async function fetchPlaces({ query, region }: SearchScope, pageToken?: string) {
+  const regionApi = regionToApiParam(region);
+  const body = unwrap(await typedApi.get('/api/poi-search', {
+    query: { q: query, limit: 20, ...(regionApi ? { region: regionApi } : {}), ...(pageToken ? { pageToken } : {}) },
+  })) as unknown as { results?: PoiSearchResult[]; nextPageToken?: string | null };
+  return { results: body.results ?? [], nextPageToken: body.nextPageToken ?? null };
 }
 
 function readExploreContext(): ExploreContext | null {
   try {
     const saved = JSON.parse(sessionStorage.getItem(EXPLORE_CONTEXT_KEY) ?? 'null') as ExploreContext | null;
     return saved && typeof saved.query === 'string' && typeof saved.region === 'string'
-      && typeof saved.category === 'string'
+      && typeof saved.category === 'string' && typeof saved.showsSearch === 'boolean'
       && Array.isArray(saved.results) && Number.isInteger(saved.pagesLoaded)
       && saved.pagesLoaded >= 1 && saved.pagesLoaded <= MAX_SEARCH_PAGES
       && (saved.nextPageToken === null || typeof saved.nextPageToken === 'string')
@@ -77,22 +99,11 @@ function readExploreContext(): ExploreContext | null {
 const SCOPED_STYLES = `
 /* 捲到底載更多的哨兵 / 結尾提示。哨兵本身要有高度，否則 IntersectionObserver
    永遠不會觸發（零高度元素在多數瀏覽器不算 intersecting）。 */
-.explore-load-more {
-  min-block-size: 44px;
-  width: 100%; border: 0; background: transparent;
-  display: grid;
-  place-items: center;
-  color: var(--color-muted);
-  font-size: 13px;
-  padding-block: 12px;
-}
-/* #1423：.is-end 原本被下一條 :not(:disabled) 蓋成 accent 色再疊 opacity .75（2.41／深色 3.95）。
- * 結尾提示是 muted 文字、不是可點的 CTA：排除 .is-end，且不用 opacity 稀釋。 */
-.explore-load-more.is-end { color: var(--color-muted); }
-.explore-load-more:not(:disabled):not(.is-end) { cursor: pointer; color: var(--color-accent-text); }
+
+.explore-load-more.is-end { min-block-size: 44px; padding-block: 12px; text-align: center; color: var(--color-muted); font-size: var(--font-size-footnote); }
 
 .explore-shell {
-  background: var(--color-secondary);
+  background: var(--color-background);
   height: 100%;
   overflow-y: auto;
 }
@@ -110,52 +121,9 @@ const SCOPED_STYLES = `
  * 「搜尋 / 我的收藏」 tab pair。改用 TitleBar action button 切兩 view，
  * 既有 .explore-tabs / .explore-tab CSS 已退役一併刪除避免 dead rules。 */
 
-.explore-search {
-  display: flex; align-items: center; gap: 8px;
-  background: var(--color-background);
-  border: 1px solid var(--color-border); border-radius: var(--radius-full);
-  padding: 8px 16px; min-height: 48px;
-}
-.explore-field-error { padding: 0 16px; } /* 與膠囊搜尋欄的內縮對齊 */
-/* input 自己沒有框（outline:none），外框畫在膠囊容器；用 :has 限定 input 聚焦，免得內部按鈕聚焦時與它自己的 focus ring 疊兩圈（比照 #1595） */
-.explore-search:focus-within { border-color: var(--color-accent); }
-.explore-search:has(input:focus-visible) { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
-.explore-search .search-icon { width: 18px; height: 18px; color: var(--color-muted); flex-shrink: 0; }
-.explore-search input {
-  flex: 1; min-width: 0; border: none; background: transparent;
-  font: inherit; font-size: var(--font-size-subheadline); color: var(--color-foreground);
-  outline: none;
-}
-.explore-search input::placeholder { color: var(--color-muted); }
-/* iOS Safari 對 input font-size < 16px 自動 zoom 破版；mobile 用 16px 防 zoom，desktop 維持 15px */
-@media (max-width: 760px) {
-  .explore-search input { font-size: var(--font-size-body); }
-}
-.explore-search button {
-  padding: 8px 16px; border-radius: var(--radius-full);
-  background: var(--color-accent-fill); color: var(--color-accent-foreground);
-  border: none; cursor: pointer;
-  font: inherit; font-size: var(--font-size-footnote); font-weight: 600;
-  min-height: var(--spacing-tap-min);
-  /* 非 Apple 字型下輸入框預設寬度會把按鈕擠到文字直排換行；按鈕不縮、輸入框可縮 */
-  white-space: nowrap; flex-shrink: 0;
-}
-.explore-search button:disabled { opacity: 0.5; cursor: not-allowed; }
-.explore-search button:hover:not(:disabled) { filter: brightness(var(--hover-brightness)); }
+.explore-field-error { padding: 8px 16px 0; } /* 與膠囊搜尋欄的內縮對齊 */
+.explore-search-status { font-size: var(--font-size-footnote); color: var(--color-muted); }
 
-/* Selection toolbar — appears when ≥1 saved item is checked.
- * PR-X 2026-04-26：margin-bottom 16 給跟下方 POI grid 留間隔（user 指示）。 */
-.explore-toolbar {
-  position: sticky; top: 0; z-index: 5;
-  display: flex; align-items: center; justify-content: space-between;
-  gap: 12px;
-  padding: 10px 14px;
-  margin-bottom: 16px;
-  background: var(--color-accent-subtle);
-  border: 1px solid var(--color-accent);
-  border-radius: var(--radius-md);
-  font-size: var(--font-size-callout); color: var(--color-accent);
-}
 /* .explore-toolbar-btn* 在 JSX 從未引用（dead CSS），統一由 .tp-action-btn
  * family (css/tokens.css) 提供 — 未來 toolbar UI 需要按鈕直接用新 class */
 
@@ -180,7 +148,7 @@ const SCOPED_STYLES = `
 }
 .explore-poi-card {
   position: relative;
-  background: var(--color-background); border: 1px solid var(--color-border);
+  background: var(--color-secondary); border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   display: flex; flex-direction: column;
   overflow: hidden;
@@ -192,24 +160,16 @@ const SCOPED_STYLES = `
   transform: translateY(-2px);
 }
 .explore-poi-card.is-selected { border-color: var(--color-accent); box-shadow: 0 0 0 1px var(--color-accent); }
-/* Section 4.9：cover placeholder — 16:9 漸層（v2.54.11 起依 POI 類型三色，見上方 .explore-poi-card[data-tone] .explore-poi-cover）*/
+/* Section 4.9：cover placeholder — 16:9 分類淡底 + 圖示 */
 .explore-poi-cover {
   position: relative;
   aspect-ratio: 16/9;
   width: 100%;
-  background: var(--color-tertiary);
+  display: grid; place-items: end start; padding: 12px;
+  background: var(--tone-bg);
+  color: var(--tone-text);
 }
-/* 三色：探索卡依 POI 類型上同色系淡底 + 類型標籤色 + cover 漸層（v2.54.11：cover 從舊的
-   8 色 hash 裝飾改成依 POI 類型三色，與行程一覽 cover 一致、整頁回歸木棕為主）。neutral 顯式
-   回 accent 柔褐。 */
-/* v2.55.89 V3 Phase 2：探索卡改 neutral system surface（design.md §8 收藏/探索不以色卡分類）。
-   卡底/border 走中性 secondary/tertiary；--tone/-deep 保留柔褐給 cover 漸層與 accent。 */
-.explore-poi-card[data-tone="accent"],
-.explore-poi-card[data-tone="sage"],
-.explore-poi-card[data-tone="pink"],
-.explore-poi-card[data-tone="neutral"] { --tone: var(--color-accent); --tone-deep: var(--color-accent-deep); --tone-subtle: var(--color-secondary); --tone-bg: var(--color-tertiary); }
-.explore-poi-card[data-tone] { background: var(--tone-subtle); border-color: var(--tone-bg); }
-.explore-poi-card[data-tone] .explore-poi-cover { background-image: linear-gradient(135deg, var(--tone) 0%, var(--tone-deep) 100%); }
+.explore-poi-cover .svg-icon { width: 32px; height: 32px; }
 .explore-poi-card .explore-poi-heart {
   position: absolute;
   top: 8px; right: 8px;
@@ -218,25 +178,21 @@ const SCOPED_STYLES = `
   border: 0; border-radius: 50%;
   /* H6 exception: heart icon on permanent rgba(0,0,0) overlay — text must
      stay light in both light/dark mode for contrast against dark backdrop. */
-  background: var(--glass-reduce-scrim, rgba(0, 0, 0, 0.45));
-  color: #ffffff;
+  background: var(--color-secondary);
+  color: var(--color-foreground);
   display: grid; place-items: center;
   cursor: pointer;
   transition: background 120ms, color 120ms, transform 120ms;
-  backdrop-filter: var(--glass-reduce-filter, blur(8px));
-  /* v2.54.11: cover 改三色後，已收藏的粉底愛心會疊在 food（粉）cover 上同色相溶、
-     邊界消失。加 neutral 陰影讓圓鈕在任何同色系 cover 上都浮起、邊界恆可辨（不靠淺 tone 當前景）。*/
+  /* 疊在同色系 cover 上也要看得出邊界。 */
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
 }
-.explore-poi-card .explore-poi-heart:hover:not(:disabled) { background: var(--glass-reduce-scrim-hover, rgba(0, 0, 0, 0.65)); transform: scale(1.05); }
+.explore-poi-card .explore-poi-heart:hover:not(:disabled) { background: var(--color-hover); transform: scale(1.05); }
 .explore-poi-card .explore-poi-heart.is-saved {
-  /* 三色：已收藏愛心 = 第三色粉（收藏/愛心 = 粉）*/
-  background: var(--color-accent-3); color: var(--color-accent-foreground);
+  background: var(--color-cocoa); color: var(--color-cocoa-foreground);
 }
-/* v2.31.43 saved 狀態 hover 顯「取消收藏」affordance — 紅化 + 維持 scale 提示可 click。 */
 .explore-poi-card .explore-poi-heart.is-saved:hover:not(:disabled) {
-  background: var(--color-priority-high-bg, #fee2e2);
-  color: var(--color-priority-high-dot, #b91c1c);
+  background: var(--color-cocoa-bg);
+  color: var(--color-cocoa-text);
   transform: scale(1.05);
 }
 .explore-poi-card .explore-poi-heart .svg-icon { width: 18px; height: 18px; }
@@ -252,8 +208,6 @@ const SCOPED_STYLES = `
   display: grid; place-items: center;
   cursor: pointer;
   transition: background 120ms, transform 120ms;
-  backdrop-filter: var(--glass-reduce-filter, blur(8px));
-  /* v2.54.11: 同上 — 柔褐底加入鈕疊在 attraction（柔褐）cover 上同色相溶，加陰影浮起。*/
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
 }
 .explore-poi-card .explore-poi-add-to-trip:hover {
@@ -271,30 +225,17 @@ const SCOPED_STYLES = `
   color: var(--color-muted);
   margin-top: 4px;
 }
-.explore-poi-card .explore-poi-rating-star { color: var(--color-priority-medium-dot, #f5a62c); }
+.explore-poi-card .explore-poi-rating-star { color: var(--color-caramel-text); }
 .explore-poi-card .poi-category {
   font-size: var(--font-size-eyebrow); font-weight: 700; letter-spacing: 0.18em;
-  text-transform: uppercase; color: var(--tone-deep, var(--color-muted));
+  text-transform: uppercase; color: var(--tone-text);
 }
 
 /* Section 4.9：region selector pill + subtabs (5 個 category chip) */
 .explore-region-bar {
   display: flex; align-items: center; gap: 12px;
-  margin: 12px 0;
   flex-wrap: wrap;
 }
-.explore-region-pill {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 6px 14px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-full);
-  background: var(--color-background);
-  font: inherit; font-size: var(--font-size-footnote); font-weight: 600;
-  color: var(--color-foreground); cursor: pointer;
-  min-height: var(--spacing-tap-min);
-}
-.explore-region-pill:hover { border-color: var(--color-accent); color: var(--color-accent); }
-.explore-region-pill[aria-expanded="true"] { border-color: var(--color-accent); color: var(--color-accent); }
 
 /* Section 4.9：region picker popover (取代 window.prompt) */
 .explore-region-picker-anchor { position: relative; display: inline-block; }
@@ -302,7 +243,7 @@ const SCOPED_STYLES = `
   position: absolute; top: calc(100% + 6px); left: 0;
   z-index: 50;
   min-width: 180px;
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-lg);
@@ -327,8 +268,8 @@ const SCOPED_STYLES = `
 }
 .explore-region-option:hover { background: var(--color-hover); }
 .explore-region-option.is-active {
-  background: var(--color-accent-subtle);
-  color: var(--color-accent-deep);
+  background: var(--color-accent-bg);
+  color: var(--color-accent-text);
   font-weight: 700;
 }
 .explore-region-option-divider {
@@ -337,52 +278,29 @@ const SCOPED_STYLES = `
   margin: 4px 0;
 }
 .explore-region-option-custom {
-  color: var(--color-accent);
+  color: var(--color-accent-text);
   font-weight: 600;
 }
 .explore-subtabs {
   display: inline-flex; align-items: center; gap: 6px;
   flex-wrap: wrap;
 }
-.explore-subtab {
-  border: 1px solid transparent; background: var(--color-secondary);
-  padding: 6px 12px; border-radius: var(--radius-full);
-  font: inherit; font-size: var(--font-size-footnote); font-weight: 600;
-  color: var(--color-muted); cursor: pointer;
-  min-height: var(--spacing-tap-min);
-}
-.explore-subtab:hover { color: var(--color-foreground); }
-.explore-subtab.is-active {
-  background: var(--color-accent-subtle);
-  color: var(--color-accent-deep);
-  border-color: var(--color-accent-bg);
-}
-/* v2.55.73 動態細類 chip — 數量 badge + 三色 tone（吃=粉／看買=柔褐／住移動=sage）。 */
+/* v2.55.73 動態細類 chip — 數量 badge + 分類 tone（吃=深可可／看買=柔褐／住移動=焦糖）。 */
 .explore-subtab-count {
   margin-left: 5px; font-size: var(--font-size-caption2); font-weight: 700;
   font-variant-numeric: tabular-nums; /* #1423：不用 opacity（會把對比稀釋到 2.75） */
-}
-.explore-subtab[data-tone] { --tone-subtle: var(--color-accent-subtle); --tone-deep: var(--color-accent-deep); --tone-bg: var(--color-accent-bg); }
-.explore-subtab[data-tone="sage"] { --tone-subtle: var(--color-accent-2-subtle); --tone-deep: var(--color-accent-2-deep); --tone-bg: var(--color-accent-2-bg); }
-.explore-subtab[data-tone="pink"] { --tone-subtle: var(--color-accent-3-subtle); --tone-deep: var(--color-accent-3-deep); --tone-bg: var(--color-accent-3-bg); }
-/* resting：tone-deep 文字（三色 legend），bg 維持中性；active：tone 淡底 pill（對齊 DESIGN.md 淡底 active）。 */
-.explore-subtab[data-tone="accent"] { color: var(--color-accent-deep); }
-.explore-subtab[data-tone="sage"] { color: var(--color-accent-2-deep); }
-.explore-subtab[data-tone="pink"] { color: var(--color-accent-3-deep); }
-.explore-subtab.is-active[data-tone] {
-  background: var(--tone-subtle); color: var(--tone-deep); border-color: var(--tone-bg);
 }
 /* 「更多」overflow — native <details> disclosure（原生 toggle + Escape + a11y）。 */
 .explore-cat-more { position: relative; display: inline-flex; }
 .explore-cat-more-summary { list-style: none; user-select: none; }
 .explore-cat-more-summary::-webkit-details-marker { display: none; }
 .explore-cat-more[open] .explore-cat-more-summary {
-  background: var(--color-accent-subtle); color: var(--color-accent-deep); border-color: var(--color-accent-bg);
+  background: var(--color-accent-bg); color: var(--color-accent-text); border-color: var(--color-accent-bg);
 }
 .explore-cat-menu {
   position: absolute; top: calc(100% + 6px); left: 0; z-index: 20;
   min-width: 200px; max-width: min(300px, 80vw);
-  background: var(--color-background); border: 1px solid var(--color-border);
+  background: var(--color-secondary); border: 1px solid var(--color-border);
   border-radius: var(--radius-md); box-shadow: var(--shadow-lg);
   padding: 6px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px;
 }
@@ -394,12 +312,10 @@ const SCOPED_STYLES = `
   min-height: var(--spacing-tap-min);
 }
 .explore-cat-menu-item:hover { background: var(--color-hover); }
-.explore-cat-menu-item.is-active { background: var(--color-accent-subtle); color: var(--color-accent-deep); }
+.explore-cat-menu-item.is-active { background: var(--color-accent-bg); color: var(--color-accent-text); }
 .explore-cat-menu-item .explore-subtab-count { margin-left: auto; }
 .explore-cat-menu-dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; background: var(--color-line-strong); }
-.explore-cat-menu-item[data-tone="accent"] .explore-cat-menu-dot { background: var(--color-accent); }
-.explore-cat-menu-item[data-tone="sage"] .explore-cat-menu-dot { background: var(--color-accent-2); }
-.explore-cat-menu-item[data-tone="pink"] .explore-cat-menu-dot { background: var(--color-accent-3); }
+.explore-cat-menu-item[data-tone]:not([data-tone="neutral"]) .explore-cat-menu-dot { background: var(--tone); }
 .explore-poi-card .poi-name {
   font-size: var(--font-size-headline); font-weight: 700;
   letter-spacing: -0.005em; color: var(--color-foreground);
@@ -408,43 +324,10 @@ const SCOPED_STYLES = `
   font-size: var(--font-size-footnote); color: var(--color-muted);
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
-.explore-poi-card .poi-actions { display: flex; gap: 8px; margin-top: 6px; align-items: center; }
-.explore-poi-card .poi-actions button {
-  padding: 6px 12px; border-radius: var(--radius-full);
-  border: 1px solid var(--color-border); background: var(--color-background);
-  font: inherit; font-size: var(--font-size-caption); font-weight: 600;
-  color: var(--color-foreground); cursor: pointer; min-height: var(--spacing-tap-min);
-}
-.explore-poi-card .poi-actions button:hover { border-color: var(--color-accent); color: var(--color-accent); }
-.explore-poi-card .poi-actions button.saved { background: var(--color-accent-3); color: var(--color-accent-foreground); border-color: var(--color-accent-3); }
-.explore-poi-card .poi-actions button:disabled { opacity: 0.6; cursor: not-allowed; }
-
-.explore-poi-card .poi-usage-badge {
-  font-size: var(--font-size-footnote);
-  color: var(--color-muted);
-  margin-top: 4px;
-}
-.explore-poi-card .poi-actions-saved { display: flex; gap: 12px; align-items: center; margin-top: 8px; }
-.explore-poi-card .poi-select-label {
-  display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
-  font-size: var(--font-size-footnote); color: var(--color-muted);
-}
-.explore-poi-card .poi-add-link {
-  font-size: var(--font-size-footnote);
-  color: var(--color-accent);
-  text-decoration: none;
-}
-.explore-poi-card .poi-add-link:hover { text-decoration: underline; }
-
-.explore-poi-checkbox {
-  width: 22px; height: 22px;
-  margin: 0; cursor: pointer;
-  accent-color: var(--color-accent);
-}
 
 .explore-empty {
   padding: 24px; text-align: center; color: var(--color-muted);
-  background: var(--color-background); border: 1px dashed var(--color-border);
+  background: var(--color-secondary); border: 1px dashed var(--color-border);
   border-radius: var(--radius-md); font-size: var(--font-size-callout);
 }
 .explore-search-error {
@@ -452,34 +335,22 @@ const SCOPED_STYLES = `
   background: var(--color-destructive-bg); color: var(--color-destructive);
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
 }
-.explore-search-error button {
-  min-height: 44px; padding-inline: 12px; flex-shrink: 0;
-  border: 1px solid currentColor; border-radius: var(--radius-md);
-  background: transparent; color: inherit; font: inherit; cursor: pointer;
-}
 
 /* v2.31.22: category filter 0 結果 empty state — 暖 placeholder + reset CTA */
 .explore-filter-empty {
   padding: 32px 24px; text-align: center;
-  background: var(--color-background); border: 1px dashed var(--color-border);
+  background: var(--color-secondary); border: 1px dashed var(--color-border);
   border-radius: var(--radius-md);
   display: flex; flex-direction: column; gap: 12px; align-items: center;
 }
 .explore-filter-empty p {
   margin: 0; color: var(--color-muted); font-size: var(--font-size-callout);
 }
-.explore-filter-empty-reset {
-  padding: 8px 16px; border-radius: var(--radius-full);
-  background: var(--color-accent-fill); color: var(--color-accent-foreground);
-  border: 0; font-weight: 600; cursor: pointer;
-  font-size: var(--font-size-footnote);
-}
-.explore-filter-empty-reset:hover { filter: brightness(0.95); }
 
 /* F6 design-review: landing empty state — 暖色 onboarding card + chip suggestions */
 .explore-landing-empty {
   padding: 48px 24px;
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   text-align: center;
@@ -502,19 +373,6 @@ const SCOPED_STYLES = `
 .explore-landing-empty .landing-chips {
   display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;
 }
-.explore-landing-empty .landing-chip {
-  font: inherit; font-size: var(--font-size-footnote); font-weight: 600;
-  padding: 10px 16px; border-radius: var(--radius-full);
-  background: var(--color-accent-subtle); color: var(--color-accent-deep);
-  border: 1px solid var(--color-accent-bg);
-  cursor: pointer;
-  min-height: var(--spacing-tap-min);
-  transition: background-color 120ms, color 120ms;
-}
-.explore-landing-empty .landing-chip:hover {
-  background: var(--color-accent-fill); color: var(--color-accent-foreground);
-  border-color: var(--color-accent-fill);
-}
 
 /* 2026-05-03 modal-to-fullpage migration audit: tp-trip-picker-* (backdrop +
  * modal shell + actions + cancel button) CSS 已退場。chooser 改 anchored
@@ -526,6 +384,8 @@ export default function ExplorePage() {
   const { user } = useCurrentUser();
   const navigate = useNavigate();
   const goBack = useNavigateBack('/favorites');
+  const fromFavorites = !!(useLocation().state as { fromFavorites?: boolean } | null)?.fromFavorites;
+  const phone = useMediaQuery(MQ_BELOW_WIDE);
 
   const [restored] = useState(readExploreContext);
   const [query, setQuery] = useState(restored?.query ?? '');
@@ -543,7 +403,7 @@ export default function ExplorePage() {
   const moreRef = useRef<HTMLDetailsElement>(null);
 
   // v2.55.73: 動態細類 chip（Variant C）— 由當前結果的 Google primaryType 生成、依數量
-  // 排序、帶父類三色 tone。前 INLINE_CHIP_LIMIT 個 inline，其餘進「更多」選單。
+  // 排序、帶父類 tone。前 INLINE_CHIP_LIMIT 個 inline，其餘進「更多」選單。
   const INLINE_CHIP_LIMIT = 4;
   const fineCategories = useMemo(() => {
     const byLabel = new Map<string, { label: string; tone: string; count: number }>();
@@ -625,15 +485,19 @@ export default function ExplorePage() {
     [savedKeyRows],
   );
 
-  // AbortController + sequence guard — 防 auto-search / chip click / manual
-  // submit 三路 fetch race，慢 response 覆蓋快 response。Submit-based UX 跟
-  // usePoiSearch 的 debounce 範式不同 (按 Enter / chip 立即查)，留 fetch 但
-  // 加 abort + seq。
-  const searchAbortRef = useRef<AbortController | null>(null);
-  const searchGenerationRef = useRef(0);
-  const searchScopeRef = useRef<{ query: string; region: string } | null>(restored?.searchScope ?? null);
-  const loadMorePendingRef = useRef(false);
-  const loadMoreAbortRef = useRef<AbortController | null>(null);
+  // 地點查詢按次計費：同一個關鍵字與地區在這一頁只查一次，換走再換回來直接用；
+  // requestRef 讓晚回來的查詢只存起來，不蓋掉畫面。
+  const foundRef = useRef<Map<string, SearchResults> | null>(null);
+  foundRef.current ??= new Map(restored?.searchScope
+    ? [[scopeKey(restored.searchScope), { results: restored.results, nextPageToken: restored.nextPageToken, pages: restored.pagesLoaded }]]
+    : []);
+  const pendingRef = useRef(new Map<string, Promise<SearchResults>>());
+  const loadingMoreKeysRef = useRef(new Set<string>());
+  const requestRef = useRef(0);
+  const shownScopeRef = useRef<SearchScope | null>(restored?.searchScope ?? null);
+  const [submitted, setSubmitted] = useState(restored?.showsSearch ? restored.searchScope?.query ?? '' : '');
+  const [showsSearch, setShowsSearch] = useState(restored?.showsSearch ?? false);
+  const [regionChanged, setRegionChanged] = useState(false);
   /** 下一頁 token（null = 沒有更多）。Google Text Search 每頁 20 筆。 */
   const [nextPageToken, setNextPageToken] = useState<string | null>(restored?.nextPageToken ?? null);
   /** 已載入幾頁。上限 MAX_SEARCH_PAGES —— 每多一頁就是多一次 Text Search 計費
@@ -643,6 +507,69 @@ export default function ExplorePage() {
   const [loadMoreError, setLoadMoreError] = useState(false);
   const loadMoreSentinelRef = useRef<HTMLButtonElement | null>(null);
 
+  function showResults(scope: SearchScope, found: SearchResults, isSearch: boolean) {
+    shownScopeRef.current = scope;
+    setShowsSearch(isSearch);
+    setResults(found.results);
+    setNextPageToken(found.nextPageToken);
+    setPagesLoaded(found.pages);
+    setLoadingMore(loadingMoreKeysRef.current.has(scopeKey(scope)));
+    setLoadMoreError(false);
+    // v2.55.73: 新搜尋結果 → 細類 chip 重算，重置 filter 回「為你推薦」，
+    // 避免上次選的細類 label 在新結果中復活、靜默隱藏結果（在 handler 重置而非 effect）。
+    setCategory('all');
+  }
+
+  function clearResults() {
+    shownScopeRef.current = null;
+    setResults([]);
+    setNextPageToken(null);
+    setLoadingMore(false);
+  }
+
+  async function show(scope: SearchScope, isSearch: boolean) {
+    const key = scopeKey(scope);
+    const request = ++requestRef.current;
+    setRegionChanged(false);
+    setSearchError(false);
+    setMapsMessage(null);
+    const cached = foundRef.current!.get(key);
+    if (cached) {
+      setSearching(false);
+      showResults(scope, cached, isSearch);
+      return;
+    }
+    setSearching(true);
+    setLoadingMore(false);
+    let pending = pendingRef.current.get(key);
+    if (!pending) {
+      pending = fetchPlaces(scope).then((page) => {
+        const found = { ...page, pages: 1 };
+        foundRef.current!.set(key, found);
+        return found;
+      }).finally(() => pendingRef.current.delete(key));
+      pendingRef.current.set(key, pending);
+    }
+    try {
+      const found = await pending;
+      if (request === requestRef.current) showResults(scope, found, isSearch);
+    } catch (err) {
+      if (request !== requestRef.current) return;
+      const unavailable = mapsUnavailableMessage(err);
+      showToast(unavailable ?? '搜尋失敗，請稍後再試', 'error', 3000);
+      setSearchError(true);
+      setMapsMessage(unavailable);
+    } finally {
+      if (request === requestRef.current) setSearching(false);
+    }
+  }
+
+  function showRecommendations(nextRegion: string) {
+    setSubmitted('');
+    clearResults();
+    void show(landingScope(nextRegion), false);
+  }
+
   async function runSearch(q: string) {
     if (q.length < 2) {
       // 欄位格式錯 → 欄位自己的 FieldError（DESIGN.md Error & Status Messaging），修正前不會消失
@@ -650,80 +577,60 @@ export default function ExplorePage() {
       return;
     }
     setQueryError(null);
-    searchAbortRef.current?.abort();
-    loadMoreAbortRef.current?.abort();
-    loadMorePendingRef.current = false;
-    setLoadingMore(false);
-    ++searchGenerationRef.current;
-    const ctrl = new AbortController();
-    searchAbortRef.current = ctrl;
-    setSearching(true);
-    setSearchError(false);
-    setMapsMessage(null);
-    try {
-      const regionApi = regionToApiParam(region);
-      const body = unwrap(await typedApi.get('/api/poi-search', {
-        query: { q, limit: 20, ...(regionApi ? { region: regionApi } : {}) },
-        signal: ctrl.signal,
-      })) as unknown as { results?: PoiSearchResult[]; nextPageToken?: string | null };
-      if (searchAbortRef.current === ctrl) {
-        searchScopeRef.current = { query: q, region };
-        setResults(body.results ?? []);
-        setNextPageToken(body.nextPageToken ?? null);
-        setPagesLoaded(1);
-        setLoadingMore(false);
-        setLoadMoreError(false);
-        // v2.55.73: 新搜尋結果 → 細類 chip 重算，重置 filter 回「為你推薦」，
-        // 避免上次選的細類 label 在新結果中復活、靜默隱藏結果（在 handler 重置而非 effect）。
-        setCategory('all');
-      }
-    } catch (err) {
-      // signal.aborted 直接判 — apiFetch 把 AbortError wrap 成 NET_TIMEOUT，
-      // 用 signal state 比 err.name 更精準（avoids ApiError → DOMException name 損失）。
-      if (ctrl.signal.aborted) return;
-      const unavailable = mapsUnavailableMessage(err);
-      showToast(unavailable ?? '搜尋失敗，請稍後再試', 'error', 3000);
-      if (searchAbortRef.current === ctrl) {
-        setSearchError(true);
-        setMapsMessage(unavailable);
-      }
-    } finally {
-      if (searchAbortRef.current === ctrl) setSearching(false);
+    setSubmitted(q);
+    await show({ query: q, region }, true);
+  }
+
+  function changeRegion(next: string) {
+    if (next === region) return;
+    setRegion(next);
+    if (!submitted) {
+      showRecommendations(next);
+      return;
     }
+    const scope = { query: submitted, region: next };
+    clearResults();
+    if (foundRef.current!.has(scopeKey(scope))) {
+      void show(scope, true);
+      return;
+    }
+    ++requestRef.current;
+    setSearching(false);
+    setSearchError(false);
+    setRegionChanged(true);
   }
 
   /** 捲到結果底部時載下一頁。三道閘：沒 token、已達頁數上限、正在載 → 不打。 */
   const loadMoreResults = useCallback(async () => {
-    const scope = searchScopeRef.current;
-    if (!scope || !nextPageToken || pagesLoaded >= MAX_SEARCH_PAGES || loadMorePendingRef.current || searching) return;
-    const generation = searchGenerationRef.current;
-    const ctrl = new AbortController();
-    loadMoreAbortRef.current = ctrl;
-    loadMorePendingRef.current = true;
+    const scope = shownScopeRef.current;
+    if (!scope || !nextPageToken || pagesLoaded >= MAX_SEARCH_PAGES || searching) return;
+    const key = scopeKey(scope);
+    const before = foundRef.current!.get(key);
+    if (!before?.nextPageToken || loadingMoreKeysRef.current.has(key)) return;
+    const isShown = () => shownScopeRef.current !== null && scopeKey(shownScopeRef.current) === key;
+    loadingMoreKeysRef.current.add(key);
     setLoadingMore(true);
     setLoadMoreError(false);
     try {
-      const regionApi = regionToApiParam(scope.region);
-      const body = unwrap(await typedApi.get('/api/poi-search', {
-        query: { q: scope.query, limit: 20, ...(regionApi ? { region: regionApi } : {}), pageToken: nextPageToken },
-        signal: ctrl.signal,
-      })) as unknown as { results?: PoiSearchResult[]; nextPageToken?: string | null };
-      if (generation !== searchGenerationRef.current) return;
-      setResults((prev) => {
-        const seen = new Set(prev.map((poi) => poi.place_id));
-        return [...prev, ...(body.results ?? []).filter((poi) => !seen.has(poi.place_id))];
-      });
-      setNextPageToken(body.nextPageToken ?? null);
-      setPagesLoaded((n) => n + 1);
+      const page = await fetchPlaces(scope, before.nextPageToken);
+      const seen = new Set(before.results.map((poi) => poi.place_id));
+      const found = {
+        results: [...before.results, ...page.results.filter((poi) => !seen.has(poi.place_id))],
+        nextPageToken: page.nextPageToken,
+        pages: before.pages + 1,
+      };
+      foundRef.current!.set(key, found);
+      if (!isShown()) return;
+      setResults(found.results);
+      setNextPageToken(found.nextPageToken);
+      setPagesLoaded(found.pages);
     } catch (err) {
-      if (generation !== searchGenerationRef.current || ctrl.signal.aborted) return;
+      if (!isShown()) return;
       showToast(mapsUnavailableMessage(err) ?? '載入更多失敗，請稍後再試', 'error', 3000);
       setLoadMoreError(true);
     } finally {
-      if (generation === searchGenerationRef.current) {
-        loadMorePendingRef.current = false;
-        setLoadingMore(false);
-      }
+      loadingMoreKeysRef.current.delete(key);
+      if (isShown()) setLoadingMore(false);
     }
   }, [nextPageToken, pagesLoaded, searching]);
 
@@ -739,9 +646,10 @@ export default function ExplorePage() {
     return () => io.disconnect();
   }, [loadMoreResults, loadMoreError, results.length, nextPageToken, pagesLoaded]);
 
-  async function handleSearch(e: React.FormEvent) {
-    e.preventDefault();
-    await runSearch(query.trim());
+  function handleQueryChange(next: string) {
+    setQuery(next);
+    setQueryError(null);
+    if (!next && (submitted || searchError)) showRecommendations(region);
   }
 
   /** F6 design-review: chip suggestion click → 自動填欄 + 觸發搜尋。 */
@@ -757,9 +665,8 @@ export default function ExplorePage() {
   const [hasAutoSearched, setHasAutoSearched] = useState(restored !== null);
   useEffect(() => {
     if (hasAutoSearched) return;
-    const seed = region !== '全部地區' ? region : '東京';
     setHasAutoSearched(true);
-    void runSearch(seed);
+    showRecommendations(region);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [region]);
 
@@ -845,22 +752,35 @@ export default function ExplorePage() {
           重複入口 user feedback「不需要右上角的按鈕」。 */}
       <TitleBar
         title="探索"
-        back={goBack}
+        back={fromFavorites || phone ? goBack : undefined}
         backLabel="收藏"
-        backLabelVisible
       />
       <div className="explore-wrap" data-testid="explore-page">
         <ToastContainer />
 
         <>
-            {/* Section 4.9：對齊 mockup section 18 (line 7298-7311) element 順序
-              * → region pill → search bar → subtab chips → grid */}
+            <div className="explore-search">
+              <SearchField
+                label="搜尋地點"
+                value={query}
+                onChange={handleQueryChange}
+                onSubmit={() => void runSearch(query.trim())}
+                shortcut
+                aria-invalid={queryError ? true : undefined}
+                aria-describedby={queryError ? 'explore-search-error' : undefined}
+                data-testid="explore-search-input"
+              />
+              {queryError && (
+                <InlineError message={queryError} testId="explore-search-error" className="explore-field-error" />
+              )}
+            </div>
+
             <div className="explore-region-bar">
               <div className="explore-region-picker-anchor" ref={regionAnchorRef}>
                 <button
                   ref={regionButtonRef}
                   type="button"
-                  className="explore-region-pill"
+                  className="explore-region-pill tp-btn tp-btn-inline"
                   onClick={() => setRegionPickerOpen((v) => !v)}
                   aria-expanded={regionPickerOpen}
                   data-testid="explore-region-pill"
@@ -877,7 +797,7 @@ export default function ExplorePage() {
                         aria-pressed={opt === region}
                         className={`explore-region-option${opt === region ? ' is-active' : ''}`}
                         onClick={() => {
-                          setRegion(opt);
+                          changeRegion(opt);
                           setRegionPickerOpen(false);
                           regionButtonRef.current?.focus();
                         }}
@@ -901,35 +821,16 @@ export default function ExplorePage() {
                   </div>
                 )}
               </div>
+              <span className="explore-search-status" role="status" data-testid="explore-search-status">{searching ? '搜尋中⋯' : ''}</span>
             </div>
-
-            <form className="explore-search" onSubmit={handleSearch}>
-              <span className="search-icon"><Icon name="search" /></span>
-              <input
-                type="text"
-                value={query}
-                onChange={(e) => { setQuery(e.target.value); setQueryError(null); }}
-                placeholder="搜尋景點、餐廳、住宿…"
-                aria-invalid={queryError ? true : undefined}
-                aria-describedby={queryError ? 'explore-search-error' : undefined}
-                data-testid="explore-search-input"
-                {...shortcutAttrs('search')}
-              />
-              <button type="submit" disabled={searching} data-testid="explore-search-submit">
-                {searching ? '搜尋中...' : '搜尋'}
-              </button>
-            </form>
-            {queryError && (
-              <InlineError message={queryError} testId="explore-search-error" className="explore-field-error" />
-            )}
 
             <div className="explore-subtabs" role="group" aria-label="景點類別">
               {/* v2.55.73: 動態細類 chip — 「為你推薦」永遠第一，其餘由結果 primaryType
-                  生成、依數量排序、帶三色 tone。前 4 inline，長尾收進「更多」details 選單。 */}
+                  生成、依數量排序、帶分類 tone。前 4 inline，長尾收進「更多」details 選單。 */}
               <button
                 type="button"
                 aria-pressed={activeCategory === 'all'}
-                className={`explore-subtab ${activeCategory === 'all' ? 'is-active' : ''}`}
+                className={`explore-subtab tp-btn tp-btn-inline ${activeCategory === 'all' ? 'is-active' : ''}`}
                 onClick={() => setCategory('all')}
                 data-testid="explore-cat-all"
               >
@@ -941,7 +842,7 @@ export default function ExplorePage() {
                   key={chip.label}
                   type="button"
                   aria-pressed={activeCategory === chip.label}
-                  className={`explore-subtab ${activeCategory === chip.label ? 'is-active' : ''}`}
+                  className={`explore-subtab tp-btn tp-btn-inline ${activeCategory === chip.label ? 'is-active' : ''}`}
                   data-tone={chip.tone}
                   onClick={() => setCategory(chip.label)}
                   data-testid={`explore-cat-${chip.label}`}
@@ -959,7 +860,7 @@ export default function ExplorePage() {
                   }
                 }}>
                   <summary
-                    className={`explore-subtab explore-cat-more-summary ${activeInOverflow ? 'is-active' : ''}`}
+                    className={`explore-subtab tp-btn tp-btn-inline explore-cat-more-summary ${activeInOverflow ? 'is-active' : ''}`}
                     data-testid="explore-cat-more"
                   >
                     {activeInOverflow ? activeCategory : '更多'}
@@ -992,7 +893,7 @@ export default function ExplorePage() {
             {searchError && results.length > 0 && !searching && (
               <div className="explore-search-error" role="alert">
                 <span>{mapsMessage ? `${mapsMessage}，仍顯示先前結果。` : '搜尋失敗，仍顯示先前結果。'}</span>
-                <button type="button" onClick={() => void runSearch(query.trim())}>重新搜尋</button>
+                <button type="button" className="tp-btn tp-btn-inline" onClick={() => void runSearch(query.trim())}>重新搜尋</button>
               </div>
             )}
 
@@ -1007,11 +908,8 @@ export default function ExplorePage() {
                 activeCategory === 'all'
                   ? results
                   : results.filter((p) => (poiCategoryLabel(p.category ?? '') ?? '其他') === activeCategory);
-              // v2.31.55：query 空時 user 在「為你推薦」auto-seed landing，
-              // header「搜尋結果」語意不對。改 conditional：query 有值 = 真正搜尋
-              // → 「搜尋結果」；query 空 = landing → 「推薦景點」。對齊 add-stop /
-              // change-poi page section title 同樣的 search/landing 切換邏輯。
-              const sectionTitle = query.trim().length >= 2 ? '搜尋結果' : '推薦景點';
+              // v2.31.55：清單是推薦還是搜尋來的，標題跟著清單，不看欄位裡還沒送出的文字。
+              const sectionTitle = showsSearch ? '搜尋結果' : '推薦景點';
               return (
                 <section className="explore-section" data-testid="explore-results">
                   <h2>{sectionTitle}</h2>
@@ -1024,7 +922,7 @@ export default function ExplorePage() {
                       <p>沒有符合「{activeCategory}」的結果。試試其他分類或回到「為你推薦」。</p>
                       <button
                         type="button"
-                        className="explore-filter-empty-reset"
+                        className="explore-filter-empty-reset tp-btn"
                         onClick={() => setCategory('all')}
                         data-testid="explore-filter-empty-reset"
                       >
@@ -1043,10 +941,10 @@ export default function ExplorePage() {
                       const isSaving = savingIds.has(poi.place_id);
                       return (
                         <article className="explore-poi-card" key={poi.place_id} data-tone={poiTypeToTone(mapNominatimCategory(poi.category))}>
-                          {/* 裝飾 cover（純三色漸層、無語意）maintains aria-hidden。
+                          {/* 裝飾 cover（分類實色加圖示，類型另有文字標籤）maintains aria-hidden。
                               interactive 按鈕移到 card 直屬（card 是 position:relative 定位脈絡，
                               位置不變）— 否則 aria-hidden 會把收藏/加入行程按鈕從 a11y tree 移除。 */}
-                          <div className="explore-poi-cover" aria-hidden="true" />
+                          <div className="explore-poi-cover" aria-hidden="true"><Icon name={CATEGORY_ICON[mapNominatimCategory(poi.category)]} /></div>
                           <button
                             type="button"
                             className={`explore-poi-heart ${isPoiFavorited ? 'is-saved' : ''}`}
@@ -1066,7 +964,7 @@ export default function ExplorePage() {
                               try {
                                 sessionStorage.setItem(EXPLORE_CONTEXT_KEY, JSON.stringify({
                                   query, region, category, results, nextPageToken, pagesLoaded,
-                                  searchScope: searchScopeRef.current,
+                                  searchScope: shownScopeRef.current, showsSearch,
                                 } satisfies ExploreContext));
                               } catch { /* Storage may be unavailable; navigation still works. */ }
                               const params = new URLSearchParams({
@@ -1077,7 +975,7 @@ export default function ExplorePage() {
                               });
                               if (poi.address) params.set('address', poi.address);
                               if (poi.category) params.set('category', poi.category);
-                              navigate(`/add-to-trip?${params.toString()}`);
+                              navigate(`/add-to-trip?${params.toString()}`, { state: { fromFavorites } });
                             }}
                             aria-label="加入行程"
                             title="加入行程"
@@ -1119,7 +1017,7 @@ export default function ExplorePage() {
               <button
                 type="button"
                 ref={loadMoreSentinelRef}
-                className="explore-load-more"
+                className="explore-load-more tp-btn tp-btn-block"
                 data-testid="explore-load-more"
                 aria-live="polite"
                 disabled={!loadMoreError}
@@ -1134,14 +1032,23 @@ export default function ExplorePage() {
               </div>
             )}
 
-            {results.length === 0 && query && !searching && (
-              <div className="explore-empty">{searchError ? mapsMessage ?? '搜尋失敗，請再試一次。' : `沒有找到「${query}」的結果。換個關鍵字試試？`}</div>
+            {regionChanged && (
+              <div className="explore-filter-empty">
+                <p>地區已改成「{region}」。</p>
+                <button type="button" className="tp-btn" onClick={() => { setQuery(submitted); void runSearch(submitted); }} data-testid="explore-search-region">
+                  在「{region}」搜尋「{submitted}」
+                </button>
+              </div>
+            )}
+
+            {results.length === 0 && submitted && !searching && !regionChanged && (
+              <div className="explore-empty">{searchError ? mapsMessage ?? '搜尋失敗，請再試一次。' : `沒有找到「${submitted}」的結果。換個關鍵字試試？`}</div>
             )}
 
             {/* 2026-04-29 (E5):landing empty state 移除,改 mount auto search
              * 帶熱門 POI grid。fallback empty state 只 fire 在 search 失敗 +
              * 沒結果情境(沒 query,results=[]),提供 chip 讓 user 重啟。 */}
-            {results.length === 0 && !query && !searching && hasAutoSearched && (
+            {results.length === 0 && !submitted && !searching && hasAutoSearched && (
               <div className="explore-landing-empty" data-testid="explore-landing-empty">
                 <div className="landing-eyebrow">沒拿到結果</div>
                 <h3 className="landing-title">{searchError ? mapsMessage ?? '搜尋暫時失敗' : '試試這些'}</h3>
@@ -1153,7 +1060,7 @@ export default function ExplorePage() {
                     <button
                       key={s}
                       type="button"
-                      className="landing-chip"
+                      className="landing-chip tp-btn tp-btn-inline"
                       onClick={() => handleChipClick(s)}
                       data-testid={`explore-suggestion-${s}`}
                     >
@@ -1176,7 +1083,7 @@ export default function ExplorePage() {
         confirmLabel="切換"
         allowEmpty
         onConfirm={(v) => {
-          setRegion(v.trim() || '全部地區');
+          changeRegion(v.trim() || '全部地區');
           setRegionInputOpen(false);
         }}
         onCancel={() => setRegionInputOpen(false)}

@@ -37,8 +37,8 @@ describe('v2.31.22 ExplorePage filter empty state', () => {
     expect(SRC).toMatch(/data-testid="explore-filter-empty-reset"/);
   });
 
-  it('CSS 新規則 .explore-filter-empty / .explore-filter-empty-reset 存在', () => {
+  it('CSS 新規則 .explore-filter-empty 存在，重設用共用按鈕', () => {
     expect(SRC).toMatch(/\.explore-filter-empty\s*\{/);
-    expect(SRC).toMatch(/\.explore-filter-empty-reset\s*\{/);
+    expect(SRC).toMatch(/className="explore-filter-empty-reset tp-btn"/);
   });
 });

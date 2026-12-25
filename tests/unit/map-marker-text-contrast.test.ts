@@ -5,7 +5,7 @@
  * axe 掃不到；production 實測白底圓內用 day palette 飽和階（-500）當編號色：天藍 2.77:1、
  * 玫瑰 3.67:1，10 色全部不達 4.5:1。這支直接對 markerStyle 的輸出算對比。
  *
- * marker 的 idle 底色恆為白（不隨主題），所以文字色必須是「白底上夠深」的固定 hex，
+ * marker 的 idle 底色恆為 #FDF9F2（不隨主題），所以文字色必須是「淺底上夠深」的固定 hex，
  * 不能用 var(--day-text-N)（深色主題下那組是給深底用的淺色，疊白底反而更差）。
  */
 import { describe, it, expect } from 'vitest';
@@ -28,7 +28,7 @@ function contrast(a: string, b: string): number {
 
 const PIN: MapPin = { id: 1, index: 3, title: 'X', type: 'attraction', lat: 26.21, lng: 127.72, sortOrder: 1 };
 
-describe('marker 編號文字對比（idle，白底）', () => {
+describe('marker 編號文字對比（idle，淺底）', () => {
   DAY_PALETTE.forEach((dayCol, i) => {
     it(`day ${i + 1}（${dayCol}）編號 ≥ 4.5:1`, () => {
       const s = markerStyle(PIN, false, false, dayCol);
@@ -43,7 +43,7 @@ describe('marker 編號文字對比（idle，白底）', () => {
 
   it('沒有 day 色時維持既有 idle 文字色', () => {
     const s = markerStyle(PIN, false, false);
-    expect(s.text).toBe('#6A6A6A');
+    expect(s.text).toBe('#655241');
   });
 });
 

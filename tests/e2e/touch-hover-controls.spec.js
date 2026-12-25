@@ -34,20 +34,17 @@ test('timeline 列 ⋯ 在觸控下完全不透明且可點', async ({ page }) =
   await expect(more).toBeVisible({ timeout: 10000 });
   expect(await opacityOf(more)).toBe(1);
   await more.tap();
-  await expect(page.getByRole('menuitem', { name: '重新排序' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: '調整順序' })).toBeVisible();
 });
 
 test('行程筆記 grip 在觸控下常駐', async ({ page }) => {
   await page.route(new RegExp(`/api/trips/${TRIP_ID}/notes$`), (r) =>
     r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
-      flights: [{ id: 1, sortOrder: 0, airline: '中華航空', flightNo: 'CI 120', cabinClass: '', departAirport: 'TPE', arriveAirport: 'OKA', departAt: '2026-07-26T09:35', arriveAt: '2026-07-26T12:00', note: '', version: 0 }],
+      flights: [{ id: 1, sortOrder: 0, airline: '中華航空', flightNo: 'CI 120', cabinClass: '', departAirport: 'TPE', arriveAirport: 'OKA', departAt: '2026-07-26T09:35', arriveAt: '2026-07-26T12:00', note: '', version: 0 }, { id: 2, sortOrder: 1, airline: '中華航空', flightNo: 'CI 120', cabinClass: '', departAirport: 'TPE', arriveAirport: 'OKA', departAt: '2026-07-26T09:35', arriveAt: '2026-07-26T12:00', note: '', version: 0 }],
       lodgings: [], reservations: [], pretripNotes: [], emergencyContacts: [],
     }) }));
-  await page.goto(`/trip/${TRIP_ID}/notes`);
-  const head = page.getByTestId('trip-notes-section-head-flights');
-  await expect(head).toBeVisible({ timeout: 10000 });
-  if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
-  const grip = page.locator('.tp-notes-flight-grip').first();
-  await expect(grip).toBeAttached();
+  await page.goto(`/trip/${TRIP_ID}/notes/flights`);
+  const grip = page.locator('.tp-note-grip').first();
+  await expect(grip).toBeAttached({ timeout: 10000 });
   expect(await opacityOf(grip)).toBe(1);
 });

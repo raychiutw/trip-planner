@@ -26,12 +26,14 @@ test('desktop restores an accessible trip and its day across reload', async ({ p
 test('desktop filter does not remove an accessible trip from the detail picker', async ({ page }) => {
   const tripId = 'busan-trip-2026-Demo';
   await page.goto('/trips');
-  await page.getByTestId('trips-list-search-input').fill('沖繩'); // 桌機常駐（#1712）
+  await page.getByTestId('sidebar-trips-filter').fill('沖繩');
   await expect(page.getByTestId(`trips-list-card-${tripId}`)).toHaveCount(0);
-  await page.getByRole('navigation', { name: '我的行程' }).getByRole('link', { name: '釜山三日遊' }).click();
+  await expect(page.getByTestId(`sidebar-trip-${tripId}`)).toHaveCount(0);
+  await page.getByTestId('trips-list-search-condition').click();
+  await page.getByTestId(`sidebar-trip-${tripId}`).click();
   await expect(page.getByTestId('trip-main-portal')).toBeVisible();
   await page.getByTestId('trip-hero-trip-title').click();
-  await expect(page.getByTestId(`trip-hero-trip-pick-${tripId}`)).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByTestId(`trip-hero-trip-pick-${tripId}`)).toHaveAttribute('aria-current', 'true');
   await expect(page.getByTestId('trip-hero-trip-pick-okinawa-trip-2026-Ray')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL(new RegExp(`selected=${tripId}`));
@@ -44,7 +46,7 @@ test('mobile list selection follows browser back and forward', async ({ page }) 
   await expect(page.getByTestId('trips-list-page')).toBeVisible();
   await page.getByTestId(`trips-list-card-${tripId}`).click();
   await expect(page).toHaveURL(new RegExp(`selected=${tripId}`));
-  await expect(page.getByTestId('trip-main-portal')).toHaveCount(0);
+  await expect(page.getByTestId('trip-hero-trip-title')).toHaveCount(1);
   await expect(page.locator('.tp-embedded-trip .tp-titlebar')).toContainText('釜山三日遊');
   await page.goBack();
   await expect(page.getByTestId(`trips-list-card-${tripId}`)).toBeVisible();

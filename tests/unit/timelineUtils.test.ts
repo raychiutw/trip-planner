@@ -83,17 +83,17 @@ describe('formatDurationCompact', () => {
 describe('deriveTypeMeta', () => {
   it('機場接送 → plane / 飛行 / accent:false', () => {
     const entry: TimelineEntryData = { displayTitle: '機場接送' };
-    expect(deriveTypeMeta(entry)).toEqual({ icon: 'plane', label: '飛行', accent: false, tone: 'sage' });
+    expect(deriveTypeMeta(entry)).toEqual({ icon: 'plane', label: '飛行', accent: false, tone: 'caramel' });
   });
 
   it('午餐 (description: restaurant) → utensils / 用餐 / accent:true', () => {
     const entry: TimelineEntryData = { displayTitle: '午餐', description: 'restaurant' };
-    expect(deriveTypeMeta(entry)).toEqual({ icon: 'utensils', label: '用餐', accent: true, tone: 'pink' });
+    expect(deriveTypeMeta(entry)).toEqual({ icon: 'utensils', label: '用餐', accent: true, tone: 'cocoa' });
   });
 
   it('步行市區 → walking / 散步 / accent:false', () => {
     const entry: TimelineEntryData = { displayTitle: '步行市區' };
-    expect(deriveTypeMeta(entry)).toEqual({ icon: 'walking', label: '散步', accent: false, tone: 'sage' });
+    expect(deriveTypeMeta(entry)).toEqual({ icon: 'walking', label: '散步', accent: false, tone: 'caramel' });
   });
 
   it('無特殊關鍵字 → location-pin / 景點 / accent:true', () => {
@@ -101,21 +101,21 @@ describe('deriveTypeMeta', () => {
     expect(deriveTypeMeta(entry)).toEqual({ icon: 'location-pin', label: '景點', accent: true, tone: 'accent' });
   });
 
-  // 柔褐三色主題 tone 對應（v2.53 調整：用餐→粉、住宿→sage、活動→柔褐）
+  // 分類 tone 對應（v2.53 調整：用餐→深可可、住宿→焦糖、活動→柔褐）
   it('活動 (poiType: activity) → sparkle / 活動 / tone:accent（柔褐）', () => {
     expect(deriveTypeMeta({ title: 'X', poiType: 'activity' })).toEqual({ icon: 'sparkle', label: '活動', accent: true, tone: 'accent' });
   });
 
-  it('用餐 (poiType: restaurant) → tone:pink（粉）', () => {
-    expect(deriveTypeMeta({ title: 'X', poiType: 'restaurant' }).tone).toBe('pink');
+  it('用餐 (poiType: restaurant) → tone:cocoa（深可可）', () => {
+    expect(deriveTypeMeta({ title: 'X', poiType: 'restaurant' }).tone).toBe('cocoa');
   });
 
-  it('住宿 (poiType: hotel) → tone:sage（綠）', () => {
-    expect(deriveTypeMeta({ title: 'X', poiType: 'hotel' }).tone).toBe('sage');
+  it('住宿 (poiType: hotel) → tone:caramel（焦糖）', () => {
+    expect(deriveTypeMeta({ title: 'X', poiType: 'hotel' }).tone).toBe('caramel');
   });
 
-  it('交通 (poiType: transport) → car / 交通 / tone:sage', () => {
-    expect(deriveTypeMeta({ title: 'X', poiType: 'transport' })).toEqual({ icon: 'car', label: '交通', accent: false, tone: 'sage' });
+  it('交通 (poiType: transport) → car / 交通 / tone:caramel', () => {
+    expect(deriveTypeMeta({ title: 'X', poiType: 'transport' })).toEqual({ icon: 'car', label: '交通', accent: false, tone: 'caramel' });
   });
 
   it('景點 (poiType: attraction) → tone:accent（柔褐）', () => {
@@ -123,15 +123,15 @@ describe('deriveTypeMeta', () => {
   });
 
   // poiTypeToTone：給 ExplorePage / PoiFavoritesPage（PoiSearchResult/PoiFavoriteRow）用，
-  // 對應同 deriveTypeMeta。玩/看/買=accent、住/移動=sage、吃=pink。
+  // 對應同 deriveTypeMeta。玩/看/買=accent、住/移動=caramel、吃=cocoa。
   it('poiTypeToTone：canonical type → tone', () => {
     expect(poiTypeToTone('attraction')).toBe('accent');
     expect(poiTypeToTone('shopping')).toBe('accent');
     expect(poiTypeToTone('activity')).toBe('accent');
-    expect(poiTypeToTone('hotel')).toBe('sage');
-    expect(poiTypeToTone('transport')).toBe('sage');
-    expect(poiTypeToTone('parking')).toBe('sage');
-    expect(poiTypeToTone('restaurant')).toBe('pink');
+    expect(poiTypeToTone('hotel')).toBe('caramel');
+    expect(poiTypeToTone('transport')).toBe('caramel');
+    expect(poiTypeToTone('parking')).toBe('caramel');
+    expect(poiTypeToTone('restaurant')).toBe('cocoa');
     expect(poiTypeToTone('other')).toBe('neutral');
     expect(poiTypeToTone('')).toBe('neutral');
     expect(poiTypeToTone(null)).toBe('neutral');

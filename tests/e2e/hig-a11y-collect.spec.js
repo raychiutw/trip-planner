@@ -69,10 +69,10 @@ for (const scene of SCENES) {
     test.skip(!mobileOk(scene), '桌機寬才有的表面，沒有 320px 版');
     await open(page, scene, { width: 320, height: 568, scheme: 'light' });
     const over = () => page.evaluate(() => ({
-      scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth,
+      scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth,
     }));
     const r1 = await over();
-    log('reflow-320', scene.name, { ...r1, overflow: r1.scrollWidth > r1.innerWidth + 1 });
+    log('reflow-320', scene.name, { ...r1, overflow: r1.scrollWidth > r1.clientWidth + 1 });
     const probe = () => page.evaluate(() => {
       const el = document.querySelector('main p, main h1, main h2, p, h1');
       return el ? parseFloat(getComputedStyle(el).fontSize) : 0;
@@ -83,7 +83,7 @@ for (const scene of SCENES) {
     const r2 = await over();
     const f2 = await probe();
     // fontScale 明顯小於 2 代表該頁字級不是 rem／em，這個 zoom 檢查對它沒有意義
-    log('zoom-200', scene.name, { ...r2, overflow: r2.scrollWidth > r2.innerWidth + 1, fontScale: f1 ? +(f2 / f1).toFixed(2) : null });
+    log('zoom-200', scene.name, { ...r2, overflow: r2.scrollWidth > r2.clientWidth + 1, fontScale: f1 ? +(f2 / f1).toFixed(2) : null });
   });
 
   test(`focus ${scene.name}`, async ({ page }) => {

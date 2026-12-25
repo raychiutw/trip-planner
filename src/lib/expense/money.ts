@@ -3,7 +3,7 @@ import { formatMinorUnits, type Currency } from '../splitCore';
 const SYMBOL_OVERRIDES: Record<string, string> = { TWD: 'NT$' };
 const symbols = new Map<string, string>();
 
-function symbolOf(code: string): string {
+export function symbolOf(code: string): string {
   let symbol = symbols.get(code);
   if (symbol === undefined) {
     try {
@@ -24,9 +24,13 @@ export function groupDigits(text: string): string {
   return frac === undefined ? grouped : `${grouped}.${frac}`;
 }
 
+export function formatAmount(amount: number, code: string, currencies: readonly Currency[]): string {
+  const currency = currencies.find((c) => c.code === code);
+  return currency ? groupDigits(formatMinorUnits(Math.abs(amount), currency)) : String(Math.abs(amount));
+}
+
 export function formatMoney(amount: number, code: string, currencies: readonly Currency[]): string {
   const currency = currencies.find((c) => c.code === code);
   if (!currency) return `${code} ${amount}`;
-  const digits = groupDigits(formatMinorUnits(Math.abs(amount), currency));
-  return `${amount < 0 ? '−' : ''}${symbolOf(code)}${digits}`;
+  return `${amount < 0 ? '−' : ''}${symbolOf(code)}${formatAmount(amount, code, currencies)}`;
 }

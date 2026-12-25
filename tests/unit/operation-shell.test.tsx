@@ -42,7 +42,7 @@ function renderStack(ui: React.ReactElement, closeStack = () => {}) {
 describe('OperationShell — 雙形態外殼', () => {
   it('inStack=true（桌機右欄）→ StackPanelHeader + 內容，無自己的 AppShell / TitleBar', () => {
     const { getByTestId, queryByTestId, getByText } = renderStack(
-      <OperationShell shellClassName="tp-op-x" testId="op-x-page" title="加入景點" back={() => {}}>
+      <OperationShell shellClassName="tp-op-x" testId="op-x-page" title="新增停留點" back={() => {}}>
         <div>面板內容</div>
       </OperationShell>,
     );
@@ -59,23 +59,23 @@ describe('OperationShell — 雙形態外殼', () => {
       <OperationShell
         shellClassName="tp-op-x"
         testId="op-x-page"
-        title="加入景點"
+        title="新增停留點"
         back={() => {}}
       >
         <div>面板內容</div>
       </OperationShell>,
     );
     // title 有 render（heading 語意由 StackPanelHeader 提供）
-    expect(getByText('加入景點')).toBeTruthy();
+    expect(getByText('新增停留點')).toBeTruthy();
     // a11y：面板開啟時焦點移進面板容器（非停在中欄觸發鈕）
     expect(document.activeElement).toBe(getByTestId('op-x-page'));
   });
 
-  it('inStack=true 預設（從 timeline，L2 modal）→ 只「✕」closeStack、無「‹」（mockup layer.l2 右上關閉）', () => {
+  it('inStack=true 預設（從 timeline，L2 modal）→ 只「✕」closeStack、無「‹」（#1922 左上關閉）', () => {
     const back = vi.fn();
     const closeStack = vi.fn();
     const { getByTestId, queryByTestId } = renderStack(
-      <OperationShell shellClassName="tp-op-x" title="編輯景點" back={back}>
+      <OperationShell shellClassName="tp-op-x" title="編輯停留點" back={back}>
         <div />
       </OperationShell>,
       closeStack,
@@ -87,10 +87,10 @@ describe('OperationShell — 雙形態外殼', () => {
     expect(back).not.toHaveBeenCalled();
   });
 
-  it('inStack=true + depth>1（L3 push）→ 「‹」= navigate(-1) pop 一層（非跳回 trip），「✕」= closeStack', () => {
+  it('inStack=true + depth>1（L3 push）→ 只有「‹」= navigate(-1) pop 一層（非跳回 trip）', () => {
     const back = vi.fn();
     const closeStack = vi.fn();
-    const { getByTestId } = render(
+    const { getByTestId, queryByTestId } = render(
       <MemoryRouter initialEntries={[{ pathname: '/x', state: { opStacked: true, depth: 2 } }]}>
         <SheetStackProvider value={{ inStack: true, closeStack }}>
           <OperationShell shellClassName="tp-op-x" title="換景點" back={back}>
@@ -103,8 +103,8 @@ describe('OperationShell — 雙形態外殼', () => {
     // G-S1：L3 的 ‹ 走 navigate(-1) 退回上一操作頁，不呼叫頁自帶 back（那會跳回 trip、跳過中間頁）
     expect(mockNavigate).toHaveBeenCalledWith(-1);
     expect(back).not.toHaveBeenCalled();
-    (getByTestId('stack-panel-close') as HTMLButtonElement).click();
-    expect(closeStack).toHaveBeenCalledTimes(1);
+    expect(queryByTestId('stack-panel-close')).toBeNull();
+    expect(closeStack).not.toHaveBeenCalled();
   });
 
   it('W1d：depth>1 + confirmBeforeBack → ‹ 先過未存確認 gate、確認才 pop（不再盲目 navigate(-1)）', () => {
@@ -131,7 +131,7 @@ describe('OperationShell — 雙形態外殼', () => {
     expect(mockNavigate).toHaveBeenCalledWith(-1);
   });
 
-  it('W1d：depth>1 無 confirmBeforeBack → ‹ 直接 navigate(-1)（ChangePoi 無 dirty、行為不變）', () => {
+  it('W1d：depth>1 無 confirmBeforeBack → ‹ 直接 navigate(-1)', () => {
     const { getByTestId } = render(
       <MemoryRouter initialEntries={[{ pathname: '/x', state: { opStacked: true, depth: 2 } }]}>
         <SheetStackProvider value={{ inStack: true, closeStack: () => {} }}>
@@ -149,7 +149,7 @@ describe('OperationShell — 雙形態外殼', () => {
     const back = vi.fn();
     const { getByTestId } = render(
       <MemoryRouter>
-        <OperationShell shellClassName="tp-op-x" testId="op-x-page" title="加入景點" back={back}>
+        <OperationShell shellClassName="tp-op-x" testId="op-x-page" title="新增停留點" back={back}>
           <div />
         </OperationShell>
       </MemoryRouter>,
@@ -160,14 +160,14 @@ describe('OperationShell — 雙形態外殼', () => {
     expect(mockNavigate).not.toHaveBeenCalledWith(-1);
   });
 
-  it('inStack=false（手機全頁下鑽）→ 整頁 AppShell + 共用 StackPanelHeader（‹/✕），無 TitleBar', () => {
-    // rev2「手機也做」：手機操作頁也用共用 drill-down header（.dd-top ‹/✕），非 TitleBar。
+  it('inStack=false（手機全頁下鑽）→ 整頁 AppShell + 共用 StackPanelHeader（只有 ‹），無 TitleBar', () => {
+    // rev2「手機也做」：手機操作頁也用共用 drill-down header，非 TitleBar。
     const { getByTestId, queryByTestId, getByText } = render(
       <MemoryRouter>
         <OperationShell
           shellClassName="tp-op-x"
           testId="op-x-page"
-          title="加入景點"
+          title="新增停留點"
           back={() => {}}
         >
           <div>面板內容</div>
@@ -176,6 +176,7 @@ describe('OperationShell — 雙形態外殼', () => {
     );
     expect(getByTestId('app-shell')).toBeTruthy();
     expect(getByTestId('stack-panel-header')).toBeTruthy();
+    expect(queryByTestId('stack-panel-close')).toBeNull();
     expect(getByText('面板內容')).toBeTruthy();
     // 手機全頁也無 TitleBar（header 一律是 StackPanelHeader，完成鈕走它的 primaryAction slot）
     expect(queryByTestId('titlebar')).toBeNull();
@@ -204,7 +205,7 @@ describe('OperationShell — 雙形態外殼', () => {
   it('inStack 桌機面板：Escape = 關最上層（G-S4；L2 無 ‹ → closeStack）', () => {
     const closeStack = vi.fn();
     renderStack(
-      <OperationShell shellClassName="tp-op-x" testId="op-x-page" title="編輯景點" back={() => {}}>
+      <OperationShell shellClassName="tp-op-x" testId="op-x-page" title="編輯停留點" back={() => {}}>
         <div />
       </OperationShell>,
       closeStack,
@@ -216,7 +217,7 @@ describe('OperationShell — 雙形態外殼', () => {
   it('inStack：Escape 事件已被內層處理（defaultPrevented）時不關 panel（#1445 /ship adversarial 發現 1）', () => {
     const closeStack = vi.fn();
     renderStack(
-      <OperationShell shellClassName="tp-op-x" testId="op-x-page" title="編輯景點" back={() => {}}>
+      <OperationShell shellClassName="tp-op-x" testId="op-x-page" title="編輯停留點" back={() => {}}>
         <div />
       </OperationShell>,
       closeStack,
@@ -232,7 +233,7 @@ describe('OperationShell — 雙形態外殼', () => {
     const closeStack = vi.fn();
     const onCancel = vi.fn();
     renderStack(
-      <OperationShell shellClassName="tp-op-x" testId="op-x-page" title="編輯景點" back={() => {}}>
+      <OperationShell shellClassName="tp-op-x" testId="op-x-page" title="編輯停留點" back={() => {}}>
         {/* 從 panel 開的 discard ConfirmModal（走 useSheetBehavior engine，會註冊 registry） */}
         <ConfirmModal open title="捨棄？" message="x" onConfirm={() => {}} onCancel={onCancel} />
       </OperationShell>,
@@ -255,7 +256,7 @@ describe('OperationShell — #1166 定案：不接 sheet 引擎，鎖住自有�
   it('焦點在文字欄位時 Escape 不關面板（引擎沒有這道 guard，掉了＝在輸入框按 Esc 丟資料）', () => {
     const closeStack = vi.fn();
     const { getByTestId } = renderStack(
-      <OperationShell title="編輯景點">
+      <OperationShell title="編輯停留點">
         <input data-testid="a-field" />
       </OperationShell>,
       closeStack,
@@ -275,7 +276,7 @@ describe('OperationShell — #1166 定案：不接 sheet 引擎，鎖住自有�
     // 引擎的 handlePanelKeyDown 會把 Tab 關在 panel 內 —— 那對「非模態」的操作面板是
     // 錯的行為：使用者要能 Tab 到中欄的行程詳情。這裡鎖「panel 沒有攔 Tab」。
     const { getByTestId } = renderStack(
-      <OperationShell title="編輯景點">
+      <OperationShell title="編輯停留點">
         <button type="button" data-testid="only-btn">唯一可聚焦</button>
       </OperationShell>,
     );
@@ -292,43 +293,8 @@ describe('OperationShell — #1166 定案：不接 sheet 引擎，鎖住自有�
   it('面板掛載時不鎖 body scroll（引擎 modal:false 唯一提供的東西，桌機本來就不需要）', () => {
     // 「接引擎能拿到什麼」的答案是「不鎖 body」，而桌機 body 本來就不是 scroller。
     // 這條同時是「零增量」那個理由的證據：現況 body 本來就沒被鎖。
-    renderStack(<OperationShell title="編輯景點"><div>內容</div></OperationShell>);
+    renderStack(<OperationShell title="編輯停留點"><div>內容</div></OperationShell>);
     expect(document.body.style.position, 'body 被 lock 了 —— 面板不該鎖 body').not.toBe('fixed');
     expect(document.body.style.overflow).not.toBe('hidden');
-  });
-});
-
-describe('OperationShell 表單頁 slot（#1559）', () => {
-  it('primaryAction 進 header；summary、errorMessage 依序緊貼 header 之後、先於 children', () => {
-    const { getByTestId, getByRole } = renderStack(
-      <OperationShell
-        shellClassName="tp-op-x"
-        testId="op-x-page"
-        title="加入景點"
-        back={() => {}}
-        primaryAction={<button type="button" data-testid="op-primary">完成</button>}
-        summary="已選 1 個"
-        errorMessage="送出失敗"
-      >
-        <div data-testid="op-body">面板內容</div>
-      </OperationShell>,
-    );
-    const head = getByTestId('stack-panel-header');
-    expect(head.contains(getByTestId('op-primary'))).toBe(true);
-    const summary = getByTestId('form-summary');
-    expect(summary).toHaveTextContent('已選 1 個');
-    expect(head.nextElementSibling).toBe(summary);
-    expect(summary.nextElementSibling).toBe(getByRole('alert'));
-    expect(getByRole('alert').nextElementSibling).toBe(getByTestId('op-body'));
-  });
-
-  it('沒傳 summary / errorMessage 時不渲染空殼', () => {
-    const { queryByTestId, queryByRole } = renderStack(
-      <OperationShell shellClassName="tp-op-x" testId="op-x-page" title="x" back={() => {}}>
-        <div>內容</div>
-      </OperationShell>,
-    );
-    expect(queryByTestId('form-summary')).toBeNull();
-    expect(queryByRole('alert')).toBeNull();
   });
 });

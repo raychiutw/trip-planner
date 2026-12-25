@@ -5,7 +5,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 const apiFetchMock = vi.fn<(path: string, init?: RequestInit) => Promise<unknown>>();
 vi.mock('../../src/lib/apiClient', () => ({
@@ -33,10 +33,11 @@ vi.mock('../../src/components/shell/DesktopSidebarConnected', () => ({ default: 
 vi.mock('../../src/components/shell/GlobalBottomNav', () => ({ default: () => null }));
 
 import ExplorePage from '../../src/pages/ExplorePage';
+import AddPoiFavoriteToTripPage from '../../src/pages/AddPoiFavoriteToTripPage';
 
-function renderPage() {
+function renderPage(state?: object) {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[{ pathname: '/explore', state }]}>
       <ExplorePage />
     </MemoryRouter>,
   );
@@ -68,6 +69,40 @@ describe('ExplorePage', () => {
     expect(queryByTestId('explore-favorites-titlebar')).toBeNull();
   });
 
+  it('從側欄進來沒有「‹ 收藏」，從收藏進來才有（#1921）', () => {
+    const { queryByRole, unmount } = renderPage();
+    expect(queryByRole('button', { name: '返回收藏' })).toBeNull();
+    unmount();
+    expect(renderPage({ fromFavorites: true }).getByRole('button', { name: '返回收藏' })).toBeTruthy();
+  });
+
+  it.each([['側欄', undefined, 0], ['收藏', { fromFavorites: true }, 1]])('從%s進探索，去「加入行程」再返回，返回鈕不變（#1923）', async (_from, state, backs) => {
+    mockSearch([{ place_id: 'p1', name: '首里城', address: 'X', lat: 1, lng: 1, category: 'attraction' }]);
+    const { findByTestId, findByRole, queryAllByRole } = render(
+      <MemoryRouter initialEntries={[{ pathname: '/explore', state }]}>
+        <Routes>
+          <Route path="/explore" element={<ExplorePage />} />
+          <Route path="/add-to-trip" element={<AddPoiFavoriteToTripPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(queryAllByRole('button', { name: '返回收藏' })).toHaveLength(backs);
+    fireEvent.click(await findByTestId('explore-add-to-trip-btn-p1'));
+    fireEvent.click(await findByRole('button', { name: '返回探索' }));
+    await findByTestId('explore-page');
+    expect(queryAllByRole('button', { name: '返回收藏' })).toHaveLength(backs);
+  });
+
+  it('手機沒有側欄，探索一律可以返回收藏（#1921）', () => {
+    const wide = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ ...wide(query), matches: query === '(max-width: 719px)' })) as typeof window.matchMedia;
+    try {
+      expect(renderPage().getByRole('button', { name: '返回收藏' })).toBeTruthy();
+    } finally {
+      window.matchMedia = wide;
+    }
+  });
+
   it('shows error toast when search query < 2 chars', () => {
     /* 2026-04-29 (E5):mount 後 auto runSearch with default region seed
      * → apiFetch /poi-search 已被 call 一次。Test 改驗 user input < 2 字 click submit
@@ -79,7 +114,7 @@ describe('ExplorePage', () => {
     ).length;
     const input = getByTestId('explore-search-input') as HTMLInputElement;
     fireEvent.change(input, { target: { value: 'a' } });
-    fireEvent.click(getByTestId('explore-search-submit'));
+    fireEvent.keyDown(getByTestId('explore-search-input'), { key: 'Enter' });
     const afterSearchCalls = apiFetchMock.mock.calls.filter(
       (c) => typeof c[0] === 'string' && c[0].startsWith('/poi-search'),
     ).length;
@@ -93,12 +128,9 @@ describe('ExplorePage', () => {
     const { getByTestId, findByText } = renderPage();
     const input = getByTestId('explore-search-input') as HTMLInputElement;
     fireEvent.change(input, { target: { value: '沖繩' } });
-    fireEvent.click(getByTestId('explore-search-submit'));
+    fireEvent.keyDown(getByTestId('explore-search-input'), { key: 'Enter' });
     expect(await findByText('沖繩水族館')).toBeTruthy();
-    expect(apiFetchMock).toHaveBeenCalledWith(
-      expect.stringContaining('/poi-search?q='),
-      expect.objectContaining({ signal: expect.any(AbortSignal) }),
-    );
+    expect(apiFetchMock.mock.calls.filter(([path]) => path === `/poi-search?q=${encodeURIComponent('沖繩')}&limit=20`)).toHaveLength(1);
   });
 
   it('save button triggers find-or-create + poi-favorites POST', async () => {
@@ -109,7 +141,7 @@ describe('ExplorePage', () => {
     const { getByTestId, findByTestId } = renderPage();
     const input = getByTestId('explore-search-input') as HTMLInputElement;
     fireEvent.change(input, { target: { value: 'Test' } });
-    fireEvent.click(getByTestId('explore-search-submit'));
+    fireEvent.keyDown(getByTestId('explore-search-input'), { key: 'Enter' });
 
     const saveBtn = await findByTestId('explore-save-btn-p99');
     fireEvent.click(saveBtn);
@@ -149,7 +181,7 @@ describe('ExplorePage — Section 4.9 card cover + region + subtabs', () => {
     ]);
     const { getByTestId } = renderPage();
     fireEvent.change(getByTestId('explore-search-input'), { target: { value: '沖繩' } });
-    fireEvent.click(getByTestId('explore-search-submit'));
+    fireEvent.keyDown(getByTestId('explore-search-input'), { key: 'Enter' });
     await waitFor(() => expect(getByTestId('explore-save-btn-a')).toBeTruthy());
     // 為你推薦 永遠第一 + 預設 active
     const all = getByTestId('explore-cat-all');
@@ -178,7 +210,7 @@ describe('ExplorePage — Section 4.9 card cover + region + subtabs', () => {
     ]);
     const { getByTestId } = renderPage();
     fireEvent.change(getByTestId('explore-search-input'), { target: { value: 'many' } });
-    fireEvent.click(getByTestId('explore-search-submit'));
+    fireEvent.keyDown(getByTestId('explore-search-input'), { key: 'Enter' });
     await waitFor(() => expect(getByTestId('explore-save-btn-1')).toBeTruthy());
     // 6 種細類（count 皆 1，穩定排序＝插入序）→ 前 4 inline、後 2 進「更多」
     expect(getByTestId('explore-cat-more').textContent).toContain('更多');
@@ -194,7 +226,7 @@ describe('ExplorePage — Section 4.9 card cover + region + subtabs', () => {
     ]);
     const { getByTestId, container } = renderPage();
     fireEvent.change(getByTestId('explore-search-input'), { target: { value: 'ramen' } });
-    fireEvent.click(getByTestId('explore-search-submit'));
+    fireEvent.keyDown(getByTestId('explore-search-input'), { key: 'Enter' });
     await waitFor(() => expect(getByTestId('explore-save-btn-x')).toBeTruthy());
     expect(container.querySelector('.poi-category')?.textContent).toBe('拉麵');
   });
@@ -205,14 +237,14 @@ describe('ExplorePage — Section 4.9 card cover + region + subtabs', () => {
     ]);
     const { getByTestId, container } = renderPage();
     fireEvent.change(getByTestId('explore-search-input'), { target: { value: '美ら海' } });
-    fireEvent.click(getByTestId('explore-search-submit'));
+    fireEvent.keyDown(getByTestId('explore-search-input'), { key: 'Enter' });
     await waitFor(() => {
       expect(getByTestId('explore-save-btn-p7')).toBeTruthy();
     });
-    // v2.54.11: cover 漸層改依卡的三色 tone（取代舊 8 色 hash 裝飾）。tone 在 card 上、
+    // v2.54.11: cover 底色依卡的 tone（取代舊 8 色 hash 裝飾）。tone 在 card 上、
     // cover 經 CSS（.explore-poi-card[data-tone] .explore-poi-cover）繼承，cover 本身不再帶 data-tone。
     const card = container.querySelector('.explore-poi-card');
-    expect(card?.getAttribute('data-tone')).toMatch(/^(accent|sage|pink|neutral)$/);
+    expect(card?.getAttribute('data-tone')).toMatch(/^(accent|caramel|cocoa|neutral)$/);
     const cover = container.querySelector('.explore-poi-cover');
     expect(cover?.getAttribute('data-tone')).toBeNull();
     // heart button class 含 explore-poi-heart
@@ -225,7 +257,7 @@ describe('ExplorePage — Section 4.9 card cover + region + subtabs', () => {
     expect(heartBtn.closest('.explore-poi-card')).not.toBeNull();
   });
 
-  it('卡 data-tone 依 POI 類型映射（restaurant→粉 / museum→柔褐 / hotel→sage）', async () => {
+  it('卡 data-tone 依 POI 類型映射（restaurant→深可可 / museum→柔褐 / hotel→焦糖）', async () => {
     // v2.54.11 review F3：行為證明 category → tone 綁定（非僅「四色之一」）。
     mockSearch([
       { place_id: 'r1', name: '拉麵店', address: 'X', lat: 1, lng: 1, category: 'restaurant' },
@@ -234,16 +266,16 @@ describe('ExplorePage — Section 4.9 card cover + region + subtabs', () => {
     ]);
     const { getByTestId, container } = renderPage();
     fireEvent.change(getByTestId('explore-search-input'), { target: { value: 'mix' } });
-    fireEvent.click(getByTestId('explore-search-submit'));
+    fireEvent.keyDown(getByTestId('explore-search-input'), { key: 'Enter' });
     await waitFor(() => {
       expect(getByTestId('explore-save-btn-r1')).toBeTruthy();
     });
     const cards = Array.from(container.querySelectorAll('.explore-poi-card'));
     const toneByName = (n: string) =>
       cards.find((c) => c.querySelector('.poi-name')?.textContent === n)?.getAttribute('data-tone');
-    expect(toneByName('拉麵店')).toBe('pink'); // restaurant → 吃 → 粉
+    expect(toneByName('拉麵店')).toBe('cocoa'); // restaurant → 吃 → 深可可
     expect(toneByName('博物館')).toBe('accent'); // museum → 景點 → 柔褐
-    expect(toneByName('飯店')).toBe('sage'); // hotel → 住 → sage
+    expect(toneByName('飯店')).toBe('caramel'); // hotel → 住 → 焦糖
   });
 
   it('rating meta line 顯示 ★ icon', async () => {
@@ -254,7 +286,7 @@ describe('ExplorePage — Section 4.9 card cover + region + subtabs', () => {
     ]);
     const { getByTestId, container } = renderPage();
     fireEvent.change(getByTestId('explore-search-input'), { target: { value: '首爾' } });
-    fireEvent.click(getByTestId('explore-search-submit'));
+    fireEvent.keyDown(getByTestId('explore-search-input'), { key: 'Enter' });
     await waitFor(() => {
       expect(getByTestId('explore-save-btn-p8')).toBeTruthy();
     });
@@ -270,7 +302,7 @@ describe('ExplorePage — Section 4.9 card cover + region + subtabs', () => {
     ]);
     const { getByTestId, container } = renderPage();
     fireEvent.change(getByTestId('explore-search-input'), { target: { value: '無評論景點' } });
-    fireEvent.click(getByTestId('explore-search-submit'));
+    fireEvent.keyDown(getByTestId('explore-search-input'), { key: 'Enter' });
     await waitFor(() => {
       expect(getByTestId('explore-save-btn-p9')).toBeTruthy();
     });
@@ -285,7 +317,7 @@ describe('ExplorePage — Section 4.9 card cover + region + subtabs', () => {
     ]);
     const { getByTestId } = renderPage();
     fireEvent.change(getByTestId('explore-search-input'), { target: { value: 'foo' } });
-    fireEvent.click(getByTestId('explore-search-submit'));
+    fireEvent.keyDown(getByTestId('explore-search-input'), { key: 'Enter' });
     await waitFor(() => {
       expect(getByTestId('explore-save-btn-p1')).toBeTruthy();
       expect(getByTestId('explore-save-btn-p2')).toBeTruthy();
@@ -307,13 +339,13 @@ describe('ExplorePage — Section 4.9 card cover + region + subtabs', () => {
     ]);
     const { getByTestId } = renderPage();
     fireEvent.change(getByTestId('explore-search-input'), { target: { value: '沖繩' } });
-    fireEvent.click(getByTestId('explore-search-submit'));
+    fireEvent.keyDown(getByTestId('explore-search-input'), { key: 'Enter' });
     await waitFor(() => expect(getByTestId('explore-save-btn-r1')).toBeTruthy());
     fireEvent.click(getByTestId('explore-cat-拉麵')); // category='拉麵'
     // 搜尋2（無拉麵）→ activeCategory 遮成 all
     mockSearch([{ place_id: 'c2', name: '咖啡2', address: 'X', lat: 1, lng: 1, category: 'cafe' }]);
-    fireEvent.change(getByTestId('explore-search-input'), { target: { value: '東京' } });
-    fireEvent.click(getByTestId('explore-search-submit'));
+    fireEvent.change(getByTestId('explore-search-input'), { target: { value: '名古屋' } });
+    fireEvent.keyDown(getByTestId('explore-search-input'), { key: 'Enter' });
     await waitFor(() => expect(getByTestId('explore-save-btn-c2')).toBeTruthy());
     // 搜尋3（拉麵又出現＋水族館）→ 沒重置的話 category='拉麵' snap 回、隱藏水族館3
     mockSearch([
@@ -321,7 +353,7 @@ describe('ExplorePage — Section 4.9 card cover + region + subtabs', () => {
       { place_id: 'a3', name: '水族館3', address: 'X', lat: 1, lng: 1, category: 'aquarium' },
     ]);
     fireEvent.change(getByTestId('explore-search-input'), { target: { value: '大阪' } });
-    fireEvent.click(getByTestId('explore-search-submit'));
+    fireEvent.keyDown(getByTestId('explore-search-input'), { key: 'Enter' });
     await waitFor(() => expect(getByTestId('explore-save-btn-r3')).toBeTruthy());
     // 修正後：filter 已重置 → 為你推薦 active + 水族館3 未被復活的「拉麵」filter 隱藏
     expect(getByTestId('explore-cat-all').className).toContain('is-active');

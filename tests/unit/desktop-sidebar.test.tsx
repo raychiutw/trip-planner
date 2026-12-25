@@ -1,12 +1,11 @@
 /**
- * DesktopSidebar (rev2 owner 2026-07-19, §10.1) — 左欄 macOS sidebar：
- * primary nav（行程/地圖/收藏）+「我的行程」清單 + 最下面 Bot + 帳號 chip 左下。
- * primary nav 從底部浮動玻璃膠囊搬回 sidebar 頂部（桌機膠囊隱藏）。
+ * DesktopSidebar（#1926）：六個主導覽項目、行程搜尋與行程清單，外形與項目照 #1911 原型。
  */
 import { describe, it, expect } from 'vitest';
-import { render } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { fireEvent, render } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import DesktopSidebar from '../../src/components/shell/DesktopSidebar';
+import { rememberBranchLocation } from '../../src/lib/branchMemory';
 import type { MyTrip } from '../../src/hooks/useMyTrips';
 
 const TRIPS: MyTrip[] = [
@@ -14,31 +13,61 @@ const TRIPS: MyTrip[] = [
   { tripId: 'okinawa-7', name: '沖繩七日遊' },
 ];
 
+function LocationProbe() {
+  return <output data-testid="loc">{useLocation().pathname}</output>;
+}
+
 function renderSidebar(opts: {
   path?: string;
-  user?: { name: string; email: string } | null | undefined;
   trips?: MyTrip[];
   activeTripId?: string | null;
 } = {}) {
-  const user = Object.prototype.hasOwnProperty.call(opts, 'user')
-    ? opts.user
-    : { name: 'Ray', email: 'ray@example.com' };
   return render(
     <MemoryRouter initialEntries={[opts.path ?? '/trips']}>
-      <DesktopSidebar user={user} trips={opts.trips} activeTripId={opts.activeTripId} />
+      <DesktopSidebar trips={opts.trips} activeTripId={opts.activeTripId} />
+      <LocationProbe />
     </MemoryRouter>,
   );
 }
 
-describe('DesktopSidebar rev2 — 我的行程清單', () => {
-  it('brand 顯示 Tripline.', () => {
-    const { container } = renderSidebar({ trips: [] });
-    expect(container.querySelector('.tp-sidebar-brand')?.textContent).toContain('Tripline');
+describe('DesktopSidebar — 項目與行程清單', () => {
+  it('照原型：沒有品牌列與帳號列，搜尋行程在側欄最頂', () => {
+    const { container, getByRole, queryByTestId } = renderSidebar({ trips: TRIPS });
+    expect(container.textContent).not.toContain('Tripline');
+    expect(queryByTestId('sidebar-account-card')).toBeNull();
+    const nav = getByRole('navigation', { name: '主要導覽' });
+    const search = getByRole('searchbox', { name: '搜尋行程' });
+    expect(search.getAttribute('placeholder')).toBe('搜尋行程');
+    expect(search.compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('section label「我的行程」', () => {
-    const { getByText } = renderSidebar({ trips: [] });
-    expect(getByText('我的行程')).not.toBeNull();
+  it('清除鈕清空搜尋文字，焦點回到搜尋欄', () => {
+    const { getByRole, queryByRole, getByTestId, queryByTestId } = renderSidebar({ trips: TRIPS });
+    const search = getByRole('searchbox') as HTMLInputElement;
+    expect(queryByRole('button', { name: '清除文字' })).toBeNull();
+    fireEvent.change(search, { target: { value: '沖繩' } });
+    expect(queryByTestId('sidebar-trip-kyoto-5')).toBeNull();
+    fireEvent.click(getByRole('button', { name: '清除文字' }));
+    expect(search.value).toBe('');
+    expect(document.activeElement).toBe(search);
+    expect(getByTestId('sidebar-trip-kyoto-5')).toBeTruthy();
+  });
+
+  it('搜尋國家名稱也找得到，和切換行程視窗同一套規則', () => {
+    const { getByRole, getByTestId, queryByTestId } = renderSidebar({ trips: [
+      { tripId: 'kyoto-5', name: '京都五日行', countries: 'JP' },
+      { tripId: 'seoul', name: '首爾', countries: 'KR' },
+    ] });
+    fireEvent.change(getByRole('searchbox'), { target: { value: '日本' } });
+    expect(getByTestId('sidebar-trip-kyoto-5')).toBeTruthy();
+    expect(queryByTestId('sidebar-trip-seoul')).toBeNull();
+    fireEvent.change(getByRole('searchbox'), { target: { value: '' } });
+  });
+
+  it('目前行程在「過去」裡時，預設就展開看得到', () => {
+    const past = { tripId: 'old', name: '舊行程', startDate: '2020-01-01', endDate: '2020-01-02' } as MyTrip;
+    const { getByTestId } = renderSidebar({ trips: [...TRIPS, past], activeTripId: 'old' });
+    expect(getByTestId('sidebar-trip-old').getAttribute('aria-current')).toBe('page');
   });
 
   it('trips=undefined → loading skeleton（不先渲染空態）', () => {
@@ -69,22 +98,24 @@ describe('DesktopSidebar rev2 — 我的行程清單', () => {
     expect(inactive.classList.contains('is-active')).toBe(false);
   });
 
-  it('primary nav 在 sidebar 頂部：行程/地圖/分帳/收藏，不含聊天與 Bot', () => {
+  it('主導覽：行程／地圖／分帳／收藏／探索／Bot', () => {
     const { container } = renderSidebar({ trips: TRIPS });
     const nav = container.querySelector('[aria-label="主要導覽"]')!;
-    expect(Array.from(nav.querySelectorAll('a')).map((a) => a.getAttribute('href'))).toEqual(['/trips', '/map', '/expense', '/favorites']);
-    expect(container.querySelector('[data-testid="sidebar-nav-chat"]')).toBeNull();
+    expect(Array.from(nav.querySelectorAll('a')).map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+      ['行程', '/trips'], ['地圖', '/map'], ['分帳', '/expense'], ['收藏', '/favorites'], ['探索', '/explore'], ['Bot', '/bot'],
+    ]);
   });
 
-  it('Bot 在側欄最下面：位於我的行程清單之後、帳號卡之前', () => {
-    const { getByTestId } = renderSidebar({ trips: TRIPS });
-    const bot = getByTestId('sidebar-nav-bot') as HTMLAnchorElement;
-    expect(bot.getAttribute('href')).toBe('/bot');
-    expect(bot.textContent).toContain('Bot');
-    const trips = getByTestId('sidebar-trips');
-    const card = getByTestId('sidebar-account-card');
-    expect(trips.compareDocumentPosition(bot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(bot.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  it('在 /explore 只有「探索」選中，「收藏」不選中', () => {
+    const { container } = renderSidebar({ path: '/explore', trips: TRIPS });
+    expect(Array.from(container.querySelectorAll('[aria-label="主要導覽"] [aria-current="page"]')).map((a) => a.textContent)).toEqual(['探索']);
+  });
+
+  it('從探索點「收藏」會到收藏，不會回到記住的探索', () => {
+    rememberBranchLocation('favorites', '/explore?q=x');
+    const { getByTestId } = renderSidebar({ path: '/explore', trips: TRIPS });
+    fireEvent.click(getByTestId('sidebar-nav-favorites'));
+    expect(getByTestId('loc').textContent).toBe('/favorites');
   });
 
   it('active nav：在 /bot「Bot」is-active，其餘不 active', () => {
@@ -98,30 +129,5 @@ describe('DesktopSidebar rev2 — 我的行程清單', () => {
     const { getByTestId } = renderSidebar({ path: '/trip/okinawa/map', trips: TRIPS });
     expect(getByTestId('sidebar-nav-map').className).toContain('is-active');
     expect(getByTestId('sidebar-nav-trips').className).not.toContain('is-active');
-  });
-});
-
-describe('DesktopSidebar rev2 — 帳號 chip（左下）', () => {
-  it('user=undefined → auth loading skeleton', () => {
-    const { getByTestId } = renderSidebar({ user: undefined, trips: [] });
-    expect(getByTestId('sidebar-user-loading')).not.toBeNull();
-  });
-
-  it('user 已登入 → account card 顯示 name + 連 /account', () => {
-    const { getByTestId } = renderSidebar({ user: { name: 'Ray', email: 'ray@example.com' }, trips: [] });
-    const card = getByTestId('sidebar-account-card') as HTMLAnchorElement;
-    expect(card.getAttribute('href')).toBe('/account');
-    expect(card.textContent).toContain('Ray');
-  });
-
-  it('user=null → 未登入 chip', () => {
-    const { getByTestId } = renderSidebar({ user: null, trips: [] });
-    expect(getByTestId('sidebar-user-chip').textContent).toContain('未登入');
-  });
-
-  it('name > 10 CJK chars → slice(0,10)+…（CJK-safe）', () => {
-    const { getByTestId } = renderSidebar({ user: { name: '一二三四五六七八九十十一', email: 'x@y.z' }, trips: [] });
-    const card = getByTestId('sidebar-account-card');
-    expect(card.textContent).toContain('一二三四五六七八九十…');
   });
 });

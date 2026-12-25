@@ -73,7 +73,6 @@ export default function PrivacyPage() {
         className="tp-pp-titlebar"
         title="隱私權政策"
         back={handleBack}
-        backLabelVisible
       />
 
       <main className="tp-pp" data-testid="privacy-page">
@@ -243,7 +242,7 @@ const PRIVACY_STYLES = `
 }
 .tp-pp-key {
   border-radius: var(--radius-lg);
-  background: var(--color-secondary);
+  background: var(--color-tertiary);
   padding: 18px 20px;
   margin: 0 0 26px;
 }

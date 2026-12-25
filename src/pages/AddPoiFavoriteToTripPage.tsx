@@ -13,7 +13,7 @@
  * Hits fast-path POST /api/poi-favorites/:id/add-to-trip — travel_* 由背景 tp-request 之後算。
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import TitleBar from '../components/shell/TitleBar';
 import AppShell from '../components/shell/AppShell';
 import DesktopSidebarConnected from '../components/shell/DesktopSidebarConnected';
@@ -23,12 +23,12 @@ import PageErrorState from '../components/shared/PageErrorState';
 import EmptyState from '../components/shared/EmptyState';
 import { TripSelect } from '../components/TripSelect';
 import { TripTimePicker } from '../components/TripTimePicker';
-import { useNavigateBack } from '../hooks/useNavigateBack';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useAddToTripTarget } from '../hooks/useAddToTripTarget';
 import { typedApi, unwrap } from '../lib/api/typed';
 import { createEntry, addFavoriteToTrip } from '../lib/entryMutations';
 import type { ErrorCodeType } from '../types/api';
+import { noticeRecompute } from '../lib/recomputeNotice';
 import { ApiError } from '../lib/errors';
 import { POI_TYPE_LABELS, mapGooglePrimaryTypeToPoiType, type PoiType } from '../lib/poiCategory';
 import { poiTypeToTone } from '../lib/timelineUtils';
@@ -76,25 +76,18 @@ const SCOPED_STYLES = `
   .tp-favorites-add-to-trip { padding: 12px; gap: 14px; }
 }
 
-/* POI summary block (mockup B1) — bg + border-left 依加收藏 POI 類型上 tone
-   （玩看買=柔褐、住移動=sage、吃=粉）；neutral/未匹配 fallback 回 accent 柔褐 */
-/* v2.55.89 V3 Phase 2：POI summary 改 neutral surface；--tone-subtle→中性 secondary、
-   --tone（左邊框）保留柔褐 accent。顯式設避免被有設 --tone-* 的祖先繼承汙染。 */
-.tp-favorites-add-to-trip .tp-form-poi-summary[data-tone="accent"],
-.tp-favorites-add-to-trip .tp-form-poi-summary[data-tone="sage"],
-.tp-favorites-add-to-trip .tp-form-poi-summary[data-tone="pink"],
-.tp-favorites-add-to-trip .tp-form-poi-summary[data-tone="neutral"] { --tone: var(--color-accent); --tone-deep: var(--color-accent-deep); --tone-subtle: var(--color-secondary); }
+/* POI summary block：卡片底不分類，只有類型文字跟著 tone */
 .tp-favorites-add-to-trip .tp-form-poi-summary {
   display: flex; flex-direction: column; gap: 4px;
   padding: 14px 16px;
-  background: var(--tone-subtle, var(--color-accent-subtle));
-  border-left: 3px solid var(--tone, var(--color-accent));
+  background: var(--color-secondary);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
 }
 .tp-favorites-add-to-trip .tp-form-poi-summary-eyebrow {
   font-size: var(--font-size-eyebrow); font-weight: 700;
   letter-spacing: 0.16em; text-transform: uppercase;
-  color: var(--tone-deep, var(--color-accent-deep));
+  color: var(--tone-text);
 }
 .tp-favorites-add-to-trip .tp-form-poi-summary-title {
   font-size: var(--font-size-callout); font-weight: 700;
@@ -148,22 +141,7 @@ const SCOPED_STYLES = `
   margin-top: 8px;
   display: flex; justify-content: center;
 }
-.tp-favorites-add-to-trip .tp-action-btn {
-  font: inherit; font-weight: 700; font-size: var(--font-size-subheadline);
-  padding: 12px 28px; border-radius: var(--radius-full);
-  background: var(--color-accent-fill); color: var(--color-accent-foreground);
-  border: 1px solid var(--color-accent-fill);
-  cursor: pointer; min-height: var(--spacing-tap-min);
-  min-width: 200px;
-}
-.tp-favorites-add-to-trip .tp-action-btn:hover:not(:disabled) {
-  filter: brightness(0.95);
-}
-.tp-favorites-add-to-trip .tp-action-btn:disabled {
-  opacity: 0.55; cursor: not-allowed;
-}
 @media (max-width: 760px) {
-  .tp-favorites-add-to-trip .tp-action-btn { width: 100%; }
 }
 
 /* Day skeleton */
@@ -193,20 +171,13 @@ const SCOPED_STYLES = `
  * 這塊渲染在 .tp-favorites-add-to-trip 容器外，原本的 root class tp-error 沒有對應樣式，
  * 顯示成裸文字加瀏覽器預設按鈕。樣式與 .favorites-error 同一套（置中卡片、膠囊按鈕）。 */
 .tp-favorites-load-error {
-  padding: 32px 24px; background: var(--color-background);
+  padding: 32px 24px; background: var(--color-secondary);
   border: 1px solid var(--color-border); border-radius: var(--radius-md);
   text-align: center;
   display: flex; flex-direction: column; align-items: center; gap: 12px;
 }
 .tp-favorites-load-error-title { margin: 0; font-weight: 700; color: var(--color-foreground); }
 .tp-favorites-load-error-desc { margin: 0; color: var(--color-muted); font-size: var(--font-size-footnote); }
-.tp-favorites-load-error-btn {
-  font: inherit; font-weight: 600; padding: 8px 18px;
-  border-radius: var(--radius-full); border: 1px solid var(--color-border);
-  background: var(--color-secondary); color: var(--color-foreground);
-  min-height: var(--spacing-tap-min); cursor: pointer;
-}
-.tp-favorites-load-error-btn:hover { background: var(--color-hover); }
 
 /* Submit error */
 .tp-favorites-add-to-trip .tp-error {
@@ -227,7 +198,11 @@ export default function AddPoiFavoriteToTripPage() {
   const isDirectMode = !idParam;
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const goBack = useNavigateBack(isDirectMode ? '/explore' : '/favorites');
+  const { state } = useLocation();
+  const goBack = useCallback(
+    () => (isDirectMode ? navigate('/explore', { state }) : navigate('/favorites')),
+    [isDirectMode, navigate, state],
+  );
 
   // Loading / data states
   const [favorite, setFavorite] = useState<PoiFavorite | null>(null);
@@ -337,6 +312,7 @@ export default function AddPoiFavoriteToTripPage() {
     setSubmitting(true);
     setSubmitError(null);
     try {
+      let recompute: Promise<boolean>;
       if (isDirectMode && favorite) {
         // direct mode：POI 從 explore 帶來，沒對應 favorite → 直接 POST entries（同 AddStopPage 'search' tab）。
         // entries.ts 後端只認 body.time（"HH:MM-HH:MM" 單欄位），需在前端 join。
@@ -351,12 +327,15 @@ export default function AddPoiFavoriteToTripPage() {
           poi_type: mapGooglePrimaryTypeToPoiType(favorite.poiType),
         });
         if (!r.ok) throw new ApiError((r.code as ErrorCodeType | undefined) ?? 'SYS_INTERNAL', r.status, r.message, r.payload);
+        recompute = r.recompute;
       } else {
         // #1261：收藏 fast-path 也走 module —— 以前這條沒重算車程。
         // canSubmit 已保證兩欄非空
         const r = await addFavoriteToTrip(favoriteId!, tripId, dayNum, { startTime, endTime });
         if (!r.ok) throw new ApiError((r.code as ErrorCodeType | undefined) ?? 'SYS_INTERNAL', r.status, r.message, r.payload);
+        recompute = r.recompute;
       }
+      noticeRecompute(recompute);
       const params = new URLSearchParams({ selected: tripId, day: String(dayNum), saved_added: '1' });
       navigate(`/trips?${params.toString()}`, { replace: true });
     } catch (err) {
@@ -546,7 +525,7 @@ export default function AddPoiFavoriteToTripPage() {
           <div className="tp-form-actions">
             <button
               type="submit"
-              className="tp-action-btn"
+              className="tp-action-btn tp-btn"
               disabled={!canSubmit}
               data-testid="favorites-add-to-trip-submit"
             >
@@ -569,7 +548,7 @@ export default function AddPoiFavoriteToTripPage() {
         open={!!conflictPayload}
         conflictWith={conflictPayload}
         busy={false}
-        message="這個時段已經安排了景點，這次沒有加入。請回到表單改選其他時間。"
+        message="這個時段已經安排了停留點，這次沒有加入。請回到表單改選其他時間。"
         cancelLabel="知道了"
         onCancel={handleConflictCancel}
       />

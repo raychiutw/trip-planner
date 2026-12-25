@@ -34,17 +34,9 @@ vi.mock('../../src/components/shell/AppShell', () => ({
 vi.mock('../../src/components/shell/DesktopSidebarConnected', () => ({ default: () => null }));
 vi.mock('../../src/components/shell/GlobalBottomNav', () => ({ default: () => null }));
 
-vi.mock('../../src/lib/shareApi', () => ({
-  listShares: vi.fn().mockResolvedValue([
-    { id: 7, label: '給爸媽', visibleSections: '["flights"]', expiresAt: null, anonymous: 0, viewCount: 3, createdAt: '2026-11-01 00:00:00', revokedAt: null },
-  ]),
-  createShare: vi.fn(), revokeShare: vi.fn(), rotateShare: vi.fn(), updateShare: vi.fn(), deleteShare: vi.fn(),
-}));
 
 import { ServerStatusBanner } from '../../src/components/ServerStatusBanner';
 import ToastContainer, { showToast, resetToasts } from '../../src/components/shared/Toast';
-import ShareLinkModal from '../../src/components/share/ShareLinkModal';
-import TripNotesPage from '../../src/pages/TripNotesPage';
 import ExplorePage from '../../src/pages/ExplorePage';
 import SessionsPage from '../../src/pages/SessionsPage';
 import ErrorBanner from '../../src/components/shared/ErrorBanner';
@@ -164,14 +156,14 @@ describe('#16 探索頁搜尋少於 2 字：欄位自己的錯誤文字', () => 
 
   async function openExplore() {
     render(<MemoryRouter><ExplorePage /></MemoryRouter>);
-    await waitFor(() => expect((screen.getByTestId('explore-search-submit') as HTMLButtonElement).disabled).toBe(false));
+    await waitFor(() => expect(screen.getByTestId('explore-search-status').textContent).toBe(''));
   }
 
   it('送出 1 個字：欄位下方出現錯誤文字、aria-invalid、aria-describedby 指到它；繼續輸入就清除', async () => {
     await openExplore();
     const input = screen.getByTestId('explore-search-input') as HTMLInputElement;
     fireEvent.change(input, { target: { value: 'a' } });
-    fireEvent.click(screen.getByTestId('explore-search-submit'));
+    fireEvent.keyDown(screen.getByTestId('explore-search-input'), { key: 'Enter' });
     const err = await screen.findByTestId('explore-search-error');
     expect(err.textContent).toContain('至少輸入 2 個字');
     expect(err.id).toBeTruthy();
@@ -188,95 +180,11 @@ describe('#16 探索頁搜尋少於 2 字：欄位自己的錯誤文字', () => 
   });
 });
 
-// ── 18、19、20：分享對話框 ─────────────────────────────────────────────────
-describe('分享對話框', () => {
-  const SHARE = read('src/components/share/ShareLinkModal.tsx');
-  const STYLE = stripCssComments(/const STYLE = `([\s\S]*?)`;/.exec(SHARE)![1]);
-
-  it('#18 兩個關閉動作的可存取名稱可區分，且連結卡按鈕的名稱含可見文字（WCAG 2.5.3）', async () => {
-    render(<ShareLinkModal tripId="t1" open onClose={() => {}} />);
-    const revoke = await screen.findByTestId('share-revoke-7');
-    const x = screen.getByRole('button', { name: '關閉對話框' });
-    expect(x).toBeTruthy();
-    const visible = (revoke.textContent ?? '').trim();
-    const name = revoke.getAttribute('aria-label') ?? visible;
-    expect(name.startsWith(visible), `名稱「${name}」應以可見文字「${visible}」開頭`).toBe(true);
-    expect(name).not.toBe('關閉');
-    expect(screen.queryByRole('button', { name: '關閉' })).toBeNull();
-    expect(name).not.toBe(x.getAttribute('aria-label'));
-  });
-
-  it('#19 有效期限分段控制不折行（不會留下只有「自訂」的孤列）：單列並可橫向捲動', () => {
-    const rule = cssRule(STYLE, '.tp-sharemodal-seg');
-    expect(rule).toMatch(/flex-wrap:\s*nowrap/);
-    expect(rule).toMatch(/overflow-x:\s*auto/);
-    expect(rule).toMatch(/max-width:\s*100%/);
-    expect(rule).not.toMatch(/width:\s*fit-content/);
-  });
-
-  it.each([
-    '.tp-sharemodal-x', '.tp-sharemodal-input', '.tp-sharemodal-pill', '.tp-sharemodal-seg button',
-    '.tp-sharemodal-create', '.tp-sharemodal-act', '.tp-sharemodal-anon',
-  ])('#20 %s 的觸控高度 ≥ 44（--spacing-tap-min，由共用規則涵蓋）', (sel) => {
-    const rules = [...STYLE.matchAll(/([^{}]+)\{([^}]*)\}/g)];
-    const covered = rules.some(([, selectors, body]) => selectors.split(',').map((x) => x.trim()).includes(sel)
-      && /min-height:\s*var\(--spacing-tap-min\)/.test(body));
-    expect(covered, `${sel} 沒有被任何 min-height: var(--spacing-tap-min) 規則涵蓋`).toBe(true);
-  });
-
-  it('#20 ✕ 是 44×44', () => {
-    expect(cssRule(STYLE, '.tp-sharemodal-x')).toMatch(/min-width:\s*var\(--spacing-tap-min\)/);
-  });
-});
-
 describe('#20 帳號 sheet「編輯名稱」', () => {
   it('編輯名稱鈕 44×44（量測的是元素本身，不是偽元素點擊區）', () => {
     const rule = cssRule(stripCssComments(read('src/pages/AccountPage.tsx')), '.tp-account-hero-name-edit');
     expect(rule).toMatch(/width:\s*var\(--spacing-tap-min\)/);
     expect(rule).toMatch(/height:\s*var\(--spacing-tap-min\)/);
-  });
-});
-
-// ── 21：筆記區塊標題列 ─────────────────────────────────────────────────────
-describe('#21 筆記區塊標題列不巢狀互動元素', () => {
-  beforeEach(() => {
-    apiFetchMock.mockReset();
-    apiFetchMock.mockResolvedValue({ flights: [], lodgings: [], reservations: [], pretripNotes: [], emergencyContacts: [] });
-    Object.defineProperty(window, 'matchMedia', {
-      writable: true,
-      value: vi.fn().mockImplementation((q: string) => ({
-        matches: false, media: q, addEventListener: vi.fn(), removeEventListener: vi.fn(),
-        addListener: vi.fn(), removeListener: vi.fn(), dispatchEvent: vi.fn(),
-      })),
-    });
-  });
-
-  function renderNotes() {
-    return render(
-      <MemoryRouter initialEntries={['/trip/trip-1/notes']}>
-        <Routes><Route path="/trip/:tripId/notes" element={<TripNotesPage />} /></Routes>
-      </MemoryRouter>,
-    );
-  }
-
-  it('展開區塊後，axe nested-interactive 無違規；標題是真的 <button>', async () => {
-    const { container } = renderNotes();
-    const head = await screen.findByTestId('trip-notes-section-head-pretrip');
-    fireEvent.click(head);
-    expect(head.tagName).toBe('BUTTON');
-    expect(head.getAttribute('aria-expanded')).toBe('true');
-    expect(container.querySelectorAll('[role="button"] button, button button')).toHaveLength(0);
-    const res = await axe.run(container, { runOnly: ['nested-interactive'] });
-    expect(res.violations.map((v) => v.id)).toEqual([]);
-  });
-
-  it('鍵盤：標題按鈕是原生 button（Enter／Space 由瀏覽器處理），點擊仍切換展開', async () => {
-    renderNotes();
-    const head = await screen.findByTestId('trip-notes-section-head-lodgings');
-    expect(head.getAttribute('aria-expanded')).toBe('false');
-    expect(head.getAttribute('type')).toBe('button');
-    fireEvent.click(head);
-    expect(head.getAttribute('aria-expanded')).toBe('true');
   });
 });
 
@@ -286,8 +194,6 @@ describe('#22 彈出層標題一律 h2（DESIGN.md：Modal 標題 <h2>；頁面�
     'src/components/shared/ConfirmModal.tsx': /<(h\d)[^>]*id="tp-confirm-title"/,
     'src/components/shared/ConflictModal.tsx': /<(h\d)[^>]*id="tp-conflict-title"/,
     'src/components/shared/InputModal.tsx': /<(h\d)[^>]*id="tp-input-title"/,
-    'src/components/trip/TravelPillDialog.tsx': /<(h\d)[^>]*id=\{titleId\}/,
-    'src/components/share/ShareLinkModal.tsx': /<(h\d)[^>]*id="tp-sharemodal-title"/,
   };
   it.each(Object.entries(POPUPS))('%s', (file, re) => {
     const m = re.exec(read(file));
@@ -308,33 +214,10 @@ describe('#24 ErrorBanner 重試動作', () => {
   });
 });
 
-describe('#24 SessionsPage 登出此裝置失敗', () => {
-  const SESSIONS = [
-    { sid: 'cur', ua_summary: 'Chrome', ip_hash_prefix: null, created_at: '2026-11-01T00:00:00Z', last_seen_at: '2026-11-01T00:00:00Z', is_current: true },
-    { sid: 'phone', ua_summary: 'Safari', ip_hash_prefix: null, created_at: '2026-11-01T00:00:00Z', last_seen_at: '2026-11-01T00:00:00Z', is_current: false },
-  ];
-
-  it('失敗訊息說明該裝置仍在登入、提供重試；重試成功後訊息消失、該列移除', async () => {
-    const fetchMock = vi.fn();
-    apiFetchMock.mockReset();
-    apiFetchMock.mockImplementation((path: string, init?: RequestInit) => {
-      if (path === '/account/sessions' && !init?.method) return Promise.resolve({ sessions: SESSIONS });
-      return fetchMock(path, init);
-    });
-    fetchMock.mockRejectedValueOnce(new Error('500')).mockResolvedValueOnce({ ok: true });
-    render(<MemoryRouter><SessionsPage /></MemoryRouter>);
-    fireEvent.click(await screen.findByTestId('sessions-revoke-phone'));
-    const banner = await screen.findByTestId('sessions-error');
-    expect(banner.textContent).toContain('登出此裝置失敗');
-    expect(banner.textContent).toMatch(/仍(?:在|保持)登入/);
-    fireEvent.click(screen.getByRole('button', { name: '重試' }));
-    await waitFor(() => expect(screen.queryByTestId('sessions-row-phone')).toBeNull());
-    expect(screen.queryByTestId('sessions-error')).toBeNull();
-  });
-
-  it('橫幅上緣與清單卡的間距與下緣一致（16px）', () => {
+describe('#24 SessionsPage 登出失敗橫幅', () => {
+  it('橫幅上下與清單卡的間距一致（同群組間距 22px）', () => {
     const css = read('src/pages/SessionsPage.tsx');
-    expect(css).toMatch(/\.tp-sessions-error\s*\{[^}]*margin-top:\s*16px/);
+    expect(css).toMatch(/\.tp-sessions-error\s*\{[^}]*margin:\s*0 0 22px/);
     expect(read('src/pages/SessionsPage.tsx')).toMatch(/className="tp-sessions-error"/);
   });
 });

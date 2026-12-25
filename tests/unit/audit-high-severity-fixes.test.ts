@@ -22,20 +22,12 @@ describe('audit fix source locks', () => {
 
 
   it('EntryActionPage move action sends snake_case day_id', () => {
-    // #1261：move 的 body 由 entry 變更 module 組（moveEntry → { day_id }），頁面只呼叫動詞。
+    // #1261：move 的 body 由 entry 變更 module 組（moveEntry → batch 的 day_id），頁面只呼叫動詞。
     const page = read('src/pages/EntryActionPage.tsx');
     expect(page).toMatch(/moveEntry\(tripId, entryIdNum/);
     const mod = read('src/lib/entryMutations.ts');
-    expect(mod).toMatch(/\{ day_id: to\.toDayId \}/);
+    expect(mod).toMatch(/day_id: to\.toDayId/);
     expect(mod).not.toMatch(/\{ dayId:/);
-  });
-
-
-
-  it('TripNotesPage accordion header: toggle <button> 與 AI <button> 是兄弟（#1587 21，不再 div[role=button] 內含 button）', () => {
-    const src = read('src/pages/TripNotesPage.tsx');
-    expect(src).not.toMatch(/role="button"\s+tabIndex=\{0\}\s+className="tp-notes-section-head"/);
-    expect(src).toMatch(/<div className="tp-notes-section-head">\s*<button\s+type="button"\s+className="tp-notes-section-toggle"/);
   });
 
 });
@@ -51,12 +43,6 @@ describe('audit fix source locks — medium tier', () => {
     expect(nav).toMatch(/stop\\\/\[\^\/\]\+\\\/map\\\/\?\$/); // MAP pattern now includes stop/:id/map
   });
 
-
-  it('ShareLinkModal expiry pre-fill uses local date getters (not UTC toISOString)', () => {
-    const src = read('src/components/share/ShareLinkModal.tsx');
-    expect(src).toMatch(/customDate: l\.expiresAt == null \? '' : \(\(\) => \{ const d = new Date\(l\.expiresAt\)/);
-    expect(src).not.toMatch(/customDate: l\.expiresAt == null \? '' : new Date\(l\.expiresAt\)\.toISOString/);
-  });
 
 
 

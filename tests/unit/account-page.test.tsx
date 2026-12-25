@@ -3,7 +3,7 @@
  *
  * 驗 mockup section 19 align：
  *   - hero (avatar + name + email + 3 stats)
- *   - 3 group settings rows: 應用程式 / 共編 & 整合 / 帳號
+ *   - 設定分組：偏好 / 安全性 / 隱私與帳號，登出自成一組
  *   - row Link to= /account/appearance / /account/notifications / /settings/* /
  *     登出 (button onClick → confirm modal)
  *   - logout confirm modal open + 確認 → logoutSession()（撤銷新 api 的 token，見 logout.ts）+ navigate /login
@@ -109,21 +109,28 @@ describe('AccountPage', () => {
     expect(alert.textContent).toContain('無法載入統計');
   });
 
-  it('所有現有設定列都保留（以 origin/master 的列清單為準）', async () => {
+  it('分組、名稱與順序和 App 相同', async () => {
     apiFetchMock.mockReset();
     apiFetchMock.mockImplementation(async (p) => (p === '/account' ? { hasPassword: true, tripsOwned: 1, collaboratorsAffected: 0 } : { tripCount: 0, totalDays: 0, collaboratorCount: 0 }));
     renderPage();
-    const keys = {
-      application: ['appearance', 'notifications'],
-      collab: ['developer'],
-      account: ['change-password', 'sessions', 'privacy', 'logout', 'delete-account'],
-    };
     await waitFor(() => expect(screen.getByTestId('account-row-change-password')).toBeTruthy());
-    for (const [group, rows] of Object.entries(keys)) {
-      const container = screen.getByTestId(`account-rows-${group}`);
-      for (const k of rows) expect(within(container).getByTestId(`account-row-${k}`)).toBeTruthy();
-      expect(container.querySelectorAll('[data-testid^="account-row-"]')).toHaveLength(rows.length);
-    }
+    const groups = screen.getAllByTestId(/^account-group-/).map((group) => [
+      within(group).queryByRole('heading')?.textContent ?? null,
+      within(group).getAllByTestId(/^account-row-/).map((row) => row.textContent?.trim()),
+    ]);
+    expect(groups).toEqual([
+      ['偏好', ['外觀 跟隨系統', '通知 尚未開放']],
+      ['安全性', ['變更密碼', '登入裝置', '開發者應用']],
+      ['隱私與帳號', ['隱私權政策', '刪除帳號永久刪除帳號與擁有的行程']],
+      [null, ['登出']],
+    ]);
+  });
+
+  it('外觀列寫目前的選擇', () => {
+    localStorage.setItem('tp-color-mode', JSON.stringify({ v: 'dark', exp: Date.now() + 1e6 }));
+    renderPage();
+    expect(screen.getByTestId('account-row-appearance').textContent).toBe('外觀 深色');
+    localStorage.removeItem('tp-color-mode');
   });
 
   it('帳號頁沒有「AI 與資料」設定，也不讀 AI 資料同意', async () => {
@@ -142,24 +149,6 @@ describe('AccountPage', () => {
     expect(screen.queryByText(/AI 助理/)).toBeNull();
     const paths = [...fetchMock.mock.calls, ...apiFetchMock.mock.calls].map((c) => String((c as unknown[])[0]));
     expect(paths.some((p) => p.includes('ai-data-consent'))).toBe(false);
-  });
-
-  it('render 3 group settings rows: 應用程式 / 共編 & 整合 / 帳號', () => {
-    renderPage();
-    expect(screen.getByText('應用程式')).toBeTruthy();
-    expect(screen.getByText('共編 & 整合')).toBeTruthy();
-    // 「帳號」既是 TitleBar h1 也是 group label，兩處都該存在
-    const matches = screen.getAllByText('帳號');
-    expect(matches.length).toBeGreaterThanOrEqual(2);
-  });
-
-  // v2.54.10 依設定分區三色（mockup V1）：每組設定一色（user 拍板 sage↔pink 對調後）：
-  // 應用程式=accent 柔褐、共編&整合=sage、帳號=pink。登出維持紅（.is-danger 覆寫）。
-  it('group rows 依分區上 tone：應用程式=accent、共編&整合=sage、帳號=pink', () => {
-    renderPage();
-    expect(screen.getByTestId('account-rows-application').getAttribute('data-tone')).toBe('accent');
-    expect(screen.getByTestId('account-rows-collab').getAttribute('data-tone')).toBe('sage');
-    expect(screen.getByTestId('account-rows-account').getAttribute('data-tone')).toBe('pink');
   });
 
   it('每個 settings row 有對應 testid', () => {

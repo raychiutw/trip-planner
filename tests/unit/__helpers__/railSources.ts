@@ -9,6 +9,7 @@ export const RAIL_FAMILY_FILES = [
   'src/components/trip/TimelineRail.tsx',
   'src/components/trip/RailRow.tsx',
   'src/components/trip/EntryTimeChip.tsx',
+  'src/components/trip/EntryNote.tsx',
   'src/components/trip/RailRowMenu.tsx',
   'src/components/trip/StopPoiChoiceCard.tsx',
   'src/components/trip/TimelineRail.styles.ts',

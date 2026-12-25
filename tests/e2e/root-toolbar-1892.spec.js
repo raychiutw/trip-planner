@@ -31,11 +31,11 @@ async function open(page, name, vp = MOBILE, scheme = 'light') {
 
 const TOOLBARS = [
   { scene: 'trips-list', add: '新增行程', more: '更多動作：行程清單' },
-  { scene: 'expense-ledger', add: '新增支出', more: '更多' },
-  { scene: 'favorites', add: '新增收藏', more: '篩選' },
+  { scene: 'expense-ledger', add: '記支出', more: '更多' },
+  { scene: 'favorites', add: '新增收藏', filter: '篩選', more: '更多動作：收藏清單' },
 ];
 
-for (const { scene, add, more } of TOOLBARS) {
+for (const { scene, add, filter, more } of TOOLBARS) {
   for (const [vpName, vp] of /** @type {const} */ ([['手機', MOBILE], ['320', { width: 320, height: 568 }], ['桌機', DESKTOP]])) {
     test(`右上是「＋｜…或篩選」一顆膠囊：${scene} · ${vpName}`, async ({ page }) => {
       await open(page, scene, vp);
@@ -63,7 +63,7 @@ for (const { scene, add, more } of TOOLBARS) {
           otherName,
         };
       }, more);
-      expect(m.names, '新增在左、另一顆在右').toEqual([add, more]);
+      expect(m.names, '新增在左、「…」在右；手機的篩選在中間').toEqual(filter && vp.width < 720 ? [add, filter, more] : [add, more]);
       for (const s of m.sizes) expect(s, '點擊範圍').toBeGreaterThanOrEqual(44);
       expect(m.pill, '膠囊形').toBe(true);
       expect(m.glass, '玻璃底').toBe(true);
@@ -118,24 +118,26 @@ test('行程一覽：「…」只有匯入行程，不重複新增', async ({ pa
   await chooser;
 });
 
-test('收藏：＋ 到探索，篩選鈕展開篩選列並標示已套用', async ({ page }) => {
+test('收藏：＋ 到探索，篩選鈕開視窗並標示已套用', async ({ page }) => {
   await open(page, 'favorites');
   const filter = page.getByTestId('titlebar').getByRole('button', { name: /^篩選/ });
-  const types = page.getByRole('group', { name: '景點類型篩選' });
-  await expect(filter).toHaveAttribute('aria-expanded', 'false');
-  await expect(types).toHaveCount(0);
+  const sheet = page.getByRole('dialog', { name: '篩選收藏' });
   await filter.click();
-  await expect(filter).toHaveAttribute('aria-expanded', 'true');
-  await types.getByRole('button', { name: '景點' }).click();
-  await page.getByRole('group', { name: '地區篩選' }).getByRole('button', { name: /沖繩/ }).click();
-  await filter.click();
-  await expect(types).toHaveCount(0);
+  await sheet.getByRole('group', { name: '類型' }).getByRole('button', { name: '景點' }).click();
+  await sheet.getByRole('radio', { name: /沖繩/ }).check();
+  await sheet.getByRole('button', { name: '套用' }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(filter).toBeFocused();
   await expect(filter).toHaveAccessibleName('篩選，已套用景點、沖繩');
-  await expect(page.getByTestId('favorites-filter-summary')).toContainText('景點、沖繩');
-  await page.getByTestId('favorites-filter-summary').getByRole('button', { name: '清除篩選' }).click();
+  await expect(page.getByTestId('favorites-filter-summary')).toContainText('景點');
+  await expect(page.getByTestId('favorites-filter-summary')).toContainText('沖繩');
+  await page.getByTestId('favorites-filter-summary').getByRole('button', { name: /景點.*清除/ }).click();
+  await page.getByTestId('favorites-filter-summary').getByRole('button', { name: /沖繩.*清除/ }).click();
   await expect(filter).toHaveAccessibleName('篩選');
   await page.getByRole('button', { name: '新增收藏' }).click();
   await expect(page).toHaveURL(/\/explore$/);
+  await page.getByRole('button', { name: '返回收藏' }).click();
+  await expect(page).toHaveURL(/\/favorites$/);
 });
 
 async function longTripName(page) {
@@ -179,9 +181,33 @@ for (const width of [390, 320]) {
       expect(m.others[0].right).toBeLessThanOrEqual(m.others[1].left);
       expect(m.others[1].right).toBeLessThanOrEqual(m.barRight);
       await trigger.click();
-      await expect(page.getByRole('menuitemradio').first()).toBeVisible();
+      await expect(page.getByRole('dialog', { name: '切換行程' })).toBeVisible();
     });
   }
+}
+
+for (const width of [390, 320]) {
+  test(`行程頁捲過大標題後，標題列的長名稱以「…」截斷、不被右側按鈕蓋住（${width}px）`, async ({ page }) => {
+    await open(page, 'trip-detail', { width, height: 700 });
+    const trigger = page.getByTestId('trips-trip-title');
+    await trigger.locator('.tp-titlebar-trip-title-text').evaluate((el) => { el.textContent = '2027 圓夢之旅～滑雪藏王樹冰與銀山溫泉八天七夜大冒險'; });
+    await page.evaluate(() => { window.scrollBy(0, 900); document.querySelector('.app-shell-main')?.scrollBy(0, 900); });
+    await expect(trigger).toBeVisible();
+    const m = await trigger.evaluate((el) => {
+      const text = /** @type {HTMLElement} */ (el.querySelector('.tp-titlebar-trip-title-text'));
+      const bar = /** @type {HTMLElement} */ (el.closest('[data-testid="titlebar"]'));
+      const edge = (/** @type {string} */ sel) => /** @type {Element} */ (bar.querySelector(sel)).getBoundingClientRect();
+      return {
+        left: el.getBoundingClientRect().left, right: el.getBoundingClientRect().right,
+        back: edge('.tp-titlebar-back').right, actions: edge('.tp-titlebar-actions').left,
+        truncated: text.scrollWidth > text.clientWidth, ellipsis: getComputedStyle(text).textOverflow, textWidth: text.clientWidth,
+      };
+    });
+    expect(m.left).toBeGreaterThanOrEqual(m.back);
+    expect(m.right).toBeLessThanOrEqual(m.actions);
+    expect([m.truncated, m.ellipsis]).toEqual([true, 'ellipsis']);
+    expect(m.textWidth, '名稱仍看得到').toBeGreaterThan(24);
+  });
 }
 
 test('地圖的行程下拉與分帳同一個玻璃膠囊；收藏沒有行程下拉', async ({ page }) => {

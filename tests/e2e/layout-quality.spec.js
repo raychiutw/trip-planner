@@ -31,10 +31,10 @@ test.describe('Layout quality gates', () => {
     await page.getByTestId('trips-embedded-menu-trigger').click();
     const menu = page.getByTestId(`trip-embedded-menu-${TRIP_ID}`);
     await expect(menu).toBeVisible();
-    await expect(menu.getByRole('menuitem', { name: /共編設定/ })).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: '共編' })).toBeVisible();
     // v2.37.0 PR2: download formats narrowed to PDF + JSON (CSV + Markdown removed).
-    await expect(menu.getByRole('menuitem', { name: /^PDF$/ })).toBeVisible();
-    await expect(menu.getByRole('menuitem', { name: /^JSON$/ })).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: '下載 PDF' })).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: '匯出 JSON' })).toBeVisible();
     await expect(menu.getByRole('menuitem', { name: /Markdown/ })).toHaveCount(0);
     await expect(menu.getByRole('menuitem', { name: /^CSV$/ })).toHaveCount(0);
   });
@@ -44,34 +44,34 @@ test.describe('Layout quality gates', () => {
     await expect(page).toHaveURL(new RegExp(`/trips\\?selected=${TRIP_ID}`));
     await expect(page.getByTestId('trip-hero').getByRole('heading', { name: /2026 沖繩自駕五日遊/ })).toBeVisible();
 
-    // rev2 F5：reorder affordance = ⋯ context menu「重新排序」→ 排序模式顯 grip（resting 列不放常駐
-    // grip，Apple 慣例）。展開 caret 恆在。
-    const firstRow = page.getByRole('button', { name: /展開景點/ }).first();
+    // rev2 F5：reorder affordance = ⋯ context menu「調整順序」→ 排序模式顯 grip（resting 列不放常駐
+    // grip，Apple 慣例）。名稱就是展開鈕。
+    const firstRow = page.getByRole('button', { name: /展開停留點/ }).first();
     await expect(firstRow).toBeVisible();
     await page.getByRole('button', { name: /更多動作/ }).first().click();
-    await page.getByRole('menuitem', { name: '重新排序' }).click();
+    await page.getByRole('menuitem', { name: '調整順序' }).click();
     const firstGrip = page.getByRole('button', { name: /拖拉排序/ }).first();
     await expect(firstGrip).toBeVisible();
   });
 
   // v2.22.0 (poi-favorites-rename DUC1)：batch toolbar 改 delete-only，
-  // 「multi-select 後 batch send to trip」概念已廢；per-card「加入行程 →」link
-  // 是唯一 add-to-trip 入口（testid `favorites-add-to-trip-{id}`）。
-  test('mobile Explore save POI → /favorites per-card add-to-trip link', async ({ page }) => {
+  // 「multi-select 後 batch send to trip」概念已廢；每一列「…」的「加入行程」
+  // 是唯一 add-to-trip 入口。
+  test('mobile Explore save POI → /favorites 列尾「…」的加入行程', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/explore');
     await expect(page.getByTestId('explore-page')).toBeVisible();
 
     await page.getByTestId('explore-search-input').fill('水族館');
-    await page.getByTestId('explore-search-submit').click();
+    await page.getByTestId('explore-search-input').press('Enter');
     await expect(page.getByTestId('explore-results')).toContainText('沖繩美麗海水族館');
     await page.getByTestId('explore-save-btn-ChIJPZ5hUjH65DQR_p_dD3CmCOo').click();
     await expect(page.getByTestId('explore-save-btn-ChIJPZ5hUjH65DQR_p_dD3CmCOo')).toHaveClass(/is-saved/);
 
     await page.goto('/favorites');
     await expect(page.getByTestId('favorites-card-8001')).toBeVisible();
-    // per-card add-to-trip link 是唯一 entry（DUC1 batch delete-only）
-    await expect(page.getByTestId('favorites-add-to-trip-8001'))
-      .toHaveAttribute('href', '/favorites/8001/add-to-trip');
+    await page.getByTestId('favorites-more-8001').click();
+    await page.getByTestId('favorites-menu-add-8001').click();
+    await expect(page).toHaveURL(/\/favorites\/8001\/add-to-trip$/);
   });
 });

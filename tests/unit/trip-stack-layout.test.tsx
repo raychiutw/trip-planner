@@ -18,11 +18,9 @@ import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 import TripStackLayout from '../../src/pages/TripStackLayout';
 import { useSheetStack } from '../../src/contexts/SheetStackContext';
 import { TripContext } from '../../src/contexts/TripContext';
-import { TripPageHandleContext } from '../../src/contexts/TripPageHandleContext';
 import { TRIP_MAIN_PORTAL_ID } from '../../src/lib/tripStackRoutes';
 import type { UseTripReturn } from '../../src/hooks/useTrip';
 import type { Trip } from '../../src/types/trip';
-import type { TripPageHandle } from '../../src/pages/TripPage';
 
 let mockIsDesktop = true;
 vi.mock('../../src/hooks/useMediaQuery', () => ({
@@ -32,20 +30,15 @@ vi.mock('../../src/components/shell/DesktopSidebarConnected', () => ({
   default: () => <div data-testid="mock-sidebar" />,
 }));
 vi.mock('../../src/hooks/useCurrentUser', () => ({
-  useCurrentUser: () => ({ user: { userId: 'u1', email: 'ray@example.com' } }),
+  useCurrentUser: () => ({ user: { id: 'u1', email: 'ray@example.com' } }),
 }));
 
-// TripActionsMenu 的列印/下載透過 TripPageHandleContext 拿 ref（TripPageHost 持有的
-// 那一份）—— 這裡給一個 stub handle 讓 tripPageRef.current 有東西可呼叫。
-const mockTogglePrint = vi.fn();
-const mockTriggerDownload = vi.fn();
-const mockTripPageHandleRef = {
-  current: {
-    triggerDownload: mockTriggerDownload,
-    togglePrint: mockTogglePrint,
-    openAddStop: vi.fn(),
-  } satisfies TripPageHandle,
-};
+vi.mock('../../src/hooks/useMyTrips', async (original) => ({
+  ...await original<typeof import('../../src/hooks/useMyTrips')>(),
+  useMyTrips: () => ({ trips: [{ tripId: 't1', name: 't1', title: '2026 沖繩七日遊', role: 'owner', ownerUserId: 'u1', archivedAt: null }] }),
+}));
+const { downloadTrip } = vi.hoisted(() => ({ downloadTrip: vi.fn() }));
+vi.mock('../../src/components/print/downloadTrip', () => ({ downloadTrip }));
 
 function LocationProbe() {
   const { pathname, search } = useLocation();
@@ -84,17 +77,16 @@ function renderAt(path: string, desktop: boolean, tripCtx: UseTripReturn | null 
   return render(
     <MemoryRouter initialEntries={[path]}>
       <LocationProbe />
-      <TripPageHandleContext.Provider value={mockTripPageHandleRef}>
-        <TripContext.Provider value={tripCtx}>
-          <Routes>
-            <Route path="/trips" element={<div data-testid="trips-page">trips</div>} />
-            <Route path="/trip/:tripId" element={<TripStackLayout />}>
-              <Route path="add-stop" element={<OperationStub />} />
-              <Route path="stop/:entryId/change-poi" element={<OperationStub />} />
-            </Route>
-          </Routes>
-        </TripContext.Provider>
-      </TripPageHandleContext.Provider>
+      <TripContext.Provider value={tripCtx}>
+        <Routes>
+          <Route path="/trips" element={<div data-testid="trips-page">trips</div>} />
+          <Route path="/trip/:tripId" element={<TripStackLayout />}>
+            <Route path="share" element={<OperationStub />} />
+            <Route path="history" element={<OperationStub />} />
+            <Route path="stop/:entryId/change-poi" element={<OperationStub />} />
+          </Route>
+        </Routes>
+      </TripContext.Provider>
     </MemoryRouter>,
   );
 }
@@ -105,7 +97,7 @@ describe('TripStackLayout — 桌機/手機分支 + 導航', () => {
   });
 
   it('桌機：render 3 欄 host（sidebar｜中欄 TitleBar+portal placeholder｜右欄 Outlet 操作），inStack=true', () => {
-    const { getByTestId } = renderAt('/trip/t1/add-stop', true);
+    const { getByTestId } = renderAt('/trip/t1/share', true);
     expect(getByTestId('app-shell')).toBeTruthy();
     expect(getByTestId('app-shell').getAttribute('data-layout')).toBe('3pane');
     expect(getByTestId('mock-sidebar')).toBeTruthy();
@@ -117,7 +109,7 @@ describe('TripStackLayout — 桌機/手機分支 + 導航', () => {
   });
 
   it('手機：passthrough bare Outlet — 無 app-shell、無中欄 placeholder，inStack 預設 false', () => {
-    const { getByTestId, queryByTestId } = renderAt('/trip/t1/add-stop', false);
+    const { getByTestId, queryByTestId } = renderAt('/trip/t1/share', false);
     expect(queryByTestId('app-shell')).toBeNull();
     expect(queryByTestId(TRIP_MAIN_PORTAL_ID)).toBeNull();
     const op = getByTestId('op-stub');
@@ -126,7 +118,7 @@ describe('TripStackLayout — 桌機/手機分支 + 導航', () => {
   });
 
   it('桌機：✕ closeStack → 導回 /trips?selected=:id', () => {
-    const { getByTestId } = renderAt('/trip/t1/add-stop', true);
+    const { getByTestId } = renderAt('/trip/t1/share', true);
     fireEvent.click(getByTestId('op-stub'));
     expect(getByTestId('loc').textContent).toBe('/trips?selected=t1');
     expect(getByTestId('trips-page')).toBeTruthy();
@@ -140,7 +132,7 @@ describe('TripStackLayout — 桌機/手機分支 + 導航', () => {
   });
 
   it('invalid :tripId → 中欄不掛 placeholder（main=null）、closeStack fallback /trips', () => {
-    const { getByTestId, queryByTestId } = renderAt('/trip/bad!id/add-stop', true);
+    const { getByTestId, queryByTestId } = renderAt('/trip/bad!id/share', true);
     expect(getByTestId('app-shell')).toBeTruthy();
     expect(queryByTestId(TRIP_MAIN_PORTAL_ID)).toBeNull();
     fireEvent.click(getByTestId('op-stub'));
@@ -152,7 +144,7 @@ describe('TripStackLayout — 桌機/手機分支 + 導航', () => {
   // 讓開右欄面板（含新遷入的共編/健檢/筆記）時中欄不會變成無頭內容。
   it('桌機：中欄補回 TitleBar，顯示 TripContext 的行程名稱', () => {
     const { getByTestId } = renderAt(
-      '/trip/t1/add-stop',
+      '/trip/t1/share',
       true,
       makeTripCtx({ id: 't1', name: 't1', title: '2026 沖繩七日遊' }),
     );
@@ -162,13 +154,13 @@ describe('TripStackLayout — 桌機/手機分支 + 導航', () => {
   });
 
   it('桌機：TripContext 載入中（trip=null）→ 中欄 TitleBar 顯示「載入中…」佔位', () => {
-    const { getByTestId } = renderAt('/trip/t1/add-stop', true, makeTripCtx(null));
+    const { getByTestId } = renderAt('/trip/t1/share', true, makeTripCtx(null));
     expect(getByTestId('titlebar').textContent).toContain('載入中');
   });
 
   it('桌機：中欄 TitleBar 返回 → 與 ✕ 整個關閉同語意（導回 /trips?selected=:id）', () => {
     const { getByTestId } = renderAt(
-      '/trip/t1/add-stop',
+      '/trip/t1/share',
       true,
       makeTripCtx({ id: 't1', name: 't1', title: '2026 沖繩七日遊' }),
     );
@@ -179,7 +171,7 @@ describe('TripStackLayout — 桌機/手機分支 + 導航', () => {
 
   it('手機：passthrough bare Outlet 不受影響，無中欄 TitleBar', () => {
     const { queryByTestId } = renderAt(
-      '/trip/t1/add-stop',
+      '/trip/t1/share',
       false,
       makeTripCtx({ id: 't1', name: 't1', title: '2026 沖繩七日遊' }),
     );
@@ -188,82 +180,83 @@ describe('TripStackLayout — 桌機/手機分支 + 導航', () => {
 });
 
 // owner 2026-07-21（第二輪回報 #1，最嚴重）：開了第三欄面板後，中欄 TitleBar 只有
-// 標題 + 返回，操作入口（新增景點/共編/健檢/筆記/列印/下載/分享/編輯行程）全部消失。
+// 標題 + 返回，操作入口（新增停留點/共編/健檢/筆記/列印/下載/分享/編輯行程）全部消失。
 // 中欄 TitleBar 補回 TripActionsMenu（與 TripsListPage embedded 詳情共用同一元件）。
 describe('TripStackLayout — 中欄 TitleBar actions（owner 回報 #1：第三欄開啟後操作入口消失）', () => {
   beforeEach(() => {
     mockIsDesktop = true;
-    mockTogglePrint.mockClear();
-    mockTriggerDownload.mockClear();
+    downloadTrip.mockClear();
   });
 
   const tripCtx = () => makeTripCtx({ id: 't1', name: 't1', title: '2026 沖繩七日遊' });
 
-  it('桌機：中欄 TitleBar 顯示「新增景點」+「⋯」動作選單 trigger', () => {
-    const { getByTestId } = renderAt('/trip/t1/add-stop', true, tripCtx());
+  it('桌機：中欄 TitleBar 顯示「新增停留點」+「⋯」動作選單 trigger', () => {
+    const { getByTestId } = renderAt('/trip/t1/share', true, tripCtx());
     expect(getByTestId('trip-add-stop-trigger')).toBeTruthy();
     expect(getByTestId('trips-embedded-menu-trigger')).toBeTruthy();
   });
 
-  it('「新增景點」→ navigate 到 /trip/:id/add-entry（不離開 stack，中欄不重掛載）', () => {
-    const { getByTestId } = renderAt('/trip/t1/add-stop', true, tripCtx());
+  it('「新增停留點」→ navigate 到 /trip/:id/add-stop，帶目前看的那一天', () => {
+    const { getByTestId } = renderAt('/trip/t1/share', true, tripCtx());
+    window.location.hash = '#day3';
     fireEvent.click(getByTestId('trip-add-stop-trigger'));
-    expect(getByTestId('loc').textContent).toBe('/trip/t1/add-entry');
+    expect(getByTestId('loc').textContent).toBe('/trip/t1/add-stop?day=3');
+    window.location.hash = '';
   });
 
   it('⋯ 選單「編輯行程」→ navigate 到 /trip/:id/edit', () => {
-    const { getByTestId } = renderAt('/trip/t1/add-stop', true, tripCtx());
+    const { getByTestId } = renderAt('/trip/t1/share', true, tripCtx());
     fireEvent.click(getByTestId('trips-embedded-menu-trigger'));
     fireEvent.click(getByTestId('trip-embedded-menu-edit-t1'));
     expect(getByTestId('loc').textContent).toBe('/trip/t1/edit');
   });
 
-  it('⋯ 選單「行程健檢」→ navigate 到 /trip/:id/health', () => {
-    const { getByTestId } = renderAt('/trip/t1/add-stop', true, tripCtx());
+  it('⋯ 選單「健檢」→ navigate 到 /trip/:id/health', () => {
+    const { getByTestId } = renderAt('/trip/t1/share', true, tripCtx());
     fireEvent.click(getByTestId('trips-embedded-menu-trigger'));
-    expect(getByTestId('trip-embedded-menu-health-t1').textContent).toContain('行程健檢');
+    expect(getByTestId('trip-embedded-menu-health-t1').textContent).toBe('健檢');
     fireEvent.click(getByTestId('trip-embedded-menu-health-t1'));
     expect(getByTestId('loc').textContent).toBe('/trip/t1/health');
   });
 
   it('⋯ 選單「行程筆記」→ navigate 到 /trip/:id/notes', () => {
-    const { getByTestId } = renderAt('/trip/t1/add-stop', true, tripCtx());
+    const { getByTestId } = renderAt('/trip/t1/share', true, tripCtx());
     fireEvent.click(getByTestId('trips-embedded-menu-trigger'));
     fireEvent.click(getByTestId('trip-embedded-menu-notes-t1'));
     expect(getByTestId('loc').textContent).toBe('/trip/t1/notes');
   });
 
   it('⋯ 選單「列印」→ navigate 到 /trip/:id/print', () => {
-    const { getByTestId } = renderAt('/trip/t1/add-stop', true, tripCtx());
+    const { getByTestId } = renderAt('/trip/t1/share', true, tripCtx());
     fireEvent.click(getByTestId('trips-embedded-menu-trigger'));
     fireEvent.click(getByTestId('trip-embedded-menu-print-t1'));
     expect(getByTestId('loc').textContent).toBe('/trip/t1/print');
   });
 
-  it('⋯ 選單「下載格式 PDF/JSON」→ 透過 TripPageHandleContext 呼叫 triggerDownload', () => {
-    const { getByTestId, getByText } = renderAt('/trip/t1/add-stop', true, tripCtx());
+  it('⋯ 選單「下載 PDF」下載這個行程', () => {
+    const { getByTestId, getByText } = renderAt('/trip/t1/share', true, tripCtx());
     fireEvent.click(getByTestId('trips-embedded-menu-trigger'));
-    fireEvent.click(getByText('PDF'));
-    expect(mockTriggerDownload).toHaveBeenCalledWith('pdf');
+    fireEvent.click(getByText('下載 PDF'));
+    expect(downloadTrip).toHaveBeenCalledWith(expect.objectContaining({ tripId: 't1', format: 'pdf' }));
   });
 
-  it('手機：中欄無 TitleBar → 也無「新增景點」/「⋯」actions（bare passthrough）', () => {
-    const { queryByTestId } = renderAt('/trip/t1/add-stop', false, tripCtx());
+  it('⋯ 選單「分享」在右欄打開分享連結', () => {
+    const { getByTestId, getByText } = renderAt('/trip/t1/history', true, tripCtx());
+    fireEvent.click(getByTestId('trips-embedded-menu-trigger'));
+    fireEvent.click(getByText('分享'));
+    expect(getByTestId('loc').textContent).toBe('/trip/t1/share');
+  });
+
+  it('⋯ 選單「歸檔」先跳出確認', () => {
+    const { getByTestId, getByText, getByRole } = renderAt('/trip/t1/share', true, tripCtx());
+    fireEvent.click(getByTestId('trips-embedded-menu-trigger'));
+    fireEvent.click(getByText('歸檔'));
+    expect(getByRole('alertdialog')).toBeTruthy();
+  });
+
+  it('手機：中欄無 TitleBar → 也無「新增停留點」/「⋯」actions（bare passthrough）', () => {
+    const { queryByTestId } = renderAt('/trip/t1/share', false, tripCtx());
     expect(queryByTestId('trip-add-stop-trigger')).toBeNull();
     expect(queryByTestId('trips-embedded-menu-trigger')).toBeNull();
-  });
-});
-
-// 分享連結：ShareLinkModal 是 API-backed component（listShares 等），這裡不整個 render
-// 驗證行為（避免 test 需要 mock 網路層），改用 source-grep 鎖 wiring 與掛載,
-// 與 trip-share-menu-entry.test.tsx 對 TripsListPage 的作法一致。
-describe('TripStackLayout — 分享連結 wiring（source contract）', () => {
-  it('中欄 TitleBar 的 onShare 開啟 ShareLinkModal（shareTripId gate）', async () => {
-    const { readFileSync } = await import('node:fs');
-    const { join } = await import('node:path');
-    const src = readFileSync(join(__dirname, '..', '..', 'src/pages/TripStackLayout.tsx'), 'utf8');
-    expect(src).toMatch(/import ShareLinkModal from/);
-    expect(src).toMatch(/onShare=\{\(\) => setShareTripId\(valid\)\}/);
-    expect(src).toMatch(/shareTripId && \(\s*<ShareLinkModal tripId=\{shareTripId\} open onClose/);
   });
 });

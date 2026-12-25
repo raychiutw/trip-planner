@@ -8,7 +8,7 @@
  * = 可切換」的慣例。
  */
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import TripTitleSwitcher from '../../src/components/shell/TripTitleSwitcher';
 
 const TRIPS = [
@@ -43,14 +43,14 @@ describe('TripTitleSwitcher', () => {
     expect(screen.getByTestId('chat-trip-title').textContent).not.toMatch(/[▾▼⌄]/);
   });
 
-  it('點標題展開清單，再點一次收合', () => {
+  it('點標題打開「切換行程」視窗，按 ✕ 關閉', () => {
     renderSwitcher();
-    const btn = screen.getByTestId('chat-trip-title');
-    expect(screen.queryByRole('menu')).toBeNull();
-    fireEvent.click(btn);
-    expect(screen.getByRole('menu')).toBeTruthy();
-    fireEvent.click(btn);
-    expect(screen.queryByRole('menu')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByTestId('chat-trip-title'));
+    const sheet = within(screen.getByRole('dialog', { name: '切換行程' }));
+    expect(sheet.getByRole('group', { name: '最近的行程' })).toBeInTheDocument();
+    fireEvent.click(sheet.getByRole('button', { name: '關閉' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('選一個行程 → 回呼並收合', () => {
@@ -58,14 +58,22 @@ describe('TripTitleSwitcher', () => {
     fireEvent.click(screen.getByTestId('chat-trip-title'));
     fireEvent.click(screen.getByTestId('chat-trip-pick-seoul'));
     expect(onPick).toHaveBeenCalledWith('seoul');
-    expect(screen.queryByRole('menu'), '選完應收合').toBeNull();
+    expect(screen.queryByRole('dialog'), '選完應收合').toBeNull();
+  });
+
+  it('選目前的行程只關閉，不重新切換', () => {
+    const { onPick } = renderSwitcher();
+    fireEvent.click(screen.getByTestId('chat-trip-title'));
+    fireEvent.click(screen.getByTestId('chat-trip-pick-okinawa'));
+    expect(onPick).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('Esc 關閉', () => {
     renderSwitcher();
     fireEvent.click(screen.getByTestId('chat-trip-title'));
     fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('menu')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('只有一個行程 → 純文字，不給可點的假象', () => {
@@ -77,49 +85,57 @@ describe('TripTitleSwitcher', () => {
   it('aria-haspopup / aria-expanded 正確反映狀態', () => {
     renderSwitcher();
     const btn = screen.getByTestId('chat-trip-title');
-    expect(btn.getAttribute('aria-haspopup')).toBe('menu');
+    expect(btn.getAttribute('aria-haspopup')).toBe('dialog');
     expect(btn.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(btn);
     expect(btn.getAttribute('aria-expanded')).toBe('true');
   });
 
-  it('W6：目前行程列 role=menuitemradio + aria-checked + checkmark（SR 讀得出已選取）', () => {
+  it('目前行程標示 aria-current 並打勾，其他沒有', () => {
     renderSwitcher();
     fireEvent.click(screen.getByTestId('chat-trip-title'));
     const active = screen.getByTestId('chat-trip-pick-okinawa');
     const other = screen.getByTestId('chat-trip-pick-seoul');
-    expect(active.getAttribute('role')).toBe('menuitemradio');
-    expect(active.getAttribute('aria-checked')).toBe('true');
-    expect(other.getAttribute('aria-checked')).toBe('false');
-    expect(active.querySelector('.tp-titlebar-trip-row-check'), '目前列應有 checkmark').toBeTruthy();
-    expect(other.querySelector('.tp-titlebar-trip-row-check'), '非目前列不應有 checkmark').toBeNull();
+    expect(active).toHaveAttribute('aria-current', 'true');
+    expect(other).not.toHaveAttribute('aria-current');
+    expect(active.querySelector('.tp-trip-pick-check')).toBeTruthy();
+    expect(other.querySelector('.tp-trip-pick-check')).toBeNull();
   });
 
-  it('W6：短清單（≤8）不顯搜尋框', () => {
+  it('小字寫「日期 · 我的／共編」，沒有日期時只寫後者', () => {
+    renderSwitcher({ trips: [
+      { ...TRIPS[0], startDate: '2026-07-01', endDate: '2026-07-05', role: 'owner' },
+      { ...TRIPS[1], startDate: '2026-08-10', endDate: '2026-08-10', role: 'member' },
+      { tripId: 'viewer', name: '檢視的行程', role: 'viewer' },
+      { tripId: 'plain', name: '沒有資料' },
+    ] });
+    fireEvent.click(screen.getByTestId('chat-trip-title'));
+    const meta = (id: string) => screen.getByTestId(`chat-trip-pick-${id}`).querySelector('small')?.textContent;
+    expect(meta('okinawa')).toBe('7/1（三）– 7/5（日） · 我的');
+    expect(meta('seoul')).toBe('8/10（一） · 共編');
+    expect(meta('viewer')).toBe('共編');
+    expect(meta('plain')).toBeUndefined();
+  });
+
+  it('目前的行程排第一，其他依最近更新；搜尋時分組標題是「搜尋結果」', () => {
+    renderSwitcher({ activeTripId: 'b', trips: [
+      { tripId: 'a', name: '甲', updatedAt: '2026-01-01' }, { tripId: 'b', name: '乙', updatedAt: '2026-01-02' }, { tripId: 'c', name: '丙', updatedAt: '2026-01-03' },
+    ] });
+    fireEvent.click(screen.getByTestId('chat-trip-title'));
+    expect(within(screen.getByRole('group', { name: '最近的行程' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['乙', '丙', '甲']);
+    fireEvent.change(screen.getByRole('searchbox', { name: '搜尋行程' }), { target: { value: '甲' } });
+    expect(within(screen.getByRole('group', { name: '搜尋結果' })).getAllByRole('button')).toHaveLength(1);
+  });
+
+  it('搜尋行程名稱或國家；都不符合時說「找不到行程」', () => {
     renderSwitcher();
     fireEvent.click(screen.getByTestId('chat-trip-title'));
-    expect(screen.queryByTestId('chat-trip-search')).toBeNull();
-  });
-
-  it('W6：長清單（>8）顯搜尋框且本地 filter', () => {
-    const many = Array.from({ length: 9 }, (_, i) => ({
-      tripId: `t${i}`, title: i === 0 ? '沖繩' : `行程${i}`, name: `行程${i}`, countries: 'JP',
-    }));
-    render(<TripTitleSwitcher label="沖繩" trips={many} activeTripId="t0" onPick={vi.fn()} testIdPrefix="chat" />);
-    fireEvent.click(screen.getByTestId('chat-trip-title'));
-    fireEvent.change(screen.getByTestId('chat-trip-search'), { target: { value: '沖繩' } });
-    expect(screen.getByTestId('chat-trip-pick-t0'), '符合的留下').toBeTruthy();
-    expect(screen.queryByTestId('chat-trip-pick-t1'), '不符的濾掉').toBeNull();
-  });
-
-  it('bug 修：dropdown portal 到 body + fixed（逃離 titlebar overflow:hidden 裁切），非巢在 wrap 內', () => {
-    // 原本 dropdown 是 absolute 掛 .tp-titlebar-trip-title-wrap 內，被 .tp-titlebar-title
-    // 的 overflow:hidden（長標題 ellipsis 用）整個裁掉 → 點了打不開。改 portal 逃離。
-    renderSwitcher();
-    fireEvent.click(screen.getByTestId('chat-trip-title'));
-    const menu = screen.getByRole('menu');
-    expect(menu.closest('.tp-titlebar-trip-title-wrap'), 'portal 出去、不巢在 wrap 內').toBeNull();
-    expect(menu.style.position, 'fixed 定位逃離 overflow').toBe('fixed');
+    const search = screen.getByRole('searchbox', { name: '搜尋行程' });
+    fireEvent.change(search, { target: { value: '韓國' } });
+    expect(screen.getByTestId('chat-trip-pick-seoul')).toBeInTheDocument();
+    expect(screen.queryByTestId('chat-trip-pick-okinawa')).toBeNull();
+    fireEvent.change(search, { target: { value: '巴黎' } });
+    expect(screen.getByRole('status')).toHaveTextContent('找不到行程');
   });
 });
 

@@ -81,7 +81,7 @@ describe('tokens.css', () => {
 
   it('uses 柔褐 accent + cream background as default @theme', () => {
     expect(tokens).toMatch(/--color-accent:\s*#8A6038/);
-    expect(tokens).toMatch(/--color-background:\s*#FFFBF5/);
+    expect(tokens).toMatch(/--color-background:\s*#F4EDE3/);
     expect(tokens).toMatch(/--color-foreground:\s*#2A1F18/);
   });
 
@@ -114,14 +114,12 @@ describe('tokens.css', () => {
     // keyframes 定義在 tokens.css (v2.31.71: stepper-pulse/tl-pulse 0 ref → 一併刪)
     expect(tokens).toContain('@keyframes toast-slide-down');
     expect(tokens).toContain('@keyframes toast-slide-up');
-    expect(tokens).toContain('@keyframes shimmer');
+    expect(tokens).toContain('@keyframes tp-skel-pulse');
   });
 
   it('includes page-level base styles (migrated from SCOPED_STYLES)', () => {
-    expect(tokens).toContain('.day-header');
     // .info-panel 已隨 InfoPanel.tsx orphan 一起刪除（F001 cleanup）
     expect(tokens).not.toContain('.info-panel');
-    expect(tokens).toContain('.trip-btn');
     // .color-mode-card 隨 AppearanceSettingsPage 主題色 section 一起刪除（v2.30.10）
     expect(tokens).not.toContain('.color-mode-card');
     expect(tokens).toContain('.skeleton-bone');
@@ -140,8 +138,8 @@ describe('tokens.css', () => {
   // 色值全部從本檔已讀入的 `tokens` 文字動態抽出（見上方 extractBlock/getColor），
   // 不 hardcode fixture；斷言的是「目前實際被拿來當淺底上文字/UI 用途」的 pair。
   // accent 系列依用途分工，門檻不同（見 tokens.css 內對應註解）：
-  //   --color-accent/-subtle/-bg/-deep  → 填色、邊框、裝飾用途，不當文字，這裡不斷言
-  //   --color-accent-text(-on-tonal)    → 文字/連結專用較深變體 → AA_NORMAL
+  //   --color-accent/-bg/-deep  → 填色、邊框、裝飾用途，不當文字，這裡不斷言
+  //   --color-accent-text                → 文字/連結專用較深變體 → AA_NORMAL
   //   --color-accent-fill + accent-foreground → 實心鈕文字 → AA_NORMAL
   //   --color-border-control             → 非文字 UI（輸入框/outline 鈕邊框）→ AA_LARGE
   describe('WCAG AA contrast — 動態解析 tokens.css', () => {
@@ -155,8 +153,6 @@ describe('tokens.css', () => {
       const foreground = getColor(lightBlock, 'foreground');
       const muted = getColor(lightBlock, 'muted');
       const accentText = getColor(lightBlock, 'accent-text');
-      const accentTextOnTonal = getColor(lightBlock, 'accent-text-on-tonal');
-      const accentSubtle = getColor(lightBlock, 'accent-subtle');
       const accentBg = getColor(lightBlock, 'accent-bg');
       const accentFill = getColor(lightBlock, 'accent-fill');
       const accentForeground = getColor(lightBlock, 'accent-foreground');
@@ -186,14 +182,9 @@ describe('tokens.css', () => {
         expect(contrastRatio(accentText, secondary)).toBeGreaterThanOrEqual(AA_NORMAL);
       });
 
-      it('accent-text / accent-subtle ≥ 4.5（淡 tint 底上的文字）', () => {
-        expect(contrastRatio(accentText, accentSubtle)).toBeGreaterThanOrEqual(AA_NORMAL);
-      });
-
       // #1156：DESIGN.md §Color Approach 把「頁面／表面色」列為 accent-text 的適用底色，
       // 但 tertiary（recessed surface / input bg）與 hover 這兩個常見底色原本沒人守。
-      // ⚠ accent-text / tertiary 目前只有 4.60，離門檻 4.5 只剩 0.10 —— 任何把 tertiary
-      //   壓深的調整都會直接跌破。這兩條就是為了讓它出聲而不是靜默破線。
+      // 任何把 tertiary 壓深的調整都要在這裡出聲，而不是靜默破線。
       it('accent-text / tertiary ≥ 4.5（recessed surface 上的文字）', () => {
         expect(contrastRatio(accentText, tertiary)).toBeGreaterThanOrEqual(AA_NORMAL);
       });
@@ -202,13 +193,8 @@ describe('tokens.css', () => {
         expect(contrastRatio(accentText, getColor(lightBlock, 'hover'))).toBeGreaterThanOrEqual(AA_NORMAL);
       });
 
-      // #1156：DESIGN.md §Color Approach 允許「aria-hidden 純裝飾圖示」繼續用 --color-accent。
-      // WCAG 1.4.11 對 pure decoration 是**明文例外**，所以這個 3:1 是自訂下限、不是法規門檻 ——
-      // 但它是「圖示哪天不再是裝飾」時唯一的緩衝（那時 1.4.11 真的適用、門檻正好 3:1）。
-      // 現值 3.24、只剩 0.24 餘裕，而原本沒有任何一層守著 —— call-site 守衛把那兩條規則放進白名單
-      // 直接放行、axe 對 aria-hidden 與單字元都看不到。把 subtle 調亮一階就會靜默破線。
-      it('accent / accent-subtle ≥ 3（裝飾圖示 3:1 例外的前提）', () => {
-        expect(contrastRatio(getColor(lightBlock, 'accent'), accentSubtle)).toBeGreaterThanOrEqual(AA_LARGE);
+      it('accent / accent-bg ≥ 3（裝飾圖示與選中底上的圖形）', () => {
+        expect(contrastRatio(getColor(lightBlock, 'accent'), accentBg)).toBeGreaterThanOrEqual(AA_LARGE);
       });
 
       // 同理，DESIGN.md §Color Approach 的「邊框同理走 3:1」也是一句沒人守的規範主張。
@@ -226,15 +212,8 @@ describe('tokens.css', () => {
         expect(contrastRatio(getColor(lightBlock, 'accent'), getColor(lightBlock, 'hover'))).toBeGreaterThanOrEqual(AA_LARGE);
       });
 
-      // 刻意「沒有」accent-text / accent-bg 這一條：實測 4.05 < 4.5，本來就不該用。
-      // accent-bg 底上的文字規則指定走 --color-accent-text-on-tonal（下面那條）。
-
-      it('accent-text-on-tonal / accent-subtle ≥ 4.5（tonal 底文字變體）', () => {
-        expect(contrastRatio(accentTextOnTonal, accentSubtle)).toBeGreaterThanOrEqual(AA_NORMAL);
-      });
-
-      it('accent-text-on-tonal / accent-bg ≥ 4.5（較深 tonal 底文字變體）', () => {
-        expect(contrastRatio(accentTextOnTonal, accentBg)).toBeGreaterThanOrEqual(AA_NORMAL);
+      it('accent-text / accent-bg ≥ 4.5（較深 tonal 底文字變體）', () => {
+        expect(contrastRatio(accentText, accentBg)).toBeGreaterThanOrEqual(AA_NORMAL);
       });
 
       it('accent-foreground / accent-fill ≥ 4.5（實心按鈕白字）', () => {
@@ -260,8 +239,6 @@ describe('tokens.css', () => {
       const foreground = getColor(darkBlock, 'foreground');
       const muted = getColor(darkBlock, 'muted');
       const accentText = getColor(darkBlock, 'accent-text');
-      const accentTextOnTonal = getColor(darkBlock, 'accent-text-on-tonal');
-      const accentSubtle = getColor(darkBlock, 'accent-subtle');
       const accentBg = getColor(darkBlock, 'accent-bg');
       const accentFill = getColor(darkBlock, 'accent-fill');
       const accentForeground = getColor(darkBlock, 'accent-foreground');
@@ -298,8 +275,8 @@ describe('tokens.css', () => {
         expect(contrastRatio(accentText, getColor(darkBlock, 'hover'))).toBeGreaterThanOrEqual(AA_NORMAL);
       });
 
-      it('accent / accent-subtle ≥ 3（裝飾圖示 3:1 例外的前提）', () => {
-        expect(contrastRatio(getColor(darkBlock, 'accent'), accentSubtle)).toBeGreaterThanOrEqual(AA_LARGE);
+      it('accent / accent-bg ≥ 3（裝飾圖示與選中底上的圖形）', () => {
+        expect(contrastRatio(getColor(darkBlock, 'accent'), accentBg)).toBeGreaterThanOrEqual(AA_LARGE);
       });
 
       // 邊框 3:1 也要對稱 —— .tp-trip-card:hover 的 border-color 走的是不分主題的
@@ -316,12 +293,8 @@ describe('tokens.css', () => {
         expect(contrastRatio(getColor(darkBlock, 'accent'), getColor(darkBlock, 'hover'))).toBeGreaterThanOrEqual(AA_LARGE);
       });
 
-      it('accent-text-on-tonal / accent-subtle ≥ 4.5（tonal 底文字變體）', () => {
-        expect(contrastRatio(accentTextOnTonal, accentSubtle)).toBeGreaterThanOrEqual(AA_NORMAL);
-      });
-
-      it('accent-text-on-tonal / accent-bg ≥ 4.5（較深 tonal 底文字變體）', () => {
-        expect(contrastRatio(accentTextOnTonal, accentBg)).toBeGreaterThanOrEqual(AA_NORMAL);
+      it('accent-text / accent-bg ≥ 4.5（較深 tonal 底文字變體）', () => {
+        expect(contrastRatio(accentText, accentBg)).toBeGreaterThanOrEqual(AA_NORMAL);
       });
 
       it('accent-foreground / accent-fill ≥ 4.5（實心按鈕深字，維持深色不壓深）', () => {

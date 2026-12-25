@@ -1,37 +1,14 @@
-/**
- * POI search helpers shared by AddStopPage + ChangePoiPage.
- *
- * v2.33.34 (simplify PR-7): 兩個 page 之前 100% 複製 REGION_OPTIONS /
- * CATEGORY_TABS / matchCategory / poiTone / poiMeta / normalizeSearchResults
- * — 已造成 drift (ChangePoi 的 normalizeSearchResults 不做 type 檢查，
- * AddStop 的版本檢查嚴格)。本檔取嚴格版作 canonical，兩個 page 共用。
- *
- * 完整 component extraction（<PoiSearchTab> / <PoiFavoritesTab>）留 future
- * PR — 涉及 React component restructure，本 PR 只做 pure function 收斂。
- */
+/** 選地點的搜尋條件與結果整理：新增停留點、換景點與加入備選共用（PlacePicker）。 */
 import type { PoiSearchResult } from '../types/poi';
-// v2.33.38 round 3: 引 POI_TYPE_LABELS 避免 poiMeta '景點' fallback 硬寫字串
-// (PR-1 統一後若 attraction label 改名，這裡會 drift)。
-import { POI_TYPE_LABELS, poiCategoryLabel } from './poiCategory';
-
-export type PoiCardTone = 'warm' | 'cool' | 'blue' | 'amber';
 
 /** Add-stop / change-poi page tabs（search 預設、收藏池、自訂 POI）。 */
 export type PoiSearchTab = 'search' | 'favorites' | 'custom';
 
-/** Category subtab key (CATEGORY_TABS[].key)。 */
+/** 分類篩選。 */
 export type PoiSearchCategory = 'all' | 'attraction' | 'food' | 'hotel' | 'shopping';
 
-export const REGION_OPTIONS = ['全部地區', '沖繩', '東京', '京都', '首爾', '台南'] as const;
+export const REGION_OPTIONS = ['全部地區', '沖繩', '東京', '京都', '首爾', '台北'] as const;
 export type RegionOption = typeof REGION_OPTIONS[number];
-
-export const CATEGORY_TABS: ReadonlyArray<{ key: PoiSearchCategory; label: string }> = [
-  { key: 'all', label: '為你推薦' },
-  { key: 'attraction', label: '景點' },
-  { key: 'food', label: '美食' },
-  { key: 'hotel', label: '住宿' },
-  { key: 'shopping', label: '購物' },
-];
 
 export function matchCategory(category: string | null | undefined, target: PoiSearchCategory): boolean {
   if (target === 'all') return true;
@@ -43,24 +20,9 @@ export function matchCategory(category: string | null | undefined, target: PoiSe
   return false;
 }
 
-export function poiTone(category: string | null | undefined, index: number): PoiCardTone {
-  const cat = (category ?? '').toLowerCase();
-  if (/restaurant|cafe|food|bar|bakery|餐|食/.test(cat)) return 'warm';
-  if (/shop|mall|market|購物/.test(cat)) return 'amber';
-  if (/hotel|hostel|guest|inn|住宿|飯店/.test(cat)) return 'cool';
-  const tones: readonly PoiCardTone[] = ['blue', 'cool', 'amber', 'warm'];
-  return tones[index % tones.length] ?? 'blue';
-}
-
-export function poiMeta(address: string | null | undefined, category: string | null | undefined): string {
-  const primary = (address ?? '').split(',')[0]?.trim();
-  // category 是 Google primaryType（英文）— 映射成中文再顯示，address 缺省時不露英文。
-  return primary || poiCategoryLabel(category) || POI_TYPE_LABELS.attraction;
-}
-
 /**
  * Strict normalize: data 可能是 array 或 { results: [...] }；row 必須有 place_id +
- * name 才保留。比 ChangePoi 之前的 cast-only 版本嚴格（曾因型別漂移失效）。
+ * name 才保留。
  */
 export function normalizeSearchResults(data: unknown): PoiSearchResult[] {
   const rows = Array.isArray(data)

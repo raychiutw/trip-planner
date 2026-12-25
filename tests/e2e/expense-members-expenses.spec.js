@@ -1,6 +1,8 @@
 // @ts-check
 import { test, expect } from '@playwright/test';
+import { pickMenu } from './_helpers/pickMenu.js';
 const { setupApiMocks, stubViewerTrip, MOCK_TRIPS_LIST, MOCK_VIEWER_TRIP, MOCK_LEDGER_MEMBERS } = require('./api-mocks');
+const { layoutWidth } = require('./_helpers/layout-width');
 
 const TRIP = MOCK_TRIPS_LIST[0].tripId;
 const [ME, MEI, XIONG] = MOCK_LEDGER_MEMBERS;
@@ -25,8 +27,9 @@ test.describe('手機', () => {
     const puts = capturePuts(page);
     await page.goto(`/trip/${TRIP}/expense`);
     await page.getByTestId('expense-add').click();
-    const sheet = page.getByRole('dialog', { name: '新增支出' });
-    await expect(sheet.getByRole('combobox', { name: '付款人' })).toHaveValue(ME.id);
+    const sheet = page.getByRole('dialog', { name: '記支出' });
+    await expect(sheet.getByTestId('expense-payer').getByRole('button')).toHaveAccessibleName(`付款人 ${ME.name}（你）`);
+    await pickMenu(sheet, 'expense-category', '交通');
     await sheet.getByRole('textbox', { name: '金額' }).fill('900');
     await sheet.getByRole('textbox', { name: '名稱' }).fill('計程車');
     await expect(sheet.getByTestId('expense-split-summary')).toHaveText('3 人均分，每人 NT$300');
@@ -38,7 +41,7 @@ test.describe('手機', () => {
     await expect(row).toContainText('你借出 NT$600');
     await expect(row).not.toContainText('尚未同步');
     expect(puts).toHaveLength(1);
-    expect(puts[0]).toMatchObject({ currency: 'TWD', amount: 900, payerId: ME.id, splitMethod: 'equal' });
+    expect(puts[0]).toMatchObject({ currency: 'TWD', amount: 900, category: 'transport', payerId: ME.id, splitMethod: 'equal' });
     expect(puts[0].splits).toEqual([{ memberId: ME.id }, { memberId: MEI.id }, { memberId: XIONG.id }]);
   });
 
@@ -46,7 +49,7 @@ test.describe('手機', () => {
     const puts = capturePuts(page);
     await page.goto(`/trip/${TRIP}/expense`);
     await page.getByTestId('expense-add').click();
-    const sheet = page.getByRole('dialog', { name: '新增支出' });
+    const sheet = page.getByRole('dialog', { name: '記支出' });
     await sheet.getByRole('textbox', { name: '金額' }).fill('1000');
     await sheet.getByRole('textbox', { name: '名稱' }).fill('居酒屋');
     await sheet.getByRole('checkbox', { name: new RegExp(XIONG.name) }).uncheck();
@@ -68,7 +71,7 @@ test.describe('手機', () => {
     await page.route(/\/api\/trips\/[^/]+\/(expenses|ledger)/, cutOff);
     await context.setOffline(true);
     await page.getByTestId('expense-add').click();
-    const sheet = page.getByRole('dialog', { name: '新增支出' });
+    const sheet = page.getByRole('dialog', { name: '記支出' });
     await sheet.getByRole('textbox', { name: '金額' }).fill('450');
     await sheet.getByRole('textbox', { name: '名稱' }).fill('便利商店');
     await sheet.getByRole('button', { name: '加入' }).click();
@@ -87,7 +90,7 @@ test.describe('手機', () => {
   test('明細可以編輯金額與刪除', async ({ page }) => {
     await page.goto(`/trip/${TRIP}/expense`);
     await page.getByTestId('expense-add').click();
-    const sheet = page.getByRole('dialog', { name: '新增支出' });
+    const sheet = page.getByRole('dialog', { name: '記支出' });
     await sheet.getByRole('textbox', { name: '金額' }).fill('300');
     await sheet.getByRole('textbox', { name: '名稱' }).fill('咖啡');
     await sheet.getByRole('button', { name: '加入' }).click();
@@ -98,8 +101,7 @@ test.describe('手機', () => {
     await page.getByTestId('expense-edit').click();
     const edit = page.getByRole('dialog', { name: '編輯支出' });
     await edit.getByRole('textbox', { name: '金額' }).fill('360');
-    // #1877：手機頂列「完成」是主色圓形打勾鈕
-    const done = edit.getByRole('button', { name: '完成' });
+    const done = edit.getByRole('button', { name: '儲存' });
     const m = await done.evaluate((el) => {
       const cs = getComputedStyle(el); const r = el.getBoundingClientRect();
       return { w: Math.round(r.width), h: Math.round(r.height), radius: parseFloat(cs.borderTopLeftRadius), bg: cs.backgroundColor, text: el.innerText.trim() };
@@ -124,7 +126,7 @@ test.describe('手機', () => {
     await page.getByRole('button', { name: '新增成員' }).click();
     await page.getByRole('textbox', { name: '名字' }).fill('阿明的媽媽');
     await page.getByRole('button', { name: '加入' }).click();
-    await expect(page.getByTestId('expense-member-row').filter({ hasText: '阿明的媽媽' })).toContainText('只有名字');
+    await expect(page.getByTestId('expense-member-row').filter({ hasText: '阿明的媽媽' })).toContainText('沒有帳號');
   });
 });
 
@@ -153,7 +155,7 @@ test.describe('桌機', () => {
     await setupApiMocks(page);
     await page.goto(`/trip/${TRIP}/expense`);
     await page.getByTestId('expense-add').click();
-    const sheet = page.getByRole('dialog', { name: '新增支出' });
+    const sheet = page.getByRole('dialog', { name: '記支出' });
     await sheet.getByRole('textbox', { name: '金額' }).fill('1200');
     await sheet.getByRole('textbox', { name: '名稱' }).fill('晚餐');
     await sheet.getByRole('button', { name: '加入' }).click();
@@ -171,6 +173,41 @@ test.describe('桌機', () => {
     await row.click({ button: 'right' });
     await expect(page.getByRole('menu', { name: '支出動作' })).toBeVisible();
     await page.getByRole('menuitem', { name: '複製一筆' }).click();
-    await expect(page.getByRole('dialog', { name: '新增支出' }).getByRole('textbox', { name: '金額' })).toHaveValue('1200');
+    await expect(page.getByRole('dialog', { name: '記支出' }).getByRole('textbox', { name: '金額' })).toHaveValue('1200');
   });
 });
+
+for (const [name, viewport, bottom] of [['手機', { width: 390, height: 844 }, true], ['iPad', { width: 834, height: 1194 }, false], ['桌機', { width: 1280, height: 800 }, false]]) {
+  test.describe(`記支出視窗的外形：${name}`, () => {
+    test.use({ viewport });
+    test.skip(({ isMobile }) => isMobile, '行動裝置模擬會改變版面寬度');
+
+    test(`${bottom ? '貼著底部的圓角視窗' : '置中視窗'}，左 ✕ 右 ✓，金額在最上面；填過再按 ✕ 會問`, async ({ page }) => {
+      await setupApiMocks(page);
+      await page.goto(`/trip/${TRIP}/expense?op=expense`);
+      const sheet = page.getByRole('dialog', { name: '記支出' });
+      await expect(sheet).toBeVisible();
+      await expect.poll(async () => {
+        const b = await sheet.boundingBox();
+        return bottom ? Math.round(b.y + b.height) : Math.round(Math.abs(b.x + b.width / 2 - await layoutWidth(page) / 2));
+      }).toBe(bottom ? viewport.height : 0);
+      const radius = await sheet.evaluate((el) => { const cs = getComputedStyle(el); return [cs.borderTopLeftRadius, cs.borderBottomLeftRadius].map(parseFloat); });
+      expect(radius[0]).toBeGreaterThan(12);
+      if (!bottom) expect(radius[1]).toBeGreaterThan(12);
+
+      const x = async (l) => (await l.boundingBox()).x;
+      const close = sheet.getByRole('button', { name: '取消' });
+      const add = sheet.getByRole('button', { name: '加入' });
+      expect(await x(close)).toBeLessThan(await x(add));
+      const y = async (l) => (await l.boundingBox()).y;
+      const amount = sheet.getByRole('textbox', { name: '金額' });
+      expect(await y(amount)).toBeLessThan(await y(sheet.getByRole('textbox', { name: '名稱' })));
+
+      await amount.fill('900');
+      await close.click();
+      await page.getByRole('button', { name: '捨棄變更' }).click();
+      await expect(sheet).toHaveCount(0);
+      await expect(page.getByTestId('expense-row')).toHaveCount(0);
+    });
+  });
+}

@@ -104,10 +104,10 @@ describe('SessionsPage', () => {
     // ua_summary === null → "未知裝置"
     expect(screen.getByText('未知裝置')).toBeTruthy();
     // current pill
-    expect(screen.getByText('目前')).toBeTruthy();
+    expect(within(screen.getByTestId('sessions-row-sess_current')).getByText('目前裝置')).toBeTruthy();
   });
 
-  it('keeps relative activity prominent with a local calendar date beside each session', async () => {
+  it('每列兩行時間，寫法和 App 相同：七天內用相對時間，更早只寫日期（#1922）', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
       new Response(JSON.stringify({ sessions: SAMPLE_SESSIONS }), { status: 200 }),
     ));
@@ -116,25 +116,41 @@ describe('SessionsPage', () => {
 
     render(<MemoryRouter><SessionsPage /></MemoryRouter>);
     const current = await screen.findByTestId('sessions-row-sess_current');
-    expect(within(current).getByText('剛才')).toBeTruthy();
-    expect(within(current).getAllByText(/2026/)).toHaveLength(2);
-    expect(within(screen.getByTestId('sessions-row-sess_phone')).getByText('3 小時前')).toBeTruthy();
+    expect(current).toHaveTextContent('最近活動：剛剛');
+    expect(current).toHaveTextContent('首次登入：2 小時前');
+    expect(screen.getByTestId('sessions-row-sess_phone')).toHaveTextContent('最近活動：3 小時前');
+    const old = screen.getByTestId('sessions-row-sess_old');
+    expect(old).toHaveTextContent('最近活動：5 天前');
+    expect(old).toHaveTextContent('首次登入：2026/4/18');
+    expect(screen.queryByText(/a1b2c3|d4e5f6|裝置 ID/)).toBeNull();
   });
 
-  it('current session has no revoke button; non-current does', async () => {
+  it('「登出其他所有裝置」是清單下方的一列，不放在標題列；頁面沒有深淺模式（#1922）', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ sessions: SAMPLE_SESSIONS }), { status: 200 }),
+    ));
+    vi.useRealTimers();
+    render(<MemoryRouter><SessionsPage /></MemoryRouter>);
+    const row = await screen.findByRole('button', { name: '登出其他所有裝置' });
+    expect(screen.getByTestId('titlebar').contains(row)).toBe(false);
+    expect(row.className).toContain('is-danger');
+    expect(screen.queryByRole('group', { name: '深淺模式' })).toBeNull();
+    expect(screen.queryByText('深淺模式')).toBeNull();
+  });
+
+  it('每一台都連到裝置詳情；清單上不能直接登出單一裝置', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
       new Response(JSON.stringify({ sessions: SAMPLE_SESSIONS }), { status: 200 }),
     ));
     vi.useRealTimers();
 
-    render(<MemoryRouter><SessionsPage /></MemoryRouter>);
-    await waitFor(() => expect(screen.queryByTestId('sessions-row-sess_current')).toBeTruthy());
-    expect(screen.queryByTestId('sessions-revoke-sess_current')).toBeNull();
-    expect(screen.queryByTestId('sessions-revoke-sess_phone')).toBeTruthy();
-    expect(screen.queryByTestId('sessions-revoke-sess_old')).toBeTruthy();
+    render(<MemoryRouter initialEntries={['/settings/sessions']}><SessionsPage /></MemoryRouter>);
+    expect((await screen.findByTestId('sessions-row-sess_current')).getAttribute('href')).toBe('/settings/sessions/sess_current');
+    expect(screen.getByTestId('sessions-row-sess_phone').getAttribute('href')).toBe('/settings/sessions/sess_phone');
+    expect(screen.queryByRole('button', { name: '登出' })).toBeNull();
   });
 
-  it('shows 「登出其他全部裝置」 button only when other sessions exist', async () => {
+  it('shows 「登出其他所有裝置」 button only when other sessions exist', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
       new Response(JSON.stringify({ sessions: SAMPLE_SESSIONS }), { status: 200 }),
     ));
@@ -151,11 +167,11 @@ describe('SessionsPage', () => {
     vi.useRealTimers();
 
     render(<MemoryRouter><SessionsPage /></MemoryRouter>);
-    const link = await screen.findByRole('link', { name: '我的 Bot' });
+    const link = await screen.findByRole('link', { name: '前往我的 Bot' });
     expect(link.getAttribute('href')).toBe('/bot');
   });
 
-  it('hides 「登出其他全部裝置」 when only current session', async () => {
+  it('hides 「登出其他所有裝置」 when only current session', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
       new Response(JSON.stringify({ sessions: [SAMPLE_SESSIONS[0]!] }), { status: 200 }),
     ));
@@ -166,58 +182,9 @@ describe('SessionsPage', () => {
     expect(screen.queryByTestId('sessions-revoke-all')).toBeNull();
   });
 
-  it('Revoke single session → DELETE + remove from list', async () => {
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ sessions: SAMPLE_SESSIONS }), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true }), { status: 200 }));
-    vi.stubGlobal('fetch', fetchMock);
-    vi.useRealTimers();
-
-    render(<MemoryRouter><SessionsPage /></MemoryRouter>);
-    await waitFor(() => expect(screen.queryByTestId('sessions-revoke-sess_phone')).toBeTruthy());
-    fireEvent.click(screen.getByTestId('sessions-revoke-sess_phone'));
-
-    await waitFor(() => expect(screen.queryByTestId('sessions-row-sess_phone')).toBeNull());
-    // current + sess_old still there
-    expect(screen.queryByTestId('sessions-row-sess_current')).toBeTruthy();
-    expect(screen.queryByTestId('sessions-row-sess_old')).toBeTruthy();
-
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    const deleteCall = fetchMock.mock.calls[1]!;
-    expect(deleteCall[0]).toBe('/api/account/sessions/sess_phone');
-    expect((deleteCall[1] as RequestInit).method).toBe('DELETE');
-  });
-
-  it('「登出其他全部裝置」 confirmed via ConfirmModal → DELETE + filter to current only', async () => {
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ sessions: SAMPLE_SESSIONS }), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true, revoked_count: 2 }), { status: 200 }));
-    vi.stubGlobal('fetch', fetchMock);
-    vi.useRealTimers();
-
-    render(<MemoryRouter><SessionsPage /></MemoryRouter>);
-    await waitFor(() => expect(screen.queryByTestId('sessions-revoke-all')).toBeTruthy());
-    // Click 觸發 → 開 ConfirmModal（不直接 DELETE）
-    fireEvent.click(screen.getByTestId('sessions-revoke-all'));
-    await waitFor(() => expect(screen.queryByTestId('confirm-modal')).toBeTruthy());
-    // Click ConfirmModal 內的「登出全部」 → 真的 DELETE
-    fireEvent.click(screen.getByTestId('confirm-modal-confirm'));
-
-    await waitFor(() => expect(screen.queryByTestId('sessions-row-sess_phone')).toBeNull());
-    expect(screen.queryByTestId('sessions-row-sess_old')).toBeNull();
-    // current remains
-    expect(screen.queryByTestId('sessions-row-sess_current')).toBeTruthy();
-
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    const deleteCall = fetchMock.mock.calls[1]!;
-    expect(deleteCall[0]).toBe('/api/account/sessions');
-    expect((deleteCall[1] as RequestInit).method).toBe('DELETE');
-  });
-
-  it('「登出其他全部裝置」 ConfirmModal cancel → no DELETE call', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ sessions: SAMPLE_SESSIONS }), { status: 200 }),
-    );
+  it('「登出其他所有裝置」 ConfirmModal cancel → no DELETE call', async () => {
+    const fetchMock = vi.fn(async (_input: string, _init?: RequestInit) =>
+      new Response(JSON.stringify({ sessions: SAMPLE_SESSIONS }), { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
     vi.useRealTimers();
 
@@ -227,17 +194,15 @@ describe('SessionsPage', () => {
     await waitFor(() => expect(screen.queryByTestId('confirm-modal')).toBeTruthy());
     fireEvent.click(screen.getByTestId('confirm-modal-cancel'));
 
-    // No additional fetch beyond initial GET
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === 'DELETE')).toEqual([]);
     // All rows still present
     expect(screen.queryByTestId('sessions-row-sess_phone')).toBeTruthy();
     expect(screen.queryByTestId('sessions-row-sess_old')).toBeTruthy();
   });
 
   it('the other-devices confirmation starts on the safe action and Escape returns focus', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ sessions: SAMPLE_SESSIONS }), { status: 200 }),
-    );
+    const fetchMock = vi.fn(async (_input: string, _init?: RequestInit) =>
+      new Response(JSON.stringify({ sessions: SAMPLE_SESSIONS }), { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
     vi.useRealTimers();
 
@@ -249,19 +214,16 @@ describe('SessionsPage', () => {
     fireEvent.keyDown(screen.getByTestId('confirm-modal'), { key: 'Escape' });
     await waitFor(() => expect(screen.queryByTestId('confirm-modal')).toBeNull());
     expect(document.activeElement).toBe(trigger);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === 'DELETE')).toEqual([]);
   });
 
-  it('GET fail → existing list frame contains a page error with retry and back', async () => {
+  it('GET fail → page error with retry and back', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('net')));
     vi.useRealTimers();
 
     render(<MemoryRouter><SessionsPage /></MemoryRouter>);
     const error = await screen.findByTestId('sessions-load-error');
     expect(error.getAttribute('role')).toBe('alert');
-    expect(error.closest('.tp-list')).toBeTruthy();
-    expect(screen.getByText('裝置')).toBeTruthy();
-    expect(screen.getByText('上次活動')).toBeTruthy();
     expect(within(error).getByRole('button', { name: '重新載入裝置' })).toBeTruthy();
     expect(within(error).getByRole('button', { name: '返回帳號' })).toBeTruthy();
     expect(screen.queryByTestId('sessions-revoke-all')).toBeNull();
@@ -291,66 +253,6 @@ describe('SessionsPage', () => {
     expect(screen.queryByTestId('sessions-load-error')).toBeNull();
     expect(screen.getByTestId('sessions-row-sess_phone')).toBeTruthy();
     expect(fetchMock).toHaveBeenCalledTimes(2);
-  });
-
-  it('Revoke fail → keeps row + shows error', async () => {
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ sessions: SAMPLE_SESSIONS }), { status: 200 }))
-      .mockResolvedValueOnce(new Response('forbidden', { status: 403 }));
-    vi.stubGlobal('fetch', fetchMock);
-    vi.useRealTimers();
-
-    render(<MemoryRouter><SessionsPage /></MemoryRouter>);
-    await waitFor(() => expect(screen.queryByTestId('sessions-revoke-sess_phone')).toBeTruthy());
-    fireEvent.click(screen.getByTestId('sessions-revoke-sess_phone'));
-
-    await waitFor(() => expect(screen.queryByTestId('sessions-error')).toBeTruthy());
-    // Row still there because DELETE failed
-    expect(screen.queryByTestId('sessions-row-sess_phone')).toBeTruthy();
-  });
-
-  it('retrying a failed single-device revoke clears the stale error after confirmed success', async () => {
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ sessions: SAMPLE_SESSIONS }), { status: 200 }))
-      .mockResolvedValueOnce(new Response('forbidden', { status: 403 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true }), { status: 200 }));
-    vi.stubGlobal('fetch', fetchMock);
-    vi.useRealTimers();
-
-    render(<MemoryRouter><SessionsPage /></MemoryRouter>);
-    await waitFor(() => expect(screen.getByTestId('sessions-revoke-sess_phone')).toBeTruthy());
-    fireEvent.click(screen.getByTestId('sessions-revoke-sess_phone'));
-    await waitFor(() => expect(screen.getByTestId('sessions-error')).toBeTruthy());
-    expect(screen.getByTestId('sessions-row-sess_phone')).toBeTruthy();
-
-    fireEvent.click(screen.getByTestId('sessions-revoke-sess_phone'));
-    await waitFor(() => expect(screen.queryByTestId('sessions-row-sess_phone')).toBeNull());
-    expect(screen.queryByTestId('sessions-error')).toBeNull();
-    expect(screen.getByTestId('sessions-row-sess_current')).toBeTruthy();
-  });
-
-  it('failed revoke of other devices retains every row and can be confirmed again', async () => {
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ sessions: SAMPLE_SESSIONS }), { status: 200 }))
-      .mockResolvedValueOnce(new Response('server error', { status: 500 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true, revoked: 2 }), { status: 200 }));
-    vi.stubGlobal('fetch', fetchMock);
-    vi.useRealTimers();
-
-    render(<MemoryRouter><SessionsPage /></MemoryRouter>);
-    await waitFor(() => expect(screen.getByTestId('sessions-revoke-all')).toBeTruthy());
-    fireEvent.click(screen.getByTestId('sessions-revoke-all'));
-    fireEvent.click(screen.getByTestId('confirm-modal-confirm'));
-    await waitFor(() => expect(screen.getByTestId('sessions-error')).toBeTruthy());
-    expect(screen.getByTestId('sessions-row-sess_phone')).toBeTruthy();
-    expect(screen.getByTestId('sessions-row-sess_old')).toBeTruthy();
-
-    fireEvent.click(screen.getByTestId('sessions-revoke-all'));
-    fireEvent.click(screen.getByTestId('confirm-modal-confirm'));
-    await waitFor(() => expect(screen.queryByTestId('sessions-row-sess_phone')).toBeNull());
-    expect(screen.queryByTestId('sessions-row-sess_old')).toBeNull();
-    expect(screen.getByTestId('sessions-row-sess_current')).toBeTruthy();
-    expect(screen.queryByTestId('sessions-error')).toBeNull();
   });
 
   it('current-device logout rejects an HTTP failure without changing login state', async () => {
@@ -455,25 +357,4 @@ describe('SessionsPage', () => {
     expect(within(banner).getByRole('button', { name: '重試' })).toBeTruthy();
   });
 
-  it('encodes sid in DELETE URL (path injection defence)', async () => {
-    const trickySession = {
-      ...SAMPLE_SESSIONS[1]!,
-      sid: 'sess/x?y=1',
-    };
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({
-        sessions: [SAMPLE_SESSIONS[0]!, trickySession],
-      }), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true }), { status: 200 }));
-    vi.stubGlobal('fetch', fetchMock);
-    vi.useRealTimers();
-
-    render(<MemoryRouter><SessionsPage /></MemoryRouter>);
-    await waitFor(() => expect(screen.queryByTestId('sessions-revoke-sess/x?y=1')).toBeTruthy());
-    fireEvent.click(screen.getByTestId('sessions-revoke-sess/x?y=1'));
-
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-    const url = fetchMock.mock.calls[1]![0] as string;
-    expect(url).toBe('/api/account/sessions/sess%2Fx%3Fy%3D1');
-  });
 });

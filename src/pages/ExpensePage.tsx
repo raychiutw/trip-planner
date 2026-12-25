@@ -11,11 +11,12 @@ import TitleBar from '../components/shell/TitleBar';
 import AccountCircle from '../components/shell/AccountCircle';
 import TripTitleSwitcher from '../components/shell/TripTitleSwitcher';
 import { tripDestination } from '../components/shell/navItems';
-import Icon from '../components/shared/Icon';
+import ExpenseState from '../components/expense/ExpenseState';
+import { EXPENSE_STATE_STYLES } from '../components/expense/expenseStyles';
 import { useExpenseHome } from '../components/expense/useExpenseHome';
 import { useCurrencyCatalog, type CatalogCurrency } from '../lib/expense/currencyCatalog';
 import { useMediaQuery } from '../hooks/useMediaQuery';
-import { MQ_DESKTOP } from '../lib/breakpoints';
+import { MQ_WIDE } from '../lib/breakpoints';
 import type { LocalLedger, LocalLedgerState } from '../lib/expense/localLedger';
 import type { ExpenseLedger } from '../lib/expense/types';
 import { ConflictsEntry } from '../components/expense/ConflictsEntry';
@@ -29,27 +30,9 @@ import { parseTripCountries } from '../lib/tripCountries';
 import type { SettlementSettingsPatch } from '../components/expense/ExpenseSettlement';
 
 const STYLES = `
-.tp-expense-shell { min-height: 100%; background: var(--color-secondary); }
-.tp-expense-body { max-width: 760px; margin: 0 auto; padding: 16px 16px calc(24px + var(--nav-overlay-h)); }
-.tp-expense-card { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; background: var(--color-background); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: 36px 24px; }
-.tp-expense-card h2 { margin: 0; font-size: var(--font-size-title3); font-weight: 700; }
-.tp-expense-card p { margin: 0; color: var(--color-muted); font-size: var(--font-size-callout); line-height: 1.55; }
-.tp-expense-icon { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: var(--color-accent-subtle); color: var(--color-accent-text); }
-.tp-expense-icon .svg-icon, .tp-expense-icon svg { width: 28px; height: 28px; }
-.tp-expense-cta { display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px; border-radius: var(--radius-full); background: var(--color-accent-fill); color: var(--color-accent-foreground); border: none; cursor: pointer; font: inherit; font-weight: 700; font-size: var(--font-size-callout); min-height: var(--spacing-tap-min); }
-.tp-expense-cta:hover { filter: brightness(var(--hover-brightness)); }
-`;
-
-function Card({ title, text, testId, role, children }: { title: string; text?: string; testId: string; role?: 'alert'; children?: ReactNode }) {
-  return (
-    <div className="tp-expense-card" data-testid={testId} role={role}>
-      <div className="tp-expense-icon" aria-hidden="true"><Icon name="nav-split" /></div>
-      <h2>{title}</h2>
-      {text && <p>{text}</p>}
-      {children}
-    </div>
-  );
-}
+.tp-expense-shell { min-height: 100%; background: var(--color-background); }
+.tp-expense-body { max-width: 760px; margin: 0 auto; padding: 8px 16px calc(24px + var(--nav-overlay-h)); }
+${EXPENSE_STATE_STYLES}`;
 
 export default function ExpensePage() {
   const { tripId } = useParams<{ tripId?: string }>();
@@ -73,27 +56,31 @@ export default function ExpensePage() {
   let body: ReactNode = null;
   if (!tripId && status === 'error') {
     body = (
-      <Card title="無法載入行程清單" testId="expense-error" role="alert">
-        <button type="button" className="tp-expense-cta" onClick={() => window.location.reload()}>重試</button>
-      </Card>
+      <ExpenseState title="無法載入行程清單" testId="expense-error" role="alert">
+        <button type="button" className="tp-btn tp-btn-primary" onClick={() => window.location.reload()}>重試</button>
+      </ExpenseState>
     );
   } else if (!tripId) {
     body = (
-      <Card title="還沒有行程可以分帳" text="新增第一個行程後，就能在這裡記下旅伴先墊的錢，最後算出誰該付誰多少。" testId="expense-no-trips">
-        <button type="button" className="tp-expense-cta" onClick={openNewTrip} data-testid="expense-new-trip">
-          <span aria-hidden="true">+</span><span>新增行程</span>
+      <ExpenseState title="還沒有行程可以分帳" text="新增第一個行程後，就能在這裡記下旅伴先墊的錢，最後算出誰該付誰多少。" testId="expense-no-trips">
+        <button type="button" className="tp-btn tp-btn-primary" onClick={openNewTrip} data-testid="expense-new-trip">
+          新增行程
         </button>
-      </Card>
+      </ExpenseState>
     );
   } else if (ledger.status === 'denied') {
-    body = <Card title="看不到這趟行程的分帳" text="只有這趟行程的成員能看分帳。" testId="expense-not-member" />;
+    body = <ExpenseState title="看不到這趟的帳本" text="只有行程的擁有者與旅伴能看。" testId="expense-not-member" />;
   } else if (ledger.status === 'needsOnline') {
-    body = <Card title="需要先連線一次" text="這趟行程的分帳還沒存到這台裝置。連上網路打開一次後，離線時也能查看。" testId="expense-needs-online" />;
+    body = (
+      <ExpenseState title="需要先連線一次" text="這趟的帳本還沒下載。連線打開一次後，離線也能記帳。" testId="expense-needs-online">
+        <button type="button" className="tp-btn tp-btn-primary" onClick={() => { void ledger.ledgerHandle?.refresh(); }}>重試</button>
+      </ExpenseState>
+    );
   } else if (ledger.status === 'error') {
     body = (
-      <Card title="無法載入分帳" testId="expense-ledger-error" role="alert">
-        <button type="button" className="tp-expense-cta" onClick={() => { void ledger.ledgerHandle?.refresh(); }}>重試</button>
-      </Card>
+      <ExpenseState title="無法載入分帳" testId="expense-ledger-error" role="alert">
+        <button type="button" className="tp-btn tp-btn-primary" onClick={() => { void ledger.ledgerHandle?.refresh(); }}>重試</button>
+      </ExpenseState>
     );
   }
 
@@ -161,7 +148,7 @@ function ReadyExpensePage({ tripId, state, handle, ledger, switcher, authed, cou
   authed: boolean;
   countries: string[];
 }) {
-  const desktop = useMediaQuery(MQ_DESKTOP);
+  const desktop = useMediaQuery(MQ_WIDE);
   const currencies = useCurrencyCatalog();
   const online = useOnlineStatus();
   const refreshLedger = useCallback(() => { void handle?.refresh(); }, [handle]);
@@ -192,7 +179,7 @@ function ReadyExpensePage({ tripId, state, handle, ledger, switcher, authed, cou
       canWrite={state.canWrite}
       authed={authed}
       titleBar={home.opTitle !== null
-        ? <TitleBar title={home.opTitle} back={home.back ?? undefined} backLabel="分帳" backLabelVisible actions={home.actions} account={<AccountCircle />} />
+        ? <TitleBar title={home.opTitle} back={home.back ?? undefined} backLabel="分帳" actions={home.actions} />
         : <TitleBar title="分帳" rootTab switcher={switcher} actions={home.actions} account={<AccountCircle />} />}
       main={home.main}
       pane={home.pane}

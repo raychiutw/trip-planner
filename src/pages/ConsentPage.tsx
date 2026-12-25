@@ -16,38 +16,34 @@
  */
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import AuthTitleBar from '../components/auth/AuthTitleBar';
 import ErrorBanner from '../components/shared/ErrorBanner';
 
 const SCOPED_STYLES = `
 .tp-consent-shell {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  min-height: 100dvh; padding: 48px 24px; gap: 32px;
+  min-height: 100dvh; padding: calc(var(--titlebar-h) + env(safe-area-inset-top, 0px) + 16px) 24px 48px; gap: 32px;
 }
 .tp-consent-card {
   max-width: 480px; width: 100%;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  background: var(--color-background);
+  background: var(--color-secondary);
   padding: 32px 28px;
   display: flex; flex-direction: column; gap: 20px;
 }
 .tp-consent-header {
   display: flex; flex-direction: column; gap: 6px; text-align: center;
 }
-.tp-consent-eyebrow {
-  font-size: var(--font-size-eyebrow); font-weight: 700;
-  letter-spacing: 0.22em; text-transform: uppercase;
-  color: var(--color-muted);
-}
 .tp-consent-title {
   font-size: var(--font-size-title2); font-weight: 700;
   letter-spacing: -0.01em; color: var(--color-foreground);
 }
-.tp-consent-app-name { color: var(--color-accent); }
+.tp-consent-app-name { color: var(--color-accent-text); }
 .tp-consent-scopes {
   display: flex; flex-direction: column; gap: 10px;
   padding: 16px;
-  background: var(--color-accent-subtle);
+  background: var(--color-accent-bg);
   border-radius: var(--radius-md);
 }
 .tp-consent-scope-row {
@@ -57,39 +53,16 @@ const SCOPED_STYLES = `
 }
 .tp-consent-scope-icon {
   width: 18px; height: 18px; flex-shrink: 0;
-  color: var(--color-accent); margin-top: 2px;
+  color: var(--color-accent-text); margin-top: 2px;
 }
 .tp-consent-actions {
   display: flex; gap: 12px;
   margin-top: 8px;
 }
-.tp-consent-btn {
-  flex: 1; padding: 12px 20px;
-  font: inherit; font-size: var(--font-size-callout); font-weight: 600;
-  border-radius: var(--radius-md);
-  cursor: pointer; min-height: var(--spacing-tap-min);
-  transition: opacity 120ms;
-}
-.tp-consent-btn-allow {
-  background: var(--color-accent-fill); color: var(--color-accent-foreground);
-  border: 1px solid var(--color-accent-fill);
-}
-.tp-consent-btn-deny {
-  background: var(--color-background); color: var(--color-foreground);
-  border: 1px solid var(--color-border);
-}
-.tp-consent-btn:hover { opacity: 0.85; }
-.tp-consent-btn:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; box-shadow: 0 0 0 2px var(--color-background); }
+.tp-consent-btn { flex: 1; }
 .tp-consent-note {
   font-size: var(--font-size-footnote); color: var(--color-muted);
   text-align: center; max-width: 380px;
-}
-.tp-consent-error {
-  padding: 12px 16px; border-radius: var(--radius-md);
-  /* v2.31.58 fix：原本 hardcoded #fee2e2/#991b1b 不跟 dark mode token，
-     用 destructive token 對應 light/dark 自動切換。 */
-  background: var(--color-destructive-bg); color: var(--color-destructive);
-  font-size: var(--font-size-callout);
 }
 `;
 
@@ -181,6 +154,7 @@ export default function ConsentPage() {
     return (
       <main className="tp-consent-shell" data-testid="consent-page">
         <style>{SCOPED_STYLES}</style>
+        <AuthTitleBar title="授權請求" />
         <div className="tp-consent-card">
           <ErrorBanner message={error} testId="consent-error" />
         </div>
@@ -192,6 +166,7 @@ export default function ConsentPage() {
     return (
       <main className="tp-consent-shell" data-testid="consent-page">
         <style>{SCOPED_STYLES}</style>
+        <AuthTitleBar title="授權請求" />
         <div className="tp-consent-card">載入中…</div>
       </main>
     );
@@ -200,14 +175,14 @@ export default function ConsentPage() {
   return (
     <main className="tp-consent-shell" data-testid="consent-page">
       <style>{SCOPED_STYLES}</style>
+      <AuthTitleBar title="授權請求" />
       <div className="tp-consent-card">
         <div className="tp-consent-header">
-          <div className="tp-consent-eyebrow">授權請求</div>
-          <h1 className="tp-consent-title">
+          <h2 className="tp-consent-title">
             <span className="tp-consent-app-name">{clientInfo.info.app_name}</span>
             <br />
             想要存取您的帳號
-          </h1>
+          </h2>
         </div>
 
         <div className="tp-consent-scopes" role="group" aria-label="要求以下權限" data-testid="consent-scopes">
@@ -255,7 +230,7 @@ export default function ConsentPage() {
             {codeChallengeMethod && <input type="hidden" name="code_challenge_method" value={codeChallengeMethod} />}
             <button
               type="submit"
-              className="tp-consent-btn tp-consent-btn-deny"
+              className="tp-consent-btn tp-btn tp-consent-btn-deny"
               data-testid="consent-deny"
               style={{ width: '100%' }}
             >
@@ -273,7 +248,7 @@ export default function ConsentPage() {
             {codeChallengeMethod && <input type="hidden" name="code_challenge_method" value={codeChallengeMethod} />}
             <button
               type="submit"
-              className="tp-consent-btn tp-consent-btn-allow"
+              className="tp-consent-btn tp-btn tp-consent-btn-allow tp-btn-primary"
               data-testid="consent-allow"
               style={{ width: '100%' }}
             >

@@ -11,7 +11,7 @@ function expectColor(actual: string, expected: string) {
 
 test.describe('tokens.css Layer 驗證', () => {
 
-  test('CSS custom properties 正確定義（Terracotta 預設主題）', async ({ page }) => {
+  test('CSS custom properties 正確定義（柔褐主題）', async ({ page }) => {
     await page.goto('/');
     await page.waitForLoadState('domcontentloaded');
     await page.waitForTimeout(300);
@@ -29,14 +29,14 @@ test.describe('tokens.css Layer 驗證', () => {
     });
 
     expectColor(tokens.accent, '#8A6038');
-    expectColor(tokens.background, '#FFFBF5');
+    expectColor(tokens.background, '#F4EDE3');
     expectColor(tokens.foreground, '#2A1F18');
     expect(tokens.radiusMd).toBe('8px');
     expect(tokens.spacing4).toBe('16px');
     expect(tokens.fontSizeBody).toBe('1rem'); // mockup-parity-qa-fixes: 17→16px (mockup body 規範)
   });
 
-  test('深色模式 V3 中性深灰覆蓋正確', async ({ page }) => {
+  test('深色模式的可可底覆蓋正確', async ({ page }) => {
     await page.goto('/');
     await page.waitForLoadState('domcontentloaded');
     await page.waitForTimeout(300);
@@ -56,8 +56,8 @@ test.describe('tokens.css Layer 驗證', () => {
     });
 
     expectColor(tokens.accent, '#D0A576');
-    expectColor(tokens.background, '#1C1C1E');
-    expectColor(tokens.foreground, '#F5F5F7');
+    expectColor(tokens.background, '#1E1712');
+    expectColor(tokens.foreground, '#F3E9DC');
   });
 
   test('Tailwind utilities layer 存在', async ({ page }) => {

@@ -2,14 +2,15 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Icon from '../shared/Icon';
 import { useContextMenuTrigger } from '../../hooks/useContextMenuTrigger';
-import { clampToViewport } from '../../lib/menuPosition';
-import { dateLabel, memberName, myPart, splitSummary, UNTITLED_EXPENSE } from '../../lib/expense/ledgerView';
+import { clampToViewport, layoutWidth } from '../../lib/menuPosition';
+import { categoryLabel, categoryLook, dateLabel, memberName, myPart, myShare, nameWithMe, splitSummary, UNTITLED_EXPENSE } from '../../lib/expense/ledgerView';
 import { formatMoney } from '../../lib/expense/money';
 import type { CatalogCurrency } from '../../lib/expense/currencyCatalog';
 import type { ExpenseLedger, LedgerExpense } from '../../lib/expense/types';
 
 export interface MenuItem {
   label: string;
+  icon?: string;
   onSelect: () => void;
   danger?: boolean;
   separatorBefore?: boolean;
@@ -22,7 +23,7 @@ export function ExpenseMenu({ at, items, label, onClose }: { at: { x: number; y:
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    setPos(clampToViewport(at.x, at.y, el.offsetWidth, el.offsetHeight, window.innerWidth, window.innerHeight));
+    setPos(clampToViewport(at.x, at.y, el.offsetWidth, el.offsetHeight, layoutWidth(), window.innerHeight));
     el.querySelector<HTMLButtonElement>('button')?.focus();
   }, [at.x, at.y]);
   useEffect(() => {
@@ -47,7 +48,7 @@ export function ExpenseMenu({ at, items, label, onClose }: { at: { x: number; y:
         <Fragment key={item.label}>
           {item.separatorBefore && <hr />}
           <button type="button" role="menuitem" data-danger={item.danger ? 'true' : undefined} data-testid={item.testId}
-            onClick={() => { onClose(); item.onSelect(); }}>{item.label}</button>
+            onClick={() => { onClose(); item.onSelect(); }}>{item.icon && <Icon name={item.icon} />}<span>{item.label}</span></button>
         </Fragment>
       ))}
     </div>,
@@ -59,7 +60,7 @@ function PartText({ expense, ledger, currencies }: { expense: LedgerExpense; led
   const part = myPart(expense, ledger.myMemberId);
   if (!part) return null;
   const money = formatMoney(part.amount, expense.currency, currencies);
-  return part.kind === 'lent' ? <span className="tp-xp-pos">你借出 {money}</span> : <>你的份 {money}</>;
+  return <>{part.kind === 'lent' ? '你借出' : '你的份'} {money}</>;
 }
 
 const LONG_PRESS_MS = 500;
@@ -118,6 +119,7 @@ function LedgerRow({ expense, ledger, currencies, pending, onOpen, onMenu, onDel
       <button ref={ref} type="button" className="tp-xp-row" style={offset ? { transform: `translateX(${offset}px)` } : undefined}
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
         onClick={onClick} data-testid="expense-row" data-expense-id={expense.id}>
+        <span className="tp-xp-cat" data-tone={categoryLook(expense.category).tone} aria-hidden="true"><Icon name={categoryLook(expense.category).icon} /></span>
         <span className="tp-xp-row-main">
           <span className="tp-xp-row-title" style={{ display: 'block' }}>{expense.title || UNTITLED_EXPENSE}{expense.createdByBot ? <span className="tp-xp-sub"> · Bot</span> : null}</span>
           <span className="tp-xp-sub" style={{ display: 'block' }}>
@@ -128,7 +130,6 @@ function LedgerRow({ expense, ledger, currencies, pending, onOpen, onMenu, onDel
           <span className="tp-xp-amt" style={{ display: 'block' }}>{formatMoney(expense.amount, expense.currency, currencies)}</span>
           <span className="tp-xp-sub tp-xp-amt" style={{ display: 'block' }}><PartText expense={expense} ledger={ledger} currencies={currencies} /></span>
         </span>
-        <Icon name="chevron-right" />
       </button>
     </div>
   );
@@ -154,7 +155,7 @@ export function LedgerList({ ledger, currencies, pendingIds, onOpen, onMenu, onD
     <div data-testid="expense-ledger-list">
       {groups.map((g) => (
         <section key={g.date ?? 'none'} aria-label={dateLabel(g.date)}>
-          <div className="tp-xp-date" aria-hidden="true">{dateLabel(g.date)}</div>
+          <div className="tp-form-group-title tp-xp-date" aria-hidden="true">{dateLabel(g.date)}</div>
           <div className="tp-xp-group">
             {g.items.map((e) => (
               <LedgerRow key={e.id} expense={e} ledger={ledger} currencies={currencies} pending={pendingIds.includes(e.id)}
@@ -172,16 +173,18 @@ export function LedgerList({ ledger, currencies, pendingIds, onOpen, onMenu, onD
 function TableRow({ expense, ledger, currencies, pending, selected, onSelect, onOpen, onMenu, onDelete }: RowProps & { selected: boolean; onSelect: () => void }) {
   const ref = useRef<HTMLTableRowElement>(null);
   useContextMenuTrigger(onMenu ? ref : undefined, (x, y) => { onSelect(); onMenu?.(x, y); }, onDelete);
+  const category = categoryLabel(expense.category);
+  const share = myShare(expense, ledger.myMemberId);
   return (
     <tr ref={ref} aria-selected={selected} tabIndex={0} onClick={onSelect}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(); } }}
       data-testid="expense-row" data-expense-id={expense.id}>
       <td className="tp-xp-opt">{dateLabel(expense.date)}</td>
-      <td className="t">{expense.title || UNTITLED_EXPENSE}{expense.createdByBot ? <span className="tp-xp-sub"> · Bot</span> : null}{pending ? <span className="tp-xp-pending"> · 尚未同步</span> : null}</td>
-      <td>{memberName(ledger, expense.payerId)}</td>
+      <td className="t"><span className="tp-xp-row-title">{expense.title || UNTITLED_EXPENSE}</span>{category && <span className="tp-xp-tag" data-tone={categoryLook(expense.category).tone}>{category}</span>}{expense.createdByBot ? <span className="tp-xp-sub"> · Bot</span> : null}{pending ? <span className="tp-xp-pending"> · 尚未同步</span> : null}</td>
+      <td>{nameWithMe(ledger, expense.payerId)}</td>
       <td className="tp-xp-opt">{splitSummary(expense)}</td>
       <td className="r">{formatMoney(expense.amount, expense.currency, currencies)}</td>
-      <td className="r"><PartText expense={expense} ledger={ledger} currencies={currencies} /></td>
+      <td className="r">{share > 0 ? formatMoney(share, expense.currency, currencies) : '—'}</td>
     </tr>
   );
 }

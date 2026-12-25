@@ -3,8 +3,7 @@ import { resolvePage } from '../../src/hooks/useDocumentTitle';
 
 describe('resolvePage 路由對應頁名', () => {
   const cases: Array<[string, string, boolean]> = [
-    ['/trip/abc/add-custom-stop', '自訂景點', true],
-    ['/trip/abc/add-stop', '加入景點', true],
+    ['/trip/abc/add-stop', '新增停留點', true],
     ['/trip/abc/stop/9/map', '地圖', true],
     ['/trip/abc', '行程', true],
     ['/trips/new', '新增行程', false],
@@ -18,7 +17,9 @@ describe('resolvePage 路由對應頁名', () => {
     ['/expense', '分帳', true],
     ['/trip/abc/expense', '分帳', true],
     ['/trip/abc/expense/conflicts', '同步衝突', true],
-    ['/trip/abc/stop/9/edit', '編輯景點', true],
+    ['/trip/abc/stop/9/edit', '編輯停留點', true],
+    ['/trip/abc/stop/9/places', '管理地點', true],
+    ['/trip/abc/stop/9/place-info', '編輯地點資訊', true],
     ['/trip/abc/stop/9', '行程', true],
     ['/trips', '行程', false],
     ['/trips/', '行程', false],

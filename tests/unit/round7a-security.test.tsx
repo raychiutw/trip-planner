@@ -3,7 +3,7 @@
  *
  * 驗證 5 個 security HIGH/MED fix 的 wiring (source-grep + behavior):
  *  1. SessionsPage logout 從 <a href> GET 改 POST button
- *  2. EditEntryPage reservationUrl 套 escUrl + rel="noopener noreferrer"
+ *  2. 訂位連結的網址與 rel：行為測試在 place-info-1930.test.tsx
  *  3. ConsentPage redirect_uri client-side guard（app identity / scope 警告改由 consent-page.test.tsx 測行為）
  */
 import { describe, it, expect } from 'vitest';
@@ -11,7 +11,6 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 const SESSIONS_SRC = readFileSync(path.resolve(__dirname, '../../src/pages/SessionsPage.tsx'), 'utf-8');
-const EDIT_ENTRY_SRC = readFileSync(path.resolve(__dirname, '../../src/pages/EditEntryPage.tsx'), 'utf-8');
 const CONSENT_SRC = readFileSync(path.resolve(__dirname, '../../src/pages/ConsentPage.tsx'), 'utf-8');
 const TRIP_SRC = readFileSync(path.resolve(__dirname, '../../src/pages/TripPage.tsx'), 'utf-8');
 const LOGIN_SRC = readFileSync(path.resolve(__dirname, '../../src/pages/LoginPage.tsx'), 'utf-8');
@@ -24,20 +23,6 @@ describe('v2.33.46 round 7a — SessionsPage logout CSRF fix', () => {
 
   it('button onClick navigate to /login replace', () => {
     expect(SESSIONS_SRC).toMatch(/navigate\(['"]\/login['"]\s*,\s*\{\s*replace:\s*true/);
-  });
-});
-
-describe('v2.33.46 round 7a — EditEntryPage reservationUrl XSS guard', () => {
-  // v2.55：reservation 從唯讀 chip 改成 PerPoiNoteRow 可編 row，訂位連結移到 row 右側
-  // 外連 link（className tp-poi-note-link），escUrl + noopener 守護不變。
-  it('reservationUrl 套 escUrl', () => {
-    expect(EDIT_ENTRY_SRC).toMatch(/import\s+\{\s*escUrl\s*\}\s+from\s+['"][./]+lib\/sanitize['"]/);
-    expect(EDIT_ENTRY_SRC).toMatch(/escUrl\(reservationUrl\)/);
-  });
-
-  it('reservation link 有 rel="noopener noreferrer" (不只 noreferrer)', () => {
-    // 抓 reservation link 的 rel attribute
-    expect(EDIT_ENTRY_SRC).toMatch(/rel="noopener noreferrer"\s*\n\s*className="tp-poi-note-link"/);
   });
 });
 

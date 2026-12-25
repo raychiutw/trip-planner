@@ -1,0 +1,61 @@
+import type { ReactNode } from 'react';
+import Icon from '../shared/Icon';
+import FormBarConfirm from './FormBarConfirm';
+
+export interface FormTitleBarButton {
+  label: string;
+  onPress?: () => void;
+  disabled?: boolean;
+  testId?: string;
+}
+
+export interface FormTitleBarProps {
+  title: string;
+  titleId?: string;
+  headingLevel?: 'h1' | 'h2';
+  leading?: FormTitleBarButton & { kind: 'cancel' | 'back' | 'text' };
+  confirm?: FormTitleBarButton & { busy?: boolean; text?: boolean };
+  action?: FormTitleBarButton & { icon: string };
+  children?: ReactNode;
+}
+
+export default function FormTitleBar({ title, titleId, headingLevel: Heading = 'h2', leading, confirm, action, children }: FormTitleBarProps) {
+  return (
+    <div className="tp-form-bar" data-testid="form-title-bar">
+      <span className="tp-form-bar-shade tp-glass" aria-hidden="true" />
+      <span className="tp-form-bar-side">
+        {leading && (
+          <button
+            type="button"
+            className={`tp-form-bar-btn tp-btn${leading.kind === 'text' ? '' : ' tp-btn-circle'}`}
+            aria-label={leading.label}
+            title={leading.label}
+            disabled={leading.disabled}
+            onClick={leading.onPress}
+            data-testid={leading.testId}
+          >
+            {leading.kind === 'text' ? leading.label : <Icon name={leading.kind === 'back' ? 'chevron-left' : 'x-mark'} />}
+          </button>
+        )}
+      </span>
+      <Heading id={titleId} className="tp-form-bar-title">{title}</Heading>
+      <span className="tp-form-bar-side is-end">
+        {action && (
+          <button
+            type="button"
+            className="tp-form-bar-btn tp-btn tp-btn-circle"
+            aria-label={action.label}
+            title={action.label}
+            disabled={action.disabled}
+            onClick={action.onPress}
+            data-testid={action.testId}
+          >
+            <Icon name={action.icon} />
+          </button>
+        )}
+        {confirm && <FormBarConfirm {...confirm} />}
+      </span>
+      {children}
+    </div>
+  );
+}

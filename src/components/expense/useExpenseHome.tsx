@@ -1,28 +1,31 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import Icon from '../shared/Icon';
+import AlertPanel from '../shared/AlertPanel';
+import ErrorBanner from '../shared/ErrorBanner';
 import ConfirmModal from '../shared/ConfirmModal';
+import ExpenseState from './ExpenseState';
 import StackPanelHeader from '../shell/StackPanelHeader';
 import ExpenseSheet from './ExpenseSheet';
 import RepaymentSheet from './RepaymentSheet';
-import { newRepaymentDraft, repaymentBody, type RepaymentDraft, type RepaymentSuggestion } from '../../lib/expense/repaymentDraft';
+import { draftFromRepayment, newRepaymentDraft, repaymentBody, type RepaymentDraft, type RepaymentSuggestion } from '../../lib/expense/repaymentDraft';
 import ExpenseDetail from './ExpenseDetail';
 import { ExpenseMenu, LedgerList, LedgerTable, type MenuItem } from './ExpenseLedgerViews';
-import { MemberEditor, MemberList, memberDraftOf, memberDraftValid, type MemberDraft } from './ExpenseMembers';
+import { MemberList, MemberSheet, type MemberDraft } from './ExpenseMembers';
 import { EXPENSE_STYLES } from './expenseStyles';
-import { CurrencySettingsView, ExpenseHero, HomeSummary, SettlementView, type RepayHandler, type SaveSettlementSettings } from './ExpenseSettlement';
+import { CurrencySheet, ExpenseHero, HomeSummary, SettlementView, type RepayHandler, type SaveSettlementSettings } from './ExpenseSettlement';
 import { ledgerSettlement } from '../../lib/expense/settlementView';
-import { isPaneOp, useExpenseUrlState } from './useExpenseUrlState';
+import { isPaneOp, useExpenseUrlState, type ExpenseOp } from './useExpenseUrlState';
 import { useExpenseShortcuts } from './useExpenseShortcuts';
-import { showToast } from '../../lib/toastBus';
 import { shortcutAttrs, shortcutTitle } from '../../lib/globalShortcuts';
 import { newClientId } from '../../lib/expense/clientId';
 import { draftFromExpense, expenseBody, newExpenseDraft, type DraftEvaluation, type ExpenseDraft } from '../../lib/expense/expenseDraft';
 import { changedFields, todayIso, UNTITLED_EXPENSE } from '../../lib/expense/ledgerView';
 import type { CatalogCurrency } from '../../lib/expense/currencyCatalog';
 import type { LedgerOp } from '../../lib/expense/localLedger';
-import type { ExpenseLedger, ExpenseMember, LedgerExpense } from '../../lib/expense/types';
+import type { Repayment } from '../../lib/splitCore';
+import type { ExpenseLedger, ExpenseMember, LedgerExpense, LedgerRepayment } from '../../lib/expense/types';
 import type { ConflictRecord } from '../../lib/offline/conflictStore';
-import { parseConflictPath } from '../../lib/expenseConflictView';
+import { parseConflictPath, type ConflictEntity } from '../../lib/expenseConflictView';
 
 export interface ExpenseConflictAccess {
   items: readonly ConflictRecord[];
@@ -54,10 +57,11 @@ export interface ExpenseHome {
 
 const NEW_MEMBER = 'new';
 
-type Confirm =
+type Deletion =
   | { kind: 'expense'; expense: LedgerExpense }
-  | { kind: 'member'; member: ExpenseMember }
-  | null;
+  | { kind: 'member'; member: ExpenseMember };
+
+const deletionName = (d: Deletion) => (d.kind === 'expense' ? d.expense.title || UNTITLED_EXPENSE : d.member.name);
 
 function fieldsOf(e: LedgerExpense) {
   return { currency: e.currency, amount: e.amount, payerId: e.payerId, splitMethod: e.splitMethod, splits: e.splits, title: e.title, date: e.date, category: e.category, note: e.note };
@@ -67,10 +71,20 @@ function referenced(ledger: ExpenseLedger, memberId: string): boolean {
   return ledger.expenses.some((e) => e.payerId === memberId || e.splits.some((s) => s.memberId === memberId));
 }
 
+function useOpened<T>(key: string | null, open: () => T | null): T | null {
+  const [opened, setOpened] = useState<{ key: string; value: T } | null>(null);
+  if (key !== null && opened?.key === key) return opened.value;
+  const value = key === null ? null : open();
+  if (key !== null && value !== null) setOpened({ key, value });
+  else if (opened) setOpened(null);
+  return value;
+}
+
 export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, pendingIds = [], today, banner, conflicts, saveSettings, currencySection }: ExpenseHomeOptions): ExpenseHome {
   const { params, op, sel, copyId, conflictId, go, close, closeAll } = useExpenseUrlState();
   const [menu, setMenu] = useState<{ id: string | null; x: number; y: number } | null>(null);
-  const [confirm, setConfirm] = useState<Confirm>(null);
+  const [confirm, setConfirm] = useState<Deletion | null>(null);
+  const [failedDeletion, setFailedDeletion] = useState<Deletion | null>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
 
   const expenseById = (id: string | null) => (id ? ledger.expenses.find((e) => e.id === id) ?? null : null);
@@ -78,17 +92,27 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
   const locked = (record: { id: string; version: number } | null) => !!record && record.version === 0 && pendingIds.includes(record.id);
   const editable = (e: LedgerExpense | null) => canWrite && !!e && e.version > 0;
 
-  const run = useCallback((op: LedgerOp) => {
-    submit(op).catch(() => showToast('沒有存到，你沒有這趟行程分帳的修改權限。', 'error', 5000));
-  }, [submit]);
+  const save = useCallback((op: LedgerOp) => submit(op).then(() => true, () => false), [submit]);
+  const remove = (d: Deletion) => {
+    setFailedDeletion(null);
+    const { id, version } = d.kind === 'expense' ? d.expense : d.member;
+    void save({ type: d.kind === 'expense' ? 'expense.delete' : 'expenseMember.delete', id, expectedVersion: version })
+      .then((saved) => { if (!saved) setFailedDeletion(d); });
+  };
+  const deletionAlert = (kind: Deletion['kind']) => failedDeletion?.kind === kind && (
+    <ErrorBanner className="tp-xp-save-error" message={`沒有刪除「${deletionName(failedDeletion)}」。請確認你有這趟行程分帳的修改權限，再試一次。`} testId="expense-save-error"
+      action={{ label: '重試', onClick: () => remove(failedDeletion) }} />
+  );
 
+  const pageOp: ExpenseOp = (op === 'edit' || op === 'expense') && expenseById(sel) ? 'detail' : op === 'currencies' && params.get('under') === 'settle' ? 'settle' : op;
   const openNew = useCallback(() => { if (canWrite) go({ op: 'expense', copy: null }); }, [canWrite, go]);
 
   useExpenseShortcuts({ desktop, canWrite, op, repayOpen: !!params.get('repay'), overlayOpen: !!menu || !!confirm, openNew, closeAll });
 
-  const fix = op === 'edit' && conflictId && sel
-    ? conflicts?.items.find((c) => String(c.id) === conflictId && parseConflictPath(c.path).entity === 'expense' && parseConflictPath(c.path).entityId === sel) ?? null
-    : null;
+  const conflictOf = (entity: ConflictEntity, id: string | null) => (conflictId && id
+    ? conflicts?.items.find((c) => String(c.id) === conflictId && parseConflictPath(c.path).entity === entity && parseConflictPath(c.path).entityId === id) ?? null
+    : null);
+  const fix = op === 'edit' ? conflictOf('expense', sel) : null;
   const fixFields = (() => {
     if (!fix || !fix.body || typeof fix.body !== 'object') return null;
     const { expectedVersion: _v, ...rest } = fix.body as Record<string, unknown>;
@@ -97,20 +121,16 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
     return current ? ({ ...current, ...rest } as LedgerExpense) : null;
   })();
   const sheetKey = op === 'expense' ? `new:${copyId ?? ''}` : op === 'edit' ? `edit:${sel ?? ''}:${fix?.id ?? ''}` : null;
-  const [sheet, setSheet] = useState<{ key: string; draft: ExpenseDraft } | null>(null);
-  let sheetDraft: ExpenseDraft | null = null;
-  if (sheetKey && currencies && canWrite) {
-    if (sheet?.key === sheetKey) sheetDraft = sheet.draft;
-    else {
-      const day = today ?? todayIso();
-      const source = op === 'edit' ? expenseById(sel) : expenseById(copyId);
-      if (op === 'edit' && fixFields) sheetDraft = draftFromExpense(fixFields, ledger, currencies);
-      else if (op === 'edit' && source && editable(source)) sheetDraft = draftFromExpense(source, ledger, currencies);
-      else if (op === 'expense' && source) sheetDraft = { ...draftFromExpense(source, ledger, currencies), id: newClientId(), date: day };
-      else if (op === 'expense') sheetDraft = newExpenseDraft(ledger, newClientId(), day);
-      if (sheetDraft) setSheet({ key: sheetKey, draft: sheetDraft });
+  const sheet = useOpened<{ draft: ExpenseDraft; base: LedgerExpense | null }>(currencies && canWrite ? sheetKey : null, () => {
+    if (!currencies) return null;
+    const day = today ?? todayIso();
+    const source = op === 'edit' ? expenseById(sel) : expenseById(copyId);
+    if (op === 'edit') {
+      if (fixFields) return { draft: draftFromExpense(fixFields, ledger, currencies), base: fix?.method === 'PUT' ? null : source };
+      return source && editable(source) ? { draft: draftFromExpense(source, ledger, currencies), base: source } : null;
     }
-  }
+    return { draft: source ? { ...draftFromExpense(source, ledger, currencies), id: newClientId(), date: day } : newExpenseDraft(ledger, newClientId(), day), base: null };
+  });
 
   const repaySuggestion: RepaymentSuggestion | null = (() => {
     const from = params.get('from');
@@ -119,61 +139,71 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
     const amt = Number(params.get('amt'));
     return from && to && cur && Number.isSafeInteger(amt) ? { fromId: from, toId: to, currency: cur, amount: amt } : null;
   })();
-  const repayKey = params.get('repay') === '1' ? `repay:${params.get('from') ?? ''}:${params.get('to') ?? ''}:${params.get('cur') ?? ''}:${params.get('amt') ?? ''}` : null;
-  const [repay, setRepay] = useState<{ key: string; draft: RepaymentDraft } | null>(null);
-  let repayDraft: RepaymentDraft | null = null;
-  if (repayKey && currencies && canWrite) {
-    if (repay?.key === repayKey) repayDraft = repay.draft;
-    else {
-      repayDraft = newRepaymentDraft(ledger, newClientId(), today ?? todayIso(), currencies, repaySuggestion);
-      setRepay({ key: repayKey, draft: repayDraft });
-    }
-  }
-  const closeRepay = () => close({ repay: null, from: null, to: null, cur: null, amt: null });
+  const repayParam = params.get('repay');
+  const repayId = repayParam && repayParam !== '1' ? repayParam : null;
+  const editingRepayment = repayId ? ledger.repayments.find((r) => r.id === repayId && r.version > 0) ?? null : null;
+  const repayFix = conflictOf('repayment', repayId);
+  const repayFields = (() => {
+    if (!repayFix || !repayFix.body || typeof repayFix.body !== 'object') return editingRepayment;
+    const { expectedVersion: _v, ...rest } = repayFix.body as Record<string, unknown>;
+    if (repayFix.method === 'PUT') return { ...rest, id: repayId } as unknown as LedgerRepayment;
+    return editingRepayment && ({ ...editingRepayment, ...rest } as LedgerRepayment);
+  })();
+  const repayKey = repayId ? `fix:${repayId}:${repayFix?.id ?? ''}` : repayParam ? `repay:${params.get('from') ?? ''}:${params.get('to') ?? ''}:${params.get('cur') ?? ''}:${params.get('amt') ?? ''}` : null;
+  const repay = useOpened<{ draft: RepaymentDraft; base: LedgerRepayment | null }>(currencies && canWrite ? repayKey : null, () => {
+    if (!currencies) return null;
+    if (!repayId) return { draft: newRepaymentDraft(ledger, newClientId(), today ?? todayIso(), currencies, repaySuggestion), base: null };
+    return repayFields ? { draft: draftFromRepayment(repayFields, currencies), base: repayFix?.method === 'PUT' ? null : editingRepayment } : null;
+  });
+  const closeRepay = () => close({ repay: null, from: null, to: null, cur: null, amt: null, conflict: null });
 
   const memberKey = op === 'members' && sel ? sel : null;
   const editingMember = memberKey && memberKey !== NEW_MEMBER ? memberById(memberKey) : null;
-  const [memberState, setMemberState] = useState<{ key: string; draft: MemberDraft } | null>(null);
-  const memberDraft = memberKey ? (memberState?.key === memberKey ? memberState.draft : memberDraftOf(editingMember)) : null;
+  const memberBase = useOpened(memberKey, () => editingMember);
   const memberReadOnly = !canWrite || locked(editingMember);
 
-  const submitExpense = (draft: ExpenseDraft, evaluation: DraftEvaluation) => {
+  const submitExpense = async (draft: ExpenseDraft, evaluation: DraftEvaluation): Promise<boolean> => {
     const body = expenseBody(draft, evaluation.expense!);
+    const base = sheet?.base ?? null;
+    if (!base) {
+      if (!await save({ type: 'expense.put', id: draft.id, body })) return false;
+    } else {
+      const diff = changedFields(fieldsOf(base), body);
+      if (Object.keys(diff).length > 0 && !await save({ type: 'expense.patch', id: base.id, expectedVersion: base.version, body: diff, base })) return false;
+    }
     if (fix) {
-      const current = expenseById(sel);
-      if (fix.method === 'PUT') run({ type: 'expense.put', id: draft.id, body });
-      else if (current) {
-        const diff = changedFields(fieldsOf(current), body);
-        if (Object.keys(diff).length > 0) run({ type: 'expense.patch', id: current.id, expectedVersion: current.version, body: diff });
-      }
       void conflicts?.resolve(fix.id, 'discard');
       close({ op: null, sel: null, conflict: null });
-    } else if (op === 'edit') {
-      const original = expenseById(sel);
-      if (original) {
-        const diff = changedFields(fieldsOf(original), body);
-        if (Object.keys(diff).length > 0) run({ type: 'expense.patch', id: original.id, expectedVersion: original.version, body: diff });
-      }
-      close({ op: 'detail' });
-    } else {
-      run({ type: 'expense.put', id: draft.id, body });
-      close({ op: null, copy: null });
-    }
+    } else if (op === 'edit') close({ op: 'detail' });
+    else close({ op: null, sel: null, copy: null });
+    return true;
   };
 
-  const submitMember = () => {
-    if (!memberDraft || !memberDraftValid(memberDraft)) return;
-    const payload = { name: memberDraft.name.trim(), userId: memberDraft.userId || null, defaultIncluded: memberDraft.defaultIncluded, defaultShares: Number(memberDraft.defaultShares.trim()) };
-    if (editingMember) {
-      const before = { name: editingMember.name, userId: editingMember.userId, defaultIncluded: editingMember.defaultIncluded, defaultShares: editingMember.defaultShares };
+  const submitRepayment = async (draft: RepaymentDraft, repayment: Repayment): Promise<boolean> => {
+    const body = repaymentBody(draft, repayment);
+    const base = repay?.base ?? null;
+    if (base) {
+      const { currency, amount, fromId, toId, date, note } = base;
+      const diff = changedFields<Record<string, unknown>>({ currency, amount, fromId, toId, date, note }, body);
+      if (Object.keys(diff).length > 0 && !await save({ type: 'repayment.patch', id: base.id, expectedVersion: base.version, body: diff, base })) return false;
+    } else if (!await save({ type: 'repayment.put', id: draft.id, body })) return false;
+    if (repayFix) void conflicts?.resolve(repayFix.id, 'discard');
+    closeRepay();
+    return true;
+  };
+
+  const submitMember = async (draft: MemberDraft): Promise<boolean> => {
+    const payload = { name: draft.name.trim(), userId: draft.userId || null, defaultIncluded: draft.defaultIncluded, defaultShares: draft.defaultShares };
+    if (memberBase) {
+      const before = { name: memberBase.name, userId: memberBase.userId, defaultIncluded: memberBase.defaultIncluded, defaultShares: memberBase.defaultShares };
       const diff = changedFields(before, payload);
-      if (Object.keys(diff).length > 0) run({ type: 'expenseMember.patch', id: editingMember.id, expectedVersion: editingMember.version, body: diff });
+      if (Object.keys(diff).length > 0 && !await save({ type: 'expenseMember.patch', id: memberBase.id, expectedVersion: memberBase.version, body: diff, base: memberBase })) return false;
     } else {
       const { userId: _userId, ...body } = payload;
-      run({ type: 'expenseMember.put', id: newClientId(), body });
+      if (!await save({ type: 'expenseMember.put', id: newClientId(), body })) return false;
     }
-    setMemberState(null);
     close({ sel: null });
+    return true;
   };
 
   const askDelete = (id: string) => {
@@ -199,110 +229,103 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
     ? (t) => go({ repay: '1', from: t.fromId, to: t.toId, cur: t.currency, amt: String(t.amount) })
     : undefined;
   const openSettle = () => go({ op: 'settle', sel: null });
-  const openCurrencies = () => go({ op: 'currencies', sel: null });
+  const openCurrencies = () => go({ op: 'currencies', sel: null, under: op === 'settle' ? 'settle' : null });
+  const closeCurrencies = () => close({ op: params.get('under') === 'settle' ? 'settle' : null, under: null });
 
-  const selected = op === 'detail' ? expenseById(sel) : null;
-  const headBtn = (label: string, onClick: () => void, opts: { disabled?: boolean; testId?: string; ariaLabel?: string } = {}) => (
-    <button type="button" className={desktop ? 'tp-xp-headbtn' : `tp-titlebar-action tp-titlebar-action--labeled${label === '完成' ? ' tp-titlebar-action--done' : ''}`} onClick={onClick} disabled={opts.disabled}
-      aria-label={opts.ariaLabel ?? (!desktop && label === '完成' ? '完成' : undefined)} data-testid={opts.testId}>{!desktop && label === '完成' && <Icon name="check" />}{!desktop && label === '完成' ? <span className="tp-titlebar-action-label">{label}</span> : label}</button>
+  const openRepayFix = canWrite ? (id: string) => go({ repay: id }) : undefined;
+
+  const selected = pageOp === 'detail' ? expenseById(sel) : null;
+  const editAction = (onClick: () => void) => (
+    <button type="button" className={desktop ? 'tp-xp-headbtn tp-btn' : 'tp-titlebar-action tp-titlebar-action--labeled'} onClick={onClick} data-testid="expense-edit">編輯</button>
   );
 
   let opTitle: string | null = null;
   let opBody: ReactNode = null;
   let opAction: ReactNode = null;
   let opBack: (() => void) | null = null;
-  if (op === 'detail') {
+  if (pageOp === 'detail') {
     opTitle = '支出明細';
     if (selected) {
-      opBody = <ExpenseDetail expense={selected} ledger={ledger} currencies={currencies ?? []} pending={pendingIds.includes(selected.id)}
+      opBody = <ExpenseDetail expense={selected} ledger={ledger} currencies={currencies ?? []} pending={pendingIds.includes(selected.id)} canWrite={canWrite}
+        onCopy={canWrite ? () => go({ op: 'expense', copy: selected.id }) : undefined}
         onDelete={editable(selected) ? () => askDelete(selected.id) : undefined} />;
-      if (editable(selected)) opAction = headBtn('編輯', () => go({ op: 'edit', sel: selected.id }), { testId: 'expense-edit' });
-      if (canWrite && selected.version === 0) opBody = <>{opBody}<p className="tp-xp-sub" style={{ margin: '0 20px' }}>這筆還沒同步，同步後才能修改或刪除。</p></>;
+      if (editable(selected)) opAction = editAction(() => go({ op: 'edit', sel: selected.id }));
     } else {
       opBody = <div className="tp-xp-op"><p className="tp-xp-sub">找不到這筆支出，可能已被刪除。</p></div>;
     }
     opBack = () => close({ op: null, sel: null });
-  } else if (op === 'settle') {
+  } else if (pageOp === 'settle') {
     opTitle = '結算';
-    opBody = <SettlementView ledger={ledger} currencies={currencies ?? []} settlement={settlement} onRepay={openRepay} saveSettings={canWrite ? saveSettings : undefined} onConfirmCurrencies={canWrite ? openCurrencies : undefined} />;
-    opBack = () => close({ op: null, sel: null });
-  } else if (op === 'currencies') {
-    opTitle = '幣別與匯率';
-    opBody = <CurrencySettingsView ledger={ledger} currencies={currencies ?? []} settlement={settlement} section={currencySection} saveSettings={canWrite ? saveSettings : undefined} />;
+    opBody = <SettlementView ledger={ledger} currencies={currencies ?? []} settlement={settlement} canWrite={canWrite} onRepay={openRepay} onOpenRepayment={openRepayFix} onOpenCurrencies={openCurrencies} />;
     opBack = () => close({ op: null, sel: null });
   } else if (op === 'members') {
-    if (memberKey && memberDraft) {
-      opTitle = editingMember ? editingMember.name : '新增成員';
-      if (memberKey !== NEW_MEMBER && !editingMember) {
-        opBody = <div className="tp-xp-op"><p className="tp-xp-sub">找不到這位成員，可能已被刪除。</p></div>;
-      } else {
-        const canDelete = canWrite && !!editingMember && !memberReadOnly && !referenced(ledger, editingMember.id);
-        opBody = <MemberEditor ledger={ledger} member={editingMember} draft={memberDraft} readOnly={memberReadOnly}
-          onChange={(draft) => setMemberState({ key: memberKey, draft })}
-          onDelete={canDelete ? () => setConfirm({ kind: 'member', member: editingMember! }) : undefined} />;
-        if (canWrite && locked(editingMember)) opBody = <>{opBody}<p className="tp-xp-sub" style={{ margin: '0 20px' }}>這位成員還沒同步，同步後才能修改。</p></>;
-        if (!memberReadOnly) opAction = headBtn(editingMember ? '完成' : '加入', submitMember, { disabled: !memberDraftValid(memberDraft), testId: 'expense-member-save' });
-      }
-      opBack = () => { setMemberState(null); close({ sel: null }); };
-    } else {
-      opTitle = '分帳成員';
-      opBody = <MemberList ledger={ledger} onOpen={(id) => go({ sel: id })} />;
-      if (canWrite) opAction = headBtn(desktop ? '新增' : '新增', () => go({ sel: NEW_MEMBER }), { ariaLabel: '新增成員', testId: 'expense-member-add' });
-      opBack = () => close({ op: null, sel: null });
-    }
+    opTitle = '分帳成員';
+    opBody = <MemberList alert={deletionAlert('member')} ledger={ledger} onOpen={(id) => go({ sel: id })} missing={!!memberKey && memberKey !== NEW_MEMBER && !editingMember} />;
+    if (canWrite) opAction = (
+      <button type="button" className={desktop ? 'tp-form-bar-btn tp-btn tp-btn-circle' : 'tp-titlebar-action tp-titlebar-action--icon-only'} aria-label="新增成員" title="新增成員"
+        onClick={() => go({ sel: NEW_MEMBER })} data-testid="expense-member-add"><Icon name="plus" /></button>
+    );
+    opBack = () => close({ op: null, sel: null });
   }
 
-  const inPane = desktop && isPaneOp(op);
-  const pageMode = !desktop && isPaneOp(op);
+  const inPane = desktop && isPaneOp(pageOp);
+  const pageMode = !desktop && isPaneOp(pageOp);
 
-  const ledgerView = ledger.expenses.length === 0 ? (
-    <div className="tp-xp-empty" data-testid="expense-empty">
-      <div className="tp-expense-icon" aria-hidden="true"><Icon name="nav-split" /></div>
-      <h2>還沒有支出</h2>
-      <p>{canWrite ? '記下第一筆支出後，這裡會列出每一筆，以及你的份或你借出的金額。' : '有人記下支出後，這裡會列出每一筆。'}</p>
-      {canWrite && <button type="button" className="tp-expense-cta" onClick={openNew} data-testid="expense-empty-add"><span aria-hidden="true">+</span><span>記第一筆支出</span></button>}
-    </div>
-  ) : desktop ? (
-    <LedgerTable ledger={ledger} currencies={currencies ?? []} pendingIds={pendingIds} selectedId={op === 'detail' ? sel : null} narrow={inPane}
-      onSelect={(id) => go({ op: 'detail', sel: id }, { push: false })} onOpen={(id) => go({ op: 'detail', sel: id }, { push: false })}
-      onMenu={openMenu} onDelete={canWrite ? askDelete : undefined} />
+  const empty = ledger.expenses.length === 0 && ledger.repayments.length === 0;
+  const unconfirmed = canWrite && ledger.settings.version === 0 && !!currencySection;
+
+  const emptyState = unconfirmed ? (
+    <ExpenseState title="先確認旅行幣別" text="記支出時能選的幣別來自這裡，排第一的是預設幣別。" testId="expense-empty">
+      <button type="button" className="tp-btn tp-btn-primary" onClick={openCurrencies}>確認幣別</button>
+    </ExpenseState>
+  ) : (
+    <ExpenseState title="還沒有支出" text={canWrite ? '記下第一筆支出後，這裡會顯示你應收或應付的金額。' : '有人記下支出後，這裡會列出每一筆。'} testId="expense-empty">
+      {canWrite && <button type="button" className="tp-btn tp-btn-primary" onClick={openNew} data-testid="expense-empty-add">記支出</button>}
+    </ExpenseState>
+  );
+
+  const ledgerView = ledger.expenses.length === 0 ? null : desktop ? (
+    <section className="tp-form-group" aria-labelledby="tp-xp-ledger-title">
+      <h2 id="tp-xp-ledger-title" className="tp-form-group-title">帳本</h2>
+      <LedgerTable ledger={ledger} currencies={currencies ?? []} pendingIds={pendingIds} selectedId={pageOp === 'detail' ? sel : null} narrow={inPane}
+        onSelect={(id) => go({ op: 'detail', sel: id }, { push: false })} onOpen={(id) => go({ op: 'detail', sel: id }, { push: false })}
+        onMenu={openMenu} onDelete={canWrite ? askDelete : undefined} />
+    </section>
   ) : (
     <LedgerList ledger={ledger} currencies={currencies ?? []} pendingIds={pendingIds}
       onOpen={(id) => go({ op: 'detail', sel: id })} onMenu={openMenu} onDelete={canWrite ? askDelete : undefined} />
   );
 
-  const summary = ledger.expenses.length === 0 && ledger.repayments.length === 0 ? null : <HomeSummary ledger={ledger} currencies={currencies ?? []} settlement={settlement} onRepay={openRepay} onSettle={openSettle} />;
-
-  const confirmPrompt = canWrite && ledger.settings.version === 0 && currencySection && op !== 'currencies'
+  const confirmPrompt = unconfirmed && !empty && op !== 'currencies'
     ? <div className="tp-xp-group tp-xp-currency" data-testid="expense-currency-confirm">{currencySection}</div>
     : null;
 
   const main = pageMode ? (
-    <div className="tp-xp-op-page" data-testid={`expense-op-${op}`}>
+    <div className="tp-xp-op-page" data-testid={`expense-op-${pageOp}`}>
       <style>{EXPENSE_STYLES}</style>
       {opBody}
     </div>
   ) : (
-    <div className="tp-xp-inner" data-desk={String(desktop)}>
+    <div className="tp-xp-inner">
       <style>{EXPENSE_STYLES}</style>
       {banner}
+      {!ledger.canWrite && <AlertPanel variant="info" title="你是檢視成員，只能看" />}
       {confirmPrompt}
-      <ExpenseHero ledger={ledger} currencies={currencies ?? []} settlement={settlement} />
-      <div className="tp-xp-home" data-split={String(desktop && !inPane)}>
-        {!desktop && summary}
-        <div className="tp-xp-ledger">
-          <div className="tp-xp-h"><h2>帳本</h2>{ledger.expenses.length > 0 && <span className="tp-xp-sub">{ledger.expenses.length} 筆</span>}</div>
+      {deletionAlert('expense')}
+      {empty ? emptyState : (
+        <>
+          <ExpenseHero ledger={ledger} currencies={currencies ?? []} settlement={settlement} />
+          <HomeSummary ledger={ledger} currencies={currencies ?? []} settlement={settlement} onRepay={openRepay} />
           {ledgerView}
-        </div>
-        {desktop && summary}
-      </div>
+        </>
+      )}
     </div>
   );
 
   const pane = inPane ? (
-    <div className="tp-xp-pane" data-testid={`expense-op-${op}`}>
+    <div className="tp-xp-pane" data-testid={`expense-op-${pageOp}`}>
       <style>{EXPENSE_STYLES}</style>
-      <StackPanelHeader title={opTitle ?? ''} onBack={op === 'members' && memberKey ? opBack ?? undefined : undefined} onClose={() => { setMemberState(null); closeAll(); }} primaryAction={opAction} />
+      <StackPanelHeader title={opTitle ?? ''} onClose={closeAll} primaryAction={opAction} />
       <div className="tp-xp-pane-body">{opBody}</div>
     </div>
   ) : null;
@@ -310,10 +333,10 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
   const homeActions = (
     <>
       {canWrite && (
-        <button type="button" className="tp-titlebar-action" aria-label="新增支出" onClick={openNew} data-testid="expense-add"
-          {...shortcutAttrs('new')} title={shortcutTitle('新增支出', 'new')}>
+        <button type="button" className="tp-titlebar-action" aria-label="記支出" onClick={openNew} data-testid="expense-add"
+          {...shortcutAttrs('new')} title={shortcutTitle('記支出', 'new')}>
           <Icon name="plus" />
-          <span className="tp-titlebar-action-label">新增支出</span>
+          <span className="tp-titlebar-action-label">記支出</span>
         </button>
       )}
       <button ref={moreRef} type="button" className="tp-titlebar-action tp-titlebar-action--icon-only" aria-label="更多" aria-haspopup="menu" aria-expanded={menu?.id === null}
@@ -324,22 +347,29 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
   );
 
   const moreItems: MenuItem[] = [
-    ...(canWrite ? [{ label: '記一筆還款', onSelect: () => go({ repay: '1', from: null, to: null, cur: null, amt: null }), testId: 'expense-menu-repay' }] : []),
-    { label: '結算', onSelect: openSettle, testId: 'expense-menu-settle' },
-    { label: '分帳成員', onSelect: () => go({ op: 'members', sel: null }), testId: 'expense-menu-members', separatorBefore: canWrite },
-    { label: '幣別與匯率', onSelect: openCurrencies, testId: 'expense-menu-currencies' },
+    ...(canWrite ? [{ label: '記一筆還款', icon: 'nav-split', onSelect: () => go({ repay: '1', from: null, to: null, cur: null, amt: null }), testId: 'expense-menu-repay' }] : []),
+    { label: '結算', icon: 'check', onSelect: openSettle, testId: 'expense-menu-settle' },
+    { label: '分帳成員', icon: 'group', onSelect: () => go({ op: 'members', sel: null }), testId: 'expense-menu-members', separatorBefore: true },
+    { label: '幣別與匯率', icon: 'swap-horizontal', onSelect: openCurrencies, testId: 'expense-menu-currencies' },
   ];
 
   const overlays = (
     <>
-      {sheetKey && sheetDraft && currencies && (
-        <ExpenseSheet key={sheetKey} mode={fix ? 'fix' : op === 'edit' ? 'edit' : 'new'} initialDraft={sheetDraft} ledger={ledger} currencies={currencies} desktop={desktop}
-          onSubmit={submitExpense} onClose={() => close(fix ? { op: null, sel: null, conflict: null } : op === 'edit' ? { op: 'detail' } : { op: null, copy: null })} />
+      {sheetKey && sheet && currencies && (
+        <ExpenseSheet key={sheetKey} mode={fix ? 'fix' : op === 'edit' ? 'edit' : 'new'} initialDraft={sheet.draft} ledger={ledger} currencies={currencies}
+          onSubmit={submitExpense} onClose={() => close(fix ? { op: null, sel: null, conflict: null } : pageOp === 'detail' ? { op: 'detail', copy: null } : { op: null, sel: null, copy: null })} />
       )}
-      {repayKey && repayDraft && currencies && (
-        <RepaymentSheet key={repayKey} initialDraft={repayDraft} suggestedCurrency={repaySuggestion?.currency ?? null} ledger={ledger} currencies={currencies} desktop={desktop}
-          onSubmit={(draft, repayment) => { run({ type: 'repayment.put', id: draft.id, body: repaymentBody(draft, repayment) }); closeRepay(); }}
-          onClose={closeRepay} />
+      {repayKey && repay && currencies && (
+        <RepaymentSheet key={repayKey} mode={repayId ? 'fix' : 'new'} initialDraft={repay.draft} suggestedCurrency={repaySuggestion?.currency ?? null} ledger={ledger} currencies={currencies}
+          onSubmit={submitRepayment} onClose={closeRepay} />
+      )}
+      {memberKey && (editingMember || (memberKey === NEW_MEMBER && canWrite)) && (
+        <MemberSheet key={memberKey} ledger={ledger} member={editingMember} readOnly={memberReadOnly} unsynced={canWrite && locked(editingMember)}
+          onSubmit={submitMember} onClose={() => close({ sel: null })}
+          onDelete={editingMember && !memberReadOnly && !referenced(ledger, editingMember.id) ? () => setConfirm({ kind: 'member', member: editingMember }) : undefined} />
+      )}
+      {op === 'currencies' && (
+        <CurrencySheet ledger={ledger} currencies={currencies ?? []} section={currencySection} saveSettings={canWrite ? saveSettings : undefined} onClose={closeCurrencies} />
       )}
       {menu && (
         <ExpenseMenu at={menu} label={menu.id ? '支出動作' : '更多'} onClose={() => setMenu(null)}
@@ -347,19 +377,15 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
       )}
       <ConfirmModal
         open={confirm !== null}
-        title={confirm?.kind === 'expense' ? `刪除「${confirm.expense.title || UNTITLED_EXPENSE}」？` : confirm ? `刪除「${confirm.member.name}」？` : ''}
+        title={confirm ? `刪除「${deletionName(confirm)}」？` : ''}
         message={confirm?.kind === 'member' ? '這位成員會從分帳成員移除，之後不能再選。' : '這筆支出會從帳本永久刪除，結算也會跟著更新。'}
         confirmLabel={confirm?.kind === 'member' ? '刪除成員' : '刪除支出'}
         onCancel={() => setConfirm(null)}
         onConfirm={() => {
-          if (confirm?.kind === 'expense') {
-            run({ type: 'expense.delete', id: confirm.expense.id, expectedVersion: confirm.expense.version });
-            if (op === 'detail' && sel === confirm.expense.id) close({ op: null, sel: null });
-          } else if (confirm?.kind === 'member') {
-            run({ type: 'expenseMember.delete', id: confirm.member.id, expectedVersion: confirm.member.version });
-            setMemberState(null);
-            close({ sel: null });
-          }
+          if (!confirm) return;
+          remove(confirm);
+          if (confirm.kind === 'member') close({ sel: null });
+          else if (op === 'detail' && sel === confirm.expense.id) close({ op: null, sel: null });
           setConfirm(null);
         }}
       />

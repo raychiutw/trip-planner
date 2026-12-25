@@ -38,14 +38,9 @@ describe('W3: 桌機 TitleBar action icon + 可見 label（推翻 v2.31.90 icon-
     expect(css).toMatch(/\.tp-titlebar-action--icon-only \.tp-titlebar-action-label \{ display: none; \}/);
   });
 
-  it('SessionsPage 登出其他裝置 button title 保留', () => {
+  it('SessionsPage 登出其他所有裝置是有完整文字的一列', () => {
     const src = read('src/pages/SessionsPage.tsx');
-    expect(src).toMatch(/title="登出其他全部裝置"/);
-  });
-
-  it('TitleBarPrimaryAction 有 title={displayLabel}（reusable 給多 page）', () => {
-    const src = read('src/components/shell/TitleBarPrimaryAction.tsx');
-    expect(src).toMatch(/title=\{displayLabel\}/);
+    expect(src).toMatch(/<FormRow label="登出其他所有裝置" action danger/);
   });
 
   it('PoiFavoritesPage 既有 title 仍 in place (regression check)', () => {

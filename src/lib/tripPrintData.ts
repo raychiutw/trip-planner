@@ -72,6 +72,7 @@ export interface TripPrintData {
   dateRange?: string;
   days: PrintDay[];
   notes: PrintNotes;
+  notesMissing?: boolean;
 }
 
 /* ===== Pure formatters ===== */
@@ -226,15 +227,21 @@ export function mapRawToPrintData(meta: Raw, daysRaw: unknown, notesRaw: Raw | n
  * All sections are required. An empty notes response is valid; a failed notes
  * request cannot be mistaken for an empty section in a complete export.
  */
-export async function loadTripPrintData(tripId: string): Promise<TripPrintData> {
+export async function loadTripPrintData(tripId: string, { notesOptional = false } = {}): Promise<TripPrintData> {
   const path = { id: tripId };
+  let notesMissing = false;
+  const notes = typedApi.get('/api/trips/{id}/notes', { path }).then(unwrap).then((raw) => {
+    requireCompletePrintData([], raw);
+    return raw;
+  });
   const [meta, daysRaw, notesRaw] = (await Promise.all([
-    typedApi.get('/api/trips/{id}', { path }),
-    typedApi.get('/api/trips/{id}/days', { path, query: { all: '1' } }),
-    typedApi.get('/api/trips/{id}/notes', { path }),
-  ])).map(unwrap) as unknown as [Raw, Raw[], Raw];
+    typedApi.get('/api/trips/{id}', { path }).then(unwrap),
+    typedApi.get('/api/trips/{id}/days', { path, query: { all: '1' } }).then(unwrap),
+    notesOptional ? notes.catch(() => { notesMissing = true; return EMPTY_NOTES; }) : notes,
+  ])) as unknown as [Raw, Raw[], Raw];
   requireCompletePrintData(daysRaw, notesRaw);
-  return mapRawToPrintData(meta, daysRaw, notesRaw);
+  const data = mapRawToPrintData(meta, daysRaw, notesRaw);
+  return notesMissing ? { ...data, notesMissing } : data;
 }
 
 export interface SharePrintData {

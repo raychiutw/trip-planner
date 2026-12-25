@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { useSheetBehavior } from '../../hooks/useSheetBehavior';
-import ConfirmModal from '../shared/ConfirmModal';
+import FormSheet from '../form/FormSheet';
+import { FormDateRow, FormGroup, FormRow, FormTextAreaRow } from '../form/FormRows';
+import { TripSelect } from '../TripSelect';
 import { allowedCurrencies, visibleMembers } from '../../lib/expense/expenseDraft';
 import { evaluateRepayment, type RepaymentDraft, type RepaymentDraftError } from '../../lib/expense/repaymentDraft';
+import { nameWithMe } from '../../lib/expense/ledgerView';
 import type { CatalogCurrency } from '../../lib/expense/currencyCatalog';
 import type { ExpenseLedger } from '../../lib/expense/types';
 import type { Repayment } from '../../lib/splitCore';
-import { nameWithMe } from './ExpenseSettlement';
+import { currencyOptions, SAVE_FAILED } from './ExpenseSheet';
 
 function errorText(error: RepaymentDraftError | null, draft: RepaymentDraft, currency: CatalogCurrency | undefined): string | null {
   switch (error) {
@@ -26,112 +27,74 @@ function errorText(error: RepaymentDraftError | null, draft: RepaymentDraft, cur
   }
 }
 
-export default function RepaymentSheet({ initialDraft, suggestedCurrency, ledger, currencies, desktop, onSubmit, onClose }: {
+export default function RepaymentSheet({ mode, initialDraft, suggestedCurrency, ledger, currencies, onSubmit, onClose }: {
+  mode: 'new' | 'fix';
   initialDraft: RepaymentDraft;
   suggestedCurrency: string | null;
   ledger: ExpenseLedger;
   currencies: readonly CatalogCurrency[];
-  desktop: boolean;
-  onSubmit: (draft: RepaymentDraft, repayment: Repayment) => void;
+  onSubmit: (draft: RepaymentDraft, repayment: Repayment) => Promise<boolean>;
   onClose: () => void;
 }) {
   const [draft, setDraft] = useState(initialDraft);
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const evaluation = useMemo(() => evaluateRepayment(draft, ledger, currencies), [draft, ledger, currencies]);
-  const dirty = JSON.stringify(draft) !== JSON.stringify(initialDraft);
-  const requestClose = () => { if (dirty) setConfirmDiscard(true); else onClose(); };
-  const { panelRef, backdropRef, handlePanelKeyDown } = useSheetBehavior(true, requestClose, { canDismiss: !confirmDiscard });
-  const canSubmit = evaluation.repayment !== null;
-  const submit = () => { if (evaluation.repayment) onSubmit(draft, evaluation.repayment); };
-  const currency = currencies.find((c) => c.code === draft.currency);
-  const nameOfCurrency = (code: string) => currencies.find((c) => c.code === code)?.name ?? code;
-  const error = errorText(evaluation.error, draft, currency);
-  const options = allowedCurrencies(ledger).includes(draft.currency) ? allowedCurrencies(ledger) : [draft.currency, ...allowedCurrencies(ledger)];
-  const members = visibleMembers(ledger);
-  const memberOptions = (selected: string) => (members.some((m) => m.id === selected) || !selected ? members.map((m) => m.id) : [selected, ...members.map((m) => m.id)]);
-  const crossCurrency = suggestedCurrency !== null && draft.currency !== suggestedCurrency;
+  const set = (patch: Partial<RepaymentDraft>) => setDraft({ ...draft, ...patch });
+  const submit = async () => {
+    if (!evaluation.repayment || busy) return;
+    setBusy(true);
+    setSaveError(null);
+    if (await onSubmit(draft, evaluation.repayment)) return;
+    setBusy(false);
+    setSaveError(SAVE_FAILED);
+  };
 
-  if (typeof document === 'undefined') return null;
-  return createPortal(
-    <>
-      <div ref={backdropRef} className="tp-xp-sheet-backdrop" role="presentation" onClick={(e) => { if (desktop && e.target === e.currentTarget) requestClose(); }}>
-        <div ref={panelRef} className="tp-xp-sheet" data-desk={String(desktop)} role="dialog" aria-modal="true" aria-labelledby="tp-xp-repay-title"
-          tabIndex={-1} onKeyDown={handlePanelKeyDown} data-testid="repayment-sheet">
-          <form style={{ display: 'contents' }} onSubmit={(e) => { e.preventDefault(); submit(); }}>
-            {desktop ? (
-              <h2 id="tp-xp-repay-title" className="tp-xp-sheet-title">新增還款</h2>
-            ) : (
-              <div className="tp-xp-sheet-head">
-                <button type="button" className="tp-xp-headbtn" onClick={requestClose}>取消</button>
-                <h2 id="tp-xp-repay-title">新增還款</h2>
-                <button type="submit" className="tp-xp-headbtn" disabled={!canSubmit} data-testid="repayment-submit">加入</button>
-              </div>
-            )}
-            <div className="tp-xp-sheet-body">
-              <div className="tp-xp-op">
-                {suggestedCurrency !== null && <p className="tp-xp-sub" style={{ margin: '0 4px' }}>已依結算建議帶入，可以改金額或幣別。</p>}
-                <div className="tp-xp-group">
-                  <div className="tp-xp-field">
-                    <span className="tp-xp-label">付錢的人</span>
-                    <select className="tp-xp-pop" aria-label="付錢的人" value={draft.fromId} onChange={(e) => setDraft({ ...draft, fromId: e.target.value })} data-testid="repayment-from">
-                      {memberOptions(draft.fromId).map((id) => <option key={id} value={id}>{nameWithMe(ledger, id)}</option>)}
-                    </select>
-                  </div>
-                  <div className="tp-xp-field">
-                    <span className="tp-xp-label">收錢的人</span>
-                    <select className="tp-xp-pop" aria-label="收錢的人" value={draft.toId} onChange={(e) => setDraft({ ...draft, toId: e.target.value })} data-testid="repayment-to">
-                      {memberOptions(draft.toId).map((id) => <option key={id} value={id}>{nameWithMe(ledger, id)}</option>)}
-                    </select>
-                  </div>
-                </div>
-                <div className="tp-xp-group">
-                  <div className="tp-xp-field">
-                    <input className="tp-xp-amount" aria-label="金額" placeholder="0" inputMode="decimal" autoComplete="off" value={draft.amount}
-                      aria-invalid={error && evaluation.error === 'AMOUNT_FORMAT' ? true : undefined}
-                      onChange={(e) => setDraft({ ...draft, amount: e.target.value })} data-testid="repayment-amount" />
-                    <select className="tp-xp-pop" aria-label="幣別" value={draft.currency} onChange={(e) => setDraft({ ...draft, currency: e.target.value })} data-testid="repayment-currency">
-                      {options.map((code) => <option key={code} value={code}>{nameOfCurrency(code)}</option>)}
-                    </select>
-                  </div>
-                  <div className="tp-xp-field">
-                    <label htmlFor="tp-xp-repay-date">日期</label>
-                    <input id="tp-xp-repay-date" type="date" className="tp-xp-dateinput" value={draft.date} onChange={(e) => setDraft({ ...draft, date: e.target.value })} />
-                  </div>
-                  <div className="tp-xp-field">
-                    <label htmlFor="tp-xp-repay-note">備註</label>
-                    <input id="tp-xp-repay-note" className="tp-xp-text" placeholder="選填" maxLength={2000} value={draft.note} onChange={(e) => setDraft({ ...draft, note: e.target.value })} />
-                  </div>
-                </div>
-                {error && <p className="tp-xp-error" role="alert">{error}</p>}
-                {suggestedCurrency === null && options.length > 1 && (
-                  <p className="tp-xp-sub" style={{ margin: '0 4px' }}>各幣別分開結算，還款只會沖抵同一幣別的債。</p>
-                )}
-                {crossCurrency && (
-                  <p className="tp-xp-sub" style={{ margin: '0 4px' }} data-testid="repayment-cross-currency">
-                    用{nameOfCurrency(draft.currency)}還，不會沖抵{nameOfCurrency(suggestedCurrency)}的債：各幣別分開結算時兩邊都會留著，要看合併結算才會互抵。
-                  </p>
-                )}
-              </div>
-            </div>
-            {desktop && (
-              <div className="tp-xp-sheet-foot">
-                <button type="button" className="tp-btn" onClick={requestClose}>取消</button>
-                <button type="submit" className="tp-btn tp-btn-primary" disabled={!canSubmit} data-testid="repayment-submit">加入</button>
-              </div>
-            )}
-          </form>
-        </div>
-      </div>
-      <ConfirmModal
-        open={confirmDiscard}
-        title="捨棄這筆還款？"
-        message="剛才輸入的內容不會存下來。"
-        confirmLabel="捨棄"
-        cancelLabel="繼續編輯"
-        onConfirm={() => { setConfirmDiscard(false); onClose(); }}
-        onCancel={() => setConfirmDiscard(false)}
-      />
-    </>,
-    document.body,
+  const nameOfCurrency = (code: string) => currencies.find((c) => c.code === code)?.name ?? code;
+  const error = errorText(evaluation.error, draft, currencies.find((c) => c.code === draft.currency));
+  const memberError = evaluation.error === 'SAME_MEMBER' || evaluation.error === 'MEMBER_UNKNOWN' ? error : null;
+  const amountError = memberError ? null : error;
+  const members = visibleMembers(ledger).map((m) => m.id);
+  const memberOptions = (selected: string) => (members.includes(selected) || !selected ? members : [selected, ...members]).map((id) => ({ value: id, label: nameWithMe(ledger, id) }));
+
+  const hint = mode === 'fix' ? '修正後，結算會重新計算。' : suggestedCurrency !== null ? '已依結算建議帶入，可以修改。' : null;
+  const currencyHint = suggestedCurrency !== null && draft.currency !== suggestedCurrency
+    ? `用${nameOfCurrency(draft.currency)}還，不會沖抵${nameOfCurrency(suggestedCurrency)}的債；合併結算時才會互抵。`
+    : suggestedCurrency === null && allowedCurrencies(ledger).length > 1 ? '各幣別分開結算，還款只會沖抵同一幣別的債。' : null;
+
+  return (
+    <FormSheet
+      title={mode === 'fix' ? '修正還款' : '記還款'}
+      testId="repayment-sheet"
+      onClose={onClose}
+      submit={{ label: mode === 'fix' ? '儲存' : '加入', onSubmit: () => void submit(), disabled: !evaluation.repayment, busy, testId: 'repayment-submit' }}
+      dirty={JSON.stringify(draft) !== JSON.stringify(initialDraft)}
+      error={saveError}
+      errorTestId="repayment-sheet-error"
+    >
+      <FormGroup note={memberError ?? hint} noteTone={memberError ? 'error' : undefined}>
+        <FormRow label="付錢的人" testId="repayment-from" accessory={
+          <TripSelect variant="menu" ariaLabel="付錢的人" value={draft.fromId} options={memberOptions(draft.fromId)} onChange={(fromId) => set({ fromId })} />
+        } />
+        <FormRow label="收錢的人" testId="repayment-to" accessory={
+          <TripSelect variant="menu" ariaLabel="收錢的人" value={draft.toId} options={memberOptions(draft.toId)} onChange={(toId) => set({ toId })} />
+        } />
+      </FormGroup>
+      <FormGroup note={amountError ?? currencyHint} noteTone={amountError ? 'error' : undefined}>
+        <label className="tp-form-line">
+          <span className="tp-form-line-label">金額</span>
+          <input className="tp-xp-repay-amount" aria-label="金額" placeholder="0" inputMode="decimal" autoComplete="off" value={draft.amount}
+            aria-invalid={evaluation.error === 'AMOUNT_FORMAT' && !!amountError ? true : undefined}
+            onChange={(e) => set({ amount: e.target.value })} data-testid="repayment-amount" />
+        </label>
+        <FormRow label="幣別" testId="repayment-currency" accessory={
+          <TripSelect variant="menu" ariaLabel="幣別" value={draft.currency} options={currencyOptions(draft.currency, ledger, currencies)} onChange={(currency) => set({ currency })} />
+        } />
+        <FormDateRow label="日期" value={draft.date} onChange={(date) => set({ date })} testId="repayment-date" />
+      </FormGroup>
+      <FormGroup title="備註">
+        <FormTextAreaRow label="備註" placeholder="選填" maxLength={2000} value={draft.note} onChange={(note) => set({ note })} testId="repayment-note" />
+      </FormGroup>
+    </FormSheet>
   );
 }

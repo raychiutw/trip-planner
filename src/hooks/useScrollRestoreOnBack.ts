@@ -12,7 +12,7 @@
  *                       │
  *                       ├── match element with [data-scroll-anchor=X]
  *                       │       │
- *                       │       ├── rAF → scrollIntoView({ block: 'center' })
+ *                       │       ├── rAF → scrollToStop
  *                       │       └── clear state so next remount doesn't re-scroll
  *                       │
  *                       └── no anchor → noop (default browser behavior)
@@ -20,6 +20,7 @@
 
 import { useLayoutEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { scrollToStop } from '../lib/preserveScroll';
 
 export interface ScrollAnchorState {
   scrollAnchor?: string;
@@ -37,8 +38,7 @@ export function useScrollRestoreOnBack(): void {
     const raf = requestAnimationFrame(() => {
       const el = document.querySelector<HTMLElement>(`[data-scroll-anchor="${CSS.escape(anchor)}"]`);
       if (!el) return;
-      // block:'nearest' — 已在視野就不捲（不移動頁面），離屏才最小捲入。
-      el.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+      scrollToStop(el);
       // Clear state so refresh / forward nav doesn't re-scroll.
       // replace:true to avoid a new history entry.
       const { scrollAnchor: _unused, ...rest } = state ?? {};

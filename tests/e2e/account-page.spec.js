@@ -20,29 +20,27 @@ test.describe('AccountPage — Section 2', () => {
     await expect(hero).toBeVisible();
     // displayName = 'Ray', initial = 'R'
     await expect(hero).toContainText('Ray');
-    await expect(hero).toContainText('lean.lean@gmail.com');
+    await expect(hero).toContainText('demo@example.com');
     // 3 stats from /api/account/stats mock: 5 個行程 / 12 天旅程 / 3 位旅伴
     await expect(hero).toContainText('5');
     await expect(hero).toContainText('12');
     await expect(hero).toContainText('3');
   });
 
-  test('3 group settings rows render: 應用程式 / 共編 & 整合 / 帳號', async ({ page }) => {
+  test('設定分組：偏好 / 安全性 / 隱私與帳號', async ({ page }) => {
     await page.goto('/account');
     // 用 testid 抓 group label，避免 mobile viewport 下 DesktopSidebar (display:none
     // 但 DOM 仍在) / GlobalBottomNav 的 nav span 干擾 getByText 順序判定。
-    await expect(page.getByTestId('account-group-label-application')).toHaveText('應用程式');
-    await expect(page.getByTestId('account-group-label-collab')).toHaveText('共編 & 整合');
-    await expect(page.getByTestId('account-group-label-account')).toHaveText('帳號');
+    await expect(page.getByTestId(/^account-group-/).getByRole('heading')).toHaveText(['偏好', '安全性', '隱私與帳號']);
   });
 
-  test('外觀設定 row click → /account/appearance', async ({ page }) => {
+  test('外觀 row click → /account/appearance', async ({ page }) => {
     await page.goto('/account');
-    await expect(page.getByTestId('account-row-appearance')).toContainText('跟隨系統、淺色、深色');
+    await expect(page.getByTestId('account-row-appearance')).toContainText('跟隨系統');
     await page.getByTestId('account-row-appearance').click();
     await expect(page).toHaveURL(/\/account\/appearance$/);
     // AppearanceSettingsPage TitleBar
-    await expect(page.getByRole('heading', { name: '外觀設定' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '外觀', exact: true })).toBeVisible();
   });
 
   test('手動淺色覆蓋系統深色變化，重載後仍維持偏好', async ({ page }) => {
@@ -50,23 +48,23 @@ test.describe('AccountPage — Section 2', () => {
     await page.goto('/account/appearance');
     const light = page.getByTestId('appearance-theme-light');
     await light.focus();
-    await page.keyboard.press('Enter');
+    await page.keyboard.press('Space');
     await expect(light).toBeFocused();
-    await expect(light).toHaveAttribute('aria-pressed', 'true');
+    await expect(light).toBeChecked();
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.waitForTimeout(100);
     await expect(page.locator('body')).not.toHaveClass(/\bdark\b/);
     await page.reload();
-    await expect(page.getByTestId('appearance-theme-light')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('appearance-theme-light')).toBeChecked();
     await expect(page.locator('body')).not.toHaveClass(/\bdark\b/);
   });
 
   test('三種外觀選項說明系統跟隨與固定模式', async ({ page }) => {
     await page.goto('/account/appearance');
     const group = page.getByRole('group', { name: '深淺模式' });
-    await expect(group.getByRole('button', { name: '淺色' })).toBeVisible();
-    await expect(group.getByRole('button', { name: '跟隨系統' })).toBeVisible();
-    await expect(group.getByRole('button', { name: '深色' })).toBeVisible();
+    await expect(group.getByRole('radio', { name: '淺色' })).toBeVisible();
+    await expect(group.getByRole('radio', { name: '跟隨系統' })).toBeVisible();
+    await expect(group.getByRole('radio', { name: '深色' })).toBeVisible();
     await expect(page.getByText('跟隨系統會依裝置設定切換；淺色與深色會固定顯示。')).toBeVisible();
   });
 
@@ -75,7 +73,7 @@ test.describe('AccountPage — Section 2', () => {
     await page.goto('/account/appearance');
     const auto = page.getByTestId('appearance-theme-auto');
     await auto.click();
-    await expect(auto).toHaveAttribute('aria-pressed', 'true');
+    await expect(auto).toBeChecked();
     await expect(page.locator('body')).not.toHaveClass(/\bdark\b/);
     await page.emulateMedia({ colorScheme: 'dark' });
     await expect(page.locator('body')).toHaveClass(/\bdark\b/);
@@ -84,7 +82,7 @@ test.describe('AccountPage — Section 2', () => {
 
     const dark = page.getByTestId('appearance-theme-dark');
     await dark.click();
-    await expect(dark).toHaveAttribute('aria-pressed', 'true');
+    await expect(dark).toBeChecked();
     await expect(page.locator('body')).toHaveClass(/\bdark\b/);
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.emulateMedia({ colorScheme: 'light' });
@@ -92,37 +90,33 @@ test.describe('AccountPage — Section 2', () => {
     await expect(page.locator('body')).toHaveClass(/\bdark\b/);
   });
 
-  test('帳號 sheet 的外觀選擇會立即套用並保留鍵盤焦點', async ({ page, viewport }) => {
+  test('帳號 sheet 的外觀選擇會立即套用並保留鍵盤焦點', async ({ page }) => {
     await page.goto('/trips');
-    if (viewport && viewport.width < 1024) {
-      await page.getByTestId('titlebar-account').click();
-    } else {
-      await page.getByTestId('sidebar-account-card').click();
-    }
+    await page.getByTestId('titlebar-account').click();
     const sheet = page.getByRole('dialog', { name: '帳號' });
     await sheet.getByTestId('account-row-appearance').click();
     const dark = sheet.getByTestId('appearance-theme-dark');
     await dark.focus();
-    await page.keyboard.press('Enter');
+    await page.keyboard.press('Space');
     await expect(dark).toBeFocused();
-    await expect(dark).toHaveAttribute('aria-pressed', 'true');
+    await expect(dark).toBeChecked();
     await expect(page.locator('body')).toHaveClass(/\bdark\b/);
     await page.keyboard.press('Escape');
     await expect(sheet).toHaveCount(0);
     await expect(page.locator('body')).toHaveClass(/\bdark\b/);
   });
 
-  test('通知設定 row click → /account/notifications', async ({ page }) => {
+  test('通知 row click → /account/notifications', async ({ page }) => {
     await page.goto('/account');
     await expect(page.getByTestId('account-row-notifications')).toContainText('尚未開放');
     await page.getByTestId('account-row-notifications').click();
     await expect(page).toHaveURL(/\/account\/notifications$/);
-    await expect(page.getByRole('heading', { name: '通知功能尚未開放' })).toBeVisible();
-    await expect(page.getByText('以下是規劃中的通知類型，目前無法設定或接收通知。')).toBeVisible();
-    await expect(page.getByRole('list', { name: '規劃中的通知類型' }).getByRole('listitem')).toHaveCount(3);
+    await expect(page.getByRole('heading', { name: '通知', exact: true })).toBeVisible();
+    await expect(page.getByText('通知功能尚未開放，目前無法設定或接收通知。')).toBeVisible();
+    await expect(page.getByRole('group', { name: '規劃中的通知類型' }).getByText('規劃中', { exact: true })).toHaveCount(3);
     await expect(page.getByRole('switch')).toHaveCount(0);
     await expect(page.getByRole('checkbox')).toHaveCount(0);
-    await page.getByRole('button', { name: '返回' }).click();
+    await page.getByRole('button', { name: /^返回/ }).click();
     await expect(page).toHaveURL(/\/account$/);
   });
 
@@ -151,13 +145,9 @@ test.describe('AccountPage — Section 2', () => {
     await expect(page).toHaveURL(/\/account$/);
   });
 
-  test('sidebar 點 account chip → 已在 /account', async ({ page, viewport }) => {
-    if (!viewport || viewport.width < 1024) {
-      // sidebar 在 mobile 隱藏；只跑 desktop
-      test.skip();
-    }
+  test('標題列點帳號鈕 → 已在 /account', async ({ page }) => {
     await page.goto('/trips');
-    await page.getByTestId('sidebar-account-card').click();
+    await page.getByTestId('titlebar-account').click();
     await expect(page).toHaveURL(/\/account$/);
   });
 });

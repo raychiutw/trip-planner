@@ -14,6 +14,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import AuthTitleBar from '../components/auth/AuthTitleBar';
 import AuthBrandHero, { AUTH_LAYOUT_STYLES } from '../components/auth/AuthBrandHero';
 import { jsonData, typedApiRaw } from '../lib/api/typed';
 import InlineError from '../components/shared/InlineError';
@@ -22,11 +23,8 @@ import PasswordToggle, { usePasswordVisibility } from '../components/auth/Passwo
 const SCOPED_STYLES = `
 .tp-auth-shell {
   display: flex; align-items: center; justify-content: center;
-  min-height: 100dvh; padding: 48px 24px;
-  background:
-    radial-gradient(circle at 20% 0%, rgba(138, 96, 56, 0.06), transparent 50%),
-    radial-gradient(circle at 80% 100%, rgba(138, 96, 56, 0.04), transparent 50%),
-    var(--color-secondary);
+  min-height: 100dvh; padding: calc(var(--titlebar-h) + env(safe-area-inset-top, 0px) + 16px) 24px 48px;
+  background: var(--color-background);
 }
 ${AUTH_LAYOUT_STYLES}
 /* 個資條款同意勾選框。觸控區給足 44px（HIG），label 整塊可點。 */
@@ -43,10 +41,12 @@ ${AUTH_LAYOUT_STYLES}
   cursor: pointer;
 }
 .tp-signup-consent label {
-  min-height: 44px; display: flex; align-items: center; flex-wrap: wrap;
+  position: relative; min-height: 44px; display: flex; align-items: center; flex-wrap: wrap;
   line-height: 1.6; cursor: pointer;
 }
-.tp-signup-consent a { color: var(--color-accent-text); }
+.tp-signup-consent label::before { content: ''; position: absolute; inset: 0 0 0 -30px; }
+.tp-signup-consent a { position: relative; color: var(--color-accent-text); }
+.tp-signup-consent a::after { content: ''; position: absolute; inset: -12px 0; }
 .tp-signup-consent-hint {
   margin: -10px 0 0;
   font-size: var(--font-size-caption2);
@@ -55,7 +55,7 @@ ${AUTH_LAYOUT_STYLES}
 
 .tp-auth-card {
   width: 100%; max-width: 440px;
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-xl);
   padding: 40px 36px;
@@ -66,12 +66,8 @@ ${AUTH_LAYOUT_STYLES}
   margin-bottom: 28px;
   font-size: var(--font-size-headline); font-weight: 800; letter-spacing: -0.02em;
 }
-.tp-auth-brand-dot { color: var(--color-accent); }
+.tp-auth-brand-dot { color: var(--color-accent-text); }
 .tp-auth-headline { text-align: center; margin-bottom: 28px; }
-.tp-auth-headline h1 {
-  font-size: var(--font-size-title2); font-weight: 800;
-  letter-spacing: -0.01em; margin: 0 0 6px;
-}
 .tp-auth-headline p {
   color: var(--color-muted);
   font-size: var(--font-size-subheadline);
@@ -80,7 +76,6 @@ ${AUTH_LAYOUT_STYLES}
 
 /* .tp-form / .tp-form-row 移到 css/tokens.css；用 .tp-form--auth 拉高觸控尺寸。 */
 
-/* .tp-btn family 移到 css/tokens.css 共用。 */
 
 .tp-banner {
   display: flex; gap: 12px; padding: 14px 16px;
@@ -248,6 +243,7 @@ export default function SignupPage() {
   return (
     <main className="tp-auth-shell" data-testid="signup-page">
       <style>{SCOPED_STYLES}</style>
+      <AuthTitleBar title="建立帳號" leading={{ kind: 'back', href: invitationToken ? `/login?invitation=${encodeURIComponent(invitationToken)}` : '/login', label: '返回登入' }} split />
       <div className="tp-auth-form-side">
         <div className="tp-auth-card">
         <div className="tp-auth-brand">
@@ -255,7 +251,6 @@ export default function SignupPage() {
           <span>Tripline</span>
         </div>
         <div className="tp-auth-headline">
-          <h1>建立帳號</h1>
           <p>用電子郵件 + 密碼註冊，開始規劃你的旅行</p>
         </div>
 
@@ -347,7 +342,7 @@ export default function SignupPage() {
 
           <button
             type="submit"
-            className="tp-btn tp-btn-primary"
+            className="tp-btn tp-btn-primary tp-btn-block"
             disabled={submitting || !privacyConsent}
             aria-describedby={!privacyConsent ? 'signup-consent-hint' : undefined}
             data-testid="signup-submit"

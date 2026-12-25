@@ -13,21 +13,20 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import AuthTitleBar from '../components/auth/AuthTitleBar';
 import AuthBrandHero, { AUTH_LAYOUT_STYLES } from '../components/auth/AuthBrandHero';
 import { typedApiRaw } from '../lib/api/typed';
 
 const SCOPED_STYLES = `
 .tp-verify-shell {
   display: flex; align-items: center; justify-content: center;
-  min-height: 100dvh; padding: 48px 24px;
-  background:
-    radial-gradient(circle at 20% 0%, rgba(138, 96, 56, 0.06), transparent 50%),
-    var(--color-secondary);
+  min-height: 100dvh; padding: calc(var(--titlebar-h) + env(safe-area-inset-top, 0px) + 16px) 24px 48px;
+  background: var(--color-background);
 }
 ${AUTH_LAYOUT_STYLES}
 .tp-verify-card {
   width: 100%; max-width: 440px;
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-xl);
   padding: 40px 36px;
@@ -37,14 +36,14 @@ ${AUTH_LAYOUT_STYLES}
 .tp-verify-icon-circle {
   width: 72px; height: 72px;
   border-radius: var(--radius-full);
-  background: var(--color-accent-subtle);
+  background: var(--color-accent-bg);
   /* ⚠ 這裡**刻意保留** --color-accent，不要跟著本頁其他兩處一起換深變體（#1157）：
    * 裡面是 aria-hidden 的純裝飾信封 svg（:171），旁邊就有標題與說明文字承載語意。
    * WCAG 1.4.11 把 pure decoration 列為明文例外，所以這裡沒有法規門檻；3:1 是自訂下限
    * （實測 3.24:1），留著是因為 svg 哪天不再是裝飾，1.4.11 就真的適用、門檻正好 3:1。
    * 硬套深色會在淺圓底上過深、與同頁其他圖示不協調。同 #1156 對兩個柔褐裝飾圖示的取捨。
    * 例外成立的前提有兩個 —— svg 仍是 aria-hidden、對比仍 ≥3:1。任一垮掉就要改。 */
-  color: var(--color-accent);
+  color: var(--color-accent-text);
   display: grid; place-items: center;
   margin: 0 auto 20px;
 }
@@ -68,11 +67,9 @@ ${AUTH_LAYOUT_STYLES}
 }
 .tp-verify-banner {
   display: flex; gap: 12px;
-  background: var(--color-accent-subtle);
-  /* 底是同色系淡底（tonal）→ 走 -text-on-tonal（DESIGN.md §Color Approach 通則）。
-   * 原本直接用 --color-accent 疊 --color-accent-subtle 只有 3.24:1，低於 AA 的 4.5；
-   * 換成 --color-accent-text-on-tonal 後 5.76:1。#1157 */
-  color: var(--color-accent-text-on-tonal);
+  background: var(--color-accent-bg);
+  /* 底是同色系淡底（tonal）→ 走 --color-accent-text（DESIGN.md §Color Approach 通則），不用 --color-accent。#1157 */
+  color: var(--color-accent-text);
   padding: 14px 16px;
   border-radius: var(--radius-md);
   font-size: var(--font-size-subheadline);
@@ -82,16 +79,14 @@ ${AUTH_LAYOUT_STYLES}
 .tp-verify-banner svg { flex-shrink: 0; width: 20px; height: 20px; margin-top: 1px; }
 .tp-verify-recovery-row { text-align: left; margin-bottom: 12px; }
 
-/* .tp-btn family 移到 css/tokens.css 共用。EmailVerifyPending 用 .tp-btn-block .tp-btn-lg + margin-bottom:12 (per-button)。 */
-.tp-btn { margin-bottom: 12px; }
+.tp-verify-card .tp-btn { margin-bottom: 12px; }
 
 .tp-verify-footer {
   text-align: center; margin-top: 16px;
   font-size: var(--font-size-footnote); color: var(--color-muted);
 }
 .tp-verify-footer a {
-  /* 底是頁面色（--color-background）→ 走 -text（非 -text-on-tonal）。原本 --color-accent
-   * 疊頁面底只有 3.65:1；換成 --color-accent-text 後 5.35:1。#1157 */
+  /* 底是頁面色（--color-background）→ 走 --color-accent-text，不用 --color-accent。#1157 */
   color: var(--color-accent-text);
   font-weight: 600;
   text-decoration: none;
@@ -188,6 +183,7 @@ export default function EmailVerifyPendingPage() {
   return (
     <main className="tp-verify-shell" data-testid="verify-pending-page">
       <style>{SCOPED_STYLES}</style>
+      <AuthTitleBar title="查看信箱" leading={{ kind: 'back', href: '/login', label: '返回登入' }} split />
       <div className="tp-verify-form-side">
         <div className="tp-verify-card">
         <div className="tp-verify-icon-circle">
@@ -196,7 +192,7 @@ export default function EmailVerifyPendingPage() {
             <polyline points="22,6 12,13 2,6" />
           </svg>
         </div>
-        <h1 className="tp-verify-title">{hasSentContext ? '查看你的信箱' : '重新取得驗證信'}</h1>
+        <h2 className="tp-verify-title">{hasSentContext ? '查看你的信箱' : '重新取得驗證信'}</h2>
         <p className="tp-verify-subtitle">{hasSentContext ? '我們已寄出驗證信到' : '輸入註冊時使用的電子郵件，重新取得驗證信'}</p>
         <p className="tp-verify-email" data-testid="verify-email">{safeEmail || '（沒有電子郵件）'}</p>
 
@@ -208,7 +204,7 @@ export default function EmailVerifyPendingPage() {
           <div>驗證連結寄出後 24 小時內有效。記得檢查垃圾信件夾。</div>
         </div>
 
-        {hasSentContext && <a className="tp-btn tp-btn-primary" href="mailto:" data-testid="verify-open-mail">
+        {hasSentContext && <a className="tp-btn tp-btn-primary tp-btn-block" href="mailto:" data-testid="verify-open-mail">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
             <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
           </svg>
@@ -235,7 +231,7 @@ export default function EmailVerifyPendingPage() {
           )}
           <button
             type="submit"
-            className="tp-btn"
+            className="tp-btn tp-btn-block"
             disabled={cooldown > 0 || resending || !safeEmail}
             aria-live="off"
             data-testid="verify-resend"

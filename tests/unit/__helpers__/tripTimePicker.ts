@@ -25,6 +25,6 @@ export function pickTime(wrapperTestId: string, hhmm: string): void {
 
   fireEvent.click(trigger); // 開 popover
   clickCell(`[data-h="${hh}"]`);
-  fireEvent.click(trigger);
+  if (!document.querySelector('[data-m]')) fireEvent.click(trigger);
   clickCell(`[data-m="${mm}"]`);
 }

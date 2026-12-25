@@ -25,7 +25,7 @@ const SCOPED_STYLES = `
 .tp-input-modal {
   width: min(420px, 100%);
   border-radius: var(--radius-xl);
-  background: var(--color-background);
+  background: var(--color-secondary);
   color: var(--color-foreground);
   box-shadow: var(--shadow-lg);
   border: 1px solid var(--color-border);
@@ -56,7 +56,7 @@ const SCOPED_STYLES = `
   padding: 10px 12px;
   border: 1.5px solid var(--color-border-control);
   border-radius: var(--radius-md);
-  background: var(--color-background);
+  background: var(--color-secondary);
   color: var(--color-foreground);
   margin-bottom: 20px;
   box-sizing: border-box;
@@ -66,37 +66,6 @@ const SCOPED_STYLES = `
 
 .tp-input-actions {
   display: flex; gap: 8px; justify-content: flex-end;
-}
-.tp-input-btn {
-  font: inherit;
-  font-size: var(--font-size-callout);
-  font-weight: 600;
-  padding: 10px 18px;
-  border-radius: var(--radius-full);
-  cursor: pointer;
-  min-height: 44px;
-  transition: filter 120ms;
-}
-.tp-input-btn-cancel {
-  background: var(--color-secondary);
-  color: var(--color-foreground);
-  border: 1px solid var(--color-border-control);
-}
-.tp-input-btn-cancel:hover { background: var(--color-hover); }
-.tp-input-btn-confirm {
-  background: var(--color-accent-fill);
-  color: var(--color-accent-foreground);
-  border: 1px solid var(--color-accent-fill);
-}
-.tp-input-btn-confirm:hover { filter: brightness(0.92); }
-.tp-input-btn-confirm:focus-visible {
-  outline: 2px solid var(--color-focus-ring);
-  outline-offset: 2px;
-  box-shadow: 0 0 0 2px var(--color-background);
-}
-.tp-input-btn-confirm:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 `;
 
@@ -206,7 +175,7 @@ export default function InputModal({
           <div className="tp-input-actions">
             <button
               type="button"
-              className="tp-input-btn tp-input-btn-cancel"
+              className="tp-input-btn tp-btn tp-input-btn-cancel"
               onClick={onCancel}
               data-testid="input-modal-cancel"
             >
@@ -214,7 +183,7 @@ export default function InputModal({
             </button>
             <button
               type="button"
-              className="tp-input-btn tp-input-btn-confirm"
+              className="tp-input-btn tp-btn tp-input-btn-confirm tp-btn-primary"
               onClick={submit}
               disabled={!canConfirm}
               data-testid="input-modal-confirm"

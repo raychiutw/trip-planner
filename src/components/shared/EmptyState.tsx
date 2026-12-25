@@ -52,13 +52,13 @@ export default function EmptyState({
       {message && <p className="empty-message">{message}</p>}
       {showCta && (
         ctaHref ? (
-          <a className="empty-cta-btn" href={ctaHref} data-testid={ctaTestId}>
+          <a className="empty-cta-btn tp-btn tp-btn-primary" href={ctaHref} data-testid={ctaTestId}>
             {ctaLabel}
           </a>
         ) : (
           <button
             type="button"
-            className="empty-cta-btn"
+            className="empty-cta-btn tp-btn tp-btn-primary"
             onClick={onCta}
             data-testid={ctaTestId}
           >

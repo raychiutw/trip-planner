@@ -101,7 +101,10 @@ function ToastBubble({ toast }: { toast: ToastItem }) {
       role={toast.type === 'error' ? 'alert' : 'status'}
       aria-atomic="true"
     >
-      <span className="truncate">{toast.message}</span>
+      <span className={toast.action ? undefined : 'truncate'}>{toast.message}</span>
+      {toast.action && (
+        <button type="button" className="tp-toast-action tp-btn tp-btn-inline" onClick={() => { dismissToast(toast.id); toast.action!.onClick(); }}>{toast.action.label}</button>
+      )}
     </div>
   );
 }

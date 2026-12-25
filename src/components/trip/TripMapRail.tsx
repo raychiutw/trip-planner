@@ -53,7 +53,7 @@ const SCOPED_STYLES = `
   border-radius: var(--radius-lg);
   overflow: hidden;
   border: 1px solid var(--color-border);
-  background: var(--color-secondary);
+  background: var(--color-background);
 }
 .trip-map-rail > * {
   width: 100%;

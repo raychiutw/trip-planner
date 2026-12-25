@@ -21,6 +21,6 @@ it('shows a location-specific empty state when a trip has a stop without coordin
     <Route path="/trip/:tripId/map" element={<MapPage />} />
   </Routes></MemoryRouter>);
 
-  expect((await screen.findAllByText('景點尚未設定位置')).length).toBeGreaterThan(0);
-  expect(screen.queryByText('這趟行程尚無景點')).not.toBeInTheDocument();
+  expect((await screen.findAllByText('停留點尚未設定位置')).length).toBeGreaterThan(0);
+  expect(screen.queryByText('這趟行程尚無停留點')).not.toBeInTheDocument();
 });

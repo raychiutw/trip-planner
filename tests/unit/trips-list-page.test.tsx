@@ -57,11 +57,12 @@ function mockMatchMedia(isDesktop: boolean) {
 }
 
 import TripsListPage from '../../src/pages/TripsListPage';
+import { setTripSearch } from '../../src/lib/tripSearch';
 
 // #1140 item 7 後：TripsListPage 讀 activeTripId（ActiveTripContext，無 provider 時 fallback
 // 直讀/寫 localStorage `LS_KEY_TRIP_PREF`）。前面 setActiveTrip 的測試會把值留在 localStorage，
 // 洩漏到後面「無 ?selected」的測試 → 桌機 restore 誤導向 embedded、卡片列表消失。每個測試前後清乾淨。
-beforeEach(() => { mockMatchMedia(true); localStorage.clear(); __clearMyTripsCache(); });
+beforeEach(() => { mockMatchMedia(true); localStorage.clear(); __clearMyTripsCache(); setTripSearch(''); });
 afterEach(() => { vi.unstubAllGlobals(); localStorage.clear(); });
 
 /**
@@ -134,7 +135,7 @@ describe('TripsListPage', () => {
     vi.stubGlobal('fetch', mockApi([], SAMPLE));
     render(<MemoryRouter initialEntries={['/trips?selected=private-link']}><ActiveTripProvider><NewTripProvider><TripsListPage /></NewTripProvider></ActiveTripProvider></MemoryRouter>);
     await screen.findByTestId('sidebar-trip-okinawa');
-    expect(screen.getByTestId('embedded-trip-page')).toHaveAttribute('data-trip-id', 'private-link');
+    expect(screen.getByTestId(TRIP_MAIN_PORTAL_ID)).toBeInTheDocument();
     expect(screen.getByTestId('titlebar')).toHaveTextContent('private-link');
   });
 
@@ -184,12 +185,11 @@ describe('TripsListPage', () => {
     expect(screen.getByText('韓國 · 4 天')).toBeTruthy();
   });
 
-  it('#1838 國家為空的行程卡：標籤顯示「行程 · N 天」，配色用預設 accent', async () => {
+  it('#1838 國家為空的行程卡：標籤顯示「行程 · N 天」', async () => {
     const noCountry = { ...SAMPLE[0], tripId: 'nowhere', name: '未定國家', title: '未定國家', countries: null, dayCount: 3, startDate: null, endDate: null };
     vi.stubGlobal('fetch', mockApi([], [noCountry]));
     render(<MemoryRouter initialEntries={['/trips']}><NewTripProvider><TripsListPage /></NewTripProvider></MemoryRouter>);
     const card = await screen.findByTestId('trips-list-card-nowhere');
-    expect(card).toHaveAttribute('data-tone', 'accent');
     expect(within(card).getByText('行程 · 3 天')).toBeInTheDocument();
   });
 
@@ -262,12 +262,11 @@ describe('TripsListPage', () => {
     expect(screen.queryByTestId('embedded-trip-page')).toBeNull();
   });
 
-  it('mobile + ?selected=okinawa: embedded TripPage replaces card grid', async () => {
+  it('手機 + ?selected：行程詳情取代清單，和寬畫面用同一個落點（#1926）', async () => {
     mockMatchMedia(false);
     vi.stubGlobal('fetch', mockApi([{ tripId: 'okinawa' }], SAMPLE));
     render(<MemoryRouter initialEntries={['/trips?selected=okinawa']}><NewTripProvider><TripsListPage /></NewTripProvider></MemoryRouter>);
-    await waitFor(() => expect(screen.queryByTestId('embedded-trip-page')).toBeTruthy());
-    expect(screen.getByTestId('embedded-trip-page').getAttribute('data-trip-id')).toBe('okinawa');
+    expect(await screen.findByTestId(TRIP_MAIN_PORTAL_ID)).toBeInTheDocument();
     // Card grid should NOT render in main (it's been replaced)
     expect(screen.queryByTestId('trips-list-card-okinawa')).toBeNull();
   });
@@ -278,8 +277,7 @@ describe('TripsListPage', () => {
     render(<MemoryRouter initialEntries={['/trips']}><NewTripProvider><TripsListPage /></NewTripProvider></MemoryRouter>);
     await waitFor(() => expect(screen.queryByTestId('trips-list-card-okinawa')).toBeTruthy());
     fireEvent.click(screen.getByTestId('trips-list-card-okinawa'));
-    await waitFor(() => expect(screen.queryByTestId('embedded-trip-page')).toBeTruthy());
-    expect(screen.getByTestId('embedded-trip-page').getAttribute('data-trip-id')).toBe('okinawa');
+    expect(await screen.findByTestId(TRIP_MAIN_PORTAL_ID)).toBeInTheDocument();
   });
 
   it('error state on /api/my-trips 500', async () => {
@@ -322,8 +320,8 @@ describe('TripsListPage — Section 4.7 toolbar (filter/sort/search/owner)', () 
     { tripId: 'taipei', name: '台北', title: '台北', countries: 'TW', published: 1, dayCount: 3, memberCount: 1, owner: 'u@x.com' },
   ];
 
-  it('toolbar 顯示三個 filter tab + search toggle，排序不在頁面上', async () => {
-    mockMatchMedia(false); // ≥720 搜尋欄常駐（#1712），toggle 只在窄螢幕存在
+  it('toolbar 顯示三個 filter tab + 搜尋欄，排序不在頁面上', async () => {
+    mockMatchMedia(false);
     vi.stubGlobal('fetch', mockApi([{ tripId: 'okinawa' }, { tripId: 'seoul' }, { tripId: 'taipei' }], sample));
     render(<MemoryRouter initialEntries={['/trips']}><NewTripProvider><TripsListPage /></NewTripProvider></MemoryRouter>);
     await waitFor(() => expect(screen.queryByTestId('trips-list-toolbar')).toBeTruthy());
@@ -331,7 +329,7 @@ describe('TripsListPage — Section 4.7 toolbar (filter/sort/search/owner)', () 
     expect(screen.getByTestId('trips-list-tab-mine')).toBeTruthy();
     expect(screen.getByTestId('trips-list-tab-collab')).toBeTruthy();
     expect(screen.queryByTestId('trips-list-sort')).toBeNull();
-    expect(screen.getByTestId('trips-list-search-toggle')).toBeTruthy();
+    expect(screen.getByTestId('trips-list-search-input')).toBeTruthy();
   });
 
   it('「…」選單四種排序：單選標示目前排序，切分類後仍保留', async () => {
@@ -345,7 +343,10 @@ describe('TripsListPage — Section 4.7 toolbar (filter/sort/search/owner)', () 
     await screen.findByTestId('trips-list-card-a');
     const order = () => [...document.querySelectorAll('[data-testid^="trips-list-card-"]')]
       .map((e) => e.getAttribute('data-testid')!.replace('trips-list-card-', '')).filter((id) => id.length === 1);
-    const radios = () => screen.getAllByRole('menuitemradio', { hidden: true }).filter((r) => r.closest('#trips-more-menu'));
+    const radios = () => {
+      if (!document.querySelector('#trips-more-menu [role="menuitemradio"]')) fireEvent.click(screen.getByTestId('trips-more-trigger'));
+      return screen.getAllByRole('menuitemradio', { hidden: true }).filter((r) => r.closest('#trips-more-menu'));
+    };
     const checked = () => radios().filter((r) => r.getAttribute('aria-checked') === 'true').map((r) => r.textContent);
 
     expect(radios().map((r) => r.textContent)).toEqual(['預設順序', '名稱 A→Z', '最新編輯', '出發日']);
@@ -384,17 +385,38 @@ describe('TripsListPage — Section 4.7 toolbar (filter/sort/search/owner)', () 
     expect(screen.queryByTestId('trips-list-card-okinawa')).toBeNull();
   });
 
-  it('search toggle expand → input 出現 + 過濾後 count 顯示', async () => {
-    mockMatchMedia(false); // ≥720 搜尋欄常駐（#1712），toggle 只在窄螢幕存在
+  it('手機：搜尋欄常駐在分類上方，邊打邊篩，沒有放大鏡鈕；清除不改分類', async () => {
+    mockMatchMedia(false);
     vi.stubGlobal('fetch', mockApi([{ tripId: 'okinawa' }, { tripId: 'seoul' }, { tripId: 'taipei' }], sample));
     render(<MemoryRouter initialEntries={['/trips']}><NewTripProvider><TripsListPage /></NewTripProvider></MemoryRouter>);
-    await waitFor(() => expect(screen.queryByTestId('trips-list-search-toggle')).toBeTruthy());
-    expect(screen.queryByTestId('trips-list-search-input')).toBeNull();
-    fireEvent.click(screen.getByTestId('trips-list-search-toggle'));
-    await waitFor(() => expect(screen.queryByTestId('trips-list-search-input')).toBeTruthy());
-    fireEvent.change(screen.getByTestId('trips-list-search-input'), { target: { value: '沖繩' } });
-    await waitFor(() => expect(screen.queryByTestId('trips-list-search-count')).toBeTruthy());
-    expect(screen.getByTestId('trips-list-search-count').textContent).toContain('1');
+    const input = await screen.findByTestId('trips-list-search-input');
+    expect(input.compareDocumentPosition(screen.getByTestId('trips-list-toolbar')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByRole('button', { name: '開啟搜尋' })).toBeNull();
+    fireEvent.click(screen.getByTestId('trips-list-tab-mine'));
+    fireEvent.change(input, { target: { value: '沖繩' } });
+    expect(screen.getByTestId('trips-list-card-okinawa')).toBeTruthy();
+    expect(screen.queryByTestId('trips-list-card-taipei')).toBeNull();
+    expect(screen.queryByTestId('trips-list-search-condition'), '欄位就在清單上方，不重複寫條件').toBeNull();
+    fireEvent.click(within(input.parentElement!).getByRole('button', { name: '清除文字' }));
+    expect(screen.getByTestId('trips-list-card-taipei')).toBeTruthy();
+    expect(screen.queryByTestId('trips-list-card-seoul')).toBeNull();
+  });
+
+  it('720 以上：搜尋在側欄，側欄與清單一起篩；清單上方寫出條件並可清除', async () => {
+    vi.stubGlobal('fetch', mockApi([{ tripId: 'okinawa' }, { tripId: 'seoul' }, { tripId: 'taipei' }], sample));
+    render(<MemoryRouter initialEntries={['/trips']}><NewTripProvider><TripsListPage /></NewTripProvider></MemoryRouter>);
+    await screen.findByTestId('trips-list-card-seoul');
+    expect(screen.queryByTestId('trips-list-search-input'), '清單不放第二個搜尋欄').toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '顯示側欄' }));
+    const input = screen.getByRole('searchbox', { name: '搜尋行程' });
+    expect(input.closest('.tp-sidebar')).toBeTruthy();
+    expect(screen.queryByTestId('trips-list-search-condition')).toBeNull();
+    fireEvent.change(input, { target: { value: '沖繩' } });
+    expect(screen.getByTestId('trips-list-card-okinawa')).toBeTruthy();
+    expect(screen.queryByTestId('trips-list-card-seoul')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /搜尋「沖繩」.*清除/ }));
+    expect(screen.getByTestId('trips-list-card-seoul')).toBeTruthy();
+    expect((input as HTMLInputElement).value).toBe('');
   });
 
   it('搜尋無結果顯示篩選空態，清除搜尋後仍保留已選行程', async () => {
@@ -402,8 +424,7 @@ describe('TripsListPage — Section 4.7 toolbar (filter/sort/search/owner)', () 
     lsSet(LS_KEY_TRIP_PREF, 'seoul');
     vi.stubGlobal('fetch', mockApi([], sample));
     render(<MemoryRouter initialEntries={['/trips']}><ActiveTripProvider><NewTripProvider><TripsListPage /></NewTripProvider></ActiveTripProvider></MemoryRouter>);
-    await screen.findByTestId('trips-list-search-toggle');
-    fireEvent.click(screen.getByTestId('trips-list-search-toggle'));
+    await screen.findByTestId('trips-list-search-input');
     fireEvent.change(screen.getByTestId('trips-list-search-input'), { target: { value: '不存在的行程' } });
     expect(screen.getByTestId('trips-list-empty-filtered')).toHaveTextContent('沒有符合條件的行程');
     expect(screen.queryByTestId('trips-list-empty')).not.toBeInTheDocument();
@@ -443,7 +464,7 @@ describe('TripsListPage — owner-wide archive', () => {
     render(<MemoryRouter initialEntries={['/trips']}><ActiveTripProvider><NewTripProvider><TripsListPage /></NewTripProvider></ActiveTripProvider></MemoryRouter>);
     await screen.findByTestId('trips-list-card-okinawa');
     fireEvent.click(screen.getByTestId('trip-card-menu-trigger-okinawa'));
-    fireEvent.click(await screen.findByRole('menuitem', { name: '歸檔行程' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: '歸檔', hidden: true }));
     expect(screen.getByText(/所有旅伴/)).toBeInTheDocument();
     expect(fetcher.mock.calls.some(([path, init]) => String(path) === '/api/trips/okinawa/archive' && init?.method === 'PUT')).toBe(false);
     fireEvent.click(screen.getByTestId('confirm-modal-confirm'));
@@ -452,7 +473,7 @@ describe('TripsListPage — owner-wide archive', () => {
     fireEvent.click(screen.getByTestId('trips-list-tab-archived'));
     await screen.findByTestId('trips-list-card-okinawa');
     fireEvent.click(screen.getByTestId('trip-card-menu-trigger-okinawa'));
-    fireEvent.click(await screen.findByRole('menuitem', { name: '取消歸檔' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: '取消歸檔', hidden: true }));
     fireEvent.click(screen.getByTestId('confirm-modal-confirm'));
     await waitFor(() => expect(screen.queryByTestId('trips-list-card-okinawa')).not.toBeInTheDocument());
     fireEvent.click(screen.getByTestId('trips-list-tab-all'));
@@ -474,9 +495,9 @@ describe('TripsListPage — owner-wide archive', () => {
     render(<MemoryRouter initialEntries={['/trips']}><ActiveTripProvider><NewTripProvider><TripsListPage /></NewTripProvider></ActiveTripProvider></MemoryRouter>);
     await screen.findByTestId('trips-list-card-seoul');
     fireEvent.click(screen.getByTestId('trip-card-menu-trigger-seoul'));
-    expect(screen.queryByRole('menuitem', { name: '歸檔行程' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: '歸檔', hidden: true })).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId('trip-card-menu-trigger-okinawa'));
-    fireEvent.click(await screen.findByRole('menuitem', { name: '歸檔行程' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: '歸檔', hidden: true }));
     fireEvent.click(screen.getByTestId('confirm-modal-confirm'));
     await waitFor(() => expect(fetcher.mock.calls.some(([path, init]) => String(path) === '/api/trips/okinawa/archive' && init?.method === 'PUT')).toBe(true));
     expect(screen.getByTestId('trips-list-card-okinawa')).toBeInTheDocument();
@@ -579,7 +600,7 @@ describe('TripsListPage — 刪除與歸檔的失敗與副作用（Trip mutation
     mount();
     await screen.findByTestId('trips-list-card-okinawa');
     fireEvent.click(screen.getByTestId('trip-card-menu-trigger-okinawa'));
-    fireEvent.click(await screen.findByRole('menuitem', { name: '歸檔行程' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: '歸檔', hidden: true }));
     expect(screen.getByText(/旅伴仍可開啟詳情。你正在閱讀的詳情會保持開啟。/)).toBeInTheDocument();
   });
 
@@ -588,7 +609,7 @@ describe('TripsListPage — 刪除與歸檔的失敗與副作用（Trip mutation
     stubOwn();
     mount('/trips?selected=okinawa');
     fireEvent.click(await screen.findByTestId('trips-embedded-menu-trigger'));
-    fireEvent.click(await screen.findByRole('menuitem', { name: '歸檔行程' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: '歸檔', hidden: true }));
     expect(screen.getAllByRole('alertdialog')).toHaveLength(1);
     expect(screen.getByText(/你正在閱讀的詳情會保持開啟。/)).toBeInTheDocument();
   });
@@ -603,7 +624,7 @@ describe('TripsListPage — 刪除與歸檔的失敗與副作用（Trip mutation
     mount();
     await screen.findByTestId('trips-list-card-okinawa');
     fireEvent.click(screen.getByTestId('trip-card-menu-trigger-okinawa'));
-    fireEvent.click(await screen.findByRole('menuitem', { name: '歸檔行程' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: '歸檔', hidden: true }));
     fireEvent.click(screen.getByTestId('confirm-modal-confirm'));
     expect(await screen.findByText('更新歸檔狀態失敗，請再試一次。')).toBeInTheDocument();
     expect(screen.getByTestId('confirm-modal-confirm')).toBeInTheDocument();

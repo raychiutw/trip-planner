@@ -1,6 +1,6 @@
 /**
  * Share nice-to-haves PR-B (OG) + PR-C (hardening) — structural contracts.
- * B1 OG meta injection, C2 clone per-IP gate, C4 createdAt parseUtcDate, C1/C3 cron wiring.
+ * B1 OG meta injection, C2 clone per-IP gate, C1/C3 cron wiring.
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
@@ -26,14 +26,3 @@ describe('B1 — /s/:token OG meta injection', () => {
     expect(routes.include).toContain('/s/*');
   });
 });
-
-
-describe('C4 — share card createdAt via parseUtcDate (no raw UTC slice)', () => {
-  const MODAL = read('src/components/share/ShareLinkModal.tsx');
-  it('uses parseUtcDate-backed fmtCreated, not a raw createdAt string slice', () => {
-    expect(MODAL).toMatch(/import \{ parseUtcDate \}/);
-    expect(MODAL).toMatch(/fmtCreated\(l\.createdAt\)/);
-    expect(MODAL).not.toMatch(/createdAt \?\? ''\)\.slice/);
-  });
-});
-

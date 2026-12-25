@@ -19,7 +19,6 @@ const CASES: Array<[string, string, string, number?]> = [
   ['src/pages/ExplorePage.tsx', '.explore-subtab-count', '探索子分頁計數（單字元）'],
   ['src/pages/ExplorePage.tsx', '.explore-load-more.is-end', '探索結尾提示'],
   ['src/pages/PoiFavoritesPage.tsx', '.favorites-chip-count', '收藏分類計數（單字元）'],
-  ['src/pages/AddEntryPage.tsx', '.tp-add-entry-section', '新增景點的預覽區塊'],
   ['src/pages/LoginPage.tsx', '.tp-bs-footnote', '登入 hero 頁尾（0.6 時只有 3.7）', FOOTNOTE_MIN_OPACITY],
   ['src/components/auth/AuthBrandHero.tsx', '.tp-bs-footnote', '註冊／忘記密碼 hero 頁尾（與 LoginPage 同形的另一份）', FOOTNOTE_MIN_OPACITY],
 ];

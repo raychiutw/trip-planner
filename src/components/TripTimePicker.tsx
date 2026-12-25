@@ -1,15 +1,16 @@
 /**
  * TripTimePicker — terracotta-themed time picker (replaces native type="time").
  *
- * Variant: tp-input-short solo trigger (22px bold center, 44px tap target).
+ * Trigger: 22px bold center, 44px tap target.
  * Popover: two-column scrolling lists (hour 00-23 + minute 00/05/10/.../55).
  * Wraps `@headlessui/react` Popover for portal positioning + outside-click + a11y.
  *
  * I/O: "HH:MM" string. Empty string ("") => placeholder shown.
  */
-import { useEffect, useId, useMemo, useRef } from 'react';
+import { useId, useMemo } from 'react';
 import { Popover, PopoverButton, PopoverPanel } from '@headlessui/react';
 
+import TripTimeColumns, { parseHHMM } from './TripTimeColumns';
 import { TRIP_TIME_PICKER_STYLES } from './TripTimePicker.styles';
 
 export interface TripTimePickerProps {
@@ -25,18 +26,6 @@ export interface TripTimePickerProps {
   clearable?: boolean;
   className?: string;
   id?: string;
-}
-
-const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'));
-
-function parseHHMM(s: string): { hh: string; mm: string } | null {
-  const m = s.match(/^(\d{2}):(\d{2})$/);
-  if (!m) return null;
-  const hh = Number(m[1]);
-  const mm = Number(m[2]);
-  if (!Number.isFinite(hh) || !Number.isFinite(mm)) return null;
-  if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return null;
-  return { hh: m[1]!, mm: m[2]! };
 }
 
 export function TripTimePicker({
@@ -57,22 +46,10 @@ export function TripTimePicker({
   const display = parsed ? `${parsed.hh}:${parsed.mm}` : placeholder;
   const isPlaceholder = !parsed;
 
-  const minutes = useMemo(
-    () =>
-      Array.from({ length: Math.ceil(60 / minuteStep) }, (_, i) =>
-        String(i * minuteStep).padStart(2, '0'),
-      ),
-    [minuteStep],
-  );
-
-  const hourColRef = useRef<HTMLDivElement>(null);
-  const minuteColRef = useRef<HTMLDivElement>(null);
-
   return (
     <Popover className={`tp-time-picker ${className ?? ''}`.trim()}>
-      {({ open, close }) => (
+      {({ close }) => (
         <TimePickerBody
-          open={open}
           close={close}
           triggerId={triggerId}
           ariaLabel={ariaLabel}
@@ -80,10 +57,8 @@ export function TripTimePicker({
           disabled={disabled}
           display={display}
           isPlaceholder={isPlaceholder}
-          parsed={parsed}
-          minutes={minutes}
-          hourColRef={hourColRef}
-          minuteColRef={minuteColRef}
+          value={value}
+          minuteStep={minuteStep}
           onChange={onChange}
           clearable={clearable}
         />
@@ -93,7 +68,6 @@ export function TripTimePicker({
 }
 
 interface TimePickerBodyProps {
-  open: boolean;
   close: () => void;
   triggerId: string;
   ariaLabel?: string;
@@ -101,16 +75,13 @@ interface TimePickerBodyProps {
   disabled: boolean;
   display: string;
   isPlaceholder: boolean;
-  parsed: { hh: string; mm: string } | null;
-  minutes: string[];
-  hourColRef: React.RefObject<HTMLDivElement | null>;
-  minuteColRef: React.RefObject<HTMLDivElement | null>;
+  value: string;
+  minuteStep: number;
   onChange: (value: string) => void;
   clearable: boolean;
 }
 
 function TimePickerBody({
-  open,
   close,
   triggerId,
   ariaLabel,
@@ -118,49 +89,11 @@ function TimePickerBody({
   disabled,
   display,
   isPlaceholder,
-  parsed,
-  minutes,
-  hourColRef,
-  minuteColRef,
+  value,
+  minuteStep,
   onChange,
   clearable,
 }: TimePickerBodyProps) {
-  // Scroll selected items into center when popover opens.
-  // headlessui PopoverPanel renders via portal — refs ready after open=true commit
-  // but layout/scroll may not be ready in same tick. setTimeout(50ms) waits for
-  // popover transition + layout calc + paint. v2.33.23 fix (was rAF, unreliable).
-  useEffect(() => {
-    if (!open) return;
-    const timer = setTimeout(() => {
-      const hh = parsed?.hh ?? '12';
-      // If existing minute isn't on a step boundary, scroll to nearest cell.
-      const mmTarget = parsed?.mm
-        ? minutes.reduce((best, m) =>
-            Math.abs(Number(m) - Number(parsed.mm)) < Math.abs(Number(best) - Number(parsed.mm))
-              ? m
-              : best,
-          )
-        : '00';
-      const hourScroll = hourColRef.current?.querySelector<HTMLElement>('.tp-time-col-scroll');
-      const minScroll = minuteColRef.current?.querySelector<HTMLElement>('.tp-time-col-scroll');
-      const hourBtn = hourColRef.current?.querySelector<HTMLElement>(`[data-h="${hh}"]`);
-      const minBtn = minuteColRef.current?.querySelector<HTMLElement>(`[data-m="${mmTarget}"]`);
-      // Use parent scrollTop instead of scrollIntoView (which can scroll page too).
-      if (hourScroll && hourBtn) {
-        hourScroll.scrollTop = hourBtn.offsetTop - hourScroll.clientHeight / 2 + hourBtn.clientHeight / 2;
-      }
-      if (minScroll && minBtn) {
-        minScroll.scrollTop = minBtn.offsetTop - minScroll.clientHeight / 2 + minBtn.clientHeight / 2;
-      }
-    }, 60);
-    return () => clearTimeout(timer);
-  }, [open, parsed, minutes, hourColRef, minuteColRef]);
-
-  const pick = (hh: string, mm: string) => {
-    onChange(`${hh}:${mm}`);
-    close();
-  };
-
   return (
     <>
       <style>{TRIP_TIME_PICKER_STYLES}</style>
@@ -182,46 +115,7 @@ function TimePickerBody({
         anchor={{ to: 'bottom start', gap: 8 }}
         className="tp-time-popover"
       >
-        <div className="tp-time-cols">
-          <div className="tp-time-col" ref={hourColRef} aria-label="小時">
-            <div className="tp-time-col-label">時</div>
-            <div className="tp-time-col-scroll">
-              {HOURS.map((h) => {
-                const selected = parsed?.hh === h;
-                return (
-                  <button
-                    key={h}
-                    data-h={h}
-                    type="button"
-                    className={`tp-time-cell ${selected ? 'is-selected' : ''}`}
-                    onClick={() => pick(h, parsed?.mm ?? '00')}
-                  >
-                    {h}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-          <div className="tp-time-col" ref={minuteColRef} aria-label="分鐘">
-            <div className="tp-time-col-label">分</div>
-            <div className="tp-time-col-scroll">
-              {minutes.map((mm) => {
-                const selected = parsed?.mm === mm;
-                return (
-                  <button
-                    key={mm}
-                    data-m={mm}
-                    type="button"
-                    className={`tp-time-cell ${selected ? 'is-selected' : ''}`}
-                    onClick={() => pick(parsed?.hh ?? '12', mm)}
-                  >
-                    {mm}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
+        <TripTimeColumns value={value} minuteStep={minuteStep} onPick={(time) => { onChange(time); close(); }} />
         {clearable && !isPlaceholder && (
           <div className="tp-time-footer">
             <button

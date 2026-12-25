@@ -32,13 +32,13 @@ beforeEach(() => {
 
 async function open() {
   const page = render(<MemoryRouter><ExplorePage /></MemoryRouter>);
-  await waitFor(() => expect((screen.getByTestId('explore-search-submit') as HTMLButtonElement).disabled).toBe(false));
+  await waitFor(() => expect(screen.getByTestId('explore-search-status').textContent).toBe(''));
   return page;
 }
 
 function search(q: string) {
   fireEvent.change(screen.getByTestId('explore-search-input'), { target: { value: q } });
-  fireEvent.click(screen.getByTestId('explore-search-submit'));
+  fireEvent.keyDown(screen.getByTestId('explore-search-input'), { key: 'Enter' });
 }
 
 /**
@@ -68,7 +68,7 @@ describe('Explore search recovery', () => {
     search('first');
     await screen.findByText('first');
     search('second');
-    await waitFor(() => expect(screen.getByTestId('explore-search-submit').textContent).toBe('搜尋'));
+    await waitFor(() => expect(screen.getByTestId('explore-search-status').textContent).toBe(''));
     expect(screen.getByText('first')).toBeTruthy();
     expect((screen.getByTestId('explore-search-input') as HTMLInputElement).value).toBe('second');
     expect(screen.getByRole('alert').textContent).toContain('仍顯示先前結果');
@@ -171,7 +171,7 @@ describe('Explore search recovery', () => {
     await screen.findByText('first');
     await loadMoreUntil(() => { screen.getByText('載入更多…'); });
     search('second');
-    await waitFor(() => expect(screen.getByTestId('explore-search-submit').textContent).toBe('搜尋'));
+    await waitFor(() => expect(screen.getByTestId('explore-search-status').textContent).toBe(''));
     expect(screen.getByText('first')).toBeTruthy();
     expect(screen.queryByText('載入更多…')).toBeNull();
   });
@@ -192,6 +192,100 @@ describe('Explore search recovery', () => {
     expect(screen.getAllByText('first')).toHaveLength(1);
   });
 
+  it('清空文字：放棄還沒回來的查詢，不重新查就回到推薦景點', async () => {
+    let finishSecond: (v: unknown) => void = () => {};
+    apiFetchMock.mockImplementation((path) => {
+      if (path === '/poi-favorites') return Promise.resolve([]);
+      if (path.includes('q=first')) return Promise.resolve({ results: [poi('first')] });
+      if (path.includes('q=second')) return new Promise((resolve) => { finishSecond = resolve; });
+      return Promise.resolve({ results: [poi('landing')] });
+    });
+    await open();
+    search('first');
+    await screen.findByText('first');
+    search('second');
+    const calls = apiFetchMock.mock.calls.length;
+    fireEvent.click(screen.getByRole('button', { name: '清除文字' }));
+    expect(screen.getByText('landing')).toBeTruthy();
+    expect(screen.queryByText('first')).toBeNull();
+    await act(async () => { finishSecond({ results: [poi('second')] }); });
+    expect(screen.queryByText('second')).toBeNull();
+    expect(screen.getByTestId('explore-search-status').textContent).toBe('');
+    expect(apiFetchMock.mock.calls.length).toBe(calls);
+  });
+
+  const pickRegion = (name: string) => {
+    fireEvent.click(screen.getByTestId('explore-region-pill'));
+    fireEvent.click(screen.getByTestId(`explore-region-option-${name}`));
+  };
+  const byQuery = (path: string) => {
+    if (path === '/poi-favorites') return Promise.resolve([]);
+    const params = new URLSearchParams(path.split('?')[1]);
+    return Promise.resolve({ results: [poi(`${params.get('q')}@${params.get('region') ?? '全部'}`)] });
+  };
+  const searches = () => apiFetchMock.mock.calls.map((c) => c[0]).filter((p) => p.startsWith('/poi-search'));
+  const heading = () => screen.getByRole('heading', { level: 2 }).textContent;
+
+  it('看推薦時換地區：換成那個地區的推薦，看過的不重查', async () => {
+    apiFetchMock.mockImplementation(byQuery);
+    await open();
+    await screen.findByText('東京@全部');
+    pickRegion('沖繩');
+    expect(screen.queryByText('東京@全部')).toBeNull();
+    await waitFor(() => expect(screen.getAllByRole('article')[0]!.textContent).toContain('沖繩@'));
+    expect(heading()).toBe('推薦景點');
+    expect(searches()).toHaveLength(2);
+    pickRegion('全部地區');
+    expect(screen.getByText('東京@全部')).toBeTruthy();
+    pickRegion('沖繩');
+    expect(screen.getAllByRole('article')[0]!.textContent).toContain('沖繩@');
+    expect(searches()).toHaveLength(2);
+  });
+
+  it('推薦還沒回來就換地區又換回來：只查一次，晚到的結果不會混進別的地區', async () => {
+    const finish: Record<string, () => void> = {};
+    apiFetchMock.mockImplementation((path) => {
+      if (path === '/poi-favorites') return Promise.resolve([]);
+      const q = new URLSearchParams(path.split('?')[1]).get('q')!;
+      return new Promise((resolve) => { finish[q] = () => resolve({ results: [poi(`${q}推薦`)] }); });
+    });
+    render(<MemoryRouter><ExplorePage /></MemoryRouter>);
+    pickRegion('沖繩');
+    await act(async () => { finish['東京']!(); });
+    expect(screen.queryByText('東京推薦')).toBeNull();
+    pickRegion('全部地區');
+    expect(screen.getByText('東京推薦')).toBeTruthy();
+    await act(async () => { finish['沖繩']!(); });
+    expect(screen.queryByText('沖繩推薦')).toBeNull();
+    expect(searches()).toHaveLength(2);
+  });
+
+  it('搜尋中換地區：清掉舊地區的結果，使用者按下才以同一個關鍵字查新地區', async () => {
+    apiFetchMock.mockImplementation(byQuery);
+    await open();
+    search('拉麵');
+    await screen.findByText('拉麵@全部');
+    const before = searches().length;
+    pickRegion('東京');
+    expect(screen.queryByText('拉麵@全部')).toBeNull();
+    expect(screen.queryByText(/沒有找到/)).toBeNull();
+    expect(searches()).toHaveLength(before);
+    fireEvent.click(screen.getByRole('button', { name: '在「東京」搜尋「拉麵」' }));
+    await waitFor(() => expect(screen.getAllByRole('article')[0]!.textContent).toContain('拉麵@'));
+    expect(searches()).toHaveLength(before + 1);
+    pickRegion('全部地區');
+    expect(screen.getByText('拉麵@全部')).toBeTruthy();
+    expect(searches()).toHaveLength(before + 1);
+  });
+
+  it('打了字還沒送出：清單仍標示為推薦景點', async () => {
+    apiFetchMock.mockImplementation(byQuery);
+    await open();
+    await screen.findByText('東京@全部');
+    fireEvent.change(screen.getByTestId('explore-search-input'), { target: { value: '拉麵' } });
+    expect(heading()).toBe('推薦景點');
+  });
+
   it('restores read results and query when returning from add-to-trip', async () => {
     apiFetchMock.mockImplementation((path) => {
       if (path === '/poi-favorites') return Promise.resolve([]);
@@ -201,9 +295,10 @@ describe('Explore search recovery', () => {
     const page = await open();
     search('first');
     await screen.findByText('first');
+    pickRegion('東京');
+    fireEvent.click(screen.getByRole('button', { name: '在「東京」搜尋「first」' }));
+    await screen.findByText('first');
     fireEvent.click(screen.getByTestId('explore-cat-咖啡廳'));
-    fireEvent.click(screen.getByTestId('explore-region-pill'));
-    fireEvent.click(screen.getByTestId('explore-region-option-東京'));
     fireEvent.click(screen.getByTestId('explore-add-to-trip-btn-first'));
     // A return to /explore mounts the page again after the add-to-trip flow.
     page.unmount();
@@ -319,6 +414,8 @@ describe('Explore search recovery', () => {
     fireEvent.click(option);
     expect(document.activeElement).toBe(region);
     expect(region.textContent).toContain('東京');
+    search('first');
+    await screen.findByText('first');
     const category = screen.getByTestId('explore-cat-咖啡廳');
     expect(category.tagName).toBe('BUTTON');
     fireEvent.click(category);

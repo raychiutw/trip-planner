@@ -67,7 +67,7 @@ export class ErrorBoundary extends Component<Props, State> {
           {canRetry && (
             <button
               onClick={this.handleReload}
-              className="min-h-tap-min px-6 py-3 rounded-md bg-accent text-white text-callout font-medium shadow-sm transition-colors duration-fast active:opacity-80"
+              className="tp-btn tp-btn-primary"
             >
               重新載入
             </button>

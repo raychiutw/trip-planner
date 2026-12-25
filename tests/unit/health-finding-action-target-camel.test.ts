@@ -5,7 +5,7 @@
  * Bug found in prod QA：Backend response 經 deepCamel 回
  * `actionTarget: { day, entryId }` (camel)；frontend Finding type 寫
  * `action_target?: { day?, entry_id? }` (snake) + 6 處 reference 都 snake
- * → 永遠 undefined → 「前往景點」/「前往 Day」button 永不 render。
+ * → 永遠 undefined → 「前往停留點」/「前往 Day」button 永不 render。
  *
  * 同 #573 EditTripPage camelCase 對齊 bug 家族。
  *
@@ -27,13 +27,13 @@ describe('v2.31.14 TripHealthCheckPage actionTarget camelCase', () => {
     expect(findingType![0]).toMatch(/actionTarget\?:\s*\{\s*day\?:\s*number;\s*entryId\?:\s*number/);
   });
 
-  it('「前往景點」button 用 f.actionTarget?.entryId (不再用 action_target.entry_id)', () => {
+  it('「前往停留點」button 用 f.actionTarget?.entryId (不再用 action_target.entry_id)', () => {
     expect(SRC).toMatch(/typeof f\.actionTarget\?\.entryId === 'number'/);
-    expect(SRC).toMatch(/goToEntry\(f\.actionTarget!\.entryId!\)/);
+    expect(SRC).toMatch(/goToEntry\(f\.actionTarget!\.entryId!, f\.actionTarget!\.day\)/);
   });
 
   it('「前往 Day」button 用 f.actionTarget?.day (不再用 action_target.day)', () => {
-    expect(SRC).toMatch(/typeof f\.actionTarget\?\.day === 'number'\s*&&\s*typeof f\.actionTarget\?\.entryId !== 'number'/);
+    expect(SRC).toMatch(/typeof f\.actionTarget\?\.day === 'number'/);
     expect(SRC).toMatch(/goToDay\(f\.actionTarget!\.day!\)/);
   });
 

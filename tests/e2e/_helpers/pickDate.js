@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * Playwright helper — pick a date via TripDatePicker (custom popover).
+ * Playwright helper — 在表單裡點日期列、從欄位下方展開的月曆選日期。
  *
  * Replaces the `<input type="date">.fill(iso)` pattern used pre-v2.33.17.
  * Clicks the trigger button, navigates months until the target month is
@@ -9,7 +9,7 @@
 
 /**
  * @param {import('@playwright/test').Page} page
- * @param {string} testId  wrapper testid that holds the TripDatePicker
+ * @param {string} testId  日期列的 testid
  * @param {string} isoDate "YYYY-MM-DD"
  */
 export async function pickDate(page, testId, isoDate) {
@@ -21,9 +21,9 @@ export async function pickDate(page, testId, isoDate) {
     throw new Error(`pickDate: invalid ISO date ${isoDate}`);
   }
 
-  const trigger = page.getByTestId(testId).getByRole('button');
+  const trigger = page.getByTestId(testId).getByRole('button').first();
   await trigger.click();
-  const popover = page.locator('.tp-date-popover').first();
+  const popover = page.locator('.tp-calendar').first();
   await popover.waitFor({ state: 'visible' });
 
   // Caption format: "2026 年 8 月" (中文 formatter).

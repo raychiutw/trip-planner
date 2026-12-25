@@ -21,7 +21,7 @@ const TRIP_ID = 'okinawa-trip-2026-Ray';
 const WIDTHS = [195, 360, 390, 1440];
 /**
  * light / dark：跟隨系統（prefers-color-scheme）。
- * forced-dark：系統是淺色、但使用者在「外觀設定」選了「深色」（localStorage tp-color-mode）—— body 有 .dark 但
+ * forced-dark：系統是淺色、但使用者在「外觀」選了「深色」（localStorage tp-color-mode）—— body 有 .dark 但
  * 瀏覽器仍是淺色 color-scheme，UA 預設樣式（連結色、原生控制項）不會跟著變深。#1445 F1 的預設藍連結
  * 在這個組合下深色背景 1.64:1；跟隨系統的深色時 UA 會自動換成淺藍所以看不到。只在 390／1440 跑以控制總量。
  */
@@ -55,20 +55,15 @@ const NO_TAB_OVERLAP_PAGES = [
 
 /**
  * 文字對比與連結辨識（axe color-contrast + link-in-text-block）要掃的頁面，淺深色都跑。
- * F1：登入裝置頁「已連結的應用」連結是瀏覽器預設藍，深色 1.64:1。F12：行程筆記急難電話 110／119 深色 3.95:1。
+ * F1：登入裝置頁「已連結的應用」連結是瀏覽器預設藍，深色 1.64:1。F12：行程筆記急難電話（撥打鈕）深色 3.95:1。
  * 既有 a11y-axe.spec.js 只掃預設（淺色）狀態，所以深色下的對比缺陷它看不到。
  */
 const CONTRAST_PAGES = [
   { name: 'sessions', path: '/account/sessions' },
   {
     name: 'notes',
-    path: `/trip/${TRIP_ID}/notes`,
-    // 急難電話在「緊急聯絡」區塊內，預設收合，要展開才進 DOM／被量到。
-    prepare: async (page) => {
-      const head = page.getByTestId('trip-notes-section-head-emergency');
-      await head.waitFor();
-      if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
-    },
+    path: `/trip/${TRIP_ID}/notes/emergency`,
+    prepare: (page) => page.getByRole('link', { name: /^撥打/ }).first().waitFor(),
   },
   { name: 'account', path: '/account' },
   { name: 'bot-token-detail', path: '/bot/token/at-2' },
@@ -79,18 +74,18 @@ const CONTRAST_PAGES = [
 /**
  * 「按 Esc 關閉並把焦點還給觸發按鈕」的浮層清單（F17）。trigger／overlay 回傳 Locator。
  * 只在淺色 390／1440 跑（鍵盤行為與主題、寬度無關，不必乘滿矩陣）。
- * 行程下拉（W6 前就有 Esc）一起列入，防止之後有人改壞；時間編輯 popover 是 production 唯一缺 Esc 的。
+ * 行程下拉（W6 前就有 Esc）一起列入，防止之後有人改壞。
  */
 const ESC_CASES = [
   {
     name: 'trip-title-switcher',
     trigger: (/** @type {import('@playwright/test').Page} */ page) => page.getByTestId('trip-hero-trip-title'),
-    overlay: (page) => page.getByRole('menu'),
+    overlay: (page) => page.getByRole('dialog', { name: '切換行程' }),
   },
   {
     name: 'titlebar-trip-switcher',
     trigger: (page) => page.getByTestId('trips-trip-title'),
-    overlay: (page) => page.getByRole('menu'),
+    overlay: (page) => page.getByRole('dialog', { name: '切換行程' }),
   },
   {
     name: 'trip-actions-menu',
@@ -106,11 +101,6 @@ const ESC_CASES = [
     name: 'travel-mode-dialog',
     trigger: (page) => page.getByRole('button', { name: /交通方式/ }).first(),
     overlay: (page) => page.getByRole('dialog', { name: /交通方式/ }),
-  },
-  {
-    name: 'entry-time-popover',
-    trigger: (page) => page.getByRole('button', { name: /編輯起訖時間/ }).first(),
-    overlay: (page) => page.getByRole('dialog', { name: '起訖時間' }),
   },
 ];
 
@@ -143,7 +133,7 @@ const SCALING_PAGES = [
  */
 const TOUCH_TARGETS = [
   { name: 'map-day-tab', path: `/trip/${TRIP_ID}/map?day=all`, selector: '.tp-map-day-tab' },
-  { name: 'favorites-chip', path: '/favorites', selector: '.favorites-chip', open: 'favorites-filter-titlebar' },
+  { name: 'favorites-chip', path: '/favorites', selector: '.favorites-chips .tp-btn', open: 'favorites-filter-titlebar' },
   { name: 'account-name-edit', path: '/account', selector: '.tp-account-hero-name-edit' },
 ];
 
@@ -176,13 +166,13 @@ const H1_PAGES = [
 /** @type {PageCase[]} */
 const PAGES = [
   {
-    // F13：手機行程下拉出界。行程 hero 標題旁的切換鈕，是手機不用捲動就能切換行程的入口（#1879）。
+    // F13：手機行程切換視窗出界。行程 hero 標題旁的切換鈕，是手機不用捲動就能切換行程的入口（#1879）。
     name: 'trip-title-switcher',
     path: `/trips?selected=${TRIP_ID}`,
     open: async (page) => {
       await expect(page.getByTestId('trip-hero-trip-title')).toBeInViewport();
       await page.getByTestId('trip-hero-trip-title').evaluate((el) => /** @type {HTMLElement} */ (el).click());
-      await page.getByRole('menu').first().waitFor();
+      await page.getByRole('dialog', { name: '切換行程' }).waitFor();
     },
   },
 ];
@@ -254,6 +244,9 @@ const OVERLAY_SELECTOR = '[role="menu"], [role="dialog"], [role="listbox"]';
  * 邊距容忍 0.5px（子像素）；視窗取 documentElement.clientWidth（排除捲軸）。
  */
 async function overlaysOutsideViewport(page) {
+  await page.evaluate(() => Promise.all(document.getAnimations()
+    .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+    .map((a) => a.finished.catch(() => null))));
   return page.evaluate((sel) => {
     const vw = document.documentElement.clientWidth;
     const vh = window.innerHeight;
@@ -583,11 +576,10 @@ test.describe('設計審查守門（#1445）', () => {
         }
 
         // F10：收藏頁「地區」與「類型」兩排樣式相同的 chip，要有可見的列標籤分辨層級。
-        if (theme === 'light' && (width === 390 || width === 1440)) {
+        if (theme === 'light' && width === 1440) {
           test('收藏頁兩排篩選各有可見的列標籤', async ({ page }) => {
             await page.goto('/favorites');
             await page.waitForLoadState('networkidle');
-            if (width === 390) await page.getByTestId('favorites-filter-titlebar').click();
             for (const [testid, label] of [['favorites-region-row', '地區'], ['favorites-type-row', '類型']]) {
               const row = page.getByTestId(testid);
               await expect(row, `${testid} 應存在`).toBeVisible();

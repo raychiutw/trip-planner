@@ -102,7 +102,7 @@ test('C 卡片清單在窄寬螢幕完整顯示並可用鍵盤複製每筆 URI',
     await expect(card).toContainText(secondUri);
     await expect(page.getByTestId('dev-apps-row-tp_empty')).toContainText('尚未設定');
     await expect(page.getByTestId('developer-apps-page')).not.toContainText('tps-never-render-this');
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   }
   const secondCopy = page.getByTestId('dev-apps-row-tp_long').getByRole('button').nth(1);
   await secondCopy.focus();
@@ -125,7 +125,7 @@ test('200 回應混合有效與異常舊 URI 資料時，其他應用仍可讀�
   await page.goto('/developer/apps');
   await expect(page.getByTestId('dev-apps-row-tp_valid')).toContainText(validUri);
   await expect(page.getByTestId('dev-apps-row-tp_legacy')).toContainText('尚未設定');
-  await page.getByTestId('dev-apps-row-tp_valid').getByRole('button').focus();
+  await page.getByTestId('dev-apps-row-tp_valid').getByRole('button', { name: /複製/ }).focus();
   await page.keyboard.press('Enter');
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(validUri);
 });

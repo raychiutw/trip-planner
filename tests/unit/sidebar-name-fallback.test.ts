@@ -1,31 +1,16 @@
 /**
- * DesktopSidebarConnected name fallback chain — regression for v2.33.121.
- *
- * Bug context: prod QA (rayschiu@fetci.com 帳號 display_name=null) 在 sidebar 顯
- * 「rayschiu@f...」(整 email truncated)，但 /account hero 顯「rayschiu」(local-part)。
- *
- * Root cause: 3 處有 displayName fallback chain，sidebar 用 `?? email` (只 2 層)，
- * AccountPage / ChatPage 用 `|| email.split('@')[0] || email` (3 層)。Sidebar 後來沒
- * 同步成 canonical 3-層 pattern。
- *
- * Fix: sidebar 對齊 AccountPage canonical pattern。
+ * 帳號名稱 fallback chain（v2.33.121）：沒有 displayName 時顯示 email 的 local-part，
+ * 不顯示整個 email。側欄帳號列已移除（#1926），規則改守唯一顯示名稱的 AccountPage。
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const SRC = readFileSync(
-  join(__dirname, '../../src/components/shell/DesktopSidebarConnected.tsx'),
-  'utf8',
-);
+const SRC = readFileSync(join(__dirname, '../../src/pages/AccountPage.tsx'), 'utf8');
 
-describe('DesktopSidebarConnected v2.33.121 name fallback (regression)', () => {
-  it('name 用 3-層 fallback chain：displayName ?? email.split(@)[0] ?? email', () => {
-    expect(SRC).toMatch(/displayName \?\? user\.email\.split\(['"]@['"]\)\[0\] \?\? user\.email/);
-  });
-
-  it('不再是舊 2-層 `?? email`', () => {
-    expect(SRC).not.toMatch(/name: user\.displayName \?\? user\.email,$/m);
+describe('AccountPage name fallback (regression)', () => {
+  it('name 用 3-層 fallback chain：displayName → email local-part → email', () => {
+    expect(SRC).toMatch(/currentName \|\| user\.email\.split\('@'\)\[0\] \|\| user\.email/);
   });
 });
 
@@ -40,8 +25,8 @@ describe('name fallback chain sample logic (alignment with AccountPage / ChatPag
 
   it.each([
     // [displayName, email, expected]
-    ['Ray', 'lean.lean@gmail.com', 'Ray'],
-    [null, 'rayschiu@fetci.com', 'rayschiu'],
+    ['Ray', 'demo@example.com', 'Ray'],
+    [null, 'traveler@example.com', 'traveler'],
     [null, 'foo@bar.com', 'foo'],
     [null, '', ''], // edge: empty email → '' (?? falls through, || would too)
   ])('displayName=%s email=%s → %s', (dn, email, expected) => {

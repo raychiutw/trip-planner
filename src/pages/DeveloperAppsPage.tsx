@@ -30,11 +30,13 @@ import GlobalBottomNav from '../components/shell/GlobalBottomNav';
 import TitleBar from '../components/shell/TitleBar';
 import ErrorBanner from '../components/shared/ErrorBanner';
 import PageErrorState from '../components/shared/PageErrorState';
+import ToastContainer from '../components/shared/Toast';
+import { routes } from '../lib/routes';
 
 const SCOPED_STYLES = `
 .tp-dev-shell {
   min-height: 100dvh; padding: 32px 16px 64px;
-  background: var(--color-secondary);
+  background: var(--color-background);
 }
 .tp-dev-inner { max-width: 920px; margin: 0 auto; }
 
@@ -47,7 +49,7 @@ const SCOPED_STYLES = `
 }
 .tp-app-card {
   min-width: 0; padding: 16px;
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
 }
@@ -81,7 +83,7 @@ const SCOPED_STYLES = `
 
 .tp-empty {
   padding: 64px 24px; text-align: center;
-  background: var(--color-background);
+  background: var(--color-secondary);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
 }
@@ -98,27 +100,19 @@ const SCOPED_STYLES = `
  * tp-secret* / tp-code-block* CSS 已搬到 src/pages/DeveloperAppNewPage.tsx
  * (form 全頁化 + secret reveal modal block 跟著走)。 */
 
-.tp-loading, .tp-error-banner {
+.tp-loading {
   padding: 32px; text-align: center;
   color: var(--color-muted);
 }
-.tp-error-banner { color: var(--color-destructive); }
 .tp-dev-permission-banner { max-width: 920px; margin: 16px auto 0; }
 .tp-dev-page-error {
-  padding: 32px 24px; background: var(--color-background);
+  padding: 32px 24px; background: var(--color-secondary);
   border: 1px solid var(--color-border); border-radius: var(--radius-md);
   text-align: center;
 }
 .tp-dev-page-error-title { margin: 0 0 12px; font-weight: 700; color: var(--color-foreground); }
 .tp-dev-page-error-desc { margin: 0 0 12px; color: var(--color-muted); font-size: var(--font-size-footnote); }
 .tp-dev-page-error-actions { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
-.tp-dev-page-error-btn {
-  min-height: var(--spacing-tap-min); padding: 8px 16px;
-  border: 1px solid var(--color-border); border-radius: var(--radius-full);
-  background: var(--color-secondary); color: var(--color-foreground);
-  font: inherit; font-weight: 600; cursor: pointer;
-}
-.tp-dev-page-error-btn:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
 `;
 
 interface ClientApp {
@@ -172,14 +166,15 @@ export default function DeveloperAppsPage() {
 
   useEffect(() => { void loadApps(); }, []);
 
-  // tp-developer-app-created event 觸發 refetch。曾經做過 in-place append 優化
+  // tp-developer-app-created／updated event 觸發 refetch。曾經做過 in-place append 優化
   // (PR #452) 但有 race：listener 跟 initial fetch 順序不定 + DeveloperAppNew
   // 假造 created_at/updated_at 跟 server 真值不一致。改 always refetch，犧牲
   // 一次 GET 換正確性。
   useEffect(() => {
-    function handleAppCreated() { void loadApps(); }
-    window.addEventListener(EVENT.developerAppCreated, handleAppCreated);
-    return () => window.removeEventListener(EVENT.developerAppCreated, handleAppCreated);
+    function handleAppsChanged() { void loadApps(); }
+    const events = [EVENT.developerAppCreated, EVENT.developerAppUpdated];
+    for (const name of events) window.addEventListener(name, handleAppsChanged);
+    return () => { for (const name of events) window.removeEventListener(name, handleAppsChanged); };
   }, []);
 
   const actionLabel = retrying ? '載入中…' : error === 'failed' ? '重新載入應用列表' : '建立新應用';
@@ -209,16 +204,17 @@ export default function DeveloperAppsPage() {
       bottomNav={<GlobalBottomNav authed={user !== null} />}
       main={<>
       <style>{SCOPED_STYLES}</style>
+      <ToastContainer />
       <div className="tp-dev-shell" data-testid="developer-apps-page">
       <TitleBar
-        title="應用"
+        title="開發者應用"
         back={() => navigate('/account')}
         backLabel="帳號"
         actions={error !== 'forbidden' ? (
           <button
             type="button"
             ref={titlebarActionRef}
-            className="tp-titlebar-action"
+            className="tp-titlebar-action tp-titlebar-action--icon-only"
             onClick={handleTitleBarAction}
             aria-label={actionLabel}
             aria-disabled={retrying}
@@ -230,7 +226,6 @@ export default function DeveloperAppsPage() {
               {(error === 'failed' || retrying) && <path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5" />}
               {!error && !retrying && <><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></>}
             </svg>
-            <span className="tp-titlebar-action-label">{actionLabel}</span>
           </button>
         ) : undefined}
       />
@@ -251,7 +246,7 @@ export default function DeveloperAppsPage() {
           testId="dev-apps-error"
         >
           <div className="tp-dev-page-error-actions">
-            <button type="button" className="tp-btn tp-btn-secondary" onClick={() => navigate('/account')}>返回帳號</button>
+            <button type="button" className="tp-btn" onClick={() => navigate('/account')}>返回帳號</button>
           </div>
         </PageErrorState>}
 
@@ -264,7 +259,7 @@ export default function DeveloperAppsPage() {
             <h3>尚未建立任何應用</h3>
             <p>建立第一個 OAuth client 來接入「Sign in with Tripline」。</p>
             <button
-              className="tp-btn tp-btn-primary tp-btn-lg"
+              className="tp-btn tp-btn-primary"
               onClick={() => navigate('/developer/apps/new')}
               data-testid="dev-apps-empty-cta"
             >
@@ -291,7 +286,7 @@ export default function DeveloperAppsPage() {
                       const key = `${app.client_id}:${index}`;
                       return <div className="tp-app-uri" key={key}>
                         <code>{uri}</code>
-                        <button type="button" className="tp-btn tp-btn-secondary" onClick={() => void copyUri(key, uri)} aria-label={`${copyState?.key === key ? (copyState.success ? '已複製' : '複製失敗') : '複製重新導向 URI'} ${index + 1}，${app.app_name}（${app.client_id}）`} aria-live="polite">
+                        <button type="button" className="tp-btn" onClick={() => void copyUri(key, uri)} aria-label={`${copyState?.key === key ? (copyState.success ? '已複製' : '複製失敗') : '複製重新導向 URI'} ${index + 1}，${app.app_name}（${app.client_id}）`} aria-live="polite">
                           {copyState?.key === key ? (copyState.success ? '已複製' : '複製失敗') : '複製 URI'}
                         </button>
                       </div>;
@@ -300,6 +295,7 @@ export default function DeveloperAppsPage() {
                   <div className="tp-app-card-bottom">
                     <span className={pill.className}>{pill.label}</span>
                     <span className="tp-app-created">建立 {parseUtcDate(app.created_at)?.toLocaleDateString('zh-TW') ?? app.created_at}</span>
+                    <button type="button" className="tp-btn tp-btn-inline" onClick={() => navigate(routes.developerAppEdit(app.client_id))} aria-label={`編輯 ${app.app_name}`} data-testid={`dev-apps-edit-${app.client_id}`}>編輯</button>
                   </div>
                 </article>
               );

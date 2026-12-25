@@ -1,5 +1,5 @@
 /**
- * 登入頁左上角的 Tripline 連結（owner 2026-07-21）
+ * 登入頁左上角回首頁的 ✕（owner 2026-07-21，#1922 改為標題列）
  *
  * `/login` 先前沒有任何回首頁的出口 —— 未登入訪客從 Google 搜尋或分享連結
  * 落到登入頁，就只能登入或關掉，看不到 app 在做什麼。v2.57.0 才剛加了未登入
@@ -23,7 +23,6 @@ describe('LoginPage — 左上角回首頁', () => {
     const link = screen.getByTestId('login-home-link');
     expect(link.tagName, '要用 anchor，開新分頁才會正常').toBe('A');
     expect(link.getAttribute('href')).toBe('/');
-    expect(link.textContent).toMatch(/Tripline/);
   });
 
   it('是可讀的連結名稱（螢幕閱讀器聽得懂要去哪）', () => {
@@ -33,10 +32,8 @@ describe('LoginPage — 左上角回首頁', () => {
     expect(label).toMatch(/首頁|Tripline/);
   });
 
-  it('觸控區至少 44px（HIG 最小觸控目標）', () => {
+  it('是標題列的 ✕（共用圓鈕，44×44）', () => {
     renderLogin();
-    const styles = document.querySelector('style')?.textContent ?? '';
-    const rule = styles.slice(styles.indexOf('.tp-login-home'));
-    expect(rule, '缺少 min-height').toMatch(/min-height:\s*44px/);
+    expect(screen.getByTestId('login-home-link')).toHaveClass('tp-btn', 'tp-btn-circle');
   });
 });

@@ -21,9 +21,9 @@ for (const name of ['signup-check-email', 'invite']) {
     await expect(page.getByText(scene.proofText).first()).toBeVisible();
     await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
     await page.waitForTimeout(300);
-    const { scrollWidth, innerWidth } = await page.evaluate(() => ({
-      scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth,
+    const { scrollWidth, clientWidth } = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth,
     }));
-    expect(scrollWidth).toBeLessThanOrEqual(innerWidth);
+    expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
   });
 }

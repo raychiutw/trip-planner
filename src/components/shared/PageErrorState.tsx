@@ -44,7 +44,7 @@ export default function PageErrorState({
       {onRetry && retryLabel !== null && (
         <button
           type="button"
-          className={`${className}-btn`}
+          className={`${className}-btn tp-btn`}
           onClick={onRetry}
           data-testid={retryTestId}
         >

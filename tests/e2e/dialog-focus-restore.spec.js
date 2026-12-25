@@ -20,7 +20,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('ConfirmModal：Escape 關閉後焦點回到觸發它的按鈕（不是掉回 body）', async ({ page }) => {
-  // 用 /settings/sessions 的「登出其他裝置」當觸發元素：mock 的 MOCK_SESSIONS 本來就有
+  // 用 /settings/sessions 的「登出其他所有裝置」當觸發元素：mock 的 MOCK_SESSIONS 本來就有
   // 一筆「非目前」工作階段（sid 'iphone'），該按鈕因此無條件 render，不需要任何前置操作。
   // （原本想用 /favorites 的批次刪除，但 api-mocks 的 initialSavedPois() 回空陣列 ——
   //   收藏頁預設沒有卡片、也就沒有勾選框與刪除鈕，要先跑一次收藏流程才行。）
@@ -75,4 +75,55 @@ test('ConfirmModal：關閉後可以直接繼續用鍵盤操作（焦點真的�
     await expect(dialog, `第 ${round} 次應關得掉`).toBeHidden();
     await expect(trigger, `第 ${round} 次關閉後焦點應回到觸發鈕`).toBeFocused();
   }
+});
+
+const TRIP = 'okinawa-trip-2026-Ray';
+for (const [size, viewport] of [['手機', { width: 390, height: 844 }], ['桌機', { width: 1280, height: 800 }]]) {
+  for (const [name, item, path, leave] of [
+    ['共編', `trip-embedded-menu-collab-${TRIP}`, 'collab', /^返回/],
+    ['分享連結', `trip-embedded-menu-share-${TRIP}`, 'share', /^(返回|關閉)/],
+    ['異動紀錄', `trip-embedded-menu-history-${TRIP}`, 'history', /^(返回|關閉)/],
+  ]) {
+    test(`${name}用鍵盤開啟，離開後焦點回到行程的「…」：${size}`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.goto(`/trips?selected=${TRIP}`);
+      const trigger = page.getByTestId('trips-embedded-menu-trigger');
+      await trigger.focus();
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('menuitem').first()).toBeFocused();
+      await page.getByTestId(item).focus();
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL(new RegExp(`/trip/${TRIP}/${path}(#day\\d+)?$`));
+      await page.getByTestId({ collab: 'collab-share', share: 'share-links-page', history: 'trip-history-page' }[path]).waitFor();
+      const bar = page.getByTestId(path === 'collab' ? 'titlebar' : 'stack-panel-header');
+      await bar.getByRole('button', { name: leave }).focus();
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL(new RegExp(`/trips\\?selected=${TRIP}`));
+      await expect(trigger).toBeFocused();
+    });
+  }
+}
+
+test('從共編進分享連結，逐層返回時焦點回到各自的按鈕', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`/trips?selected=${TRIP}`);
+  const trigger = page.getByTestId('trips-embedded-menu-trigger');
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('menuitem').first()).toBeFocused();
+  await page.getByTestId(`trip-embedded-menu-collab-${TRIP}`).focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`/trip/${TRIP}/collab$`));
+  const row = page.getByTestId('collab-share');
+  await row.focus();
+  await expect(row).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`/trip/${TRIP}/share$`));
+  await page.getByTestId('share-links-page').waitFor();
+  await page.getByTestId('stack-panel-back').focus();
+  await page.keyboard.press('Enter');
+  await expect(row).toBeFocused();
+  await page.getByTestId('titlebar').getByRole('button', { name: /^返回/ }).focus();
+  await page.keyboard.press('Enter');
+  await expect(trigger).toBeFocused();
 });

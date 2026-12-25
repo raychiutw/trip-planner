@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import NewTripPage from '../../src/pages/NewTripPage';
+import { addDestination, leaveStep, openStep } from './__helpers__/tripForm';
 import { pickFromTripSelect } from './__helpers__/tripSelect';
 
 const apiFetchRaw = vi.fn<(path: string, init?: RequestInit) => Promise<Response>>();
@@ -10,10 +11,6 @@ vi.mock('../../src/lib/apiClient', () => ({ apiFetchRaw: (path: string, init?: R
 const user = { id: 'u1', email: 'owner@example.com' };
 vi.mock('../../src/hooks/useRequireAuth', () => ({ useRequireAuth: () => ({ user }) }));
 vi.mock('../../src/hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ user }) }));
-vi.mock('../../src/hooks/useNavigateBack', () => ({ useNavigateBack: () => vi.fn() }));
-vi.mock('../../src/components/shell/AppShell', () => ({ default: ({ main }: { main: React.ReactNode }) => <>{main}</> }));
-vi.mock('../../src/components/shell/DesktopSidebarConnected', () => ({ default: () => null }));
-vi.mock('../../src/components/shell/GlobalBottomNav', () => ({ default: () => null }));
 
 const CURRENCIES = [
   { code: 'TWD', name: '新台幣', decimals: 0, countries: ['TW'] },
@@ -54,11 +51,6 @@ function mount() {
   render(<MemoryRouter initialEntries={['/trips/new']}><NewTripPage /></MemoryRouter>);
 }
 
-async function addDestination(id: string) {
-  fireEvent.change(screen.getByTestId('new-trip-destination-input'), { target: { value: id } });
-  fireEvent.click(await screen.findByTestId(`new-trip-dest-result-${id}`));
-}
-
 async function submit() {
   fireEvent.click(screen.getByTestId('new-trip-date-mode-flexible'));
   fireEvent.click(screen.getByTestId('new-trip-submit'));
@@ -67,39 +59,50 @@ async function submit() {
 }
 
 const field = () => screen.getByTestId('trip-currency-field');
-const travelCodes = () => within(field()).queryAllByRole('listitem').map((li) => li.getAttribute('data-code'));
+const travelCodes = () => within(screen.getByTestId('trip-currency-travel')).queryAllByTestId(/^trip-currency-travel-/).map((row) => row.dataset.testid!.slice(-3));
+async function openCurrencies() {
+  await screen.findByTestId('new-trip-currencies');
+  openStep('new-trip', 'currencies');
+}
 
 describe('新增行程的幣別（#1848）', () => {
   it('依國家建議旅行幣別，建立行程後寫入分帳設定', async () => {
     mount();
-    await addDestination('osaka');
-    await within(await screen.findByTestId('trip-currency-field')).findByText(/日圓/);
-    expect(within(field()).getByText('依國家建議')).toBeInTheDocument();
+    await addDestination('new-trip', 'osaka');
+    await openCurrencies();
+    expect(screen.getByTestId('trip-currency-travel-JPY')).toHaveTextContent('依國家建議');
+    leaveStep();
     expect(await submit()).toEqual({ path: '/trips/trip-new/expense-settings', body: { expectedVersion: 0, travelCurrencies: ['JPY'] } });
   });
 
   it('國家變了，建議跟著變', async () => {
     mount();
-    await addDestination('osaka');
-    await addDestination('seoul');
-    await waitFor(() => expect(travelCodes()).toEqual(['JPY', 'KRW']));
+    await addDestination('new-trip', 'osaka');
+    await addDestination('new-trip', 'seoul');
+    await openCurrencies();
+    expect(travelCodes()).toEqual(['JPY', 'KRW']);
   });
 
   it('使用者調整過就不再被建議覆蓋；改本國幣別也一起送出', async () => {
     mount();
-    await addDestination('osaka');
-    await within(await screen.findByTestId('trip-currency-field')).findByText(/日圓/);
-    await pickFromTripSelect('trip-currency-add', '美元 USD');
+    await addDestination('new-trip', 'osaka');
+    await openCurrencies();
+    fireEvent.click(screen.getByRole('checkbox', { name: '美元 USD' }));
     await pickFromTripSelect('trip-currency-home', '歐元 EUR');
-    await addDestination('seoul');
+    leaveStep();
+    await addDestination('new-trip', 'seoul');
+    await openCurrencies();
     expect(travelCodes()).toEqual(['JPY', 'USD']);
+    leaveStep();
     expect((await submit()).body).toEqual({ expectedVersion: 0, homeCurrency: 'EUR', travelCurrencies: ['JPY', 'USD'] });
   });
 
   it('沒有國家：顯示用本國幣別記帳，仍寫入空的旅行幣別', async () => {
     mount();
-    await addDestination('naoshima');
-    expect(await within(await screen.findByTestId('trip-currency-field')).findByText('未設定（用本國幣別記帳）')).toBeInTheDocument();
+    await addDestination('new-trip', 'naoshima');
+    await openCurrencies();
+    expect(within(field()).getByText('未設定（用本國幣別記帳）')).toBeInTheDocument();
+    leaveStep();
     expect((await submit()).body).toEqual({ expectedVersion: 0, travelCurrencies: [] });
   });
 });

@@ -36,8 +36,10 @@ import TripPageHost from '../components/trip/TripPageHost';
 import AccountSheet from '../components/shell/AccountSheet';
 import { AccountSheetProvider, useAccountSheet } from '../contexts/AccountSheetContext';
 import { RefreshProvider } from '../contexts/RefreshContext';
+import { SheetPane, SheetBackground, SheetRouteProvider, useBackgroundLocation, useSheetRoute } from '../contexts/SheetRouteContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { activeNavItem } from '../components/shell/navItems';
+import { legacyAddStopTarget } from '../lib/sheetRoutes';
 import { rememberBranchLocation } from '../lib/branchMemory';
 import { Suspense, StrictMode, useEffect, useRef, type ReactNode } from 'react';
 import { useDarkMode } from '../hooks/useDarkMode';
@@ -93,8 +95,10 @@ const ForgotPasswordPage = lazyWithRetry(() => import('../pages/ForgotPasswordPa
 const ResetPasswordPage = lazyWithRetry(() => import('../pages/ResetPasswordPage'));
 const VerifyEmailPage = lazyWithRetry(() => import('../pages/VerifyEmailPage'));
 const DeveloperAppsPage = lazyWithRetry(() => import('../pages/DeveloperAppsPage'));
+const DeveloperAppEditPage = lazyWithRetry(() => import('../pages/DeveloperAppEditPage'));
 const DeveloperAppNewPage = lazyWithRetry(() => import('../pages/DeveloperAppNewPage'));
 const SessionsPage = lazyWithRetry(() => import('../pages/SessionsPage'));
+const SessionDetailPage = lazyWithRetry(() => import('../pages/SessionDetailPage'));
 // Section 2 (terracotta-account-hub-page) — unified Account hub + sub-settings
 const AccountPage = lazyWithRetry(() => import('../pages/AccountPage'));
 const AppearanceSettingsPage = lazyWithRetry(() => import('../pages/AppearanceSettingsPage'));
@@ -115,20 +119,15 @@ const LandingPage = lazyWithRetry(() => import('../pages/LandingPage'));
 const PrivacyPage = lazyWithRetry(() => import('../pages/PrivacyPage'));
 const EntryActionPage = lazyWithRetry(() => import('../pages/EntryActionPage'));
 const AddStopPage = lazyWithRetry(() => import('../pages/AddStopPage'));
-const AddCustomStopPage = lazyWithRetry(() => import('../pages/AddCustomStopPage'));
-// v2.32.0: 「新增景點」EditEntryPage 形狀的 wizard page，day 下拉 + 3 個 picker buttons。
-const AddEntryPage = lazyWithRetry(() => import('../pages/AddEntryPage'));
-// v2.31.94: mobile-only route guard
-import { MobileOnlyRoute } from '../components/MobileOnlyRoute';
 // poi-favorites-rename: poi_favorites universal pool → 加入行程 fast-path page
 const AddPoiFavoriteToTripPage = lazyWithRetry(() => import('../pages/AddPoiFavoriteToTripPage'));
-// v2.23.8: 變更 POI 全頁 form
-const ChangePoiPage = lazyWithRetry(() => import('../pages/ChangePoiPage'));
 // v2.26.0: 編輯 entry 全頁 form (起訖時間 + 從上一站移動方式 + 備註)
 const EditEntryPage = lazyWithRetry(() => import('../pages/EditEntryPage'));
 // v2.31.0: AI 健檢全頁 (severity-grouped findings, polling pending state)
 const TripHealthCheckPage = lazyWithRetry(() => import('../pages/TripHealthCheckPage'));
 const TripNotesPage = lazyWithRetry(() => import('../pages/TripNotesPage'));
+const TripHistoryPage = lazyWithRetry(() => import('../pages/TripHistoryPage'));
+const ShareLinksPage = lazyWithRetry(() => import('../pages/ShareLinksPage'));
 const TripPrintPage = lazyWithRetry(() => import('../pages/TripPrintPage'));
 // v2.39.0: 無登入公開分享頁 /s/:token（不呼叫 useRequireAuth）
 const TripSharePage = lazyWithRetry(() => import('../pages/TripSharePage'));
@@ -180,6 +179,11 @@ function StopDetailRedirect() {
   return <Navigate to={`/trips?${params.toString()}`} replace />;
 }
 
+function LegacyAddStopRedirect() {
+  const { pathname, search } = useLocation();
+  return <Navigate to={legacyAddStopTarget(pathname, search) ?? '/trips'} replace />;
+}
+
 /**
  * AccountModalRoutes — W1 帳號 sheet 的 modal-route wrapper。
  *
@@ -190,7 +194,7 @@ function StopDetailRedirect() {
  * sheet 內。deep-link（無 flag）→ 主 <Routes> 直接 render /account 全頁（fallback）。
  */
 function AccountModalRoutes({ children }: { children: (loc: ReturnType<typeof useLocation>) => ReactNode }) {
-  const location = useLocation();
+  const location = useBackgroundLocation();
   const { open, bg, closeSheet } = useAccountSheet();
   const showSheet = open && location.pathname.startsWith('/account');
   // 只在「從 /account **離開**到非 account」時收掉 flag（back button）。用 prevPath 判方向 ——
@@ -214,6 +218,7 @@ function AccountModalRoutes({ children }: { children: (loc: ReturnType<typeof us
               <Route path="/account/appearance" element={<AppearanceSettingsPage />} />
               <Route path="/account/notifications" element={<NotificationsSettingsPage />} />
               <Route path="/account/sessions" element={<SessionsPage />} />
+              <Route path="/account/sessions/:sid" element={<SessionDetailPage />} />
               <Route path="/account/password" element={<ChangePasswordPage />} />
               <Route path="/account/connected-apps" element={<Navigate to="/bot" replace />} />
               <Route path="/account/access-tokens/new" element={<Navigate to="/bot/connect" replace />} />
@@ -221,6 +226,7 @@ function AccountModalRoutes({ children }: { children: (loc: ReturnType<typeof us
               <Route path="/settings/appearance" element={<AppearanceSettingsPage />} />
               <Route path="/settings/notifications" element={<NotificationsSettingsPage />} />
               <Route path="/settings/sessions" element={<SessionsPage />} />
+              <Route path="/settings/sessions/:sid" element={<SessionDetailPage />} />
               <Route path="/settings/connected-apps" element={<Navigate to="/bot" replace />} />
             </Routes>
           </Suspense>
@@ -235,7 +241,7 @@ function AccountModalRoutes({ children }: { children: (loc: ReturnType<typeof us
  * （W1 per-branch stack；nav 元件切 tab 時 navigate 到記住位置）。mount 於 app root、return null。
  */
 function BranchLocationTracker() {
-  const location = useLocation();
+  const location = useBackgroundLocation();
   useEffect(() => {
     const active = activeNavItem(location.pathname);
     if (active) {
@@ -267,6 +273,28 @@ function DocumentTitleTracker() {
   return null;
 }
 
+function StopSheet() {
+  const { action } = useParams<{ action: string }>();
+  return action === 'move' || action === 'copy' ? <EntryActionPage action={action} /> : <EditEntryPage />;
+}
+
+function SheetRoutes() {
+  const sheet = useSheetRoute()?.sheet;
+  if (!sheet) return null;
+  return (
+    <Suspense fallback={null}>
+      <Routes location={sheet}>
+        <Route path="/trips/new" element={<NewTripPage />} />
+        <Route path="/trip/:tripId/edit" element={<EditTripPage />} />
+        <Route path="/trip/:tripId/add-stop" element={<AddStopPage />} />
+        <Route path="/trip/:tripId/stop/:entryId/:action" element={<StopSheet />} />
+        <Route path="/trip/:tripId/expense/conflicts" element={<ExpenseConflictsPage />} />
+        <Route path="/developer/apps/:clientId/edit" element={<DeveloperAppEditPage />} />
+      </Routes>
+    </Suspense>
+  );
+}
+
 const el = document.getElementById('reactRoot');
 if (el) {
   // Reuse existing root on Vite HMR to avoid "createRoot on same container" error
@@ -280,6 +308,7 @@ if (el) {
           <AccountSheetProvider>
           <DarkModeInit />
           <OfflineQueueStatusHost />
+          <SheetRouteProvider>
           <BranchLocationTracker />
           <KeyboardInsetTracker />
           <ActiveTripProvider>
@@ -289,8 +318,9 @@ if (el) {
           <LargeTitleProvider>
           {/* owner 2026-07-21 回報 #2「開關第三欄面板會刷新第二欄」修復：TripPageHost
               必須是整個 route table 的祖先（不是子路由），路由在 /trips?selected=X ↔
-              /trip/:id/{edit|...} 之間切換時它才不會被牽連著 unmount —— 見
+              /trip/:id/{notes|...} 之間切換時它才不會被牽連著 unmount —— 見
               src/components/trip/TripPageHost.tsx 檔頭註解。 */}
+          <SheetBackground>
           <TripPageHost>
           <Suspense fallback={<div style={FALLBACK_STYLE}>載入中…</div>}>
             <AccountModalRoutes>{(mainLocation) => (
@@ -332,6 +362,7 @@ if (el) {
               {/* 2026-05-03 modal-to-fullpage migration: create-app modal → /developer/apps/new */}
               <Route path="/developer/apps/new" element={<DeveloperAppNewPage />} />
               <Route path="/settings/sessions" element={<SessionsPage />} />
+              <Route path="/settings/sessions/:sid" element={<SessionDetailPage />} />
               {/* Section 2 (terracotta-account-hub-page) routes */}
               <Route path="/account" element={<AccountPage />} />
               <Route path="/account/appearance" element={<AppearanceSettingsPage />} />
@@ -339,6 +370,7 @@ if (el) {
               {/* v2.32.4 cross-prefix aliases: account hub 用 /account/*, sessions/connected-apps
                   歷史在 /settings/*。User 直接打 URL 或舊書籤可能用任一 prefix → 兩個都 valid。 */}
               <Route path="/account/sessions" element={<SessionsPage />} />
+              <Route path="/account/sessions/:sid" element={<SessionDetailPage />} />
               <Route path="/account/password" element={<ChangePasswordPage />} />
               <Route path="/account/connected-apps" element={<Navigate to="/bot" replace />} />
               <Route path="/account/access-tokens/new" element={<Navigate to="/bot/connect" replace />} />
@@ -350,64 +382,51 @@ if (el) {
               <Route path="/oauth/authorize" element={<OauthAuthorizePage />} />
               <Route path="/invite" element={<InvitePage />} />
               <Route path="/trips" element={<TripsListPage />} />
-              {/* 2026-05-03 modal-to-fullpage migration: NewTripModal → /trips/new */}
-              <Route path="/trips/new" element={<NewTripPage />} />
-              {/* 只做轉址的兩條放在 TripLayout 外：放裡面會先抓一次行程，轉到 /trips 後 TripPage 又抓一次。 */}
+              {/* 只做轉址的放在 TripLayout 外：放裡面會先抓一次行程，轉到 /trips 後 TripPage 又抓一次。 */}
               <Route path="/trip/:tripId" element={<TripIndexRedirect />} />
               <Route path="/trip/:tripId/stop/:entryId" element={<StopDetailRedirect />} />
+              <Route path="/trip/:tripId/add-entry" element={<LegacyAddStopRedirect />} />
+              <Route path="/trip/:tripId/add-custom-stop" element={<LegacyAddStopRedirect />} />
+              <Route path="/trip/:tripId/stop/0/change-poi" element={<LegacyAddStopRedirect />} />
               <Route path="/trip/:tripId/expense" element={<ExpensePage />} />
-              <Route path="/trip/:tripId/expense/conflicts" element={<ExpenseConflictsPage />} />
               <Route path="/trip/:tripId" element={<TripLayout />}>
                 <Route path="map" element={<MapPage />} />
                 <Route path="stop/:entryId/map" element={<MapPage />} />
                 {/* v2.36.0 列印文件 — 資料驅動全展開文件（取代 usePrintMode 收合列印） */}
                 <Route path="print" element={<TripPrintPage />} />
+                <Route path="notes/:section?" element={<TripNotesPage />} />
+                <Route path="collab" element={<CollabPage />} />
+                <Route path="health" element={<TripHealthCheckPage />} />
                 {/* rev2 owner 2026-07-18「6 條全接」：6 條操作路由包進 TripStackLayout。
                   * 桌機 → 右欄 bare panel 疊在中欄行程詳情上（‹ 前一頁 / ✕ 整個關閉）；
                   * 手機 → 各頁整頁（OperationShell inStack=false，既有行為）。
-                  * v2.57.x：共編設定/AI 健檢/行程筆記 3 條也遷入本 layout（owner 2026-07-21
+                  * v2.57.x：異動紀錄與分享連結也在本 layout（owner 2026-07-21
                   * 「桌機三欄 shell panel 化」）—— 原本是 TripLayout 直接子路由，獨立整頁
                   * AppShell，導覽過去會讓中欄（含 header）整個被換掉；遷入後改用 OperationShell
                   * bare panel，中欄行程詳情（含新補的 TitleBar）保留。 */}
                 <Route element={<TripStackLayout />}>
-                  {/* 2026-05-03 modal-to-fullpage migration: EditTripModal → /trip/:id/edit */}
-                  <Route path="edit" element={<EditTripPage />} />
-                  {/* 2026-05-03 modal-to-fullpage migration: EntryActionPopover → /stop/:eid/(copy|move) */}
-                  <Route path="stop/:entryId/copy" element={<EntryActionPage action="copy" />} />
-                  <Route path="stop/:entryId/move" element={<EntryActionPage action="move" />} />
-                  {/* v2.23.8 變更 POI — :tripId + :entryId from parent route */}
-                  <Route path="stop/:entryId/change-poi" element={<ChangePoiPage />} />
-                  {/* v2.26.0 編輯景點（起訖時間 + 從上一站移動方式 + 備註） */}
-                  <Route path="stop/:entryId/edit" element={<EditEntryPage />} />
-                  {/* 2026-05-03 modal-to-fullpage migration: AddStopModal → /add-stop?day=N */}
-                  <Route path="add-stop" element={<AddStopPage />} />
-                  {/* v2.32.0: 新增景點 wizard — EditEntryPage 形狀 + day 下拉 + picker buttons → ChangePoiPage mode=new */}
-                  <Route path="add-entry" element={<AddEntryPage />} />
-                  {/* v2.18.0:共編設定(取代 ?sheet=collab bottom-sheet)。v2.57.x 遷入 TripStackLayout。 */}
-                  <Route path="collab" element={<CollabPage />} />
-                  <Route path="health" element={<TripHealthCheckPage />} />
-                  {/* v2.34.x 行程筆記 — 5 section accordion + AI gen pretrip/emergency。v2.57.x 遷入 TripStackLayout。 */}
-                  <Route path="notes" element={<TripNotesPage />} />
+                  <Route path="stop/:entryId/copy" element={<SheetPane />} />
+                  <Route path="stop/:entryId/move" element={<SheetPane />} />
+                  <Route path="stop/:entryId/change-poi" element={<SheetPane />} />
+                  <Route path="stop/:entryId/places" element={<SheetPane />} />
+                  <Route path="stop/:entryId/place-info" element={<SheetPane />} />
+                  <Route path="stop/:entryId/edit" element={<SheetPane />} />
+                  <Route path="history" element={<TripHistoryPage />} />
+                  <Route path="share" element={<ShareLinksPage />} />
                 </Route>
-                {/* v2.31.94: mobile-only fullpage 自訂景點（IME occlusion 避讓）— desktop redirect 回 add-stop?tab=custom */}
-                <Route
-                  path="add-custom-stop"
-                  element={
-                    <MobileOnlyRoute fallbackPath="/trips">
-                      <AddCustomStopPage />
-                    </MobileOnlyRoute>
-                  }
-                />
               </Route>
               <Route path="*" element={<LegacyRedirect />} />
             </Routes>
             )}</AccountModalRoutes>
           </Suspense>
           </TripPageHost>
+          </SheetBackground>
+          <SheetRoutes />
           </LargeTitleProvider>
           </RefreshProvider>
           </NewTripProvider>
           </ActiveTripProvider>
+          </SheetRouteProvider>
           </AccountSheetProvider>
   ) }]);
 

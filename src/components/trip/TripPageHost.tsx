@@ -3,7 +3,7 @@
  * root-cause 修復。
  *
  * Root cause：`/trips?selected=X`（TripsListPage embedded 詳情，2-pane）與
- * `/trip/:tripId/{edit|add-stop|...}`（TripStackLayout 中欄，3-pane）是兩個
+ * `/trip/:tripId/{collab|history|...}`（TripStackLayout 中欄，3-pane）是兩個
  * 完全獨立的頂層 Route element，過去各自 inline render 自己的 <TripPage>。
  * 路由在這兩者之間切換時，React 必然 unmount 一份、mount 另一份 —— TripPage
  * 內部沒有跨 mount 的 cache（無 react-query/SWR），重新 mount = 重新打 API，
@@ -28,20 +28,17 @@
  * `<div ref={(el) => setPortalNode(el)}>` 一 mount，React 在同一個 commit 內
  * 同步呼叫這個 callback —— 不需要猜「另一邊是不是已經好了」。
  *
- * 手機不受影響：手機沒有「中欄」概念，各頁走整頁 drill-down、各自 inline
- * render 自己的 <TripPage>（不消費這個 host，也不透過 TripPageHandleContext）。
- * resolveDesktopMiddleColumnTripId 只在 isDesktop 時呼叫，手機下 tripId 恆為
- * null，這裡完全不 render 任何東西。
+ * 手機的 /trips?selected=X 也用這一份，旋轉或縮放跨過 720 時不會重新載入。
+ * 手機的操作頁是整頁 drill-down，沒有主區，tripId 為 null，這裡不 render 任何東西。
  */
-import { Suspense, useMemo, useRef, useState, type ForwardRefExoticComponent, type ReactNode, type RefAttributes } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Suspense, useMemo, useState, type ReactNode } from 'react';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
-import { MQ_DESKTOP, MQ_WIDE } from '../../lib/breakpoints';
-import { TripPageHandleContext } from '../../contexts/TripPageHandleContext';
+import { MQ_WIDE } from '../../lib/breakpoints';
+import { useBackgroundLocation } from '../../contexts/SheetRouteContext';
 import { TripMainPortalContext } from '../../contexts/TripMainPortalContext';
 import { resolveDesktopMiddleColumnTripId } from '../../lib/tripStackRoutes';
 import { lazyWithRetry } from '../../lib/lazyWithRetry';
-import type { TripPageHandle, TripPageProps } from '../../pages/TripPage';
+import type { TripPageProps } from '../../pages/TripPage';
 
 // Lazy-load TripPage's heavy module graph (DndContext, drag-drop, print/export
 // libs …) — TripPageHost itself is always mounted (wraps <Routes> in main.tsx),
@@ -49,53 +46,40 @@ import type { TripPageHandle, TripPageProps } from '../../pages/TripPage';
 // chunk on every page load (chat/map/favorites/…), even when no trip is being
 // viewed. Matching the existing lazy-route convention keeps the dynamic
 // import() from firing until `tripId` actually resolves truthy below.
-//
-// lazyWithRetry's generic signature (`ComponentType<P>`) doesn't preserve the
-// forwardRef `ref` typing that TripPage's real (eager) consumers rely on —
-// React.lazy's own type only models plain function/class components. Cast
-// back to the actual forwardRef shape so `ref={tripPageRef}` below still
-// typechecks against TripPageHandle instead of a bogus Component instance.
-const TripPage = lazyWithRetry<TripPageProps>(() => import('../../pages/TripPage')) as unknown as
-  ForwardRefExoticComponent<TripPageProps & RefAttributes<TripPageHandle>>;
+const TripPage = lazyWithRetry<TripPageProps>(() => import('../../pages/TripPage'));
 
 export interface TripPageHostProps {
   children: ReactNode;
 }
 
 export default function TripPageHost({ children }: TripPageHostProps) {
-  const location = useLocation();
-  const isDesktop = useMediaQuery(MQ_DESKTOP);
-  // #1713：720–1023 只有 /trips 的「清單＋內容欄」；操作頁（右欄 stack）要 ≥1024，
-  // 否則該寬度的整頁操作頁沒有 placeholder 可 portal。
+  const location = useBackgroundLocation();
+  // 手機的操作頁是整頁，沒有主區可放；/trips 不分寬度都由這裡提供時間軸，跨過 720 才不會重新載入。
   const isWide = useMediaQuery(MQ_WIDE);
-  const tripPageRef = useRef<TripPageHandle>(null);
   const [portalNode, setPortalNode] = useState<Element | null>(null);
   // setPortalNode（useState setter）本身在 re-render 之間已保證 identity 穩定，
   // 這裡用 useMemo 讓整個 context value object 也穩定 —— 否則每次 TripPageHost
   // re-render（例如每次路由變化）都會產生新 object，讓消費這個 context 的 host
   // （TripsListPage/TripStackLayout）跟著不必要 re-render。
   const portalContextValue = useMemo(() => ({ setPortalNode }), [setPortalNode]);
-  const tripId = isDesktop || (isWide && location.pathname === '/trips')
+  const tripId = isWide || location.pathname === '/trips'
     ? resolveDesktopMiddleColumnTripId(location.pathname, location.search)
     : null;
 
   return (
     <TripMainPortalContext.Provider value={portalContextValue}>
-      <TripPageHandleContext.Provider value={tripPageRef}>
-        {children}
-        {tripId && (
-          <Suspense fallback={null}>
-            <TripPage
-              key={tripId}
-              ref={tripPageRef}
-              tripId={tripId}
-              noShell
-              usePortalMain
-              portalNode={portalNode}
-            />
-          </Suspense>
-        )}
-      </TripPageHandleContext.Provider>
+      {children}
+      {tripId && (
+        <Suspense fallback={null}>
+          <TripPage
+            key={tripId}
+            tripId={tripId}
+            noShell
+            usePortalMain
+            portalNode={portalNode}
+          />
+        </Suspense>
+      )}
     </TripMainPortalContext.Provider>
   );
 }

@@ -1,30 +1,15 @@
-/**
- * TripNotesPage shell test — v2.34.x 行程筆記 PR4
- *
- * Covers (PR4 scope — page shell + accordion frame):
- *   - render trip-notes-page testid
- *   - loading state → 3 skeleton row
- *   - error state → AlertPanel.is-error 顯示 + 重試 button
- *   - empty state (counts=0) → tp-notes-empty-hero + 「建立行程筆記」title + 5 dot
- *   - hasData state → 5 sections render + meta count correct
- *   - 航班 section iconAccent + suggested border when total=0
- *   - 不再有 AI 生成按鈕；Bot 寫入的項目標示來源 Bot 與日期
- *   - chevron toggle aria-expanded
- *   - mobile default: 只 航班 is-open；desktop ≥768px: 5 全 is-open
- */
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
-import { MemoryRouter, Routes, Route } from 'react-router-dom';
+/** 行程筆記：五類總覽、該類清單，以及在視窗裡新增、編輯、刪除（#1919）。 */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import axe from 'axe-core';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import TripNotesPage from '../../src/pages/TripNotesPage';
 import { TripContext } from '../../src/contexts/TripContext';
-import type { UseTripReturn } from '../../src/hooks/useTrip';
-import type { Trip } from '../../src/types/trip';
+import { ApiError } from '../../src/lib/errors';
+import { getToasts, resetToasts } from '../../src/lib/toastBus';
 
-// Mock dependencies
 const apiFetchMock = vi.fn();
-vi.mock('../../src/lib/apiClient', () => ({
-  apiFetch: (path: string) => apiFetchMock(path),
-}));
+vi.mock('../../src/lib/apiClient', () => ({ apiFetch: (path: string, init?: RequestInit) => apiFetchMock(path, init) }));
 vi.mock('../../src/hooks/useRequireAuth', () => ({ useRequireAuth: () => ({ ready: true }) }));
 vi.mock('../../src/hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ user: { id: 'u1', email: 'u@test' } }) }));
 const myTripsMock = vi.fn();
@@ -33,351 +18,303 @@ vi.mock('../../src/hooks/useMyTrips', async (importOriginal) => ({
   useMyTrips: () => myTripsMock(),
 }));
 vi.mock('../../src/components/shell/AppShell', () => ({
-  default: ({ main, bottomNav }: any) => <div data-testid="app-shell">{main}{bottomNav}</div>,
+  default: ({ main, sheet }: { main: React.ReactNode; sheet?: React.ReactNode }) => <div data-testid="app-shell" data-has-sheet={!!sheet}>{main}</div>,
 }));
 vi.mock('../../src/components/shell/DesktopSidebarConnected', () => ({ default: () => null }));
 vi.mock('../../src/components/shell/GlobalBottomNav', () => ({ default: () => null }));
 
-function renderPage(tripId = 'trip-1') {
+const HUMAN = { origin: 'human', managedBy: 'human', botName: null, botWrittenAt: null, version: 3 };
+const BOT = { origin: 'ai', managedBy: 'ai', botName: 'MuseBot', botWrittenAt: '2026-12-10 04:00:00', version: 5 };
+const FLIGHT = { id: 1, sortOrder: 0, airline: '全日空', flightNo: 'NH1863', cabinClass: '經濟艙', departAirport: '東京羽田', arriveAirport: '那霸', departAt: '2026-07-01T08:20', arriveAt: '2026-07-01T11:00', note: '', ...HUMAN };
+const NOTES = {
+  flights: [FLIGHT, { ...FLIGHT, id: 2, flightNo: 'NH1864', sortOrder: 1 }],
+  lodgings: [],
+  reservations: [{ id: 5, sortOrder: 0, kind: 'transport', title: '租車取車', reservedAt: '2026-07-01T10:30', partySize: 4, reservationNo: 'R-7788', phone: '', note: '那霸機場店', ...HUMAN }],
+  pretripNotes: [
+    { id: 7, sortOrder: 0, section: '證件', title: '帶駕照日文譯本', content: '正本和影本各一份', aiGenerated: 1, ...BOT },
+    { id: 8, sortOrder: 1, section: '', title: '下載離線地圖', content: '', aiGenerated: 0, ...HUMAN, origin: 'ai' },
+  ],
+  emergencyContacts: [{ id: 9, sortOrder: 0, kind: 'police', name: '沖繩縣警察', relationship: '', phone: '1 1 0', email: '', aiGenerated: 0, ...HUMAN }],
+};
+const EMPTY = { flights: [], lodgings: [], reservations: [], pretripNotes: [], emergencyContacts: [] };
+
+type Call = { method: string; path: string; body: Record<string, unknown> | undefined };
+let writes: Call[];
+let notes: typeof NOTES;
+let onWrite: (call: Call) => unknown;
+
+beforeEach(() => {
+  writes = [];
+  notes = structuredClone(NOTES);
+  onWrite = ({ body }) => ({ id: 99, version: 1, ...body });
+  resetToasts();
+  myTripsMock.mockReturnValue({ trips: [{ tripId: 'trip-1', name: 't', role: 'member' }], status: 'ready' });
+  apiFetchMock.mockReset();
+  apiFetchMock.mockImplementation(async (path: string, init?: RequestInit) => {
+    const method = init?.method ?? 'GET';
+    if (method === 'GET') return structuredClone(notes);
+    const call = { method, path, body: init?.body ? JSON.parse(String(init.body)) : undefined };
+    writes.push(call);
+    return onWrite(call);
+  });
+});
+
+function Where() {
+  return <output data-testid="where">{useLocation().pathname}</output>;
+}
+
+function renderNotes(section = '', trip: { title?: string; name?: string } | null = null) {
   return render(
-    <MemoryRouter initialEntries={[`/trip/${tripId}/notes`]}>
-      <Routes>
-        <Route path="/trip/:tripId/notes" element={<TripNotesPage />} />
-      </Routes>
+    <MemoryRouter initialEntries={[`/trip/trip-1/notes${section && `/${section}`}`]}>
+      <TripContext.Provider value={{ trip, days: [{ date: '2027-03-05' }] } as never}>
+        <Routes>
+          <Route path="/trip/:tripId/notes/:section?" element={<TripNotesPage />} />
+          <Route path="*" element={null} />
+        </Routes>
+      </TripContext.Provider>
+      <Where />
     </MemoryRouter>,
   );
 }
 
-beforeEach(() => {
-  apiFetchMock.mockReset();
-  myTripsMock.mockReturnValue({ trips: [{ tripId: 'trip-1', name: 't', role: 'member' }], status: 'ready' });
-  cleanup();
-  // Default desktop viewport — mq.matches=false (compact) to test mobile default first
-  Object.defineProperty(window, 'matchMedia', {
-    writable: true,
-    value: vi.fn().mockImplementation((q: string) => ({
-      matches: false,
-      media: q,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      dispatchEvent: vi.fn(),
-    })),
+const openRow = async (id: number) => fireEvent.click(await screen.findByTestId(`note-open-${id}`));
+const type = (field: string, value: string) => fireEvent.change(screen.getByTestId(`note-field-${field}`), { target: { value } });
+const submit = () => fireEvent.click(screen.getByTestId('note-submit'));
+const sheetGone = () => waitFor(() => expect(screen.queryByTestId('note-sheet')).toBeNull());
+
+describe('總覽', () => {
+  it('五個方塊依序顯示數量與第一筆，沒有資料時寫「還沒有資料」', async () => {
+    renderNotes();
+    await screen.findByTestId('trip-notes-tile-flights');
+    expect(screen.getAllByTestId(/^trip-notes-tile-/).map((el) => el.textContent)).toEqual([
+      '2航班NH1863', '0住宿還沒有資料', '1預訂租車取車', '2行前須知帶駕照日文譯本', '1緊急聯絡沖繩縣警察',
+    ]);
+    expect(screen.queryByTestId('note-list')).toBeNull();
+  });
+
+  it('點方塊進到該類清單，返回回到總覽', async () => {
+    renderNotes();
+    fireEvent.click(await screen.findByTestId('trip-notes-tile-reservations'));
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('預訂');
+    expect(screen.getByTestId('note-row-5')).toHaveTextContent('租車取車7/1 10:30 · 4 人 · 那霸機場店');
+    expect(screen.getByTestId('where')).toHaveTextContent('/trip/trip-1/notes/reservations');
+    fireEvent.click(screen.getByRole('button', { name: '返回行程筆記' }));
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(/\/notes$/));
+  });
+
+  it('不認得的類別回到總覽', async () => {
+    renderNotes('whatever');
+    expect(await screen.findByTestId('trip-notes-tile-flights')).toBeInTheDocument();
+    expect(screen.getByTestId('where')).toHaveTextContent(/\/notes$/);
+  });
+
+  it('開在主區，不佔右欄', async () => {
+    renderNotes();
+    expect(screen.getByTestId('app-shell').dataset.hasSheet).toBe('false');
+  });
+
+  it('載入中與載入失敗，重試後恢復', async () => {
+    apiFetchMock.mockRejectedValueOnce(new Error('NET_TIMEOUT'));
+    renderNotes();
+    expect(screen.getAllByTestId('trip-notes-skeleton')).toHaveLength(5);
+    expect(await screen.findByTestId('alert-panel')).toHaveTextContent('無法載入行程筆記');
+    fireEvent.click(screen.getByText('重試'));
+    expect(await screen.findByTestId('trip-notes-tile-flights')).toBeInTheDocument();
+  });
+
+  it.each([
+    [{ title: '2027圓夢之旅', name: '沖繩' }, '幫我整理『2027圓夢之旅』的行程筆記'],
+    [{ title: '  ', name: '台南' }, '幫我整理『台南』的行程筆記'],
+    [null, '幫我整理這個行程的筆記'],
+  ])('請你的 Bot 處理：%o', async (trip, command) => {
+    renderNotes('', trip);
+    expect(await screen.findByTestId('ask-bot-command')).toHaveTextContent(command);
+    expect(screen.getByRole('link', { name: '還沒接 Bot？' })).toHaveAttribute('href', '/bot');
   });
 });
 
-describe('TripNotesPage — shell', () => {
-  it('render trip-notes-page testid', async () => {
-    apiFetchMock.mockResolvedValue({
-      flights: [], lodgings: [], reservations: [], pretripNotes: [], emergencyContacts: [],
-    });
-    renderPage();
-    await waitFor(() => expect(screen.getByTestId('trip-notes-page')).toBeInTheDocument());
+describe('清單', () => {
+  it('Bot 維護的項目有標籤與來源，人工的沒有', async () => {
+    renderNotes('pretrip');
+    expect(await screen.findByTestId('note-row-7')).toHaveTextContent('Bot 維護由 MuseBot 產生於 2026/12/10');
+    expect(screen.getByTestId('note-row-8')).toHaveTextContent(/^下載離線地圖$/);
   });
 
-  it('loading state — 3 skeleton 在 initial fetch 期間', async () => {
-    let resolveFn: (v: any) => void = () => {};
-    apiFetchMock.mockReturnValue(new Promise((r) => { resolveFn = r; }));
-    renderPage();
-    const skels = await screen.findAllByTestId('trip-notes-skeleton');
-    expect(skels.length).toBeGreaterThanOrEqual(1);
-    resolveFn({ flights: [], lodgings: [], reservations: [], pretripNotes: [], emergencyContacts: [] });
+  it('緊急聯絡可以直接撥打，撥打鈕不包在編輯鈕裡', async () => {
+    const { container } = renderNotes('emergency');
+    const call = await screen.findByRole('link', { name: '撥打 沖繩縣警察' });
+    expect(call).toHaveAttribute('href', 'tel:110');
+    expect(call.closest('button')).toBeNull();
+    const res = await axe.run(container, { runOnly: ['nested-interactive'] });
+    expect(res.violations).toEqual([]);
   });
 
-  it('error state — AlertPanel 顯示 + 重試 button', async () => {
-    apiFetchMock.mockRejectedValue(new Error('NET_TIMEOUT'));
-    renderPage();
-    await waitFor(() => expect(screen.getByTestId('alert-panel')).toBeInTheDocument());
-    expect(screen.getByTestId('alert-panel').textContent).toContain('無法載入行程筆記');
-    expect(screen.getByTestId('alert-panel').textContent).toContain('你的編輯內容還在');
-    const retryBtn = screen.getByText('重試');
-    expect(retryBtn).toBeInTheDocument();
-    // retry triggers refetch
-    apiFetchMock.mockResolvedValueOnce({
-      flights: [], lodgings: [], reservations: [], pretripNotes: [], emergencyContacts: [],
-    });
-    fireEvent.click(retryBtn);
-    await waitFor(() => expect(screen.queryByTestId('alert-panel')).not.toBeInTheDocument());
+  it('空的類別寫出來並可以新增', async () => {
+    renderNotes('lodgings');
+    expect(await screen.findByTestId('trip-notes-empty')).toHaveTextContent('還沒有資料');
+    fireEvent.click(screen.getByTestId('note-add-empty'));
+    expect(screen.getByRole('dialog', { name: '新增住宿' })).toBeInTheDocument();
   });
 
-  it('empty state (counts=0) — tp-notes-empty-hero + 5 dot', async () => {
-    apiFetchMock.mockResolvedValue({
-      flights: [], lodgings: [], reservations: [], pretripNotes: [], emergencyContacts: [],
-    });
-    renderPage();
-    await waitFor(() => expect(screen.getByTestId('trip-notes-empty-hero')).toBeInTheDocument());
-    expect(screen.getByTestId('trip-notes-empty-hero').textContent).toContain('建立行程筆記');
-    expect(screen.getByTestId('trip-notes-empty-hero').textContent).toContain('航班、住宿、預訂、行前須知、緊急聯絡');
-  });
-
-  it('5 sections render with correct meta when empty', async () => {
-    apiFetchMock.mockResolvedValue({
-      flights: [], lodgings: [], reservations: [], pretripNotes: [], emergencyContacts: [],
-    });
-    renderPage();
-    await waitFor(() => expect(screen.getByTestId('trip-notes-section-flights')).toBeInTheDocument());
-    expect(screen.getByTestId('trip-notes-section-lodgings')).toBeInTheDocument();
-    expect(screen.getByTestId('trip-notes-section-reservations')).toBeInTheDocument();
-    expect(screen.getByTestId('trip-notes-section-pretrip')).toBeInTheDocument();
-    expect(screen.getByTestId('trip-notes-section-emergency')).toBeInTheDocument();
-  });
-
-  it('五類筆記都可請 Bot 代寫，沒有「純手動」標示', async () => {
-    apiFetchMock.mockResolvedValue({
-      flights: [], lodgings: [], reservations: [], pretripNotes: [], emergencyContacts: [],
-    });
-    renderPage();
-    await waitFor(() => expect(screen.getByTestId('trip-notes-empty-hero')).toBeInTheDocument());
-    expect(screen.getByTestId('trip-notes-page').textContent).not.toContain('純手動');
-    expect(screen.getByTestId('trip-notes-empty-hero').textContent).toContain('都可請你的 Bot 代寫');
-    for (const key of ['flights', 'lodgings', 'reservations', 'pretrip', 'emergency']) {
-      expect(screen.getByTestId(`trip-notes-section-${key}`).textContent).toContain('可請 Bot 代寫');
-    }
-  });
-
-  it('有航班時 meta 只顯示航段數，不標「純手動」', async () => {
-    apiFetchMock.mockResolvedValue({
-      flights: [{ id: 1, sortOrder: 0, airline: 'CI', flightNo: 'CI 120' }],
-      lodgings: [], reservations: [], pretripNotes: [], emergencyContacts: [],
-    });
-    renderPage();
-    await waitFor(() => expect(screen.getByTestId('trip-notes-section-flights').textContent).toContain('1 個航段'));
-    expect(screen.getByTestId('trip-notes-section-flights').textContent).not.toContain('純手動');
-  });
-
-  it('檢視成員看不到「請你的 Bot 處理」', async () => {
+  it('檢視成員只看得到內容：每個欄位都列出來，沒有新增、編輯、排序與 Bot', async () => {
     myTripsMock.mockReturnValue({ trips: [{ tripId: 'trip-1', name: 't', role: 'viewer' }], status: 'ready' });
-    apiFetchMock.mockResolvedValue({
-      flights: [], lodgings: [], reservations: [], pretripNotes: [], emergencyContacts: [],
-    });
-    renderPage();
-    await waitFor(() => expect(screen.getByTestId('trip-notes-section-flights')).toBeInTheDocument());
+    renderNotes('reservations');
+    const row = await screen.findByTestId('note-row-5');
+    expect(row).toHaveTextContent('預約編號：R-7788');
+    expect(within(row).queryByRole('button')).toBeNull();
+    expect(screen.queryByTestId('note-add')).toBeNull();
+    expect(screen.queryByTestId('note-add-row')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '返回行程筆記' }));
+    await screen.findByTestId('trip-notes-tile-flights');
     expect(screen.queryByTestId('trip-notes-ask-bot')).toBeNull();
-    expect(screen.queryByRole('button', { name: '請你的 Bot 處理' })).toBeNull();
-  });
-
-  it('航班 section is-suggested border + 建議先填 warn meta when total=0', async () => {
-    apiFetchMock.mockResolvedValue({
-      flights: [], lodgings: [], reservations: [], pretripNotes: [], emergencyContacts: [],
-    });
-    renderPage();
-    await waitFor(() => expect(screen.getByTestId('trip-notes-section-flights')).toBeInTheDocument());
-    const flights = screen.getByTestId('trip-notes-section-flights');
-    expect(flights.className).toContain('is-suggested');
-    expect(flights.textContent).toContain('建議先填');
-  });
-
-  it('行前須知與緊急聯絡沒有「已排除項目」入口', async () => {
-    apiFetchMock.mockResolvedValue({
-      flights: [], lodgings: [], reservations: [], pretripNotes: [], emergencyContacts: [],
-    });
-    renderPage();
-    await waitFor(() => expect(screen.getByTestId('trip-notes-section-head-pretrip')).toBeInTheDocument());
-    fireEvent.click(screen.getByTestId('trip-notes-section-head-pretrip'));
-    fireEvent.click(screen.getByTestId('trip-notes-section-head-emergency'));
-    expect(screen.getByTestId('trip-notes-section-body-pretrip')).toBeInTheDocument();
-    expect(screen.getByTestId('trip-notes-section-body-emergency')).toBeInTheDocument();
-    expect(screen.queryByText(/已排除/)).toBeNull();
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
-
-  it('不再查 AI 狀態，也沒有 AI 生成按鈕', async () => {
-    apiFetchMock.mockResolvedValue({
-      flights: [], lodgings: [], reservations: [], pretripNotes: [], emergencyContacts: [],
-    });
-    renderPage();
-    await waitFor(() => expect(screen.getByTestId('trip-notes-section-head-pretrip')).toBeInTheDocument());
-    fireEvent.click(screen.getByTestId('trip-notes-section-head-pretrip'));
-    fireEvent.click(screen.getByTestId('trip-notes-section-head-emergency'));
-    expect(screen.queryByTestId('trip-notes-ai-btn-pretrip')).toBeNull();
-    expect(screen.queryByTestId('trip-notes-ai-btn-pretrip-lodging')).toBeNull();
-    expect(screen.queryByTestId('trip-notes-ai-btn-emergency')).toBeNull();
-    expect(screen.queryByTestId('trip-notes-ai-read-error')).toBeNull();
-    const paths = apiFetchMock.mock.calls.map((c) => String(c[0]));
-    expect(paths.some((p) => p.includes('ai-state') || p.includes('/generate'))).toBe(false);
-  });
-
-  it('Bot 寫入的筆記顯示來源 Bot 與日期，人工項目不顯示', async () => {
-    const bot = { botName: 'MuseBot', botWrittenAt: '2026-12-10 04:00:00' };
-    const human = { botName: null, botWrittenAt: null };
-    const flight = { sortOrder: 0, airline: 'EVA', flightNo: 'BR112', cabinClass: '', departAirport: 'TPE', arriveAirport: 'OKA', departAt: '', arriveAt: '', note: '', version: 1, origin: 'human', managedBy: 'human', semanticKey: null };
-    const lodging = { sortOrder: 0, name: '那霸飯店', address: '', checkInAt: '', checkOutAt: '', bookingNo: '', phone: '', note: '', version: 1, origin: 'human', managedBy: 'human', semanticKey: null };
-    const reservation = { sortOrder: 0, kind: 'restaurant', title: '燒肉', reservedAt: '', partySize: 2, reservationNo: '', phone: '', note: '', version: 1, origin: 'human', managedBy: 'human', semanticKey: null };
-    const pretrip = { sortOrder: 0, section: '貨幣', title: '換日圓', content: '機場匯率差', aiGenerated: 0, aiSource: null, version: 1, origin: 'ai', managedBy: 'ai', semanticKey: null };
-    const contact = { sortOrder: 0, name: '日本警察', relationship: '', phone: '', email: '', kind: 'police', aiGenerated: 0, version: 1, origin: 'ai', managedBy: 'ai', semanticKey: null };
-    apiFetchMock.mockResolvedValue({
-      flights: [{ id: 1, ...flight, ...bot }, { id: 2, ...flight, flightNo: 'BR113', ...human }],
-      lodgings: [{ id: 3, ...lodging, ...bot }, { id: 4, ...lodging, name: '自訂民宿', ...human }],
-      reservations: [{ id: 5, ...reservation, ...bot }, { id: 6, ...reservation, title: '水族館', ...human }],
-      pretripNotes: [{ id: 7, ...pretrip, ...bot }, { id: 8, ...pretrip, title: '自己的筆記', origin: 'human', managedBy: 'human', ...human }],
-      emergencyContacts: [{ id: 9, ...contact, ...bot }, { id: 10, ...contact, name: '家人', kind: 'personal', origin: 'human', managedBy: 'human', ...human }],
-    });
-    renderPage();
-    await waitFor(() => expect(screen.getByTestId('trip-notes-section-head-lodgings')).toBeInTheDocument());
-    for (const key of ['lodgings', 'reservations', 'pretrip', 'emergency']) {
-      fireEvent.click(screen.getByTestId(`trip-notes-section-head-${key}`));
-    }
-    for (const key of ['flights', 'lodgings', 'reservations', 'pretrip', 'emergency']) {
-      const labels = screen.getByTestId(`trip-notes-section-body-${key}`).querySelectorAll('[data-testid="note-bot-source"]');
-      expect(labels.length, key).toBe(1);
-      expect(labels[0].textContent, key).toBe('由 MuseBot 產生於 2026/12/10');
-    }
-  });
-
-  it('mobile default — 只 航班 is-open + chevron 旋轉', async () => {
-    apiFetchMock.mockResolvedValue({
-      flights: [{ id: 1, sortOrder: 0, airline: 'CI', flightNo: 'CI 120' }],
-      lodgings: [], reservations: [], pretripNotes: [], emergencyContacts: [],
-    });
-    renderPage();
-    await waitFor(() => expect(screen.getByTestId('trip-notes-section-flights')).toBeInTheDocument());
-    expect(screen.getByTestId('trip-notes-section-flights').className).toContain('is-open');
-    expect(screen.getByTestId('trip-notes-section-lodgings').className).not.toContain('is-open');
-  });
-
-  it('section head click → toggle is-open + aria-expanded', async () => {
-    apiFetchMock.mockResolvedValue({
-      flights: [], lodgings: [], reservations: [], pretripNotes: [], emergencyContacts: [],
-    });
-    renderPage();
-    await waitFor(() => expect(screen.getByTestId('trip-notes-section-head-lodgings')).toBeInTheDocument());
-    const head = screen.getByTestId('trip-notes-section-head-lodgings');
-    expect(head.getAttribute('aria-expanded')).toBe('false');
-    fireEvent.click(head);
-    expect(head.getAttribute('aria-expanded')).toBe('true');
-    expect(screen.getByTestId('trip-notes-section-lodgings').className).toContain('is-open');
-  });
-
-  it('count meta correct when has data — flights=2 顯「2 個航段」', async () => {
-    apiFetchMock.mockResolvedValue({
-      flights: [
-        { id: 1, sortOrder: 0, airline: 'CI', flightNo: 'CI 120' },
-        { id: 2, sortOrder: 1, airline: 'CI', flightNo: 'CI 123' },
-      ],
-      lodgings: [], reservations: [], pretripNotes: [], emergencyContacts: [],
-    });
-    renderPage();
-    await waitFor(() => expect(screen.getByTestId('trip-notes-section-flights')).toBeInTheDocument());
-    expect(screen.getByTestId('trip-notes-section-flights').textContent).toContain('2 個航段');
-  });
-
-  it('aria-controls maps section head → body', async () => {
-    apiFetchMock.mockResolvedValue({
-      flights: [], lodgings: [], reservations: [], pretripNotes: [], emergencyContacts: [],
-    });
-    renderPage();
-    await waitFor(() => expect(screen.getByTestId('trip-notes-section-head-flights')).toBeInTheDocument());
-    const head = screen.getByTestId('trip-notes-section-head-flights');
-    expect(head.getAttribute('aria-controls')).toBe('trip-notes-body-flights');
-  });
-
-  // v2.57.x：TripNotesPage 遷入 TripStackLayout，外殼從 TitleBar 換成 OperationShell 的
-  // 共用 StackPanelHeader（‹/✕）。手機（無 SheetStackProvider，inStack 預設 false）走
-  // OperationShell 整頁分支，仍會 render 共用 header 顯示標題 + back。
-  it('StackPanelHeader 顯「行程筆記」+ back button', async () => {
-    apiFetchMock.mockResolvedValue({
-      flights: [], lodgings: [], reservations: [], pretripNotes: [], emergencyContacts: [],
-    });
-    renderPage();
-    await waitFor(() => expect(screen.getByTestId('stack-panel-header')).toBeInTheDocument());
-    expect(screen.getByTestId('stack-panel-header').textContent).toContain('行程筆記');
-    expect(screen.getByTestId('stack-panel-back')).toBeInTheDocument();
-  });
-
-  it('apiFetch 路徑對 /trips/:id/notes', async () => {
-    apiFetchMock.mockResolvedValue({
-      flights: [], lodgings: [], reservations: [], pretripNotes: [], emergencyContacts: [],
-    });
-    renderPage('trip-foo');
-    await waitFor(() => expect(apiFetchMock).toHaveBeenCalledWith('/trips/trip-foo/notes'));
   });
 });
 
-// Regression: F1 — empty-string trip title → blank eyebrow + nameless TitleBar
-// Found by /qa on 2026-05-29 (prod v2.34.46, trip-a7df「東京青森」/「台南」)
-// Report: .gstack/qa-reports/qa-report-trip-notes-2026-05-29.md
-//
-// tripName 之前用 `tripCtx?.trip?.title ?? null`，?? 接不到空字串 → 對
-// destination-named 行程（title=''，name 帶顯示名）標題列缺行程名、空 hero
-// eyebrow 空白。Fix 對齊 canonical `title || name` 顯示名 pattern（TripsListPage）。
-describe('TripNotesPage — trip name fallback (F1 regression)', () => {
-  function ctxValue(trip: Partial<Trip> | null): UseTripReturn {
-    return {
-      trip: trip as Trip | null,
-      days: [],
-      currentDay: null,
-      currentDayNum: 1,
-      switchDay: () => {},
-      refetchCurrentDay: () => {},
-      refetchDay: () => {},
-      docs: {},
-      allDays: {},
-      loading: false,
-      error: null,
+describe('新增', () => {
+  it('按 ✓ 才送出，一次帶完所有填的欄位，艙等也在', async () => {
+    notes = EMPTY as never;
+    renderNotes('flights');
+    await screen.findByTestId('trip-notes-empty');
+    fireEvent.click(screen.getByTestId('note-add'));
+    expect(screen.getByTestId('note-submit')).toHaveAccessibleName('加入');
+    expect(screen.getByTestId('note-submit')).toBeDisabled();
+    type('airline', '全日空');
+    type('cabinClass', '商務艙');
+    fireEvent.blur(screen.getByTestId('note-field-cabinClass'));
+    expect(writes).toEqual([]);
+    submit();
+    await sheetGone();
+    expect(writes).toEqual([{ method: 'POST', path: '/trips/trip-1/notes/flights', body: { airline: '全日空', cabin_class: '商務艙' } }]);
+  });
+
+  it('月曆先翻到行程開始的月份；選了日期與時間合成一個值', async () => {
+    renderNotes('reservations');
+    await screen.findByTestId('note-row-5');
+    fireEvent.click(screen.getByTestId('note-add-row'));
+    type('title', '午餐');
+    const date = screen.getByTestId('note-field-reservedAt-date');
+    fireEvent.click(within(date).getByRole('button', { name: '選擇，預訂日期' }));
+    expect(date).toHaveTextContent('2027 年 3 月');
+    fireEvent.click(within(date).getByText('12'));
+    submit();
+    await sheetGone();
+    expect(writes[0]!.body).toEqual({ kind: 'restaurant', party_size: 0, title: '午餐', reserved_at: '2027-03-12' });
+  });
+});
+
+describe('編輯', () => {
+  it('只送改過的欄位並帶版本，清單換成新的內容', async () => {
+    onWrite = ({ body }) => ({ ...FLIGHT, cabinClass: body!.cabin_class, version: 4 });
+    renderNotes('flights');
+    await openRow(1);
+    expect(screen.getByRole('dialog', { name: '編輯航班' })).toBeInTheDocument();
+    expect(screen.getByTestId('note-field-cabinClass')).toHaveValue('經濟艙');
+    type('cabinClass', '商務艙');
+    submit();
+    await sheetGone();
+    expect(writes).toEqual([{ method: 'PATCH', path: '/trips/trip-1/notes/flights/1', body: { cabin_class: '商務艙', expectedVersion: 3 } }]);
+    expect(screen.getByTestId('note-row-1')).toHaveTextContent('NH18637/1 08:20 出發 · 商務艙');
+  });
+
+  it('沒改就關閉不送出；改過按 ✕ 先問，點旁邊回到編輯，選捨棄才關', async () => {
+    renderNotes('flights');
+    await openRow(1);
+    fireEvent.click(screen.getByTestId('note-sheet-cancel'));
+    await sheetGone();
+
+    await openRow(1);
+    type('note', '靠窗');
+    fireEvent.click(screen.getByTestId('note-sheet-cancel'));
+    fireEvent.click(await screen.findByTestId('note-sheet-discard-scrim'));
+    expect(screen.getByTestId('note-field-note')).toHaveValue('靠窗');
+    fireEvent.click(screen.getByTestId('note-sheet-cancel'));
+    fireEvent.click(await screen.findByTestId('note-sheet-discard'));
+    await sheetGone();
+    expect(writes).toEqual([]);
+  });
+
+  it('存不了時視窗與內容都留著', async () => {
+    onWrite = () => { throw new Error('伺服器忙碌'); };
+    renderNotes('flights');
+    await openRow(1);
+    type('note', '靠窗');
+    submit();
+    expect(await screen.findByTestId('note-sheet-error')).toHaveTextContent('沒有存到，輸入的內容還在。伺服器忙碌');
+    expect(screen.getByTestId('note-field-note')).toHaveValue('靠窗');
+    expect(screen.getByTestId('note-submit')).toBeEnabled();
+  });
+
+  it('旅伴先改過：保留輸入並說明，再按一次用新版本存', async () => {
+    onWrite = ({ body }) => {
+      if (body!.expectedVersion === 3) {
+        notes.flights[0]!.version = 4;
+        throw new ApiError('STALE_ENTRY', 409);
+      }
+      return { ...FLIGHT, note: '靠窗', version: 5 };
     };
-  }
-
-  function renderPageWithTrip(trip: Partial<Trip> | null, tripId = 'trip-1') {
-    return render(
-      <MemoryRouter initialEntries={[`/trip/${tripId}/notes`]}>
-        <TripContext.Provider value={ctxValue(trip)}>
-          <Routes>
-            <Route path="/trip/:tripId/notes" element={<TripNotesPage />} />
-          </Routes>
-        </TripContext.Provider>
-      </MemoryRouter>,
-    );
-  }
-
-  beforeEach(() => {
-    // empty data → counts.total === 0 → empty hero (with eyebrow) renders
-    apiFetchMock.mockResolvedValue({
-      flights: [], lodgings: [], reservations: [], pretripNotes: [], emergencyContacts: [],
-    });
+    renderNotes('flights');
+    await openRow(1);
+    type('note', '靠窗');
+    submit();
+    expect(await screen.findByTestId('note-sheet-error')).toHaveTextContent('旅伴剛改過這一則');
+    submit();
+    await sheetGone();
+    expect(writes.map((w) => w.body)).toEqual([{ note: '靠窗', expectedVersion: 3 }, { note: '靠窗', expectedVersion: 4 }]);
   });
 
-  it('empty title (destination-named) → StackPanelHeader + eyebrow fall back to trip.name', async () => {
-    const { container } = renderPageWithTrip({ title: '', name: '東京都、青森縣' });
-    await waitFor(() => expect(screen.getByTestId('trip-notes-empty-hero')).toBeInTheDocument());
-    // Header shows trip identifier, not bare 「行程筆記」
-    expect(screen.getByTestId('stack-panel-header').textContent).toContain('東京都、青森縣');
-    // empty-hero eyebrow no longer blank
-    const eyebrow = container.querySelector('.tp-notes-empty-hero-eyebrow');
-    expect(eyebrow?.textContent).toBe('東京都、青森縣');
+  it('Bot 維護的項目打開時不改變；存了才轉成人工維護，舊的分類不會被清掉', async () => {
+    onWrite = () => ({ ...NOTES.pretripNotes[0], title: '帶駕照', managedBy: 'human', version: 6 });
+    renderNotes('pretrip');
+    await openRow(7);
+    expect(screen.queryByText('分類')).toBeNull();
+    expect(screen.queryByTestId('note-return-to-bot')).toBeNull();
+    expect(writes).toEqual([]);
+    type('title', '帶駕照');
+    submit();
+    await sheetGone();
+    expect(writes).toEqual([{ method: 'PATCH', path: '/trips/trip-1/notes/pretrip/7', body: { title: '帶駕照', expectedVersion: 5 } }]);
+    expect(getToasts().map((t) => t.message)).toContain('已改為人工維護，Bot 不會覆蓋此項目');
   });
 
-  it('explicit title wins over name', async () => {
-    const { container } = renderPageWithTrip({ title: '2026 沖繩五日自駕遊行程表', name: '沖繩' });
-    await waitFor(() => expect(screen.getByTestId('trip-notes-empty-hero')).toBeInTheDocument());
-    expect(screen.getByTestId('stack-panel-header').textContent).toContain('2026 沖繩五日自駕遊行程表');
-    const eyebrow = container.querySelector('.tp-notes-empty-hero-eyebrow');
-    expect(eyebrow?.textContent).toBe('2026 沖繩五日自駕遊行程表');
+  it('人工維護的 Bot 項目可以交還；有未存內容時先停用', async () => {
+    onWrite = () => ({ ...NOTES.pretripNotes[1], managedBy: 'ai', version: 4 });
+    renderNotes('pretrip');
+    await openRow(8);
+    type('content', '那霸');
+    expect(screen.getByTestId('note-return-to-bot')).toBeDisabled();
+    type('content', '');
+    fireEvent.click(screen.getByTestId('note-return-to-bot'));
+    await sheetGone();
+    expect(writes).toEqual([{ method: 'PATCH', path: '/trips/trip-1/notes/pretrip/8/maintenance', body: { managedBy: 'ai', expectedVersion: 3 } }]);
+    expect(screen.getByTestId('note-row-8')).toHaveTextContent('Bot 維護');
+  });
+});
+
+describe('刪除', () => {
+  it('確認後才刪；取消留在編輯', async () => {
+    renderNotes('flights');
+    await openRow(1);
+    fireEvent.click(screen.getByTestId('note-delete'));
+    const confirm = screen.getByTestId('confirm-modal');
+    expect(confirm).toHaveTextContent('刪除「NH1863」？');
+    expect(confirm).toHaveTextContent('這則航班會永久刪除，無法復原。');
+    fireEvent.click(within(confirm).getByRole('button', { name: '取消' }));
+    expect(screen.getByTestId('note-sheet')).toBeInTheDocument();
+    expect(writes).toEqual([]);
+
+    fireEvent.click(screen.getByTestId('note-delete'));
+    fireEvent.click(screen.getByTestId('confirm-modal-confirm'));
+    await sheetGone();
+    expect(writes).toEqual([{ method: 'DELETE', path: '/trips/trip-1/notes/flights/1', body: undefined }]);
+    expect(screen.queryByTestId('note-row-1')).toBeNull();
+    expect(screen.getByTestId('note-row-2')).toBeInTheDocument();
+    expect(getToasts().map((t) => t.message)).toContain('已刪除');
   });
 
-  it('whitespace-only title → trimmed away, falls back to name', async () => {
-    const { container } = renderPageWithTrip({ title: '   ', name: '台南' });
-    await waitFor(() => expect(screen.getByTestId('trip-notes-empty-hero')).toBeInTheDocument());
-    expect(screen.getByTestId('stack-panel-header').textContent).toContain('台南');
-    const eyebrow = container.querySelector('.tp-notes-empty-hero-eyebrow');
-    expect(eyebrow?.textContent).toBe('台南');
-  });
-
-  it('no title and no name → graceful 此行程 eyebrow + bare 行程筆記 title', async () => {
-    const { container } = renderPageWithTrip({ title: '', name: '' });
-    await waitFor(() => expect(screen.getByTestId('trip-notes-empty-hero')).toBeInTheDocument());
-    const eyebrow = container.querySelector('.tp-notes-empty-hero-eyebrow');
-    expect(eyebrow?.textContent).toBe('此行程');
-    // Header falls back to bare 行程筆記 (no 「— name」 suffix)
-    expect(screen.getByTestId('stack-panel-header').textContent).not.toContain('—');
-  });
-
-  it('「請你的 Bot 處理」顯示含行程名稱的可複製指令與 Bot 頁連結', async () => {
-    renderPageWithTrip({ title: '2027圓夢之旅', name: '沖繩' });
-    const ask = await screen.findByRole('button', { name: '請你的 Bot 處理' });
-    fireEvent.click(ask);
-    expect(screen.getByTestId('ask-bot-command').textContent).toBe('幫我整理『2027圓夢之旅』的行程筆記');
-    expect(screen.getByTestId('trip-notes-ask-bot').textContent).toContain('航班、住宿、預訂、行前須知與緊急聯絡');
-    expect(screen.getByRole('link', { name: '還沒接 Bot？' }).getAttribute('href')).toBe('/bot');
+  it('新增時沒有刪除', async () => {
+    renderNotes('flights');
+    await screen.findByTestId('note-row-1');
+    fireEvent.click(screen.getByTestId('note-add'));
+    expect(screen.queryByTestId('note-delete')).toBeNull();
   });
 });

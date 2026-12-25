@@ -1,132 +1,139 @@
 // @ts-check
-/**
- * AddStopPage E2E — Section 3 (terracotta-add-stop-modal mockup)
- *
- * 2026-05-03 modal-to-fullpage migration: 原 AddStopModal 改 /trip/:id/add-stop?day=N
- * 全頁。trigger 從 TitleBar「+ 加景點」按鈕走 navigate，不再 mount portal。
- *
- * 驗 mockup section 14：navigate 後 page render，3 tab (搜尋/收藏/自訂)
- * + 5 subtab + 自訂 form + counter + back via 瀏覽器 history。
- */
+/** 新增停留點視窗（#1916）：真瀏覽器裡的一次加入、請求次數、地圖拖動與舊網址。 */
 import { test, expect } from '@playwright/test';
 const { setupApiMocks } = require('./api-mocks');
+const { FAKE_GOOGLE_MAPS_SCRIPT } = require('./fake-google-maps');
 
-test.beforeEach(async ({ page }) => {
+const TRIP = 'okinawa-trip-2026-Ray';
+const URL_ = `/trip/${TRIP}/add-stop`;
+/** @type {import('@playwright/test').Page} */
+let page;
+/** @type {{ method: string, path: string, body: any }[]} */
+let calls;
+const json = (/** @type {unknown} */ body, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(body) });
+const of = (/** @type {RegExp} */ path) => calls.filter((c) => path.test(c.path));
+
+test.beforeEach(async ({ page: p }) => {
+  page = p;
+  calls = [];
   await setupApiMocks(page);
+  await page.route(/maps\.googleapis\.com\/maps\/api\/js/, (r) => r.fulfill({ contentType: 'text/javascript', body: FAKE_GOOGLE_MAPS_SCRIPT }));
+  await page.route(/\/recompute-travel/, (r) => r.fulfill(json({})));
+  await page.route(/\/api\/maps\/load$/, (r) => r.fulfill(json({ allowed: true })));
+  await page.route(/\/api\/places\/autocomplete$/, (r) => r.fulfill(json({ predictions: [{ placeId: 'a1', primaryText: '首里城公園', secondaryText: '那霸市首里金城町 1-2' }] })));
+  await page.route(/\/api\/places\/resolve/, (r) => r.fulfill(json({ lat: 26.217, lng: 127.719 })));
+  page.on('request', (r) => calls.push({ method: r.method(), path: new URL(r.url()).pathname, body: r.method() === 'POST' ? r.postDataJSON() : null }));
 });
 
-test.describe('AddStopPage — Section 3 (modal-to-fullpage migration)', () => {
-  test('AddStopPage 直接 URL 進入（v2.23.7：trip TitleBar 從「加景點」改「探索」，AddStopPage 仍 deep-link reachable）', async ({ page }) => {
-    await page.goto('/trip/okinawa-trip-2026-Ray/add-stop?day=1');
-    await expect(page.getByTestId('add-stop-page')).toBeVisible();
-  });
+const submit = () => page.getByTestId('add-stop-confirm');
+const heading = () => page.getByTestId('add-stop-page').getByRole('heading', { level: 2 });
+const pickSearch = async () => {
+  await page.getByTestId('add-stop-search-input').fill('沖繩');
+  await page.keyboard.press('Enter');
+  await page.getByRole('checkbox', { name: '沖繩美麗海水族館' }).check();
+};
+const drag = async () => {
+  const box = await page.locator('.tp-location-frame').boundingBox();
+  if (!box) throw new Error('沒有地圖');
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 60, y + 40, { steps: 4 });
+  await page.mouse.up();
+};
 
-  test('page 含 3 tab + 5 category subtab', async ({ page }) => {
-    await page.goto('/trip/okinawa-trip-2026-Ray/add-stop?day=1');
-    await expect(page.getByTestId('add-stop-page')).toBeVisible();
-    // 3 tabs
-    await expect(page.getByTestId('add-stop-tab-search')).toBeVisible();
-    await expect(page.getByTestId('add-stop-tab-favorites')).toBeVisible();
-    await expect(page.getByTestId('add-stop-tab-custom')).toBeVisible();
-    // 5 subtabs (search default tab → 顯示 subtab bar)
-    await expect(page.getByTestId('add-stop-subtab-all')).toBeVisible();
-    await expect(page.getByTestId('add-stop-subtab-attraction')).toBeVisible();
-    await expect(page.getByTestId('add-stop-subtab-food')).toBeVisible();
-    await expect(page.getByTestId('add-stop-subtab-hotel')).toBeVisible();
-    await expect(page.getByTestId('add-stop-subtab-shopping')).toBeVisible();
-  });
+test('搜尋選的和自訂點一次加入：依序兩筆、當天交通只重算一次、回到行程', async () => {
+  await page.goto(`${URL_}?day=2`);
+  await pickSearch();
+  await page.getByTestId('add-stop-tab-custom').click();
+  await page.getByTestId('add-stop-custom-name').fill('集合點');
+  await page.locator('.tp-location-frame .gm-style').waitFor();
+  await drag();
+  await expect(page.getByText(/^已選定：/)).toBeVisible();
+  await expect(heading()).toHaveText('新增 2 個停留點');
+  await submit().click();
+  await expect(page.getByTestId('add-stop-page')).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`/trips\\?selected=${TRIP}`));
+  await expect.poll(() => of(/recompute-travel$/).length).toBe(1);
+  await page.waitForTimeout(1000);
+  expect(of(/recompute-travel$/)).toHaveLength(1);
+  const added = of(/\/entries$/).filter((c) => c.method === 'POST');
+  expect(added.map((c) => [c.path.split('/').at(-2), c.body.name, c.body.source])).toEqual([['2', '沖繩美麗海水族館', 'google'], ['2', '集合點', 'custom']]);
+});
 
-  test('region + 主動輸入 → search 顯示「搜尋結果 · 沖繩」 + 結果卡', async ({ page }) => {
-    // 2026-05-03 modal-to-fullpage migration: 原 modal 有 defaultRegion prop 從
-    // trip context 推「沖繩」一打開就 search；改全頁後預設「全部地區」(更中性)，
-    // user 自己選 region 觸發 search。
-    // PR #459 #9: 拿掉 region auto-fire (Nominatim 1 req/s 限制)，改 user
-    // 主動輸入才查。Mock 用 place_id ChIJPZ5hUjH65DQR_p_dD3CmCOo cover 搜尋結果 path。
-    // v2.31.10: section title 條件化 — `query.length >= 2 ? '搜尋結果' : '熱門景點'`，
-    // 搜尋態應顯「搜尋結果 · {region}」。
-    await page.goto('/trip/okinawa-trip-2026-Ray/add-stop?day=1');
-    await expect(page.getByTestId('add-stop-page')).toBeVisible();
-    await page.getByTestId('add-stop-region-pill').click();
-    await page.getByTestId('add-stop-region-opt-沖繩').click();
-    await page.getByTestId('add-stop-search-input').fill('沖繩');
-    await expect(page.getByText('搜尋結果 · 沖繩')).toBeVisible();
-    await expect(page.getByTestId('add-stop-search-card-ChIJPZ5hUjH65DQR_p_dD3CmCOo')).toBeVisible();
-  });
+test('地點打字與換地區都不查；按 Enter 或按鈕各查一次，查過的不重查', async () => {
+  await page.goto(`${URL_}?day=1`);
+  const region = async (/** @type {string} */ from, /** @type {string} */ to) => {
+    await page.getByRole('button', { name: new RegExp(`^地區.*${from}`) }).click();
+    await page.getByRole('option', { name: to }).click();
+  };
+  const result = page.getByRole('checkbox', { name: '沖繩美麗海水族館' });
+  await page.getByTestId('add-stop-search-input').pressSequentially('水族館', { delay: 40 });
+  await page.waitForTimeout(600);
+  expect(of(/poi-search$/)).toHaveLength(0);
+  await page.keyboard.press('Enter');
+  await result.check();
+  await region('全部地區', '沖繩');
+  await expect(page.getByRole('group', { name: '其他已選的地點' })).toContainText('沖繩美麗海水族館');
+  await page.waitForTimeout(600);
+  expect(of(/poi-search$/)).toHaveLength(1);
+  await page.getByRole('button', { name: '在「沖繩」搜尋「水族館」' }).click();
+  await expect(page.getByRole('group', { name: '已選 1 個' })).toBeVisible();
+  await region('沖繩', '全部地區');
+  await expect(page.getByRole('group', { name: '已選 1 個' })).toBeVisible();
+  expect(of(/poi-search$/)).toHaveLength(2);
+});
 
-  test('切到收藏 tab → render 收藏 grid 或 empty state', async ({ page }) => {
-    await page.goto('/trip/okinawa-trip-2026-Ray/add-stop?day=1');
-    await page.getByTestId('add-stop-tab-favorites').click();
-    await expect(page.getByText(/還沒收藏景點/)).toBeVisible();
-  });
+test('地址打字時不查；按 Enter 查一次，選候選後地圖移過去，拖開後寫「附近」以外的位置', async () => {
+  await page.goto(`${URL_}?day=1&tab=custom`);
+  await page.getByTestId('add-stop-custom-address').pressSequentially('首里城', { delay: 40 });
+  await page.waitForTimeout(600);
+  expect(of(/autocomplete$/)).toHaveLength(0);
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: /首里城公園/ }).click();
+  await expect(page.getByText(/已選定：首里城公園/)).toContainText('北緯 26.21700，東經 127.71900');
+  expect(of(/autocomplete$/)).toHaveLength(1);
+  expect(of(/\/entries$/).filter((c) => c.method === 'POST')).toHaveLength(0);
+  await page.locator('.tp-location-frame .gm-style').waitFor();
+  await drag();
+  await expect(page.getByText(/^已選定：/)).not.toContainText('北緯 26.21700，東經 127.71900');
+  const before = await page.getByText(/^已選定：/).textContent();
+  await page.getByRole('button', { name: '往北' }).click();
+  await expect(page.getByText(/^已選定：/)).not.toHaveText(String(before));
+});
 
-  test('自訂 tab → form fields render + counter 顯示「已選 0 個」直到 title + coord 雙備齊', async ({ page }, testInfo) => {
-    // v2.31.94 設計：mobile (≤1023px) 切自訂 tab → 自動 redirect 到 /add-custom-stop
-    // (fullpage IME-safe 路徑)，testid 改 add-custom-stop-* 不是 add-stop-custom-*。
-    // 本 spec 鎖 desktop inline tab 路徑；mobile 由 add-custom-stop-*.spec 覆蓋。
-    testInfo.skip(testInfo.project.name.startsWith('mobile-'), 'desktop-only inline tab; mobile uses /add-custom-stop fullpage');
-    await page.goto('/trip/okinawa-trip-2026-Ray/add-stop?day=1');
-    await page.getByTestId('add-stop-tab-custom').click();
-    await expect(page.getByTestId('add-stop-custom-title')).toBeVisible();
-    await expect(page.getByTestId('add-stop-custom-time')).toBeVisible();
-    await expect(page.getByTestId('add-stop-custom-duration')).toBeVisible();
-    await expect(page.getByTestId('add-stop-custom-note')).toBeVisible();
-    await expect(page.getByTestId('add-stop-counter')).toContainText('已選');
-    // v2.31.33: counter 簡化為「已選 N 個 → Day NN」(mobile fit)，不再含「將加入」
-    await expect(page.getByTestId('add-stop-counter')).toContainText('Day');
-    // v2.31.94: title-only 不再 enable (counter 維持 0)，必須再有 map pin coord 才算 1
-    await page.getByTestId('add-stop-custom-title').fill('海邊散步');
-    await expect(page.getByTestId('add-stop-counter')).toContainText('已選 0 個');
-  });
+test('圖釘尖端在地圖正中央', async () => {
+  await page.goto(`${URL_}?day=1&tab=custom`);
+  const frame = page.locator('.tp-location-frame');
+  await frame.locator('.gm-style').waitFor();
+  const [box, pin] = await Promise.all([frame.boundingBox(), page.locator('.tp-location-pin').boundingBox()]);
+  if (!box || !pin) throw new Error('量不到圖釘');
+  expect(Math.abs(pin.x + pin.width / 2 - (box.x + box.width / 2))).toBeLessThan(1);
+  expect(Math.abs(pin.y + (pin.height * 22) / 24 - (box.y + box.height / 2))).toBeLessThan(1.5);
+});
 
-  test('自訂 tab disabled 直到 title 填 + map pin coord 備齊（v2.31.94 wedge）', async ({ page }, testInfo) => {
-    testInfo.skip(testInfo.project.name.startsWith('mobile-'), 'desktop-only inline tab; mobile uses /add-custom-stop fullpage');
-    await page.goto('/trip/okinawa-trip-2026-Ray/add-stop?day=1');
-    await page.getByTestId('add-stop-tab-custom').click();
-    // Title 空 + 無 coord → 完成 disabled
-    const bottomConfirm = page.getByTestId('add-stop-confirm');
-    await expect(bottomConfirm).toBeDisabled();
-    // Fill title → 仍 disabled（缺 coord）
-    await page.getByTestId('add-stop-custom-title').fill('海邊散步');
-    await expect(bottomConfirm).toBeDisabled();
+for (const [from, day, tab] of [
+  ['add-entry?day=2', 'Day 2', '搜尋'],
+  ['add-custom-stop?day=2', 'Day 2', '自訂'],
+  ['stop/0/change-poi?mode=new&day=2&tab=favorites', 'Day 2', '收藏'],
+]) {
+  test(`舊網址 ${from} 開新視窗並保留日期，關閉後回到行程`, async () => {
+    await page.goto(`/trip/${TRIP}/${from}`);
+    await expect(page.getByTestId('add-stop-day')).toContainText(day);
+    await expect(page.getByRole('radio', { name: tab })).toBeChecked();
+    await expect(page).toHaveURL(new RegExp(`${URL_}\\?day=2`));
+    await page.getByRole('button', { name: '取消' }).click();
+    await expect(page.getByTestId('add-stop-page')).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(`/trips\\?selected=${TRIP}`));
   });
+}
 
-  test('TitleBar 返回按鈕 → 回到 trip 頁面', async ({ page }) => {
-    await page.goto('/trip/okinawa-trip-2026-Ray');
-    await page.goto('/trip/okinawa-trip-2026-Ray/add-stop?day=1');
-    await expect(page.getByTestId('add-stop-page')).toBeVisible();
-    // rev2「6 條全接」+ F9：桌機 add-stop 是右欄 stack **第一層(L2)** → 只有「✕ 整個關閉」
-    // (stack-panel-close)、不給「‹」；手機全頁 drill-down 則 ‹+✕ 都在。用條件式：有 back(‹) 就
-    // 點 back，否則(桌機 L2)點 close(✕) —— 避免手機兩者並存時 .or() 匹配到 2 個。兩者皆回 trip 頁。
-    const backBtn = page
-      .getByRole('button', { name: '返回前頁' })
-      .or(page.getByRole('button', { name: '返回上一層' }));
-    if (await backBtn.count() > 0) {
-      await backBtn.first().click();
-    } else {
-      await page.getByTestId('stack-panel-close').click();
-    }
-    await expect(page).toHaveURL(/\/trip\/okinawa-trip-2026-Ray$|\/trips/);
-  });
-
-  test('subtab 切 food → .is-active 套到該 subtab', async ({ page }) => {
-    await page.goto('/trip/okinawa-trip-2026-Ray/add-stop?day=1');
-    await expect(page.getByTestId('add-stop-subtab-all')).toHaveClass(/is-active/);
-    await page.getByTestId('add-stop-subtab-food').click();
-    await expect(page.getByTestId('add-stop-subtab-food')).toHaveClass(/is-active/);
-    await expect(page.getByTestId('add-stop-subtab-all')).not.toHaveClass(/is-active/);
-  });
-
-  test('完成按鈕（bottom bar，stack 模式唯一 confirm 入口）nothing-selected 時 disabled', async ({ page }, testInfo) => {
-    testInfo.skip(testInfo.project.name.startsWith('mobile-'), 'desktop-only inline tab; mobile uses /add-custom-stop fullpage');
-    await page.goto('/trip/okinawa-trip-2026-Ray/add-stop?day=1');
-    // rev2「6 條全接」：桌機 add-stop 改右欄 stack panel → StackPanelHeader 無 titlebar
-    // confirm，完成唯一入口是 bottom bar。search tab default 0 selected → disabled。
-    const bottomConfirm = page.getByTestId('add-stop-confirm');
-    await expect(bottomConfirm).toBeDisabled();
-    // v2.31.94 wedge：自訂 tab 即使 title 填了，map pin coord 沒備齊（CI 無 Google
-    // Maps browser key → 地圖 fail load → coord 永遠 null）→ confirm 維持 disabled
-    await page.getByTestId('add-stop-tab-custom').click();
-    await page.getByTestId('add-stop-custom-title').fill('測試景點');
-    await expect(bottomConfirm).toBeDisabled();
-  });
+test('從行程按「新增停留點」：瀏覽器返回先問要不要捨棄，捨棄後回到行程', async () => {
+  await page.goto(`/trips?selected=${TRIP}`);
+  await page.getByTestId('trip-add-stop-trigger').click();
+  await pickSearch();
+  await page.goBack();
+  await page.getByTestId('add-stop-page-discard').click();
+  await expect(page.getByTestId('add-stop-page')).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`/trips\\?selected=${TRIP}`));
 });

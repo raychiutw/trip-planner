@@ -25,12 +25,12 @@ describe('v2.31.16 EntryActionPage stopCount', () => {
   });
 
   it('stopCount 從 timeline.length 算（不再用 entryCount）', () => {
-    expect(SRC).toMatch(/stopCount:\s*Array\.isArray\(d\.timeline\)\s*\?\s*d\.timeline\.length\s*:\s*0/);
+    expect(SRC).toMatch(/stopCount\s*=\s*Array\.isArray\(d\.timeline\)\s*\?\s*d\.timeline\.length\s*:\s*0/);
   });
 
   it('DaysApiRow 含 timeline 欄位（取代 entryCount）', () => {
     const match = SRC.match(/interface DaysApiRow[\s\S]*?\n\}/);
     expect(match).not.toBeNull();
-    expect(match![0]).toMatch(/timeline\?\s*:\s*unknown\[\]/);
+    expect(match![0]).toMatch(/timeline\?\s*:\s*\{[^}]*\}\[\]/);
   });
 });

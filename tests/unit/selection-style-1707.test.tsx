@@ -1,9 +1,9 @@
 /**
  * #1707 選取樣式統一（owner 2026-11-14 簽核 #1703 變體 B）。
- * 四處選中（手機底部膠囊 / Day tab / 側欄主導覽 / 我的行程）：
+ * 選中（手機底部膠囊 / Day tab / 側欄主導覽 / 側欄目前行程）：
  *   選中底 = --color-accent-bg 淡柔褐（不再實心 accent-fill + 白字）、
- *   選中前景 = --color-selected-fg（淺 #6F4C2C／深 #D0A576）、選中 icon 換實心、未選 icon 退 muted。
- * 主導覽選中為主（膠囊）；目前行程為次（無底、字重 700、左側 3px 柔褐短條）。
+ *   選中前景 = --color-selected-fg（淺 #6A4826／深 #E8CAA6）、選中 icon 換實心、未選 icon 退 muted。
+ * #1926（照 #1911 原型）：側欄的目前行程和主導覽用同一個選中底色，不再用左側短條。
  */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -34,9 +34,9 @@ const darkStart = tokens.indexOf('body.dark {', tokens.indexOf('@layer base'));
 const darkBlock = tokens.slice(darkStart, darkStart + 6000);
 
 describe('選中前景 token 對比（WCAG 2.2 AA 4.5:1，11px label）', () => {
-  it('淺色 --color-selected-fg = #6F4C2C，對 accent-bg／頁面底／secondary ≥ 4.5', () => {
+  it('淺色 --color-selected-fg = #6A4826，對 accent-bg／頁面底／secondary ≥ 4.5', () => {
     const fg = tokenIn(lightBlock, '--color-selected-fg');
-    expect(fg.toUpperCase()).toBe('#6F4C2C');
+    expect(fg.toUpperCase()).toBe('#6A4826');
     for (const bg of ['--color-accent-bg', '--color-background', '--color-secondary']) {
       expect(contrast(fg, tokenIn(lightBlock, bg)), bg).toBeGreaterThanOrEqual(4.5);
     }
@@ -63,7 +63,7 @@ describe('實心 icon（選中不只靠顏色）', () => {
     expect(getByTestId('global-bottom-nav-bot').querySelector('[data-icon]')?.getAttribute('data-icon')).toBe('nav-bot');
   });
   it('側欄：選中 tab 渲染實心 icon', () => {
-    const { getByTestId } = render(<MemoryRouter initialEntries={['/bot']}><DesktopSidebar user={null} trips={[]} /></MemoryRouter>);
+    const { getByTestId } = render(<MemoryRouter initialEntries={['/bot']}><DesktopSidebar trips={[]} /></MemoryRouter>);
     expect(getByTestId('sidebar-nav-bot').querySelector('[data-icon]')?.getAttribute('data-icon')).toBe('nav-bot-fill');
     expect(getByTestId('sidebar-nav-trips').querySelector('[data-icon]')?.getAttribute('data-icon')).toBe('nav-suitcase');
   });
@@ -71,7 +71,7 @@ describe('實心 icon（選中不只靠顏色）', () => {
 
 describe('選中底 = accent-bg + selected-fg（不再實心 accent-fill）', () => {
   const nav = render(<MemoryRouter><GlobalBottomNav authed /></MemoryRouter>).container.querySelector('style')?.textContent ?? '';
-  const side = render(<MemoryRouter><DesktopSidebar user={null} trips={[]} /></MemoryRouter>).container.querySelector('style')?.textContent ?? '';
+  const side = render(<MemoryRouter><DesktopSidebar trips={[]} /></MemoryRouter>).container.querySelector('style')?.textContent ?? '';
   const sel = (r: string) => {
     expect(r).toMatch(/background:\s*var\(--color-accent-bg\)/);
     expect(r).toMatch(/color:\s*var\(--color-selected-fg\)/);
@@ -80,19 +80,17 @@ describe('選中底 = accent-bg + selected-fg（不再實心 accent-fill）', ()
   it('手機底部膠囊', () => sel(rule(nav, '.tp-global-bottom-nav-btn.is-active')));
   it('Day tab', () => sel(rule(tokens, '.tp-map-day-tab.is-active')));
   it('側欄主導覽', () => sel(rule(side, '.tp-sidebar-nav-item.is-active')));
-  it('未選 icon 退 muted；選中 icon 用 selected-fg', () => {
-    expect(rule(side, '.tp-sidebar-nav-item .svg-icon')).toMatch(/color:\s*var\(--color-muted\)/);
-    expect(rule(side, '.tp-sidebar-nav-item.is-active .svg-icon')).toMatch(/color:\s*var\(--color-selected-fg\)/);
+  it('側欄圖示跟文字同色（照原型），沒有另外指定顏色', () => {
+    expect(rule(side, '.tp-trip-item')).toMatch(/color:\s*var\(--color-foreground\)/);
+    expect(side).not.toMatch(/\.tp-sidebar-nav-item[^{,]*\.svg-icon\s*\{[^}]*[^-]color:/);
   });
 });
 
-describe('我的行程：目前行程為次（無底、700、左側 3px 柔褐短條）', () => {
-  const side = render(<MemoryRouter><DesktopSidebar user={null} trips={[]} /></MemoryRouter>).container.querySelector('style')?.textContent ?? '';
-  const r = rule(side, '.tp-trip-item.is-active');
-  it('無底色', () => expect(r).not.toMatch(/background:\s*var\(--color-accent-bg\)/));
-  it('字重 700、前景 foreground', () => {
-    expect(r).toMatch(/font-weight:\s*700/);
-    expect(r).toMatch(/color:\s*var\(--color-foreground\)/);
+describe('側欄目前行程：和主導覽同一個選中樣式', () => {
+  const side = render(<MemoryRouter><DesktopSidebar trips={[]} /></MemoryRouter>).container.querySelector('style')?.textContent ?? '';
+  it('選中底色、前景、字重都和主導覽相同', () => {
+    expect(rule(side, '.tp-trip-item.is-active')).not.toBe('');
+    expect(rule(side, '.tp-trip-item.is-active')).toBe(rule(side, '.tp-sidebar-nav-item.is-active'));
   });
-  it('左側 3px 柔褐短條', () => expect(side).toMatch(/\.tp-trip-item\.is-active::before\s*\{[^}]*width:\s*3px[^}]*background:\s*var\(--color-accent\)/));
+  it('沒有左側短條', () => expect(side).not.toMatch(/\.tp-trip-item[^{]*::before/));
 });

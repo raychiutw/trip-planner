@@ -57,7 +57,7 @@ beforeEach(() => {
     const url = new URL(String(input), 'https://test');
     const path = url.pathname;
     if (path === '/api/oauth/userinfo') return response({ id: 'owner', email: 'owner@test.com', displayName: 'Owner' });
-    if (path === '/api/my-trips') return response([{ tripId: 't1', name: '甲行程' }, { tripId: 't2', name: '乙行程' }]);
+    if (path === '/api/my-trips') return response([{ tripId: 't1', name: '甲行程', role: 'owner' }, { tripId: 't2', name: '乙行程', role: 'owner' }]);
     const match = path.match(/^\/api\/trips\/(t[12])(?:\/(.*))?$/);
     if (!match) return response([]);
     const tripId = match[1]!;
@@ -140,9 +140,9 @@ async function dragToDayTwo() {
     return { x: 0, y: n * 200, left: 0, top: n * 200, right: 300, bottom: n * 200 + 80,
       width: 300, height: 80, toJSON: () => ({}) };
   });
-  // 進入排序模式要等到握把真的啟用（aria-disabled="false"）才能拖：排序模式是 rail 的區域 state，
-  // 載入中的資料若在點擊之後才到、讓 rail 重新掛載，模式會被重置，握把退回停用、dnd-kit 不掛 mouseDown 監聽，
-  // 整個拖曳被忽略而等不到任何寫入（#1585，不需要負載也約 1/15 機率）。所以把「開選單→選重新排序」放進 waitFor 重試，
+  // 進入排序模式要等到握把真的啟用（aria-disabled="false"）才能拖：編輯權限與資料載入完之前，
+  // 握把是停用的、dnd-kit 不掛 mouseDown 監聽，
+  // 整個拖曳被忽略而等不到任何寫入（#1585，不需要負載也約 1/15 機率）。所以把「開選單→選調整順序」放進 waitFor 重試，
   // 條件是握把啟用；每次重新查詢握把，避免拿到被替換掉的舊節點。
   // 重試點擊最多每 500ms 一次：waitFor 會因 DOM 變動立刻重跑，不節流會變成同步迴圈而餓死計時器。
   let lastClick = 0;
@@ -213,7 +213,7 @@ describe('entry 變更的可見資料協調', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('/trip/t1/stop/11/move');
     expect(within(day(1)).getByText('甲景點1')).toBeInTheDocument();
     expect(within(day(2)).queryByText('甲景點1')).not.toBeInTheDocument();
-    expect(screen.queryByText('景點已移動')).not.toBeInTheDocument();
+    expect(screen.queryByText('已移動到 Day 2')).not.toBeInTheDocument();
     expect(recomputes).toEqual([]);
   });
 
@@ -226,12 +226,12 @@ describe('entry 變更的可見資料協調', () => {
     await waitFor(() => expect(within(day(2)).getByText('甲景點1')).toBeInTheDocument());
     expect(within(day(1)).queryByText('甲景點1')).not.toBeInTheDocument();
     await within(day(2)).findByText('車程待更新');
-    expect(writes).toEqual(['t1:entries/11']);
-    await screen.findByText(/景點已儲存，但交通更新失敗/);
+    expect(writes).toEqual(['t1:entries/batch']);
+    await screen.findByText(/停留點已儲存，但交通更新失敗/);
     recomputeStatus = 200;
     fireEvent.click(screen.getByText('重試更新交通'));
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/trips?selected=t1'));
-    expect(writes).toEqual(['t1:entries/11']);
+    expect(writes).toEqual(['t1:entries/batch']);
     fireEvent.click(screen.getByText('移動甲景點'));
     fireEvent.click(await screen.findByTestId('entry-action-day-3'));
     fireEvent.click(screen.getByTestId('entry-action-confirm'));
@@ -272,7 +272,7 @@ describe('entry 變更的可見資料協調', () => {
     await screen.findByText('乙景點1');
     await act(async () => { release(); });
     expect(screen.getByTestId('location')).toHaveTextContent('/trip/t2/stop/111/move');
-    expect(screen.queryByText('景點已移動')).not.toBeInTheDocument();
+    expect(screen.queryByText('已移動到 Day 2')).not.toBeInTheDocument();
     expect(within(day(1)).getByText('乙景點1')).toBeInTheDocument();
     expect(dayReads.filter((r) => r.startsWith('t2:'))).toEqual([]);
   });
