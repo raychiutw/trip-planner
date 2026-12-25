@@ -13,7 +13,7 @@ import FormTitleBar, { type FormTitleBarProps } from './FormTitleBar';
 
 export interface FormAutosave {
   pending: boolean;
-  flush: () => Promise<boolean>;
+  flush: () => Promise<boolean | 'stay'>;
 }
 
 export interface FormSheetStep {
@@ -88,6 +88,7 @@ export default function FormSheet({ title, testId, onClose, submit, autosave, cl
       setFlushing(true);
       const saved = await autosave.flush();
       setFlushing(false);
+      if (saved === 'stay') { how.stay?.(); return; }
       if (!saved) { setConfirming(how); return; }
     }
     if (how.stepOnly ? stepDirty : changed) { setConfirming(how); return; }

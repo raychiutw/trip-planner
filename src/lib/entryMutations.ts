@@ -110,16 +110,16 @@ export interface OfflineOption {
 type CallAfter<T> = Parameters<typeof call<T>>[1];
 
 async function callOrQueue<T>(change: NewQueuedOp, send: () => Promise<RawResult>, after: CallAfter<T>, optimistic: T): Promise<MutationResult<T>> {
-  const op = getOfflineQueue().stamp(change);
+  const stamped = getOfflineQueue().stamp(change);
   let sent: Awaited<ReturnType<typeof sendOrQueue<RawResult>>>;
   try {
-    sent = await sendOrQueue(op, send);
+    sent = await sendOrQueue(change, send, stamped);
   } catch (err) {
     return call<T>(() => Promise.reject(err), after);
   }
   if (!sent.queued) {
     const raw = sent.result;
-    if (raw.ok) void getOfflineQueue().markSaved(op).catch(() => undefined);
+    if (raw.ok) void stamped.then((op) => getOfflineQueue().markSaved(op)).catch(() => undefined);
     return call<T>(() => Promise.resolve(raw), after);
   }
   const entryId = after.entryId ?? after.entryIdFrom?.(optimistic);

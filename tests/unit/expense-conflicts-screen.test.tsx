@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import ConflictsScreen from '../../src/components/expense/ConflictsScreen';
 import { ApiError } from '../../src/lib/errors';
@@ -118,9 +118,129 @@ describe('衝突待處理畫面', () => {
 
   it('沒有衝突時說明都已同步', async () => {
     const { inbox } = await setup();
-    await inbox.resolve(inbox.getSnapshot().items[0]!.id, 'discard');
-    await inbox.resolve(inbox.getSnapshot().items[0]!.id, 'discard');
+    await inbox.resolve(inbox.getSnapshot().items[0]!, 'discard');
+    await inbox.resolve(inbox.getSnapshot().items[0]!, 'discard');
     expect(await screen.findByText('沒有待處理的衝突')).toBeTruthy();
+  });
+});
+
+describe('選好之後內容又換了', () => {
+  const PATH = '/api/trips/t1/expenses/e1';
+  type Fields = Record<string, unknown>;
+
+  async function live() {
+    let row: Fields & { version: number } = { id: 'e1', title: '晚餐', note: '備註', amount: 1000, currency: 'JPY', splitMethod: 'equal', splits: [{ memberId: 'a' }], version: 1 };
+    const send: OfflineSend = async (method, url, body) => {
+      const { expectedVersion, ...fields } = (body ?? { expectedVersion: Number(new URLSearchParams(url.split('?')[1]).get('expectedVersion')) }) as Fields;
+      if (method !== 'PATCH' || expectedVersion !== row.version) throw err(409, 'STALE_ENTRY', { current: { ...row } });
+      row = { ...row, ...fields, version: row.version + 1 };
+      return { ...row };
+    };
+    const store = createMemoryConflictStore();
+    const queue = createOfflineQueue({ send, store: createMemoryQueueStore(), ops: EXPENSE_OFFLINE_OPS, conflicts: store });
+    const inbox = createConflictInbox({ store, queue });
+    await queue.setAccount('u1');
+    return {
+      row: () => row,
+      partner: (fields: Fields) => { row = { ...row, ...fields, version: row.version + 1 }; },
+      edit: (seen: Fields, fields: Fields) => queue.enqueue({ type: 'expense.patch', method: 'PATCH', path: PATH, body: { ...fields, expectedVersion: seen.version }, base: seen }),
+      remove: (seen: Fields) => queue.enqueue({ type: 'expense.delete', method: 'DELETE', path: `${PATH}?expectedVersion=${String(seen.version)}`, base: seen }),
+      sync: () => act(async () => { await queue.flush(); await inbox.refresh(); }),
+      records: () => store.list('u1'),
+      show: () => render(
+        <MemoryRouter initialEntries={['/trip/t1/expense/conflicts']}>
+          <Routes>
+            <Route path="/trip/:tripId/expense/conflicts" element={<ConflictsScreen inbox={inbox} tripId="t1" ctx={CTX} />} />
+            <Route path="/trip/:tripId/expense" element={<BackToExpense />} />
+          </Routes>
+        </MemoryRouter>,
+      ),
+    };
+  }
+  const choose = (name: RegExp) => fireEvent.click(screen.getByRole('radio', { name }));
+  const done = () => fireEvent.click(screen.getByRole('button', { name: '完成' }));
+  const asksAgain = async () => {
+    expect(await screen.findByText('內容剛有更新，請重新選擇。')).toBeTruthy();
+    for (const radio of screen.getAllByRole('radio')) expect(radio).not.toBeChecked();
+    expect(screen.queryByRole('dialog', { name: '還有沒儲存的變更' })).toBeNull();
+  };
+
+  it('前一筆選完併進後一筆：後一筆的選擇不套用，我的名稱還在', async () => {
+    const t = await live();
+    const seen = t.row();
+    await t.edit(seen, { title: '我的店名' });
+    await t.remove({ ...seen, title: '我的店名' });
+    t.partner({ title: '旅伴店名' });
+    await t.sync();
+    await t.edit(t.row(), { note: '我的備註' });
+    t.partner({ note: '旅伴備註' });
+    await t.sync();
+    t.show();
+    choose(/^保留/);
+    choose(/^對方的：旅伴備註/);
+    done();
+    await asksAgain();
+    expect(await t.records()).toMatchObject([{ body: { title: '我的店名', note: '我的備註' } }]);
+
+    choose(/^你的/);
+    expect(screen.queryByText('內容剛有更新，請重新選擇。')).toBeNull();
+    done();
+    await waitFor(() => expect(screen.getByTestId('back-to-expense')).toBeTruthy());
+    expect(t.row()).toMatchObject({ title: '我的店名', note: '我的備註' });
+  });
+
+  it('套用途中旅伴又改了：選「你的」不會蓋掉沒看過的內容', async () => {
+    const t = await live();
+    const seen = t.row();
+    await t.edit(seen, { title: 'A' });
+    await t.remove({ ...seen, title: 'A' });
+    t.partner({ title: '旅伴一' });
+    await t.sync();
+    await t.edit(t.row(), { title: 'B' });
+    t.partner({ title: '旅伴二' });
+    await t.sync();
+    t.show();
+    t.partner({ title: '旅伴三' });
+    choose(/^保留/);
+    choose(/^你的：B/);
+    done();
+    await asksAgain();
+    expect(t.row()).toMatchObject({ title: '旅伴三' });
+    expect(await t.records()).toMatchObject([{ body: { title: 'B' }, theirs: { title: '旅伴三' } }]);
+  });
+
+  it('選好還沒按完成，背景同步換掉內容：清掉選擇並說明', async () => {
+    const t = await live();
+    await t.edit(t.row(), { title: 'A' });
+    t.partner({ title: '旅伴一' });
+    await t.sync();
+    t.show();
+    choose(/^你的：A/);
+    await t.edit(t.row(), { note: '我的備註' });
+    t.partner({ title: '旅伴二', note: '旅伴備註' });
+    await t.sync();
+    await asksAgain();
+    expect(screen.getByText('已選 0 / 1 筆')).toBeTruthy();
+    done();
+    await waitFor(() => expect(screen.getByTestId('back-to-expense')).toBeTruthy());
+    expect(t.row()).toMatchObject({ title: '旅伴二', note: '旅伴備註' });
+    expect(await t.records()).toHaveLength(1);
+  });
+
+  it('背景同步後內容其實一樣：選擇保留', async () => {
+    const t = await live();
+    await t.edit(t.row(), { title: 'A' });
+    t.partner({ title: '旅伴一' });
+    await t.sync();
+    t.show();
+    choose(/^你的：A/);
+    await t.edit({ ...t.row() }, { title: 'A' });
+    t.partner({ updatedBy: 'u-b' });
+    await t.sync();
+    expect(screen.queryByText('內容剛有更新，請重新選擇。')).toBeNull();
+    done();
+    await waitFor(() => expect(screen.getByTestId('back-to-expense')).toBeTruthy());
+    expect(t.row()).toMatchObject({ title: 'A' });
   });
 });
 

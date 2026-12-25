@@ -1,17 +1,19 @@
 import type { ConflictRecord, OfflineConflictStore } from './conflictStore';
-import { pick, stampedConflict, withoutVersion } from './conflicts';
+import { pick, rowPath, sameContent, stampedConflict, withoutFixed, withoutVersion } from './conflicts';
 import { dirtyFields } from './fieldMerge';
 import type { OfflineQueue } from './queueEngine';
 import type { NewQueuedOp } from './queueStore';
 
 export type ConflictChoice = 'mine' | 'theirs' | 'discard';
 
+export type ConflictOutcome = 'applied' | 'changed';
+
 export interface ConflictInboxSnapshot {
   accountId: string | null;
   items: ConflictRecord[];
 }
 
-type QueueLike = Pick<OfflineQueue, 'getSnapshot' | 'subscribe' | 'enqueue' | 'flush' | 'exclusive'>;
+type QueueLike = Pick<OfflineQueue, 'getSnapshot' | 'subscribe' | 'enqueue' | 'flush' | 'exclusive' | 'specOf'>;
 
 export function myChangedFields(c: ConflictRecord): string[] {
   const ours = withoutVersion(c.body);
@@ -69,6 +71,25 @@ export function createConflictInbox({ store, queue }: { store: OfflineConflictSt
     void refresh().catch(() => undefined);
   });
 
+  const applyChoice = async (accountId: string, seen: ConflictRecord, choice: ConflictChoice | 'fixed'): Promise<{ outcome: ConflictOutcome; sending: boolean }> => {
+    const records = await store.list(accountId);
+    const record = records.find((c) => c.id === seen.id);
+    if (!record) {
+      const mergedElsewhere = choice !== 'fixed' && records.some((c) => c.type === seen.type && rowPath(c.path) === rowPath(seen.path));
+      return { outcome: mergedElsewhere ? 'changed' : 'applied', sending: false };
+    }
+    if (choice !== 'fixed' && !sameContent(record, seen)) return { outcome: 'changed', sending: false };
+    const left = choice === 'fixed' ? withoutFixed(record, seen, queue.specOf(record.type)) : 'empty';
+    if (left !== 'empty' && 'keep' in left) {
+      await store.apply(accountId, { put: left.keep });
+      return { outcome: 'applied', sending: false };
+    }
+    const op = choice === 'fixed' ? (left === 'empty' ? null : left.send) : followUp(record, choice);
+    if (op) await queue.enqueue(op);
+    await store.remove(accountId, record.id);
+    return { outcome: 'applied', sending: !!op };
+  };
+
   return {
     getSnapshot: () => snapshot,
     subscribe(listener: () => void) {
@@ -76,18 +97,13 @@ export function createConflictInbox({ store, queue }: { store: OfflineConflictSt
       return () => { listeners.delete(listener); };
     },
     refresh,
-    async resolve(id: number, choice: ConflictChoice) {
+    async resolve(seen: ConflictRecord, choice: ConflictChoice | 'fixed'): Promise<ConflictOutcome> {
       const accountId = queue.getSnapshot().accountId;
       if (!accountId) throw new Error('尚未確認帳號');
-      const sending = await queue.exclusive(async () => {
-        const record = (await store.list(accountId)).find((c) => c.id === id);
-        const op = record ? followUp(record, choice) : null;
-        if (op) await queue.enqueue(op);
-        if (record) await store.remove(accountId, id);
-        return !!op;
-      });
+      const { outcome, sending } = await queue.exclusive(() => applyChoice(accountId, seen, choice));
       await refresh();
       if (sending) await queue.flush().catch(() => undefined);
+      return outcome;
     },
   };
 }

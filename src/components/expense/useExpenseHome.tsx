@@ -29,7 +29,7 @@ import { parseConflictPath, type ConflictEntity } from '../../lib/expenseConflic
 
 export interface ExpenseConflictAccess {
   items: readonly ConflictRecord[];
-  resolve: (id: number, choice: 'discard') => Promise<void>;
+  resolve: (seen: ConflictRecord, choice: 'fixed') => Promise<unknown>;
 }
 
 export interface ExpenseHomeOptions {
@@ -121,12 +121,12 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
     return current ? ({ ...current, ...rest } as LedgerExpense) : null;
   })();
   const sheetKey = op === 'expense' ? `new:${copyId ?? ''}` : op === 'edit' ? `edit:${sel ?? ''}:${fix?.id ?? ''}` : null;
-  const sheet = useOpened<{ draft: ExpenseDraft; base: LedgerExpense | null }>(currencies && canWrite ? sheetKey : null, () => {
+  const sheet = useOpened<{ draft: ExpenseDraft; base: LedgerExpense | null; fix?: ConflictRecord | null }>(currencies && canWrite ? sheetKey : null, () => {
     if (!currencies) return null;
     const day = today ?? todayIso();
     const source = op === 'edit' ? expenseById(sel) : expenseById(copyId);
     if (op === 'edit') {
-      if (fixFields) return { draft: draftFromExpense(fixFields, ledger, currencies), base: fix?.method === 'PUT' ? null : source };
+      if (fixFields) return { draft: draftFromExpense(fixFields, ledger, currencies), base: fix?.method === 'PUT' ? null : source, fix };
       return source && editable(source) ? { draft: draftFromExpense(source, ledger, currencies), base: source } : null;
     }
     return { draft: source ? { ...draftFromExpense(source, ledger, currencies), id: newClientId(), date: day } : newExpenseDraft(ledger, newClientId(), day), base: null };
@@ -150,10 +150,10 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
     return editingRepayment && ({ ...editingRepayment, ...rest } as LedgerRepayment);
   })();
   const repayKey = repayId ? `fix:${repayId}:${repayFix?.id ?? ''}` : repayParam ? `repay:${params.get('from') ?? ''}:${params.get('to') ?? ''}:${params.get('cur') ?? ''}:${params.get('amt') ?? ''}` : null;
-  const repay = useOpened<{ draft: RepaymentDraft; base: LedgerRepayment | null }>(currencies && canWrite ? repayKey : null, () => {
+  const repay = useOpened<{ draft: RepaymentDraft; base: LedgerRepayment | null; fix?: ConflictRecord | null }>(currencies && canWrite ? repayKey : null, () => {
     if (!currencies) return null;
     if (!repayId) return { draft: newRepaymentDraft(ledger, newClientId(), today ?? todayIso(), currencies, repaySuggestion), base: null };
-    return repayFields ? { draft: draftFromRepayment(repayFields, currencies), base: repayFix?.method === 'PUT' ? null : editingRepayment } : null;
+    return repayFields ? { draft: draftFromRepayment(repayFields, currencies), base: repayFix?.method === 'PUT' ? null : editingRepayment, fix: repayFix } : null;
   });
   const closeRepay = () => close({ repay: null, from: null, to: null, cur: null, amt: null, conflict: null });
 
@@ -171,8 +171,8 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
       const diff = changedFields(fieldsOf(base), body);
       if (Object.keys(diff).length > 0 && !await save({ type: 'expense.patch', id: base.id, expectedVersion: base.version, body: diff, base })) return false;
     }
-    if (fix) {
-      void conflicts?.resolve(fix.id, 'discard');
+    if (sheet?.fix) {
+      void conflicts?.resolve(sheet.fix, 'fixed');
       close({ op: null, sel: null, conflict: null });
     } else if (op === 'edit') close({ op: 'detail' });
     else close({ op: null, sel: null, copy: null });
@@ -187,7 +187,7 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
       const diff = changedFields<Record<string, unknown>>({ currency, amount, fromId, toId, date, note }, body);
       if (Object.keys(diff).length > 0 && !await save({ type: 'repayment.patch', id: base.id, expectedVersion: base.version, body: diff, base })) return false;
     } else if (!await save({ type: 'repayment.put', id: draft.id, body })) return false;
-    if (repayFix) void conflicts?.resolve(repayFix.id, 'discard');
+    if (repay?.fix) void conflicts?.resolve(repay.fix, 'fixed');
     closeRepay();
     return true;
   };
