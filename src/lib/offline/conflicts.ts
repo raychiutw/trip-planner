@@ -1,5 +1,5 @@
 import { ApiError } from '../errors';
-import type { NewConflict } from './conflictStore';
+import type { ConflictRecord, NewConflict } from './conflictStore';
 import { dirtyFields, rebaseMerge, sameValue, type Fields } from './fieldMerge';
 import type { QueuedOp } from './queueStore';
 
@@ -46,10 +46,68 @@ function isRetryable(error: unknown): boolean {
   return status === 0 || status >= 500 || status === 401 || status === 403 || status === 429 || code.startsWith('SYS_');
 }
 
-function staleFields(op: QueuedOp, theirs: Fields, spec: ConflictAwareSpec): string[] {
+type Edit = Pick<QueuedOp, 'body'> & { base?: Fields | null };
+
+function unsentFields({ body, base }: Edit, theirs: Fields): string[] {
+  const ours = withoutVersion(body);
+  return (base ? dirtyFields(base, ours) : Object.keys(ours)).filter((f) => !sameValue(ours[f], theirs[f]));
+}
+
+function staleFields(op: Edit, theirs: Fields, spec: ConflictAwareSpec): string[] {
   const ours = withoutVersion(op.body);
   if (!op.base) return Object.keys(ours).filter((f) => !sameValue(ours[f], theirs[f]));
   return rebaseMerge(op.base, ours, theirs, spec.rebase?.fieldGroups ?? []);
+}
+
+function rebaseOnto({ body }: Edit, fields: string[], theirs: Fields): Pick<QueuedOp, 'body' | 'base'> {
+  return { body: { ...pick(withoutVersion(body), fields), expectedVersion: theirs.version }, base: theirs };
+}
+
+const rowPath = (path: string) => path.split('?')[0]!;
+const isGone = (c: NewConflict) => c.kind === 'rejected' && c.errorCode === 'DATA_NOT_FOUND';
+const canCombine = (c: NewConflict) => c.method === 'PATCH' && (c.kind === 'stale' || isGone(c));
+
+function combineEdits(first: Edit, next: Edit): Edit {
+  const before = withoutVersion(first.body);
+  const after = withoutVersion(next.body);
+  const body = { ...(first.body as Fields), ...after };
+  if (!first.base) return { body, base: null };
+  const base = { ...first.base };
+  for (const f of Object.keys(after)) {
+    if (next.base && f in next.base && !(f in before && sameValue(next.base[f], before[f]))) base[f] = next.base[f];
+  }
+  return { body, base };
+}
+
+export interface CombinedConflict {
+  absorbed: QueuedOp[];
+  replaced: ConflictRecord[];
+  conflict?: NewConflict;
+  requeue?: QueuedOp;
+}
+
+export function combineConflict(op: QueuedOp, conflict: NewConflict, queued: readonly QueuedOp[], existing: readonly ConflictRecord[], spec: ConflictAwareSpec): CombinedConflict {
+  if (!canCombine(conflict)) return { absorbed: [], replaced: [], conflict };
+  const absorbed: QueuedOp[] = [];
+  const replaced = existing.filter((c) => c.type === op.type && c.path === op.path && canCombine(c));
+  for (const later of queued) {
+    if (later.seq <= op.seq || rowPath(later.path) !== op.path) continue;
+    if (later.method === 'DELETE') return { absorbed, replaced, requeue: op.base ? { ...later, base: op.base } : later };
+    if (later.method !== 'PATCH' || later.type !== op.type) break;
+    absorbed.push(later);
+  }
+  if (absorbed.length === 0 && replaced.length === 0) return { absorbed, replaced, conflict };
+
+  const edits: Edit[] = [...replaced, conflict, ...absorbed];
+  const edit = edits.reduce(combineEdits);
+  const { theirs } = conflict;
+  const combined = { ...conflict, ...edit };
+  if (conflict.kind !== 'stale' || !theirs || typeof theirs.version !== 'number') return { absorbed, replaced, conflict: combined };
+  const fields = staleFields(edit, theirs, spec);
+  if (fields.length > 0) return { absorbed, replaced, conflict: { ...combined, fields } };
+  const unsent = unsentFields(edit, theirs);
+  if (unsent.length === 0) return { absorbed, replaced };
+  return { absorbed, replaced, requeue: { ...(absorbed[absorbed.length - 1] ?? op), ...rebaseOnto(edit, unsent, theirs) } };
 }
 
 function rejectedConflict(op: QueuedOp, error: ApiError): NewConflict {
@@ -91,11 +149,10 @@ export async function settleRejection(op: QueuedOp, error: ApiError, spec: Confl
     if (op.method === 'DELETE') return conflict('deleteStale', []);
     if (!theirs || typeof theirs.version !== 'number') return conflict('stale', []);
     const fields = staleFields(op, theirs, spec);
+    const unsent = unsentFields(op, theirs);
+    if (op.method === 'PATCH' && fields.length === 0 && unsent.length === 0) return { outcome: 'synced' };
     if (fields.length > 0 || retried || op.method !== 'PATCH' || !op.base || !spec.rebase) return conflict('stale', fields);
-    const ours = withoutVersion(op.body);
-    const dirty = dirtyFields(op.base, ours).filter((f) => !sameValue(ours[f], theirs[f]));
-    if (dirty.length === 0) return { outcome: 'synced' };
-    const rebased: QueuedOp = { ...op, body: { ...pick(ours, dirty), expectedVersion: theirs.version }, base: theirs };
+    const rebased: QueuedOp = { ...op, ...rebaseOnto(op, unsent, theirs) };
     try {
       await send(rebased);
       return { outcome: 'synced' };

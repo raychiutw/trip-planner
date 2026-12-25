@@ -1,6 +1,6 @@
 import { ApiError } from '../errors';
 import type { ConflictRecord, OfflineConflictStore } from './conflictStore';
-import { settleRejection, type ConflictAwareSpec } from './conflicts';
+import { combineConflict, settleRejection, type ConflictAwareSpec } from './conflicts';
 import type { NewQueuedOp, OfflineMethod, OfflineQueueStore, QueuedOp } from './queueStore';
 
 export type OfflineSend = (method: OfflineMethod | 'GET', path: string, body?: unknown) => Promise<unknown>;
@@ -152,13 +152,19 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
         if (outcome === 'rejected' && conflicts && (spec?.keepWhenRejected || spec?.rebase)) {
           const settled = await settleRejection(op, e as ApiError, spec, (o) => send(o.method, o.path, o.body));
           if (settled.outcome === 'conflict') {
-            const record = await conflicts.add(accountId, settled.conflict);
-            await store.remove(accountId, op.seq);
-            onConflict?.(record, op);
-            continue;
+            const combined = combineConflict(op, settled.conflict, await store.list(accountId), await conflicts.list(accountId), spec);
+            const record = combined.conflict && await conflicts.add(accountId, combined.conflict);
+            if (combined.requeue) await store.replace(accountId, combined.requeue);
+            for (const old of combined.replaced) await conflicts.remove(accountId, old.id);
+            for (const done of [op, ...combined.absorbed]) if (done.seq !== combined.requeue?.seq) await store.remove(accountId, done.seq);
+            if (record) onConflict?.(record, op);
+            if (record || combined.requeue) continue;
+            outcome = 'synced';
+            failure = undefined;
+          } else {
+            outcome = settled.outcome;
+            failure = settled.outcome === 'synced' ? undefined : settled.error;
           }
-          outcome = settled.outcome;
-          failure = settled.outcome === 'synced' ? undefined : settled.error;
         }
       }
       if (outcome === 'retryLater') {
