@@ -319,6 +319,25 @@ describe('直接改備註', () => {
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('備註沒有存到。此停留點已被刪除。'));
   });
 
+  it('收合著重試又失敗：輸入框被藏起來時失去焦點，不會多送一次', async () => {
+    let finish!: (r: unknown) => void;
+    mutations.updateEntryPoi.mockImplementationOnce(() => fail(500));
+    renderRail();
+    const input = beginNote();
+    fireEvent.change(input, { target: { value: '改走小路' } });
+    expand(1);
+    await screen.findByRole('alert');
+    mutations.updateEntryPoi.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    fireEvent.click(screen.getByRole('button', { name: '重試' }));
+    await act(async () => {
+      finish({ ok: false, status: 500, message: '' });
+      for (let i = 0; i < 20; i += 1) await Promise.resolve();
+      input.blur();
+    });
+    expect(mutations.updateEntryPoi).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('alert').textContent).toBe('備註沒有存到，輸入的內容還在。可以再試一次。');
+  });
+
   it('離開頁面後發現停留點已被刪除：說明原因，不提供回去處理', async () => {
     mutations.updateEntryPoi.mockImplementationOnce(() => fail(404));
     const { unmount } = renderRail();

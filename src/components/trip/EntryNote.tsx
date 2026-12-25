@@ -165,7 +165,7 @@ export function EntryNote({ entryId, canEdit, edit }: { entryId: number; canEdit
           value={edit.draft}
           onChange={(e) => edit.change(e.target.value)}
           onBlur={(e) => {
-            if (edit.problem || document.activeElement === e.target) return;
+            if (edit.problem || document.activeElement === e.target || e.target.closest('[hidden]')) return;
             void edit.close();
           }}
           onKeyDown={(e) => {
