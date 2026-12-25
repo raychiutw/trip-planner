@@ -256,7 +256,7 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
     opBack = () => close({ op: null, sel: null });
   } else if (pageOp === 'settle') {
     opTitle = '結算';
-    opBody = <SettlementView ledger={ledger} currencies={currencies ?? []} settlement={settlement} canWrite={canWrite} onRepay={openRepay} onOpenRepayment={openRepayFix} onOpenCurrencies={openCurrencies} />;
+    opBody = <SettlementView key={ledger.tripId} ledger={ledger} currencies={currencies ?? []} settlement={settlement} canWrite={canWrite} onRepay={openRepay} onOpenRepayment={openRepayFix} onOpenCurrencies={openCurrencies} />;
     opBack = () => close({ op: null, sel: null });
   } else if (op === 'members') {
     opTitle = '分帳成員';

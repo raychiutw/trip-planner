@@ -46,12 +46,16 @@ export function useCurrencyCatalog(): CatalogCurrency[] | null {
   const [items, setItems] = useState<CatalogCurrency[] | null>(readCachedCurrencies);
   useEffect(() => {
     let cancelled = false;
+    let loading = false;
     let delay = FIRST_RETRY_MS;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const load = async () => {
+      if (loading) return;
+      loading = true;
       clearTimeout(timer);
       const request = (inflight ??= loadCurrencyCatalog());
       const next = await request;
+      loading = false;
       if (!next && inflight === request) inflight = null;
       if (cancelled) return;
       if (next) {

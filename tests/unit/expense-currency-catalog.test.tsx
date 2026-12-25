@@ -42,4 +42,17 @@ describe('幣別清單第一次沒抓到', () => {
     await vi.advanceTimersByTimeAsync(60_000);
     expect(fetchCurrencies).toHaveBeenCalledTimes(1);
   });
+
+  it('等待回應時恢復連線，失敗後離開頁面也不再試', async () => {
+    let fail = () => {};
+    fetchCurrencies.mockReset().mockImplementation(() => new Promise((_, reject) => { fail = () => reject(new TypeError('Load failed')); }));
+    const { unmount } = renderHook(() => useCurrencyCatalog());
+    await flush();
+    act(() => { window.dispatchEvent(new Event('online')); });
+    fail();
+    await flush();
+    unmount();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(fetchCurrencies).toHaveBeenCalledTimes(1);
+  });
 });

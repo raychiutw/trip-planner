@@ -662,6 +662,16 @@ describe('結算畫面', () => {
     expect(screen.getByRole('radio', { name: '分開' })).toHaveAttribute('aria-checked', 'true');
   });
 
+  it('在這趟選過「分開」，換到另一趟的結算仍照那趟的設定', () => {
+    const settings = { tripId: 't1', homeCurrency: 'TWD', travelCurrencies: ['JPY'], settlementCurrency: 'TWD', rates: { JPY: '0.2' }, version: 2, updatedAt: null };
+    const { reload } = setup({ ledger: ledger({ settings }) }, settleUrl);
+    const mode = (name: string) => screen.getByRole('radio', { name });
+    fireEvent.click(mode('分開'));
+    expect(mode('分開')).toHaveAttribute('aria-checked', 'true');
+    reload(ledger({ tripId: 't2', settings: { ...settings, tripId: 't2' } }));
+    expect(mode('合併')).toHaveAttribute('aria-checked', 'true');
+  });
+
   it('分開結算：每個幣別一張卡片，列出每人已付與應付和建議轉帳', () => {
     setup({}, settleUrl);
     const card = screen.getByRole('group', { name: '每個人' });
