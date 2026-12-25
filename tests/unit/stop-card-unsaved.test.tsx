@@ -73,6 +73,13 @@ const editNote = (value: string) => {
   fireEvent.click(screen.getByTestId('timeline-rail-note-value-1'));
   fireEvent.change(noteInput()!, { target: { value } });
 };
+const later = () => {
+  let finish!: (r: unknown) => void;
+  const reply = new Promise((resolve) => { finish = resolve; });
+  return { reply, fail: () => act(async () => finish({ ok: false, status: 500, message: '' })), save: (version: number) => act(async () => finish({ ok: true, data: { version }, recompute: Promise.resolve(true) })) };
+};
+const home = () => act(async () => go('/trips?selected=t1'));
+const times = () => screen.getAllByRole('button', { name: /，(開始|結束)時間$/ }).map((b) => b.getAttribute('aria-label') ?? b.textContent);
 const press = (name: string) => act(async () => { fireEvent.click(screen.getByRole('button', { name })); });
 const notice = (text: string) => screen.findByText(text);
 
@@ -247,6 +254,129 @@ describe('離開之後才知道沒存到', () => {
     canEdit = false;
     await back();
     expect(editor()).toBeNull();
+  });
+});
+
+describe('舊的儲存失敗較晚回來', () => {
+  const twoSaves = (send = mutations.updateEntry) => {
+    const first = later(), second = later();
+    send.mockImplementationOnce(() => first.reply).mockImplementationOnce(() => second.reply);
+    return { first, second };
+  };
+  const editStart = () => { fireEvent.click(chip()); pick('開始', '08', '00'); };
+  const editEnd = (hh: string, mm: string) => { fireEvent.click(chip()); pick('結束', hh, mm); };
+
+  it.each(['先改的先失敗', '後改的先失敗'])('時間：兩次離開各改一欄、都沒存到，%s，兩欄都還在', async (order) => {
+    const { first, second } = twoSaves();
+    open();
+    editTime(); await leave(); await home();
+    editStart(); await leave();
+    for (const save of order === '先改的先失敗' ? [first, second] : [second, first]) await save.fail();
+    expect(screen.getAllByRole('button', { name: '回去處理' })).toHaveLength(1);
+    await back();
+    expect(times()).toEqual(['08:00，開始時間', '11:15，結束時間']);
+    await press('重試');
+    expect(mutations.updateEntry.mock.lastCall![3]).toEqual({ start_time: '08:00', end_time: '11:15', expectedVersion: 3 });
+  });
+
+  it('時間：兩欄各自記得改之前的內容，旅伴後來改的那一欄先問', async () => {
+    const { first, second } = twoSaves();
+    open();
+    editTime(); await leave();
+    server = [stop({ endTime: '12:00', version: 9 }), other];
+    await home();
+    editStart(); await leave();
+    await first.fail(); await second.fail();
+    await back();
+    expect(times()).toEqual(['08:00，開始時間', '11:15，結束時間']);
+    expect(screen.getByRole('alert').textContent).toContain('協作者也修改了結束時間。');
+  });
+
+  it('時間：回來改另一欄途中舊失敗才到，按完成存好這次的，之前的接著帶回來', async () => {
+    const { first, second } = twoSaves();
+    open();
+    editTime(); await leave(); await home();
+    editStart();
+    await first.fail();
+    await press('完成');
+    expect(editor()).toBeNull();
+    await second.save(4);
+    expect(times()).toEqual(['08:00，開始時間', '11:15，結束時間']);
+    expect(chip().textContent).toBe('08:00–10:30');
+    await press('重試');
+    expect(mutations.updateEntry.mock.lastCall![3]).toEqual({ end_time: '11:15', expectedVersion: 4 });
+  });
+
+  it.each(['先改的先失敗', '後改的先失敗'])('時間：同一欄改兩次都沒存到，%s，留後來輸入的', async (order) => {
+    const { first, second } = twoSaves();
+    open();
+    editTime(); await leave(); await home();
+    editEnd('11', '30'); await leave();
+    for (const save of order === '先改的先失敗' ? [first, second] : [second, first]) await save.fail();
+    await back();
+    expect(times()).toEqual(['09:00，開始時間', '11:30，結束時間']);
+  });
+
+  it.each(['存好之前', '存好之後'])('時間：後來輸入的同一欄已經存好，舊失敗在%s才到都不帶回來', async (when) => {
+    const { first, second } = twoSaves();
+    open();
+    editTime(); await leave(); await home();
+    editEnd('11', '30');
+    if (when === '存好之前') await first.fail();
+    await press('完成');
+    await second.save(4);
+    if (when === '存好之後') await first.fail();
+    expect(editor()).toBeNull();
+    expect(chip().textContent).toBe('09:00–11:30');
+    expect(screen.queryByText(/沒有存到/)).toBeNull();
+    expect(unsavedEdits.ofTrip('t1')).toEqual([]);
+  });
+
+  it('時間：合起來才有效時，不再說順序不對', async () => {
+    const { first } = twoSaves();
+    open();
+    editTime(); await leave(); await home();
+    fireEvent.click(chip()); pick('開始', '10', '45'); await leave();
+    await first.fail();
+    await back();
+    expect(times()).toEqual(['10:45，開始時間', '11:15，結束時間']);
+    expect(screen.getByRole('alert').textContent).toBe('時間沒有存到，輸入的內容還在。可以再試一次。');
+  });
+
+  it('時間：合起來變成順序不對時說明原因，不能按重試', async () => {
+    const { first, second } = twoSaves();
+    open();
+    fireEvent.click(chip()); pick('開始', '10', '15'); await leave(); await home();
+    editEnd('10', '00'); await leave();
+    await first.fail(); await second.fail();
+    await back();
+    expect(times()).toEqual(['10:15，開始時間', '10:00，結束時間']);
+    expect(screen.getByRole('alert').textContent).toContain('結束時間要晚於開始時間。');
+    expect(screen.getByRole('button', { name: '重試' })).toHaveProperty('disabled', true);
+  });
+
+  it.each(['先寫的先失敗', '後寫的先失敗'])('備註：寫兩次都沒存到，%s，留後來寫的', async (order) => {
+    const { first, second } = twoSaves(mutations.updateEntryPoi);
+    open();
+    editNote('舊的一段'); await leave(); await home();
+    editNote('新的一段'); await leave();
+    for (const save of order === '先寫的先失敗' ? [first, second] : [second, first]) await save.fail();
+    await back();
+    expect(noteInput()!.value).toBe('新的一段');
+  });
+
+  it.each(['存好之前', '存好之後'])('備註：後來寫的已經存好，舊失敗在%s才到都不帶回來', async (when) => {
+    const { first, second } = twoSaves(mutations.updateEntryPoi);
+    open();
+    editNote('舊的一段'); await leave(); await home();
+    editNote('新的一段');
+    if (when === '存好之前') await first.fail();
+    await press('完成');
+    await second.save(4);
+    if (when === '存好之後') await first.fail();
+    expect(noteInput()).toBeNull();
+    expect(screen.getByTestId('timeline-rail-note-value-1').textContent).toContain('新的一段');
+    expect(unsavedEdits.ofTrip('t1')).toEqual([]);
   });
 });
 

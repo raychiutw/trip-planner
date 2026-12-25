@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { updateEntry } from '../../lib/entryMutations';
-import { cardSaveFailure } from '../../lib/cardSaveFailure';
+import { cardSaveFailure, type SaveFailure } from '../../lib/cardSaveFailure';
 import { dirtyFields, pick, type Fields } from '../../lib/offline/fieldMerge';
 import { saveOverLatest } from '../../lib/saveOverLatest';
 import { stopBase } from '../../lib/offline/tripOfflineOps';
@@ -20,6 +20,7 @@ import { formatTimeRange } from '../../lib/timelineUtils';
 import UnsavedEditGuard from './UnsavedEditGuard';
 
 const ORDER_ERROR = '結束時間要晚於開始時間。';
+const ORDER: SaveFailure = { status: 400, code: 'ORDER', message: ORDER_ERROR };
 
 interface Times { start: string; end: string }
 const LABELS: Times = { start: '開始時間', end: '結束時間' };
@@ -47,11 +48,11 @@ export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, versi
   const clashes = FIELDS.filter((f) => f in edits && f in base && base[f] !== saved[f] && edits[f] !== saved[f]);
   const clashLabels = clashes.map((f) => LABELS[f]).join('、');
   const [failure, setFailure] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const editorId = useId();
   const chipRef = useRef<HTMLButtonElement>(null);
   const editorRef = useRef<HTMLDivElement>(null);
   const mountedRef = useRef(true);
-  const savingRef = useRef(false);
   const discardedRef = useRef(false);
 
   const invalid = outOfOrder(draft);
@@ -61,19 +62,21 @@ export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, versi
     setFailure(null);
   };
 
-  const keepForLater = useUnsavedEdit({ tripId, entryId, field: 'time', name, ready: !readOnly && !open }, (edit) => {
+  const beginSave = useUnsavedEdit({ tripId, entryId, field: 'time', name, ready: !readOnly && !open && !saving }, (edit) => {
     const mine = pick(edit.mine, dirtyFields({ ...saved }, edit.mine)) as Partial<Times>;
     if (Object.keys(mine).length === 0) return;
     discardedRef.current = false;
     setEdits(mine);
     setBase(edit.base as Partial<Times>);
-    setFailure(edit.error);
+    const reason = outOfOrder({ ...saved, ...mine }) ? ORDER : edit.failure.code === ORDER.code ? { status: 400 } : edit.failure;
+    setFailure(cardSaveFailure('時間', reason));
     setOpen(true);
   });
 
   const save = async () => {
     if (!tripId || entryId == null || dirtyFields({ ...saved }, { ...draft }).length === 0) return;
-    savingRef.current = true;
+    const attempt = beginSave({ base: { ...saved }, mine: { ...edits } });
+    setSaving(true);
     const outcome = await saveOverLatest({ fields: { ...saved }, version: known.current }, { ...draft }, async (changes, all, seen) => {
       if (outOfOrder(all as unknown as Times)) return { ok: false, status: 400, message: ORDER_ERROR };
       const from = seen.fields as unknown as Times;
@@ -83,7 +86,7 @@ export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, versi
       const stop = await fetchStop<StopVersion>(tripId, entryId);
       return { fields: { start: stop.startTime ?? '', end: stop.endTime ?? '' }, version: stop.version };
     });
-    savingRef.current = false;
+    setSaving(false);
     const now = outcome.ok ? outcome.saved : outcome.latest;
     if (now) {
       known.learn(now.version);
@@ -91,6 +94,7 @@ export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, versi
       commitEnd(now.fields.end as string);
     }
     if (outcome.ok) {
+      attempt.saved();
       setEdits({});
       setBase({});
       noticeRecompute(outcome.recompute, '時間已儲存，車程更新失敗，重新整理後再試');
@@ -98,11 +102,11 @@ export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, versi
     }
     const failure = {
       ...outcome.failure,
-      ...(outcome.failure.status === 400 && { code: 'ORDER', message: ORDER_ERROR }),
+      ...(outcome.failure.status === 400 && ORDER),
       clashes: outcome.clashes.map((f) => LABELS[f as keyof Times]).join('、'),
     };
     if (!mountedRef.current) {
-      keepForLater(failure, { base: { ...saved }, mine: { ...edits } });
+      attempt.left(failure);
       return;
     }
     if (failure.status === 404) {
@@ -143,7 +147,7 @@ export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, versi
   };
   const toggle = () => {
     if (open) { closeAndSave(); return; }
-    if (savingRef.current) return;
+    if (saving) return;
     discardedRef.current = false;
     setEdits({});
     setBase({});
@@ -173,8 +177,8 @@ export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, versi
   const leaveRef = useRef<() => void>(() => {});
   leaveRef.current = () => {
     if (!open || discardedRef.current || Object.keys(edits).length === 0) return;
-    const blocked = clashing ? { status: 409, clashes: clashLabels } : invalid ? { status: 400, code: 'ORDER', message: ORDER_ERROR } : null;
-    if (blocked) keepForLater(blocked, { base: { ...saved, ...base }, mine: { ...edits } });
+    const blocked = clashing ? { status: 409, clashes: clashLabels } : invalid ? ORDER : null;
+    if (blocked) beginSave({ base: { ...saved, ...base }, mine: { ...edits } }).left(blocked);
     else void save();
   };
   useEffect(() => {

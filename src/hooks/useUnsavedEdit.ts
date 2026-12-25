@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { dismissToast, showToast } from '../components/shared/Toast';
-import { canReturnToEdit, cardSaveFailure, leftSaveFailure, type SaveFailure } from '../lib/cardSaveFailure';
+import { canReturnToEdit, leftSaveFailure, type SaveFailure } from '../lib/cardSaveFailure';
 import type { Fields } from '../lib/offline/fieldMerge';
 import { routes } from '../lib/routes';
 import { unsavedEdits, type CardField, type UnsavedEdit } from '../lib/unsavedEdits';
@@ -30,17 +30,29 @@ export function useUnsavedEdit({ tripId, entryId, field, poiId, name, ready }: T
     if (edit.poiId === poiId) restoreRef.current(edit);
   }, [edit, ready, poiId]);
 
-  return useCallback((failure: SaveFailure, draft: { base: Fields; mine: Fields }) => {
-    if (!tripId || entryId == null || unsavedEdits.session() !== session.current) return;
-    const message = leftSaveFailure(name ?? '停留點', LABELS[field], failure);
-    if (!canReturnToEdit(failure)) {
-      showToast(message, 'error', 10_000);
-      return;
-    }
-    const notice = showToast(message, 'error', 10_000, {
-      label: '回去處理',
-      onClick: () => navigate(`${routes.tripsSelected(tripId)}&focus=${entryId}`, { state: { scrollAnchor: `entry-${entryId}` } }),
-    });
-    unsavedEdits.keep({ tripId, entryId, field, poiId, ...draft, error: cardSaveFailure(LABELS[field], failure), dismissNotice: () => dismissToast(notice) });
+  return useCallback((draft: { base: Fields; mine: Fields }) => {
+    const turn = unsavedEdits.nextTurn();
+    const current = () => tripId != null && entryId != null && unsavedEdits.session() === session.current;
+    const target = { tripId: tripId!, entryId: entryId!, field, poiId };
+    return {
+      saved() {
+        if (current()) unsavedEdits.saved(target, Object.keys(draft.mine), turn);
+      },
+      left(failure: SaveFailure) {
+        if (!current()) return;
+        const message = leftSaveFailure(name ?? '停留點', LABELS[field], failure);
+        if (!canReturnToEdit(failure)) {
+          showToast(message, 'error', 10_000);
+          return;
+        }
+        unsavedEdits.keep({ ...target, ...draft, failure }, turn, () => {
+          const notice = showToast(message, 'error', 10_000, {
+            label: '回去處理',
+            onClick: () => navigate(`${routes.tripsSelected(target.tripId)}&focus=${target.entryId}`, { state: { scrollAnchor: `entry-${target.entryId}` } }),
+          });
+          return () => dismissToast(notice);
+        });
+      },
+    };
   }, [tripId, entryId, field, poiId, name, navigate]);
 }

@@ -55,6 +55,7 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
       };
       const mine = (body.note ?? '').trim();
       const { note: seen, base: started } = live.current;
+      const attempt = beginSave({ base: { note: started }, mine: { note: mine } });
       if (seen !== started && seen !== mine) throw refuse(CLASH);
       const outcome = await saveOverLatest({ fields: { note: seen }, version: known.current }, { note: mine }, (changes, _all, from) => (
         updateEntryPoi(tripId, entryId, dayNum, poiId, { ...changes, ...(from.version !== undefined && { expectedVersion: from.version }) })
@@ -70,6 +71,7 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
         commitNote(live.current.note);
       }
       if (outcome.ok) {
+        attempt.saved();
         rebase(mine);
         return;
       }
@@ -79,13 +81,13 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
   });
   const { state, error, patch, restore, flush, cancel, hasUnsaved } = autosave;
 
-  const keepForLater = useUnsavedEdit({ tripId, entryId, field: 'note', poiId, name, ready: poiId != null && !editing }, (edit) => {
+  const beginSave = useUnsavedEdit({ tripId, entryId, field: 'note', poiId, name, ready: poiId != null && !editing }, (edit) => {
     const mine = edit.mine.note as string;
     if (mine.trim() === note) return;
     setDraft(mine);
     rebase(edit.base.note as string);
     setEditing(true);
-    restore({ note: mine }, edit.error);
+    restore({ note: mine }, cardSaveFailure('備註', edit.failure));
     onRestore?.();
   });
 
@@ -118,13 +120,13 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
   leaveRef.current = () => {
     if (!hasUnsaved()) return;
     if (goneScopeRef.current === scopeKey) {
-      keepForLater({ status: 404 }, { base: {}, mine: {} });
+      beginSave({ base: {}, mine: {} }).left({ status: 404 });
       return;
     }
     failureRef.current = { status: 0 };
-    const edit = { base: { note: live.current.base }, mine: { note: draft } };
+    const attempt = beginSave({ base: { note: live.current.base }, mine: { note: draft } });
     void flush().then((saved) => {
-      if (!saved) keepForLater(failureRef.current, edit);
+      if (!saved) attempt.left(failureRef.current);
     });
   };
   useEffect(() => () => leaveRef.current(), []);

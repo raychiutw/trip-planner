@@ -51,7 +51,7 @@ describe('離線佇列接上 app', () => {
     const queue = await seededQueue(async () => ({}), 0);
     const kept = () => unsavedEdits.ofTrip('t1').length;
     const { rerender } = render(<OfflineQueueStatus queue={queue} userId="u1" />);
-    unsavedEdits.keep({ tripId: 't1', entryId: 1, field: 'time', base: {}, mine: {}, error: '' });
+    unsavedEdits.keep({ tripId: 't1', entryId: 1, field: 'time', base: { end: '10:30' }, mine: { end: '11:15' }, failure: { status: 500 } }, unsavedEdits.nextTurn(), () => () => undefined);
     rerender(<OfflineQueueStatus queue={queue} userId={undefined} />);
     rerender(<OfflineQueueStatus queue={queue} userId="u1" />);
     expect(kept()).toBe(1);

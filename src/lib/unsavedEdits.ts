@@ -1,30 +1,45 @@
-import type { Fields } from './offline/fieldMerge';
+import type { SaveFailure } from './cardSaveFailure';
+import { pick, type Fields } from './offline/fieldMerge';
 
 export type CardField = 'time' | 'note';
 
-export interface UnsavedEdit {
+export interface EditTarget {
   tripId: string;
   entryId: number;
   field: CardField;
   poiId?: number | null;
+}
+
+export interface UnsavedEdit extends EditTarget {
   base: Fields;
   mine: Fields;
-  error: string;
-  dismissNotice?: () => void;
+  failure: SaveFailure;
+  turns: Record<string, number>;
+  dismissNotice: () => void;
 }
 
 const edits = new Map<string, UnsavedEdit>();
+const savedTurns = new Map<string, Record<string, number>>();
 const listeners = new Set<() => void>();
 let owner: string | null | undefined;
 let session = 0;
+let lastTurn = 0;
 
-const keyOf = ({ tripId, entryId, field }: Pick<UnsavedEdit, 'tripId' | 'entryId' | 'field'>) => `${field}:${entryId}:${tripId}`;
+const keyOf = ({ tripId, entryId, field }: EditTarget) => `${field}:${entryId}:${tripId}`;
+const turnsOf = (fields: readonly string[], turn: number) => Object.fromEntries(fields.map((f) => [f, turn]));
 const notify = () => listeners.forEach((listener) => listener());
 
 function clear(): void {
   session += 1;
-  for (const edit of edits.values()) edit.dismissNotice?.();
+  for (const edit of edits.values()) edit.dismissNotice();
   edits.clear();
+  savedTurns.clear();
+  notify();
+}
+
+function take(edit: UnsavedEdit): void {
+  if (!edits.delete(keyOf(edit))) return;
+  edit.dismissNotice();
   notify();
 }
 
@@ -35,16 +50,38 @@ export const unsavedEdits = {
     owner = next;
   },
   clear,
-  keep(edit: UnsavedEdit): void {
-    edits.set(keyOf(edit), edit);
+  nextTurn: () => (lastTurn += 1),
+  keep({ base, mine, failure, ...target }: Omit<UnsavedEdit, 'turns' | 'dismissNotice'>, turn: number, announce: () => () => void): void {
+    const key = keyOf(target);
+    const kept = edits.get(key);
+    const fields = Object.keys(mine).filter((f) => turn > Math.max(kept?.turns[f] ?? 0, savedTurns.get(key)?.[f] ?? 0));
+    if (fields.length === 0) return;
+    kept?.dismissNotice();
+    edits.set(key, {
+      ...target,
+      failure,
+      base: { ...kept?.base, ...pick(base, fields) },
+      mine: { ...kept?.mine, ...pick(mine, fields) },
+      turns: { ...kept?.turns, ...turnsOf(fields, turn) },
+      dismissNotice: announce(),
+    });
     notify();
   },
-  peek: (key: Pick<UnsavedEdit, 'tripId' | 'entryId' | 'field'>) => edits.get(keyOf(key)),
-  take(edit: UnsavedEdit): void {
-    if (!edits.delete(keyOf(edit))) return;
-    edit.dismissNotice?.();
+  saved(target: EditTarget, fields: readonly string[], turn: number): void {
+    const key = keyOf(target);
+    savedTurns.set(key, { ...savedTurns.get(key), ...turnsOf(fields, turn) });
+    const kept = edits.get(key);
+    if (!kept) return;
+    const left = Object.keys(kept.mine).filter((f) => !fields.includes(f) || kept.turns[f]! > turn);
+    if (left.length === 0) {
+      take(kept);
+      return;
+    }
+    edits.set(key, { ...kept, mine: pick(kept.mine, left) });
     notify();
   },
+  peek: (target: EditTarget) => edits.get(keyOf(target)),
+  take,
   ofTrip: (tripId: string) => [...edits.values()].filter((edit) => edit.tripId === tripId),
   subscribe(listener: () => void): () => void {
     listeners.add(listener);
