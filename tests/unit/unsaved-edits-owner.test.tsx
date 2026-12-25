@@ -31,6 +31,15 @@ beforeEach(() => {
 });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
+it('較早輸入的比較晚存好：中間輸入的失敗仍算舊的，不留下', () => {
+  const target = { tripId: 't1', entryId: 1, field: 'time' } as const;
+  const [first, second, third] = [unsavedEdits.nextTurn(), unsavedEdits.nextTurn(), unsavedEdits.nextTurn()];
+  unsavedEdits.saved(target, { end: third });
+  unsavedEdits.saved(target, { end: first });
+  unsavedEdits.keep({ ...target, base: {}, mine: { end: '11:15' }, turns: { end: second }, failure: { status: 500 } }, () => () => undefined);
+  expect(kept()).toBe(0);
+});
+
 describe('useUnsavedEditsOwner', () => {
   it('確認帳號時留著沒存到的草稿，換帳號才清掉', () => {
     const { rerender } = renderHook(({ userId }) => useUnsavedEditsOwner(userId), { initialProps: { userId: 'u1' as string | undefined } });

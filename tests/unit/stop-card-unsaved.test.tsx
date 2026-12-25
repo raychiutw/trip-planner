@@ -409,6 +409,17 @@ describe('舊的儲存失敗較晚回來', () => {
     expect(noteInput()!.value).toBe('新的一段');
   });
 
+  it('帶回來後沒再改就離開，又沒存到：時間與備註都還在', async () => {
+    mutations.updateEntry.mockImplementation(() => fail(500));
+    mutations.updateEntryPoi.mockImplementation(() => fail(500));
+    open();
+    editTime(); await leave(); await home();
+    editNote('寫好的'); await leave(); await home();
+    await leave(); await home();
+    expect(times()).toEqual(['09:00，開始時間', '11:15，結束時間']);
+    expect(noteInput()!.value).toBe('寫好的');
+  });
+
   it('時間：帶回來的舊內容改了另一欄才存好，同一欄後來輸入的還在', async () => {
     const { first, second } = twoSaves();
     open();
