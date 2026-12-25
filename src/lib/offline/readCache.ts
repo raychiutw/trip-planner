@@ -120,35 +120,40 @@ export function createReadCache({ store, queue, ops }: { store: ReadCacheStore; 
     }
   };
 
+  const isSignedInAs = (accountId: string | null) => queue.getSnapshot().accountId === accountId;
+
   const updateFor = (accountId: string | null) => async (key: string, fn: (cached: unknown) => unknown): Promise<void> => {
-    if (!accountId) return;
+    if (!accountId || !isSignedInAs(accountId)) return;
     const cached = await safeGet(accountId, key);
-    if (cached === undefined) return;
+    if (cached === undefined || !isSignedInAs(accountId)) return;
     await store.put(accountId, key, fn(cached)).catch(() => undefined);
   };
 
+  type Load<T> = (cache: { update: ReturnType<typeof updateFor> }) => Promise<T>;
+
+  const read = async <T>(key: string, load: Load<T>): Promise<T> => {
+    const accountId = queue.getSnapshot().accountId;
+    const isSwitched = () => !!accountId && !!queue.getSnapshot().accountId && !isSignedInAs(accountId);
+    let data: T;
+    try {
+      data = await load({ update: updateFor(accountId) });
+      if (accountId && isSignedInAs(accountId)) await store.put(accountId, key, data).catch(() => undefined);
+    } catch (error) {
+      const cached = accountId && isNetworkFailure(error) && isSignedInAs(accountId) ? await safeGet(accountId, key) : undefined;
+      if (isSwitched()) return read(key, load);
+      if (cached === undefined || !isSignedInAs(accountId)) throw error;
+      data = cached as T;
+    }
+    return isSwitched() ? read(key, load) : ((await applyPending(key, data)) as T);
+  };
+
   return {
-    async read<T>(key: string, load: (cache: { update: ReturnType<typeof updateFor> }) => Promise<T>): Promise<T> {
-      const accountId = queue.getSnapshot().accountId;
-      let fresh: T;
-      try {
-        fresh = await load({ update: updateFor(accountId) });
-      } catch (error) {
-        if (!accountId || !isNetworkFailure(error)) throw error;
-        const cached = await safeGet(accountId, key);
-        if (cached === undefined) throw error;
-        return (await applyPending(key, cached)) as T;
-      }
-      if (accountId && queue.getSnapshot().accountId === accountId) {
-        await store.put(accountId, key, fresh).catch(() => undefined);
-      }
-      return (await applyPending(key, fresh)) as T;
-    },
+    read,
     async peek<T>(key: string): Promise<T | undefined> {
       const accountId = queue.getSnapshot().accountId;
       if (!accountId) return undefined;
       const cached = await safeGet(accountId, key);
-      return cached === undefined ? undefined : ((await applyPending(key, cached)) as T);
+      return cached === undefined || !isSignedInAs(accountId) ? undefined : ((await applyPending(key, cached)) as T);
     },
     update: (key: string, fn: (cached: unknown) => unknown) => updateFor(queue.getSnapshot().accountId)(key, fn),
     clear: (accountId: string) => store.clear(accountId),

@@ -244,11 +244,13 @@ describe('送出途中登出或換帳號，之後才收到回應', () => {
     const cache = createReadCache({ store, queue, ops: OPS });
     await store.put('u2', '/all', ['u2']);
     await cache.read('/one', async ({ update }) => {
+      if (queue.getSnapshot().accountId === 'u2') return 'u2';
       await queue.setAccount('u2');
       await update('/all', () => ['u1']);
       return 'u1';
     });
     expect(await store.get('u2', '/all')).toEqual(['u2']);
-    expect(await store.get('u2', '/one')).toBeUndefined();
+    expect(await store.get('u2', '/one')).toBe('u2');
+    expect(await store.get('u1', '/one')).toBeUndefined();
   });
 });
