@@ -1,5 +1,5 @@
 import type { Fields } from './fieldMerge';
-import type { NewQueuedOp, OfflineMethod } from './queueStore';
+import type { EnteredAt, NewQueuedOp, OfflineMethod } from './queueStore';
 
 export type ConflictKind = 'stale' | 'deleteStale' | 'rejected';
 
@@ -16,6 +16,7 @@ export interface NewConflict {
   errorCode?: string;
   reason?: string;
   undone?: NewQueuedOp;
+  entered?: EnteredAt;
 }
 
 export interface ConflictRecord extends NewConflict {

@@ -109,7 +109,8 @@ export interface OfflineOption {
 
 type CallAfter<T> = Parameters<typeof call<T>>[1];
 
-async function callOrQueue<T>(op: NewQueuedOp, send: () => Promise<RawResult>, after: CallAfter<T>, optimistic: T): Promise<MutationResult<T>> {
+async function callOrQueue<T>(change: NewQueuedOp, send: () => Promise<RawResult>, after: CallAfter<T>, optimistic: T): Promise<MutationResult<T>> {
+  const op = getOfflineQueue().stamp(change);
   let sent: Awaited<ReturnType<typeof sendOrQueue<RawResult>>>;
   try {
     sent = await sendOrQueue(op, send);
