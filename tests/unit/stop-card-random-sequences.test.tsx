@@ -55,10 +55,18 @@ async function runSequence(seed: number, kind: 'time' | 'note') {
   const partners = new Set<string>();
   const agreed = new Set<string>();
   const flights: Flight[] = [];
+  const writtenAt = new Map<string, number>(fields.map((field) => [`${field} ${row[field]}`, 0]));
+  const loadedAt = new Map<Field, number>();
+  let writes = 0;
   let known: Values = { ...row };
   let made = 0;
   let away = false;
 
+  const write = (field: Field, value: string) => {
+    row[field] = value;
+    writes += 1;
+    writtenAt.set(`${field} ${value}`, writes);
+  };
   const learn = () => { known = { start: row.start, end: row.end, note: row.note }; };
   const stopNow = (): TimelineEntryData => ({
     id: 1, version: row.version, startTime: row.start, endTime: row.end, displayTitle: '首里城', note: row.note,
@@ -84,6 +92,7 @@ async function runSequence(seed: number, kind: 'time' | 'note') {
   const load = async () => {
     learn();
     shown = stopNow();
+    for (const field of fields) loadedAt.set(field, writtenAt.get(`${field} ${row[field]}`)!);
     await act(async () => view.rerender(page()));
   };
 
@@ -98,7 +107,7 @@ async function runSequence(seed: number, kind: 'time' | 'note') {
     const covered = row[field];
     const newer = partners.has(covered) || typed.indexOf(covered) > typed.indexOf(value);
     if (covered !== value && newer && !agreed.has(covered)) problems.push(`沒看過 ${covered} 就用 ${value} 蓋掉`);
-    row[field] = value;
+    write(field, value);
     landed.add(value);
   };
   const send = (changes: Partial<Values>, versionKey: 'version' | 'noteVersion', expected: number, poiId = row.poiId) => new Promise((resolve) => {
@@ -111,7 +120,9 @@ async function runSequence(seed: number, kind: 'time' | 'note') {
         if (expected !== row[versionKey]) return refuse(409, 'STALE_ENTRY');
         for (const [field, value] of Object.entries(changes)) land(field as Field, value);
         row[versionKey] += 1;
-        resolve({ ok: true, data: { version: row[versionKey] }, recompute: Promise.resolve(true) });
+        const reply = { ok: true, data: { version: row[versionKey] }, recompute: Promise.resolve(true) };
+        if (chance(0.5)) flights.push({ what: `已存好、回應還在路上 ${JSON.stringify(changes)}`, answer: () => resolve(reply) });
+        else resolve(reply);
       },
     });
   });
@@ -181,7 +192,7 @@ async function runSequence(seed: number, kind: 'time' | 'note') {
     },
     async 旅伴修改() {
       const field = oneOf(fields);
-      row[field] = newValue(field);
+      write(field, newValue(field));
       partners.add(row[field]);
       row[kind === 'time' ? 'version' : 'noteVersion'] += 1;
       if (kind === 'note' && chance(0.3)) row.poiId = row.poiId === 11 ? 12 : 11;
@@ -208,7 +219,16 @@ async function runSequence(seed: number, kind: 'time' | 'note') {
   const common = ['輸入', '輸入', '離開或回來', '離開或回來', '收到回應', '收到回應', '按按鈕'];
   const weighted = chance(0.5) ? common : [...common, '輸入', '輸入', '按按鈕', '旅伴修改', '放棄', '停一下'];
 
+  const onScreen = (field: Field) => {
+    if (inEditor(field) !== undefined) return undefined;
+    if (field === 'note') return find('note-value')?.textContent?.replace(/^備註/, '');
+    return find('time-chip')?.textContent?.split('–')[field === 'start' ? 0 : 1];
+  };
   const check = () => {
+    for (const field of fields) {
+      const written = writtenAt.get(`${field} ${onScreen(field)}`);
+      if (written !== undefined && written < (loadedAt.get(field) ?? 0)) problems.push(`${field} 退回較舊的 ${onScreen(field)}`);
+    }
     if (kind === 'note' && flights.length > 0) return;
     const drafts = unsavedEdits.ofTrip('t1').flatMap((edit) => Object.values(edit.mine));
     for (const [field, value] of latest) {
