@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { updateEntry } from '../../lib/entryMutations';
+import { canRetrySave, cardSaveFailure } from '../../lib/cardSaveFailure';
 import { stopBase } from '../../lib/offline/tripOfflineOps';
 import { noticeRecompute } from '../../lib/recomputeNotice';
 import { useJustSaved } from '../../hooks/useJustSaved';
@@ -54,13 +55,14 @@ export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, readO
     const r = await updateEntry(tripId, entryId, dayNum, body, { queueWhenOffline: true, base: stopBase({ title: name, startTime: savedStart, endTime: savedEnd }) });
     savingRef.current = false;
     if (!r.ok) {
-      const reason = r.status === 400 ? ORDER_ERROR : r.status === 404 ? '停留點已被刪除，無法儲存時間' : '時間儲存失敗，請稍後再試';
+      const failed = r.status === 400 ? { ...r, code: 'ORDER', message: ORDER_ERROR } : r;
+      const reason = cardSaveFailure('時間', failed, mountedRef.current);
       if (r.status === 404) {
         showToast(reason, 'error', 5000);
         return;
       }
       if (!mountedRef.current) {
-        showToast(reason, 'error', 10_000, { label: '重試', onClick: () => void saveRef.current() });
+        showToast(reason, 'error', 10_000, canRetrySave(r) ? { label: '重試', onClick: () => void saveRef.current() } : undefined);
         return;
       }
       setFailure(reason);
