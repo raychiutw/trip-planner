@@ -37,6 +37,7 @@
  */
 import { test, expect } from '@playwright/test';
 const { setupApiMocks } = require('./api-mocks');
+const { openPage, settled } = require('./_helpers/page-ready');
 const axePath = require.resolve('axe-core');
 
 const PAGES = [
@@ -144,8 +145,7 @@ function violationFingerprints(bad) {
 
 for (const p of PAGES) {
   test(`a11y: ${p.name} 無 serious/critical axe 違規`, async ({ page }) => {
-    await page.goto(p.path);
-    await page.waitForLoadState('networkidle');
+    await openPage(page, p.path);
     await expectNoSeriousCritical(page, p.name);
   });
 }
@@ -158,8 +158,7 @@ for (const p of PAGES) {
 // 到其他頁面」，不含修色；「新增行程」卡的 hover 文字明列在 #1156 的範圍裡。
 
 test('a11y: 「新增行程」卡 hover 態（真滑鼠移入）無 serious/critical 違規', async ({ page }) => {
-  await page.goto('/trips');
-  await page.waitForLoadState('networkidle');
+  await openPage(page, '/trips');
   // 用真的滑鼠移入觸發 :hover 偽類（非加 class 模擬）—— page.hover() 送真實 mousemove。
   await page.getByTestId('trips-list-new-trip-card').hover();
   // 這張卡有 transition: color 120ms。getComputedStyle 在過渡期間回的是插值，
@@ -167,13 +166,12 @@ test('a11y: 「新增行程」卡 hover 態（真滑鼠移入）無 serious/crit
   // 等超過 transition 時間再掃，別靠 addScriptTag 的耗時碰運氣。
   // （#1156 把原本的 50ms 改成 200ms；#1155 把掃描收斂成 expectNoSeriousCritical helper。
   //   rebase 時兩者都要留 —— 200ms 是承重的，helper 只是寫法。）
-  await page.waitForTimeout(200);
+  await settled(page, { skipMotion: true });
   await expectNoSeriousCritical(page, 'trips 新增行程卡 hover 態');
 });
 
 test('a11y: 「已封存」分類篩選結果為零時的重設按鈕無 serious/critical 違規', async ({ page }) => {
-  await page.goto('/trips');
-  await page.waitForLoadState('networkidle');
+  await openPage(page, '/trips');
   // mock 帳號的兩筆行程都沒有 archivedAt，切到「已封存」分類必為空清單 → 觸發 reset 按鈕渲染。
   await page.getByTestId('trips-list-tab-archived').click();
   await page.getByTestId('trips-list-archived-reset').waitFor({ state: 'visible' });
@@ -192,8 +190,7 @@ test('a11y: 「已封存」分類篩選結果為零時的重設按鈕無 serious
 test('a11y: 信箱驗證等候頁無 serious/critical axe 違規', async ({ page }) => {
   // 公開路由，不需要登入 mock；本頁掛載時不發任何 request，networkidle 立即成立，
   // 所以額外等 testid 才能確定 lazy chunk 真的到位。
-  await page.goto('/signup/check-email?email=test%40example.com');
-  await page.waitForLoadState('networkidle');
+  await openPage(page, '/signup/check-email?email=test%40example.com');
   await page.getByTestId('verify-pending-page').waitFor({ state: 'visible' });
   // #1157 已修好本頁兩處，指紋斷言依它自己留的指示收掉，改成零違規：
   //   .tp-verify-banner 說明文字   --color-accent 疊 tonal 底 3.24 → -text-on-tonal 5.76
@@ -215,8 +212,7 @@ test('a11y: titlebar action hover 態（共用 chrome）無 serious/critical 違
   test.skip(!vp || vp.width <= 760, 'label 在 ≤760px 隱藏，hover 文字對比只在桌機成立');
 
   // 用 /trips 的「新增行程」當樣本：它是 .tp-titlebar-action 且帶可見 label。
-  await page.goto('/trips');
-  await page.waitForLoadState('networkidle');
+  await openPage(page, '/trips');
   const action = page.getByTestId('trips-list-new-trip-titlebar');
   await action.waitFor({ state: 'visible' });
   // 真滑鼠移入才會觸發 :hover 偽類，加 class 模擬不算。
@@ -224,17 +220,16 @@ test('a11y: titlebar action hover 態（共用 chrome）無 serious/critical 違
   // .tp-titlebar-action 有 `transition: background-color 150ms, color 150ms`。過渡期間
   // getComputedStyle 回的是插值，對比會落在起訖值之間 —— 太早取樣，回歸（改回
   // --color-accent）會量到假綠。等超過 150ms 再掃，同 #1156 在 hover 卡那支學到的。
-  await page.waitForTimeout(200);
+  await settled(page, { skipMotion: true });
   await expectNoSeriousCritical(page, 'titlebar action hover 態', '.tp-titlebar');
 });
 
 test('a11y: titlebar 返回鈕 hover 態的圖示對比達 3:1', async ({ page }) => {
-  await page.goto('/privacy');
-  await page.waitForLoadState('networkidle');
+  await openPage(page, '/privacy');
   const back = page.locator('.tp-titlebar-back');
   await expect(back).toHaveCount(1);
   await back.hover();
-  await page.waitForTimeout(200);
+  await settled(page, { skipMotion: true });
   const ratio = await back.evaluate((el) => {
     const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
     const over = (colors) => {
@@ -259,8 +254,7 @@ test('a11y: 登入工作階段頁 — 語意色 pill 與說明文字都無對比
   // /settings/sessions 與 /account/sessions 都指向 SessionsPage，深連結時兩者都落在
   // 主 routes（sheet 那份要 background location 才會 render）。選 /settings/sessions
   // 純粹是對齊既有的 tests/e2e/settings-pages.spec.js。
-  await page.goto('/settings/sessions');
-  await page.waitForLoadState('networkidle');
+  await openPage(page, '/settings/sessions');
   await page.getByTestId('sessions-row-current').waitFor({ state: 'visible' });
   // 本頁原本兩個違規，兩個都修掉了：
   //   ✅ .tp-banner-info 說明文字（#1157）—— --color-accent 疊 tonal 底 3.24 → -text-on-tonal 5.76
@@ -298,8 +292,7 @@ test('a11y: 地圖頁 trip switcher 下拉無 serious/critical 違規（鎖住 #
     body: JSON.stringify({ polyline: [], duration: null, distance: 0, approx: true }),
   }));
   // 不能用 /map：GlobalMapPage 會無條件轉址到 /trip/:id/map（有 trips 時）。
-  await page.goto('/trip/okinawa-trip-2026-Ray/map?day=all');
-  await page.waitForLoadState('networkidle');
+  await openPage(page, '/trip/okinawa-trip-2026-Ray/map?day=all');
   // switcher 只在 trips.length > 1 時可展開；mock 給了兩筆。
   await page.getByTestId('map-trip-title').click();
   await page.locator('[data-testid="map-trip-picker"] [aria-current="true"]').waitFor({ state: 'visible' });
@@ -321,8 +314,7 @@ test('a11y: 地圖頁 trip switcher 下拉無 serious/critical 違規（鎖住 #
 });
 
 test('a11y: 帳號 sheet（帳號圓圈開啟）無 serious/critical axe 違規', async ({ page }) => {
-  await page.goto('/trips');
-  await page.waitForLoadState('networkidle');
+  await openPage(page, '/trips');
   // 帳號入口每個寬度都是標題列右上那一顆（#1926）。
   const trigger = page.getByTestId('titlebar-account');
   // 恰好一顆：不是一顆代表 testid 又漂了（原本的 `if (count)` 會直接跳過互動、只掃 /trips
@@ -356,8 +348,7 @@ test('a11y: 帳號 sheet 的焦點真的關在裡面（aria-modal 不是空頭�
   // AccountSheet 原本只有一個 window keydown 監聽 Escape，沒有 trap（v2.57.70 修）。
   // 這條放 e2e 而不是 unit：jsdom 不做真正的 sequential focus navigation，按 Tab 焦點
   // 根本不會動 —— 在那裡寫這條測試會恆綠。
-  await page.goto('/trips');
-  await page.waitForLoadState('networkidle');
+  await openPage(page, '/trips');
   const trigger = page.getByTestId('titlebar-account');
   await expect(trigger, '帳號入口在當前 viewport 應恰好一顆可見').toHaveCount(1);
   await trigger.click();
@@ -454,13 +445,12 @@ async function runAxeContrastAndTarget(page) {
 }
 
 test.describe('a11y 全頁面（淺/深 × 手機/桌機／手機提高對比）', () => {
-  // 六組彼此獨立；每組走 40 頁約 2–3 分鐘，單 worker 會串起來，CI 兩個 worker 可分攤。
+  // 兩組彼此獨立，可以分給不同 worker；每頁只載入一次，就地切換主題與對比。
   test.describe.configure({ mode: 'parallel' });
-for (const scheme of ['light', 'dark']) {
-  for (const [w, h, contrast] of [[390, 844], [1440, 900], [390, 844, 'more']]) {
-    test(`a11y 全頁面：color-contrast 與 target-size 零違規 — ${scheme} ${w}px${contrast ? ' 提高對比' : ''}`, async ({ page }, testInfo) => {
+  for (const [w, h, contrasts] of /** @type {[number, number, ('no-preference' | 'more')[]][]} */ ([[390, 844, ['no-preference', 'more']], [1440, 900, ['no-preference']]])) {
+    test(`a11y 全頁面：color-contrast 與 target-size 零違規 — 淺色與深色 ${w}px${contrasts.includes('more') ? '，一般與提高對比' : ''}`, async ({ page }, testInfo) => {
       test.skip(testInfo.project.name !== 'chromium', '只在 chromium 專案跑（固定 viewport 自行量；master 矩陣不製造噪音）');
-      test.setTimeout(480000); // 40 頁 × (networkidle ≤4s + 0.8s + 擷圖 + 2 次 axe)；慢 runner 也要有餘裕
+      test.setTimeout(480000);
       await setupApiMocks(page);
       await page.route(/maps\.googleapis\.com/, (r) => r.abort());
       await page.route('**/api/route**', (r) => r.fulfill({
@@ -480,8 +470,6 @@ for (const scheme of ['light', 'dark']) {
         body: JSON.stringify({ app_name: '示範應用程式', app_description: '測試用', app_logo_url: null, homepage_url: null }),
       }));
       await page.setViewportSize({ width: w, height: h });
-      await page.emulateMedia({ colorScheme: scheme, contrast });
-      if (contrast) expect(await page.evaluate(() => matchMedia('(prefers-contrast: more)').matches), '提高對比模擬沒生效').toBe(true);
 
       const bad = [];
       const incomplete = [];
@@ -495,13 +483,11 @@ for (const scheme of ['light', 'dark']) {
           await page.route(/\/api\/oauth\/userinfo$/, (r) => r.fulfill({ status: 401, contentType: 'application/json', body: '{}' }));
           await page.addInitScript(() => { try { localStorage.clear(); } catch { /* ignore */ } });
         }
-        await page.goto(p);
-        await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => {});
-        await page.waitForTimeout(800);
-        // 頁面真的載入了（不是 error boundary／空白頁），而且 body.dark 與目標模式一致。
+        await page.emulateMedia({ colorScheme: 'light', contrast: 'no-preference' });
+        await openPage(page, p, { skipMotion: true });
+        // 頁面真的載入了（不是 error boundary／空白頁）。
         await expect(page.locator('body'), `${p} 進了 error boundary`).not.toContainText('Unexpected Application Error');
         expect((await page.locator('body').innerText()).length, `${p} 空白頁`).toBeGreaterThan(15);
-        await expect(page.locator('body')).toHaveClass(scheme === 'dark' ? /dark/ : /^(?!.*dark)/);
 
         if (!canaryChecked) {
           // 自我檢查：植入 1.26:1 的低對比文字，axe 一定要抓得到，否則整支掃描不可信。
@@ -517,24 +503,30 @@ for (const scheme of ['light', 'dark']) {
           canaryChecked = true;
         }
 
-        const shot = await page.screenshot({ type: 'jpeg', quality: 60 });
-        await testInfo.attach(`${scheme}-${w}-${p.replace(/[^a-z0-9]+/gi, '_').slice(0, 50)}`, { body: shot, contentType: 'image/jpeg' });
+        for (const contrast of contrasts) for (const scheme of /** @type {const} */ (['light', 'dark'])) {
+          const look = `${scheme}${contrast === 'more' ? '+提高對比' : ''}`;
+          await page.emulateMedia({ colorScheme: scheme, contrast });
+          await expect(page.locator('body')).toHaveClass(scheme === 'dark' ? /dark/ : /^(?!.*dark)/);
+          expect(await page.evaluate(() => matchMedia('(prefers-contrast: more)').matches), `${look} 的對比模擬沒生效`).toBe(contrast === 'more');
+          await settled(page, { skipMotion: true });
+          const shot = await page.screenshot({ type: 'jpeg', quality: 60 });
+          await testInfo.attach(`${look}-${w}-${p.replace(/[^a-z0-9]+/gi, '_').slice(0, 50)}`, { body: shot, contentType: 'image/jpeg' });
 
-        const res = await runAxeContrastAndTarget(page);
-        for (const v of res.violations) {
-          if (isExcepted(v.rule, v.target)) continue;
-          bad.push(`${p} | ${v.rule} | ${v.target} | ${v.msg.slice(0, 80)}`);
+          const res = await runAxeContrastAndTarget(page);
+          for (const v of res.violations) {
+            if (isExcepted(v.rule, v.target)) continue;
+            bad.push(`${look} | ${p} | ${v.rule} | ${v.target} | ${v.msg.slice(0, 80)}`);
+          }
+          for (const i of res.incomplete) incomplete.push(`${look} | ${p} | ${i.rule} | ${i.target}`);
         }
-        for (const i of res.incomplete) incomplete.push(`${p} | ${i.rule} | ${i.target}`);
       }
       await testInfo.attach('axe-incomplete.txt', {
         body: `incomplete ${incomplete.length} 筆（axe 無法判定，僅記錄不失敗）\n` + incomplete.slice(0, 200).join('\n'),
         contentType: 'text/plain',
       });
-      expect([...new Set(bad)], `${scheme} ${w}px 有對比／點擊目標違規`).toEqual([]);
+      expect([...new Set(bad)], `${w}px 有對比／點擊目標違規`).toEqual([]);
     });
   }
-}
 });
 
 // 第三欄的紅字用全站值（#1925 起不再局部提亮），「提高對比」時也要真的換成加強階（#1423 的回歸）：

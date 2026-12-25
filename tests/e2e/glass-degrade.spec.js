@@ -19,11 +19,12 @@
  */
 import { test, expect } from '@playwright/test';
 const { setupApiMocks } = require('./api-mocks');
+const { openPage, settled } = require('./_helpers/page-ready');
 
 // 只在 chromium 專案跑：用到 CDP（Emulation.setEmulatedMedia）／以固定 viewport 自行量版面；
 // master CI 的 mobile-chrome／mobile-safari 矩陣不該為這些測試製造噪音（PR 只跑 chromium）。
 test.beforeEach(({}, testInfo) => { test.skip(testInfo.project.name !== 'chromium', '只在 chromium 專案跑'); });
-// 各測試彼此獨立，允許 CI 的兩個 worker 分攤（每個測試走 24 頁，單 worker 約 8 分鐘）。
+// 各測試彼此獨立，可以分給不同 worker。
 test.describe.configure({ mode: 'parallel' });
 
 const TRIP = 'okinawa-trip-2026-Ray';
@@ -86,9 +87,7 @@ async function open(page, path, anon = false) {
     // 根本不渲染落地頁）。匿名頁面要先清掉，否則 `/` 的玻璃頂列從沒被驗到——一般模式的對照案例就是抓到這個。
     await page.addInitScript(() => { try { localStorage.clear(); } catch { /* ignore */ } });
   }
-  await page.goto(path);
-  await page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => {});
-  await page.waitForTimeout(600);
+  await openPage(page, path, { skipMotion: true });
   // 匿名頁必須真的停在該路由（沒被「上次已登入」提示或其他轉址帶走），否則玻璃面從沒被驗到。
   // 每一頁都要真的停在該路由——被轉走（或落到別的玻璃頁）會讓對照與降級掃描都空洞通過。
   expect(new URL(page.url()).pathname, `${path} 被轉址走了`).toBe(path.split('?')[0]);
@@ -109,48 +108,46 @@ test('自我檢查：掃描函式抓得到植入的玻璃元素', async ({ page 
   expect(found.map((g) => g.el), '掃描函式抓不到植入的 #glass-canary').toContain('div#glass-canary');
 });
 
-for (const scheme of ['light', 'dark']) {
-  for (const [w, h] of VIEWPORTS) {
-    test(`一般模式有玻璃面（對照，防掃描恆綠）— ${scheme} ${w}px`, async ({ page }) => {
-      test.setTimeout(180000);
-      await page.setViewportSize({ width: w, height: h });
-      await page.emulateMedia({ colorScheme: scheme });
-      for (const { p: path, anon, expectGlass, phoneOnly } of ALL_PAGES) {
-        await open(page, path, anon);
-        await expect(page.locator('body')).toHaveClass(scheme === 'dark' ? /dark/ : /^(?!.*dark)/);
-        if (!expectGlass || (phoneOnly && w > 760)) continue;
-        const glass = (await glassElements(page)).filter((g) => g.alpha < 1);
-        expect(glass.length, `${path} 一般模式找不到任何玻璃面 — 掃描可能壞了`).toBeGreaterThan(0);
-      }
-    });
+for (const [w, h] of VIEWPORTS) {
+  test(`一般模式有玻璃面（對照，防掃描恆綠），${PREFS.map((p) => p.name).join('、')} 都沒有半透明的玻璃面 — 淺色與深色 ${w}px`, async ({ page }) => {
+    test.setTimeout(180000);
+    await page.setViewportSize({ width: w, height: h });
+    const cdp = await page.context().newCDPSession(page);
+    const offenders = [];
+    for (const { p: path, anon, expectGlass, phoneOnly } of ALL_PAGES) {
+      await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
+      await open(page, path, anon);
+      for (const scheme of ['light', 'dark']) {
+        const emulate = async (features) => {
+          await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }, ...features] });
+          await expect(page.locator('body')).toHaveClass(scheme === 'dark' ? /dark/ : /^(?!.*dark)/);
+          await settled(page, { skipMotion: true });
+        };
+        await emulate([]);
+        if (expectGlass && !(phoneOnly && w > 760)) {
+          const glass = (await glassElements(page)).filter((g) => g.alpha < 1);
+          expect.soft(glass.length, `${path} ${scheme} 一般模式找不到任何玻璃面 — 掃描可能壞了`).toBeGreaterThan(0);
+        }
 
-    for (const pref of PREFS) {
-      test(`${pref.name}：沒有半透明的玻璃面 — ${scheme} ${w}px`, async ({ page }) => {
-        test.setTimeout(180000);
-        await page.setViewportSize({ width: w, height: h });
-        await page.emulateMedia({ colorScheme: scheme });
-        const cdp = await page.context().newCDPSession(page);
-        await cdp.send('Emulation.setEmulatedMedia', { features: pref.features });
-        // 模擬真的生效了——否則失敗訊息會指向玻璃面、而不是模擬沒套用。
-        const feat = pref.features[0];
-        expect(await page.evaluate((f) => matchMedia(`(${f.name}: ${f.value})`).matches, feat), `${feat.name} 模擬沒生效`).toBe(true);
-        const offenders = [];
-        for (const { p: path, anon } of ALL_PAGES) {
-          await open(page, path, anon);
+        for (const pref of PREFS) {
+          await emulate(pref.features);
+          // 模擬真的生效了——否則失敗訊息會指向玻璃面、而不是模擬沒套用。
+          const feat = pref.features[0];
+          expect(await page.evaluate((f) => matchMedia(`(${f.name}: ${f.value})`).matches, feat), `${feat.name} 模擬沒生效`).toBe(true);
           if (path === '/explore') {
             // 探索頁的愛心／加入鈕是圖片上的 scrim：降級時只拿掉模糊不夠，底也要不透明（若畫面上有）。
             const scrims = await page.evaluate(() => [...document.querySelectorAll('.explore-poi-heart')].map((e) => getComputedStyle(e).backgroundColor));
             for (const bg of scrims) {
               const m = bg.match(/[\d.]+/g) || [];
-              if (m.length > 3 && Number(m[3]) < 1) offenders.push(`${path} | .explore-poi-heart | scrim 仍半透明 ${bg}`);
+              if (m.length > 3 && Number(m[3]) < 1) offenders.push(`${pref.name} ${scheme} | ${path} | .explore-poi-heart | scrim 仍半透明 ${bg}`);
             }
           }
           for (const g of (await glassElements(page)).filter((x) => x.alpha < 1)) {
-            offenders.push(`${path} | ${g.el} | ${g.bf} | alpha=${g.alpha}`);
+            offenders.push(`${pref.name} ${scheme} | ${path} | ${g.el} | ${g.bf} | alpha=${g.alpha}`);
           }
         }
-        expect([...new Set(offenders)], `${pref.name} 下仍有半透明玻璃面`).toEqual([]);
-      });
+      }
     }
-  }
+    expect([...new Set(offenders)], '降級偏好下仍有半透明玻璃面').toEqual([]);
+  });
 }

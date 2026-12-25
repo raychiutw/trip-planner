@@ -4,6 +4,7 @@
  *
  * 用既有的 api-mocks 把每個頁面開出來（不碰 prod、不需真實登入），在
  * 手機（390×844）、iPad 直向（834×1194）與桌機（1280×800），部分場景再加 iPad 橫向（1194×834），淺色與深色各截一張圖。
+ * 同一個場景與尺寸只載入一次，就地從淺色切到深色；停留幾秒就消失的場景（scene.fleeting）每個主題各載入一次。
  * 每張都量共用外觀（hig-look-rules.js）、標題列與搜尋欄（hig-chrome-rules.js），再套提高對比、降低透明度與 200% 字級各量一次。
  *
  * 執行：
@@ -22,6 +23,7 @@ const { SCENES, setupSceneExtras, openScene, proveScene } = require('./hig-scene
 const { KNOWN_TAP_VIOLATIONS, LABEL_MAX, diffViolations } = require('./hig-known-violations');
 const { lookViolations } = require('./hig-look-rules');
 const { chromeViolations, displaySettingViolations } = require('./hig-chrome-rules');
+const { settled } = require('./_helpers/page-ready');
 
 // 量測的尺寸與字型度量依瀏覽器引擎而異；已知違規清單只以 chromium 為準，其他 project 不跑，避免棘輪在 webkit 誤紅。
 test.beforeEach(async ({}, testInfo) => {
@@ -117,67 +119,108 @@ async function checkTapTargets(page, scene) {
   expect(fixed, `已知違規已被修好，請從 hig-known-violations.js 移除：${scene.name}`).toEqual([]);
 }
 
+/** 目前畫面在 scheme 下的截圖、共用外觀與標題列規則。 */
+async function checkLooks(page, scene, vp, scheme) {
+  const file = path.join(SHOT_DIR, vp.key, scheme, `${scene.name}.png`);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  await page.screenshot({ path: file, fullPage: false });
+
+  const look = await lookViolations(page);
+  console.log(`HIGLOOK\t${scene.name}\t${vp.key}\t${scheme}\t${JSON.stringify(look)}`);
+  if (!COLLECT) expect.soft(look, `共用外觀規則（#1925）：${scene.name} · ${scheme}`).toEqual({ buttons: [], colors: [], shapes: [], reds: [] });
+  const chrome = await chromeViolations(page);
+  console.log(`HIGCHROME\t${scene.name}\t${vp.key}\t${scheme}\t${JSON.stringify(chrome)}`);
+  if (!COLLECT) expect.soft(chrome, `標題列與搜尋欄（#1923）：${scene.name} · ${scheme}`).toEqual([]);
+}
+
+/** 提高對比、降低透明度，淺色再加 200% 字級。 */
+async function checkDisplaySettings(page, scene, vp, scheme) {
+  const settings = await displaySettingViolations(page, process.env.HIG_SHOT_SETTINGS
+    ? { shot: (key) => page.screenshot({ path: path.join(SHOT_DIR, vp.key, `${scheme}-${key}`, `${scene.name}.png`) }) }
+    : {});
+  console.log(`HIGSET\t${scene.name}\t${vp.key}\t${scheme}\t${JSON.stringify(settings)}`);
+  if (!COLLECT) expect.soft(settings, `顯示設定（#1923）：${scene.name} · ${scheme}`).toEqual({});
+}
+
+/**
+ * 開啟場景，並證明畫面就是要取證的那一種狀態。
+ * @returns 還要再確認一次「沒有未捕捉的錯誤、也沒有漏 mock 的 api」的函式，換主題之後也適用。
+ */
+async function openProven(page, scene, vp, scheme) {
+  await page.emulateMedia({ colorScheme: scheme });
+  await page.setViewportSize({ width: vp.width, height: vp.height });
+  await setupApiMocks(page);
+  await setupSceneExtras(page);
+  if (scene.loggedIn === false) {
+    await page.route(/\/api\/oauth\/userinfo$/, (route) =>
+      route.fulfill({ status: 401, contentType: 'application/json', body: '{"error":"unauthorized"}' }),
+    );
+  }
+  const apiFailures = [];
+  page.on('response', (res) => {
+    if (res.url().includes('/api/') && res.status() >= 400) apiFailures.push(`${res.status()} ${new URL(res.url()).pathname}`);
+  });
+  const consoleErrors = [];
+  page.on('pageerror', (e) => consoleErrors.push(String(e)));
+  await openScene(page, scene);
+
+  // 證明渲染的是該頁面：有 proof 就必須出現；否則至少要有內容、沒有未捕捉的頁面錯誤。
+  await proveScene(page, scene);
+  const textLength = await page.evaluate(() => document.body.innerText.trim().length);
+  // 有 proof／proofText 就已經證明內容是對的；錯誤頁（如邀請無效）本來就只有幾個字，不套用空白頁檢查。
+  if (!scene.proof && !scene.proofText) expect(textLength, `${scene.name} 幾乎沒有內容（空白頁？）`).toBeGreaterThan(20);
+
+  return () => {
+    expect(consoleErrors, `${scene.name} 有未捕捉的頁面錯誤`).toEqual([]);
+    // 場景用的 API 都該有 mock；回 4xx/5xx 代表畫面其實是錯誤態，不是想取證的那一頁
+    // （未登入場景的 userinfo 401 是刻意的）。
+    // /public-config 讀不到＝功能關閉（LoginPage 定義為「不強制」），不是錯誤態。
+    const BENIGN = ['/public-config'];
+    // 這些場景（scene.intended）刻意讓某個端點回 4xx/5xx（登入失敗、限流、邀請無效、清單載入失敗），那正是要取證的狀態。
+    // 連狀態碼一起比對（`狀態碼 路徑`），其他狀態碼或其他端點的失敗仍然算「沒有 mock」。
+    const unexpected = apiFailures.filter(
+      (f) => !BENIGN.some((b) => f.includes(b)) && !(scene.loggedIn === false && f.includes('/oauth/userinfo')) && !(scene.intended && f.includes(scene.intended)),
+    );
+    expect(unexpected, `${scene.name}：場景用的 API 沒有 mock，畫面可能是錯誤態`).toEqual([]);
+  };
+}
+
 for (const scene of SCENES) {
   for (const vp of VIEWPORTS.filter((v) => (scene.viewports ?? ['mobile', 'pad-portrait', 'desktop']).includes(v.key))) {
-    for (const scheme of SCHEMES) {
-      test(`${scene.name} · ${vp.key} · ${scheme}`, async ({ page }) => {
-        await page.emulateMedia({ colorScheme: /** @type {'light'|'dark'} */ (scheme) });
-        await page.setViewportSize({ width: vp.width, height: vp.height });
-        await setupApiMocks(page);
-        await setupSceneExtras(page);
-        if (scene.loggedIn === false) {
-          await page.route(/\/api\/oauth\/userinfo$/, (route) =>
-            route.fulfill({ status: 401, contentType: 'application/json', body: '{"error":"unauthorized"}' }),
-          );
-        }
-        const apiFailures = [];
-        page.on('response', (res) => {
-          if (res.url().includes('/api/') && res.status() >= 400) apiFailures.push(`${res.status()} ${new URL(res.url()).pathname}`);
+    // 量測只在手機寬淺色做一次（尺寸與主題無關）；只有桌機寬的表面（viewports 不含 mobile）改在它的第一種寬度量。
+    const measuresTaps = vp.key === (scene.viewports && !scene.viewports.includes('mobile') ? scene.viewports[0] : 'mobile');
+
+    if (scene.fleeting) {
+      for (const scheme of SCHEMES) {
+        test(`${scene.name} · ${vp.key} · ${scheme}`, async ({ page }) => {
+          const stayedHealthy = await openProven(page, scene, vp, scheme);
+          stayedHealthy();
+          await checkLooks(page, scene, vp, scheme);
+          if (measuresTaps && scheme === 'light') await checkTapTargets(page, scene);
+          await checkDisplaySettings(page, scene, vp, scheme);
         });
-        const consoleErrors = [];
-        page.on('pageerror', (e) => consoleErrors.push(String(e)));
-        await openScene(page, scene);
-
-        // 證明渲染的是該頁面：有 proof 就必須出現；否則至少要有內容、沒有未捕捉的頁面錯誤。
-        await proveScene(page, scene);
-        const textLength = await page.evaluate(() => document.body.innerText.trim().length);
-        // 有 proof／proofText 就已經證明內容是對的；錯誤頁（如邀請無效）本來就只有幾個字，不套用空白頁檢查。
-        if (!scene.proof && !scene.proofText) expect(textLength, `${scene.name} 幾乎沒有內容（空白頁？）`).toBeGreaterThan(20);
-        expect(consoleErrors, `${scene.name} 有未捕捉的頁面錯誤`).toEqual([]);
-
-        // 場景用的 API 都該有 mock；回 4xx/5xx 代表畫面其實是錯誤態，不是想取證的那一頁
-        // （未登入場景的 userinfo 401 是刻意的）。
-        // /public-config 讀不到＝功能關閉（LoginPage 定義為「不強制」），不是錯誤態。
-        const BENIGN = ['/public-config'];
-        // 這些場景（scene.intended）刻意讓某個端點回 4xx/5xx（登入失敗、限流、邀請無效、清單載入失敗），那正是要取證的狀態。
-        // 連狀態碼一起比對（`狀態碼 路徑`），其他狀態碼或其他端點的失敗仍然算「沒有 mock」。
-        const unexpected = apiFailures.filter(
-          (f) => !BENIGN.some((b) => f.includes(b)) && !(scene.loggedIn === false && f.includes('/oauth/userinfo')) && !(scene.intended && f.includes(scene.intended)),
-        );
-        expect(unexpected, `${scene.name}：場景用的 API 沒有 mock，畫面可能是錯誤態`).toEqual([]);
-        if (unexpected.length) console.log(`HIGNET\t${scene.name}\t${JSON.stringify([...new Set(unexpected)])}`);
-
-        const file = path.join(SHOT_DIR, vp.key, scheme, `${scene.name}.png`);
-        fs.mkdirSync(path.dirname(file), { recursive: true });
-        await page.screenshot({ path: file, fullPage: false });
-
-        const look = await lookViolations(page);
-        console.log(`HIGLOOK\t${scene.name}\t${vp.key}\t${scheme}\t${JSON.stringify(look)}`);
-        if (!COLLECT) expect.soft(look, `共用外觀規則（#1925）：${scene.name}`).toEqual({ buttons: [], colors: [], shapes: [], reds: [] });
-        const chrome = await chromeViolations(page);
-        console.log(`HIGCHROME\t${scene.name}\t${vp.key}\t${scheme}\t${JSON.stringify(chrome)}`);
-        if (!COLLECT) expect.soft(chrome, `標題列與搜尋欄（#1923）：${scene.name}`).toEqual([]);
-
-        // 量測只在手機寬淺色做一次（尺寸與主題無關）；只有桌機寬的表面（viewports 不含 mobile）改在它的第一種寬度量。
-        const measureVp = scene.viewports && !scene.viewports.includes('mobile') ? scene.viewports[0] : 'mobile';
-        if (vp.key === measureVp && scheme === 'light') await checkTapTargets(page, scene);
-
-        const settings = await displaySettingViolations(page, process.env.HIG_SHOT_SETTINGS
-          ? { shot: (key) => page.screenshot({ path: path.join(SHOT_DIR, vp.key, `${scheme}-${key}`, `${scene.name}.png`) }) }
-          : {});
-        console.log(`HIGSET\t${scene.name}\t${vp.key}\t${scheme}\t${JSON.stringify(settings)}`);
-        if (!COLLECT) expect(settings, `顯示設定（#1923）：${scene.name}`).toEqual({});
-      });
+      }
+      continue;
     }
+
+    test(`${scene.name} · ${vp.key}`, async ({ page }) => {
+      const stayedHealthy = await openProven(page, scene, vp, 'light');
+      stayedHealthy();
+      await checkLooks(page, scene, vp, 'light');
+      if (measuresTaps) await checkTapTargets(page, scene);
+
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await expect(page.locator('body')).toHaveClass(/\bdark\b/);
+      await settled(page, { skipMotion: true });
+      await proveScene(page, scene);
+      await checkLooks(page, scene, vp, 'dark');
+      await checkDisplaySettings(page, scene, vp, 'dark');
+
+      await page.emulateMedia({ colorScheme: 'light' });
+      await expect(page.locator('body')).not.toHaveClass(/\bdark\b/);
+      await settled(page, { skipMotion: true });
+      await checkDisplaySettings(page, scene, vp, 'light');
+      stayedHealthy();
+    });
   }
 }

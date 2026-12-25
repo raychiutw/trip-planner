@@ -1,5 +1,7 @@
 // @ts-check
 
+const { settled } = require('./_helpers/page-ready');
+
 const HEADERS = '.tp-titlebar, .tp-stack-head, .tp-form-bar, .trip-sheet-header';
 
 async function chromeViolations(page, { largeText = false, reducedTransparency = false } = {}) {
@@ -193,7 +195,7 @@ async function displaySettingViolations(page, { shot } = {}) {
   }
   await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
   await settle();
-  await page.waitForTimeout(100);
+  await settled(page, { skipMotion: true });
   out['最大字級'] = await chromeViolations(page, { largeText: true });
   if (shot) await shot('large-text');
   await page.evaluate(() => { document.documentElement.style.fontSize = ''; });

@@ -6,6 +6,7 @@
 const { expect } = require('@playwright/test');
 const { MOCK_TRIPS_LIST, MOCK_TRIP_META_OKINAWA, MOCK_DAY1_OKINAWA, stubAccessTokens, mockEmptyLedger, MOCK_LEDGER_MEMBERS } = require('./api-mocks');
 const { FAKE_GOOGLE_MAPS_SCRIPT } = require('./fake-google-maps');
+const { leaveUnanswered, openPage, settled } = require('./_helpers/page-ready');
 
 const TRIP = MOCK_TRIPS_LIST[0].tripId;
 
@@ -161,7 +162,7 @@ const seedExpenseConflicts = async (page) => {
     { kind: 'rejected', type: 'expense.put', method: 'PUT', path: `/api/trips/${TRIP}/expenses/e2`, body: { title: '藥妝店', amount: 38000, currency: 'KRW', payerId: MOCK_LEDGER_MEMBERS[0].id, splitMethod: 'equal', splits: [{ memberId: MOCK_LEDGER_MEMBERS[0].id }] }, base: null, theirs: null, fields: [], errorCode: 'DATA_VALIDATION', reason: 'CURRENCY_NOT_ALLOWED' },
   ]);
   await page.reload();
-  await page.waitForLoadState('networkidle');
+  await settled(page);
 };
 const openConflicts = async (page) => {
   await seedExpenseConflicts(page);
@@ -213,7 +214,7 @@ const failNoteReorder = async (page) => {
   await page.getByRole('button', { name: '拖移排序：沖繩縣警察' }).focus();
   for (const key of ['Space', 'ArrowDown', 'Space']) {
     await page.keyboard.press(key);
-    await page.waitForTimeout(300);
+    await settled(page);
   }
 };
 const failExpenseDelete = async (page) => {
@@ -308,7 +309,7 @@ const pickTripOnly = async (page) => {
   await page.getByTestId('favorites-add-to-trip-trip').locator('button').first().click();
   await page.getByRole('option').first().click();
   await expect(page.getByTestId('favorites-add-to-trip-day')).toBeVisible();
-  await page.waitForTimeout(400); // 等下拉收合動畫跑完，不然拍到轉到一半的箭頭
+  await settled(page);
 };
 const openTripCardMenu = (page) => page.getByTestId(`trip-card-menu-trigger-${TRIP}`).click();
 const POI_HEALTH = {
@@ -394,7 +395,7 @@ const showStopCard = async (page) => {
   const card = page.getByTestId('timeline-rail-card-101');
   await expect(card.getByTestId('timeline-rail-reservation-101')).toBeVisible();
   await card.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-  await page.waitForTimeout(400);
+  await settled(page);
 };
 const editStopTime = async (page) => {
   await page.getByTestId('timeline-rail-time-chip-101').click();
@@ -408,7 +409,7 @@ const failStopNote = async (page) => {
   await page.getByTestId('timeline-rail-note-value-101').click();
   await page.getByTestId('timeline-rail-note-input-101').fill('改走小路');
   await page.getByTestId('timeline-rail-note-close-101').click();
-  await page.waitForTimeout(600);
+  await settled(page);
 };
 const openTripSelect = (page) => page.getByTestId('favorites-add-to-trip-trip').locator('button').first().click();
 // 日期面板的格子標籤帶著星期與月份，固定「今天」才能讓違規清單穩定（否則每天都變）。
@@ -427,7 +428,7 @@ const stubAudit = (reply) => async (page) => {
   await page.route(AUDIT, (r) => r.fulfill(reply));
 };
 const auditKeepsLoading = async (page) => {
-  await page.route(AUDIT, () => {});
+  await page.route(AUDIT, leaveUnanswered);
   await page.getByRole('button', { name: '重試' }).click();
 };
 const NO_ROLLBACK = { selector: '[data-testid="trip-history-page"] :text("還原")', why: '異動紀錄只能檢視，不該有還原' };
@@ -505,7 +506,7 @@ const typeSearch = (text) => async (page) => {
   await page.locator('[data-shortcut="search"]').first().waitFor({ state: 'attached' });
   await page.keyboard.press('Alt+Meta+f');
   await expect(page.locator('.tp-search-input:focus')).toBeVisible();
-  await page.waitForTimeout(300);
+  await settled(page);
   await page.keyboard.type(text);
 };
 const stubManyTrips = (page) =>
@@ -906,13 +907,14 @@ const expectSameSpotSelectable = async (page) => {
 };
 
 /**
- * @typedef {{ name: string, path: string, loggedIn?: boolean, proof?: string, proofText?: string | RegExp, stub?: (page: any) => Promise<void>, act?: (page: any) => Promise<void>, scope?: string, noTargets?: boolean, viewports?: ('mobile' | 'pad-portrait' | 'pad-landscape' | 'desktop')[], newApi?: boolean, intended?: string, proofAbsent?: { selector: string, why: string }, proofPath?: string }} Scene
+ * @typedef {{ name: string, path: string, loggedIn?: boolean, proof?: string, proofText?: string | RegExp, stub?: (page: any) => Promise<void>, act?: (page: any) => Promise<void>, scope?: string, noTargets?: boolean, viewports?: ('mobile' | 'pad-portrait' | 'pad-landscape' | 'desktop')[], newApi?: boolean, intended?: string, fleeting?: boolean, proofAbsent?: { selector: string, why: string }, proofPath?: string }} Scene
  * proof：頁面渲染完成時一定存在的 data-testid；proofText 是畫面上一定要出現的文字（錯誤態、空狀態用，
  * 證明拍到的是想取證的那一種狀態，不是任意一種）；沒有時退而求其次檢查沒有錯誤頁。
  * stub：進頁前追加的 API 覆寫（後註冊的 route 優先）；act：進頁後的互動（例如送出表單）。
  * scope（彈出層場景）：彈出層根元素的 CSS selector。必須可見；proof／proofText 只在它裡面找
  *   （「只有彈出層內才會出現」才算數，背景頁面有同樣的字不行）；觸控目標也只量它裡面，
  *   且必須至少量到一個元素（量不到代表量測沒涵蓋彈出層）。
+ * fleeting：畫面停留幾秒就自己消失（Toast），不能在同一次載入裡換主題重量，每個主題要各載入一次。
  * noTargets：彈出層本來就沒有可點擊元素（橫幅、Toast），不要求量到元素。
  * viewports：只在這些寬度取證（桌機寬才有的表面，例如 TripSheet 右欄；預設兩種寬度都跑）。
  * newApi：走真 auth（不套穿透版）的那份建置（埠 3001）；憑證由 stub 種進 IndexedDB。
@@ -935,7 +937,7 @@ const SCENES = [
   { name: 'trips-new-destinations', path: '/trips/new', viewports: SHEET, scope: NEW_TRIP, act: pickDestination, proof: 'destination-selected' },
   { name: 'trips-new-date', path: '/trips/new', viewports: SHEET, scope: NEW_TRIP, stub: freezeToday, act: expandStartDate, proofText: '2026 年 11 月' },
   { name: 'trips-new-discard', path: '/trips/new', scope: NEW_TRIP, act: discardNewTrip, proof: 'new-trip-page-discard' },
-  { name: 'trips-new-saving', path: '/trips/new', scope: NEW_TRIP, act: submitNewTrip(() => {}), proofAbsent: { selector: '[data-testid="new-trip-submit"]:not([aria-busy="true"]):not(:disabled)', why: '送出中不該還能按「建立」' } },
+  { name: 'trips-new-saving', path: '/trips/new', scope: NEW_TRIP, act: submitNewTrip(leaveUnanswered), proofAbsent: { selector: '[data-testid="new-trip-submit"]:not([aria-busy="true"]):not(:disabled)', why: '送出中不該還能按「建立」' } },
   { name: 'trips-new-error', path: '/trips/new', scope: NEW_TRIP, act: submitNewTrip((r) => r.fulfill(json({ error: { code: 'DATA_VALIDATION', message: '資料格式不正確', detail: '行程數已達上限（1000）' } }, 400))), proof: 'new-trip-error', proofText: '行程數已達上限（1000）', intended: '400 /api/trips' },
   { name: 'explore', path: '/explore' },
   { name: 'favorites', path: '/favorites' },
@@ -994,7 +996,7 @@ const SCENES = [
   { name: 'change-password-rate-limited', ...CHANGE_PASSWORD, stub: stubChangePassword(pwError('CHANGE_PASSWORD_RATE_LIMITED', '嘗試次數過多，請稍後再試', 429, { 'Retry-After': '900' })), act: submitPasswordChange, proofText: '嘗試次數過多，請在 15 分鐘後再試', intended: '429 /api/account/password' },
   // 成功後導回帳號頁；頁面程式碼有呼叫 showToast，但 ChangePasswordPage 與 AccountPage 都沒有掛 ToastContainer，
   // 所以使用者看不到任何成功回饋（review 發現 26）。這裡把「看不到」釘成斷言（用一次性的 count，不用會自動重試的 toHaveCount——Toast 3 秒後自己消失，重試會讓斷言誤綠）；修好後請改成取證 Toast 本身。
-  { name: 'change-password-success', ...CHANGE_PASSWORD, stub: stubChangePassword(json({ ok: true })), act: async (page) => { await submitPasswordChange(page); await page.getByTestId('account-page').waitFor(); await page.waitForTimeout(500); }, proof: 'account-page', proofText: '密碼已更新，其他裝置已登出' },
+  { name: 'change-password-success', ...CHANGE_PASSWORD, stub: stubChangePassword(json({ ok: true })), act: async (page) => { await submitPasswordChange(page); await page.getByTestId('account-page').waitFor(); await settled(page); }, proof: 'account-page', proofText: '密碼已更新，其他裝置已登出' },
   { name: 'oauth-authorize', ...AUTHORIZE, stub: stubAuthorizeRequest(true), proof: 'authz-continue' },
   { name: 'oauth-authorize-scopes', ...AUTHORIZE, stub: stubAuthorizeRequest(true), act: (page) => page.locator('.tp-authz-disc summary').click(), proof: 'authz-scopes' },
   { name: 'oauth-authorize-mcp', ...AUTHORIZE, stub: stubMcpAuthorizeRequest(), proof: 'authz-mcp-step1' },
@@ -1135,8 +1137,8 @@ const SCENES = [
   { name: 'popup-trip-sheet', path: `/trips?selected=${TRIP}&sheet=map`, viewports: ['desktop'], scope: '[data-testid="trip-sheet"]', proof: 'trip-sheet-tab-map' },
   { name: 'popup-error-banner', path: '/account/sessions', stub: stubLogoutFails, act: (page) => page.getByTestId('sessions-logout').click(), scope: '[data-testid="sessions-error"]', proofText: '登出失敗', noTargets: true, intended: '500 /api/oauth/logout' },
   { name: 'popup-server-status-banner', path: '/favorites', act: goOffline, scope: '[data-testid="server-status-banner"]', proofText: '目前離線', noTargets: true },
-  { name: 'popup-toast-error', path: '/explore', stub: stubSearchFails, act: searchFails, scope: '.tp-toast', proofText: '搜尋失敗', noTargets: true, intended: '500 /api/poi-search' },
-  { name: 'popup-toast-online', path: `/trips?selected=${TRIP}`, act: goOfflineThenOnline, scope: '.tp-toast', proofText: '已恢復連線', noTargets: true },
+  { name: 'popup-toast-error', fleeting: true, path: '/explore', stub: stubSearchFails, act: searchFails, scope: '.tp-toast', proofText: '搜尋失敗', noTargets: true, intended: '500 /api/poi-search' },
+  { name: 'popup-toast-online', fleeting: true, path: `/trips?selected=${TRIP}`, act: goOfflineThenOnline, scope: '.tp-toast', proofText: '已恢復連線', noTargets: true },
   // ── #1566：加入行程表單（direct／favorite 兩種模式的獨立畫面）與錨定選單、下拉面板 ──
   { name: 'add-to-trip', path: DIRECT_ADD_PATH, act: pickTripOnly, proof: 'favorites-add-to-trip-submit', proofText: '首里城', proofPath: '/add-to-trip' },
   { name: 'favorite-add-to-trip', path: '/favorites/8001/add-to-trip', stub: stubFavoriteList, act: pickTripOnly, proof: 'favorites-add-to-trip-submit', proofText: '首里城', proofPath: '/favorites/8001/add-to-trip' },
@@ -1157,7 +1159,7 @@ const SCENES = [
   { name: 'popup-trip-card-menu', path: '/trips', viewports: SHEET, act: openTripCardMenu, scope: `[data-testid="trip-card-menu-${TRIP}"]`, proof: `trip-card-menu-delete-${TRIP}` },
   { name: 'popup-trip-card-hold', path: '/trips', viewports: ['mobile', 'pad-portrait'], act: holdOn(`trips-list-card-${TRIP}`, `[data-testid="trip-card-menu-${TRIP}"]`), scope: `[data-testid="trip-card-menu-${TRIP}"]`, proof: `trip-card-menu-delete-${TRIP}` },
   { name: 'popup-trip-actions-menu', path: `/trip/${TRIP}`, viewports: SHEET, act: openTripActionsMenu, scope: `[data-testid="trip-embedded-menu-${TRIP}"]`, proof: `trip-embedded-menu-edit-${TRIP}` },
-  { name: 'popup-pdf-without-notes', path: `/trip/${TRIP}`, viewports: SHEET, act: downloadPdfWithoutNotes, scope: '.tp-toast-region', proofText: '這份 PDF 沒有筆記', intended: '500 /api/trips/' },
+  { name: 'popup-pdf-without-notes', fleeting: true, path: `/trip/${TRIP}`, viewports: SHEET, act: downloadPdfWithoutNotes, scope: '.tp-toast-region', proofText: '這份 PDF 沒有筆記', intended: '500 /api/trips/' },
   { name: 'popup-trip-actions-menu-viewer', path: `/trip/${TRIP}`, stub: asViewer, act: openTripActionsMenu, scope: `[data-testid="trip-embedded-menu-${TRIP}"]`, proof: `trip-embedded-menu-print-${TRIP}`, proofAbsent: { selector: `[data-testid="trip-embedded-menu-edit-${TRIP}"], [data-testid="trip-embedded-menu-share-${TRIP}"], [data-testid="trip-embedded-menu-archive-${TRIP}"]`, why: '檢視成員不能編輯、分享、歸檔' } },
   { name: 'popup-rail-row-menu', path: `/trip/${TRIP}`, viewports: SHEET, act: openRailRowMenu, scope: '[role="menu"].tp-rail-menu:popover-open', proofText: '調整順序' },
   { name: 'popup-rail-row-hold', path: `/trip/${TRIP}`, viewports: ['mobile', 'pad-portrait'], act: holdOn('timeline-rail-row-102', '#rail-menu-102'), scope: '[role="menu"].tp-rail-menu:popover-open', proofText: '移到其他天' },
@@ -1198,12 +1200,10 @@ async function proveScene(page, scene) {
  */
 async function openScene(page, scene) {
   if (scene.stub) await scene.stub(page);
-  await page.goto(sceneUrl(scene));
-  await page.waitForLoadState('networkidle');
-  await page.waitForTimeout(400);
+  await openPage(page, sceneUrl(scene), { skipMotion: true });
   if (scene.act) await scene.act(page);
-  // 彈出層有 150～260ms 的進場動畫（淡入、上滑）；不等它跑完會拍到半透明的過場畫面（Toast 只停留 2～3 秒，所以只等一小段）。
-  if (scene.scope) await page.waitForTimeout(600);
+  // 彈出層有 150～260ms 的進場動畫（淡入、上滑）；不等它跑完會拍到半透明的過場畫面。
+  if (scene.scope) await settled(page, { skipMotion: true });
 }
 
 async function openSidebar(page) {
@@ -1213,7 +1213,7 @@ async function openSidebar(page) {
 async function showTripsList(page) {
   await page.goto(`/trips?selected=${TRIP}`);
   await page.getByRole('button', { name: '返回行程列表' }).click();
-  await page.waitForTimeout(400);
+  await settled(page);
 }
 
 /** 預設 api-mocks 沒涵蓋、但場景頁面會打的端點。沒有它們頁面會落到錯誤態，取證的就不是想看的那一頁。
