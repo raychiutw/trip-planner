@@ -610,6 +610,35 @@ describe('備註存檔說找不到停留點，再去確認原因', () => {
 });
 
 describe('在卡片上直接存檔時旅伴改過', () => {
+  it.each(['存失敗', '存好'])('時間：儲存中畫面載入旅伴更新的內容，較舊的結果（%s）不蓋掉它', async (result) => {
+    const second = later();
+    mutations.updateEntry.mockImplementationOnce(() => fail(409, 'STALE_ENTRY')).mockImplementationOnce(() => second.reply);
+    open();
+    editTime();
+    theirs({ startTime: '08:00' });
+    await press('完成');
+    await waitFor(() => expect(mutations.updateEntry).toHaveBeenCalledTimes(2));
+    await act(async () => show([stop({ version: 11, startTime: '08:00', endTime: '12:00' }), other]));
+    if (result === '存好') await second.save(10); else await second.fail();
+    expect(chip().textContent).toBe('08:00–12:00');
+    if (result === '存失敗') expect(screen.getByRole('alert').textContent).toContain('協作者也修改了結束時間。');
+    expect(mutations.updateEntry).toHaveBeenCalledTimes(2);
+  });
+
+  it('備註：儲存中畫面載入旅伴更新的內容，較舊的結果不蓋掉它', async () => {
+    const second = later();
+    mutations.updateEntryPoi.mockImplementationOnce(() => fail(409, 'STALE_ENTRY')).mockImplementationOnce(() => second.reply);
+    open();
+    editNote('我的');
+    theirs({});
+    await press('完成');
+    await waitFor(() => expect(mutations.updateEntryPoi).toHaveBeenCalledTimes(2));
+    await act(async () => show([stop({ version: 11 }, '旅伴的', 11), other]));
+    await second.fail();
+    expect(noteInput()!.value).toBe('我的');
+    expect(screen.getByRole('alert').textContent).toContain('協作者也修改了備註。');
+  });
+
   it('改了別的欄位：以最新版本存我的，不用問', async () => {
     mutations.updateEntry.mockImplementationOnce(() => fail(409, 'STALE_ENTRY'));
     open();

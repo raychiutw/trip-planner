@@ -21,10 +21,7 @@ export function useCardSave({ version, labels, commit, ...target }: CardSave, re
     const attempt = beginSave(draft);
     const outcome = await saveOverLatest({ fields: draft.base, version: known.current }, draft.mine, send, readLatest);
     const now = outcome.ok ? outcome.saved : outcome.latest;
-    if (now) {
-      known.learn(now.version);
-      commit(now.fields);
-    }
+    if (now && known.learn(now.version)) commit(now.fields);
     if (outcome.ok) {
       attempt.saved();
       return { ok: true, recompute: outcome.recompute };
