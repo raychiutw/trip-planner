@@ -171,6 +171,8 @@ export function useSheetBehavior(
   const fallbackFocusRef = useRef<HTMLElement | null>(null);
   const openerRef = useRef(opener);
   openerRef.current = opener;
+  const modalRef = useRef(modal);
+  modalRef.current = modal;
   const idRef = useRef<symbol>(Symbol('sheet'));
 
   /* 1. Open-sheet registry (top-most tracking for nested Escape) */
@@ -207,8 +209,12 @@ export function useSheetBehavior(
     fallbackFocusRef.current = previousFocusRef.current instanceof HTMLElement
       ? previousFocusRef.current.closest<HTMLElement>('main, [role="main"], aside, [role="complementary"], [role="dialog"]')
       : null;
+    const focusedAtOpen = document.activeElement;
     const frame = requestAnimationFrame(() => {
-      if (isTopSheet(idRef.current)) (initialFocusRef?.current ?? panelRef.current)?.focus();
+      const focused = document.activeElement;
+      const movedByUser = focused !== focusedAtOpen && focused !== document.body && focused !== panelRef.current
+        && (!modalRef.current || !!panelRef.current?.contains(focused));
+      if (isTopSheet(idRef.current) && !movedByUser) (initialFocusRef?.current ?? panelRef.current)?.focus();
     });
     return () => {
       cancelAnimationFrame(frame);
