@@ -1,10 +1,13 @@
 export interface SaveFailure { status: number; message?: string; code?: string; clashes?: string }
 
+export const POI_CHANGED: SaveFailure = { status: 409, code: 'POI_CHANGED' };
+
 function reasonOf({ status, message, code, clashes }: SaveFailure): string {
   if (clashes) return `協作者也修改了${clashes}。`;
   if (status === 404) return '此停留點已被刪除。';
   if (status === 403) return '你沒有編輯這趟行程的權限。';
   if (status === 0) return '目前無法連線，請檢查網路後再試。';
+  if (code === POI_CHANGED.code) return '景點已更換。';
   if (code === 'STALE_ENTRY') return '協作者更新了此停留點。';
   if (status === 400 && code && message) return /[。！？]$/.test(message) ? message : `${message}。`;
   return '可以再試一次。';

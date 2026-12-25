@@ -1,20 +1,21 @@
 import { useSyncExternalStore } from 'react';
+import clsx from 'clsx';
 import { useNavigate } from 'react-router-dom';
 import { unsavedEdits } from '../../lib/unsavedEdits';
-import PageErrorState from './PageErrorState';
 
 export default function ReloadToContinue() {
   const navigate = useNavigate();
   const unsaved = useSyncExternalStore(unsavedEdits.subscribe, unsavedEdits.first);
   return (
-    <PageErrorState
-      title="這個頁面載入失敗"
-      message={unsaved ? '重新載入會失去還沒存到的修改，請先回去處理。' : '重新載入後再試一次。'}
-      retryLabel="重新載入"
-      onRetry={() => window.location.reload()}
-      testId="reload-to-continue"
-    >
-      {unsaved && <button type="button" className="tp-btn tp-btn-primary" onClick={() => navigate(...unsavedEdits.placeOf(unsaved))}>回去處理</button>}
-    </PageErrorState>
+    <div role="alert" className="flex flex-col items-center justify-center min-h-dvh bg-background px-6" data-testid="reload-to-continue">
+      <h2 className="text-title2 font-semibold text-foreground mb-2">這個頁面載入失敗</h2>
+      <p className="text-callout text-muted mb-6 max-w-xs text-center leading-relaxed">
+        {unsaved ? '還有修改沒有存到，重新載入會消失。' : '重新載入後再試一次。'}
+      </p>
+      <div className="flex gap-2">
+        <button type="button" className={clsx('tp-btn', !unsaved && 'tp-btn-primary')} onClick={() => window.location.reload()}>重新載入</button>
+        {unsaved && <button type="button" className="tp-btn tp-btn-primary" onClick={() => navigate(...unsavedEdits.placeOf(unsaved))}>回去處理</button>}
+      </div>
+    </div>
   );
 }

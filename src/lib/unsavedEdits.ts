@@ -26,7 +26,7 @@ let owner: string | null | undefined;
 let session = 0;
 let lastTurn = 0;
 
-const keyOf = ({ tripId, entryId, field }: EditTarget) => `${field}:${entryId}:${tripId}`;
+const keyOf = ({ tripId, entryId, field, poiId }: EditTarget) => `${field}:${entryId}:${poiId ?? ''}:${tripId}`;
 const turnsOf = (fields: readonly string[], turn: number) => Object.fromEntries(fields.map((f) => [f, turn]));
 const notify = () => listeners.forEach((listener) => listener());
 
@@ -83,6 +83,8 @@ export const unsavedEdits = {
   },
   peek: (target: EditTarget) => edits.get(keyOf(target)),
   take,
+  ofReplacedPoi: ({ tripId, entryId, field, poiId }: EditTarget) => (poiId == null ? undefined
+    : [...edits.values()].find((edit) => edit.tripId === tripId && edit.entryId === entryId && edit.field === field && edit.poiId !== poiId)),
   any: () => edits.size > 0,
   first: (): UnsavedEdit | undefined => edits.values().next().value,
   placeOf: ({ tripId, entryId }: EditTarget): [string, { state: { scrollAnchor: string } }] => [

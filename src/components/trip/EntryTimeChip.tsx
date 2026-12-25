@@ -62,7 +62,7 @@ export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, versi
     setFailure(null);
   };
 
-  const beginSave = useUnsavedEdit({ tripId, entryId, field: 'time', name, ready: !readOnly && !open && !saving }, (edit) => {
+  const { beginSave } = useUnsavedEdit({ tripId, entryId, field: 'time', name, ready: !readOnly && !open && !saving }, (edit) => {
     const mine = pick(edit.mine, dirtyFields({ ...saved }, edit.mine)) as Partial<Times>;
     if (Object.keys(mine).length === 0) return;
     discardedRef.current = false;

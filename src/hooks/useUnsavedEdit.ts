@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { dismissToast, showToast } from '../components/shared/Toast';
 import { canReturnToEdit, leftSaveFailure, type SaveFailure } from '../lib/cardSaveFailure';
 import type { Fields } from '../lib/offline/fieldMerge';
-import { unsavedEdits, type CardField, type UnsavedEdit } from '../lib/unsavedEdits';
+import { unsavedEdits, type CardField, type EditTarget, type UnsavedEdit } from '../lib/unsavedEdits';
 
 interface Target {
   tripId: string | null;
@@ -19,20 +19,22 @@ const LABELS: Record<CardField, string> = { time: '時間', note: '備註' };
 export function useUnsavedEdit({ tripId, entryId, field, poiId, name, ready }: Target, restore: (edit: UnsavedEdit) => void) {
   const navigate = useNavigate();
   const session = useRef(unsavedEdits.session());
-  const edit = useSyncExternalStore(unsavedEdits.subscribe, () => (tripId && entryId != null ? unsavedEdits.peek({ tripId, entryId, field }) : undefined));
+  const find = (read: (target: EditTarget) => UnsavedEdit | undefined) => () => (tripId && entryId != null ? read({ tripId, entryId, field, poiId }) : undefined);
+  const edit = useSyncExternalStore(unsavedEdits.subscribe, find(unsavedEdits.peek));
+  const replaced = useSyncExternalStore(unsavedEdits.subscribe, find(unsavedEdits.ofReplacedPoi));
   const restoreRef = useRef(restore);
   restoreRef.current = restore;
 
   useEffect(() => {
     if (!edit || !ready) return;
     unsavedEdits.take(edit);
-    if (edit.poiId === poiId) restoreRef.current(edit);
-  }, [edit, ready, poiId]);
+    restoreRef.current(edit);
+  }, [edit, ready]);
 
-  return useCallback((draft: { base: Fields; mine: Fields }) => {
+  const beginSave = useCallback((draft: { base: Fields; mine: Fields }, writtenFor = poiId) => {
     const turn = unsavedEdits.nextTurn();
     const current = () => tripId != null && entryId != null && unsavedEdits.session() === session.current;
-    const target = { tripId: tripId!, entryId: entryId!, field, poiId };
+    const target = { tripId: tripId!, entryId: entryId!, field, poiId: writtenFor };
     return {
       saved() {
         if (current()) unsavedEdits.saved(target, Object.keys(draft.mine), turn);
@@ -54,4 +56,5 @@ export function useUnsavedEdit({ tripId, entryId, field, poiId, name, ready }: T
       },
     };
   }, [tripId, entryId, field, poiId, name, navigate]);
+  return { beginSave, replaced };
 }

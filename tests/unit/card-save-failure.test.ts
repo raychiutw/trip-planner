@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cardSaveFailure, leftSaveFailure } from '../../src/lib/cardSaveFailure';
+import { cardSaveFailure, leftSaveFailure, POI_CHANGED } from '../../src/lib/cardSaveFailure';
 
 describe('cardSaveFailure', () => {
   it.each([
@@ -10,6 +10,7 @@ describe('cardSaveFailure', () => {
     [{ status: 400, code: 'X', message: '備註太長' }, '備註沒有存到，輸入的內容還在。備註太長。'],
     [{ status: 400, code: 'X', message: '備註太長。' }, '備註沒有存到，輸入的內容還在。備註太長。'],
     [{ status: 400, message: 'Bad Request' }, '備註沒有存到，輸入的內容還在。可以再試一次。'],
+    [POI_CHANGED, '備註沒有存到，輸入的內容還在。景點已更換。'],
     [{ status: 409, code: 'STALE_ENTRY', message: 'x' }, '備註沒有存到，輸入的內容還在。協作者更新了此停留點。'],
   ])('還在卡片上：%o', (failure, text) => {
     expect(cardSaveFailure('備註', failure)).toBe(text);

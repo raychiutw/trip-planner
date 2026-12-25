@@ -83,10 +83,17 @@ export const RailRow = memo(function RailRow({ entry, index, expanded, onToggle,
   const dayNum = dayNumFromId(allDays, dayId);
   const open = expanded && !sortMode;
   const note = entry.note?.trim() ?? '';
+  const expandedRef = useRef(expanded);
+  expandedRef.current = expanded;
+  const expand = () => {
+    if (expandedRef.current) return;
+    expandedRef.current = true;
+    onToggle();
+  };
   const noteEdit = useEntryNoteEdit({
     tripId: tripId ?? null, entryId: entryIdNum, dayNum, name: entryDisplayTitle,
     poiId: canEditNote ? masterPoiId : null, note, version: masterPoi?.version,
-    onRestore: () => { if (!expanded) onToggle(); },
+    onRestore: expand,
   });
   const { editing: editingNote, problem: noteProblem, close: closeNote } = noteEdit;
   // 收合或進入排序就是存檔；存不了時留在卡片上，讓使用者重試或放棄。

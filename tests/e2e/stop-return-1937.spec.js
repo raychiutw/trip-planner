@@ -9,11 +9,15 @@ const json = (body, status = 200) => ({ status, contentType: 'application/json',
 
 /** @param {import('@playwright/test').Page} page */
 async function openTimeline(page) {
-  const server = { deleted: false, fail: 0, version: 3, startTime: '09:00', endTime: '10:30', note: '先看正殿', noteVersion: 3 };
+  const server = { deleted: false, replaced: false, fail: 0, version: 3, startTime: '09:00', endTime: '10:30', note: '先看正殿', noteVersion: 3 };
   /** @type {any[]} */
   const writes = [];
   await setupApiMocks(page);
   const stop = () => {
+    if (server.replaced) {
+      const master = { ...FIRST.stopPois[0], poiId: 999, name: '玉陵', note: null, version: 1 };
+      return { ...FIRST, version: server.version, master, stopPois: [master], note: null };
+    }
     const master = { ...FIRST.master, note: server.note, version: server.noteVersion };
     return { ...FIRST, version: server.version, startTime: server.startTime, endTime: server.endTime, master, stopPois: [{ ...FIRST.stopPois[0], note: server.note, version: server.noteVersion }] };
   };
@@ -88,7 +92,7 @@ test('下一頁的程式載入失敗：不自動重新載入，可以回去處�
   await pickEnd(page);
   await page.route(/ExpensePage[^/]*\.(tsx|js)/, (r) => r.abort());
   await leave(page);
-  await expect(page.getByTestId('reload-to-continue')).toContainText('重新載入會失去還沒存到的修改，請先回去處理。');
+  await expect(page.getByTestId('reload-to-continue')).toContainText('還有修改沒有存到，重新載入會消失。');
   await page.getByTestId('reload-to-continue').getByRole('button', { name: '回去處理' }).click();
   await expect(editor(page).getByRole('button', { name: '11:30，結束時間' })).toBeVisible();
 });
@@ -111,6 +115,28 @@ test('離開後才知道旅伴改過同一則備註：回去後先問，確認�
   await expect(input).toHaveCount(0);
   expect(server.note).toBe('我寫的');
   expect(writes.at(-1)).toEqual({ note: '我寫的', expectedVersion: 7 });
+});
+
+test('寫備註時旅伴換掉景點：說明原因、留著原文可以複製，不寫到新的景點', async ({ page }) => {
+  const { server } = await openTimeline(page);
+  /** @type {string[]} */
+  const toNewPlace = [];
+  page.on('request', (r) => { if (/\/pois\/999$/.test(r.url())) toNewPlace.push(r.url()); });
+  await page.getByTestId('timeline-rail-toggle-101').click();
+  await page.getByTestId('timeline-rail-note-value-101').click();
+  Object.assign(server, { replaced: true, fail: 404 });
+  await page.getByTestId('timeline-rail-note-input-101').fill('寫了很久的備註');
+  await leave(page);
+  await expect(page.getByText('的備註沒有存到，輸入的內容還在。景點已更換。')).toBeVisible();
+  await page.getByRole('button', { name: '回去處理' }).click();
+  const lost = page.getByTestId('timeline-rail-note-replaced-101');
+  await expect(lost.getByRole('alert')).toHaveText('景點已更換，這段備註沒有存到。');
+  await expect(lost.getByRole('textbox', { name: '沒有存到的備註' })).toHaveValue('寫了很久的備註');
+  await expect(lost).toBeInViewport();
+  await expect(page.getByTestId('timeline-rail-note-value-101')).toContainText('加上備註');
+  await lost.getByRole('button', { name: '放棄修改' }).click();
+  await expect(lost).toHaveCount(0);
+  expect(toNewPlace).toEqual([]);
 });
 
 test('已經看到沒存到、確認捨棄才離開：不再提醒，回來也沒有草稿', async ({ page }) => {

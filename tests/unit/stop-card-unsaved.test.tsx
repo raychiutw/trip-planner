@@ -236,16 +236,6 @@ describe('離開之後才知道沒存到', () => {
     expect(screen.getByTestId('timeline-rail-card-1').contains(editor())).toBe(true);
   });
 
-  it('換了景點之後，備註草稿不會寫到新的景點', async () => {
-    mutations.updateEntryPoi.mockImplementationOnce(() => fail(500));
-    open();
-    editNote('改走小路');
-    await leave();
-    server = [{ ...stop(), stopPois: [{ poiId: 12, sortOrder: 1, name: '玉陵', type: 'attraction', version: 1 }], note: null }, other];
-    await back();
-    expect(noteInput()).toBeNull();
-  });
-
   it('只能檢視時不打開編輯器', async () => {
     mutations.updateEntry.mockImplementationOnce(() => fail(500));
     open();
@@ -377,6 +367,104 @@ describe('舊的儲存失敗較晚回來', () => {
     expect(noteInput()).toBeNull();
     expect(screen.getByTestId('timeline-rail-note-value-1').textContent).toContain('新的一段');
     expect(unsavedEdits.ofTrip('t1')).toEqual([]);
+  });
+});
+
+describe('寫備註時主要景點被換掉', () => {
+  const LOST = '景點已更換，這段備註沒有存到。';
+  const swapped = (note = '新景點的備註', poiId = 12) => {
+    server = [{ ...stop(), stopPois: [{ poiId, sortOrder: 1, name: '玉陵', type: 'attraction', note, version: 1 }], note, displayTitle: '玉陵' }, other];
+  };
+  const lost = () => screen.queryByRole('textbox', { name: '沒有存到的備註' }) as HTMLTextAreaElement | null;
+
+  it('離開後才換掉：回去時說明原因、顯示原文，不寫到新的景點', async () => {
+    mutations.updateEntryPoi.mockImplementationOnce(() => fail(500));
+    open();
+    editNote('改走小路');
+    await leave();
+    swapped();
+    await back();
+    expect(screen.getByRole('alert').textContent).toBe(LOST);
+    expect(lost()!.value).toBe('改走小路');
+    expect(lost()!.readOnly).toBe(true);
+    expect(noteInput()).toBeNull();
+    expect(screen.getByTestId('timeline-rail-toggle-1').getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByTestId('timeline-rail-note-value-1').textContent).toContain('新景點的備註');
+    expect(screen.queryByRole('button', { name: '回去處理' })).toBeNull();
+    expect(mutations.updateEntryPoi).toHaveBeenCalledTimes(1);
+
+    await leave(); await home();
+    expect(lost()!.value).toBe('改走小路');
+    await press('放棄修改');
+    expect(lost()).toBeNull();
+    expect(unsavedEdits.ofTrip('t1')).toEqual([]);
+  });
+
+  it('可以複製原文；不能複製時說明，原文還在', async () => {
+    const writeText = vi.fn(async (_text: string) => undefined);
+    vi.stubGlobal('navigator', { ...window.navigator, clipboard: { writeText } });
+    mutations.updateEntryPoi.mockImplementationOnce(() => fail(500));
+    open();
+    editNote('改走小路');
+    await leave();
+    swapped();
+    await back();
+    await press('複製備註');
+    expect(writeText).toHaveBeenCalledWith('改走小路');
+    await notice('已複製備註');
+    writeText.mockRejectedValueOnce(new Error('denied'));
+    await press('複製備註');
+    await notice('無法複製，請選取文字自行複製');
+    expect(lost()!.value).toBe('改走小路');
+  });
+
+  it('新景點的備註也沒存到：兩段都在', async () => {
+    mutations.updateEntryPoi.mockImplementation(() => fail(500));
+    open();
+    editNote('舊景點的');
+    await leave();
+    swapped();
+    await home();
+    fireEvent.click(screen.getByTestId('timeline-rail-note-value-1'));
+    fireEvent.change(noteInput()!, { target: { value: '新景點的' } });
+    await leave();
+    await home();
+    expect(lost()!.value).toBe('舊景點的');
+    expect(noteInput()!.value).toBe('新景點的');
+    expect(screen.getByTestId('timeline-rail-toggle-1').getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('正在寫的時候畫面載入新的景點：輸入改放在旁邊，不送到新的景點', async () => {
+    mutations.updateEntryPoi.mockImplementation(() => fail(404));
+    open();
+    editNote('寫到一半');
+    swapped();
+    await act(async () => show(server));
+    expect(lost()!.value).toBe('寫到一半');
+    expect(noteInput()).toBeNull();
+    expect(mutations.updateEntryPoi.mock.calls.filter((c) => c[3] === 12)).toEqual([]);
+  });
+
+  it('只是打開編輯、沒有改過：換景點後直接關閉', async () => {
+    open();
+    fireEvent.click(screen.getByTestId('timeline-rail-row-1'));
+    fireEvent.click(screen.getByTestId('timeline-rail-note-value-1'));
+    swapped();
+    await act(async () => show(server));
+    expect(noteInput()).toBeNull();
+    expect(lost()).toBeNull();
+  });
+
+  it('存檔時才知道景點換了：不說停留點被刪除，回去拿得到原文', async () => {
+    mutations.updateEntryPoi.mockImplementationOnce(() => fail(404));
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ id: 1, version: 4, master: { poiId: 12, note: null, version: 1 } }), { status: 200, headers: { 'Content-Type': 'application/json' } })));
+    open();
+    editNote('改走小路');
+    await leave();
+    await notice('「首里城」的備註沒有存到，輸入的內容還在。景點已更換。');
+    swapped();
+    await back();
+    expect(lost()!.value).toBe('改走小路');
   });
 });
 

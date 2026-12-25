@@ -1,16 +1,18 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { updateEntryPoi } from '../../lib/entryMutations';
-import { cardSaveFailure, type SaveFailure } from '../../lib/cardSaveFailure';
+import { cardSaveFailure, POI_CHANGED, type SaveFailure } from '../../lib/cardSaveFailure';
 import { saveOverLatest } from '../../lib/saveOverLatest';
 import { useJustSaved } from '../../hooks/useJustSaved';
 import { useAutosave } from '../../hooks/useAutosave';
 import { useKnownVersion } from '../../hooks/useKnownVersion';
 import { fetchStop, type StopVersion } from '../../hooks/useStopForm';
 import { useUnsavedEdit } from '../../hooks/useUnsavedEdit';
+import { unsavedEdits, type UnsavedEdit } from '../../lib/unsavedEdits';
 import InlineError from '../shared/InlineError';
 import { clashNotice, useKeepMine } from '../shared/KeepMineModal';
 import MarkdownText from '../shared/MarkdownText';
+import { showToast } from '../shared/Toast';
 import UnsavedEditGuard from './UnsavedEditGuard';
 
 interface NoteTarget {
@@ -44,6 +46,7 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
   };
   const failureRef = useRef<SaveFailure>({ status: 0 });
   const goneScopeRef = useRef<string | null>(null);
+  const writtenForRef = useRef(poiId);
   const autosave = useAutosave<{ note: string }>({
     scopeKey,
     debounceMs: 800,
@@ -75,24 +78,36 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
         rebase(mine);
         return;
       }
-      if (outcome.failure.status === 404) goneScopeRef.current = scopeKey;
+      if (outcome.failure.status === 404) {
+        const replaced = await fetchStop<NoteStop>(tripId, entryId).then(({ master }) => master?.poiId !== poiId, () => false);
+        if (replaced) throw refuse(POI_CHANGED);
+        goneScopeRef.current = scopeKey;
+      }
       throw refuse(outcome.clashes.length > 0 ? CLASH : outcome.failure);
     },
   });
   const { state, error, patch, restore, flush, cancel, hasUnsaved } = autosave;
 
-  const beginSave = useUnsavedEdit({ tripId, entryId, field: 'note', poiId, name, ready: poiId != null && !editing }, (edit) => {
+  const { beginSave, replaced } = useUnsavedEdit({ tripId, entryId, field: 'note', poiId, name, ready: poiId != null && !editing }, (edit) => {
     const mine = edit.mine.note as string;
     if (mine.trim() === note) return;
+    writtenForRef.current = poiId;
     setDraft(mine);
     rebase(edit.base.note as string);
     setEditing(true);
     restore({ note: mine }, cardSaveFailure('備註', edit.failure));
     onRestore?.();
   });
+  const showReplacedRef = useRef<(edit: UnsavedEdit) => void>(() => {});
+  showReplacedRef.current = (edit) => {
+    edit.dismissNotice();
+    onRestore?.();
+  };
+  useEffect(() => { if (replaced) showReplacedRef.current(replaced); }, [replaced]);
 
   const begin = () => {
     if (poiId == null) return;
+    writtenForRef.current = poiId;
     setDraft(note);
     rebase(note);
     setEditing(true);
@@ -116,6 +131,14 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
     setEditing(false);
   };
 
+  const setAsideRef = useRef<() => void>(() => {});
+  setAsideRef.current = () => {
+    if (!editing || poiId == null || writtenForRef.current === poiId) return;
+    if (draft.trim() !== live.current.base) beginSave({ base: { note: live.current.base }, mine: { note: draft } }, writtenForRef.current).left(POI_CHANGED);
+    setEditing(false);
+  };
+  useLayoutEffect(() => setAsideRef.current(), [poiId]);
+
   const leaveRef = useRef<() => void>(() => {});
   leaveRef.current = () => {
     if (!hasUnsaved()) return;
@@ -135,12 +158,43 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
     : keepMine.notice ?? (state === 'error' ? error
       : state === 'offline' && hasUnsaved() ? '目前離線，恢復連線後會自動儲存'
         : null);
-  return { note, editing, draft, problem, clashing, begin, change, close, finish, keepMineModal: keepMine.modal, discard };
+  return { note, editing, draft, problem, clashing, begin, change, close, finish, keepMineModal: keepMine.modal, discard, replaced };
 }
 
 export type EntryNoteEdit = ReturnType<typeof useEntryNoteEdit>;
 
+function ReplacedPoiNote({ entryId, edit }: { entryId: number; edit: UnsavedEdit }) {
+  const written = edit.mine.note as string;
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(written);
+      showToast('已複製備註', 'success');
+    } catch {
+      showToast('無法複製，請選取文字自行複製', 'error');
+    }
+  };
+  return (
+    <div className="tp-rail-detail-section" data-testid={`timeline-rail-note-replaced-${entryId}`}>
+      <InlineError message="景點已更換，這段備註沒有存到。" className="tp-rail-edit-error" />
+      <textarea className="tp-rail-note-input" aria-label="沒有存到的備註" value={written} readOnly />
+      <div className="tp-rail-edit-actions">
+        <button type="button" className="tp-btn tp-btn-inline tp-btn-destructive" onClick={() => unsavedEdits.take(edit)}>放棄修改</button>
+        <button type="button" className="tp-btn tp-btn-inline tp-btn-primary" onClick={() => void copy()}>複製備註</button>
+      </div>
+    </div>
+  );
+}
+
 export function EntryNote({ entryId, canEdit, edit }: { entryId: number; canEdit: boolean; edit: EntryNoteEdit }) {
+  return (
+    <>
+      {edit.replaced && <ReplacedPoiNote entryId={entryId} edit={edit.replaced} />}
+      <NoteField entryId={entryId} canEdit={canEdit} edit={edit} />
+    </>
+  );
+}
+
+function NoteField({ entryId, canEdit, edit }: { entryId: number; canEdit: boolean; edit: EntryNoteEdit }) {
   const { note } = edit;
   const valueRef = useRef<HTMLDivElement>(null);
   const refocusRef = useRef(false);

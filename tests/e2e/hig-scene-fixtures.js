@@ -425,6 +425,23 @@ const failStopNote = async (page) => {
   await page.getByTestId('timeline-rail-note-close-101').click();
   await settled(page);
 };
+const replaceStopWhileNoting = async (page) => {
+  const [first, ...rest] = MOCK_DAY1_OKINAWA.timeline;
+  const master = { ...first.stopPois[0], poiId: 999, name: '玉陵', note: '參觀約 40 分鐘', version: 1 };
+  const replaced = { ...first, displayTitle: '玉陵', startTime: '09:00', endTime: '10:30', note: master.note, master, stopPois: [master] };
+  const day1 = { ...MOCK_DAY1_OKINAWA, timeline: [replaced, ...rest] };
+  await showStopCard(page);
+  await page.getByTestId('timeline-rail-note-value-101').click();
+  await page.route(new RegExp(`/api/trips/${TRIP}/days\\?all=1$`), (r) => r.fulfill(json([day1])));
+  await page.route(new RegExp(`/api/trips/${TRIP}/days/1$`), (r) => r.fulfill(json(day1)));
+  await page.route(/\/entries\/101$/, (r) => r.fulfill(json(replaced)));
+  await page.route(/\/entries\/101\/pois\/\d+$/, (r) => r.fulfill(json(errBody('DATA_NOT_FOUND'), 404)));
+  await page.getByTestId('timeline-rail-note-input-101').fill('改走小路，傍晚前回到停車場');
+  await page.getByTestId('timeline-rail-note-close-101').click();
+  await page.getByTestId('timeline-rail-note-replaced-101').waitFor();
+  await page.getByTestId('timeline-rail-card-101').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await settled(page);
+};
 const failStopTime = (status, code) => async (page) => {
   await page.route(/\/entries\/101$/, (r) => (r.request().method() === 'PATCH'
     ? r.fulfill(json(errBody(code), status))
@@ -442,6 +459,12 @@ const leaveUnsavedStop = async (page) => {
   await failStopTime(500, 'SYS_INTERNAL')(page);
   await page.getByRole('link', { name: '分帳' }).click();
   await page.getByRole('button', { name: '回去處理' }).waitFor();
+};
+const failNextPageUnsaved = async (page) => {
+  await page.route(/ExpensePage[^/]*\.(tsx|js)/, (r) => r.abort());
+  await failStopTime(500, 'SYS_INTERNAL')(page);
+  await page.getByRole('link', { name: '分帳' }).click();
+  await page.getByTestId('reload-to-continue').getByRole('button', { name: '回去處理' }).waitFor();
 };
 const openTripSelect = (page) => page.getByTestId('favorites-add-to-trip-trip').locator('button').first().click();
 // 日期面板的格子標籤帶著星期與月份，固定「今天」才能讓違規清單穩定（否則每天都變）。
@@ -1057,6 +1080,8 @@ const SCENES = [
   { name: 'trip-stop-note-failed', path: `/trip/${TRIP}`, viewports: SHEET, stub: stubFullStop, act: failStopNote, proof: 'timeline-rail-note-error-101', intended: '500 /api/trips/' },
   { name: 'trip-stop-time-conflict', path: `/trip/${TRIP}`, viewports: SHEET, stub: stubFullStop, act: clashStopTime, proof: 'timeline-rail-time-error-101', proofText: '協作者也修改了結束時間', intended: '409 /api/trips/' },
   { name: 'trip-stop-unsaved-notice', path: `/trip/${TRIP}`, viewports: ['mobile', 'desktop'], stub: stubFullStop, act: leaveUnsavedStop, scope: '.tp-toast-region', proofText: '輸入的內容還在', intended: '500 /api/trips/' },
+  { name: 'trip-stop-note-replaced', path: `/trip/${TRIP}`, viewports: SHEET, stub: stubFullStop, act: replaceStopWhileNoting, proof: 'timeline-rail-note-replaced-101', proofText: '景點已更換，這段備註沒有存到', intended: '404 /api/trips/' },
+  { name: 'trip-reload-unsaved', path: `/trip/${TRIP}`, viewports: ['mobile', 'desktop'], stub: stubFullStop, act: failNextPageUnsaved, proof: 'reload-to-continue', proofText: '還有修改沒有存到', intended: '500 /api/trips/' },
   { name: 'trip-map', path: `/trip/${TRIP}/map` },
   { name: 'trip-map-merged', path: `/trip/${TRIP}/map?day=all`, viewports: EVERY, stub: stubNearbyStops, act: expectMergedMarkers, proof: 'map-fabs' },
   { name: 'trip-map-merged-split', path: `/trip/${TRIP}/map?day=all`, stub: stubNearbyStops, act: splitMergedMarker, proof: 'map-fabs' },

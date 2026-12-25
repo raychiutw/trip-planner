@@ -75,7 +75,7 @@ describe('頁面載入失敗要重新載入時', () => {
     expect(reloadOnceForStaleChunk()).toBe(false);
     await openBroken();
     expect(reload).not.toHaveBeenCalled();
-    expect(screen.getByRole('alert').textContent).toContain('重新載入會失去還沒存到的修改，請先回去處理。');
+    expect(screen.getByRole('alert').textContent).toContain('還有修改沒有存到，重新載入會消失。');
     fireEvent.click(screen.getByRole('button', { name: '回去處理' }));
     expect(screen.getByTestId('at').textContent).toBe('/trips?selected=t1&focus=1');
     expect(kept()).toBe(1);
