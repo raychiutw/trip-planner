@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 const { setupApiMocks } = require('./api-mocks');
 const { SCENES, openScene } = require('./hig-scene-fixtures');
 const { layoutWidth } = require('./_helpers/layout-width');
+const { nothingHappensFor } = require('./_helpers/page-ready');
 
 test.beforeEach(async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium', '只在 chromium 專案跑');
@@ -103,7 +104,7 @@ test('探索：Enter 才送出，沒有搜尋按鈕', async ({ page }) => {
   await expect(page.getByTestId('explore-results')).toBeVisible();
   const input = page.getByTestId('explore-search-input');
   await input.fill('水族館');
-  await page.waitForTimeout(500);
+  await nothingHappensFor(page, 500);
   expect(asked).not.toContain('水族館');
   await expect(page.getByRole('button', { name: '搜尋', exact: true })).toHaveCount(0);
   await input.press('Enter');

@@ -1,6 +1,17 @@
 // @ts-check
 import { test, expect } from '@playwright/test';
 
+/**
+ * 按「返回」後分頁會自己關閉，可能比 click() 收尾還快；分頁已關就代表按到了。
+ * @param {import('@playwright/test').Page} policy
+ */
+async function pressBackUntilClosed(policy) {
+  await Promise.all([
+    policy.waitForEvent('close'),
+    policy.getByRole('button', { name: '返回' }).click().catch((error) => { if (!policy.isClosed()) throw error; }),
+  ]);
+}
+
 test('privacy deep link keeps the long text readable and contact links in keyboard order', async ({ page, browserName }) => {
   await page.setViewportSize({ width: 160, height: 640 }); // 320px mobile viewport at 200% zoom
   await page.goto('/privacy#delete-account');
@@ -30,8 +41,7 @@ test('signup opens policy for reading and returns to the same unfinished form', 
     page.getByRole('link', { name: '個資條款與隱私權政策' }).click(),
   ]);
   await expect(policy.getByTestId('privacy-page')).toBeVisible();
-  await policy.getByRole('button', { name: '返回' }).click();
-  await expect.poll(() => policy.isClosed()).toBe(true);
+  await pressBackUntilClosed(policy);
   await expect(page.getByTestId('signup-email')).toHaveValue('reader@example.test');
   await expect(page).toHaveURL(/\/signup$/);
 });
@@ -54,8 +64,7 @@ test('login opens policy and returns to the same unfinished form', async ({ page
   ]);
   await expect(policy.getByTestId('privacy-page')).toBeVisible();
   await expect(policy).toHaveURL(/\/privacy\?from=login$/);
-  await policy.getByRole('button', { name: '返回' }).click();
-  await expect.poll(() => policy.isClosed()).toBe(true);
+  await pressBackUntilClosed(policy);
   await expect(page.getByRole('textbox', { name: '電子郵件' })).toHaveValue('reader@example.test');
 });
 

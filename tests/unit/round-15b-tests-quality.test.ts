@@ -11,7 +11,7 @@
  *   7. NewTripContext + ActiveTripContext outside-provider dev warn (round 15a 已 ship)
  */
 import { describe, it, expect } from 'vitest';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 
 const read = (p: string) => readFileSync(path.resolve(__dirname, '../..', p), 'utf-8');
@@ -40,8 +40,27 @@ describe('v2.33.65 #2 — playwright CI retries + workers', () => {
     expect(PLAYWRIGHT_CONFIG).toMatch(/retries: process\.env\.CI \? 2 : 0/);
   });
 
-  it('workers: process.env.CI ? 2 : 1', () => {
-    expect(PLAYWRIGHT_CONFIG).toMatch(/workers: process\.env\.CI \? 2 : 1/);
+  it('workers: process.env.CI ? 3 : 1', () => {
+    expect(PLAYWRIGHT_CONFIG).toMatch(/workers: process\.env\.CI \? 3 : 1/);
+  });
+});
+
+describe('#1939 — e2e 等條件，不等固定時間', () => {
+  const files = (readdirSync(path.resolve(__dirname, '../e2e'), { recursive: true }) as string[])
+    .filter((f) => /\.(js|cjs|ts)$/.test(f) && !f.includes('.wt.') && f !== path.join('_helpers', 'page-ready.js'));
+  const DELAY = /\.waitForTimeout\(|['"]networkidle['"]|new Promise\(\(?[^)]*\)? => (?:\{ )?setTimeout\(/;
+  const ALLOWED = [
+    'cold-load-waterfall.spec.js',
+    'hig-chrome-rules.js',
+  ];
+
+  it('固定等待只留在 page-ready 的 nothingHappensFor', () => {
+    const fixed = files.flatMap((f) => read(`tests/e2e/${f}`).split('\n')
+      .map((line, i) => ({ line: line.trim(), at: `${f}:${i + 1}` }))
+      .filter(({ line }) => !/^(\/\/|\*|\/\*)/.test(line) && DELAY.test(line))
+      .map(({ at }) => at)).filter((at) => !ALLOWED.some((f) => at.startsWith(`${f}:`)));
+    expect(files.length).toBeGreaterThan(50);
+    expect(fixed).toEqual([]);
   });
 });
 

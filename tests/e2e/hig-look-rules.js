@@ -1,6 +1,6 @@
 // @ts-check
 
-const RED_WORDS = /刪除|移除|撤銷|登出|停用|中斷|捨棄|取代|關閉連結|不正確|錯誤|無法|失敗|過多|過期|失效|無效|上限|要晚於|不能|至少|不可|請|緊急|報案|救護|消防|警察|大使館|還差|還缺|沒有加入|剛被更新|超出|多了|弱|高|必看|風險|Client Secret|放棄|離線|^[+\d][\d\s-]{2,}$|^D?\d+$/;
+const RED_WORDS = /刪除|移除|撤銷|登出|停用|中斷|捨棄|取代|關閉連結|不正確|錯誤|無法|失敗|過多|過期|失效|無效|上限|要晚於|不能|至少|不可|請|緊急|報案|救護|消防|警察|大使館|還差|還缺|沒有加入|沒有存到|剛被更新|超出|多了|弱|高|必看|風險|Client Secret|放棄|離線|^[+\d][\d\s-]{2,}$|^D?\d+$/;
 
 const NOT_BUTTONS = [
   '[aria-haspopup=listbox]', '[aria-haspopup=dialog]', '[role=tab]', '[role=menuitem]', '[role=option]', '[role=switch]', '[role=radio]:not(.tp-segment > *)', '[role=gridcell] *',

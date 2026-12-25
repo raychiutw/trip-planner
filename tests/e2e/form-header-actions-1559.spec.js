@@ -11,6 +11,7 @@
 import { test, expect } from '@playwright/test';
 const { setupApiMocks } = require('./api-mocks');
 import { pickDate } from './_helpers/pickDate.js';
+const { settled } = require('./_helpers/page-ready');
 
 const TRIP = 'okinawa-trip-2026-Ray';
 
@@ -160,7 +161,7 @@ test.describe('觸控', () => {
       await touch('touchEnd');
     };
     await openNewTrip(page);
-    await page.waitForTimeout(400);
+    await settled(page);
     await page.getByTestId('new-trip-title-input').fill('家庭旅行');
     await swipeDown();
     await expect(discard(page)).toBeVisible();

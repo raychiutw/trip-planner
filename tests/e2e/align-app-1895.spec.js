@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 const { setupApiMocks } = require('./api-mocks');
 const { SCENES, setupSceneExtras } = require('./hig-scene-fixtures');
 const { layoutWidth } = require('./_helpers/layout-width');
+const { openPage } = require('./_helpers/page-ready');
 
 const MOBILE = { width: 390, height: 844 };
 const SMALL = { width: 320, height: 568 };
@@ -17,8 +18,7 @@ async function open(page, name, vp = MOBILE, media = {}) {
   await setupApiMocks(page);
   await setupSceneExtras(page);
   if (scene.stub) await scene.stub(page);
-  await page.goto(scene.path);
-  await page.waitForLoadState('networkidle');
+  await openPage(page, scene.path);
   if (scene.proof) await page.getByTestId(scene.proof).first().waitFor();
 }
 

@@ -5,7 +5,7 @@ import { parseConflictPath } from '../../lib/expenseConflictView';
 import type { ConflictInbox } from '../../lib/offline/conflictInbox';
 
 const STYLES = `
-.tp-conflicts-entry > .tp-alert-panel { align-items: center; margin: 0 0 14px; padding: 8px 12px; border: 0; }
+.tp-conflicts-entry > .tp-alert-panel { align-items: center; margin: 0 0 16px; padding: 8px 12px; border: 0; }
 `;
 
 export function ConflictsEntry({ inbox, tripId }: { inbox: ConflictInbox; tripId: string }) {

@@ -53,7 +53,7 @@ describe('衝突待處理：逐筆選擇', () => {
     const { inbox, calls } = await setup(stale(THEIRS), editAmountAndTitle);
     const [c] = inbox.getSnapshot().items;
 
-    await inbox.resolve(c.id, 'mine');
+    await inbox.resolve(c, 'mine');
 
     expect(calls.at(-1)).toEqual({ method: 'PATCH', path: PATH, body: { amount: 1250, title: '續攤', expectedVersion: 4 } });
     expect(inbox.getSnapshot().items).toEqual([]);
@@ -63,7 +63,7 @@ describe('衝突待處理：逐筆選擇', () => {
     const { inbox, calls } = await setup(stale(THEIRS), editAmountAndTitle);
     const [c] = inbox.getSnapshot().items;
 
-    await inbox.resolve(c.id, 'theirs');
+    await inbox.resolve(c, 'theirs');
 
     expect(calls.at(-1)).toEqual({ method: 'PATCH', path: PATH, body: { title: '續攤', expectedVersion: 4 } });
     expect(inbox.getSnapshot().items).toEqual([]);
@@ -73,7 +73,7 @@ describe('衝突待處理：逐筆選擇', () => {
     const { inbox, calls } = await setup(stale(THEIRS), editAmountAndTitle);
     const [c] = inbox.getSnapshot().items;
 
-    await inbox.resolve(c.id, 'discard');
+    await inbox.resolve(c, 'discard');
 
     expect(calls).toHaveLength(1);
     expect(inbox.getSnapshot().items).toEqual([]);
@@ -83,7 +83,7 @@ describe('衝突待處理：逐筆選擇', () => {
     const { inbox, calls } = await setup(stale(THEIRS), { type: 'expense.delete', method: 'DELETE', path: `${PATH}?expectedVersion=3`, base: BASE });
     const [c] = inbox.getSnapshot().items;
 
-    await inbox.resolve(c.id, 'mine');
+    await inbox.resolve(c, 'mine');
 
     expect(calls.at(-1)).toEqual({ method: 'DELETE', path: `${PATH}?expectedVersion=4`, body: undefined });
   });
@@ -93,7 +93,7 @@ describe('衝突待處理：逐筆選擇', () => {
     const [c] = inbox.getSnapshot().items;
     goOffline();
 
-    await inbox.resolve(c.id, 'mine');
+    await inbox.resolve(c, 'mine');
 
     expect(inbox.getSnapshot().items).toEqual([]);
     expect(queue.getSnapshot().pending).toBe(1);
@@ -104,8 +104,8 @@ describe('衝突待處理：逐筆選擇', () => {
     const { inbox } = await setup(rejected, { type: 'expense.put', method: 'PUT', path: PATH, body: { currency: 'KRW' } });
     const [c] = inbox.getSnapshot().items;
 
-    await expect(inbox.resolve(c.id, 'mine')).rejects.toThrow();
-    await inbox.resolve(c.id, 'discard');
+    await expect(inbox.resolve(c, 'mine')).rejects.toThrow();
+    await inbox.resolve(c, 'discard');
     expect(inbox.getSnapshot().items).toEqual([]);
   });
 });

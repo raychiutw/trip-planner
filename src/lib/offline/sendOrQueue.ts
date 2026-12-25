@@ -13,6 +13,7 @@ export function resolveTempId(id: number, queue: OfflineQueue = getOfflineQueue(
 export async function sendOrQueue<R>(
   op: NewQueuedOp,
   direct: () => Promise<R>,
+  stamped: Promise<NewQueuedOp> | null = null,
   queue: OfflineQueue = getOfflineQueue(),
 ): Promise<SendOrQueueResult<R>> {
   const path = queue.resolveTempIds(op.path);
@@ -23,7 +24,7 @@ export async function sendOrQueue<R>(
       if (!isNetworkFailure(error) || !queue.getSnapshot().accountId) throw error;
     }
   }
-  const queued = await queue.enqueue({ ...op, path });
+  const queued = await queue.enqueue({ ...(await stamped ?? op), path });
   if (typeof navigator === 'undefined' || navigator.onLine) void queue.flush().catch(() => undefined);
   return { queued: true, op: queued };
 }

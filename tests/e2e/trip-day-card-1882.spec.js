@@ -1,6 +1,7 @@
 // @ts-check
 import { test, expect } from '@playwright/test';
 const { setupApiMocks } = require('./api-mocks');
+const { nothingHappensFor } = require('./_helpers/page-ready');
 
 const TRIP = 'okinawa-trip-2026-Ray';
 const MOBILE = { width: 390, height: 844 };
@@ -127,7 +128,7 @@ test('隔天色卡也落在上方三分之一時，點 Day 選中的仍是那一
   await roomBelow(page);
   await page.getByTestId('dn-day-4').click();
   await settle(page.locator('#day4'));
-  await page.waitForTimeout(700);
+  await nothingHappensFor(page, 700);
   const nextDay = await page.evaluate(() => {
     const nav = /** @type {HTMLElement} */ (document.getElementById('navPills')).getBoundingClientRect();
     const top = /** @type {HTMLElement} */ (document.getElementById('day5')).getBoundingClientRect().top;

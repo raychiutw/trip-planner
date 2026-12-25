@@ -15,6 +15,7 @@
  */
 import { test, expect } from '@playwright/test';
 const { setupApiMocks } = require('./api-mocks');
+const { openPage } = require('./_helpers/page-ready');
 
 test.beforeEach(async ({ page }) => {
   await setupApiMocks(page);
@@ -76,8 +77,7 @@ test('root tab（底部 4-tab 導覽）鍵盤聚焦時有可見焦點指示', as
 
 test('Day tab（roving tabindex）用 Arrow 移動後，新的項目有可見焦點指示', async ({ page }) => {
   // Day tab 是行程明細與地圖共用的日期切換列。用地圖頁：它的 day 膠囊列固定存在。
-  await page.goto('/trip/okinawa-trip-2026-Ray/map?day=all');
-  await page.waitForLoadState('networkidle');
+  await openPage(page, '/trip/okinawa-trip-2026-Ray/map?day=all');
 
   const tabs = page.locator('.tp-map-day-tabs');
   await tabs.waitFor({ state: 'visible' });

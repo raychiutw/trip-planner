@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { openPage, settled } from './_helpers/page-ready';
 
 /**
  * 驗證 CSS custom properties 在瀏覽器端正確定義 + light/dark 切換正常。
@@ -12,9 +13,7 @@ function expectColor(actual: string, expected: string) {
 test.describe('tokens.css Layer 驗證', () => {
 
   test('CSS custom properties 正確定義（柔褐主題）', async ({ page }) => {
-    await page.goto('/');
-    await page.waitForLoadState('domcontentloaded');
-    await page.waitForTimeout(300);
+    await openPage(page, '/');
 
     const tokens = await page.evaluate(() => {
       const s = getComputedStyle(document.documentElement);
@@ -37,14 +36,12 @@ test.describe('tokens.css Layer 驗證', () => {
   });
 
   test('深色模式的可可底覆蓋正確', async ({ page }) => {
-    await page.goto('/');
-    await page.waitForLoadState('domcontentloaded');
-    await page.waitForTimeout(300);
+    await openPage(page, '/');
 
     await page.evaluate(() => {
       document.body.classList.add('dark');
     });
-    await page.waitForTimeout(200);
+    await settled(page);
 
     const tokens = await page.evaluate(() => {
       const s = getComputedStyle(document.body);

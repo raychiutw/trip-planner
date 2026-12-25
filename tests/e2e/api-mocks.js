@@ -10,6 +10,8 @@
  * - docs/[type].ts → GET /api/trips/:id/docs/:type → { docType, content (JSON string), updatedAt }
  */
 
+const { watchTraffic } = require('./_helpers/page-ready');
+
 /* ===== /api/trips (trip list) ===== */
 const MOCK_TRIPS_LIST = [
   // 2026-05-02 (migration 0045): selfDrive/autoScroll/footer cols DROP'd → 改用 lang/dataSource
@@ -772,6 +774,7 @@ const stubNoTrips = (page) => page.route(/\/api\/my-trips$/, (r) => r.fulfill({
 }));
 
 async function setupApiMocks(page, { ledgers: ledgerSeed } = {}) {
+  if (page.on) watchTraffic(page);
   const savedPois = initialSavedPois();
   const ledgerMock = createLedgerMockStore(ledgerSeed);
   // V2 cutover: tripIdeas removed — concept retired in migration 0046

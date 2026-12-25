@@ -1,6 +1,6 @@
 import { ApiError } from '../errors';
 import type { ConflictRecord, OfflineConflictStore } from './conflictStore';
-import { settleRejection, type ConflictAwareSpec } from './conflicts';
+import { combineConflict, dropOlder, rowPath, settleRejection, stampedConflict, stampedOp, withEntered, withoutSaved, type ConflictAwareSpec } from './conflicts';
 import type { NewQueuedOp, OfflineMethod, OfflineQueueStore, QueuedOp } from './queueStore';
 
 export type OfflineSend = (method: OfflineMethod | 'GET', path: string, body?: unknown) => Promise<unknown>;
@@ -100,6 +100,7 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
   const listeners = new Set<() => void>();
   let snapshot: OfflineQueueSnapshot = { accountId: null, pending: 0, paused: true };
   let accountConfirmed = false;
+  let lastEntered = 0;
 
   const update = (next: Partial<OfflineQueueSnapshot>) => {
     const merged = { ...snapshot, ...next };
@@ -109,6 +110,22 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
   };
 
   const countPending = async (accountId: string | null) => (accountId ? (await store.list(accountId)).length : 0);
+
+  const lastKept = async (accountId: string): Promise<number> => {
+    const [queued, records] = await Promise.all([store.list(accountId), conflicts?.list(accountId) ?? []]);
+    const kept = [...queued.map(stampedOp), ...records.map(stampedConflict)];
+    const undone = kept.flatMap((k) => (k.undone ? [withEntered(k.undone, 0)] : []));
+    return Math.max(0, ...[...kept, ...undone].flatMap((k) => Object.values(k.entered)));
+  };
+
+  const stamp = async <T extends NewQueuedOp>(op: T): Promise<T> => {
+    if (op.method !== 'PATCH' || op.entered) return op;
+    let entered = lastEntered = Math.max(Date.now(), lastEntered + 1);
+    const accountId = snapshot.accountId;
+    const kept = accountId ? await lastKept(accountId).catch(() => 0) : 0;
+    if (kept >= entered) entered = lastEntered = Math.max(lastEntered, kept) + 1;
+    return withEntered(op, entered);
+  };
 
   const refresh = async () => {
     const accountId = snapshot.accountId;
@@ -134,13 +151,48 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
     }
   };
 
+  const settleSaved = async (accountId: string, saved: NewQueuedOp, seq?: number): Promise<boolean> => {
+    if (saved.method !== 'PATCH') return false;
+    const done = withEntered(saved, lastEntered);
+    const undoneLeft = (undone?: NewQueuedOp) => {
+      const rest = undone && dropOlder(withEntered(undone, 0), done);
+      return rest === 'empty' ? undefined : rest ? { ...rest, base: rest.base ?? undefined } : undone;
+    };
+    for (const later of await store.list(accountId)) {
+      if (later.seq === seq || rowPath(later.path) !== saved.path) continue;
+      const rest = later.method === 'PATCH' ? dropOlder(stampedOp(later), done) : null;
+      if (rest === 'empty') await store.remove(accountId, later.seq);
+      else if (rest) await store.replace(accountId, rest);
+      else if (undoneLeft(later.undone) !== later.undone) await store.replace(accountId, { ...later, undone: undoneLeft(later.undone) });
+    }
+    let sending = false;
+    for (const record of (await conflicts?.list(accountId)) ?? []) {
+      if (rowPath(record.path) !== saved.path) continue;
+      if (undoneLeft(record.undone) !== record.undone) await conflicts?.apply(accountId, { put: { ...record, undone: undoneLeft(record.undone) } });
+      const after = record.method === 'PATCH' ? withoutSaved(record, done, specs.get(record.type)) : null;
+      if (!after) continue;
+      if (after !== 'empty' && 'keep' in after) {
+        await conflicts?.apply(accountId, { put: after.keep });
+        continue;
+      }
+      if (after !== 'empty') {
+        await store.append(accountId, after.send);
+        sending = true;
+      }
+      await conflicts?.remove(accountId, record.id);
+    }
+    return sending;
+  };
+
   const flushAccount = async (accountId: string): Promise<FlushResult> => {
     let synced = 0;
     const rejected: OfflineRejection[] = [];
     for (;;) {
-      const [op] = await store.list(accountId);
+      const [next] = await store.list(accountId);
+      const op = next?.method === 'PATCH' ? stampedOp(next) : next;
       if (!op || snapshot.paused || snapshot.accountId !== accountId) break;
       let outcome: Outcome = 'synced';
+      let saved: NewQueuedOp = op;
       let failure: unknown;
       let response: unknown;
       try {
@@ -152,19 +204,34 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
         if (outcome === 'rejected' && conflicts && (spec?.keepWhenRejected || spec?.rebase)) {
           const settled = await settleRejection(op, e as ApiError, spec, (o) => send(o.method, o.path, o.body));
           if (settled.outcome === 'conflict') {
-            const record = await conflicts.add(accountId, settled.conflict);
-            await store.remove(accountId, op.seq);
-            onConflict?.(record, op);
-            continue;
+            const combined = combineConflict(op, settled.conflict, await store.list(accountId), await conflicts.list(accountId), spec);
+            const kept = combined.conflict?.kind === 'deleteStale' ? { ...combined.conflict, undone: op.undone } : combined.conflict;
+            const replaced = combined.replaced.map((c) => c.id);
+            const reused = kept && combined.replaced[combined.replaced.length - 1];
+            const record = reused ? { ...reused, ...kept } : kept ? await conflicts.apply(accountId, { add: kept }) : null;
+            if (reused) await conflicts.apply(accountId, { put: record!, remove: replaced.filter((id) => id !== reused.id) });
+            await store.apply(accountId, {
+              put: combined.requeue,
+              append: kept?.kind === 'rejected' ? op.undone : undefined,
+              remove: [op, ...combined.absorbed].map((o) => o.seq).filter((seq) => seq !== combined.requeue?.seq),
+            });
+            if (!kept && replaced.length > 0) await conflicts.apply(accountId, { remove: replaced });
+            if (record) onConflict?.(record, op);
+            if (record || combined.requeue) continue;
+            outcome = 'synced';
+            failure = undefined;
+            if (combined.saved) saved = { ...op, ...combined.saved, base: combined.saved.base ?? undefined };
+          } else {
+            outcome = settled.outcome;
+            failure = settled.outcome === 'synced' ? undefined : settled.error;
           }
-          outcome = settled.outcome;
-          failure = settled.outcome === 'synced' ? undefined : settled.error;
         }
       }
       if (outcome === 'retryLater') {
         if (failure instanceof ApiError && failure.status === 401) update({ paused: true });
         break;
       }
+      if (outcome === 'synced') await settleSaved(accountId, saved, op.seq).catch(() => undefined);
       await store.remove(accountId, op.seq);
       if (outcome === 'synced') {
         synced++;
@@ -179,6 +246,8 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
     await refresh();
     return { synced, rejected };
   };
+
+  const lockQueue = <T>(accountId: string, fn: () => Promise<T>) => lock(`tripline-offline-queue:${accountId}`, fn);
 
   return {
     getSnapshot: () => snapshot,
@@ -213,11 +282,13 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
       const accountId = snapshot.accountId;
       return accountId ? store.list(accountId) : [];
     },
+    stamp,
+    specOf: (type: string): ConflictAwareSpec | undefined => specs.get(type),
     async enqueue(op: NewQueuedOp): Promise<QueuedOp> {
       if (!types.has(op.type)) throw new Error(`未註冊的離線操作：${op.type}`);
       const accountId = snapshot.accountId;
       if (!accountId) throw new Error('尚未確認帳號，不能排入離線佇列');
-      const queued = await store.append(accountId, resolveOp(op));
+      const queued = await store.append(accountId, resolveOp(await stamp(op)));
       await refresh();
       return queued;
     },
@@ -227,7 +298,19 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
     async flush(): Promise<FlushResult> {
       const accountId = snapshot.accountId;
       if (!accountId) return { synced: 0, rejected: [] };
-      return lock(`tripline-offline-queue:${accountId}`, () => flushAccount(accountId));
+      return lockQueue(accountId, () => flushAccount(accountId));
+    },
+    async exclusive<T>(fn: () => Promise<T>): Promise<T> {
+      const accountId = snapshot.accountId;
+      return accountId ? lockQueue(accountId, fn) : fn();
+    },
+    async markSaved(op: NewQueuedOp): Promise<void> {
+      const saved = await stamp(op);
+      const accountId = snapshot.accountId;
+      if (!accountId) return;
+      await lockQueue(accountId, async () => {
+        if (await settleSaved(accountId, resolveOp(saved))) await flushAccount(accountId);
+      });
     },
   };
 }

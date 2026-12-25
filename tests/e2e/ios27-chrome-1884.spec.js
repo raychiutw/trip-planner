@@ -2,6 +2,7 @@
 import { test, expect } from '@playwright/test';
 const { setupApiMocks } = require('./api-mocks');
 const { SCENES, setupSceneExtras } = require('./hig-scene-fixtures');
+const { openPage, settled } = require('./_helpers/page-ready');
 
 test.beforeEach(async ({}, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium', '只在 chromium 專案跑');
@@ -17,10 +18,9 @@ async function open(page, name, vp = MOBILE) {
   await setupApiMocks(page);
   await setupSceneExtras(page);
   if (scene.stub) await scene.stub(page);
-  await page.goto(scene.path);
-  await page.waitForLoadState('networkidle');
+  await openPage(page, scene.path);
   if (scene.proof) await page.getByTestId(scene.proof).first().waitFor();
-  await page.waitForTimeout(300);
+  await settled(page);
 }
 
 async function inlineTitle(page) {
@@ -40,7 +40,7 @@ async function inlineTitle(page) {
 async function scrollContent(page, dy) {
   await page.mouse.move(195, 300);
   await page.mouse.wheel(0, dy);
-  await page.waitForTimeout(500);
+  await settled(page);
 }
 
 async function scrollEdge(page) {

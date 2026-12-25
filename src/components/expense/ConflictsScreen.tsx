@@ -7,11 +7,20 @@ import { EXPENSE_STATE_STYLES } from './expenseStyles';
 import { useCloseSheet } from '../../contexts/SheetRouteContext';
 import { describeConflict, parseConflictPath, type ConflictView, type ConflictViewContext } from '../../lib/expenseConflictView';
 import type { ConflictChoice, ConflictInbox } from '../../lib/offline/conflictInbox';
+import { sameContent } from '../../lib/offline/conflicts';
+import type { ConflictRecord } from '../../lib/offline/conflictStore';
+
+const CHANGED = '內容剛有更新，請重新選擇。';
 
 const STYLES = `
 .tp-conflicts-intro { margin: 0 16px 16px; color: var(--color-muted); font-size: var(--font-size-callout); line-height: 1.5; }
 .tp-conflicts-count { margin: 0; text-align: center; color: var(--color-muted); font-size: var(--font-size-footnote); }
 `;
+
+interface Chosen {
+  seen: ConflictRecord;
+  choice: ConflictChoice;
+}
 
 interface GroupProps {
   view: ConflictView;
@@ -55,26 +64,39 @@ export default function ConflictsScreen({ inbox, tripId, ctx }: { inbox: Conflic
   const navigate = useNavigate();
   const close = useCloseSheet();
   const snapshot = useSyncExternalStore(inbox.subscribe, inbox.getSnapshot);
-  const [choices, setChoices] = useState<Record<number, ConflictChoice | undefined>>({});
+  const [choices, setChoices] = useState<Record<number, Chosen | undefined>>({});
   const [error, setError] = useState<string | null>(null);
 
   const views = useMemo(
     () => snapshot.items.filter((c) => parseConflictPath(c.path).tripId === tripId).map((c) => describeConflict(c, ctx)),
     [snapshot.items, tripId, ctx],
   );
-  const picked = views.filter((v) => choices[v.id]);
+  const recordOf = (id: number) => snapshot.items.find((c) => c.id === id)!;
+  const pickOf = (id: number) => {
+    const pick = choices[id];
+    return pick && sameContent(pick.seen, recordOf(id)) ? pick : undefined;
+  };
+  const picked = views.flatMap((v) => pickOf(v.id) ?? []);
+  const outdated = views.some((v) => choices[v.id] && !pickOf(v.id));
+  const choose = (id: number, choice: ConflictChoice | undefined) => {
+    setError(null);
+    setChoices((prev) => ({ ...prev, [id]: choice && { seen: recordOf(id), choice } }));
+  };
 
-  const apply = async (): Promise<boolean> => {
+  const apply = async (): Promise<boolean | 'stay'> => {
     setError(null);
     try {
-      for (const v of picked) await inbox.resolve(v.id, choices[v.id]!);
-      return true;
+      let changed = false;
+      for (const { seen, choice } of picked) changed = await inbox.resolve(seen, choice) === 'changed' || changed;
+      if (!changed) return true;
+      setError(CHANGED);
+      return 'stay';
     } catch {
       setError('有變更沒處理成功，請再試一次。');
       return false;
     }
   };
-  const fix = async (href: string) => { if (await apply()) navigate(href, { replace: true }); };
+  const fix = async (href: string) => { if (await apply() === true) navigate(href, { replace: true }); };
 
   return (
     <FormSheet
@@ -83,7 +105,7 @@ export default function ConflictsScreen({ inbox, tripId, ctx }: { inbox: Conflic
       testId="expense-conflicts"
       onClose={close}
       autosave={{ pending: picked.length > 0, flush: apply, testId: 'expense-conflicts-done' }}
-      error={error}
+      error={error ?? (outdated ? CHANGED : null)}
       errorTestId="expense-conflicts-error"
     >
       <style>{STYLES}</style>
@@ -95,7 +117,7 @@ export default function ConflictsScreen({ inbox, tripId, ctx }: { inbox: Conflic
           <p className="tp-conflicts-intro">這些變更和雲端版本不同，請逐筆選要保留哪一邊。還沒選的會留到下次。</p>
           {views.map((view) => {
             const Group = view.danger ? RejectedGroup : ChoiceGroup;
-            return <Group key={view.id} view={view} chosen={choices[view.id]} onChoose={(c) => setChoices((prev) => ({ ...prev, [view.id]: c }))} onFix={() => void fix(view.editHref!)} />;
+            return <Group key={view.id} view={view} chosen={pickOf(view.id)?.choice} onChoose={(c) => choose(view.id, c)} onFix={() => void fix(view.editHref!)} />;
           })}
           <p className="tp-conflicts-count" role="status">已選 {picked.length} / {views.length} 筆</p>
         </>

@@ -7,7 +7,7 @@
  *   - 管理地點：正選、備選的排序／移除／設為正選，分類、訂位、備註見 place-info-1930.test.tsx
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import EditEntryPage from '../../src/pages/EditEntryPage';
 import { __resetTravelRecomputeState } from '../../src/lib/travelRecompute';
@@ -40,6 +40,8 @@ vi.mock('../../src/lib/apiClient', () => ({
 }));
 
 import { apiFetch, apiFetchRaw } from '../../src/lib/apiClient';
+import * as offline from '../../src/lib/offline';
+import type { ConflictRecord } from '../../src/lib/offline/conflictStore';
 
 // API 走 json() 自動 deepCamel → fixture 必須用 camelCase 對齊 real API。
 // v2.26.0 ship 時 fixture 用 snake_case，跟 frontend code 同款，CI mask 掉
@@ -185,7 +187,7 @@ function setupApiMocks() {
   (apiFetchRaw as ReturnType<typeof vi.fn>).mockImplementation(() => Promise.resolve(new Response('', { status: 200 })));
 }
 
-function renderPage(step: 'edit' | 'places' = 'edit') {
+function renderPage(step: string = 'edit') {
   const router = createMemoryRouter([
     { path: '/trip/:tripId/stop/:entryId/:action', element: <EditEntryPage /> },
     { path: '/trips', element: <div>行程頁</div> },
@@ -392,6 +394,98 @@ describe('EditEntryPage — 按 ✓ 才儲存（#1909）', () => {
     press();
     await closed(router);
     expect(apiFetchRaw).not.toHaveBeenCalled();
+  });
+
+  describe('修正被拒絕的離線修改', () => {
+    const rejected = { id: 9, accountId: 'u', createdAt: '', kind: 'rejected', type: 'entry.update', method: 'PATCH', path: '/api/trips/okinawa-2026/entries/42', body: { start_time: '11:30', description: '離線改的', expectedVersion: 2 }, base: { start_time: ENTRY.startTime, end_time: ENTRY.endTime, description: ENTRY.description }, fields: [], errorCode: 'DATA_VALIDATION' } as ConflictRecord;
+    const withConflict = (record: ConflictRecord) => {
+      let snapshot = { accountId: 'u', items: [record] };
+      const listeners = new Set<() => void>();
+      const change = (next: ConflictRecord) => { snapshot = { accountId: 'u', items: [next] }; for (const listener of listeners) listener(); };
+      const resolve = vi.fn(async () => 'applied' as const);
+      const inbox = vi.spyOn(offline, 'getConflictInbox').mockReturnValue({ getSnapshot: () => snapshot, subscribe: (listener) => { listeners.add(listener); return () => { listeners.delete(listener); }; }, refresh: async () => undefined, resolve });
+      return { resolve, change, restore: () => inbox.mockRestore() };
+    };
+
+    it('帶入離線時改的值，存好後移除那筆衝突', async () => {
+      const { resolve, restore } = withConflict(rejected);
+      serveEntry({ version: 3 });
+      const router = renderPage('edit?conflict=9');
+      await waitFor(async () => expect(await description()).toHaveValue('離線改的'));
+      expect(resolve).not.toHaveBeenCalled();
+      pressSubmit();
+      await closed(router);
+      expect(patches()).toEqual([{ start_time: '11:30', description: '離線改的', expectedVersion: 3 }]);
+      expect(resolve).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 9 }), 'fixed');
+      restore();
+    });
+
+    it('修正途中紀錄又併進新修改 → 只交代當初帶入的那份', async () => {
+      const { resolve, change, restore } = withConflict(rejected);
+      serveEntry({ version: 3 });
+      const router = renderPage('edit?conflict=9');
+      await waitFor(async () => expect(await description()).toHaveValue('離線改的'));
+      act(() => change({ ...rejected, body: { ...(rejected.body as object), end_time: '18:00' } }));
+      pressSubmit();
+      await closed(router);
+      expect(resolve).toHaveBeenCalledExactlyOnceWith(rejected, 'fixed');
+      restore();
+    });
+
+    it('放棄修正 → 先問，衝突還在', async () => {
+      const { resolve, restore } = withConflict(rejected);
+      const router = renderPage('edit?conflict=9');
+      await waitFor(async () => expect(await description()).toHaveValue('離線改的'));
+      pressCancel();
+      fireEvent.click(await screen.findByTestId('edit-entry-page-discard'));
+      await closed(router);
+      expect(resolve).not.toHaveBeenCalled();
+      restore();
+    });
+
+    it('存不了 → 衝突還在', async () => {
+      const { resolve, restore } = withConflict(rejected);
+      respond(() => answer(500));
+      renderPage('edit?conflict=9');
+      await waitFor(async () => expect(await description()).toHaveValue('離線改的'));
+      pressSubmit();
+      expect(await screen.findByTestId('edit-entry-error')).toHaveTextContent('停留點沒有存到');
+      expect(resolve).not.toHaveBeenCalled();
+      restore();
+    });
+
+    it('被拒絕後旅伴也改了同一欄 → 說明是哪一欄，確認後才存成我的版本；沒改的欄位用雲端的', async () => {
+      const { resolve, restore } = withConflict({ ...rejected, body: { end_time: ENTRY.endTime, description: '離線改的', expectedVersion: 2 } });
+      serveEntry({ version: 3, endTime: '15:00', description: '旅伴剛改的' });
+      const router = renderPage('edit?conflict=9');
+      await waitFor(async () => expect(await description()).toHaveValue('離線改的'));
+      expect(screen.getByTestId('edit-entry-end-time')).toHaveTextContent('15:00');
+      expect(screen.getByTestId('edit-entry-error')).toHaveTextContent('協作者也修改了說明。');
+      pressSubmit();
+      fireEvent.click(await screen.findByRole('button', { name: '保留我的版本' }));
+      await closed(router);
+      expect(patches()).toEqual([{ description: '離線改的', expectedVersion: 3 }]);
+      expect(resolve).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 9 }), 'fixed');
+      restore();
+    });
+
+    it('舊紀錄沒有原始內容 → 和目前不同的欄位都要確認', async () => {
+      const { restore } = withConflict({ ...rejected, base: null, body: { start_time: '11:30', end_time: ENTRY.endTime, description: '離線改的' } });
+      renderPage('edit?conflict=9');
+      await waitFor(async () => expect(await description()).toHaveValue('離線改的'));
+      expect(screen.getByTestId('edit-entry-error')).toHaveTextContent('協作者也修改了開始時間、說明。');
+      pressSubmit();
+      expect(await screen.findByText('保留你的版本？')).toBeInTheDocument();
+      expect(patches()).toEqual([]);
+      restore();
+    });
+
+    it('別的停留點的衝突不會帶進來', async () => {
+      const { restore } = withConflict({ ...rejected, path: '/api/trips/okinawa-2026/entries/41' });
+      renderPage('edit?conflict=9');
+      expect(await description()).toHaveValue(ENTRY.description);
+      restore();
+    });
   });
 
   it('改過又改回原樣 → 視為沒改過', async () => {

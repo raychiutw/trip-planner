@@ -6,6 +6,7 @@
 import { test, expect } from '@playwright/test';
 const { setupApiMocks, MOCK_TRIPS_LIST } = require('./api-mocks');
 const { layoutWidth } = require('./_helpers/layout-width');
+const { nothingHappensFor, settled } = require('./_helpers/page-ready');
 
 const tripId = MOCK_TRIPS_LIST[0].tripId;
 const otherId = MOCK_TRIPS_LIST[1].tripId;
@@ -169,14 +170,14 @@ test('旋轉與縮放：輸入到一半的內容、目前那天與捲動位置�
   await page.setViewportSize({ width: 834, height: 700 });
   await page.goto(`/trips?selected=${tripId}#day2`);
   await expect(page.getByTestId('dn-day-2')).toHaveAttribute('aria-current', 'true');
-  await page.waitForTimeout(1200);
+  await settled(page);
   const { main, sheet } = parts(page);
   await page.goto(`/trip/${tripId}/stop/101/edit`);
   await sheet.getByTestId('edit-entry-description-input').fill('改到一半的說明');
   await expect(main.getByTestId('trip-hero-trip-title')).toBeVisible();
-  await page.waitForTimeout(1200);
+  await settled(page);
   await main.evaluate((el) => { el.scrollTop = 420; });
-  await page.waitForTimeout(200);
+  await settled(page);
   const top = await main.evaluate((el) => el.scrollTop);
   expect(top).toBeGreaterThan(200);
   const day = await main.locator('.tp-map-day-tab[aria-current]').getAttribute('data-testid');
@@ -184,7 +185,7 @@ test('旋轉與縮放：輸入到一半的內容、目前那天與捲動位置�
     await page.setViewportSize({ width: w, height: h });
     await expect(sheet.getByTestId('edit-entry-description-input')).toHaveValue('改到一半的說明');
   }
-  await page.waitForTimeout(300);
+  await settled(page);
   expect(await main.locator('.tp-map-day-tab[aria-current]').getAttribute('data-testid')).toBe(day);
   expect(Math.abs((await main.evaluate((el) => el.scrollTop)) - top)).toBeLessThanOrEqual(60);
   await page.setViewportSize({ width: 700, height: 834 });
@@ -210,13 +211,13 @@ test('跨過 720 時時間軸不重新載入，捲動位置還在', async ({ pag
   await page.setViewportSize({ width: 700, height: 700 });
   await page.goto(`/trips?selected=${tripId}`);
   await expect(page.getByTestId('trip-hero-trip-title')).toBeVisible();
-  await page.waitForTimeout(1200);
+  await settled(page);
   const { main } = parts(page);
   await main.evaluate((el) => { el.scrollTop = 420; });
-  await page.waitForTimeout(200);
+  await settled(page);
   const before = dayRequests;
   await page.setViewportSize({ width: 834, height: 700 });
-  await page.waitForTimeout(500);
+  await nothingHappensFor(page, 500);
   await expect(page.getByTestId('trip-hero-trip-title')).toBeAttached();
   expect(Math.abs((await main.evaluate((el) => el.scrollTop)) - 420)).toBeLessThanOrEqual(80);
   expect(dayRequests).toBe(before);

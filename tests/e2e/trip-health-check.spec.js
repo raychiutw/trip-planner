@@ -2,6 +2,7 @@
 import { test, expect } from '@playwright/test';
 const { setupApiMocks, MOCK_TRIPS_LIST } = require('./api-mocks');
 const { openByActivation } = require('./open-by-activation');
+const { nothingHappensFor, settled } = require('./_helpers/page-ready');
 
 const TRIP_ID = 'okinawa-trip-2026-Ray';
 
@@ -76,7 +77,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 800 
     const stop = page.locator('[data-scroll-anchor="entry-401"]');
     await expect(stop).toBeAttached({ timeout: 10000 });
     await page.locator('.app-shell-main').evaluate((el) => { el.scrollTop = 40; });
-    await page.waitForTimeout(800);
+    await settled(page);
     await expect(stop).not.toBeInViewport();
 
     await page.getByTestId('trips-embedded-menu-trigger').click();
@@ -85,7 +86,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 800 
 
     await expect(page).toHaveURL(/focus=401/);
     await expect(stop).toBeInViewport({ ratio: 0.99 });
-    await page.waitForTimeout(1200);
+    await nothingHappensFor(page, 1200);
     const reachable = await stop.locator('.tp-rail-name').evaluate((el) => {
       const r = el.getBoundingClientRect();
       return el.contains(document.elementFromPoint(r.left + 8, r.top + r.height / 2));
@@ -101,7 +102,7 @@ const openHealth = async (page) => {
   await page.goto(`/trips?selected=${TRIP_ID}`);
   await expect(page.locator('#day3')).toBeAttached({ timeout: 10000 });
   await page.locator('.app-shell-main').evaluate((el) => { el.scrollTop = 40; });
-  await page.waitForTimeout(800);
+  await settled(page);
   await page.getByTestId('trips-embedded-menu-trigger').click();
   await page.getByTestId(`trip-embedded-menu-health-${TRIP_ID}`).click();
   await expect(page).toHaveURL(/\/health$/);
@@ -115,7 +116,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 834, height: 1194 
     await page.getByRole('button', { name: /前往 Day 3/ }).click();
     await expect(page).toHaveURL(new RegExp(`/trips\\?selected=${TRIP_ID}#day3$`));
     await expect(page.locator('#day3')).toBeInViewport({ ratio: 0.99 });
-    await page.waitForTimeout(1200);
+    await nothingHappensFor(page, 1200);
     await expect(page.locator('#day3')).toBeInViewport({ ratio: 0.99 });
     await expect(page).toHaveURL(/#day3$/);
   });

@@ -5,7 +5,7 @@
  * （由 main.tsx 的 SheetRoutes 畫出：手機是底部視窗，720 以上在右欄；四個網址共用同一份畫面，往下一步推入）。
  * 時間與說明、地點資訊、換景點按 ✓ 才送出；正選與備選即時送出。
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import FormSheet, { type FormSheetStep } from '../components/form/FormSheet';
@@ -20,7 +20,10 @@ import { canEditTrip, useMyTrips } from '../hooks/useMyTrips';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { readStop, useStopForm } from '../hooks/useStopForm';
 import type { StepBar } from '../hooks/useStepBar';
-import { getReadCache } from '../lib/offline';
+import { getConflictInbox, getReadCache } from '../lib/offline';
+import { withoutVersion } from '../lib/offline/conflicts';
+import type { ConflictRecord } from '../lib/offline/conflictStore';
+import { parseConflictPath } from '../lib/expenseConflictView';
 import { dayKey } from '../lib/offline/tripOfflineOps';
 import { useTripDays, useTripDestinations } from '../hooks/useTripRead';
 import { shortenDateLabel } from '../lib/entryAction';
@@ -161,7 +164,21 @@ function EditEntryPageContent() {
   const day = daysIndex?.find((d) => d.id === entry?.dayId) ?? null;
   const dayNum = day?.dayNum ?? null;
   const stop = useStopForm(tripId, entryId, dayNum);
-  const { accept } = stop;
+  const { accept, restore } = stop;
+
+  const inbox = getConflictInbox();
+  const conflictItems = useSyncExternalStore(inbox.subscribe, inbox.getSnapshot).items;
+  const [conflictId] = useState(() => query.get('conflict'));
+  const fix = conflictId ? conflictItems.find((c) => {
+    const at = parseConflictPath(c.path);
+    return String(c.id) === conflictId && at.tripId === tripId && at.entity === 'entry' && at.entityId === String(entryId);
+  }) : undefined;
+  const restoredRef = useRef<ConflictRecord | null>(null);
+  useEffect(() => {
+    if (!entry || !fix || restoredRef.current) return;
+    restoredRef.current = fix;
+    restore(withoutVersion(fix.body), fix.base);
+  }, [entry, fix, restore]);
 
   const applyDay = useCallback((dayData: DayApi) => {
     const timeline = Array.isArray(dayData.timeline) ? dayData.timeline : [];
@@ -240,7 +257,9 @@ function EditEntryPageContent() {
   const save = async (keepMine: boolean) => {
     setConfirmingKeep(false);
     setError(null);
-    if (await stop.save({ keepMine })) close();
+    if (!await stop.save({ keepMine })) return;
+    if (restoredRef.current) void inbox.resolve(restoredRef.current, 'fixed').catch(() => undefined);
+    close();
   };
   const submitStop = () => {
     if (altSwapConfirm || altRemoveConfirm || showDeleteStopConfirm || confirmingKeep) return;

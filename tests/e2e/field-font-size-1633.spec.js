@@ -9,6 +9,7 @@
  */
 import { test, expect } from '@playwright/test';
 const { setupApiMocks } = require('./api-mocks');
+const { settled } = require('./_helpers/page-ready');
 
 const TRIP = 'okinawa-trip-2026-Ray';
 
@@ -65,9 +66,9 @@ for (const c of PAGES) {
     }));
     if (c.stub) await c.stub(page);
     await page.goto(c.url);
-    if (c.prepare) { await page.waitForLoadState('load'); await page.waitForTimeout(1500); await c.prepare(page); }
+    if (c.prepare) { await settled(page); await c.prepare(page); }
     if (c.min !== 0) await page.locator(FIELD).first().waitFor({ state: 'attached', timeout: 15000 });
-    await page.waitForTimeout(500);
+    await settled(page);
     const rows = await page.evaluate((sel) => Array.from(document.querySelectorAll(sel)).map((el) => ({
       tag: el.tagName.toLowerCase() + (el.getAttribute('type') ? `[type=${el.getAttribute('type')}]` : ''),
       cls: (el.getAttribute('class') || '').trim(),

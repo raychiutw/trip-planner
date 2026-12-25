@@ -3,7 +3,7 @@ import { typedApi, unwrap } from '../lib/api/typed';
 import { updateEntry } from '../lib/entryMutations';
 import { getReadCache } from '../lib/offline';
 import { pick } from '../lib/offline/conflicts';
-import { dirtyFields, rebaseMerge } from '../lib/offline/fieldMerge';
+import { dirtyFields, rebaseMerge, type Fields } from '../lib/offline/fieldMerge';
 import { entryKey, stopBase } from '../lib/offline/tripOfflineOps';
 import { noticeRecompute } from '../lib/recomputeNotice';
 
@@ -38,6 +38,10 @@ const SAVE_FAILED = '停留點沒有存到，輸入的內容還在。可以再�
 const changesOf = ({ form, base }: Pick<State, 'form' | 'base'>) => dirtyFields({ ...base }, { ...form }) as (keyof StopForm)[];
 const endsBeforeStart = ({ startTime, endTime }: StopForm) => !!startTime && !!endTime && startTime >= endTime;
 
+const formFields = (columns: Fields): Partial<StopForm> => Object.fromEntries(
+  FIELD_KEYS.filter((field) => FIELDS[field].column in columns).map((field) => [field, String(columns[FIELDS[field].column] ?? '')]),
+);
+
 const fetchStop = async <T extends StopVersion>(tripId: string, entryId: number) =>
   unwrap(await typedApi.get('/api/trips/{id}/entries/{eid}', { path: { id: tripId, eid: String(entryId) } })) as unknown as T;
 
@@ -63,6 +67,18 @@ export function useStopForm(tripId: string, entryId: number, dayNum: number | nu
     const now = stateRef.current;
     update({ ...now, form: { ...now.form, [field]: value } });
   };
+
+  const restore = useCallback((body: Fields, original?: Fields | null) => {
+    const now = stateRef.current;
+    const ours = formFields(body);
+    const before = original ? formFields(original) : {};
+    const mine = pick(ours, dirtyFields(before, ours));
+    update({
+      ...now,
+      form: { ...now.form, ...mine },
+      conflicts: [...now.conflicts, ...rebaseMerge(before, mine, { ...now.base }) as (keyof StopForm)[]],
+    });
+  }, [update]);
 
   const accept = useCallback((stop: StopVersion) => {
     const { form, base, conflicts } = stateRef.current;
@@ -130,6 +146,7 @@ export function useStopForm(tripId: string, entryId: number, dayNum: number | nu
     saved: state.base,
     setField,
     accept,
+    restore,
     save,
     saving,
     failure,

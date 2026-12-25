@@ -13,7 +13,7 @@ import FormTitleBar, { type FormTitleBarProps } from './FormTitleBar';
 
 export interface FormAutosave {
   pending: boolean;
-  flush: () => Promise<boolean>;
+  flush: () => Promise<boolean | 'stay'>;
 }
 
 export interface FormSheetStep {
@@ -88,6 +88,7 @@ export default function FormSheet({ title, testId, onClose, submit, autosave, cl
       setFlushing(true);
       const saved = await autosave.flush();
       setFlushing(false);
+      if (saved === 'stay') { how.stay?.(); return; }
       if (!saved) { setConfirming(how); return; }
     }
     if (how.stepOnly ? stepDirty : changed) { setConfirming(how); return; }
@@ -166,6 +167,7 @@ export default function FormSheet({ title, testId, onClose, submit, autosave, cl
   };
   const trySubmitRef = useRef(trySubmit);
   trySubmitRef.current = trySubmit;
+  const unlessConfirming = (act?: () => void) => act && (() => { if (!confirming) act(); });
   const shortcut = !!submit?.shortcut && !inStep;
   useEffect(() => {
     if (!shortcut) return;
@@ -255,7 +257,7 @@ export default function FormSheet({ title, testId, onClose, submit, autosave, cl
           >
             {!inStep && discardMenu}
           </FormTitleBar>
-          {error && <FormErrorBanner message={error} testId={errorTestId} onRetry={onRetry && (() => { if (!confirming) onRetry(); })} />}
+          {error && <FormErrorBanner message={error} testId={errorTestId} onRetry={unlessConfirming(onRetry)} />}
           <div className="tp-form-sheet-content">{children}</div>
         </form>
         {step && (
@@ -264,12 +266,12 @@ export default function FormSheet({ title, testId, onClose, submit, autosave, cl
               title={step.title}
               titleId={stepTitleId}
               leading={{ ...(step.confirm ? { kind: 'cancel', label: '取消' } : { kind: 'back', label: '返回' }), onPress: onBack, disabled: busy, testId: step.testId && `${step.testId}-back` }}
-              confirm={step.confirm}
+              confirm={step.confirm && { ...step.confirm, onPress: unlessConfirming(step.confirm.onPress) }}
               action={step.action}
             >
               {discardMenu}
             </FormTitleBar>
-            {step.error && <FormErrorBanner message={step.error} testId={step.errorTestId} onRetry={step.onRetry} />}
+            {step.error && <FormErrorBanner message={step.error} testId={step.errorTestId} onRetry={unlessConfirming(step.onRetry)} />}
             <div className="tp-form-sheet-content">{step.content}</div>
           </div>
         )}

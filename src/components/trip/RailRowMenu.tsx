@@ -166,7 +166,7 @@ export function RailRowMenu({ menuId, menuTestid = menuId, label, items, context
           }
           positionMenu();
           // 開啟時焦點移進 menu 首項（鍵盤導航）；native popover 已管 Esc / 點外面關閉 + 焦點歸還 trigger。
-          focusables()[0]?.focus();
+          if (!menuRef.current?.contains(document.activeElement)) focusables()[0]?.focus();
         }}
         onKeyDown={(e) => {
           const arr = focusables();

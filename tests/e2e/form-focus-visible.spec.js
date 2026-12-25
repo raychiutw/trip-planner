@@ -10,6 +10,7 @@
  */
 import { test, expect } from '@playwright/test';
 const { setupApiMocks } = require('./api-mocks');
+const { settled } = require('./_helpers/page-ready');
 
 const TRIP = 'okinawa-trip-2026-Ray';
 
@@ -56,7 +57,7 @@ for (const scheme of ['light', 'dark']) {
       }));
       await page.goto(c.url);
       const field = page.locator(c.field).first();
-      if (c.prepare) { await page.waitForLoadState('networkidle'); await c.prepare(page); }
+      if (c.prepare) { await settled(page); await c.prepare(page); }
       await field.waitFor({ state: 'visible', timeout: 15000 });
       // 從頁首開始真的按 Tab，直到焦點落在目標欄位
       await page.evaluate(() => { /** @type {HTMLElement|null} */ (document.activeElement)?.blur(); window.scrollTo(0, 0); });
@@ -66,7 +67,7 @@ for (const scheme of ['light', 'dark']) {
         reached = await page.evaluate((sel) => !!document.activeElement?.matches(sel), c.field);
       }
       expect(reached, `Tab 150 次內沒到達 ${c.field}`).toBe(true);
-      await page.waitForTimeout(300); // 等 transition（120–160ms）
+      await settled(page);
       const m = await page.evaluate(([sel, ring]) => {
         const el = /** @type {HTMLElement} */ (document.activeElement);
         const box = ring ? /** @type {HTMLElement} */ (el.closest(ring)) : el;

@@ -29,7 +29,7 @@ import { parseConflictPath, type ConflictEntity } from '../../lib/expenseConflic
 
 export interface ExpenseConflictAccess {
   items: readonly ConflictRecord[];
-  resolve: (id: number, choice: 'discard') => Promise<void>;
+  resolve: (seen: ConflictRecord, choice: 'fixed') => Promise<unknown>;
 }
 
 export interface ExpenseHomeOptions {
@@ -80,6 +80,13 @@ function useOpened<T>(key: string | null, open: () => T | null): T | null {
   return value;
 }
 
+function useOpenedConflict(id: string | null, live: ConflictRecord | null): ConflictRecord | null {
+  const [held, setHeld] = useState<ConflictRecord | null>(null);
+  const next = live ?? (id !== null && String(held?.id) === id ? held : null);
+  if (next !== held) setHeld(next);
+  return next;
+}
+
 export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, pendingIds = [], today, banner, conflicts, saveSettings, currencySection }: ExpenseHomeOptions): ExpenseHome {
   const { params, op, sel, copyId, conflictId, go, close, closeAll } = useExpenseUrlState();
   const [menu, setMenu] = useState<{ id: string | null; x: number; y: number } | null>(null);
@@ -109,9 +116,12 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
 
   useExpenseShortcuts({ desktop, canWrite, op, repayOpen: !!params.get('repay'), overlayOpen: !!menu || !!confirm, openNew, closeAll });
 
-  const conflictOf = (entity: ConflictEntity, id: string | null) => (conflictId && id
-    ? conflicts?.items.find((c) => String(c.id) === conflictId && parseConflictPath(c.path).entity === entity && parseConflictPath(c.path).entityId === id) ?? null
-    : null);
+  const openedConflict = useOpenedConflict(conflictId, conflicts?.items.find((c) => String(c.id) === conflictId) ?? null);
+  const conflictOf = (entity: ConflictEntity, id: string | null) => {
+    if (!openedConflict || !id) return null;
+    const at = parseConflictPath(openedConflict.path);
+    return at.entity === entity && at.entityId === id ? openedConflict : null;
+  };
   const fix = op === 'edit' ? conflictOf('expense', sel) : null;
   const fixFields = (() => {
     if (!fix || !fix.body || typeof fix.body !== 'object') return null;
@@ -121,12 +131,12 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
     return current ? ({ ...current, ...rest } as LedgerExpense) : null;
   })();
   const sheetKey = op === 'expense' ? `new:${copyId ?? ''}` : op === 'edit' ? `edit:${sel ?? ''}:${fix?.id ?? ''}` : null;
-  const sheet = useOpened<{ draft: ExpenseDraft; base: LedgerExpense | null }>(currencies && canWrite ? sheetKey : null, () => {
+  const sheet = useOpened<{ draft: ExpenseDraft; base: LedgerExpense | null; fix?: ConflictRecord | null }>(currencies && canWrite ? sheetKey : null, () => {
     if (!currencies) return null;
     const day = today ?? todayIso();
     const source = op === 'edit' ? expenseById(sel) : expenseById(copyId);
     if (op === 'edit') {
-      if (fixFields) return { draft: draftFromExpense(fixFields, ledger, currencies), base: fix?.method === 'PUT' ? null : source };
+      if (fixFields) return { draft: draftFromExpense(fixFields, ledger, currencies), base: fix?.method === 'PUT' ? null : source, fix };
       return source && editable(source) ? { draft: draftFromExpense(source, ledger, currencies), base: source } : null;
     }
     return { draft: source ? { ...draftFromExpense(source, ledger, currencies), id: newClientId(), date: day } : newExpenseDraft(ledger, newClientId(), day), base: null };
@@ -150,10 +160,10 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
     return editingRepayment && ({ ...editingRepayment, ...rest } as LedgerRepayment);
   })();
   const repayKey = repayId ? `fix:${repayId}:${repayFix?.id ?? ''}` : repayParam ? `repay:${params.get('from') ?? ''}:${params.get('to') ?? ''}:${params.get('cur') ?? ''}:${params.get('amt') ?? ''}` : null;
-  const repay = useOpened<{ draft: RepaymentDraft; base: LedgerRepayment | null }>(currencies && canWrite ? repayKey : null, () => {
+  const repay = useOpened<{ draft: RepaymentDraft; base: LedgerRepayment | null; fix?: ConflictRecord | null }>(currencies && canWrite ? repayKey : null, () => {
     if (!currencies) return null;
     if (!repayId) return { draft: newRepaymentDraft(ledger, newClientId(), today ?? todayIso(), currencies, repaySuggestion), base: null };
-    return repayFields ? { draft: draftFromRepayment(repayFields, currencies), base: repayFix?.method === 'PUT' ? null : editingRepayment } : null;
+    return repayFields ? { draft: draftFromRepayment(repayFields, currencies), base: repayFix?.method === 'PUT' ? null : editingRepayment, fix: repayFix } : null;
   });
   const closeRepay = () => close({ repay: null, from: null, to: null, cur: null, amt: null, conflict: null });
 
@@ -171,8 +181,8 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
       const diff = changedFields(fieldsOf(base), body);
       if (Object.keys(diff).length > 0 && !await save({ type: 'expense.patch', id: base.id, expectedVersion: base.version, body: diff, base })) return false;
     }
-    if (fix) {
-      void conflicts?.resolve(fix.id, 'discard');
+    if (sheet?.fix) {
+      void conflicts?.resolve(sheet.fix, 'fixed');
       close({ op: null, sel: null, conflict: null });
     } else if (op === 'edit') close({ op: 'detail' });
     else close({ op: null, sel: null, copy: null });
@@ -187,7 +197,7 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
       const diff = changedFields<Record<string, unknown>>({ currency, amount, fromId, toId, date, note }, body);
       if (Object.keys(diff).length > 0 && !await save({ type: 'repayment.patch', id: base.id, expectedVersion: base.version, body: diff, base })) return false;
     } else if (!await save({ type: 'repayment.put', id: draft.id, body })) return false;
-    if (repayFix) void conflicts?.resolve(repayFix.id, 'discard');
+    if (repay?.fix) void conflicts?.resolve(repay.fix, 'fixed');
     closeRepay();
     return true;
   };
@@ -256,7 +266,7 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
     opBack = () => close({ op: null, sel: null });
   } else if (pageOp === 'settle') {
     opTitle = '結算';
-    opBody = <SettlementView ledger={ledger} currencies={currencies ?? []} settlement={settlement} canWrite={canWrite} onRepay={openRepay} onOpenRepayment={openRepayFix} onOpenCurrencies={openCurrencies} />;
+    opBody = <SettlementView key={ledger.tripId} ledger={ledger} currencies={currencies ?? []} settlement={settlement} canWrite={canWrite} onRepay={openRepay} onOpenRepayment={openRepayFix} onOpenCurrencies={openCurrencies} />;
     opBack = () => close({ op: null, sel: null });
   } else if (op === 'members') {
     opTitle = '分帳成員';

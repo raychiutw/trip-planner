@@ -226,6 +226,25 @@ describe('FormSheet 下一步', () => {
     expect(screen.getByRole('button', { name: '管理地點' })).toHaveFocus();
   });
 
+  it('下一步問要不要捨棄時，確認鈕與重試都不動作', () => {
+    const onPress = vi.fn();
+    const onRetry = vi.fn();
+    mount({ step: { title: '目的地', testId: 'step', dirty: true, onBack: vi.fn(), confirm: { label: '儲存', onPress }, error: '沒有存到', onRetry, content: null } });
+    const press = () => {
+      fireEvent.click(screen.getByRole('button', { name: '儲存' }));
+      fireEvent.click(screen.getByRole('button', { name: '重試' }));
+    };
+    fireEvent.click(screen.getByTestId('step-back'));
+    expect(screen.getByTestId('sheet-discard')).toBeInTheDocument();
+    press();
+    expect(onPress).not.toHaveBeenCalled();
+    expect(onRetry).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('sheet-discard-scrim'));
+    press();
+    expect(onPress).toHaveBeenCalledTimes(1);
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
   it('Esc 先退回上一步，不關閉整個視窗', () => {
     const onClose = vi.fn();
     render(<Stepped onClose={onClose} />);

@@ -66,7 +66,7 @@ test('改時間：滾輪停在目前的時間，存失敗後即使重新讀取�
   const reread = page.waitForResponse(/\/days\/1$/);
   await editor.getByRole('button', { name: '完成' }).click();
   await reread;
-  await expect(editor.getByRole('alert')).toHaveText('時間儲存失敗，請稍後再試');
+  await expect(editor.getByRole('alert')).toHaveText('時間沒有存到，輸入的內容還在。可以再試一次。');
   await expect(editor.getByRole('button', { name: '11:30，結束時間' })).toBeVisible();
   await page.getByRole('link', { name: '分帳' }).click();
   await expect(page.getByTestId('confirm-modal')).toContainText('捨棄變更？');

@@ -66,6 +66,7 @@ test.describe('手機', () => {
     const puts = capturePuts(page);
     await page.goto(`/trip/${TRIP}/expense`);
     await expect(page.getByTestId('expense-empty')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('tripline-currencies')), '離線記帳要先下載過幣別清單').not.toBeNull();
 
     const cutOff = (route) => route.abort('internetdisconnected');
     await page.route(/\/api\/trips\/[^/]+\/(expenses|ledger)/, cutOff);

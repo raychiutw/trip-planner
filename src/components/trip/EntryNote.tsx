@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { updateEntryPoi } from '../../lib/entryMutations';
+import { canRetrySave, cardSaveFailure, type SaveFailure } from '../../lib/cardSaveFailure';
 import { useJustSaved } from '../../hooks/useJustSaved';
 import { useAutosave } from '../../hooks/useAutosave';
 import InlineError from '../shared/InlineError';
@@ -21,13 +22,19 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, poiId, note: loadedN
   const [note, commitNote] = useJustSaved(loadedNote, scopeKey);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
+  const failureRef = useRef<SaveFailure>({ status: 0 });
+  const goneScopeRef = useRef<string | null>(null);
   const autosave = useAutosave<{ note: string }>({
     scopeKey,
     debounceMs: 800,
     save: async (body) => {
       if (!tripId || entryId == null || poiId == null) throw new Error('Missing tripId / entryId / masterPoiId');
       const r = await updateEntryPoi(tripId, entryId, dayNum, poiId, body);
-      if (!r.ok) throw new Error(r.status === 404 ? '停留點已被刪除，無法儲存' : r.message || '請稍後再試');
+      if (!r.ok) {
+        failureRef.current = r;
+        if (r.status === 404) goneScopeRef.current = scopeKey;
+        throw new Error(cardSaveFailure('備註', r, true));
+      }
       if (body.note !== undefined) commitNote(body.note.trim());
     },
   });
@@ -55,15 +62,23 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, poiId, note: loadedN
   const leaveRef = useRef<() => void>(() => {});
   leaveRef.current = () => {
     if (!hasUnsaved()) return;
-    const save = () => void flush().then((saved) => {
-      if (!saved) showToast('備註儲存失敗', 'error', 10_000, { label: '重試', onClick: save });
-    });
+    if (goneScopeRef.current === scopeKey) {
+      showToast(cardSaveFailure('備註', { status: 404 }, false), 'error', 10_000, undefined);
+      return;
+    }
+    const save = () => {
+      failureRef.current = { status: 0 };
+      void flush().then((saved) => {
+        const failure = failureRef.current;
+        if (!saved) showToast(cardSaveFailure('備註', failure, false), 'error', 10_000, canRetrySave(failure) ? { label: '重試', onClick: save } : undefined);
+      });
+    };
     save();
   };
   useEffect(() => () => leaveRef.current(), []);
 
   const problem = !editing ? null
-    : state === 'error' ? `備註儲存失敗：${error}`
+    : state === 'error' ? error
       : state === 'offline' && hasUnsaved() ? '目前離線，恢復連線後會自動儲存'
         : null;
   return { note, editing, draft, problem, begin, change, close, discard };

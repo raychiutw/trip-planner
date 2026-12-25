@@ -245,7 +245,8 @@ export function SettlementView({ ledger, currencies, settlement, canWrite, onRep
   onOpenCurrencies: () => void;
 }) {
   const { settings } = ledger;
-  const [mode, setMode] = useState<'separate' | 'combined'>(settings.settlementCurrency ? 'combined' : 'separate');
+  const [pickedMode, setMode] = useState<'separate' | 'combined' | null>(null);
+  const mode = pickedMode ?? (settings.settlementCurrency ? 'combined' : 'separate');
   const nameOf = (code: string) => currencies.find((c) => c.code === code)?.name ?? code;
   const used = settlement.byCurrency;
   const target = settings.settlementCurrency;

@@ -5,6 +5,7 @@
  */
 import { test, expect } from '@playwright/test';
 const { setupApiMocks } = require('./api-mocks');
+const { nothingHappensFor } = require('./_helpers/page-ready');
 
 test.beforeEach(({}, testInfo) => { test.skip(testInfo.project.name !== 'chromium', '只在 chromium 專案跑'); });
 
@@ -82,7 +83,7 @@ test('沒有對應動作的頁面不做事', async ({ page }) => {
   const url = page.url();
   await page.keyboard.press(NEW);
   await page.keyboard.press(SEARCH);
-  await page.waitForTimeout(300);
+  await nothingHappensFor(page, 300);
   expect(page.url()).toBe(url);
 });
 

@@ -49,10 +49,7 @@ export function getOfflineQueue(): OfflineQueue {
     onRejected: (rejection) => { for (const listener of rejectionListeners) listener(rejection); },
     onSynced: (op, response) => { for (const listener of syncedListeners) listener(op, response); },
     conflicts: conflictStore,
-    onConflict: (_conflict, op) => {
-      void getConflictInbox().refresh().catch(() => undefined);
-      for (const listener of conflictListeners) listener(op);
-    },
+    onConflict: (_conflict, op) => { for (const listener of conflictListeners) listener(op); },
   });
   return singleton;
 }
