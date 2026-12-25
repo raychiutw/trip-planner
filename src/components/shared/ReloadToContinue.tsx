@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import clsx from 'clsx';
 import { useNavigate } from 'react-router-dom';
+import { stopOnTripPage } from '../../lib/routes';
 import { unsavedEdits } from '../../lib/unsavedEdits';
 
 export default function ReloadToContinue() {
@@ -14,7 +15,7 @@ export default function ReloadToContinue() {
       </p>
       <div className="flex gap-2">
         <button type="button" className={clsx('tp-btn', !unsaved && 'tp-btn-primary')} onClick={() => window.location.reload()}>重新載入</button>
-        {unsaved && <button type="button" className="tp-btn tp-btn-primary" onClick={() => navigate(...unsavedEdits.placeOf(unsaved))}>回去處理</button>}
+        {unsaved && <button type="button" className="tp-btn tp-btn-primary" onClick={() => navigate(...stopOnTripPage(unsaved))}>回去處理</button>}
       </div>
     </div>
   );

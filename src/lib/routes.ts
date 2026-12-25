@@ -78,3 +78,8 @@ export function safeReturnTo(raw: unknown, fallback = '/trips'): string {
   if (raw.includes('\\')) return fallback;
   return raw;
 }
+
+export const stopOnTripPage = ({ tripId, entryId }: { tripId: string; entryId: number }): [string, { state: { scrollAnchor: string } }] => [
+  `${routes.tripsSelected(tripId)}&focus=${entryId}`,
+  { state: { scrollAnchor: `entry-${entryId}` } },
+];

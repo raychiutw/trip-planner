@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { dismissToast, showToast } from '../components/shared/Toast';
 import { canReturnToEdit, leftSaveFailure, type SaveFailure } from '../lib/cardSaveFailure';
+import { stopOnTripPage } from '../lib/routes';
 import { unsavedEdits, type CardField, type EditDraft, type EditTarget, type UnsavedEdit } from '../lib/unsavedEdits';
 
 export interface UnsavedTarget {
@@ -37,7 +38,7 @@ export function useUnsavedEdit({ tripId, entryId, field, poiId, name, ready }: U
       saved() {
         if (current()) unsavedEdits.saved(target, draft.turns);
       },
-      left(failure: SaveFailure) {
+      reportUnsaved(failure: SaveFailure) {
         if (!current()) return;
         const message = leftSaveFailure(writtenFor.name ?? '停留點', LABELS[field], failure);
         if (!canReturnToEdit(failure)) {
@@ -47,7 +48,7 @@ export function useUnsavedEdit({ tripId, entryId, field, poiId, name, ready }: U
         unsavedEdits.keep({ ...target, ...draft, failure }, () => {
           const notice = showToast(message, 'error', 10_000, {
             label: '回去處理',
-            onClick: () => navigate(...unsavedEdits.placeOf(target)),
+            onClick: () => navigate(...stopOnTripPage(target)),
           });
           return () => dismissToast(notice);
         });

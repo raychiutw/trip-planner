@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { updateEntryPoi } from '../../lib/entryMutations';
-import { cardSaveFailure, POI_CHANGED, type SaveFailure } from '../../lib/cardSaveFailure';
+import { cardSaveFailure, failureOf, type SaveFailure } from '../../lib/cardSaveFailure';
 import { ApiError } from '../../lib/errors';
 import { useJustSaved } from '../../hooks/useJustSaved';
 import { useAutosave } from '../../hooks/useAutosave';
@@ -28,7 +28,8 @@ interface NoteTarget {
 type NoteStop = StopVersion & { master?: { poiId?: number; note?: string | null; version?: number } | null };
 
 const LABELS = { note: '備註' };
-const CLASH: SaveFailure = { status: 409, clashes: [LABELS.note] };
+const CLASH: SaveFailure = { kind: 'clash', labels: [LABELS.note] };
+const POI_CHANGED: SaveFailure = { kind: 'poiChanged' };
 
 export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: loadedNote, version, onRestore }: NoteTarget) {
   const scopeOf = (poi: number | null) => `${tripId}:${entryId}:${poi}`;
@@ -44,7 +45,7 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
     live.current.base = next;
     setBase(next);
   };
-  const failureRef = useRef<SaveFailure>({ status: 0 });
+  const failureRef = useRef<SaveFailure>({ kind: 'offline' });
   const turnRef = useRef(0);
   const goneScopeRef = useRef<string | null>(null);
   const writtenForRef = useRef({ poiId, name });
@@ -55,19 +56,20 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
       if (!tripId || entryId == null || poiId == null) throw new Error('Missing tripId / entryId / masterPoiId');
       const refuse = (failure: SaveFailure) => {
         failureRef.current = failure;
-        return new Error(clashNotice(failure.clashes ?? []) ?? cardSaveFailure('備註', failure));
+        return new Error((failure.kind === 'clash' && clashNotice(failure.labels)) || cardSaveFailure('備註', failure));
       };
       const mine = (body.note ?? '').trim();
       const { note: seen, base: started } = live.current;
       if (seen !== started && seen !== mine) throw refuse(CLASH);
       const result = await saveCard({ base: { note: seen }, mine: { note: mine }, turns: { note: turnRef.current } }, async (changes, _all, from) => {
         const sent = await updateEntryPoi(tripId, entryId, dayNum, poiId, { ...changes, ...(from.version !== undefined && { expectedVersion: from.version }) });
-        if (sent.ok || sent.status !== 404) return sent;
-        const cause = await fetchStop<NoteStop>(tripId, entryId).then(
-          ({ master }) => (master?.poiId !== poiId ? POI_CHANGED : { status: 500, message: '' }),
-          (error: unknown) => ({ status: error instanceof ApiError ? error.status : 0, message: '' }),
+        if (sent.ok) return sent;
+        if (sent.status !== 404) return { ok: false, failure: failureOf(sent) };
+        const failure = await fetchStop<NoteStop>(tripId, entryId).then(
+          ({ master }): SaveFailure => (master?.poiId !== poiId ? POI_CHANGED : { kind: 'retry' }),
+          (error: unknown) => failureOf({ status: error instanceof ApiError ? error.status : 0 }),
         );
-        return { ok: false, ...cause };
+        return { ok: false, failure };
       }, async () => {
         const { master } = await fetchStop<NoteStop>(tripId, entryId);
         if (master?.poiId !== poiId) throw new Error('POI changed');
@@ -77,7 +79,7 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
         rebase(mine);
         return;
       }
-      if (result.failure.status === 404) goneScopeRef.current = scopeKey;
+      if (result.failure.kind === 'gone') goneScopeRef.current = scopeKey;
       throw refuse(result.failure);
     },
   });
@@ -134,7 +136,7 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
   const setAsideRef = useRef<() => void>(() => {});
   setAsideRef.current = () => {
     if (!editing || poiId == null || writtenForRef.current.poiId === poiId) return;
-    if (draft.trim() !== live.current.base) beginSave({ base: { note: live.current.base }, mine: { note: draft }, turns: { note: turnRef.current } }, writtenForRef.current).left(POI_CHANGED);
+    if (draft.trim() !== live.current.base) beginSave({ base: { note: live.current.base }, mine: { note: draft }, turns: { note: turnRef.current } }, writtenForRef.current).reportUnsaved(POI_CHANGED);
     cancel(scopeOf(writtenForRef.current.poiId));
     setEditing(false);
   };
@@ -144,13 +146,13 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
   leaveRef.current = () => {
     if (!hasUnsaved()) return;
     if (goneScopeRef.current === scopeKey) {
-      beginSave({ base: {}, mine: {}, turns: {} }).left({ status: 404 });
+      beginSave({ base: {}, mine: {}, turns: {} }).reportUnsaved({ kind: 'gone' });
       return;
     }
-    failureRef.current = { status: 0 };
+    failureRef.current = { kind: 'offline' };
     const attempt = beginSave({ base: { note: live.current.base }, mine: { note: draft }, turns: { note: turnRef.current } });
     void flush().then((saved) => {
-      if (!saved) attempt.left(failureRef.current);
+      if (!saved) attempt.reportUnsaved(failureRef.current);
     });
   };
   useEffect(() => () => leaveRef.current(), []);
