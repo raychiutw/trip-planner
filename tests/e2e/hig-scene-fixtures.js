@@ -489,11 +489,12 @@ const openTravelOther = async (page) => {
 };
 const discardTravel = async (page) => {
   await openTravelOther(page);
-  await page.getByTestId('travel-dialog-close').click();
+  await page.getByTestId('travel-pill-dialog-cancel').click();
 };
 const failTravel = async (page) => {
   await openTravel(page);
   await page.getByTestId('travel-method-walking').click();
+  await page.getByTestId('travel-submit').click();
 };
 
 const STOP = `/trip/${TRIP}/stop/101`;
@@ -597,12 +598,21 @@ const openStopPlaceMenu = async (page) => {
   await page.getByTestId('edit-entry-alt-more-201').click();
   await page.locator('[role="menu"].tp-rail-menu:popover-open').evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
 };
-const failStopSave = async (page) => {
-  await page.route(/\/entries\/101$/, (r) => (r.request().method() === 'PATCH' ? r.fulfill(json({ error: { message: '網路異常' } }, 500)) : r.fallback()));
+const overtakeStop = (page) => {
+  let overtaken = false;
+  const { id, master, stopPois } = MOCK_DAY1_OKINAWA.timeline[0];
+  return page.route(/\/entries\/101$/, (r) => {
+    if (r.request().method() === 'PATCH') { overtaken = true; return r.fulfill(json(errBody('STALE_ENTRY'), 409)); }
+    return r.fulfill(json({ id, dayId: MOCK_DAY1_OKINAWA.id, startTime: '09:00', endTime: '10:30', description: overtaken ? '旅伴剛改過的說明' : '世界遺產', master, alternates: stopPois.filter((p) => p.sortOrder > 1), version: overtaken ? 2 : 1 }));
+  });
+};
+const overwriteStop = async (page) => {
+  await page.getByTestId('edit-entry-description-input').fill('我改的說明');
+  await page.getByTestId('edit-entry-submit').click();
 };
 const discardStopChanges = async (page) => {
   await page.getByTestId('edit-entry-description-input').fill('改到一半的說明');
-  await page.getByTestId('edit-entry-done').click();
+  await page.getByTestId('edit-entry-page-cancel').click();
 };
 const pickCustomMoveTime = async (page) => {
   await page.getByTestId('entry-action-slot-custom').check({ force: true });
@@ -1087,7 +1097,8 @@ const SCENES = [
   { name: 'trip-stop-places-viewer', path: `${STOP}/places`, viewports: SHEET, scope: EDIT_STOP, stub: asViewer, proofText: '你是檢視成員，只能看', proofAbsent: { selector: '[data-testid="edit-entry-place-info"], [data-testid="edit-entry-change-poi"], [data-testid="edit-entry-alt-add"]', why: '檢視成員不能編輯地點' } },
   { name: 'trip-stop-edit', path: `${STOP}/edit`, viewports: SHEET, scope: EDIT_STOP, proof: 'edit-entry-manage-places', proofText: '備選 2' },
   { name: 'trip-stop-edit-time', path: `${STOP}/edit`, viewports: SHEET, scope: EDIT_STOP, act: expandStopStart, proof: 'edit-entry-start-time', proofText: '清除時間' },
-  { name: 'trip-stop-edit-discard', path: `${STOP}/edit`, viewports: SHEET, scope: EDIT_STOP, stub: failStopSave, act: discardStopChanges, proof: 'edit-entry-page-discard', intended: `500 /api/trips/${TRIP}/entries/101` },
+  { name: 'trip-stop-edit-discard', path: `${STOP}/edit`, viewports: SHEET, scope: EDIT_STOP, act: discardStopChanges, proof: 'edit-entry-page-discard' },
+  { name: 'trip-stop-edit-conflict', path: `${STOP}/edit`, viewports: SHEET, scope: EDIT_STOP, stub: overtakeStop, act: overwriteStop, proof: 'edit-entry-error', proofText: '協作者也修改了說明', intended: `409 /api/trips/${TRIP}/entries/101` },
   { name: 'trip-stop-places', path: `${STOP}/places`, viewports: SHEET, scope: EDIT_STOP, proof: 'edit-entry-alt-row-202' },
   { name: 'trip-stop-places-failed', path: `${STOP}/edit`, viewports: SHEET, scope: EDIT_STOP, stub: (page) => page.route(new RegExp(`/api/trips/${TRIP}/days/1$`), (r) => r.fulfill(json(errBody('SYS_INTERNAL'), 500))), proof: 'edit-entry-places-reload', proofText: '地點資料讀取失敗', intended: '500 /api/trips/' },
   { name: 'popup-stop-place-menu', path: `${STOP}/places`, viewports: SHEET, act: openStopPlaceMenu, scope: '[role="menu"].tp-rail-menu:popover-open', proofText: '移除備選' },

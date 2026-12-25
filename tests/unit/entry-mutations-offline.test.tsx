@@ -99,6 +99,33 @@ describe('離線時的停留點寫入', () => {
     expect(getOfflineQueue().getSnapshot().pending).toBe(0);
   });
 
+  it('帶版本號的修改照樣排入；自己先前排的修改同步後，改用新的版本號', async () => {
+    online = false;
+    await updateEntry('t1', 5, 2, { start_time: '10:00' }, { queueWhenOffline: true });
+    const r = await updateEntry('t1', 5, 2, { description: '說明', expectedVersion: 3 }, { queueWhenOffline: true });
+    expect(r).toMatchObject({ ok: true, queued: true });
+
+    let version = 3;
+    respond = () => json({ id: 5, version: ++version });
+    online = true;
+    expect((await getOfflineQueue().flush()).rejected).toEqual([]);
+    expect(writes().map((c) => c.body)).toEqual([{ start_time: '10:00' }, { description: '說明', expectedVersion: 4 }]);
+  });
+
+  it('離線期間別人也改過 → 版本號不跟著換，由伺服器擋下，不蓋掉別人的修改', async () => {
+    online = false;
+    await updateEntry('t1', 5, 2, { start_time: '10:00' }, { queueWhenOffline: true });
+    await updateEntry('t1', 5, 2, { description: '說明', expectedVersion: 3 }, { queueWhenOffline: true });
+
+    respond = (call) => ((call.body as { expectedVersion?: number }).expectedVersion === undefined
+      ? json({ id: 5, version: 5 })
+      : json({ error: { code: 'STALE_ENTRY', message: 'expected version 3, current 5' } }, 409));
+    online = true;
+    const { rejected } = await getOfflineQueue().flush();
+    expect(writes()[1]!.body).toEqual({ description: '說明', expectedVersion: 3 });
+    expect(rejected.map(({ error }) => error.code)).toEqual(['STALE_ENTRY']);
+  });
+
   it('刪除停留點不在離線範圍：離線時回「需要連線」', async () => {
     online = false;
     const r = await deleteEntry('t1', 5, 2);

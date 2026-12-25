@@ -117,6 +117,10 @@ export const entryAdd: OfflineOpSpec = {
 
 export const entryUpdate: OfflineOpSpec = {
   type: 'entry.update',
+  syncedRow: (op, response) => {
+    const row = rowFromResponse(op, response);
+    return row?.version === undefined ? row : { ...row, previousVersion: row.version - 1 };
+  },
   cacheKeys: (op) => {
     const { tripId, dayNum, entryId } = argsOf(op);
     return [daysKey(String(tripId), true), dayKey(String(tripId), String(dayNum)), entryKey(String(tripId), String(entryId))];
@@ -162,7 +166,7 @@ const ENTRY_FIELD_NAMES: Record<string, string[]> = {
 };
 
 export function offlineEntryFields(body: Record<string, unknown>): Record<string, unknown> | null {
-  const keys = Object.keys(body);
+  const keys = Object.keys(body).filter((k) => k !== 'expectedVersion');
   if (keys.length === 0 || keys.some((k) => !ENTRY_FIELD_NAMES[k])) return null;
   const fields: Record<string, unknown> = {};
   for (const k of keys) for (const name of ENTRY_FIELD_NAMES[k]!) fields[name] = body[k];

@@ -12,9 +12,8 @@ import DiscardPrompt from './DiscardPrompt';
 import FormTitleBar, { type FormTitleBarProps } from './FormTitleBar';
 
 export interface FormAutosave {
-  readonly pending: boolean;
+  pending: boolean;
   flush: () => Promise<boolean>;
-  discard?: () => void;
 }
 
 export interface FormSheetStep {
@@ -105,7 +104,6 @@ export default function FormSheet({ title, testId, onClose, submit, autosave, cl
   const discard = () => {
     leavingRef.current = true;
     setConfirming(null);
-    if (!confirming?.stepOnly) autosave?.discard?.();
     confirming?.go();
   };
 

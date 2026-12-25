@@ -8,7 +8,7 @@
  * row 不顯時間、parseEntryTimeRange 全 null）。本 test 鎖此修正後的 invariant。
  *
  * 寫操作（PATCH /trip-entries body）保留 snake_case — backend ALLOWED_FIELDS
- * 是 ['start_time', 'end_time']，frontend write 端 (EditEntryPage) 不變。
+ * 是 ['start_time', 'end_time']，frontend write 端 (useStopForm) 不變。
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -65,14 +65,14 @@ describe('v2.31.77: entry time read uses camelCase (startTime / endTime)', () =>
     }
   });
 
-  describe('source-grep: EditEntryPage PATCH body keeps snake_case (backend contract)', () => {
+  describe('source-grep: useStopForm PATCH body keeps snake_case (backend contract)', () => {
     it('write payload still sends start_time / end_time (snake)', () => {
       const content = readFileSync(
-        join(__dirname, '../../src/pages/EditEntryPage.tsx'),
+        join(__dirname, '../../src/hooks/useStopForm.ts'),
         'utf8',
       );
-      expect(content).toMatch(/body\.start_time\s*=/);
-      expect(content).toMatch(/body\.end_time\s*=/);
+      expect(content).toMatch(/column: 'start_time'/);
+      expect(content).toMatch(/column: 'end_time'/);
     });
   });
 });

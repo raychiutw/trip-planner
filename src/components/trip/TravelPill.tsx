@@ -128,6 +128,7 @@ export interface TravelPillSegment {
    * 數字 = 算過的 epoch ms。
    */
   computedAt: number | null;
+  version?: number;
   /** v2.55.46: 1 = 同一地點/免交通 → 收合成「同一地點」marker 取代 pill。 */
   noTravel: number | null;
   description?: string | null;
@@ -222,6 +223,7 @@ export default function TravelPill({
       currentMin={segment?.min}
       currentSource={segment?.source}
       currentNoTravel={segment?.noTravel}
+      currentVersion={segment?.version}
       distanceM={segment?.distanceM}
       fromName={fromName}
       toName={toName}

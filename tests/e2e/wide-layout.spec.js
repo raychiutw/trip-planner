@@ -118,7 +118,7 @@ for (const width of [720, 834, 1023]) {
     expect(s.width).toBeGreaterThanOrEqual(359.5);
     expect(s.width).toBeLessThanOrEqual(420.5);
     expect(await overflow(page)).toBeLessThanOrEqual(1);
-    await sheet.getByTestId('edit-entry-done').click();
+    await sheet.getByTestId('edit-entry-submit').click();
     await expect(sheet).toBeHidden();
     expect((await box(main)).width).toBe(await layoutWidth(page));
   });
