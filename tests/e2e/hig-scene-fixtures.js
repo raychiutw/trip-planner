@@ -1049,6 +1049,7 @@ const SCENES = [
   { name: 'trip-history-loading', path: `/trip/${TRIP}/history`, viewports: SHEET, stub: stubAudit(json(errBody('SYS_INTERNAL'), 500)), act: auditKeepsLoading, proof: 'trip-history-loading', intended: `500 /api/trips/${TRIP}/audit` },
   { name: 'trip-history-error', path: `/trip/${TRIP}/history`, viewports: SHEET, stub: stubAudit(json(errBody('SYS_INTERNAL'), 500)), proof: 'trip-history-error', proofText: '重試', intended: `500 /api/trips/${TRIP}/audit` },
   { name: 'trip-history-forbidden', path: `/trip/${TRIP}/history`, viewports: SHEET, stub: async (page) => { await asViewer(page); await stubAudit(json(errBody('PERM_DENIED'), 403))(page); }, proof: 'trip-history-forbidden', proofText: '沒有權限查看異動紀錄', intended: `403 /api/trips/${TRIP}/audit` },
+  { name: 'trip-edit-viewer', path: `/trip/${TRIP}/edit`, viewports: SHEET, scope: EDIT_TRIP, stub: asViewer, proofText: '你是檢視成員，只能看', proofAbsent: { selector: '[data-testid="edit-trip-title-input"], [data-testid="edit-trip-day-append"]', why: '檢視成員不能編輯行程' } },
   { name: 'trip-edit', path: `/trip/${TRIP}/edit`, viewports: SHEET, scope: EDIT_TRIP, proof: 'edit-trip-done' },
   { name: 'trip-edit-countries', path: `/trip/${TRIP}/edit`, viewports: SHEET, scope: EDIT_TRIP, stub: draftTrip, act: openTripCountries, proof: 'trip-country-field', proofText: '依目的地帶入' },
   { name: 'trip-edit-publish', path: `/trip/${TRIP}/edit`, viewports: SHEET, scope: '.tp-confirm-modal', stub: draftTrip, act: confirmPublish, proofText: '公開這個行程？' },
@@ -1079,6 +1080,7 @@ const SCENES = [
   // 停留點操作（#1915）：手機是視窗，720 以上在右欄。
   { name: 'trip-stop-copy', path: `${STOP}/copy`, viewports: SHEET, scope: MOVE_STOP, proof: 'entry-action-confirm', proofText: '要複製到', proofPath: `${STOP}/copy` },
   { name: 'trip-stop-move', path: `${STOP}/move`, viewports: SHEET, scope: MOVE_STOP, proof: 'entry-action-confirm', proofText: '要移動到', proofPath: `${STOP}/move` },
+  { name: 'trip-stop-move-viewer', path: `${STOP}/move`, viewports: SHEET, scope: MOVE_STOP, stub: asViewer, proofText: '你是檢視成員，只能看', proofAbsent: { selector: '[data-testid="entry-action-day-1"], [data-testid="entry-action-confirm"]', why: '檢視成員不能移動停留點' } },
   { name: 'trip-stop-move-custom-time', path: `${STOP}/move`, viewports: SHEET, scope: MOVE_STOP, act: pickCustomMoveTime, proof: 'entry-action-custom-start', proofText: '23' },
   { name: 'trip-stop-change-poi', ...CHANGE_PLACE, proof: 'change-poi-search-input', proofText: '時間不變' },
   { name: 'trip-stop-change-poi-search', ...CHANGE_PLACE, act: pickOnePlace, proofText: '淺草寺' },

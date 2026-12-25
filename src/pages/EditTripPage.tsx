@@ -420,12 +420,16 @@ export default function EditTripPage() {
   const countries = resolveTripCountries(withoutLeftoverCountries(baseCountries, baseFromDestinations, destinations), destinationCountries, countryChoices);
   const fromDestinations = destinationCountriesToSave(countries, baseCountries, baseFromDestinations, countryChoices);
   const online = useOnlineStatus();
-  const { trips: myTrips } = useMyTrips(auth.user?.id);
+  const { trips: myTrips, status: myTripsStatus } = useMyTrips(auth.user?.id);
+  const myTrip = myTrips?.find((t) => t.tripId === tripId);
+  const canEdit = canEditTrip(myTrip, auth.user?.id);
+  const viewOnly = !!myTrip && !canEdit;
+  const roleUnknown = !myTrips && myTripsStatus === 'loading';
   const expenseSettings = useTripCurrencySettings(tripId, !!auth.user, countries, currencies);
   const currencyStep = currencyFieldProps({
     state: expenseSettings,
     currencies,
-    canEdit: canEditTrip(myTrips?.find((t) => t.tripId === tripId), auth.user?.id),
+    canEdit,
     online,
   });
 
@@ -572,8 +576,9 @@ export default function EditTripPage() {
       >
         <style>{RAIL_MENU_STYLES}</style>
         <style>{SCOPED_STYLES}</style>
-        {loading && tripId && <p className="tp-edit-status" role="status" data-testid="edit-trip-loading">載入中⋯</p>}
-        {!loading && saved && (
+        {viewOnly && <p className="tp-form-status">你是檢視成員，只能看</p>}
+        {!viewOnly && (loading || roleUnknown) && tripId && <p className="tp-edit-status" role="status" data-testid="edit-trip-loading">載入中⋯</p>}
+        {!viewOnly && !roleUnknown && !loading && saved && (
           <>
             <FormGroup>
               <FormTextRow

@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useRequireAuth } from '../hooks/useRequireAuth';
+import { canEditTrip, useMyTrips } from '../hooks/useMyTrips';
 import { useTripSegments } from '../hooks/useTripSegments';
 import { useCloseSheet } from '../contexts/SheetRouteContext';
 import { routes } from '../lib/routes';
@@ -60,6 +61,10 @@ function EntryActionForm({ action }: EntryActionPageProps) {
   const { state } = useLocation();
   const close = useCloseSheet();
   const { segmentMap } = useTripSegments(tripId);
+  const { trips, status: tripsStatus } = useMyTrips(auth.user?.id);
+  const trip = trips?.find((it) => it.tripId === tripId);
+  const viewOnly = !!trip && !canEditTrip(trip, auth.user?.id);
+  const roleUnknown = !trips && tripsStatus === 'loading';
 
   const [days, setDays] = useState<DaysApiRow[] | null>(null);
   const [currentDayId, setCurrentDayId] = useState<number | null>(null);
@@ -178,8 +183,15 @@ function EntryActionForm({ action }: EntryActionPageProps) {
   }
 
   if (!auth.user) return null;
+  if (viewOnly) {
+    return (
+      <FormSheet routed title={`${VERB[action]}停留點`} testId="entry-action-page" onClose={close}>
+        <p className="tp-form-status">你是檢視成員，只能看</p>
+      </FormSheet>
+    );
+  }
   const valid = !!tripId && !!entryIdNum;
-  const ready = valid && !loading && !loadError;
+  const ready = valid && !loading && !loadError && !roleUnknown;
 
   return (
     <>
@@ -202,7 +214,7 @@ function EntryActionForm({ action }: EntryActionPageProps) {
         }}
       >
         {!valid && <p className="tp-form-status">找不到這個停留點</p>}
-        {valid && loading && <p className="tp-form-status" role="status" data-testid="entry-action-loading">載入中⋯</p>}
+        {valid && (loading || (roleUnknown && !loadError)) && <p className="tp-form-status" role="status" data-testid="entry-action-loading">載入中⋯</p>}
         {loadError && (
           <div className="tp-form-status" role="alert">
             {loadError}
