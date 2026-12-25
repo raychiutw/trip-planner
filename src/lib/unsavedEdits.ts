@@ -11,11 +11,14 @@ export interface EditTarget {
   poiId?: number | null;
 }
 
-export interface UnsavedEdit extends EditTarget {
+export interface EditDraft {
   base: Fields;
   mine: Fields;
-  failure: SaveFailure;
   turns: Record<string, number>;
+}
+
+export interface UnsavedEdit extends EditTarget, EditDraft {
+  failure: SaveFailure;
   dismissNotice: () => void;
 }
 
@@ -27,7 +30,6 @@ let session = 0;
 let lastTurn = 0;
 
 const keyOf = ({ tripId, entryId, field, poiId }: EditTarget) => `${field}:${entryId}:${poiId ?? ''}:${tripId}`;
-const turnsOf = (fields: readonly string[], turn: number) => Object.fromEntries(fields.map((f) => [f, turn]));
 const notify = () => listeners.forEach((listener) => listener());
 
 function clear(): void {
@@ -52,10 +54,10 @@ export const unsavedEdits = {
   },
   clear,
   nextTurn: () => (lastTurn += 1),
-  keep({ base, mine, failure, ...target }: Omit<UnsavedEdit, 'turns' | 'dismissNotice'>, turn: number, announce: () => () => void): void {
+  keep({ base, mine, turns, failure, ...target }: Omit<UnsavedEdit, 'dismissNotice'>, announce: () => () => void): void {
     const key = keyOf(target);
     const kept = edits.get(key);
-    const fields = Object.keys(mine).filter((f) => turn > Math.max(kept?.turns[f] ?? 0, savedTurns.get(key)?.[f] ?? 0));
+    const fields = Object.keys(mine).filter((f) => turns[f]! > Math.max(kept?.turns[f] ?? 0, savedTurns.get(key)?.[f] ?? 0));
     if (fields.length === 0) return;
     kept?.dismissNotice();
     edits.set(key, {
@@ -63,17 +65,18 @@ export const unsavedEdits = {
       failure,
       base: { ...kept?.base, ...pick(base, fields) },
       mine: { ...kept?.mine, ...pick(mine, fields) },
-      turns: { ...kept?.turns, ...turnsOf(fields, turn) },
+      turns: { ...kept?.turns, ...pick(turns, fields) },
       dismissNotice: announce(),
     });
     notify();
   },
-  saved(target: EditTarget, fields: readonly string[], turn: number): void {
+  saved(target: EditTarget, turns: Record<string, number>): void {
     const key = keyOf(target);
-    savedTurns.set(key, { ...savedTurns.get(key), ...turnsOf(fields, turn) });
+    const before = savedTurns.get(key);
+    savedTurns.set(key, { ...before, ...Object.fromEntries(Object.entries(turns).map(([f, turn]) => [f, Math.max(turn, before?.[f] ?? 0)])) });
     const kept = edits.get(key);
     if (!kept) return;
-    const left = Object.keys(kept.mine).filter((f) => !fields.includes(f) || kept.turns[f]! > turn);
+    const left = Object.keys(kept.mine).filter((f) => !(f in turns) || kept.turns[f]! > turns[f]!);
     if (left.length === 0) {
       take(kept);
       return;

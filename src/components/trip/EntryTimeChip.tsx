@@ -15,6 +15,7 @@ import InlineError from '../shared/InlineError';
 import { useKeepMine } from '../shared/KeepMineModal';
 import { FormGroup, FormTimeRow } from '../form/FormRows';
 import { formatTimeRange } from '../../lib/timelineUtils';
+import { unsavedEdits } from '../../lib/unsavedEdits';
 import UnsavedEditGuard from './UnsavedEditGuard';
 
 const ORDER_ERROR = '結束時間要晚於開始時間。';
@@ -51,9 +52,12 @@ export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, versi
   const editorRef = useRef<HTMLDivElement>(null);
   const mountedRef = useRef(true);
   const discardedRef = useRef(false);
+  const turnsRef = useRef<Record<string, number>>({});
 
   const invalid = outOfOrder(draft);
+  const editTurns = () => pick(turnsRef.current, Object.keys(edits));
   const change = (field: keyof Times, value: string) => {
+    turnsRef.current = { ...turnsRef.current, [field]: unsavedEdits.nextTurn() };
     setEdits(({ [field]: _before, ...rest }) => (value === saved[field] ? rest : { ...rest, [field]: value }));
     if (value === saved[field] || !(field in edits)) setBase((now) => ({ ...now, [field]: saved[field] }));
     setFailure(null);
@@ -69,6 +73,7 @@ export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, versi
     const mine = pick(edit.mine, dirtyFields({ ...saved }, edit.mine)) as Partial<Times>;
     if (Object.keys(mine).length === 0) return;
     discardedRef.current = false;
+    turnsRef.current = edit.turns;
     setEdits(mine);
     setBase(edit.base as Partial<Times>);
     const reason = outOfOrder({ ...saved, ...mine }) ? ORDER : edit.failure.code === ORDER.code ? { status: 400 } : edit.failure;
@@ -79,7 +84,7 @@ export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, versi
   const save = async () => {
     if (!tripId || entryId == null || dirtyFields({ ...saved }, { ...draft }).length === 0) return;
     setSaving(true);
-    const result = await saveCard({ ...saved }, { ...edits }, async (changes, all, seen) => {
+    const result = await saveCard({ base: { ...saved }, mine: { ...edits }, turns: editTurns() }, async (changes, all, seen) => {
       if (outOfOrder(all as unknown as Times)) return { ok: false, ...ORDER };
       const from = seen.fields as unknown as Times;
       const body: Fields = Object.fromEntries(Object.entries(changes).map(([f, value]) => [`${f}_time`, value || null]));
@@ -170,7 +175,7 @@ export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, versi
   leaveRef.current = () => {
     if (!open || discardedRef.current || Object.keys(edits).length === 0) return;
     const blocked = clashing ? { status: 409, clashes: clashLabels } : invalid ? ORDER : null;
-    if (blocked) beginSave({ base: { ...saved, ...base }, mine: { ...edits } }).left(blocked);
+    if (blocked) beginSave({ base: { ...saved, ...base }, mine: { ...edits }, turns: editTurns() }).left(blocked);
     else void save();
   };
   useEffect(() => {

@@ -43,6 +43,7 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
     setBase(next);
   };
   const failureRef = useRef<SaveFailure>({ status: 0 });
+  const turnRef = useRef(0);
   const goneScopeRef = useRef<string | null>(null);
   const writtenForRef = useRef({ poiId, name });
   const autosave = useAutosave<{ note: string }>({
@@ -57,7 +58,7 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
       const mine = (body.note ?? '').trim();
       const { note: seen, base: started } = live.current;
       if (seen !== started && seen !== mine) throw refuse(CLASH);
-      const result = await saveCard({ note: seen }, { note: mine }, async (changes, _all, from) => {
+      const result = await saveCard({ base: { note: seen }, mine: { note: mine }, turns: { note: turnRef.current } }, async (changes, _all, from) => {
         const sent = await updateEntryPoi(tripId, entryId, dayNum, poiId, { ...changes, ...(from.version !== undefined && { expectedVersion: from.version }) });
         if (sent.ok || sent.status !== 404) return sent;
         const poiChanged = await fetchStop<NoteStop>(tripId, entryId).then(({ master }) => master?.poiId !== poiId, () => false);
@@ -87,6 +88,7 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
     const mine = edit.mine.note as string;
     if (mine.trim() === note) return;
     writtenForRef.current = { poiId, name };
+    turnRef.current = edit.turns.note!;
     setDraft(mine);
     rebase(edit.base.note as string);
     setEditing(true);
@@ -105,6 +107,7 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
     setEditing(true);
   };
   const change = (value: string) => {
+    turnRef.current = unsavedEdits.nextTurn();
     setDraft(value);
     patch({ note: value });
   };
@@ -126,7 +129,7 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
   const setAsideRef = useRef<() => void>(() => {});
   setAsideRef.current = () => {
     if (!editing || poiId == null || writtenForRef.current.poiId === poiId) return;
-    if (draft.trim() !== live.current.base) beginSave({ base: { note: live.current.base }, mine: { note: draft } }, writtenForRef.current).left(POI_CHANGED);
+    if (draft.trim() !== live.current.base) beginSave({ base: { note: live.current.base }, mine: { note: draft }, turns: { note: turnRef.current } }, writtenForRef.current).left(POI_CHANGED);
     setEditing(false);
   };
   useLayoutEffect(() => setAsideRef.current(), [poiId]);
@@ -135,11 +138,11 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
   leaveRef.current = () => {
     if (!hasUnsaved()) return;
     if (goneScopeRef.current === scopeKey) {
-      beginSave({ base: {}, mine: {} }).left({ status: 404 });
+      beginSave({ base: {}, mine: {}, turns: {} }).left({ status: 404 });
       return;
     }
     failureRef.current = { status: 0 };
-    const attempt = beginSave({ base: { note: live.current.base }, mine: { note: draft } });
+    const attempt = beginSave({ base: { note: live.current.base }, mine: { note: draft }, turns: { note: turnRef.current } });
     void flush().then((saved) => {
       if (!saved) attempt.left(failureRef.current);
     });

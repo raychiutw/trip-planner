@@ -21,8 +21,8 @@ export function sameValue(a: unknown, b: unknown): boolean {
   return false;
 }
 
-export function pick(fields: Fields, keys: readonly string[]): Fields {
-  return Object.fromEntries(keys.filter((k) => k in fields).map((k) => [k, fields[k]]));
+export function pick<T>(fields: Record<string, T>, keys: readonly string[]): Record<string, T> {
+  return Object.fromEntries(keys.filter((k) => k in fields).map((k) => [k, fields[k]!]));
 }
 
 function groupView(group: readonly string[], side: Fields, base: Fields): Fields {

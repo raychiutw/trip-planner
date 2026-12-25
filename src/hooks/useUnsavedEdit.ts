@@ -2,8 +2,7 @@ import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { dismissToast, showToast } from '../components/shared/Toast';
 import { canReturnToEdit, leftSaveFailure, type SaveFailure } from '../lib/cardSaveFailure';
-import type { Fields } from '../lib/offline/fieldMerge';
-import { unsavedEdits, type CardField, type EditTarget, type UnsavedEdit } from '../lib/unsavedEdits';
+import { unsavedEdits, type CardField, type EditDraft, type EditTarget, type UnsavedEdit } from '../lib/unsavedEdits';
 
 export interface UnsavedTarget {
   tripId: string | null;
@@ -31,13 +30,12 @@ export function useUnsavedEdit({ tripId, entryId, field, poiId, name, ready }: U
     restoreRef.current(edit);
   }, [edit, ready]);
 
-  const beginSave = useCallback((draft: { base: Fields; mine: Fields }, writtenFor = { poiId, name }) => {
-    const turn = unsavedEdits.nextTurn();
+  const beginSave = useCallback((draft: EditDraft, writtenFor = { poiId, name }) => {
     const current = () => tripId != null && entryId != null && unsavedEdits.session() === session.current;
     const target = { tripId: tripId!, entryId: entryId!, field, poiId: writtenFor.poiId };
     return {
       saved() {
-        if (current()) unsavedEdits.saved(target, Object.keys(draft.mine), turn);
+        if (current()) unsavedEdits.saved(target, draft.turns);
       },
       left(failure: SaveFailure) {
         if (!current()) return;
@@ -46,7 +44,7 @@ export function useUnsavedEdit({ tripId, entryId, field, poiId, name, ready }: U
           showToast(message, 'error', 10_000);
           return;
         }
-        unsavedEdits.keep({ ...target, ...draft, failure }, turn, () => {
+        unsavedEdits.keep({ ...target, ...draft, failure }, () => {
           const notice = showToast(message, 'error', 10_000, {
             label: '回去處理',
             onClick: () => navigate(...unsavedEdits.placeOf(target)),

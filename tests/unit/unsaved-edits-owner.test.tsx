@@ -10,8 +10,7 @@ import { reloadOnNewWorker } from '../../src/lib/reloadOnNewWorker';
 import { unsavedEdits } from '../../src/lib/unsavedEdits';
 
 const keep = (dismissNotice = () => undefined) => unsavedEdits.keep(
-  { tripId: 't1', entryId: 1, field: 'time', base: { end: '10:30' }, mine: { end: '11:15' }, failure: { status: 500 } },
-  unsavedEdits.nextTurn(),
+  { tripId: 't1', entryId: 1, field: 'time', base: { end: '10:30' }, mine: { end: '11:15' }, turns: { end: unsavedEdits.nextTurn() }, failure: { status: 500 } },
   () => dismissNotice,
 );
 const kept = () => unsavedEdits.ofTrip('t1').length;

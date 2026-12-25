@@ -370,6 +370,52 @@ describe('舊的儲存失敗較晚回來', () => {
     expect(screen.getByTestId('timeline-rail-note-value-1').textContent).toContain('新的一段');
     expect(unsavedEdits.ofTrip('t1')).toEqual([]);
   });
+
+  it.each(['重試後存好', '離開又失敗'])('時間：帶回來的舊內容%s，後來輸入的還在', async (then) => {
+    const { first, second } = twoSaves();
+    open();
+    editTime(); await leave(); await home();
+    editEnd('12', '30'); await leave();
+    await first.fail(); await back(); await second.fail();
+    expect(times()).toEqual(['09:00，開始時間', '11:15，結束時間']);
+    if (then === '重試後存好') {
+      mutations.updateEntry.mockImplementation(() => ok(4));
+      await press('重試');
+    } else {
+      mutations.updateEntry.mockImplementation(() => fail(500));
+      await leave(); await home();
+    }
+    expect(times()).toEqual(['09:00，開始時間', '12:30，結束時間']);
+  });
+
+  it.each(['重試後存好', '離開又失敗'])('備註：帶回來的舊內容%s，後來寫的還在', async (then) => {
+    const { first, second } = twoSaves(mutations.updateEntryPoi);
+    open();
+    editNote('舊的一段'); await leave(); await home();
+    editNote('新的一段'); await leave();
+    await first.fail(); await back(); await second.fail();
+    expect(noteInput()!.value).toBe('舊的一段');
+    if (then === '重試後存好') {
+      mutations.updateEntryPoi.mockImplementation(() => ok(4));
+      await press('重試');
+    } else {
+      mutations.updateEntryPoi.mockImplementation(() => fail(500));
+      await leave(); await home();
+    }
+    expect(noteInput()!.value).toBe('新的一段');
+  });
+
+  it('時間：帶回來的舊內容改了另一欄才存好，同一欄後來輸入的還在', async () => {
+    const { first, second } = twoSaves();
+    open();
+    editTime(); await leave(); await home();
+    editEnd('12', '30'); await leave();
+    await first.fail(); await back(); await second.fail();
+    pick('開始', '08', '00');
+    mutations.updateEntry.mockImplementation(() => ok(4));
+    await press('完成');
+    expect(times()).toEqual(['08:00，開始時間', '12:30，結束時間']);
+  });
 });
 
 describe('寫備註時主要景點被換掉', () => {
