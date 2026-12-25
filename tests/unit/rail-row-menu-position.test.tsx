@@ -1,4 +1,3 @@
-/** 選單整份留在畫面內：下方不夠就往上翻，靠邊的觸發鈕不會讓選單超出去。 */
 import { useRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';

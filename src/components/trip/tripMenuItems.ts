@@ -1,7 +1,6 @@
 import type { TripDownloadFormat } from '../print/downloadTrip';
 import { joinMenuGroups, type RailMenuItem } from './RailRowMenu';
 
-/** 行程選單的動作。沒有權限的不要傳，選單就不會出現那一項。 */
 export interface TripMenuActions {
   onShare?: (tripId: string) => void;
   onCollab?: (tripId: string) => void;
@@ -14,14 +13,12 @@ export interface TripMenuActions {
   onHistory?: (tripId: string) => void;
   onArchive?: (tripId: string) => void;
   archived?: boolean;
-  /** 只有行程卡提供刪除。 */
   onDelete?: (tripId: string) => void;
 }
 
 type Item = Extract<RailMenuItem, { kind: 'item' }>;
 type Icon = NonNullable<Item['icon']>;
 
-/** 行程詳情與行程卡共用的選單內容；`context` 是右鍵與長按用的精簡版。 */
 export function tripMenuItems(tripId: string, a: TripMenuActions, testIdPrefix: string): { full: RailMenuItem[]; context: RailMenuItem[] } {
   const item = (label: string, icon: Icon, key: string, run?: (tripId: string) => void): (Item & { icon: Icon })[] =>
     run ? [{ kind: 'item', label, icon, testid: `${testIdPrefix}-${key}-${tripId}`, onSelect: () => run(tripId) }] : [];

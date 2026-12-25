@@ -27,12 +27,10 @@ export interface NoteField {
 
 export interface NoteSectionSpec {
   key: NoteSection;
-  /** 讀取回應裡的欄位名。 */
   dataKey: keyof NotesAggregate;
   title: string;
   icon: string;
   tone: 'accent' | 'caramel' | 'cocoa' | 'urgent';
-  /** 新增時的預設值；其餘欄位是空字串。 */
   defaults?: NoteFields;
   requiredAny?: readonly string[];
   groups: readonly { title?: string; fields: readonly NoteField[] }[];
@@ -188,7 +186,6 @@ export const rowName = (spec: NoteSectionSpec, row: NoteRow): string => spec.row
 
 const fieldsOf = (spec: NoteSectionSpec) => spec.groups.flatMap((group) => group.fields);
 
-/** 表單裡的值：沒填的一律是空字串。 */
 export function draftOf(spec: NoteSectionSpec, row: NoteRow | null): NoteFields {
   const source = row ?? spec.defaults ?? {};
   return Object.fromEntries(fieldsOf(spec).map(({ key, type }) => {
@@ -209,7 +206,6 @@ export function missingRequired(spec: NoteSectionSpec, draft: NoteFields): boole
 
 export const isBotManaged = (row: NoteRow): boolean => row.managedBy === 'ai' || (!row.managedBy && row.aiGenerated === 1);
 
-/** 檢視成員沒有表單可以點開，清單直接列出有填的欄位。 */
 export function filledLines(spec: NoteSectionSpec, row: NoteRow): string[] {
   const title = spec.rowTitle(row);
   return spec.groups.flatMap((group) => group.fields.flatMap(({ key, label, type, options }) => {

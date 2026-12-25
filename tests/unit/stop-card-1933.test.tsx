@@ -1,4 +1,3 @@
-/** 停留點卡片（#1933）：收合只有重點、展開在同一張卡片裡、檢視成員不能編輯。 */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, within, act, waitFor } from '@testing-library/react';
 import { createMemoryRouter, Link, MemoryRouter, RouterProvider } from 'react-router-dom';

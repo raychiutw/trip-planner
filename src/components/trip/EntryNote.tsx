@@ -1,4 +1,3 @@
-/** 停留點卡片裡的備註：正選地點的備註（per-POI note），點了就地編輯，離開欄位就是儲存。 */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { updateEntryPoi } from '../../lib/entryMutations';
@@ -13,7 +12,6 @@ interface NoteTarget {
   tripId: string | null;
   entryId: number | null;
   dayNum: number | null;
-  /** 正選地點；沒有就不能編輯。 */
   poiId: number | null;
   note: string;
 }
@@ -88,7 +86,6 @@ export function EntryNote({ entryId, canEdit, edit }: { entryId: number; canEdit
     refocusRef.current = true;
     void edit.close().then((saved) => { if (!saved) refocusRef.current = false; });
   };
-  // 讓按鈕不搶走欄位的焦點，否則還沒按到就先因為離開欄位而存檔關閉。
   const keepFocus = (e: React.MouseEvent) => e.preventDefault();
 
   if (edit.editing) {
@@ -132,7 +129,6 @@ export function EntryNote({ entryId, canEdit, edit }: { entryId: number; canEdit
   }
 
   if (!note && !canEdit) return null;
-  // 有連結的備註不能整塊當按鈕：鍵盤改走「…」的「編輯備註」。
   const asButton = canEdit && !/https?:\/\/|www\.|\]\(/i.test(note);
   return (
     <div

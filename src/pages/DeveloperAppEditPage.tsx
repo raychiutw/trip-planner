@@ -36,7 +36,6 @@ const toDraft = (app: App): Draft => ({
 const uriLines = (text: string) => text.split('\n').map((value, i) => ({ value: value.trim(), line: i + 1 })).filter(({ value }) => value);
 const sameList = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((v) => b.includes(v));
 
-/** 只帶改過的欄位。 */
 function changes(app: App, draft: Draft): PatchBody {
   const body: PatchBody = {};
   const uris = uriLines(draft.uris).map(({ value }) => value);
@@ -54,7 +53,6 @@ function changes(app: App, draft: Draft): PatchBody {
   return body;
 }
 
-/** api 的欄位錯誤（訊息以欄位名開頭）轉成該欄的說明；認不出欄位時回 null。 */
 function fieldError(message: string | undefined, draft: Draft): Partial<Record<Field, string>> | null {
   const field = FIELDS.find((f) => message?.startsWith(f));
   if (!field || !message) return null;

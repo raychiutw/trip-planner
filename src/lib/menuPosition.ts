@@ -1,4 +1,3 @@
-/** 版面可用寬：傳統捲軸佔掉的寬度不算。 */
 export function layoutWidth(): number {
   return document.documentElement.getBoundingClientRect().width || window.innerWidth;
 }

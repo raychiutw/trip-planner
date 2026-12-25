@@ -7,7 +7,6 @@ import { formatDateWithWeekday } from '../../lib/formDate';
 
 const ExpandedRowContext = createContext<{ openId: string | null; setOpenId: (id: string | null) => void } | null>(null);
 
-/** 同一組可以有很多列，同時只展開一列。 */
 function useExpanded(id: string) {
   const [ownOpenId, setOwnOpenId] = useState<string | null>(null);
   const group = useContext(ExpandedRowContext);
@@ -38,21 +37,13 @@ export function FormGroup({ title, note, noteTone, children, testId }: { title?:
 
 export interface FormRowProps {
   label: ReactNode;
-  /** 名稱下方的小字。 */
   detail?: ReactNode;
-  /** 右側的值。 */
   value?: ReactNode;
-  /** 右側的按鈕等可操作內容；有 onPress 的列不能放。 */
   accessory?: ReactNode;
-  /** 左側的圖示或編號。 */
   leading?: ReactNode;
-  /** 給了就是整列可按，右側有 ›。 */
   onPress?: () => void;
-  /** 和 onPress 相同，但整列是連結。 */
   to?: string;
-  /** 整列是動作（例如「加到最後」）：柔褐字、沒有 ›。 */
   action?: boolean;
-  /** 和 action 一起用：刪除等無法復原的動作，紅字。 */
   danger?: boolean;
   disabled?: boolean;
   testId?: string;
@@ -89,12 +80,10 @@ function FormField({ error, children }: { error?: string; children: (aria: { 'ar
   );
 }
 
-/** 整列就是輸入框；名稱給螢幕閱讀器，畫面上看 placeholder。 */
 export function FormTextRow({ label, value, onChange, testId, error, ...rest }: FieldProps<InputHTMLAttributes<HTMLInputElement>>) {
   return <FormField error={error}>{(aria) => <input type="text" {...rest} {...aria} className="tp-form-input" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} data-testid={testId} />}</FormField>;
 }
 
-/** 左邊看得到名稱、右邊直接輸入的列。 */
 export function FormInputRow({ label, ariaLabel = label, value, onChange, testId, ...rest }: Omit<FieldProps<InputHTMLAttributes<HTMLInputElement>>, 'error'> & { ariaLabel?: string }) {
   return (
     <label className="tp-form-line tp-form-input-line">
@@ -110,7 +99,6 @@ export function FormTextAreaRow({ label, value, onChange, testId, error, rows = 
 
 interface PickerRowProps {
   label: string;
-  /** 螢幕閱讀器用的完整名稱，預設等於 label。 */
   ariaLabel?: string;
   text: string;
   isPlaceholder: boolean;
@@ -164,7 +152,6 @@ interface DateTimeRowProps {
   testId?: string;
 }
 
-/** 值是 `YYYY-MM-DD`；month 是還沒選日期時先翻到哪一天的月份。 */
 export function FormDateRow({ value, onChange, min, max, month, clearable = false, placeholder = '選擇', ...row }: DateTimeRowProps & { min?: string; max?: string; month?: string; clearable?: boolean }) {
   return (
     <PickerRow {...row} text={value ? formatDateWithWeekday(value) : placeholder} isPlaceholder={!value}>
@@ -180,7 +167,6 @@ export function FormDateRow({ value, onChange, min, max, month, clearable = fals
   );
 }
 
-/** 值是 `HH:MM`，沒填是空字串。 */
 export function FormTimeRow({ value, onChange, minuteStep, clearable = false, placeholder = '選擇', ...row }: DateTimeRowProps & { minuteStep?: number; clearable?: boolean }) {
   return (
     <PickerRow {...row} text={value || placeholder} isPlaceholder={!value}>
@@ -240,7 +226,6 @@ export function FormCheckRow({ label, detail, checked, onChange, disabled, testI
   );
 }
 
-/** 單選清單的一列；同一組給同樣的 name，選中時右側有 ✓。 */
 export function FormChoiceRow({ name, label, detail, leading, value, checked, onSelect, disabled, testId }: { name: string; label: ReactNode; detail?: ReactNode; leading?: ReactNode; value?: ReactNode; checked: boolean; onSelect: () => void; disabled?: boolean; testId?: string }) {
   return (
     <label className={`tp-form-line${disabled ? ' is-disabled' : ''}`}>

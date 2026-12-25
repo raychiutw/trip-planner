@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { useBackgroundLocation } from '../contexts/SheetRouteContext';
 import { routes } from '../lib/routes';
 
-/** 整趟行程的排序模式（網址 `/trips?selected=<id>&sort=1`）：每一天的停留點都能拖曳。 */
 export function useStopSort(tripId: string | null | undefined, canEdit: boolean) {
   const { pathname, search } = useBackgroundLocation();
   const navigate = useNavigate();

@@ -1,6 +1,5 @@
 import { useEffect, type RefObject } from 'react';
 
-/** 停留點視窗下一步的標題列與錯誤橫幅：按鈕畫在視窗上，狀態在那一步自己手上。 */
 export interface StepBar {
   disabled: boolean;
   busy: boolean;

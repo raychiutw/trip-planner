@@ -49,7 +49,6 @@ export default function TripCardMenu({ tripId, contextTargetRef, onDeleteKey, hi
     <>
       <style>{RAIL_MENU_STYLES}{SCOPED_STYLES}</style>
       <RailRowMenu
-        // 同一趟行程的卡片與側欄列各有一份選單，id 不能相同，否則「…」會開到側欄那份。
         menuId={`${hideTrigger ? 'sidebar-trip-menu' : 'trip-card-menu'}-${tripId}`}
         menuTestid={`trip-card-menu-${tripId}`}
         label="行程"

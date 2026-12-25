@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-/** 存失敗後只在真的斷線又恢復時自動重送；其他請求成功不算，否則會一直重送同一筆（#1933）。 */
 import { it, expect, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useAutosave } from '../../src/hooks/useAutosave';

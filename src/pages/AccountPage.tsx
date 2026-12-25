@@ -172,7 +172,6 @@ const SCOPED_STYLES = `
   display: block;
 }
 
-/* 設定列和 App 相同：列高 60、分組標題 13、右側的值與小字 15。 */
 .tp-account-groups .tp-form-group { margin: 0; }
 .tp-account-groups .tp-form-group-title { font-size: 0.8125rem; color: var(--color-muted); }
 .tp-account-groups .tp-form-line { min-height: var(--list-row-min-h); }

@@ -11,13 +11,10 @@ import { changedFields, combineDateTime, draftOf, missingRequired, rowName, spli
 export interface NoteSheetProps {
   tripId: string;
   spec: NoteSectionSpec;
-  /** null＝新增。 */
   row: NoteRow | null;
-  /** 日期還沒填時，月曆先翻到這一天的月份。 */
   month?: string;
   onSaved: (row: NoteRow) => void;
   onDeleted: () => void;
-  /** 旅伴先改過：重讀清單，讓 row 換成最新的一份。 */
   onStale: () => Promise<void>;
   onClose: () => void;
 }

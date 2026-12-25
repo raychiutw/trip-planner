@@ -54,10 +54,6 @@ function spread(pins: MapPin[], zoom: number): MarkerPlacement[] {
   });
 }
 
-/**
- * 每個停留點在這個縮放層級要畫在哪裡。太近的合併成一筆；選中的一律單獨一筆。
- * 放大到 SPLIT_MAX_ZOOM 仍分不開的停留點，從 SPREAD_ZOOM 起在原地攤開，不必再放大也選得到。
- */
 export function placeMarkers(pins: MapPin[], zoom: number, focusId?: number): MarkerPlacement[] {
   const places = zoom >= SPREAD_ZOOM
     ? groupByDistance(pins, (pin) => pin, Math.max(zoom, SPLIT_MAX_ZOOM))
@@ -104,7 +100,6 @@ export function tapAreas(discs: MarkerDisc[]): Point[][] {
   });
 }
 
-/** 點合併標記後的鏡頭：放大到分出最多顆，又不會把成員推出畫面。 */
 export function splitView(pins: MapPin[], currentZoom: number): { center: Coord; zoom: number } {
   const lats = pins.map((p) => p.lat);
   const lngs = pins.map((p) => p.lng);

@@ -5,7 +5,6 @@ import type { TripMenuActions } from '../components/trip/tripMenuItems';
 import { routes } from '../lib/routes';
 import { canEditTrip, isTripOwner, type MyTrip } from './useMyTrips';
 
-/** 依使用者在這趟行程的權限，組出行程選單的動作。行程還沒載入時只有檢視的項目。 */
 export function useTripMenuActions({ userId, onArchive, onDelete }: {
   userId: string | null | undefined;
   onArchive?: (tripId: string) => void;

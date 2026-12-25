@@ -1,4 +1,3 @@
-/** 管理地點：停留點的正選與備選，以及各自的分類、訂位、備註。 */
 import Icon from '../shared/Icon';
 import MarkdownText from '../shared/MarkdownText';
 import { FormGroup, FormRow } from '../form/FormRows';

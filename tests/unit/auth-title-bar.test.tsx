@@ -1,4 +1,3 @@
-/** #1922：登入、註冊與授權頁只換標題列。 */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';

@@ -9,7 +9,6 @@ const stop = (id, dayId, sortOrder, title) => ({
   master: { ...template.master, poiId: id, name: title }, stopPois: [{ ...template.stopPois[0], poiId: id, name: title }],
 });
 
-/** 行為和 API 相同的行程：batch 只改收到的欄位，讀取時依 sort_order、id 排序。 */
 async function setup(page, stops) {
   await setupApiMocks(page);
   const batches = [];

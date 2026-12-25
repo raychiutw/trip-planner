@@ -1,5 +1,4 @@
 // @ts-check
-/** #1914：搜尋欄的外形與操作在每一頁都相同；手機常駐，720 以上行程搜尋放側欄。 */
 import { test, expect } from '@playwright/test';
 const { setupApiMocks } = require('./api-mocks');
 const { SCENES, openScene } = require('./hig-scene-fixtures');

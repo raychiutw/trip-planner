@@ -27,7 +27,6 @@ export interface TripSelectProps<V extends string | number> {
   id?: string;
   /** 'default' = 44px form field; 'pill' = 32px compact toolbar pill; 'menu' = 表單列裡的選單欄位（無底、上下箭頭）; 'value' = 36px 灰底膠囊。 */
   variant?: 'default' | 'pill' | 'menu' | 'value';
-  /** 按鈕上顯示的短字（例如 NT$）；讀屏仍念完整選項。 */
   display?: string;
 }
 

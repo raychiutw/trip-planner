@@ -141,7 +141,6 @@ export const ENTRY_TIME_CHIP_STYLES = `
 .tp-rail-time-chip span { text-decoration: underline dotted 1px; text-underline-offset: 5px; }
 .tp-rail-time-chip.is-empty { font-weight: 400; color: var(--color-muted); }
 .tp-rail-time-chip:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; border-radius: var(--radius-sm); }
-/* DOM 緊接在時間後面，畫面上排在整列下方。 */
 .tp-rail-time-edit {
   order: 1; flex: 1 0 100%; min-width: 0;
   margin: 0 -12px 8px -16px;

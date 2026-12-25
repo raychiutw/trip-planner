@@ -17,7 +17,6 @@ export interface ExpenseSheetProps {
   initialDraft: ExpenseDraft;
   ledger: ExpenseLedger;
   currencies: readonly CatalogCurrency[];
-  /** 回傳是否存好；存好後由外層關閉視窗。 */
   onSubmit: (draft: ExpenseDraft, evaluation: DraftEvaluation) => Promise<boolean>;
   onClose: () => void;
 }

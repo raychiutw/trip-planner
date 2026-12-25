@@ -233,11 +233,9 @@ function FavoriteCard({ row, selecting, isSelected, isDeleting, disabled, onTogg
   selecting: boolean;
   isSelected: boolean;
   isDeleting: boolean;
-  /** 有收藏正在移除，所有列先不能操作。 */
   disabled: boolean;
   onToggle: (id: number, range: boolean) => void;
   onCardClick: (e: MouseEvent<HTMLElement>, id: number) => void;
-  /** 進入多選並勾好這一筆。 */
   onSelect: (id: number) => void;
   /** 對這張卡（已在選取中則對整組選取）開「移除收藏」確認。 */
   onRequestDelete: (id: number) => void;

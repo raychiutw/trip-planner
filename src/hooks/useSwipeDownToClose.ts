@@ -9,7 +9,6 @@ function startsInScrolledContent(target: Element, panel: HTMLElement): boolean {
   return false;
 }
 
-/** 手指往下拖動面板；放開時超過 90px 就呼叫 onClose，不到就彈回。內容捲到頂才開始拖。 */
 export function useSwipeDownToClose(panelRef: RefObject<HTMLElement | null>, onClose: () => void, enabled = true): void {
   useEffect(() => {
     const panel = panelRef.current;

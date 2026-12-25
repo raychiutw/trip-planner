@@ -6,7 +6,6 @@ import { POI_TYPE_LABELS } from './poiCategory';
 
 export type TripAuditEntry = components['schemas']['Trips_AuditEntry'];
 
-/** 一次讀取的筆數，和 App 相同。 */
 export const AUDIT_LIMIT = 50;
 
 const ACTIONS: Record<string, string> = { insert: '新增', update: '更新', delete: '刪除', error: '錯誤' };
@@ -173,12 +172,10 @@ const VALUES: Record<string, Record<string, string>> = {
   template: { verification: '驗證信', 'forgot-password': '重設密碼信', 'reset-password-confirm': '密碼已重設通知', invitation: '共編邀請信', trigger: '背景工作' },
 };
 
-/** 「更新 · 停留點」；沒收錄的資料表寫「其他資料」。 */
 export function auditTitle(entry: TripAuditEntry): string {
   return `${ACTIONS[entry.action] ?? '未知'} · ${TABLES[entry.tableName] ?? '其他資料'}`;
 }
 
-/** 「system」是系統；`pat:`、`mcp:` 是第三方工具的憑證代號。 */
 export function auditActor(changedBy: string | null): string {
   if (!changedBy || changedBy === 'system') return '系統';
   return /^(pat|mcp):/.test(changedBy) ? '第三方工具' : changedBy;
@@ -234,7 +231,6 @@ const line = (format: typeof change) => ([key, value]: [string, unknown]) => {
   return `${fieldLabel(field)}: ${format(field, value)}`;
 };
 
-/** 差異；沒有差異就寫快照，再沒有就寫失敗原因。 */
 export function auditLines(entry: TripAuditEntry): string[] {
   const diff = parseFields(entry.diffJson);
   if (diff.length > 0) return diff.slice(0, 4).map(line(change));
@@ -258,7 +254,6 @@ export interface AuditDay {
   rows: { entry: TripAuditEntry; time: string }[];
 }
 
-/** 依當地日期分組，順序照 api（最新在前）。 */
 export function groupAuditByDay(entries: TripAuditEntry[]): AuditDay[] {
   const days: AuditDay[] = [];
   for (const entry of entries) {

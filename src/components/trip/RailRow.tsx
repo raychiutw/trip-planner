@@ -205,7 +205,6 @@ export const RailRow = memo(function RailRow({ entry, index, expanded, onToggle,
       >
         <span className="tp-rail-dot" aria-hidden="true">{stopNumber}</span>
         <div className="tp-rail-card" data-testid={entry.id != null ? `timeline-rail-card-${entry.id}` : undefined}>
-          {/* 卡片頭不能是 role="button"：裡面有時間、「…」等按鈕，會被輔助技術吞掉。 */}
           <div
             ref={headRef}
             className="tp-rail-head"

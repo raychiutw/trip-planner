@@ -20,7 +20,7 @@ import { pickTime } from './__helpers__/tripTimePicker';
 const navigateSpy = vi.fn();
 // 穩定 reference — 每 render 回新 object 會讓依賴 auth.user 的 load effect
 // 無限重跑（loading 閃爍，confirm 鈕時有時無）
-const AUTH_RESULT = { user: { email: 'user@test.com' }, loading: false };
+const AUTH_RESULT = { user: { id: 'u1', email: 'user@test.com' }, loading: false };
 vi.mock('../../src/hooks/useRequireAuth', () => ({
   useRequireAuth: () => AUTH_RESULT,
 }));

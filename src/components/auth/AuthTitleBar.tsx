@@ -12,7 +12,6 @@ const STYLES = `
 export default function AuthTitleBar({ title, leading, split = false }: {
   title: string;
   leading?: { kind: 'close' | 'back'; href: string; label: string; testId?: string };
-  /** 桌機右半是品牌畫面：標題列只佔左半。 */
   split?: boolean;
 }) {
   return (

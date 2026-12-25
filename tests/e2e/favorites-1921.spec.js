@@ -1,5 +1,4 @@
 // @ts-check
-/** 收藏的排序、清單、篩選與多選（#1921）：量實際畫面與導覽。 */
 import { test, expect } from '@playwright/test';
 const { setupApiMocks } = require('./api-mocks');
 const { SCENES, setupSceneExtras } = require('./hig-scene-fixtures');

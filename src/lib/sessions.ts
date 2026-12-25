@@ -16,7 +16,6 @@ export async function fetchSessions(): Promise<SessionRow[]> {
   return (unwrap(await typedApi.get('/api/account/sessions')) as unknown as { sessions: SessionRow[] }).sessions;
 }
 
-/** 七天內的相對時間；更早或在未來時是 null。 */
 export function relativeTime(iso: string): string | null {
   const minutes = Math.floor((Date.now() - (parseUtcDate(iso)?.getTime() ?? NaN)) / 60_000);
   if (!(minutes >= 0) || minutes >= 7 * 24 * 60) return null;
@@ -28,7 +27,6 @@ export function relativeTime(iso: string): string | null {
 
 const dateOf = (date: Date) => `${date.getFullYear()}/${date.getMonth() + 1}/${date.getDate()}`;
 
-/** 帳號頁面列表用的時間，寫法和 App 的 humanAccountTime 相同。 */
 export function accountTime(iso: string): string {
   const date = parseUtcDate(iso);
   return relativeTime(iso) ?? (date ? dateOf(date) : iso);

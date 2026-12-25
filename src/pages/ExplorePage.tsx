@@ -494,12 +494,9 @@ export default function ExplorePage() {
   const pendingRef = useRef(new Map<string, Promise<SearchResults>>());
   const loadingMoreKeysRef = useRef(new Set<string>());
   const requestRef = useRef(0);
-  /** 清單上的結果屬於哪一次查詢；清單清空時是 null。 */
   const shownScopeRef = useRef<SearchScope | null>(restored?.searchScope ?? null);
-  /** 已送出的搜尋文字；空字串代表正在看推薦景點。 */
   const [submitted, setSubmitted] = useState(restored?.showsSearch ? restored.searchScope?.query ?? '' : '');
   const [showsSearch, setShowsSearch] = useState(restored?.showsSearch ?? false);
-  /** 搜尋中換了地區、還沒用新地區查。 */
   const [regionChanged, setRegionChanged] = useState(false);
   /** 下一頁 token（null = 沒有更多）。Google Text Search 每頁 20 筆。 */
   const [nextPageToken, setNextPageToken] = useState<string | null>(restored?.nextPageToken ?? null);
@@ -584,7 +581,6 @@ export default function ExplorePage() {
     await show({ query: q, region }, true);
   }
 
-  /** 看推薦時換成新地區的推薦。搜尋中不自動重查：查過的直接顯示，沒查過就清掉舊地區的結果，等使用者按下再查。 */
   function changeRegion(next: string) {
     if (next === region) return;
     setRegion(next);
@@ -650,7 +646,6 @@ export default function ExplorePage() {
     return () => io.disconnect();
   }, [loadMoreResults, loadMoreError, results.length, nextPageToken, pagesLoaded]);
 
-  /** 清空文字＝結束搜尋，回到目前地區的推薦景點。 */
   function handleQueryChange(next: string) {
     setQuery(next);
     setQueryError(null);

@@ -11,7 +11,6 @@ import { MovableSlot } from '../shell/MovableHost';
 import DiscardPrompt from './DiscardPrompt';
 import FormTitleBar, { type FormTitleBarProps } from './FormTitleBar';
 
-/** pending＝還有變更沒存；flush 存完它們，回傳是否成功；discard 在使用者選「捨棄變更」時呼叫。 */
 export interface FormAutosave {
   readonly pending: boolean;
   flush: () => Promise<boolean>;
@@ -23,12 +22,9 @@ export interface FormSheetStep {
   onBack: () => void;
   content: ReactNode;
   testId?: string;
-  /** 這一步有自己的網址：瀏覽器上一頁直接退回上一步。 */
   routed?: boolean;
-  /** 給了就是「左 ✕ 右 ✓」，沒給是「左 ‹」。 */
   confirm?: FormTitleBarProps['confirm'];
   action?: FormTitleBarProps['action'];
-  /** 這一步有還沒送出的內容：退回前先問是否捨棄。 */
   dirty?: boolean;
   error?: string | null;
   errorTestId?: string;
@@ -39,20 +35,14 @@ export interface FormSheetProps {
   title: string;
   testId: string;
   onClose: () => void;
-  /** 按 ✓ 才送出的表單：左 ✕ 右 ✓。submit 與 autosave 都沒給＝只供檢視，只有右上一顆 ✕。 */
   submit?: { label: string; onSubmit: () => void; disabled?: boolean; busy?: boolean; testId?: string; text?: boolean };
-  /** 自動儲存的表單：只有 ✓（讀作「完成」）。 */
   autosave?: FormAutosave & { testId?: string };
-  /** 選了就關閉的清單：左上放 ✕（讀作「關閉」）。 */
   closeAt?: 'start';
-  /** 使用者改過內容：離開前先問是否捨棄。 */
   dirty?: boolean;
   error?: string | null;
   errorTestId?: string;
   onRetry?: () => void;
-  /** 在同一個視窗推入的下一步。 */
   step?: FormSheetStep | null;
-  /** 這個視窗有自己的網址（由 SheetRoutes 畫出）。 */
   routed?: boolean;
   children: ReactNode;
 }
@@ -60,7 +50,6 @@ export interface FormSheetProps {
 interface Leave {
   go: () => void;
   stay?: () => void;
-  /** 只離開目前這一步，視窗還開著。 */
   stepOnly?: boolean;
 }
 

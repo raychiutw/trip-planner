@@ -1,4 +1,3 @@
-/** #1917：行程與停留點選單的項目、順序、分組、圖示與權限（和 App 相同，見 DESIGN.md「選單」）。 */
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
@@ -19,7 +18,6 @@ vi.mock('../../src/components/print/downloadTrip', () => ({ downloadTrip }));
 
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.clearAllMocks(); });
 
-/** 選單內容：每組一個陣列；`~` 是變淡的項目。 */
 function groups(menu: HTMLElement) {
   const out: string[][] = [[]];
   for (const el of menu.querySelectorAll<HTMLElement>('[role="separator"], [role="menuitem"]')) {
@@ -28,7 +26,6 @@ function groups(menu: HTMLElement) {
   }
   return out;
 }
-/** 圖示以組為單位：整組有，或整組沒有。 */
 function mixedIconGroups(menu: HTMLElement) {
   const out: Set<boolean>[] = [new Set()];
   for (const el of menu.querySelectorAll('[role="separator"], [role="menuitem"]')) {

@@ -1,8 +1,4 @@
 // @ts-check
-/**
- * #1915：編輯、移動、複製停留點的開啟方式。
- * 手機是底部視窗，720 以上在右欄；網址不變，關閉後回到原位；縮放不丟輸入；同時只有一個視窗。
- */
 import { test, expect } from '@playwright/test';
 const { setupApiMocks, MOCK_TRIPS_LIST } = require('./api-mocks');
 const { layoutWidth } = require('./_helpers/layout-width');

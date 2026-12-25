@@ -1,4 +1,3 @@
-/** 編輯地點資訊：這個停留點裡單一地點的分類、訂位與備註，按 ✓ 才存。 */
 import { useState } from 'react';
 import { FormGroup, FormRow, FormTextAreaRow, FormTextRow } from '../form/FormRows';
 import { TripSelect } from '../TripSelect';

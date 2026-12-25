@@ -46,11 +46,9 @@ interface SegmentPatchBody {
   noTravel?: boolean;
 }
 
-/** 目前存在伺服器上的（或已送出的）選擇。 */
 interface Choice {
   key: string;
   otherName: string;
-  /** 手動填的分鐘；自動計算是空字串。 */
   min: string;
 }
 
@@ -117,7 +115,6 @@ export default function TravelPillDialog({
     void autosave.flush();
   };
 
-  /** 換方式一律重算；選回已經存好的那一種時，還原它的分鐘就好。 */
   const selectMethod = (next: TravelMethod) => {
     const back = next.key === saved.key;
     setKey(next.key);
@@ -141,7 +138,6 @@ export default function TravelPillDialog({
     if (saved.min !== '') send({ key, otherName: '', min: '' }, { mode: method.mode, submode: method.submode });
   };
 
-  // 手動填的內容還沒送出：「其他」要名稱與分鐘都有；自動的方式留空表示不改。
   const uncommitted = !!method && (needsMin
     ? key !== saved.key || otherName.trim() !== saved.otherName || min.trim() !== saved.min
     : manual && min.trim() !== '' && min.trim() !== saved.min);

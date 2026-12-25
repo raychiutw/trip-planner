@@ -29,6 +29,7 @@ const submit = () => page.getByTestId('add-stop-confirm');
 const heading = () => page.getByTestId('add-stop-page').getByRole('heading', { level: 2 });
 const pickSearch = async () => {
   await page.getByTestId('add-stop-search-input').fill('沖繩');
+  await page.keyboard.press('Enter');
   await page.getByRole('checkbox', { name: '沖繩美麗海水族館' }).check();
 };
 const drag = async () => {
@@ -58,6 +59,29 @@ test('搜尋選的和自訂點一次加入：依序兩筆、當天交通只重�
   expect(of(/recompute-travel$/)).toHaveLength(1);
   const added = of(/\/entries$/).filter((c) => c.method === 'POST');
   expect(added.map((c) => [c.path.split('/').at(-2), c.body.name, c.body.source])).toEqual([['2', '沖繩美麗海水族館', 'google'], ['2', '集合點', 'custom']]);
+});
+
+test('地點打字與換地區都不查；按 Enter 或按鈕各查一次，查過的不重查', async () => {
+  await page.goto(`${URL_}?day=1`);
+  const region = async (/** @type {string} */ from, /** @type {string} */ to) => {
+    await page.getByRole('button', { name: new RegExp(`^地區.*${from}`) }).click();
+    await page.getByRole('option', { name: to }).click();
+  };
+  const result = page.getByRole('checkbox', { name: '沖繩美麗海水族館' });
+  await page.getByTestId('add-stop-search-input').pressSequentially('水族館', { delay: 40 });
+  await page.waitForTimeout(600);
+  expect(of(/poi-search$/)).toHaveLength(0);
+  await page.keyboard.press('Enter');
+  await result.check();
+  await region('全部地區', '沖繩');
+  await expect(page.getByRole('group', { name: '其他已選的地點' })).toContainText('沖繩美麗海水族館');
+  await page.waitForTimeout(600);
+  expect(of(/poi-search$/)).toHaveLength(1);
+  await page.getByRole('button', { name: '在「沖繩」搜尋「水族館」' }).click();
+  await expect(page.getByRole('group', { name: '已選 1 個' })).toBeVisible();
+  await region('沖繩', '全部地區');
+  await expect(page.getByRole('group', { name: '已選 1 個' })).toBeVisible();
+  expect(of(/poi-search$/)).toHaveLength(2);
 });
 
 test('地址打字時不查；按 Enter 查一次，選候選後地圖移過去，拖開後寫「附近」以外的位置', async () => {

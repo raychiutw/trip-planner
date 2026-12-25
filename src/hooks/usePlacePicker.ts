@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { usePoiFavorites, type PoiFavoriteRow } from './usePoiFavorites';
-import { usePoiSearch } from './usePoiSearch';
-import { regionToApiParam } from '../lib/maps/region';
+import { usePlaceSearch } from './usePlaceSearch';
 import { mapGooglePrimaryTypeToPoiType, type PoiType } from '../lib/poiCategory';
-import { normalizeSearchResults, type PoiSearchCategory, type PoiSearchTab, type RegionOption } from '../lib/poiSearchHelpers';
+import type { PoiSearchCategory, PoiSearchTab, RegionOption } from '../lib/poiSearchHelpers';
 import type { PoiSearchResult } from '../types/poi';
 
 export interface PickablePlace {
@@ -18,7 +17,6 @@ export type FavoritePlace = PoiFavoriteRow & PickablePlace;
 const without = <T extends PickablePlace>(places: T[], place: T) => places.filter((it) => it.id !== place.id);
 const toggled = <T extends PickablePlace>(places: T[], place: T) => (places.some((it) => it.id === place.id) ? without(places, place) : [...places, place]);
 
-/** 選地點：搜尋與收藏的查詢條件和選擇。single 時整個畫面只能選一個。 */
 export function usePlacePicker({ signedIn, initialTab, single = false }: { signedIn: boolean; initialTab: string | null; single?: boolean }) {
   const [tab, setTab] = useState<PoiSearchTab>(initialTab === 'favorites' || initialTab === 'custom' ? initialTab : 'search');
   const [query, setQuery] = useState('');
@@ -28,7 +26,7 @@ export function usePlacePicker({ signedIn, initialTab, single = false }: { signe
   const [places, setPlaces] = useState<SearchPlace[]>([]);
   const [favorites, setFavorites] = useState<FavoritePlace[]>([]);
   const [types, setTypes] = useState<Record<string, PoiType>>({});
-  const { state: search, retry: retrySearch } = usePoiSearch({ query: query.trim(), region: regionToApiParam(region), limit: 20, normalise: normalizeSearchResults });
+  const { search, submitSearch } = usePlaceSearch(query, region);
   const { state: saved, retry: retryFavorites } = usePoiFavorites(signedIn && tab === 'favorites');
 
   const removePlace = (place: SearchPlace) => {
@@ -37,7 +35,7 @@ export function usePlacePicker({ signedIn, initialTab, single = false }: { signe
   };
   return {
     single, tab, setTab, query, setQuery, region, setRegion, favoriteQuery, setFavoriteQuery, category, setCategory,
-    search, retrySearch, saved, retryFavorites,
+    search, submitSearch, saved, retryFavorites,
     places,
     favorites,
     typeOf: (place: PickablePlace) => types[place.id] ?? mapGooglePrimaryTypeToPoiType(place.category),

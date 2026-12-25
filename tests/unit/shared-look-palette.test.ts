@@ -1,10 +1,3 @@
-/**
- * App 與 Web 共用的色票守門（#1925，父 #1908，ADR-0022）。
- *
- * 期望值逐格抄自 DESIGN.md「對齊 Apple 內建 App（iOS 27）」的兩張色票，不從 tokens.css 推導。
- * 另外鎖住來源層的禁令：沒有純白、純黑、漸層與卡片左邊框，退役的 sage／玫瑰粉不得回來。
- * 實際畫面由 tests/e2e/hig-scenes.spec.js 驗。
- */
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'fs';
 import { resolve, join } from 'path';
@@ -42,7 +35,6 @@ const token = (scheme: Scheme, name: string) => {
   return m[1]!.toUpperCase();
 };
 
-/** [角色, token, 淺色, 深色]，抄自 DESIGN.md 色彩表與次要色表。 */
 const PALETTE: [string, string, string, string][] = [
   ['頁面', 'background', '#F4EDE3', '#1E1712'],
   ['卡片、側欄', 'secondary', '#FDF9F2', '#2D231B'],
@@ -109,7 +101,6 @@ describe('退役的顏色不得回來', () => {
 });
 
 describe('沒有純白、純黑、漸層與卡片左邊框', () => {
-  /** 紙張與列印維持白底；QR code 要白底才掃得到。 */
   const PAPER = ['src/lib/tripPrintStyles.ts', 'src/components/print/renderTripPrintPdf.tsx', 'src/lib/shareQr.ts'];
   const screen = sources
     .filter((s) => /^(src|css)\//.test(s.file) && !PAPER.includes(s.file))

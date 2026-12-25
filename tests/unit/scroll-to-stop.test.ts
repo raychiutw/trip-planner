@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-/** 捲到停留點（#1933）：看得到就不動，看不到才置中；很高的對齊上緣。 */
 import { it, expect, vi } from 'vitest';
 import { scrollToStop } from '../../src/lib/preserveScroll';
 

@@ -33,7 +33,6 @@ export default function RepaymentSheet({ mode, initialDraft, suggestedCurrency, 
   suggestedCurrency: string | null;
   ledger: ExpenseLedger;
   currencies: readonly CatalogCurrency[];
-  /** 回傳是否存好；存好後由外層關閉視窗。 */
   onSubmit: (draft: RepaymentDraft, repayment: Repayment) => Promise<boolean>;
   onClose: () => void;
 }) {

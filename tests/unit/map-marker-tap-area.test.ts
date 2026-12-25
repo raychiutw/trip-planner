@@ -1,6 +1,3 @@
-/**
- * Value: protects=標記點擊區 44×44 且不蓋到鄰近標記看得見的圓點（#1923）; fails_when=點擊區蓋到別顆圓點，或附近沒有標記時不足 44; why_new=HIG 場景的假地圖只有固定幾種間距，量不到選中標記與鄰近標記重疊的排列; seam=none; no_claim=真實 Google 地圖的事件
- */
 import { describe, expect, it } from 'vitest';
 import { tapAreas, type MarkerDisc, type Point } from '../../src/lib/mapClusters';
 

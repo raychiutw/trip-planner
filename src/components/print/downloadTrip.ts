@@ -3,7 +3,6 @@ import { showToast } from '../../lib/toastBus';
 
 export type TripDownloadFormat = 'pdf' | 'json';
 
-/** 下載整趟行程並以 toast 回報結果。PDF 的程式較大，用到才載入。 */
 export async function downloadTrip({ tripId, name, format }: { tripId: string; name: string; format: TripDownloadFormat }): Promise<void> {
   const trip = { name };
   try {

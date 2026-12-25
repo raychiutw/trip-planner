@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import Icon from '../shared/Icon';
 
-/** 分帳頁的整頁狀態：空白、要先連線、沒有權限、載入失敗。 */
 export default function ExpenseState({ title, text, icon = 'nav-split', role, testId, children }: {
   title: string;
   text?: string;

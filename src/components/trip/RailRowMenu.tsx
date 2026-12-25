@@ -13,7 +13,6 @@ export type RailMenuAction = {
   label: string;
   icon?: IconName;
   danger?: boolean;
-  /** 暫時不能用：變淡、不能選。沒有權限的項目不要放進來。 */
   disabled?: boolean;
   onSelect: () => void;
   testid?: string;
@@ -22,11 +21,9 @@ export type RailMenuAction = {
 export type RailMenuItem =
   | { kind: 'sep' }
   | RailMenuAction
-  /** 選單最上排的快捷，最多三項。 */
   | { kind: 'quick'; items: (RailMenuAction & { icon: IconName })[] }
   | { kind: 'radio'; label: string; checked: boolean; onSelect: () => void; testid?: string };
 
-/** 把幾組項目接成一份選單：空的組不留分隔線。 */
 export function joinMenuGroups(groups: RailMenuItem[][]): RailMenuItem[] {
   return groups
     .filter((g) => g.length > 0)
@@ -44,7 +41,6 @@ export function RailRowMenu({ menuId, menuTestid = menuId, label, items, context
   menuTestid?: string;
   label: string;
   items: RailMenuItem[];
-  /** 右鍵、長按、選單鍵開的精簡版；每一項都要在 `items` 裡。沒給就和 ⋯ 一樣。 */
   contextItems?: RailMenuItem[];
   testid?: string;
   /** 給了就讓該元素支援右鍵 / 長按 / Shift+F10 / 選單鍵從座標開同一個選單（#1694，行程卡、收藏卡等沿用）。 */
@@ -64,7 +60,6 @@ export function RailRowMenu({ menuId, menuTestid = menuId, label, items, context
   // native popover invoker 不自動反映可被 CSS / AT 讀取的 aria-expanded 屬性 → 手動追蹤開合
   // （讓 SR 念「已展開的選單按鈕」+ 讓 .tp-rail-menu-trigger[aria-expanded="true"] 開啟時保持可見）。
   const [open, setOpen] = useState(false);
-  // 項目只在開啟時才 render：清單頁有很多張卡，每張都有一份選單。
   const [view, setView] = useState<'full' | 'context' | null>(null);
   const shown = view === null ? [] : view === 'context' ? contextItems ?? items : items;
   const heldRef = useRef<AbortController | null>(null);
@@ -99,7 +94,6 @@ export function RailRowMenu({ menuId, menuTestid = menuId, label, items, context
     if (!m) return;
     pointRef.current = { x, y };
     flushSync(() => setView('context'));
-    // 長按開啟時手指還沒放開：auto popover 會把放開當成「點外面」而關掉，所以改用 manual，自己處理點外面與 Escape。
     m.popover = held ? 'manual' : 'auto';
     try { m.showPopover(); } catch { pointRef.current = null; /* 已開 / 不支援 */ }
     positionMenu(); // 同步定位，避免 toggle 事件前閃在 (0,0)
@@ -145,7 +139,6 @@ export function RailRowMenu({ menuId, menuTestid = menuId, label, items, context
           aria-label={triggerLabel ?? `更多動作：${label}`}
           onClick={(e) => {
             e.stopPropagation();
-            // popoverTarget 的開關在 click 之後才發生，這裡先把項目放進去。
             if (menuRef.current) menuRef.current.popover = 'auto';
             flushSync(() => setView('full'));
           }}

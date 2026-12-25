@@ -1,4 +1,3 @@
-/** 共用搜尋欄（#1914）：清除、結束搜尋、鍵盤送出與篩選鈕讓位。 */
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';

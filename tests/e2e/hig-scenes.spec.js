@@ -64,7 +64,6 @@ async function tapViolations(page, scope) {
         // 行內文字連結（段落內）不適用 44px 規則
         if (el.tagName === 'A' && style.display === 'inline') continue;
         measured++;
-        // 內容裡的膠囊外形 36 高，點擊區由絕對定位的 ::before／::after 往外擴（#1925），要算進去。
         let growX = 0;
         let growY = 0;
         for (const pseudo of ['::before', '::after']) {
@@ -78,7 +77,6 @@ async function tapViolations(page, scope) {
           growX = Math.max(growX, markerTap.width - r.width);
           growY = Math.max(growY, markerTap.height - r.height);
         }
-        // 勾選框的 label 也能點，連同它往外擴的點擊區一起算；label 要真的蓋住勾選框。
         for (const label of el instanceof HTMLInputElement && ['checkbox', 'radio'].includes(el.type) ? el.labels ?? [] : []) {
           const l = label.getBoundingClientRect();
           const ps = getComputedStyle(label, '::before');

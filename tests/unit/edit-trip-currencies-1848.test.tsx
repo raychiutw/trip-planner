@@ -6,13 +6,13 @@ import { openStep } from './__helpers__/tripForm';
 
 const apiFetchRaw = vi.fn<(path: string, init?: RequestInit) => Promise<Response>>();
 const user = vi.hoisted(() => ({ id: 'u1', email: 'owner@example.com' }));
-const myRole = vi.hoisted(() => ({ value: 'owner' as 'owner' | 'member' | 'viewer' }));
+const listed = vi.hoisted(() => ({ value: true }));
 vi.mock('../../src/lib/apiClient', () => ({ apiFetchRaw: (path: string, init?: RequestInit) => apiFetchRaw(path, init) }));
 vi.mock('../../src/hooks/useRequireAuth', () => ({ useRequireAuth: () => ({ user }) }));
 vi.mock('../../src/hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ user }) }));
 vi.mock('../../src/hooks/useMyTrips', async (importActual) => ({
   ...(await importActual<typeof import('../../src/hooks/useMyTrips')>()),
-  useMyTrips: () => ({ status: 'ready', trips: [{ tripId: 't1', role: myRole.value, ownerUserId: 'someone' }] }),
+  useMyTrips: () => (listed.value ? { status: 'ready', trips: [{ tripId: 't1', role: 'owner', ownerUserId: 'someone' }] } : { status: 'error', trips: undefined }),
 }));
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -74,7 +74,7 @@ beforeEach(() => {
   apiFetchRaw.mockReset();
   patchResponder = null;
   putResponder = null;
-  myRole.value = 'owner';
+  listed.value = true;
   window.scrollTo = vi.fn();
   Element.prototype.scrollIntoView = vi.fn();
   Object.defineProperty(window, 'matchMedia', { configurable: true, value: vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })) });
@@ -143,8 +143,8 @@ describe('編輯行程的幣別區塊（#1848）', () => {
     expect(patches).toHaveLength(0);
   });
 
-  it('viewer：幣別區塊唯讀', async () => {
-    myRole.value = 'viewer';
+  it('讀不到自己的權限：幣別區塊唯讀', async () => {
+    listed.value = false;
     setup();
     await openCurrencies();
     expect(within(field()).queryByRole('button', { name: /設為預設/ })).toBeNull();
@@ -184,8 +184,8 @@ describe('沒設定過幣別的舊行程（#1848）', () => {
     await waitFor(() => expect(patches).toEqual([{ expectedVersion: 0, travelCurrencies: [] }]));
   });
 
-  it('viewer：顯示建議但不能確認', async () => {
-    myRole.value = 'viewer';
+  it('讀不到自己的權限：顯示建議但不能確認', async () => {
+    listed.value = false;
     setup({ countries: 'JP', initial: unset() });
     await openCurrencies();
     expect(travelCodes()).toEqual(['JPY']);

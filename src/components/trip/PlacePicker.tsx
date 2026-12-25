@@ -1,4 +1,3 @@
-/** 選地點：搜尋、收藏、自訂三個分頁。新增停留點、換景點與加入備選共用。 */
 import { useId, useRef, type ReactNode } from 'react';
 import { FormCheckRow, FormChoiceRow, FormGroup } from '../form/FormRows';
 import SearchField from '../shared/SearchField';
@@ -80,13 +79,9 @@ function PlaceList<T extends PickablePlace>({ title, places, single, isSelected,
 interface PlacePickerProps {
   picker: PlacePickerState;
   custom: CustomStop;
-  /** 自訂分頁地圖的起點。 */
   center: Coord;
-  /** 分頁按鈕組的讀屏名稱。 */
   label: string;
-  /** 測試用識別字首：`${testId}-tab-search`、`${testId}-search-input`… */
   testId: string;
-  /** 自訂內容的說明：自訂分頁在表單最下面，其他分頁在分頁鈕下方。 */
   notice?: ReactNode;
 }
 
@@ -107,9 +102,15 @@ export default function PlacePicker({ picker, custom, center, label, testId, not
   const listTitle = (title: string, picked: number) => (picked && !single ? `已選 ${picked} 個` : title);
 
   const searchMessage = search.status === 'loading' ? <PickerMessage>搜尋中…</PickerMessage>
-    : search.status === 'error' ? <PickerMessage onRetry={picker.retrySearch}>{search.error?.message ?? '搜尋失敗，請稍後再試'}</PickerMessage>
-      : search.status === 'idle' ? <PickerMessage>{single ? '輸入至少 2 個字開始搜尋。' : '輸入至少 2 個字開始搜尋，可以一次選好幾個。'}</PickerMessage>
-        : results.length === 0 ? <PickerMessage>找不到符合的地點，可以改用「自訂」。</PickerMessage>
+    : search.status === 'error' ? <PickerMessage onRetry={picker.submitSearch}>{search.error?.message ?? '搜尋失敗，請稍後再試'}</PickerMessage>
+      : search.status === 'idle' ? <PickerMessage>{single ? '輸入至少 2 個字，再按「搜尋」。' : '輸入至少 2 個字，再按「搜尋」。可以一次選好幾個。'}</PickerMessage>
+        : search.status === 'unsent' ? (
+          <div className="tp-add-stop-message">
+            <button type="button" className="tp-btn tp-btn-block" onClick={picker.submitSearch} data-testid={`${testId}-search-submit`}>
+              {picker.region === '全部地區' ? '' : `在「${picker.region}」`}搜尋「{picker.query.trim()}」
+            </button>
+          </div>
+        ) : results.length === 0 ? <PickerMessage>找不到符合的地點，可以改用「自訂」。</PickerMessage>
           : shown.length === 0 && <PickerMessage>沒有符合分類的搜尋結果</PickerMessage>;
   const favoritesMessage = saved.status === 'loading' ? <PickerMessage>載入收藏…</PickerMessage>
     : saved.status === 'error' ? <PickerMessage onRetry={picker.retryFavorites}>載入收藏失敗，請稍後再試</PickerMessage>
@@ -127,7 +128,7 @@ export default function PlacePicker({ picker, custom, center, label, testId, not
       {tab !== 'custom' && notice}
       {tab === 'search' && (
         <>
-          <SearchField label="搜尋地點" value={picker.query} onChange={picker.setQuery} data-testid={`${testId}-search-input`} />
+          <SearchField label="搜尋地點" value={picker.query} onChange={picker.setQuery} onSubmit={picker.submitSearch} data-testid={`${testId}-search-input`} />
           <div className="tp-add-stop-filters">
             <TripSelect variant="value" ariaLabel="地區" value={picker.region} options={REGIONS} onChange={picker.setRegion} />
             <CategoryChips value={category} onChange={setCategory} />
