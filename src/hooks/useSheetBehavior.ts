@@ -1,4 +1,4 @@
-import { useRef, useEffect, useCallback } from 'react';
+import { useRef, useEffect, useLayoutEffect, useCallback } from 'react';
 import { useBodyScrollLock } from './useBodyScrollLock';
 import { FOCUSABLE_SELECTOR as FOCUSABLE } from '../lib/constants';
 
@@ -165,6 +165,7 @@ export function useSheetBehavior(
   const panelRef = useRef<HTMLDivElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<Element | null>(null);
+  const focusedAtOpenRef = useRef<Element | null>(null);
   const fallbackFocusRef = useRef<HTMLElement | null>(null);
   const openerRef = useRef(opener);
   openerRef.current = opener;
@@ -200,13 +201,16 @@ export function useSheetBehavior(
    *
    * 快照改為無條件記錄：成本是一次 `document.activeElement` 讀取，而只在需要時才用。
    */
+  useLayoutEffect(() => {
+    focusedAtOpenRef.current = isOpen ? document.activeElement : null;
+  }, [isOpen]);
   useEffect(() => {
     if (!isOpen) return;
-    previousFocusRef.current = openerRef.current ?? document.activeElement;
+    const focusedAtOpen = focusedAtOpenRef.current;
+    previousFocusRef.current = openerRef.current ?? focusedAtOpen;
     fallbackFocusRef.current = previousFocusRef.current instanceof HTMLElement
       ? previousFocusRef.current.closest<HTMLElement>('main, [role="main"], aside, [role="complementary"], [role="dialog"]')
       : null;
-    const focusedAtOpen = document.activeElement;
     const frame = requestAnimationFrame(() => {
       const focused = document.activeElement;
       const movedByUser = focused !== focusedAtOpen && focused !== document.body && focused !== panelRef.current

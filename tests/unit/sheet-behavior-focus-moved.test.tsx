@@ -1,3 +1,4 @@
+import { useEffect, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { useSheetBehavior } from '../../src/hooks/useSheetBehavior';
@@ -12,9 +13,18 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-function Sheet({ modal }: { modal: boolean }) {
+function Sheet({ modal, children }: { modal: boolean; children?: ReactNode }) {
   const { panelRef } = useSheetBehavior(true, () => {}, { modal });
-  return <><button>外面</button><div ref={panelRef} role="dialog" tabIndex={-1}><button>裡面</button></div></>;
+  return <><button>外面</button><div ref={panelRef} role="dialog" tabIndex={-1}><button>裡面</button>{children}</div></>;
+}
+
+function MovesFocusRightAfterPaint() {
+  useEffect(() => { screen.getByText('裡面').focus(); }, []);
+  return null;
+}
+
+function SheetWithOpener({ open }: { open: boolean }) {
+  return <><button>打開</button>{open && <Sheet modal><MovesFocusRightAfterPaint /></Sheet>}</>;
 }
 
 describe('視窗的預設焦點晚一個畫面才到', () => {
@@ -43,5 +53,15 @@ describe('視窗的預設焦點晚一個畫面才到', () => {
     screen.getByText('外面').focus();
     nextFrame();
     expect(screen.getByRole('dialog')).toHaveFocus();
+  });
+
+  it('視窗一出現就按進裡面的按鈕：不搶走，關閉後仍回到打開它的按鈕', () => {
+    const { rerender } = render(<SheetWithOpener open={false} />);
+    screen.getByText('打開').focus();
+    rerender(<SheetWithOpener open />);
+    nextFrame();
+    expect(screen.getByText('裡面')).toHaveFocus();
+    rerender(<SheetWithOpener open={false} />);
+    expect(screen.getByText('打開')).toHaveFocus();
   });
 });

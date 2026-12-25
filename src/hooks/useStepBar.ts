@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, type RefObject } from 'react';
 
 export interface StepBar {
   disabled: boolean;
@@ -13,7 +13,7 @@ export interface StepPort {
 }
 
 export function useStepBar({ onBar, submitRef }: StepPort, { disabled, busy, dirty, error }: StepBar, submit: () => void) {
-  useEffect(() => { onBar({ disabled, busy, dirty, error }); }, [onBar, disabled, busy, dirty, error]);
+  useLayoutEffect(() => { onBar({ disabled, busy, dirty, error }); }, [onBar, disabled, busy, dirty, error]);
   useEffect(() => () => onBar(null), [onBar]);
   useEffect(() => { submitRef.current = submit; });
 }
