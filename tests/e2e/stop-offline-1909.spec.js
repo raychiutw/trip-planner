@@ -1,6 +1,7 @@
 // @ts-check
 const { test, expect } = require('@playwright/test');
 const { setupApiMocks, MOCK_TRIPS_LIST, MOCK_DAY1_OKINAWA } = require('./api-mocks');
+const { openPage } = require('./_helpers/page-ready');
 
 const TRIP = MOCK_TRIPS_LIST[0].tripId;
 const TIMELINE = `/trips?selected=${TRIP}`;
@@ -33,7 +34,7 @@ async function openTimeline(page) {
     }
     return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(stop()) });
   });
-  await page.goto(TIMELINE);
+  await openPage(page, TIMELINE);
   await page.getByTestId('timeline-rail-menu-101').click();
   await page.getByTestId('timeline-rail-edit-101').click();
   await expect(page.getByTestId('edit-entry-description-input')).toHaveValue('原本的說明');
