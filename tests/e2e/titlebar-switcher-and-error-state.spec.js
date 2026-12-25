@@ -12,7 +12,7 @@
  * 只驗瀏覽器實際算出的版面／樣式，不驗 CSS 字面。
  */
 import { test, expect } from '@playwright/test';
-const { setupApiMocks } = require('./api-mocks');
+const { setupApiMocks, MOCK_TRIPS_LIST, MOCK_TRIP_META_OKINAWA } = require('./api-mocks');
 
 // 只在 chromium 專案跑：以固定 viewport 自行量版面；master CI 的 mobile-chrome／mobile-safari
 // 矩陣不該為這些測試製造噪音（PR 只跑 chromium）。
@@ -29,6 +29,12 @@ test.beforeEach(async ({ page }) => {
     body: JSON.stringify({ polyline: [], duration: null, distance: 0, approx: true }),
   }));
 });
+
+async function nameTrip(page, title) {
+  const json = (body) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+  await page.route(/\/api\/my-trips$/, (r) => r.fulfill(json(MOCK_TRIPS_LIST.map((t) => (t.tripId === TRIP ? { ...t, title } : t)))));
+  await page.route(new RegExp(`/api/trips/${TRIP}$`), (r) => r.fulfill(json({ ...MOCK_TRIP_META_OKINAWA, title })));
+}
 
 /** 量標題框與切換器：箭頭是否在標題框可見範圍內、文字是否被省略。 */
 async function measureTitle(page) {
@@ -50,11 +56,11 @@ async function measureTitle(page) {
 
 test('手機地圖頁：長行程名稱以省略號截斷，下拉箭頭仍可見、沒有內容被標題框裁掉', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await nameTrip(page, LONG);
   await page.goto(`/trip/${TRIP}/map?day=all`);
   const text = page.locator('.tp-titlebar-trip-title-text');
   await expect(text, '切換器（≥2 筆行程）應出現').toBeVisible();
-  await text.evaluate((el, t) => { el.textContent = t; }, LONG);
-  await expect(text, '長標題被 React 重繪蓋回去了，量到的不是長標題').toHaveText(LONG);
+  await expect(text).toHaveText(LONG);
   const m = await measureTitle(page);
   expect(m, '找不到標題框／切換器／箭頭').not.toBeNull();
   expect(m.overflow, '標題框內容溢出被硬切（沒有省略號）').toBeLessThanOrEqual(1);
@@ -65,14 +71,14 @@ test('手機地圖頁：長行程名稱以省略號截斷，下拉箭頭仍可�
 
 test('手機行程頁：長行程名稱同樣以省略號截斷、下拉箭頭可見（標題框較窄，旁邊還有操作鈕）', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await nameTrip(page, LONG);
   await page.goto(`/trip/${TRIP}`);
   await expect(page.getByTestId('trip-hero')).toBeVisible();
   await page.mouse.move(195, 500);
   await page.mouse.wheel(0, 900);
   const text = page.locator('.tp-titlebar .tp-titlebar-trip-title-text');
   await expect(text, '切換器（≥2 筆行程）應出現').toBeVisible();
-  await text.evaluate((el, t) => { el.textContent = t; }, LONG);
-  await expect(text, '長標題被 React 重繪蓋回去了，量到的不是長標題').toHaveText(LONG);
+  await expect(text).toHaveText(LONG);
   const m = await measureTitle(page);
   expect(m, '找不到標題框／切換器／箭頭').not.toBeNull();
   expect(m.overflow, '標題框內容溢出被硬切（沒有省略號）').toBeLessThanOrEqual(1);
@@ -83,10 +89,10 @@ test('手機行程頁：長行程名稱同樣以省略號截斷、下拉箭頭�
 
 test('手機地圖頁：短行程名稱時標題列不變（無溢出、箭頭可見、不截斷）', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await nameTrip(page, '沖繩');
   await page.goto(`/trip/${TRIP}/map?day=all`);
   const text = page.locator('.tp-titlebar-trip-title-text');
-  await expect(text).toBeVisible();
-  await text.evaluate((el) => { el.textContent = '沖繩'; });
+  await expect(text).toHaveText('沖繩');
   const m = await measureTitle(page);
   expect(m.overflow).toBeLessThanOrEqual(1);
   expect(m.chevronInside).toBe(true);
