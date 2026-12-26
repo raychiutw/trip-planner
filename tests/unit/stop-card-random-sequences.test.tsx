@@ -153,6 +153,7 @@ async function runSequence(seed: number, kind: 'time' | 'note') {
     }
     if (timeButton(field)!.getAttribute('aria-expanded') !== 'true') fireEvent.click(timeButton(field)!);
     fireEvent.click(document.querySelector<HTMLElement>(`[data-h="${value.slice(0, 2)}"]`)!);
+    if (inEditor(field) === known[field]) agreed.add(known[field]);
     fireEvent.click(document.querySelector<HTMLElement>(`[data-m="${value.slice(3)}"]`)!);
   };
   const answerOne = async (how: 'ok' | 'offline' | 'error') => {

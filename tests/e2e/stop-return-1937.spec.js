@@ -1,7 +1,7 @@
 // @ts-check
 const { test, expect } = require('@playwright/test');
 const { setupApiMocks, MOCK_TRIPS_LIST, MOCK_DAY1_OKINAWA } = require('./api-mocks');
-const { openPage } = require('./_helpers/page-ready');
+const { openPage, nothingHappensFor } = require('./_helpers/page-ready');
 
 const TRIP = MOCK_TRIPS_LIST[0].tripId;
 const [FIRST, ...REST] = MOCK_DAY1_OKINAWA.timeline;
@@ -144,7 +144,7 @@ test('寫備註時旅伴換掉景點：繼續修改不會自動存，按了才�
   const before = writes.length;
   await lost.getByRole('textbox', { name: '備註' }).fill('寫了很久的備註，再補一句');
   await lost.getByRole('textbox', { name: '備註' }).blur();
-  await page.waitForTimeout(1200);
+  await nothingHappensFor(page, 1200);
   expect(writes).toHaveLength(before);
   await lost.getByRole('button', { name: '存到玉陵' }).click();
   await expect(lost).toHaveCount(0);
