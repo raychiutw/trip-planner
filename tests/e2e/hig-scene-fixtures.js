@@ -425,10 +425,11 @@ const failStopNote = async (page) => {
   await page.getByTestId('timeline-rail-note-close-101').click();
   await settled(page);
 };
-const replaceStopWhileNoting = async (page) => {
+const LONG_PLACE = '國營沖繩記念公園（海洋博公園）沖繩美麗海水族館黑潮之海展望區';
+const replaceStopWhileNoting = (place = '玉陵') => async (page) => {
   const [first, ...rest] = MOCK_DAY1_OKINAWA.timeline;
-  const master = { ...first.stopPois[0], poiId: 999, name: '玉陵', note: '參觀約 40 分鐘', version: 1 };
-  const replaced = { ...first, displayTitle: '玉陵', startTime: '09:00', endTime: '10:30', note: master.note, master, stopPois: [master] };
+  const master = { ...first.stopPois[0], poiId: 999, name: place, note: '參觀約 40 分鐘', version: 1 };
+  const replaced = { ...first, displayTitle: place, startTime: '09:00', endTime: '10:30', note: master.note, master, stopPois: [master] };
   const day1 = { ...MOCK_DAY1_OKINAWA, timeline: [replaced, ...rest] };
   await showStopCard(page);
   await page.getByTestId('timeline-rail-note-value-101').click();
@@ -441,6 +442,19 @@ const replaceStopWhileNoting = async (page) => {
   await page.getByTestId('timeline-rail-note-replaced-101').waitFor();
   await page.getByTestId('timeline-rail-card-101').evaluate((el) => el.scrollIntoView({ block: 'center' }));
   await settled(page);
+};
+const askToReplaceNote = async (page) => {
+  await replaceStopWhileNoting()(page);
+  await page.getByRole('button', { name: '存到玉陵' }).click();
+  await page.getByTestId('confirm-modal').waitFor();
+  await settled(page, { skipMotion: true });
+};
+const stubLongStop = async (page) => {
+  const [first, ...rest] = MOCK_DAY1_OKINAWA.timeline;
+  const [master] = first.stopPois;
+  const day1 = { ...MOCK_DAY1_OKINAWA, timeline: [{ ...first, displayTitle: LONG_PLACE, startTime: '09:00', endTime: '10:30', stopPois: [{ ...master, name: LONG_PLACE, reservation: '線上購票', note: '建議早上前往避開人潮' }] }, ...rest] };
+  await page.route(new RegExp(`/api/trips/${TRIP}/days\\?all=1$`), (r) => r.fulfill(json([day1])));
+  await page.route(new RegExp(`/api/trips/${TRIP}/days/1$`), (r) => r.fulfill(json(day1)));
 };
 const failStopTime = (status, code) => async (page) => {
   await page.route(/\/entries\/101$/, (r) => (r.request().method() === 'PATCH'
@@ -463,6 +477,13 @@ const leaveUnsavedStop = async (page) => {
 const failNextPageUnsaved = async (page) => {
   await page.route(/ExpensePage[^/]*\.(tsx|js)/, (r) => r.abort());
   await failStopTime(500, 'SYS_INTERNAL')(page);
+  await page.route(/\/entries\/101$/, async (r) => {
+    if (r.request().method() !== 'PATCH') return r.fallback();
+    await page.waitForURL(/\/expense/);
+    return r.fulfill(json(errBody('SYS_INTERNAL'), 500));
+  });
+  const showSidebar = page.getByTestId('sidebar-toggle-float');
+  if (await showSidebar.isVisible()) await showSidebar.click();
   await page.getByRole('link', { name: '分帳' }).click();
   await page.getByTestId('reload-to-continue').getByRole('button', { name: '回去處理' }).waitFor();
 };
@@ -1080,8 +1101,11 @@ const SCENES = [
   { name: 'trip-stop-note-failed', path: `/trip/${TRIP}`, viewports: SHEET, stub: stubFullStop, act: failStopNote, proof: 'timeline-rail-note-error-101', intended: '500 /api/trips/' },
   { name: 'trip-stop-time-conflict', path: `/trip/${TRIP}`, viewports: SHEET, stub: stubFullStop, act: clashStopTime, proof: 'timeline-rail-time-error-101', proofText: '協作者也修改了結束時間', intended: '409 /api/trips/' },
   { name: 'trip-stop-unsaved-notice', path: `/trip/${TRIP}`, viewports: ['mobile', 'desktop'], stub: stubFullStop, act: leaveUnsavedStop, scope: '.tp-toast-region', proofText: '輸入的內容還在', intended: '500 /api/trips/' },
-  { name: 'trip-stop-note-replaced', path: `/trip/${TRIP}`, viewports: SHEET, stub: stubFullStop, act: replaceStopWhileNoting, proof: 'timeline-rail-note-replaced-101', proofText: '景點已更換，這段備註沒有存到', intended: '404 /api/trips/' },
-  { name: 'trip-reload-unsaved', path: `/trip/${TRIP}`, viewports: ['mobile', 'desktop'], stub: stubFullStop, act: failNextPageUnsaved, proof: 'reload-to-continue', proofText: '還有修改沒有存到', intended: '500 /api/trips/' },
+  { name: 'trip-stop-note-replaced', path: `/trip/${TRIP}`, viewports: SHEET, stub: stubFullStop, act: replaceStopWhileNoting(), proof: 'timeline-rail-note-replaced-101', proofText: '這個停留點已換成「玉陵」', intended: '404 /api/trips/' },
+  { name: 'trip-stop-note-replaced-long', path: `/trip/${TRIP}`, viewports: EVERY, stub: stubLongStop, act: replaceStopWhileNoting(`${LONG_PLACE}二號館`), proof: 'timeline-rail-note-replaced-101', proofText: '二號館」。你寫給「國營沖繩', intended: '404 /api/trips/' },
+  { name: 'trip-stop-note-replace-ask', path: `/trip/${TRIP}`, viewports: SHEET, stub: stubFullStop, act: askToReplaceNote, proof: 'confirm-modal', proofText: '參觀約 40 分鐘', intended: '404 /api/trips/' },
+  { name: 'trip-reload-unsaved', path: `/trip/${TRIP}`, viewports: EVERY, stub: stubFullStop, act: failNextPageUnsaved, proof: 'reload-to-continue', proofText: '的時間還沒有存到', intended: '500 /api/trips/' },
+  { name: 'trip-reload-unsaved-long', path: `/trip/${TRIP}`, viewports: EVERY, stub: stubLongStop, act: failNextPageUnsaved, proof: 'reload-to-continue', proofText: '黑潮之海展望區」的時間還沒有存到', intended: '500 /api/trips/' },
   { name: 'trip-map', path: `/trip/${TRIP}/map` },
   { name: 'trip-map-merged', path: `/trip/${TRIP}/map?day=all`, viewports: EVERY, stub: stubNearbyStops, act: expectMergedMarkers, proof: 'map-fabs' },
   { name: 'trip-map-merged-split', path: `/trip/${TRIP}/map?day=all`, stub: stubNearbyStops, act: splitMergedMarker, proof: 'map-fabs' },

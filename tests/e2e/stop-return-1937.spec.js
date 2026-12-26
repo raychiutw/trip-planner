@@ -15,8 +15,8 @@ async function openTimeline(page) {
   await setupApiMocks(page);
   const stop = () => {
     if (server.replaced) {
-      const master = { ...FIRST.stopPois[0], poiId: 999, name: '玉陵', note: null, version: 1 };
-      return { ...FIRST, version: server.version, master, stopPois: [master], note: null };
+      const master = { ...FIRST.stopPois[0], poiId: 999, name: '玉陵', note: server.note, version: server.noteVersion };
+      return { ...FIRST, version: server.version, master, stopPois: [master], note: server.note };
     }
     const master = { ...FIRST.master, note: server.note, version: server.noteVersion };
     return { ...FIRST, version: server.version, startTime: server.startTime, endTime: server.endTime, master, stopPois: [{ ...FIRST.stopPois[0], note: server.note, version: server.noteVersion }] };
@@ -92,7 +92,9 @@ test('下一頁的程式載入失敗：不自動重新載入，可以回去處�
   await pickEnd(page);
   await page.route(/ExpensePage[^/]*\.(tsx|js)/, (r) => r.abort());
   await leave(page);
-  await expect(page.getByTestId('reload-to-continue')).toContainText('還有修改沒有存到，重新載入會消失。');
+  await expect(page.getByTestId('reload-to-continue')).toContainText('的時間還沒有存到。先回去處理，重新載入會讓它消失。');
+  await expect(page.getByRole('link', { name: '行程', exact: true }).filter({ visible: true })).toHaveCount(1);
+  await expect(page.locator('.tp-toast')).toHaveCount(0);
   await page.getByTestId('reload-to-continue').getByRole('button', { name: '回去處理' }).click();
   await expect(editor(page).getByRole('button', { name: '11:30，結束時間' })).toBeVisible();
 });
@@ -117,26 +119,52 @@ test('離開後才知道旅伴改過同一則備註：回去後先問，確認�
   expect(writes.at(-1)).toEqual({ note: '我寫的', expectedVersion: 7 });
 });
 
-test('寫備註時旅伴換掉景點：說明原因、留著原文可以複製，不寫到新的景點', async ({ page }) => {
-  const { server } = await openTimeline(page);
-  /** @type {string[]} */
-  const toNewPlace = [];
-  page.on('request', (r) => { if (/\/pois\/999$/.test(r.url())) toNewPlace.push(r.url()); });
+/** @param {import('@playwright/test').Page} page */
+async function loseNoteToNewPlace(page, note = null) {
+  const opened = await openTimeline(page);
+  const { server } = opened;
   await page.getByTestId('timeline-rail-toggle-101').click();
   await page.getByTestId('timeline-rail-note-value-101').click();
-  Object.assign(server, { replaced: true, fail: 404 });
+  Object.assign(server, { replaced: true, fail: 404, note, noteVersion: 1 });
   await page.getByTestId('timeline-rail-note-input-101').fill('寫了很久的備註');
   await leave(page);
   await expect(page.getByText('的備註沒有存到，輸入的內容還在。景點已更換。')).toBeVisible();
+  server.fail = 0;
   await page.getByRole('button', { name: '回去處理' }).click();
   const lost = page.getByTestId('timeline-rail-note-replaced-101');
-  await expect(lost.getByRole('alert')).toHaveText('景點已更換，這段備註沒有存到。');
-  await expect(lost.getByRole('textbox', { name: '沒有存到的備註' })).toHaveValue('寫了很久的備註');
+  await expect(lost.getByRole('alert')).toContainText('這個停留點已換成「玉陵」。你寫給');
+  await expect(lost.getByRole('textbox', { name: '備註' })).toHaveValue('寫了很久的備註');
   await expect(lost).toBeInViewport();
-  await expect(page.getByTestId('timeline-rail-note-value-101')).toContainText('加上備註');
-  await lost.getByRole('button', { name: '放棄修改' }).click();
+  await expect(page.locator('.tp-toast')).toHaveCount(0);
+  return { ...opened, lost };
+}
+
+test('寫備註時旅伴換掉景點：繼續修改不會自動存，按了才存到新的景點', async ({ page }) => {
+  const { server, writes, lost } = await loseNoteToNewPlace(page);
+  const before = writes.length;
+  await lost.getByRole('textbox', { name: '備註' }).fill('寫了很久的備註，再補一句');
+  await lost.getByRole('textbox', { name: '備註' }).blur();
+  await page.waitForTimeout(1200);
+  expect(writes).toHaveLength(before);
+  await lost.getByRole('button', { name: '存到玉陵' }).click();
   await expect(lost).toHaveCount(0);
-  expect(toNewPlace).toEqual([]);
+  await expect(page.getByTestId('timeline-rail-note-value-101')).toContainText('寫了很久的備註，再補一句');
+  expect(writes.slice(before)).toEqual([{ note: '寫了很久的備註，再補一句', expectedVersion: 1 }]);
+  expect(server.note).toBe('寫了很久的備註，再補一句');
+});
+
+test('寫備註時旅伴換掉景點、新的景點已有備註：先問，也可以放棄', async ({ page }) => {
+  const { server, writes, lost } = await loseNoteToNewPlace(page, '參觀約 40 分鐘');
+  const before = writes.length;
+  await lost.getByRole('button', { name: '存到玉陵' }).click();
+  await expect(page.getByRole('alertdialog')).toContainText('參觀約 40 分鐘');
+  await page.getByRole('button', { name: '繼續編輯' }).click();
+  await lost.getByRole('button', { name: '放棄修改' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: '放棄修改' }).click();
+  await expect(lost).toHaveCount(0);
+  await expect(page.getByTestId('timeline-rail-note-value-101')).toContainText('參觀約 40 分鐘');
+  expect(writes).toHaveLength(before);
+  expect(server.note).toBe('參觀約 40 分鐘');
 });
 
 test('已經看到沒存到、確認捨棄才離開：不再提醒，回來也沒有草稿', async ({ page }) => {
