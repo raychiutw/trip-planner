@@ -58,7 +58,7 @@ export class ErrorBoundary extends Component<Props, State> {
             <path d="M0 20 Q20 5 40 20 T80 20" stroke="var(--color-accent)" strokeWidth="3" fill="none" />
             <path d="M0 28 Q20 13 40 28 T80 28" stroke="var(--color-accent)" strokeWidth="2" fill="none" opacity="0.5" />
           </svg>
-          <h1 className="text-title2 font-semibold text-foreground mt-[0.83em] mb-2">哎呀，出了點狀況</h1>
+          <h1 className="text-title2 font-semibold text-foreground mt-5 mb-2">哎呀，出了點狀況</h1>
           <p className="text-callout text-muted mb-6 max-w-xs text-center leading-relaxed">
             {canRetry
               ? '頁面遇到了意外的問題，重新載入通常可以解決'
