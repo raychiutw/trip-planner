@@ -168,11 +168,11 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
     }
   };
 
-  const settleSaved = async (accountId: string, op: NewQueuedOp, { seq, isSaved = true, version }: { seq?: number; isSaved?: boolean; version?: number | null } = {}): Promise<boolean> => {
+  const settleSaved = async (accountId: string, op: NewQueuedOp, { seq, wroteToServer = true, version }: { seq?: number; wroteToServer?: boolean; version?: number | null } = {}): Promise<boolean> => {
     if (op.method !== 'PATCH') return false;
     const done = withEntered(op, lastEntered);
     const groups = groupsOf(op.type);
-    const mine = isSaved ? pick(withoutVersion(done.body), changedFields(done)) : {};
+    const mine = wroteToServer ? pick(withoutVersion(done.body), changedFields(done)) : {};
     const afterMySave = <T extends NewQueuedOp>(edit: T, reopened: readonly string[] = []): T => {
       if (!edit.base) return edit;
       const known = Object.keys(mine).filter((f) => !reopened.includes(f));
@@ -180,9 +180,7 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
       return { ...edit, base: { ...edit.base, ...pick(mine, known) }, unseen: edit.unseen?.filter((f) => !known.includes(f)), seenVersions: { ...edit.seenVersions, ...pick(seen, Object.keys(withoutVersion(edit.body))) } };
     };
     const withoutDone = <T extends NewQueuedOp>(edit: T): T | undefined => {
-      const { settled, reopened } = splitBySave(withEntered(edit, 0), done, groups);
-      const ours = asFields(edit.body) ?? {};
-      const body = pick(ours, Object.keys(ours).filter((f) => !settled.includes(f)));
+      const { body, settled, reopened } = splitBySave(withEntered(edit, 0), done, groups);
       const left = afterMySave({ ...edit, body, unseen: [...(edit.unseen ?? []), ...reopened] }, reopened);
       return settled.length > 0 && changedFields(left).length === 0 ? undefined : left;
     };
@@ -251,7 +249,7 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
       if (!op || snapshot.paused || !isCurrent()) break;
       let outcome: Outcome = 'synced';
       let saved: NewQueuedOp = op;
-      let isSaved = true;
+      let wroteToServer = true;
       let failure: unknown;
       let response: unknown;
       try {
@@ -290,12 +288,12 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
             if (record || combined.requeue) continue;
             outcome = 'synced';
             failure = undefined;
-            isSaved = false;
+            wroteToServer = false;
             if (combined.saved) saved = { ...op, ...combined.saved, base: combined.saved.base ?? undefined };
           } else {
             outcome = settled.outcome;
             failure = settled.outcome === 'synced' ? undefined : settled.error;
-            if (settled.outcome === 'synced') ({ isSaved, response = undefined } = settled);
+            if (settled.outcome === 'synced') ({ wroteToServer, response = undefined } = settled);
             if (settled.outcome === 'retryLater' && settled.op !== op) await store.replace(accountId, settled.op);
           }
         }
@@ -305,7 +303,7 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
         if (failure instanceof ApiError && failure.status === 401 && isCurrent()) update({ paused: true });
         break;
       }
-      if (outcome === 'synced') await settleSaved(accountId, saved, { seq: op.seq, isSaved, version: versionOf(asFields(response)?.version) }).catch(() => undefined);
+      if (outcome === 'synced') await settleSaved(accountId, saved, { seq: op.seq, wroteToServer, version: versionOf(asFields(response)?.version) }).catch(() => undefined);
       if (outcome === 'synced' && op.method === 'DELETE') await dropConflicts(accountId, op.path).catch(() => undefined);
       await store.remove(accountId, op.seq);
       if (outcome === 'synced') {

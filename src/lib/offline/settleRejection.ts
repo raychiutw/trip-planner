@@ -9,7 +9,7 @@ import { sameRow } from './sameRecord';
 import { rebaseOnto, staleFields, withoutLanded } from './rebase';
 
 export type RejectionOutcome =
-  | { outcome: 'synced'; response?: unknown; isSaved: boolean }
+  | { outcome: 'synced'; response?: unknown; wroteToServer: boolean }
   | { outcome: 'retryLater'; error: unknown; op: QueuedOp }
   | { outcome: 'requeue'; op: QueuedOp }
   | { outcome: 'conflict'; conflict: NewConflict }
@@ -83,16 +83,16 @@ export async function settleRejection(original: QueuedOp, rejection: ApiError, s
     } else {
       const fields = staleFields(op, theirs, spec);
       const unsent = unsentFields(op, theirs);
-      if (op.method === 'PATCH' && fields.length === 0 && unsent.length === 0) return { outcome: 'synced', isSaved: false };
+      if (op.method === 'PATCH' && fields.length === 0 && unsent.length === 0) return { outcome: 'synced', wroteToServer: false };
       if (fields.length > 0 || op.method !== 'PATCH' || !op.base || !spec.rebase) return conflict('stale', fields);
       op = { ...op, ...rebaseOnto(op, unsent, theirs) };
       if (isMerged) return { outcome: 'requeue', op };
     }
     if (resends === MAX_RESENDS) return { outcome: 'retryLater', error, op };
     try {
-      return { outcome: 'synced', response: await send(op), isSaved: true };
+      return { outcome: 'synced', response: await send(op), wroteToServer: true };
     } catch (e) {
-      if (isDelete && (e as ApiError).status === 404) return { outcome: 'synced', isSaved: true };
+      if (isDelete && (e as ApiError).status === 404) return { outcome: 'synced', wroteToServer: true };
       if (isRetryable(e)) return { outcome: 'retryLater', error: e, op };
       error = e as ApiError;
     }

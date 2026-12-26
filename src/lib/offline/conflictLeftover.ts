@@ -27,11 +27,9 @@ function leftover(record: ConflictRecord, rest: ConflictRecord & StampedEdit, sp
 
 export function withoutSaved(record: ConflictRecord, saved: StampedEdit, spec?: ConflictAwareSpec): Leftover | null {
   const edit = stampedConflict(record);
-  const { settled, reopened } = splitBySave(edit, saved, spec?.rebase?.fieldGroups ?? []);
+  const { body, settled, reopened } = splitBySave(edit, saved, spec?.rebase?.fieldGroups ?? []);
   if (settled.length === 0 && (reopened.length === 0 || !record.theirs)) return null;
-  const ours = asFields(record.body) ?? {};
   const theirs = record.theirs && { ...record.theirs, ...pick(withoutVersion(saved.body), changedFields(saved)) };
-  const body = pick(ours, Object.keys(ours).filter((f) => !settled.includes(f)));
   return leftover({ ...record, fields: [...new Set([...record.fields, ...(theirs ? reopened : [])])] }, { ...edit, body, theirs }, spec);
 }
 

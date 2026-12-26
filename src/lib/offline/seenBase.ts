@@ -44,12 +44,12 @@ export function seenOnServer<T extends NewQueuedOp>(op: T, queued: readonly Queu
     if (!shown) continue;
     base[f] = shown.before;
     if (shown.isUnseen) unseen.push(f);
-    const isBeside = !typed.includes(f) && (f in body || typedUnits.some((unit) => unit.includes(f)));
-    if (isBeside) {
+    const isUntypedInGroup = !typed.includes(f) && (f in body || typedUnits.some((unit) => unit.includes(f)));
+    if (isUntypedInGroup) {
       body[f] = shown.value;
       entered[f] = shown.enteredAt;
     }
-    if ((isBeside || typed.includes(f)) && shown.version !== undefined) seenVersions[f] = shown.version;
+    if ((isUntypedInGroup || typed.includes(f)) && shown.version !== undefined) seenVersions[f] = shown.version;
   }
   return { ...op, base, unseen, ...(op.body !== undefined && { body }), entered: { ...entered, ...op.entered }, seenVersions: { ...seenVersions, ...op.seenVersions } };
 }

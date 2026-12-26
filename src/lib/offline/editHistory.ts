@@ -65,14 +65,14 @@ export function combineEdits(edits: readonly StampedEdit[], groups: FieldGroups 
     const touched = group.filter((f) => f in body);
     const latest = latestOf(edits, group);
     const typedTogether = touched.every((f) => f in latest.entered && sameValue(body[f], (latest.body as Fields)[f]));
-    const beside = typedTogether ? latest : latestOf(edits, touched.slice(0, 1));
-    for (const f of group.filter((g) => !(g in body) && beside.base && g in beside.base)) base[f] = beside.base![f];
+    const untypedFrom = typedTogether ? latest : latestOf(edits, touched.slice(0, 1));
+    for (const f of group.filter((g) => !(g in body) && untypedFrom.base && g in untypedFrom.base)) base[f] = untypedFrom.base![f];
     if (!typedTogether) unseen.push(...touched);
   }
   return { body, base: original ? base : null, entered, seenVersions, unseen };
 }
 
-export function splitBySave(edit: StampedEdit, saved: StampedEdit, groups: FieldGroups): { settled: string[]; reopened: string[] } {
+export function splitBySave(edit: StampedEdit, saved: StampedEdit, groups: FieldGroups): { body: Fields; settled: string[]; reopened: string[] } {
   const ours = asFields(edit.body) ?? {};
   const done = Object.keys(saved.entered);
   const settled: string[] = [];
@@ -83,13 +83,13 @@ export function splitBySave(edit: StampedEdit, saved: StampedEdit, groups: Field
     const savedHere = unit.filter((f) => done.includes(f));
     const savedAt = Math.max(...savedHere.map((f) => saved.entered[f]!));
     const isOlder = (f: string) => done.includes(f) && edit.entered[f]! <= saved.entered[f]!;
-    const isSavedBeside = (f: string) => edit.entered[f]! <= savedAt && !!saved.base && sameValue(ours[f], saved.base[f]);
-    if (mine.some(isOlder) && mine.every((f) => isOlder(f) || isSavedBeside(f))) settled.push(...mine);
+    const isCoveredByGroup = (f: string) => edit.entered[f]! <= savedAt && !!saved.base && sameValue(ours[f], saved.base[f]);
+    if (mine.some(isOlder) && mine.every((f) => isOlder(f) || isCoveredByGroup(f))) settled.push(...mine);
     else if (unit.length > 1) {
       const isTypedAfter = Math.max(...mine.map((f) => edit.entered[f]!)) > savedAt;
       const isOnTop = (f: string) => edit.entered[f]! > saved.entered[f]! || sameValue(f in ours ? ours[f] : edit.base?.[f], (saved.body as Fields)[f]);
       if (!isTypedAfter || !savedHere.every(isOnTop)) reopened.push(...unit);
     }
   }
-  return { settled, reopened };
+  return { body: pick(ours, Object.keys(ours).filter((f) => !settled.includes(f))), settled, reopened };
 }
