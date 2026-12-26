@@ -24,7 +24,8 @@ export function seenOnServer<T extends NewQueuedOp>(op: T, queued: readonly Queu
   const row = rowPath(op.path);
   const version = baseVersion(op);
   const pending = queued.filter((q) => rowPath(q.path) === row).flatMap((q) => (q.method === 'PATCH' ? [stampedOp(q)] : undoneEdit(q.undone)));
-  const refused = records.filter((c) => rowPath(c.path) === row).flatMap((c) => (c.method === 'PATCH' ? [withEntered(c, c.id)] : undoneEdit(c.undone)).map((edit) => ({ edit, record: c })));
+  const asking = records.filter((c) => rowPath(c.path) === row);
+  const refused = asking.flatMap((c) => (c.method === 'PATCH' ? [withEntered(c, c.id)] : undoneEdit(c.undone)).map((edit) => ({ edit, record: c })));
   const body = { ...asFields(op.body) };
   const base = { ...op.base };
   const entered: EnteredAt = {};
@@ -37,13 +38,15 @@ export function seenOnServer<T extends NewQueuedOp>(op: T, queued: readonly Queu
     const kept = versionOf(record.theirs?.version) ?? baseVersion(record);
     return version !== null && kept !== null && (version > kept || (version === kept && sameValue(known?.[f], op.base![f])));
   };
+  const isAskedIn = (record: ConflictRecord, f: string) => record.fields.includes(f)
+    || (record.kind === 'deleteStale' && !!record.theirs && !sameValue(record.base?.[f], record.theirs[f]));
   for (const f of Object.keys(op.base)) {
     const isShown = (edit: StampedEdit) => f in edit.entered && sameValue((edit.body as Fields)[f], op.base![f]);
     const [waiting] = pending.filter(isShown).slice(-1);
     const [kept] = refused.filter(({ edit, record }) => isShown(edit) && !isOnScreen(record, f)).slice(-1);
     const shown = waiting ? fieldOnScreen(waiting, f, version, true) : kept ? fieldOnScreen(kept.edit, f, version, false) : null;
     if (shown) base[f] = shown.before;
-    const isStillAsked = typed.includes(f) && !sameValue(body[f], base[f]) && refused.some(({ record }) => record.fields.includes(f) && !isOnScreen(record, f));
+    const isStillAsked = typed.includes(f) && !sameValue(body[f], base[f]) && asking.some((record) => isAskedIn(record, f) && !isOnScreen(record, f));
     const isBackToUnseen = !!shown?.isBeforeNewer && typed.includes(f) && sameValue(body[f], shown.before);
     if (isStillAsked || isBackToUnseen || shown?.isUnseen) unseen.push(f);
     if (!shown) continue;

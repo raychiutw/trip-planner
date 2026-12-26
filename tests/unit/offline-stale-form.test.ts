@@ -96,6 +96,33 @@ describe('第一次的修改還在等你選，又存了一次舊畫面', () => {
     expect(await t.list()).toMatchObject([{ kind: 'stale', fields: ['title'], body: { title: 'B' }, theirs: { title: 'X', version: 3 } }]);
   });
 
+  it('離線刪除還在等你選，又存了一次舊快取：旅伴改回原本的內容，仍然先問再存', async () => {
+    const v1 = { ...V1, title: 'X' };
+    const t = await setup('expense.patch', EXPENSE, v1);
+    await t.remove(v1);
+    t.partner({ title: 'C' });
+    await t.queue.flush();
+    expect(await t.list()).toMatchObject([{ kind: 'deleteStale', theirs: { title: 'C' } }]);
+    await t.edit(v1, { title: 'B' });
+    t.partner({ title: 'X' });
+    await t.queue.flush();
+
+    expect(t.cloud().title).toBe('X');
+    expect(await t.list()).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'stale', body: expect.objectContaining({ title: 'B' }) })]));
+  });
+
+  it('離線刪除還在等你選，改的是旅伴沒動過的欄位：直接存進去', async () => {
+    const t = await setup('expense.patch', EXPENSE, V1);
+    await t.remove(V1);
+    t.partner({ title: 'C' });
+    await t.queue.flush();
+    await t.edit(V1, { payerId: 'b' });
+    await t.queue.flush();
+
+    expect(t.cloud()).toMatchObject({ title: 'C', payerId: 'b' });
+    expect(await t.list()).toMatchObject([{ kind: 'deleteStale' }]);
+  });
+
   it('開表單時畫面已更新，但旅伴的內容被自己還沒同步的修改蓋住：同步後才存，版本沒變也先問', async () => {
     const v1 = { ...V1, title: 'X' };
     const t = await setup('expense.patch', EXPENSE, v1);
