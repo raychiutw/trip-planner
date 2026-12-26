@@ -1,6 +1,7 @@
 import { ApiError } from '../errors';
 import type { OfflineQueue } from '../offline/queueEngine';
 import type { QueuedOp } from '../offline/queueStore';
+import { overlaidFields } from '../offline/rebase';
 import { applyPendingOps, parseLedgerPath } from './applyPending';
 import type { LedgerSnapshotStore } from './ledgerStore';
 import type { ExpenseLedger, ExpenseMember, LedgerExpense, LedgerRepayment } from './types';
@@ -52,7 +53,6 @@ export interface LocalLedger {
 const LOADING: LocalLedgerState = { status: 'loading', ledger: null, canWrite: false, pending: 0, pendingIds: [] };
 
 function currentRecord(ledger: ExpenseLedger | null, op: LedgerOp): Record<string, unknown> | undefined {
-  if ('base' in op && op.base) return { ...op.base };
   if (!ledger || op.type.endsWith('.put')) return undefined;
   const rows: readonly { id: string }[] = op.type.startsWith('expenseMember.') ? ledger.members : op.type.startsWith('repayment.') ? ledger.repayments : ledger.expenses;
   const row = rows.find((r) => r.id === op.id);
@@ -171,7 +171,9 @@ function createLocalLedger(accountId: string, tripId: string, { store, queue, fe
     async submit(op) {
       await enqueueWork(async () => {
         if (!state.canWrite) throw new Error('沒有這趟行程分帳的寫入權限');
-        await queue.enqueue(toRequest(tripId, op, currentRecord(state.ledger, op)), accountId);
+        const shown = 'base' in op && op.base ? { ...op.base } : currentRecord(state.ledger, op);
+        const overlaid = overlaidFields(shown, currentRecord(server, op));
+        await queue.enqueue({ ...toRequest(tripId, op, shown), ...(overlaid.length > 0 && { overlaid }) }, accountId);
         ops = await readPending();
         project();
       });

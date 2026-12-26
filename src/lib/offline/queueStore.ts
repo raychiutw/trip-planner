@@ -15,6 +15,7 @@ export interface NewQueuedOp {
   entered?: EnteredAt;
   seenVersions?: SeenVersions;
   unseen?: string[];
+  overlaid?: string[];
 }
 
 export interface QueuedOp extends NewQueuedOp {
