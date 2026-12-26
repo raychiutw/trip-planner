@@ -523,7 +523,7 @@ function EditEntryPageContent() {
       error: bar?.error,
       errorTestId: 'place-info-error',
       content: editedPlace
-        ? <PlaceInfoStep key={infoPoiId} tripId={tripId} entryId={entryId} dayNum={dayNum} place={editedPlace} onBar={reportBar} submitRef={submitRef} onSaved={finishPlaceInfo} />
+        ? <PlaceInfoStep key={infoPoiId} tripId={tripId} entryId={entryId} dayNum={dayNum} place={editedPlace} onBar={reportBar} submitRef={submitRef} onSaved={finishPlaceInfo} onStale={() => void refreshEntryPois()} />
         : entry || loadError
           ? <p className="tp-form-status" role="alert">{loadError ?? '找不到這個地點，可能已經移除或換成別的地點。'}</p>
           : <p className="tp-form-status" role="status">載入中⋯</p>,

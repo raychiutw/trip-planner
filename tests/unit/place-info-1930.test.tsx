@@ -13,6 +13,7 @@ let calls: Call[] = [];
 let master: Row;
 let alternates: Row[];
 let role: string;
+let readFirst: (path: string) => Promise<void> | undefined = () => undefined;
 let respond: (call: Call) => Response | Promise<Response> | undefined = () => undefined;
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
@@ -24,14 +25,17 @@ function read(path: string): unknown {
   return {};
 }
 function patchPlace(poiId: number, body: Row): Response {
-  const place = [master, ...alternates].find((it) => it.poiId === poiId)!;
+  const place = [master, ...alternates].find((it) => it.poiId === poiId);
+  if (!place) return json({ error: { code: 'DATA_NOT_FOUND', message: 'x' } }, 404);
+  if (body.expectedVersion !== undefined && body.expectedVersion !== place.version) return json({ error: { code: 'STALE_ENTRY', message: 'x' } }, 409);
   if ('note' in body) place.note = body.note || null;
   if ('reservation' in body) place.reservation = body.reservation || null;
   if (body.poi_type) { place.type = body.poi_type; place.poiId = poiId + 900; }
-  return json({ entryId: 42, poiId: place.poiId, type: place.type });
+  place.version = Number(place.version) + 1;
+  return json({ entryId: 42, poiId: place.poiId, type: place.type, version: place.version });
 }
 vi.mock('../../src/lib/apiClient', () => ({
-  apiFetch: async (path: string) => structuredClone(read(path)),
+  apiFetch: async (path: string) => { await readFirst(path); return structuredClone(read(path)); },
   apiFetchRaw: async (path: string, init?: RequestInit) => {
     const call = { path, method: init?.method ?? 'GET', body: init?.body ? JSON.parse(String(init.body)) : {} };
     calls.push(call);
@@ -61,10 +65,11 @@ beforeEach(() => {
   calls = [];
   role = 'member';
   respond = () => undefined;
-  master = { poiId: 100, name: '花織そば', type: 'restaurant', address: '讀谷村', note: '必點軟骨麵', reservation: null };
+  readFirst = () => undefined;
+  master = { poiId: 100, name: '花織そば', type: 'restaurant', address: '讀谷村', note: '必點軟骨麵', reservation: null, version: 3 };
   alternates = [
-    { poiId: 201, name: '首里そば', sortOrder: 2, type: 'restaurant', rating: 4.5, price: '$', hours: '11:00-18:00', note: '賣完就關', reservation: '無需預約' },
-    { poiId: 202, name: '國際通', sortOrder: 3, type: 'shopping', reservation: '需電話預約', reservationUrl: 'https://example.com/r' },
+    { poiId: 201, name: '首里そば', sortOrder: 2, type: 'restaurant', rating: 4.5, price: '$', hours: '11:00-18:00', note: '賣完就關', reservation: '無需預約', version: 6 },
+    { poiId: 202, name: '國際通', sortOrder: 3, type: 'shopping', reservation: '需電話預約', reservationUrl: 'https://example.com/r', version: 1 },
   ];
   act(() => { window.dispatchEvent(new CustomEvent(EVENT.tripUpdated)); });
 });
@@ -85,7 +90,7 @@ describe('編輯地點資訊', () => {
     type('訂位資訊', '已訂 11:30，4 位');
     fireEvent.click(save());
     await waitFor(() => expect(at()).toBe(PLACES));
-    expect(patches()).toEqual([{ path: '/trips/t1/entries/42/pois/100', method: 'PATCH', body: { note: '改點三層肉', reservation: '已訂 11:30，4 位' } }]);
+    expect(patches()).toEqual([{ path: '/trips/t1/entries/42/pois/100', method: 'PATCH', body: { note: '改點三層肉', reservation: '已訂 11:30，4 位', expectedVersion: 3 } }]);
     expect(await masterRow()).toHaveTextContent('改點三層肉');
     expect(await masterRow()).toHaveTextContent('訂位：已訂 11:30，4 位');
     expect(updated.mock.calls.map(([e]) => (e as CustomEvent).detail)).toEqual([{ tripId: 't1', entryId: 42, dayNum: 3 }]);
@@ -99,7 +104,7 @@ describe('編輯地點資訊', () => {
     pickMenu(await form(), /分類/, '景點');
     fireEvent.click(save());
     await waitFor(() => expect(at()).toBe(PLACES));
-    expect(patches().map((c) => [c.path, c.body])).toEqual([['/trips/t1/entries/42/pois/201', { poi_type: 'attraction' }]]);
+    expect(patches().map((c) => [c.path, c.body])).toEqual([['/trips/t1/entries/42/pois/201', { poi_type: 'attraction', expectedVersion: 6 }]]);
     expect(await screen.findByTestId('edit-entry-alt-row-1101')).toHaveTextContent('景點 · ★ 4.5');
   });
 
@@ -110,7 +115,7 @@ describe('編輯地點資訊', () => {
     type('訂位資訊', '  ');
     fireEvent.click(save());
     await waitFor(() => expect(at()).toBe(PLACES));
-    expect(patches()[0]!.body).toEqual({ note: '', reservation: '' });
+    expect(patches()[0]!.body).toEqual({ note: '', reservation: '', expectedVersion: 6 });
     expect(await screen.findByTestId('edit-entry-alt-row-201')).not.toHaveTextContent('訂位');
   });
 
@@ -163,6 +168,126 @@ describe('編輯地點資訊', () => {
     open(infoPath(999));
     expect(within(await form()).getByRole('alert')).toHaveTextContent('找不到這個地點');
     expect(save()).toBeDisabled();
+  });
+});
+
+describe('旅伴也改了同一個地點', () => {
+  const partner = (change: Row) => { Object.assign(master, change, { version: Number(master.version) + 1 }); };
+  const error = () => screen.findByTestId('place-info-error');
+  const confirmText = '協作者也修改了備註。繼續會以你的版本覆蓋對方的版本。';
+
+  it('改到同一項：先問，選「繼續編輯」不送出，選「保留我的版本」才存', async () => {
+    const at = open(infoPath(100));
+    await form();
+    type('備註', '我的備註');
+    partner({ note: '旅伴的備註' });
+    fireEvent.click(save());
+    expect(await error()).toHaveTextContent('協作者也修改了備註。你的修改已保留；再次儲存前請確認是否覆蓋對方的版本。');
+    expect(field('備註')).toHaveValue('我的備註');
+    expect(master.note).toBe('旅伴的備註');
+    fireEvent.click(save());
+    expect(await screen.findByText(confirmText)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: '繼續編輯' }));
+    expect(master.note).toBe('旅伴的備註');
+    expect(patches()).toHaveLength(1);
+    fireEvent.click(save());
+    fireEvent.click(await screen.findByRole('button', { name: '保留我的版本' }));
+    await waitFor(() => expect(at()).toBe(PLACES));
+    expect(master.note).toBe('我的備註');
+  });
+
+  it('改的是不同項：不問，兩邊都留下', async () => {
+    const at = open(infoPath(100));
+    await form();
+    type('訂位資訊', '已訂 11:30');
+    partner({ note: '旅伴的備註' });
+    fireEvent.click(save());
+    await waitFor(() => expect(at()).toBe(PLACES));
+    expect(master).toMatchObject({ note: '旅伴的備註', reservation: '已訂 11:30' });
+    expect(await masterRow()).toHaveTextContent('旅伴的備註');
+    expect(await masterRow()).toHaveTextContent('訂位：已訂 11:30');
+  });
+
+  it('兩項裡只有一項撞到：另一項保留旅伴的，問過才存', async () => {
+    const at = open(infoPath(100));
+    await form();
+    type('備註', '我的備註');
+    partner({ note: '旅伴的備註', reservation: '旅伴訂了' });
+    fireEvent.click(save());
+    await error();
+    expect(field('訂位資訊')).toHaveValue('旅伴訂了');
+    fireEvent.click(save());
+    fireEvent.click(await screen.findByRole('button', { name: '保留我的版本' }));
+    await waitFor(() => expect(at()).toBe(PLACES));
+    expect(master).toMatchObject({ note: '我的備註', reservation: '旅伴訂了' });
+  });
+
+  it('問的時候旅伴又改一次：再問一次，不直接蓋掉', async () => {
+    open(infoPath(100));
+    await form();
+    type('備註', '我的備註');
+    partner({ note: '旅伴一' });
+    fireEvent.click(save());
+    await error();
+    fireEvent.click(save());
+    partner({ note: '旅伴二' });
+    fireEvent.click(await screen.findByRole('button', { name: '保留我的版本' }));
+    await waitFor(() => expect(patches()).toHaveLength(2));
+    expect(await error()).toHaveTextContent('協作者也修改了備註');
+    expect(master.note).toBe('旅伴二');
+    expect(field('備註')).toHaveValue('我的備註');
+  });
+
+  it('改成和旅伴一樣：不用問，直接完成', async () => {
+    const at = open(infoPath(100));
+    await form();
+    type('備註', '一樣的');
+    partner({ note: '一樣的' });
+    fireEvent.click(save());
+    await waitFor(() => expect(at()).toBe(PLACES));
+    expect(patches()).toHaveLength(1);
+  });
+
+  it('打到一半才讀到較新的內容：不當成看過，存檔前先問', async () => {
+    let finish!: () => void;
+    const late = new Promise<void>((resolve) => { finish = resolve; });
+    readFirst = (path) => (path === '/trips/t1/days/3' ? late : undefined);
+    open(infoPath(100));
+    await form();
+    type('備註', '我的備註');
+    partner({ note: '旅伴的備註' });
+    await act(async () => finish());
+    expect(await error()).toHaveTextContent('協作者也修改了備註');
+    fireEvent.click(save());
+    expect(await screen.findByText(confirmText)).toBeVisible();
+    expect(patches()).toEqual([]);
+  });
+
+  it('地點被移除或換掉：說明原因，內容還在，不能再存', async () => {
+    open(infoPath(100));
+    await form();
+    type('備註', '我的備註');
+    master = { ...master, poiId: 555, name: '別的店', version: 1 };
+    fireEvent.click(save());
+    expect(await error()).toHaveTextContent('找不到這個地點，可能已經移除或換成別的地點；你的修改仍保留。');
+    expect(field('備註')).toHaveValue('我的備註');
+    expect(save()).toBeDisabled();
+    cancel();
+    fireEvent.click(await screen.findByRole('button', { name: '捨棄變更' }));
+    expect(await masterRow()).toHaveTextContent('別的店');
+  });
+
+  it('存好馬上再改：帶新的版本，不會問', async () => {
+    const at = open();
+    for (const text of ['第一次', '第二次']) {
+      fireEvent.click(await screen.findByTestId('edit-entry-place-info'));
+      await form();
+      type('備註', text);
+      fireEvent.click(save());
+      await waitFor(() => expect(at()).toBe(PLACES));
+    }
+    expect(patches().map((c) => c.body.expectedVersion)).toEqual([3, 4]);
+    expect(master.note).toBe('第二次');
   });
 });
 

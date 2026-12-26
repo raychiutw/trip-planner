@@ -19,6 +19,7 @@ export interface StopPlace {
   note?: string | null;
   lat?: number | null;
   lng?: number | null;
+  version?: number;
 }
 
 const STYLES = `
