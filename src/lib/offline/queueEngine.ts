@@ -219,10 +219,11 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
 
   const flushAccount = async (accountId: string): Promise<FlushResult> => {
     const startedAt = logouts.get(accountId);
+    const hasLoggedOut = () => logouts.get(accountId) !== startedAt;
     try {
-      return await sendQueued(accountId);
+      return await sendQueued(accountId, hasLoggedOut);
     } finally {
-      if (logouts.get(accountId) !== startedAt && snapshot.accountId !== accountId) {
+      if (hasLoggedOut() && snapshot.accountId !== accountId) {
         await store.clear(accountId);
         await conflicts?.clear(accountId);
       }
@@ -235,8 +236,8 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
     for (const op of adopted.filter((next, i) => next !== queued[i])) await store.replace(accountId, op);
   };
 
-  const sendQueued = async (accountId: string): Promise<FlushResult> => {
-    const isCurrent = () => snapshot.accountId === accountId;
+  const sendQueued = async (accountId: string, hasLoggedOut: () => boolean): Promise<FlushResult> => {
+    const isCurrent = () => snapshot.accountId === accountId && !hasLoggedOut();
     const resend: OfflineSend = async (method, path, body) => {
       if (!isCurrent() || snapshot.paused) throw new ApiError('NET_ABORTED', 0);
       return send(method, path, body);
@@ -256,6 +257,7 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
       try {
         response = await send(op.method, op.path, op.body);
       } catch (e) {
+        if (hasLoggedOut()) break;
         failure = e;
         outcome = classify(op, e);
         const spec = specs.get(op.type);
@@ -266,6 +268,7 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
         }
         if (outcome === 'rejected' && conflicts && spec && (spec.rebase || keepsRejection(e as ApiError, spec))) {
           const settled = await settleRejection(op, e as ApiError, spec, (o) => resend(o.method, o.path, o.body), !!merged);
+          if (hasLoggedOut()) break;
           if (settled.outcome === 'requeue') {
             await store.replace(accountId, settled.op);
             continue;
@@ -297,6 +300,7 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
           }
         }
       }
+      if (hasLoggedOut()) break;
       if (outcome === 'retryLater') {
         if (failure instanceof ApiError && failure.status === 401 && isCurrent()) update({ paused: true });
         break;

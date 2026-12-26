@@ -116,6 +116,28 @@ describe('送出途中登出或換帳號，之後才收到回應', () => {
     expect(queue.getSnapshot()).toEqual({ accountId: 'u2', pending: 0, paused: false });
   });
 
+  it.each([['衝突', stale], ['可以合併的衝突', mergeable], ['被拒絕', () => fail(400, 'DATA_VALIDATION')], ['沒有權限', denied], ['離線', () => new ApiError('NET_OFFLINE', 0)], ['登入過期', () => fail(401, 'AUTH_EXPIRED')], ['存好了', null]])('登出後用同一個帳號再登入，才回%s：登出前的不重送也不留下，登入後新加的照常送出', async (_what, error) => {
+    const server = held();
+    const { queue, store, conflicts, told } = await setup(server.send);
+    await queue.enqueue(patch('A'));
+    await queue.enqueue({ ...patch('A', { title: '再改' }), base: { id: 'e1', title: '我的', note: '', version: 1 } });
+    const flushing = queue.flush();
+    await server.waiting;
+    await queue.logout();
+    await queue.setAccount('u1');
+    await queue.enqueue(put('C'));
+    if (error) server.refuse(error()); else server.release({ version: 2 });
+    await flushing;
+    expect(server.calls).toHaveLength(1);
+    expect(await store.list('u1')).toMatchObject([{ path: expense('C') }]);
+    expect(await conflicts.list('u1')).toEqual([]);
+    expect(told).not.toHaveBeenCalled();
+    expect(queue.getSnapshot()).toEqual({ accountId: 'u1', pending: 1, paused: false });
+    await queue.flush();
+    expect(server.calls[1]).toBe(`PUT ${expense('C')}`);
+    expect(queue.getSnapshot().pending).toBe(0);
+  });
+
   it.each([['離線', () => new ApiError('NET_OFFLINE', 0), 2, 1], ['存好了', null, 1, 1]] as const)('換帳號後新帳號登出，原本帳號才收到%s：原本帳號其餘待送的修改都還在', async (_what, error, left, records) => {
     const server = held();
     const { queue, store, conflicts } = await setup(server.send);
