@@ -102,14 +102,14 @@ export const unsavedEdits = {
     edits.set(key, { ...kept, mine: { ...kept.mine, ...mine }, turns: { ...kept.turns, ...Object.fromEntries(Object.keys(mine).map((f) => [f, lastTurn])) } });
     notify();
   },
-  present(covers: (edit: UnsavedEdit) => boolean, failure?: SaveFailure): (quietly?: boolean) => void {
+  present(covers: (edit: UnsavedEdit) => boolean, failure?: SaveFailure): (returningTo?: Pick<EditTarget, 'tripId' | 'entryId'>) => void {
     presenters.add(covers);
     for (const edit of edits.values()) if (covers(edit)) edit.dismissNotice();
-    return (quietly = false) => {
+    return (returningTo) => {
       presenters.delete(covers);
-      if (quietly) return;
+      const isReturning = (edit: UnsavedEdit) => edit.tripId === returningTo?.tripId && edit.entryId === returningTo.entryId;
       for (const [key, edit] of edits) {
-        if (covers(edit) && !isPresented(edit)) edits.set(key, { ...edit, dismissNotice: edit.announce(failure ? { ...edit, failure } : edit) });
+        if (covers(edit) && !isPresented(edit) && !isReturning(edit)) edits.set(key, { ...edit, dismissNotice: edit.announce(failure ? { ...edit, failure } : edit) });
       }
       notify();
     };

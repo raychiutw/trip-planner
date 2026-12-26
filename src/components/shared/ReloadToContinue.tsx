@@ -27,14 +27,14 @@ function LoadFailed({ heading }: { heading: 'h1' | 'h2' }) {
   const navigate = useNavigate();
   const first = useSyncExternalStore(unsavedEdits.subscribe, unsavedEdits.first);
   const count = useSyncExternalStore(unsavedEdits.subscribe, unsavedEdits.count);
-  const returningRef = useRef(false);
+  const returningRef = useRef<UnsavedEdit>(undefined);
   useLayoutEffect(() => {
-    returningRef.current = false;
+    returningRef.current = undefined;
     const end = unsavedEdits.present(() => true);
     return () => end(returningRef.current);
   }, []);
   const goBack = (edit: UnsavedEdit) => {
-    returningRef.current = true;
+    returningRef.current = edit;
     navigate(...stopOnTripPage(edit));
   };
   return (

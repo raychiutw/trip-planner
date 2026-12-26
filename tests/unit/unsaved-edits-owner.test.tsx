@@ -161,7 +161,7 @@ describe('頁面載入失敗要重新載入時', () => {
     portalNode.remove();
   });
 
-  it('畫面已經說明就不另外通知；到別頁才通知，回去處理時不通知', async () => {
+  it('畫面已經說明就不另外通知；到別頁才通知；回去處理時只有要回去的停留點不通知', async () => {
     keep();
     expect(getToasts()).toHaveLength(1);
     await openBroken();
@@ -174,8 +174,25 @@ describe('頁面載入失敗要重新載入時', () => {
     await act(async () => go('/expense'));
     fireEvent.click(screen.getByRole('button', { name: '回去處理' }));
     await act(async () => undefined);
-    expect(getToasts()).toHaveLength(0);
+    expect(getToasts()).toHaveLength(1);
     expect(kept()).toBe(2);
+  });
+
+  it('兩個行程各有一筆沒存到：回去處理其中一筆，另一筆照常通知，離開後還在', async () => {
+    const say = (what: string) => () => {
+      const id = showToast(what, 'error');
+      return () => dismissToast(id);
+    };
+    const edit = (tripId: string): UnsavedEdit<'time'> => ({ tripId, entryId: 1, field: 'time', base: { end: '10:30' }, mine: { end: '11:15' }, turns: { end: unsavedEdits.nextTurn() }, failure: { kind: 'retry' } });
+    unsavedEdits.keep(edit('t1'), say('t1 沒有存到'));
+    unsavedEdits.keep(edit('t2'), say('t2 沒有存到'));
+    await openBroken();
+    fireEvent.click(screen.getByRole('button', { name: '回去處理' }));
+    await act(async () => undefined);
+    expect(screen.getByTestId('at').textContent).toBe('/trips?selected=t1&focus=1');
+    expect(getToasts().map((t) => t.message)).toEqual(['t2 沒有存到']);
+    await act(async () => go('/map'));
+    expect(getToasts().map((t) => t.message)).toEqual(['t2 沒有存到']);
   });
 
   it('畫面上還有沒存好的表單，也不自動重新載入', async () => {
