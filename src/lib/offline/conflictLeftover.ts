@@ -34,10 +34,17 @@ export function withoutSaved(record: ConflictRecord, saved: StampedEdit, spec?: 
 }
 
 export function withoutFixed(record: ConflictRecord, seen: ConflictRecord, spec?: ConflictAwareSpec): Leftover {
-  if (record.method !== 'PATCH') return 'empty';
-  const now = withoutVersion(record.body);
   const fixed = withoutVersion(seen.body);
-  const isFixed = (f: string) => !(f in now) || sameValue(now[f], fixed[f]);
-  const left = Object.keys(now).filter((f) => !groupOf(f, spec).every(isFixed));
-  return leftover(record, { ...stampedConflict(record), body: pick(asFields(record.body) ?? {}, ['expectedVersion', ...left]) }, spec);
+  const unfixed = (body: unknown) => {
+    const now = withoutVersion(body);
+    const isFixed = (f: string) => !(f in now) || sameValue(now[f], fixed[f]);
+    const left = Object.keys(now).filter((f) => !groupOf(f, spec).every(isFixed));
+    return pick(asFields(body) ?? {}, ['expectedVersion', ...left]);
+  };
+  if (record.kind === 'deleteStale') {
+    const undone = record.undone && { ...record.undone, body: unfixed(record.undone.body) };
+    return { keep: { ...record, undone: undone && changedFields(undone).length > 0 ? undone : undefined } };
+  }
+  if (record.method !== 'PATCH') return 'empty';
+  return leftover(record, { ...stampedConflict(record), body: unfixed(record.body) }, spec);
 }
