@@ -4,9 +4,9 @@ import { asFields, sameValue, type Fields } from './fieldMerge';
 import type { EnteredAt, NewQueuedOp, QueuedOp, SeenVersions } from './queueStore';
 import { rowPath, versionOf } from './rowVersion';
 
-interface Shown { value: unknown; before: unknown; isUnseen: boolean; isBeforeNewer: boolean; version?: number; enteredAt: number }
+interface FieldOnScreen { value: unknown; before: unknown; isUnseen: boolean; isBeforeNewer: boolean; version?: number; enteredAt: number }
 
-function shownFrom(edit: StampedEdit, field: string, version: number | null, isPending: boolean): Shown {
+function fieldOnScreen(edit: StampedEdit, field: string, version: number | null, isPending: boolean): FieldOnScreen {
   const typedOn = edit.seenVersions[field];
   const isSameScreen = version === null || typedOn === undefined || version === typedOn || (isPending && version < typedOn);
   return {
@@ -41,7 +41,7 @@ export function seenOnServer<T extends NewQueuedOp>(op: T, queued: readonly Queu
     const isShown = (edit: StampedEdit) => f in edit.entered && sameValue((edit.body as Fields)[f], op.base![f]);
     const [waiting] = pending.filter(isShown).slice(-1);
     const [kept] = refused.filter(({ edit, record }) => isShown(edit) && !isOnScreen(record, f)).slice(-1);
-    const shown = waiting ? shownFrom(waiting, f, version, true) : kept ? shownFrom(kept.edit, f, version, false) : null;
+    const shown = waiting ? fieldOnScreen(waiting, f, version, true) : kept ? fieldOnScreen(kept.edit, f, version, false) : null;
     if (shown) base[f] = shown.before;
     const isStillAsked = typed.includes(f) && !sameValue(body[f], base[f]) && refused.some(({ record }) => record.fields.includes(f) && !isOnScreen(record, f));
     const isBackToUnseen = !!shown?.isBeforeNewer && typed.includes(f) && sameValue(body[f], shown.before);

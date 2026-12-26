@@ -63,12 +63,12 @@ function SheetNotice() {
 
 export default function ReloadToContinue({ usePortalMain = false, portalNode = null }: { usePortalMain?: boolean; portalNode?: Element | null }) {
   const { pathname } = useLocation();
-  const around = useInsideShell();
+  const shellKind = useInsideShell();
   const { inStack } = useSheetStack();
   const { inSheet } = useSheetMode();
   if (usePortalMain) return portalNode && createPortal(<LoadFailed heading="h2" />, portalNode);
-  if (around === 'sheet') return <SheetNotice />;
-  if (around === 'shell' || inStack || inSheet) return <LoadFailed heading="h2" />;
+  if (shellKind === 'sheet') return <SheetNotice />;
+  if (shellKind === 'shell' || inStack || inSheet) return <LoadFailed heading="h2" />;
   const page = <div className="pt-[14dvh]"><LoadFailed heading="h1" /></div>;
   return pageHasNav(pathname) ? <PageShell>{page}</PageShell> : page;
 }
