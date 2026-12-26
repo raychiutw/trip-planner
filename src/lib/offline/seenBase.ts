@@ -38,15 +38,18 @@ export function seenOnServer<T extends NewQueuedOp>(op: T, queued: readonly Queu
     const kept = versionOf(record.theirs?.version) ?? baseVersion(record);
     return version !== null && kept !== null && (version > kept || (version === kept && sameValue(known?.[f], op.base![f])));
   };
-  const isAskedIn = (record: ConflictRecord, f: string) => record.fields.includes(f)
-    || (record.kind === 'deleteStale' && !!record.theirs && !sameValue(record.base?.[f], record.theirs[f]));
+  const askedFields = new Map(asking.map((record) => {
+    const { kind, base: before, theirs } = record;
+    const changed = kind === 'deleteStale' && theirs ? Object.keys(op.base!).filter((f) => !sameValue(before?.[f], theirs[f])) : [];
+    return [record, [...record.fields, ...unitsOf(changed, groups).flat()]];
+  }));
   for (const f of Object.keys(op.base)) {
     const isShown = (edit: StampedEdit) => f in edit.entered && sameValue((edit.body as Fields)[f], op.base![f]);
     const [waiting] = pending.filter(isShown).slice(-1);
     const [kept] = refused.filter(({ edit, record }) => isShown(edit) && !isOnScreen(record, f)).slice(-1);
     const shown = waiting ? fieldOnScreen(waiting, f, version, true) : kept ? fieldOnScreen(kept.edit, f, version, false) : null;
     if (shown) base[f] = shown.before;
-    const isStillAsked = typed.includes(f) && !sameValue(body[f], base[f]) && asking.some((record) => isAskedIn(record, f) && !isOnScreen(record, f));
+    const isStillAsked = typed.includes(f) && !sameValue(body[f], base[f]) && asking.some((record) => askedFields.get(record)!.includes(f) && !isOnScreen(record, f));
     const isBackToUnseen = !!shown?.isBeforeNewer && typed.includes(f) && sameValue(body[f], shown.before);
     if (isStillAsked || isBackToUnseen || shown?.isUnseen) unseen.push(f);
     if (!shown) continue;

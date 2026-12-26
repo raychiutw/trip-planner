@@ -134,6 +134,21 @@ describe('第一次的修改還在等你選，又存了一次舊畫面', () => {
     expect(await t.list()).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'stale', body: expect.objectContaining({ title: 'B' }) })]));
   });
 
+  it('離線刪除還在等你選，用舊快取改了同一組的另一欄：旅伴改回原本的金額，仍然先問再存', async () => {
+    const both = { splitMethod: 'equal', splits: [{ memberId: 'a' }, { memberId: 'b' }] };
+    const v1 = { ...V1, ...both };
+    const t = await setup('expense.patch', EXPENSE, v1);
+    await t.remove(v1);
+    t.partner({ amount: 1500 });
+    await t.queue.flush();
+    await t.edit(v1, { splits: [{ memberId: 'a' }] });
+    t.partner({ amount: 1000 });
+    await t.queue.flush();
+
+    expect(t.cloud()).toMatchObject({ amount: 1000, ...both });
+    expect(await t.list()).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'stale', body: expect.objectContaining({ splits: [{ memberId: 'a' }] }) })]));
+  });
+
   it('離線刪除還在等你選，改的是旅伴沒動過的欄位：直接存進去', async () => {
     const t = await setup('expense.patch', EXPENSE, V1);
     await t.remove(V1);
