@@ -39,15 +39,15 @@ const takenTurns = new Map<string, Record<string, number>>();
 const presenters = new Set<(edit: UnsavedEdit) => boolean>();
 const listeners = new Set<() => void>();
 let owner: string | null | undefined;
-let session = 0;
 let lastTurn = 0;
+let clearedTurn = 0;
 
 const keyOf = ({ tripId, entryId, field, poiId }: EditTarget) => `${field}:${entryId}:${poiId ?? ''}:${tripId}`;
 const isPresented = (edit: UnsavedEdit) => [...presenters].some((covers) => covers(edit));
 const notify = () => listeners.forEach((listener) => listener());
 
 function clear(): void {
-  session += 1;
+  clearedTurn = lastTurn;
   for (const edit of edits.values()) edit.dismissNotice();
   edits.clear();
   savedTurns.clear();
@@ -70,7 +70,7 @@ function take(edit: UnsavedEdit): void {
 }
 
 export const unsavedEdits = {
-  session: () => session,
+  isFromBeforeClear: (turns: Record<string, number>) => Object.values(turns).every((turn) => turn <= clearedTurn),
   setOwner(next: string | null): void {
     if (owner !== undefined && owner !== next) clear();
     owner = next;
@@ -80,7 +80,7 @@ export const unsavedEdits = {
   keep({ base, mine, turns, failure, ...target }: UnsavedEdit, announce: Announce): void {
     const key = keyOf(target);
     const kept = edits.get(key);
-    const isOutdated = (f: string) => turns[f]! <= Math.max(kept?.turns[f] ?? 0, savedTurns.get(key)?.[f] ?? 0) || turns[f]! < (takenTurns.get(key)?.[f] ?? 0);
+    const isOutdated = (f: string) => turns[f]! <= clearedTurn || turns[f]! <= Math.max(kept?.turns[f] ?? 0, savedTurns.get(key)?.[f] ?? 0) || turns[f]! < (takenTurns.get(key)?.[f] ?? 0);
     const fields = Object.keys(mine).filter((f) => !isOutdated(f));
     if (fields.length === 0) return;
     kept?.dismissNotice();

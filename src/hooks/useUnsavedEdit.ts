@@ -16,7 +16,6 @@ export interface UnsavedTarget<F extends CardField> {
 
 export function useUnsavedEdit<F extends CardField>({ tripId, entryId, field, poiId, name, ready }: UnsavedTarget<F>, restore: (edit: UnsavedEdit<F>) => void) {
   const navigate = useNavigate();
-  const session = useRef(unsavedEdits.session());
   const find = (read: (target: EditTarget<F>) => UnsavedEdit<F> | undefined) => () => (tripId && entryId != null ? read({ tripId, entryId, field, poiId }) : undefined);
   const edit = useSyncExternalStore(unsavedEdits.subscribe, find(unsavedEdits.peek));
   const replaced = useSyncExternalStore(unsavedEdits.subscribe, find(unsavedEdits.ofReplacedPoi));
@@ -30,15 +29,15 @@ export function useUnsavedEdit<F extends CardField>({ tripId, entryId, field, po
   }, [edit, ready]);
 
   const beginSave = useCallback((draft: EditDraft<F>, writtenFor = { poiId, name }) => {
-    const current = () => tripId != null && entryId != null && unsavedEdits.session() === session.current;
+    const hasTarget = tripId != null && entryId != null;
     const target = { tripId: tripId!, entryId: entryId!, field, ...writtenFor };
     const messageOf = (failed: SaveFailure) => leftSaveFailure(writtenFor.name ?? '停留點', CARD_FIELD_LABELS[field], failed);
     return {
       saved() {
-        if (current()) unsavedEdits.saved(target, draft.turns);
+        if (hasTarget) unsavedEdits.saved(target, draft.turns);
       },
       reportUnsaved(failure: SaveFailure) {
-        if (!current()) return;
+        if (!hasTarget || unsavedEdits.isFromBeforeClear(draft.turns)) return;
         if (!canReturnToEdit(failure)) {
           showToast(messageOf(failure), 'error', 10_000);
           return;

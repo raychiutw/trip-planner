@@ -155,7 +155,7 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
   leaveRef.current = () => {
     if (!hasUnsaved()) return;
     if (goneScopeRef.current === scopeKey) {
-      beginSave({ base: {}, mine: {}, turns: {} }).reportUnsaved({ kind: 'gone' });
+      beginSave({ base: {}, mine: {}, turns: { note: turnRef.current } }).reportUnsaved({ kind: 'gone' });
       return;
     }
     failureRef.current = { kind: 'offline' };

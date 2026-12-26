@@ -228,6 +228,31 @@ describe('離開之後才知道沒存到', () => {
     expect(unsavedEdits.ofTrip('t1')).toEqual([]);
   });
 
+  it.each([
+    ['時間', () => editTime(), () => mutations.updateEntry],
+    ['備註', () => editNote('新帳號的備註'), () => mutations.updateEntryPoi],
+  ])('頁面開著時換了帳號：新帳號改的%s沒存到，草稿與通知都在', async (what, change, save) => {
+    unsavedEdits.setOwner('u1');
+    open();
+    act(() => unsavedEdits.setOwner('u2'));
+    save().mockImplementationOnce(() => fail(500));
+    change();
+    await leave();
+    await notice(`「首里城」的${what}沒有存到，輸入的內容還在。可以再試一次。`);
+    expect(unsavedEdits.ofTrip('t1')).toHaveLength(1);
+  });
+
+  it('換帳號之前開始輸入、換帳號之後才離開：不留給新帳號', async () => {
+    unsavedEdits.setOwner('u1');
+    mutations.updateEntryPoi.mockImplementationOnce(() => fail(500));
+    open();
+    editNote('前一個帳號的備註');
+    act(() => unsavedEdits.setOwner('u2'));
+    await leave();
+    expect(screen.queryByText(/沒有存到/)).toBeNull();
+    expect(unsavedEdits.ofTrip('t1')).toEqual([]);
+  });
+
   it('別的行程與別的停留點不會拿到這份草稿', async () => {
     mutations.updateEntry.mockImplementationOnce(() => fail(500));
     open();
