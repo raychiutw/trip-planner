@@ -103,7 +103,7 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
     setEditing(true);
     restore({ note: mine }, cardSaveFailure('備註', edit.failure));
     onRestore?.();
-  });
+  }, () => discard());
   const onRestoreRef = useRef(onRestore);
   onRestoreRef.current = onRestore;
   useEffect(() => { if (replaced) onRestoreRef.current?.(); }, [replaced]);

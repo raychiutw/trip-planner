@@ -78,7 +78,7 @@ export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, versi
     const reason: SaveFailure = outOfOrder({ ...saved, ...mine }) ? TIME_ORDER : edit.failure.kind === 'timeOrder' ? { kind: 'retry' } : edit.failure;
     setFailure(cardSaveFailure('時間', reason));
     setOpen(true);
-  });
+  }, () => drop());
 
   const save = async () => {
     if (!tripId || entryId == null || dirtyFields(saved, draft).length === 0) return;
@@ -105,6 +105,7 @@ export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, versi
       result.reportUnsaved();
       return;
     }
+    if (discardedRef.current) return;
     if (failure.kind === 'gone') {
       showToast(cardSaveFailure('時間', failure), 'error', 5000);
       return;
@@ -133,12 +134,15 @@ export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, versi
   }, [invalid, askFirst]);
 
   const finish = () => { if (closeAndSave()) chipRef.current?.focus(); };
-  const discard = () => {
+  const drop = () => {
     discardedRef.current = true;
     setOpen(false);
     setFailure(null);
     setEdits({});
     setBase({});
+  };
+  const discard = () => {
+    drop();
     chipRef.current?.focus();
   };
   const toggle = () => {

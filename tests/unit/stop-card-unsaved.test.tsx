@@ -253,6 +253,56 @@ describe('離開之後才知道沒存到', () => {
     expect(unsavedEdits.ofTrip('t1')).toEqual([]);
   });
 
+  describe.each([
+    ['換成別的帳號', () => unsavedEdits.setOwner('u2')],
+    ['登出', () => unsavedEdits.clear()],
+    ['登出後同一個帳號再登入', () => { unsavedEdits.setOwner(null); unsavedEdits.setOwner('u1'); }],
+  ])('時間軸開著時%s', (_, change) => {
+    beforeEach(() => { vi.useFakeTimers(); unsavedEdits.setOwner('u1'); });
+    const wait = () => act(async () => { await vi.advanceTimersByTimeAsync(2_000); });
+    const nothingSent = () => {
+      expect(mutations.updateEntry).not.toHaveBeenCalled();
+      expect(mutations.updateEntryPoi).not.toHaveBeenCalled();
+    };
+
+    it.each([['時間', editTime], ['備註', () => editNote('前一個帳號的備註')]])('改到一半的%s不送出，也不留在畫面上', async (_what, edit) => {
+      open();
+      edit();
+      act(change);
+      expect(editor()).toBeNull();
+      expect(noteInput()).toBeNull();
+      await wait();
+      await leave();
+      await wait();
+      nothingSent();
+    });
+
+    it.each([['時間', editTime], ['備註', () => editNote('前一個帳號的備註')]])('改了%s之後同時離開：不送出', async (_what, edit) => {
+      open();
+      edit();
+      await act(async () => { change(); go('/map'); });
+      await wait();
+      nothingSent();
+    });
+
+    it('讀最新內容的途中發生：不再送第二次', async () => {
+      theirs({ note: '先看正殿' });
+      const read = later();
+      const latest = fetch;
+      vi.stubGlobal('fetch', vi.fn(async (...args: Parameters<typeof fetch>) => { await read.reply; return latest(...args); }));
+      mutations.updateEntry.mockImplementationOnce(() => fail(409, 'STALE_ENTRY'));
+      open();
+      editTime();
+      await press('完成');
+      expect(mutations.updateEntry).toHaveBeenCalledTimes(1);
+      act(change);
+      await read.save(9);
+      await wait();
+      expect(mutations.updateEntry).toHaveBeenCalledTimes(1);
+      expect(editor()).toBeNull();
+    });
+  });
+
   it('別的行程與別的停留點不會拿到這份草稿', async () => {
     mutations.updateEntry.mockImplementationOnce(() => fail(500));
     open();

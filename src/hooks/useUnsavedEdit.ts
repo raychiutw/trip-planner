@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { dismissToast, showToast } from '../components/shared/Toast';
 import { canReturnToEdit, leftSaveFailure, type SaveFailure } from '../lib/cardSaveFailure';
@@ -14,13 +14,23 @@ export interface UnsavedTarget<F extends CardField> {
   ready: boolean;
 }
 
-export function useUnsavedEdit<F extends CardField>({ tripId, entryId, field, poiId, name, ready }: UnsavedTarget<F>, restore: (edit: UnsavedEdit<F>) => void) {
+export function useUnsavedEdit<F extends CardField>({ tripId, entryId, field, poiId, name, ready }: UnsavedTarget<F>, restore: (edit: UnsavedEdit<F>) => void, drop: () => void) {
   const navigate = useNavigate();
   const find = (read: (target: EditTarget<F>) => UnsavedEdit<F> | undefined) => () => (tripId && entryId != null ? read({ tripId, entryId, field, poiId }) : undefined);
   const edit = useSyncExternalStore(unsavedEdits.subscribe, find(unsavedEdits.peek));
   const replaced = useSyncExternalStore(unsavedEdits.subscribe, find(unsavedEdits.ofReplacedPoi));
   const restoreRef = useRef(restore);
   restoreRef.current = restore;
+  const dropRef = useRef(drop);
+  dropRef.current = drop;
+  const timesCleared = useSyncExternalStore(unsavedEdits.subscribe, unsavedEdits.timesCleared);
+  const seenClearedRef = useRef(timesCleared);
+
+  useLayoutEffect(() => {
+    if (seenClearedRef.current === timesCleared) return;
+    seenClearedRef.current = timesCleared;
+    dropRef.current();
+  }, [timesCleared]);
 
   useEffect(() => {
     if (!edit || !ready) return;
