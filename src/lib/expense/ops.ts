@@ -24,8 +24,10 @@ const fitsAsRepayment = (row: Record<string, unknown>) => {
 
 const FITS: Partial<Record<string, (row: Record<string, unknown>) => boolean>> = { expense: fitsAsExpense, repayment: fitsAsRepayment };
 
+const TAKEN_TOGETHER: Partial<Record<string, readonly (readonly string[])[]>> = { expense: [['splitMethod', 'splits']] };
+
 export const EXPENSE_OFFLINE_OPS: readonly OfflineOpSpec[] = Object.entries(FIELD_GROUPS).flatMap(([entity, fieldGroups]) => [
   { type: `${entity}.put`, keepWhenRejected: true, editType: `${entity}.patch` },
-  { type: `${entity}.patch`, keepWhenRejected: true, rebase: { fieldGroups, fits: FITS[entity] } },
+  { type: `${entity}.patch`, keepWhenRejected: true, rebase: { fieldGroups, takenTogether: TAKEN_TOGETHER[entity], fits: FITS[entity] } },
   { type: `${entity}.delete`, keepWhenRejected: true },
 ]);

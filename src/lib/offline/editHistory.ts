@@ -46,12 +46,14 @@ export function unsentFields(edit: Edit, theirs: Fields): string[] {
 export const unitsOf = (fields: readonly string[], groups: FieldGroups): readonly (readonly string[])[] =>
   [...groups.filter((g) => g.some((f) => fields.includes(f))), ...fields.filter((f) => !groups.some((g) => g.includes(f))).map((f) => [f])];
 
+const lastEnteredIn = (e: StampedEdit, fields: readonly string[]) => Math.max(...fields.map((f) => e.entered[f] ?? -Infinity));
+
 function latestOf(edits: readonly StampedEdit[], fields: readonly string[]): StampedEdit {
-  const enteredAt = (e: StampedEdit) => Math.max(...fields.map((f) => e.entered[f] ?? -Infinity));
+  const enteredAt = (e: StampedEdit) => lastEnteredIn(e, fields);
   return edits.reduce((latest, e) => (enteredAt(latest) > enteredAt(e) ? latest : e));
 }
 
-export function combineEdits(edits: readonly StampedEdit[], { fieldGroups = [], fits }: OfflineRebaseSpec = {}): StampedEdit {
+export function combineEdits(edits: readonly StampedEdit[], { fieldGroups = [], takenTogether = [], fits = () => true }: OfflineRebaseSpec = {}): StampedEdit {
   const typed = [...new Set(edits.flatMap((e) => Object.keys(e.entered)))];
   const body: Fields = {};
   const entered: EnteredAt = {};
@@ -66,6 +68,13 @@ export function combineEdits(edits: readonly StampedEdit[], { fieldGroups = [], 
     if (latest.base && f in latest.base) base[f] = latest.base[f];
     if (!latest.base || latest.unseen?.includes(f)) unseen.push(f);
   };
+  const matchesOneScreen = (fields: readonly string[]) => {
+    const enteredAt = lastEnteredIn(latestOf(edits, fields), fields);
+    return edits.filter((e) => lastEnteredIn(e, fields) === enteredAt).some((e) => {
+      const screen: Fields = { ...e.base, ...(e.body as Fields) };
+      return fields.every((f) => !(f in screen) || sameValue(f in body ? body[f] : base[f], screen[f]));
+    });
+  };
   for (const f of typed) take(f, latestOf(edits, [f]));
   for (const group of unitsOf(typed, fieldGroups)) {
     const touched = group.filter((f) => f in body);
@@ -74,8 +83,9 @@ export function combineEdits(edits: readonly StampedEdit[], { fieldGroups = [], 
     const untypedFrom = typedTogether ? latest : latestOf(edits, touched.slice(0, 1));
     for (const f of group.filter((g) => !(g in body) && untypedFrom.base && g in untypedFrom.base)) base[f] = untypedFrom.base![f];
     if (typedTogether) continue;
-    if (fits && !fits({ ...base, ...body })) Object.assign(base, pick(latest.base ?? {}, group));
-    if (fits && !fits({ ...base, ...body })) {
+    const isValid = () => fits({ ...base, ...body }) && takenTogether.every((fields) => !fields.some((f) => touched.includes(f)) || matchesOneScreen(fields));
+    if (!isValid()) Object.assign(base, pick(latest.base ?? {}, group));
+    if (!isValid()) {
       const onScreen = { ...base, ...(latest.body as Fields) };
       for (const f of touched.filter((g) => !sameValue(body[g], onScreen[g]))) {
         if (f in latest.entered) {

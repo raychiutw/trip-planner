@@ -5,18 +5,25 @@ import { createConflictInbox, type ConflictChoice, type ConflictPick } from '../
 import { createMemoryConflictStore, type ConflictRecord } from '../../src/lib/offline/conflictStore';
 import { createOfflineQueue, type OfflineSend } from '../../src/lib/offline/queueEngine';
 import { createMemoryQueueStore, type EnteredAt, type NewQueuedOp } from '../../src/lib/offline/queueStore';
+import { overlaidFields } from '../../src/lib/offline/rebase';
 import type { ErrorCodeType } from '../../src/types/api';
 
 const PATH = '/api/trips/t1/expenses/e1';
-const VALUES = { title: ['T0', 'T1', 'T2'], note: ['N0', 'N1', 'N2'], amount: [1000, 1300, 1500], currency: ['JPY', 'TWD'], splits: ['a', 'a+b', '1000:1', '1000:2', '1300:1', '1300:2', '1500:1', '1500:2'] } as const;
+const VALUES = { title: ['T0', 'T1', 'T2'], note: ['N0', 'N1', 'N2'], amount: [1000, 1300, 1500], currency: ['JPY', 'TWD'], splitMethod: ['equal', 'exact', 'shares'], splits: ['a', 'a+b', '1/1', '1/2', '1000:1', '1000:2', '1300:1', '1300:2', '1500:1', '1500:2'] } as const;
 type Field = keyof typeof VALUES;
 const FIELDS = Object.keys(VALUES) as Field[];
-const MONEY: readonly Field[] = ['amount', 'currency', 'splits'];
+const MONEY: readonly Field[] = ['amount', 'currency', 'splitMethod', 'splits'];
 const SEQUENCES = Number(process.env.OFFLINE_SEQUENCES ?? 3000);
 const FIRST_SEED = Number(process.env.OFFLINE_SEED ?? 1);
 
 type Fields = Record<string, unknown>;
-const fits = ({ amount, splits }: Fields) => typeof splits !== 'string' || !splits.includes(':') || amount === undefined || splits.startsWith(`${String(amount)}:`);
+const methodOf = (splits: unknown) => (String(splits).includes(':') ? 'exact' : String(splits).includes('/') ? 'shares' : 'equal');
+const fits = ({ amount, splitMethod, splits }: Fields) => {
+  if (splitMethod === undefined || splits === undefined || splitMethod === 'equal') return true;
+  if (splitMethod === 'shares') return methodOf(splits) !== 'equal';
+  return amount === undefined || String(splits).startsWith(`${String(amount)}:`);
+};
+const isWhole = (row: Fields) => fits(row) && row.splitMethod === methodOf(row.splits);
 const OPS = EXPENSE_OFFLINE_OPS.map((spec) => (spec.type === 'expense.patch' ? { ...spec, rebase: { ...spec.rebase, fits } } : spec));
 type Row = Fields & { version: number };
 type Shown = Record<Field, Set<unknown>>;
@@ -39,7 +46,11 @@ async function runSequence(seed: number) {
   const chance = (p: number) => random() < p;
   const oneOf = <T>(items: readonly T[]) => items[Math.floor(random() * items.length)]!;
   const otherThan = (f: Field, now: unknown) => oneOf((VALUES[f] as readonly unknown[]).filter((v) => v !== now));
-  const otherSplits = (view: Fields) => oneOf(VALUES.splits.filter((v) => v !== view.splits && fits({ ...view, splits: v })));
+  const otherSplits = (view: Fields) => oneOf(VALUES.splits.filter((v) => v !== view.splits && isWhole({ ...view, splits: v })));
+  const settleSplits = (view: Fields, picked: readonly Field[]) => {
+    if (picked.includes('splits')) return { splitMethod: methodOf(view.splits), ...(!isWhole({ ...view, splitMethod: methodOf(view.splits) }) && { splits: otherSplits({ ...view, splitMethod: methodOf(view.splits) }) }) };
+    return isWhole(view) ? {} : { splits: otherSplits(view) };
+  };
   const forEachField = <T>(of: (f: Field) => T) => Object.fromEntries(FIELDS.map((f) => [f, of(f)])) as Record<Field, T>;
   const log: string[] = [];
   const problems: string[] = [];
@@ -77,8 +88,8 @@ async function runSequence(seed: number) {
     const mine = latestOf(f)?.value;
     const value = mine !== undefined && mine !== row[f] && chance(0.4) ? mine : otherThan(f, row[f]);
     const changes: Fields = { [f]: value };
-    if (f === 'splits' && !fits({ ...row, ...changes })) changes.splits = otherSplits(row);
-    if (!fits({ ...row, ...changes })) changes.splits = otherSplits({ ...row, ...changes });
+    Object.assign(changes, settleSplits({ ...row, ...changes }, [f]));
+    for (const g of Object.keys(changes)) if (changes[g] === row[g]) delete changes[g];
     row = { ...row, ...changes, version: row.version + 1 };
     for (const g of Object.keys(changes)) writes = { ...writes, [g]: { version: row.version, order: null } };
     show('旅伴修改', { ...changes, version: row.version });
@@ -99,13 +110,14 @@ async function runSequence(seed: number) {
       if (before[f] !== value && !hasAgreed(f, before[f])) {
         if (input.stillAsked && writes[f].order === null) problems.push(`${f} 的衝突還沒選就存入 ${String(value)}`);
         const { order, version } = writes[f];
+        const hasReplacedShown = inputs.some((i) => i.field === f && i.shownAs === before[f] && (i === input || (i.onOldForm && i.order < input.order)));
         const hasReplaced = sinceOldForm(input) && inputs.some((i) => i.field === f && i.order < input.order 
           && (((i.landed || i.matched) && i.value === before[f]) || ((i.seenVersion >= version || i.value === input.shownAs) && startOf(i) === before[f])));
         const isShownOnOldForm = isBesideNewer && inputs.some((i) => i.onOldForm && i.order > input.order && i.onForm[f] === value);
         if (input.landed && !isShownOnOldForm) problems.push(`${f}=${String(value)} 已經存好過，又蓋掉 ${String(before[f])}`);
-        else if (order === null ? startOf(input) !== before[f] && input.shownAs !== before[f] && !hasReplaced : order > input.order) problems.push(`${f}=${String(value)} 蓋掉 ${String(before[f])}`);
+        else if (order === null ? startOf(input) !== before[f] && !hasReplacedShown && !hasReplaced : order > input.order) problems.push(`${f}=${String(value)} 蓋掉 ${String(before[f])}`);
       }
-      const isWholeForm = inputs.some((i) => MONEY.includes(i.field) && i.order >= input.order && (i.onOldForm || i.stamp === sending[i.field]) && MONEY.every((g) => i.onForm[g] === after[g]));
+      const isWholeForm = inputs.some((i) => MONEY.includes(i.field) && i.order >= input.order && i.stamp === sending[i.field] && MONEY.every((g) => i.onForm[g] === after[g]));
       if (!MONEY.includes(f) || isWholeForm) continue;
       for (const g of MONEY) if (!seen(g) && !input.money[g].has(after[g])) problems.push(`${f}=${String(value)} 配上沒看過的 ${g}=${String(after[g])}`);
     }
@@ -144,7 +156,7 @@ async function runSequence(seed: number) {
     if (method === 'PUT') {
       if (refusePut) throw fail(400, 'DATA_VALIDATION', { reason: 'CURRENCY_NOT_ALLOWED' });
       row = { id: 'e1', ...(body as Fields), version: 1 };
-      if (!fits(row)) problems.push(`新增的金額與分攤湊不起來 ${JSON.stringify(row)}`);
+      if (!isWhole(row)) problems.push(`新增的金額與分攤湊不起來 ${JSON.stringify(row)}`);
       writes = forEachField((f) => ({ version: 1, order: inputs.find((i) => i.field === f && i.value === row![f])?.order ?? 0 }));
       show('  雲端：新增', body);
       for (const input of inputs) if (input.value === row[input.field]) input.matched = true;
@@ -161,7 +173,7 @@ async function runSequence(seed: number) {
       if (seen === null) throw unversioned(method);
       if (Number(seen) !== row.version) throw stale({}, {});
       show('  雲端：刪除');
-      for (const f of FIELDS) if (writes[f].order === null && writes[f].version > (shown[f]?.version ?? 0) && shown[f]?.value !== row[f] && !seenAtDelete.some((view) => view[f] === row![f]) && !inputs.some((i) => i.field === f && i.landed && i.value === row![f])) problems.push(`刪掉沒看過的 ${f}=${String(row[f])}`);
+      for (const f of FIELDS) if (writes[f].order === null && writes[f].version > (shown[f]?.version ?? 0) && shown[f]?.value !== row[f] && !seenAtDelete.some((view) => view[f] === row![f]) && !inputs.some((i) => i.field === f && ((i.landed && i.value === row![f]) || (i.onOldForm && i.shownAs === row![f])))) problems.push(`刪掉沒看過的 ${f}=${String(row[f])}`);
       row = null;
       deleted = true;
       return {};
@@ -176,7 +188,7 @@ async function runSequence(seed: number) {
     const before = row;
     row = { ...row, ...fields, version: row.version + 1 };
     show('  雲端：存入', { ...fields, version: row.version });
-    if (!fits(row)) problems.push(`存入的金額與分攤湊不起來 ${JSON.stringify(row)}`);
+    if (!isWhole(row)) problems.push(`存入的金額與分攤湊不起來 ${JSON.stringify(row)}`);
     checkSave(before, row, fields, sending);
     for (const f of FIELDS) if (f in fields) writes = { ...writes, [f]: { version: row.version, order: inputAt(f, sending[f])?.order ?? 0 } };
     markLanded(fields, sending, true);
@@ -221,8 +233,10 @@ async function runSequence(seed: number) {
     for (const f of FIELDS) if (!pending[f] || raw[f] === seen[f]) markShown(f, seen[f], raw.version);
     const money = forEachField((f) => new Set([seen[f], ...(pending[f] ? [startOf(pending[f]!)] : [])]));
     const onForm: Fields = { ...seen };
-    for (const f of picked.length ? picked : [oneOf(FIELDS)]) onForm[f] = f === 'splits' ? otherSplits(onForm) : otherThan(f, seen[f]);
-    if (!fits(onForm)) onForm.splits = otherSplits(onForm);
+    const changing = picked.length ? picked : [oneOf(FIELDS)];
+    for (const f of changing) onForm[f] = otherThan(f, seen[f]);
+    Object.assign(onForm, settleSplits(onForm, changing));
+    if (FIELDS.every((f) => onForm[f] === seen[f])) onForm.splits = otherSplits(seen);
     const made = FIELDS.filter((f) => onForm[f] !== seen[f]).map((field): Input => {
       return { field, value: onForm[field], order: 0, seenVersion: raw.version, shownAs: seen[field], typedOver: typedOver(field), onForm, money, landed: false, saved: false, matched: false, givenUp: false, declined: false };
     });
@@ -230,13 +244,14 @@ async function runSequence(seed: number) {
     return { fields: Object.fromEntries(made.map((i) => [i.field, i.value])), made };
   };
   const stampWith = (made: Input[], entered: EnteredAt | undefined) => { for (const input of made) input.stamp = entered?.[input.field]; };
-  const patch = (seen: Row, fields: Fields): NewQueuedOp => ({ type: 'expense.patch', method: 'PATCH', path: PATH, body: { ...fields, expectedVersion: seen.version }, base: seen });
+  const patch = ({ seen, raw }: View, fields: Fields): NewQueuedOp => ({ type: 'expense.patch', method: 'PATCH', path: PATH, body: { ...fields, expectedVersion: seen.version }, base: seen, overlaid: overlaidFields(seen, raw) });
   const enqueuePatch = async (now: View, picked?: Field[], onOldForm = false) => {
     const { fields, made } = type(now, picked);
-    const waiting = (await conflicts.list('u1')).filter((c) => c.kind === 'stale' && Number(c.theirs?.version) > now.raw.version).flatMap((c) => c.fields);
+    const waiting: string[] = (await conflicts.list('u1')).filter((c) => Number(c.theirs?.version) > now.raw.version)
+      .flatMap((c) => (c.kind === 'deleteStale' ? FIELDS.filter((f) => c.base?.[f] !== c.theirs?.[f]) : c.kind === 'stale' ? c.fields : []));
     for (const input of made) Object.assign(input, { onOldForm, stillAsked: !MONEY.includes(input.field) && waiting.includes(input.field) });
     show('離線修改', { ...fields, seen: now.seen.version });
-    stampWith(made, (await queue.enqueue(patch(now.seen, fields))).entered);
+    stampWith(made, (await queue.enqueue(patch(now, fields))).entered);
   };
   const create = async () => {
     const empty = { version: 0 } as Row;
@@ -254,7 +269,7 @@ async function runSequence(seed: number) {
   const earlierMoney = (f: Field, at: Input) => [at.onForm[f], ...inputs.filter((i) => i.order < at.order && i.field === f).map((i) => i.value), ...chosen[f]];
   const isReplacedByWholeGroup = (input: Input) => MONEY.includes(input.field)
     && inputs.some((i) => i.order > input.order && MONEY.includes(i.field) && i.onForm[input.field] !== input.value
-      && earlierMoney('amount', i).some((amount) => earlierMoney('splits', i).some((splits) => !fits({ amount, splits }))));
+      && earlierMoney('amount', i).some((amount) => earlierMoney('splits', i).some((splits) => earlierMoney('splitMethod', i).some((splitMethod) => !isWhole({ amount, splitMethod, splits })))));
   const isKept = async (input: Input) => {
     const items = [...(await queue.listPending()), ...(await conflicts.list('u1'))];
     return items.some((x) => {
@@ -332,11 +347,24 @@ async function runSequence(seed: number) {
       form = null;
       await enqueuePatch(opened, undefined, true);
     },
+    async 同步後才存舊表單() {
+      const now = await view();
+      if (!now || !row) return;
+      await enqueuePatch(now);
+      partnerEdits();
+      reload();
+      const opened = await view();
+      if (!opened) return;
+      await actions['同步']!();
+      if (chance(0.3)) await actions['選擇']!();
+      show('同步後才存舊表單');
+      await enqueuePatch(opened, undefined, true);
+    },
     async 直接存檔() {
       const now = await view();
       if (!now || !row || queue.getSnapshot().pending > 0 || now.seen.version !== row.version) return;
       const { fields, made } = type(now);
-      const op = await queue.stamp(patch(now.seen, fields));
+      const op = await queue.stamp(patch(now, fields));
       stampWith(made, op.entered);
       show('直接存檔', op.body);
       direct = op.entered!;
@@ -361,7 +389,7 @@ async function runSequence(seed: number) {
       show('離線刪除', { seen: now.seen.version });
       seenAtDelete.push(now.seen, Object.fromEntries(FIELDS.map((f) => [f, now.pending[f] && startOf(now.pending[f]!)])));
       for (const f of FIELDS) if (!now.pending[f] || now.raw[f] === now.seen[f]) markShown(f, now.seen[f], now.raw.version);
-      await queue.enqueue({ type: 'expense.delete', method: 'DELETE', path: `${PATH}?expectedVersion=${now.seen.version}`, base: now.seen });
+      await queue.enqueue({ type: 'expense.delete', method: 'DELETE', path: `${PATH}?expectedVersion=${now.seen.version}`, base: now.seen, overlaid: overlaidFields(now.seen, now.raw) });
     },
     async 同步() {
       refusePut = chance(0.5);
@@ -407,7 +435,7 @@ async function runSequence(seed: number) {
       if (chance(0.5)) await actions['離線修改']!();
       if (chance(0.5)) await actions['同步']!();
       if (item.method === 'PUT') {
-        recreatedAfterEdit ||= (await queue.listPending()).some((op) => op.method === 'PATCH');
+        recreatedAfterEdit ||= (await queue.listPending()).some((op) => op.method === 'PATCH') || (await conflicts.list('u1')).some((c) => c.errorCode === 'DATA_NOT_FOUND');
         await create();
       } else {
         const now = await view();
@@ -415,7 +443,7 @@ async function runSequence(seed: number) {
         await enqueuePatch(now, FIELDS.filter((f) => f in (item.body as Fields)));
       }
       const body = item.body as Fields;
-      for (const input of inputs) if (input.field in body && (item.method === 'PUT' ? input.value === body[input.field] : input.stamp === item.entered?.[input.field])) input.givenUp = true;
+      for (const input of inputs) if (input.field in body && input.value === body[input.field]) input.givenUp = true;
       show('修正後存檔');
       await inbox.resolve(item, 'fixed');
       if (chance(0.5)) reload();

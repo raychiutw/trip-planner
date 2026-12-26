@@ -3,6 +3,7 @@ import type { QueuedOp } from './queueStore';
 
 export interface OfflineRebaseSpec {
   fieldGroups?: readonly (readonly string[])[];
+  takenTogether?: readonly (readonly string[])[];
   fits?: (row: Fields) => boolean;
   latestFrom?: (response: unknown) => Fields | null;
 }
