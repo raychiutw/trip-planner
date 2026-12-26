@@ -31,8 +31,14 @@ async function setup(split: Money) {
   const refusedCurrencies = new Set(['TWD']);
   const seenVersions: number[] = [];
   const failure = (status: number, code: string, extra = {}) => new ApiError(code as ErrorCodeType, status, undefined, { error: { code, ...extra } });
-  const send: OfflineSend = async (_method, _path, body) => {
+  let exists = true;
+  const send: OfflineSend = async (method, path, body) => {
     if (!online) throw failure(0, 'NET_OFFLINE');
+    if (method === 'DELETE') {
+      if (Number(new URLSearchParams(path.split('?')[1]).get('expectedVersion')) !== row.version) throw failure(409, 'STALE_ENTRY', { current: { ...row } });
+      exists = false;
+      return {};
+    }
     const { expectedVersion, ...fields } = body as Money & { expectedVersion: number };
     seenVersions.push(expectedVersion);
     if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 1) throw failure(400, 'DATA_VALIDATION');
@@ -67,6 +73,10 @@ async function setup(split: Money) {
         await ledger.submit({ type: 'expense.patch', id: E1, expectedVersion: form.version, body, base: form });
         await ledger.whenIdle();
       },
+      async remove() {
+        await ledger.submit({ type: 'expense.delete', id: E1, expectedVersion: shown().version });
+        await ledger.whenIdle();
+      },
       async sync() {
         await queue.flush();
         await ledger.refresh();
@@ -76,6 +86,7 @@ async function setup(split: Money) {
   return {
     openTab,
     cloud: () => row,
+    exists: () => exists,
     seenVersions,
     list: () => conflicts.list('u1'),
     goOffline: () => { online = false; },
@@ -154,6 +165,51 @@ describe.each(METHODS)('表單上的金額與目前紀錄不同，只改分攤�
     await tab.save(form, newSplit);
 
     expect(t.cloud()).toMatchObject({ amount: 1200, ...newSplit });
+    expect(await t.list()).toEqual([]);
+  });
+
+  it('表單上的名稱是自己後來放棄的，再改名稱：先問再存', async () => {
+    const t = await setup(start);
+    const tab = await t.openTab();
+    t.partner({ title: '旅伴的名稱' });
+    await tab.refresh();
+    t.goOffline();
+    await tab.save({ ...tab.openForm(), title: '晚餐', version: 1 }, { title: '我的名稱' });
+    const form = tab.openForm();
+    t.goOnline();
+    await tab.sync();
+    await tab.inbox.resolve((await t.list())[0]!, 'theirs');
+    await tab.save(form, { title: '宵夜' });
+
+    expect(t.cloud().title).toBe('旅伴的名稱');
+    expect(await t.list()).toMatchObject([{ kind: 'stale', body: { title: '宵夜' }, theirs: { title: '旅伴的名稱' } }]);
+  });
+
+  it('用舊表單存了之後刪除：旅伴改過的金額沒顯示過，先問再刪', async () => {
+    const t = await overAPartnerEdit();
+    t.goOnline();
+    await t.tab.sync();
+    await t.tab.inbox.resolve((await t.list())[0]!, 'theirs');
+    t.goOffline();
+    await t.tab.save(t.form, { amount: 1300 });
+    await t.tab.remove();
+    t.goOnline();
+    await t.tab.sync();
+
+    expect(t.exists()).toBe(true);
+    expect(await t.list()).toMatchObject([{ kind: 'deleteStale', theirs: { amount: 1500 } }]);
+  });
+
+  it('自己離線改過之後刪除：直接刪，不問', async () => {
+    const t = await setup(start);
+    const tab = await t.openTab();
+    t.goOffline();
+    await tab.save(tab.openForm(), { amount: 1200 });
+    await tab.remove();
+    t.goOnline();
+    await tab.queue.flush();
+
+    expect(t.exists()).toBe(false);
     expect(await t.list()).toEqual([]);
   });
 

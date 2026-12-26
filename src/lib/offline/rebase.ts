@@ -21,15 +21,15 @@ export function overlaidFields(shown: object | undefined, cloud: object | undefi
   return Object.keys(theirs).filter((f) => !sameValue(mine[f], theirs[f]));
 }
 
-const hasOverlaidGroup = (op: QueuedOp, spec: ConflictAwareSpec) => !!op.overlaid
-  && unitsOf(changedFields(op), spec.rebase?.fieldGroups ?? []).some((unit) => unit.length > 1 && unit.some((f) => op.overlaid!.includes(f)));
+const isOnOverlaidRow = (op: QueuedOp, spec: ConflictAwareSpec) => !!op.overlaid
+  && unitsOf(changedFields(op), spec.rebase?.fieldGroups ?? []).some((unit) => unit.some((f) => op.overlaid!.includes(f)));
 
 export function askingIfUnseen(op: QueuedOp, spec?: ConflictAwareSpec): Pick<QueuedOp, 'path' | 'body'> {
   const { path, body } = op;
   const isDelete = op.method === 'DELETE';
   const version = isDelete ? pathVersion(path) : bodyVersion(body);
-  const hasUnseen = isDelete ? !!op.unseen?.length : changedFields(op).some((f) => op.unseen?.includes(f));
-  if (!spec || !(hasUnseen || (op.method === 'PATCH' && hasOverlaidGroup(op, spec))) || version === null) return { path, body };
+  const hasUnseen = isDelete ? !!op.unseen?.length || !!op.overlaid?.length : changedFields(op).some((f) => op.unseen?.includes(f));
+  if (!spec || !(hasUnseen || (op.method === 'PATCH' && isOnOverlaidRow(op, spec))) || version === null) return { path, body };
   const stale = version > 1 ? version - 1 : VERSION_NEVER_REACHED;
   if (isDelete) return { path: withPathVersion(path, stale), body };
   return { path, body: op.method === 'PATCH' && spec.rebase ? { ...asFields(body), expectedVersion: stale } : body };
