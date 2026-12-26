@@ -8,6 +8,7 @@
  * - 切換 flag 後沒有新格式的 refresh token＋金鑰，一律視為未登入，不嘗試沿用舊 cookie。
  */
 import { exportPublicJwk, generateDpopKeyPair, createDpopProof, jwkThumbprint } from './dpop';
+import { subjectOf } from './idToken';
 import { createPkcePair } from './pkce';
 import { resetCurrentUserCache } from '../currentUserCache';
 import type { AuthStorage } from './storage';
@@ -98,6 +99,7 @@ export function createAuthClient(opts: AuthClientOptions): AuthClient {
   let keyPairCache: CryptoKeyPair | null = null;
   let inflightRefresh: Promise<void> | null = null;
   let loggingOut = false;
+  let lostSession: { subject: string | null } | null = null;
 
   const url = (path: string) => new URL(path, apiBase + '/').href;
 
@@ -110,8 +112,15 @@ export function createAuthClient(opts: AuthClientOptions): AuthClient {
     await storage.clear();
   }
 
+  const belongsToLostSession = (subject: string | null) => subject !== null && subject === lostSession?.subject;
+
   async function failReauth(why: string): Promise<never> {
+    if (accessToken) lostSession = { subject: subjectOf(idToken) };
     await clearLocal();
+    return requireLogin(why);
+  }
+
+  function requireLogin(why: string): never {
     if (!loggingOut) opts.onReauthRequired?.();
     throw authRequired(why);
   }
@@ -189,6 +198,7 @@ export function createAuthClient(opts: AuthClientOptions): AuthClient {
     // 第一方 code 沒有 redirect_uri，兌換時不可帶
     const tokens = await postToken({ grant_type: 'authorization_code', client_id: CLIENT_ID, code, code_verifier: verifier }, keyPair);
     await storage.saveSession({ refreshToken: tokens.refresh_token, keyPair });
+    lostSession = null;
     keyPairCache = keyPair;
     accessToken = tokens.access_token;
     idToken = tokens.id_token ?? null;
@@ -211,6 +221,11 @@ export function createAuthClient(opts: AuthClientOptions): AuthClient {
     }
     // 先存下輪替後的新 refresh token，再開放新 access token：舊的已經作廢，掉了就回不去
     await storage.saveRefreshToken(tokens.refresh_token);
+    if (lostSession && !belongsToLostSession(subjectOf(tokens.id_token ?? null))) {
+      keyPairCache = null;
+      return requireLogin('已換成別的帳號');
+    }
+    lostSession = null;
     accessToken = tokens.access_token;
     idToken = tokens.id_token ?? null;
   }
@@ -265,6 +280,7 @@ export function createAuthClient(opts: AuthClientOptions): AuthClient {
       // 撤銷失敗（網路等）不阻擋本地登出
     } finally {
       await clearLocal();
+      lostSession = null;
       loggingOut = false;
     }
   }
