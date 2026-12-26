@@ -1,8 +1,8 @@
 import type { ConflictAwareSpec } from './conflictSpec';
-import { unitsOf, unsentFields, type Edit } from './editHistory';
+import { changedFields, unitsOf, unsentFields, type Edit } from './editHistory';
 import { asFields, pick, rebaseMerge, sameValue, type Fields } from './fieldMerge';
 import type { QueuedOp } from './queueStore';
-import { withoutVersion } from './rowVersion';
+import { bodyVersion, pathVersion, withPathVersion, withoutVersion } from './rowVersion';
 
 export function staleFields(op: Edit, theirs: Fields, spec: ConflictAwareSpec): string[] {
   const ours = withoutVersion(op.body);
@@ -11,6 +11,16 @@ export function staleFields(op: Edit, theirs: Fields, spec: ConflictAwareSpec): 
   const mine = { ...op.base, ...ours };
   const unseen = unitsOf((op.unseen ?? []).filter((f) => f in ours), groups).filter((unit) => unit.some((f) => !sameValue(mine[f], theirs[f])));
   return [...new Set([...rebaseMerge(op.base, ours, theirs, groups), ...unseen.flat()])];
+}
+
+export function askingIfUnseen(op: QueuedOp, spec?: ConflictAwareSpec): Pick<QueuedOp, 'path' | 'body'> {
+  const { path, body } = op;
+  const isDelete = op.method === 'DELETE';
+  const version = isDelete ? pathVersion(path) : bodyVersion(body);
+  const hasUnseen = isDelete ? !!op.unseen?.length : changedFields(op).some((f) => op.unseen?.includes(f));
+  if (!spec || !hasUnseen || version === null || version <= 1) return { path, body };
+  if (isDelete) return { path: withPathVersion(path, version - 1), body };
+  return { path, body: op.method === 'PATCH' && spec.rebase ? { ...asFields(body), expectedVersion: version - 1 } : body };
 }
 
 export function withoutLanded<T extends Edit>(edit: T, theirs: Fields, clashing: readonly string[]): T {

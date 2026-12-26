@@ -1,7 +1,8 @@
 import type { Fields } from './fieldMerge';
 
-interface OfflineRebaseSpec {
+export interface OfflineRebaseSpec {
   fieldGroups?: readonly (readonly string[])[];
+  fits?: (row: Fields) => boolean;
   latestFrom?: (response: unknown) => Fields | null;
 }
 

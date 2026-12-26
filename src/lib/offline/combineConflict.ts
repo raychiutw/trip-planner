@@ -1,7 +1,7 @@
 import type { ConflictAwareSpec } from './conflictSpec';
 import type { ConflictRecord, NewConflict } from './conflictStore';
 import { changedFields, combineEdits, stampedConflict, stampedOp, undoneEdit, unsentFields, withEntered, type StampedEdit } from './editHistory';
-import type { Fields } from './fieldMerge';
+import { asFields, pick, type Fields } from './fieldMerge';
 import type { NewQueuedOp, QueuedOp } from './queueStore';
 import { rebaseOnto, staleFields, withoutLanded } from './rebase';
 import { rowPath } from './rowVersion';
@@ -21,6 +21,8 @@ const canCombine = (c: NewConflict) => c.method === 'PATCH' && (c.kind === 'stal
 const isRefusedCreate = (c: NewConflict) => c.kind === 'rejected' && c.method === 'PUT';
 type Target = Pick<NewQueuedOp, 'type' | 'method' | 'path' | 'args'>;
 const editOp = ({ type, method, path, args }: Target, { body, base, entered, seenVersions, unseen }: StampedEdit): NewQueuedOp => ({ type, method, path, args, body, base: base ?? undefined, entered, seenVersions, unseen });
+
+const bodyOf = (sent: Pick<NewQueuedOp, 'body'>, edit: StampedEdit): Fields => ({ ...pick(asFields(sent.body) ?? {}, ['expectedVersion']), ...(edit.body as Fields) });
 
 function keptUndone(op: Target, edit: StampedEdit, theirs: Fields | null | undefined, spec: ConflictAwareSpec): NewQueuedOp | undefined {
   if (!theirs) return editOp(op, edit);
@@ -50,8 +52,8 @@ function combineIntoDeletion(op: QueuedOp, conflict: NewConflict, sameRow: reado
   const [last] = replaced.flatMap((c) => (c.kind === 'deleteStale' ? c.undone ?? [] : c)).slice(-1);
   if (!last) return { absorbed: [], replaced, conflict: { ...conflict, undone: op.undone } };
   const kept = replaced.flatMap((c) => (c.kind === 'deleteStale' ? undoneEdit(c.undone) : [stampedConflict(c)]));
-  const edit = combineEdits([...kept, ...undoneEdit(op.undone)], specOf(last.type).rebase?.fieldGroups);
-  const pending = { ...edit, body: { ...(last.body as Fields), ...(edit.body as Fields) } };
+  const edit = combineEdits([...kept, ...undoneEdit(op.undone)], specOf(last.type).rebase);
+  const pending = { ...edit, body: bodyOf(last, edit) };
   return { absorbed: [], replaced, conflict: { ...conflict, undone: keptUndone(last, pending, conflict.theirs, specOf(last.type)) } };
 }
 
@@ -64,8 +66,8 @@ function combineEditConflict(op: QueuedOp, conflict: NewConflict, { absorbed, de
   if (!deletion && absorbed.length === 0 && replaced.length === 0) return { absorbed, replaced, conflict };
 
   const { theirs = null } = conflict;
-  const merged = combineEdits([...undoneEdit(deletion?.undone), ...replaced.map(stampedConflict), withEntered(conflict, 0), ...absorbed.map(stampedOp)], spec.rebase?.fieldGroups);
-  const edit = { ...merged, body: { ...(conflict.body as Fields), ...(merged.body as Fields) } };
+  const merged = combineEdits([...undoneEdit(deletion?.undone), ...replaced.map(stampedConflict), withEntered(conflict, 0), ...absorbed.map(stampedOp)], spec.rebase);
+  const edit = { ...merged, body: bodyOf(conflict, merged) };
   if (deletion) {
     return { absorbed, replaced, requeue: { ...deletion, base: deletion.base || edit.base ? { ...edit.base, ...deletion.base } : undefined, undone: keptUndone(op, edit, theirs, spec) } };
   }
@@ -82,8 +84,8 @@ export function mergeWithLater(op: QueuedOp, queued: readonly QueuedOp[], spec: 
   const { absorbed } = laterEdits(op, queued, spec.editType);
   const [last] = absorbed.slice(-1);
   if (op.method !== 'PATCH' || !last) return null;
-  const merged = combineEdits([op, ...absorbed].map(stampedOp), spec.rebase?.fieldGroups);
-  const put = { ...last, ...merged, base: merged.base ?? undefined, body: { ...(op.body as Fields), ...(merged.body as Fields) } };
+  const merged = combineEdits([op, ...absorbed].map(stampedOp), spec.rebase);
+  const put = { ...last, ...merged, base: merged.base ?? undefined, body: bodyOf(op, merged) };
   return { put, remove: [op, ...absorbed.slice(0, -1)].map((o) => o.seq) };
 }
 

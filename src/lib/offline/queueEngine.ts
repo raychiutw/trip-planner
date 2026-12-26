@@ -7,6 +7,7 @@ import { deleteFromFirstSeenVersion } from './deletionVersion';
 import { changedFields, splitBySave, stampedConflict, stampedOp, withEntered } from './editHistory';
 import { asFields, pick } from './fieldMerge';
 import type { NewQueuedOp, OfflineMethod, OfflineQueueStore, QueuedOp } from './queueStore';
+import { askingIfUnseen } from './rebase';
 import { rowPath, versionOf, withoutVersion } from './rowVersion';
 import { inCurrentFormat, seenOnServer } from './seenBase';
 import { isRetryable, isStale, keepsRejection, settleRejection } from './settleRejection';
@@ -253,7 +254,8 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
       let failure: unknown;
       let response: unknown;
       try {
-        response = await send(op.method, op.path, op.body);
+        const { path, body } = askingIfUnseen(op, specs.get(op.type));
+        response = await send(op.method, path, body);
       } catch (e) {
         if (hasLoggedOut()) break;
         failure = e;

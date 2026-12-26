@@ -1,10 +1,10 @@
 import type { ConflictRecord } from './conflictStore';
-import { baseVersion, changedFields, stampedOp, unitsOf, withEntered, type FieldGroups, type StampedEdit } from './editHistory';
+import { baseVersion, changedFields, stampedOp, undoneEdit, unitsOf, withEntered, type FieldGroups, type StampedEdit } from './editHistory';
 import { asFields, sameValue, type Fields } from './fieldMerge';
 import type { EnteredAt, NewQueuedOp, QueuedOp, SeenVersions } from './queueStore';
 import { rowPath, versionOf } from './rowVersion';
 
-interface Shown { value: unknown; before: unknown; isUnseen: boolean; version?: number; enteredAt: number }
+interface Shown { value: unknown; before: unknown; isUnseen: boolean; isBeforeNewer: boolean; version?: number; enteredAt: number }
 
 function shownFrom(edit: StampedEdit, field: string, version: number | null, isPending: boolean): Shown {
   const typedOn = edit.seenVersions[field];
@@ -12,6 +12,7 @@ function shownFrom(edit: StampedEdit, field: string, version: number | null, isP
   return {
     value: (edit.body as Fields)[field],
     before: isSameScreen && edit.base ? edit.base[field] : (edit.body as Fields)[field],
+    isBeforeNewer: version !== null && typedOn !== undefined && version < typedOn,
     isUnseen: !isSameScreen || !edit.base || !!edit.unseen?.includes(field),
     version: isSameScreen ? typedOn : version,
     enteredAt: edit.entered[field]!,
@@ -22,8 +23,8 @@ export function seenOnServer<T extends NewQueuedOp>(op: T, queued: readonly Queu
   if (!op.base) return { ...op, unseen: [] };
   const row = rowPath(op.path);
   const version = baseVersion(op);
-  const pending = queued.filter((q) => q.method === 'PATCH' && q.path === row).map(stampedOp);
-  const refused = records.filter((c) => c.method === 'PATCH' && c.path === row);
+  const pending = queued.filter((q) => rowPath(q.path) === row).flatMap((q) => (q.method === 'PATCH' ? [stampedOp(q)] : undoneEdit(q.undone)));
+  const refused = records.filter((c) => rowPath(c.path) === row).flatMap((c) => (c.method === 'PATCH' ? [withEntered(c, c.id)] : undoneEdit(c.undone)).map((edit) => ({ edit, record: c })));
   const body = { ...asFields(op.body) };
   const base = { ...op.base };
   const entered: EnteredAt = {};
@@ -38,12 +39,14 @@ export function seenOnServer<T extends NewQueuedOp>(op: T, queued: readonly Queu
   };
   for (const f of Object.keys(op.base)) {
     const isShown = (edit: StampedEdit) => f in edit.entered && sameValue((edit.body as Fields)[f], op.base![f]);
-    const [waiting] = pending.filter((e) => f in e.entered).slice(-1);
-    const [record] = refused.filter((c) => isShown(withEntered(c, c.id)) && !isOnScreen(c, f)).slice(-1);
-    const shown = waiting && isShown(waiting) ? shownFrom(waiting, f, version, true) : !waiting && record ? shownFrom(withEntered(record, record.id), f, version, false) : null;
+    const [waiting] = pending.filter(isShown).slice(-1);
+    const [kept] = refused.filter(({ edit, record }) => isShown(edit) && !isOnScreen(record, f)).slice(-1);
+    const shown = waiting ? shownFrom(waiting, f, version, true) : kept ? shownFrom(kept.edit, f, version, false) : null;
+    if (shown) base[f] = shown.before;
+    const isStillAsked = typed.includes(f) && !sameValue(body[f], base[f]) && refused.some(({ record }) => record.fields.includes(f) && !isOnScreen(record, f));
+    const isBackToUnseen = !!shown?.isBeforeNewer && typed.includes(f) && sameValue(body[f], shown.before);
+    if (isStillAsked || isBackToUnseen || shown?.isUnseen) unseen.push(f);
     if (!shown) continue;
-    base[f] = shown.before;
-    if (shown.isUnseen) unseen.push(f);
     const isUntypedInGroup = !typed.includes(f) && (f in body || typedUnits.some((unit) => unit.includes(f)));
     if (isUntypedInGroup) {
       body[f] = shown.value;

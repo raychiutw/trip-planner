@@ -1,3 +1,4 @@
+import type { OfflineRebaseSpec } from './conflictSpec';
 import type { ConflictRecord } from './conflictStore';
 import { asFields, dirtyFields, pick, sameValue, type Fields } from './fieldMerge';
 import type { EnteredAt, NewQueuedOp, QueuedOp, SeenVersions } from './queueStore';
@@ -45,7 +46,7 @@ function latestOf(edits: readonly StampedEdit[], fields: readonly string[]): Sta
   return edits.reduce((latest, e) => (enteredAt(latest) > enteredAt(e) ? latest : e));
 }
 
-export function combineEdits(edits: readonly StampedEdit[], groups: FieldGroups = []): StampedEdit {
+export function combineEdits(edits: readonly StampedEdit[], { fieldGroups = [], fits }: OfflineRebaseSpec = {}): StampedEdit {
   const typed = [...new Set(edits.flatMap((e) => Object.keys(e.entered)))];
   const body: Fields = {};
   const entered: EnteredAt = {};
@@ -53,21 +54,35 @@ export function combineEdits(edits: readonly StampedEdit[], groups: FieldGroups 
   const original = edits.find((e) => e.base)?.base;
   const base: Fields = { ...original };
   const unseen: string[] = [];
-  for (const f of typed) {
-    const latest = latestOf(edits, [f]);
+  const take = (f: string, latest: StampedEdit) => {
     body[f] = (latest.body as Fields)[f];
     entered[f] = latest.entered[f]!;
     if (latest.seenVersions[f] !== undefined) seenVersions[f] = latest.seenVersions[f];
     if (latest.base && f in latest.base) base[f] = latest.base[f];
     if (!latest.base || latest.unseen?.includes(f)) unseen.push(f);
-  }
-  for (const group of unitsOf(typed, groups)) {
+  };
+  for (const f of typed) take(f, latestOf(edits, [f]));
+  for (const group of unitsOf(typed, fieldGroups)) {
     const touched = group.filter((f) => f in body);
     const latest = latestOf(edits, group);
     const typedTogether = touched.every((f) => f in latest.entered && sameValue(body[f], (latest.body as Fields)[f]));
     const untypedFrom = typedTogether ? latest : latestOf(edits, touched.slice(0, 1));
     for (const f of group.filter((g) => !(g in body) && untypedFrom.base && g in untypedFrom.base)) base[f] = untypedFrom.base![f];
-    if (!typedTogether) unseen.push(...touched);
+    if (typedTogether) continue;
+    if (fits && !fits({ ...base, ...body })) Object.assign(base, pick(latest.base ?? {}, group));
+    if (fits && !fits({ ...base, ...body })) {
+      const onScreen = { ...base, ...(latest.body as Fields) };
+      for (const f of touched.filter((g) => !sameValue(body[g], onScreen[g]))) {
+        if (f in latest.entered) {
+          take(f, latest);
+          continue;
+        }
+        delete body[f];
+        delete entered[f];
+        delete seenVersions[f];
+      }
+    }
+    unseen.push(...touched.filter((f) => f in body));
   }
   return { body, base: original ? base : null, entered, seenVersions, unseen };
 }
