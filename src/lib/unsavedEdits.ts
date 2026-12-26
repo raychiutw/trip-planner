@@ -1,22 +1,26 @@
 import type { SaveFailure } from './cardSaveFailure';
-import { pick, type Fields } from './offline/fieldMerge';
+import { pick } from './offline/fieldMerge';
 
-export type CardField = 'time' | 'note';
+export type CardValues = {
+  time: { start: string; end: string };
+  note: { note: string };
+};
+export type CardField = keyof CardValues;
 
-export interface EditTarget {
+export interface EditTarget<F extends CardField = CardField> {
   tripId: string;
   entryId: number;
-  field: CardField;
+  field: F;
   poiId?: number | null;
 }
 
-export interface EditDraft {
-  base: Fields;
-  mine: Fields;
+export interface EditDraft<F extends CardField = CardField> {
+  base: Partial<CardValues[F]>;
+  mine: Partial<CardValues[F]>;
   turns: Record<string, number>;
 }
 
-export interface UnsavedEdit extends EditTarget, EditDraft {
+export interface UnsavedEdit<F extends CardField = CardField> extends EditTarget<F>, EditDraft<F> {
   failure: SaveFailure;
   dismissNotice: () => void;
 }
@@ -91,10 +95,10 @@ export const unsavedEdits = {
     edits.set(key, { ...kept, mine: pick(kept.mine, left) });
     notify();
   },
-  peek: (target: EditTarget) => edits.get(keyOf(target)),
+  peek: <F extends CardField>(target: EditTarget<F>) => edits.get(keyOf(target)) as UnsavedEdit<F> | undefined,
   take,
-  ofReplacedPoi: ({ tripId, entryId, field, poiId }: EditTarget) => (poiId == null ? undefined
-    : [...edits.values()].find((edit) => edit.tripId === tripId && edit.entryId === entryId && edit.field === field && edit.poiId !== poiId)),
+  ofReplacedPoi: <F extends CardField>({ tripId, entryId, field, poiId }: EditTarget<F>) => (poiId == null ? undefined
+    : [...edits.values()].find((edit) => edit.tripId === tripId && edit.entryId === entryId && edit.field === field && edit.poiId !== poiId) as UnsavedEdit<F> | undefined),
   any: () => edits.size > 0,
   first: (): UnsavedEdit | undefined => edits.values().next().value,
   ofTrip: (tripId: string) => [...edits.values()].filter((edit) => edit.tripId === tripId),

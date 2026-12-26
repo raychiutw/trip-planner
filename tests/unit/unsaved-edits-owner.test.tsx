@@ -10,7 +10,7 @@ import { reloadOnNewWorker } from '../../src/lib/reloadOnNewWorker';
 import { unsavedEdits } from '../../src/lib/unsavedEdits';
 
 const keep = (dismissNotice = () => undefined) => unsavedEdits.keep(
-  { tripId: 't1', entryId: 1, field: 'time', base: { end: '10:30' }, mine: { end: '11:15' }, turns: { end: unsavedEdits.nextTurn() }, failure: { status: 500 } },
+  { tripId: 't1', entryId: 1, field: 'time', base: { end: '10:30' }, mine: { end: '11:15' }, turns: { end: unsavedEdits.nextTurn() }, failure: { kind: 'retry' } },
   () => dismissNotice,
 );
 const kept = () => unsavedEdits.ofTrip('t1').length;
@@ -36,7 +36,7 @@ it('較早輸入的比較晚存好：中間輸入的失敗仍算舊的，不留�
   const [first, second, third] = [unsavedEdits.nextTurn(), unsavedEdits.nextTurn(), unsavedEdits.nextTurn()];
   unsavedEdits.saved(target, { end: third });
   unsavedEdits.saved(target, { end: first });
-  unsavedEdits.keep({ ...target, base: {}, mine: { end: '11:15' }, turns: { end: second }, failure: { status: 500 } }, () => () => undefined);
+  unsavedEdits.keep({ ...target, base: {}, mine: { end: '11:15' }, turns: { end: second }, failure: { kind: 'retry' } }, () => () => undefined);
   expect(kept()).toBe(0);
 });
 

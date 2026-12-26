@@ -5,10 +5,10 @@ import { canReturnToEdit, leftSaveFailure, type SaveFailure } from '../lib/cardS
 import { stopOnTripPage } from '../lib/routes';
 import { unsavedEdits, type CardField, type EditDraft, type EditTarget, type UnsavedEdit } from '../lib/unsavedEdits';
 
-export interface UnsavedTarget {
+export interface UnsavedTarget<F extends CardField> {
   tripId: string | null;
   entryId: number | null;
-  field: CardField;
+  field: F;
   poiId?: number | null;
   name?: string;
   ready: boolean;
@@ -16,10 +16,10 @@ export interface UnsavedTarget {
 
 const LABELS: Record<CardField, string> = { time: '時間', note: '備註' };
 
-export function useUnsavedEdit({ tripId, entryId, field, poiId, name, ready }: UnsavedTarget, restore: (edit: UnsavedEdit) => void) {
+export function useUnsavedEdit<F extends CardField>({ tripId, entryId, field, poiId, name, ready }: UnsavedTarget<F>, restore: (edit: UnsavedEdit<F>) => void) {
   const navigate = useNavigate();
   const session = useRef(unsavedEdits.session());
-  const find = (read: (target: EditTarget) => UnsavedEdit | undefined) => () => (tripId && entryId != null ? read({ tripId, entryId, field, poiId }) : undefined);
+  const find = (read: (target: EditTarget<F>) => UnsavedEdit<F> | undefined) => () => (tripId && entryId != null ? read({ tripId, entryId, field, poiId }) : undefined);
   const edit = useSyncExternalStore(unsavedEdits.subscribe, find(unsavedEdits.peek));
   const replaced = useSyncExternalStore(unsavedEdits.subscribe, find(unsavedEdits.ofReplacedPoi));
   const restoreRef = useRef(restore);
@@ -31,7 +31,7 @@ export function useUnsavedEdit({ tripId, entryId, field, poiId, name, ready }: U
     restoreRef.current(edit);
   }, [edit, ready]);
 
-  const beginSave = useCallback((draft: EditDraft, writtenFor = { poiId, name }) => {
+  const beginSave = useCallback((draft: EditDraft<F>, writtenFor = { poiId, name }) => {
     const current = () => tripId != null && entryId != null && unsavedEdits.session() === session.current;
     const target = { tripId: tripId!, entryId: entryId!, field, poiId: writtenFor.poiId };
     return {

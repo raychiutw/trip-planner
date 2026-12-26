@@ -89,17 +89,16 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
   const { save: saveCard, beginSave, replaced } = useCardSave({
     tripId, entryId, field: 'note', poiId, name, version, labels: LABELS, ready: poiId != null && !editing,
     commit: (now) => {
-      const saved = now.note as string;
-      if (live.current.scopeKey === scopeKey) live.current.note = saved;
-      commitNote(saved);
+      if (live.current.scopeKey === scopeKey) live.current.note = now.note;
+      commitNote(now.note);
     },
   }, (edit) => {
-    const mine = edit.mine.note as string;
+    const { note: mine = '' } = edit.mine;
     if (mine.trim() === note) return;
     writtenForRef.current = { poiId, name };
     turnRef.current = edit.turns.note!;
     setDraft(mine);
-    rebase(edit.base.note as string);
+    rebase(edit.base.note ?? '');
     setEditing(true);
     restore({ note: mine }, cardSaveFailure('備註', edit.failure));
     onRestore?.();
@@ -168,8 +167,8 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
 
 export type EntryNoteEdit = ReturnType<typeof useEntryNoteEdit>;
 
-function ReplacedPoiNote({ entryId, edit }: { entryId: number; edit: UnsavedEdit }) {
-  const written = edit.mine.note as string;
+function ReplacedPoiNote({ entryId, edit }: { entryId: number; edit: UnsavedEdit<'note'> }) {
+  const { note: written = '' } = edit.mine;
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(written);
