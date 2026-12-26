@@ -1,5 +1,6 @@
 import { typedApi, unwrap } from '../api/typed';
-import { browserLock, createOfflineQueue, type OfflineOpSpec, type OfflineQueue, type OfflineRejection, type OfflineSend } from './queueEngine';
+import { browserLock } from './offlineLock';
+import { createOfflineQueue, type OfflineOpSpec, type OfflineQueue, type OfflineRejection, type OfflineSend } from './queueEngine';
 import { createIdbQueueStore, type QueuedOp } from './queueStore';
 import { createIdbReadCacheStore, createReadCache, type ReadCache } from './readCache';
 import { TRIP_OFFLINE_OPS } from './tripOfflineOps';

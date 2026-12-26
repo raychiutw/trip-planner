@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../../src/lib/errors';
-import { createInProcessLock, createOfflineQueue, type OfflineSend } from '../../src/lib/offline/queueEngine';
+import { createInProcessLock } from '../../src/lib/offline/offlineLock';
+import { createOfflineQueue, type OfflineSend } from '../../src/lib/offline/queueEngine';
 import { createMemoryQueueStore } from '../../src/lib/offline/queueStore';
 
 type Call = { method: string; path: string; body?: unknown };

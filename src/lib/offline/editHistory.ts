@@ -27,6 +27,11 @@ export const stampedOp = (op: QueuedOp) => withEntered(op, Date.parse(op.created
 export const stampedConflict = (c: ConflictRecord) => ({ ...withEntered(c, c.id), unseen: [...(c.unseen ?? []), ...c.fields] });
 export const undoneEdit = (undone: NewQueuedOp | undefined): StampedEdit[] => (undone ? [withEntered(undone, 0)] : []);
 
+export function lastEntered(queued: readonly QueuedOp[], records: readonly ConflictRecord[]): number {
+  const kept = [...queued.map(stampedOp), ...records.map(stampedConflict)];
+  return Math.max(0, ...kept.flatMap((k) => [k, ...undoneEdit(k.undone)]).flatMap((k) => Object.values(k.entered)));
+}
+
 export function changedFields({ body, base, unseen = [] }: Edit): string[] {
   const ours = withoutVersion(body);
   const dirty = base && dirtyFields(base, ours);
