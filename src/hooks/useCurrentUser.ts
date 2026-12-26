@@ -49,8 +49,9 @@ export interface UseCurrentUserResult {
 let staleIdToken: string | null = null;
 
 async function offlineFallbackUser(): Promise<CurrentUser | null> {
-  if (typeof navigator === 'undefined' || navigator.onLine) return null;
   const id = await rememberedAccountId().catch(() => null);
+  if (id) getNewApiAuth().assumeAccount(id);
+  if (typeof navigator === 'undefined' || navigator.onLine) return null;
   return id ? { id, email: '', emailVerified: false, displayName: null, avatarUrl: null, createdAt: '' } : null;
 }
 

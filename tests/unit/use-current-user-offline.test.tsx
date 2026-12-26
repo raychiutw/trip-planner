@@ -4,14 +4,26 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import { useCurrentUser } from '../../src/hooks/useCurrentUser';
+import { resetCurrentUserCache } from '../../src/lib/currentUserCache';
 import { readAuthHint, writeAuthHint } from '../../src/lib/authHint';
 import { getOfflineQueue } from '../../src/lib/offline';
 import { createIdbQueueStore } from '../../src/lib/offline/queueStore';
+
+const assumeAccount = vi.hoisted(() => vi.fn());
+vi.mock('../../src/lib/auth', () => ({
+  getNewApiAuth: () => ({
+    isAuthenticated: () => true, getIdToken: () => null, assumeAccount,
+    apiFetch: (path: string, init?: RequestInit) => fetch(path, init),
+  }),
+  getNewApiBase: () => '',
+}));
 
 let online = false;
 
 beforeEach(() => {
   online = false;
+  assumeAccount.mockClear();
+  resetCurrentUserCache();
   vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => online);
   vi.spyOn(global, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
 });
@@ -30,6 +42,7 @@ describe('離線冷啟動的目前使用者', () => {
 
     await waitFor(() => expect(result.current.user).not.toBeUndefined());
     expect(result.current.user).toMatchObject({ id: 'u1' });
+    expect(assumeAccount).toHaveBeenCalledWith('u1');
     expect(readAuthHint()).toBe(true);
   });
 
@@ -38,6 +51,7 @@ describe('離線冷啟動的目前使用者', () => {
 
     await waitFor(() => expect(result.current.user).not.toBeUndefined());
     expect(result.current.user).toBeNull();
+    expect(assumeAccount).not.toHaveBeenCalled();
   });
 
   it('有網路時連不上不算離線，照舊視為未登入', async () => {
@@ -48,6 +62,7 @@ describe('離線冷啟動的目前使用者', () => {
 
     await waitFor(() => expect(result.current.user).not.toBeUndefined());
     expect(result.current.user).toBeNull();
+    expect(assumeAccount).toHaveBeenCalledWith('u1');
   });
 
   it('伺服器明確回 401（登入已失效）時不用本機帳號', async () => {
