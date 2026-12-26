@@ -902,6 +902,20 @@ const failPlaceInfo = async (page) => {
   await page.getByTestId('place-info-submit').click();
   await page.getByTestId('place-info-error').waitFor();
 };
+const overtakePlace = async (page) => {
+  let overtaken = false;
+  const { id, master, stopPois } = MOCK_DAY1_OKINAWA.timeline[0];
+  await page.route(/\/entries\/101$/, (r) => r.fulfill(json({
+    id, dayId: MOCK_DAY1_OKINAWA.id, startTime: '09:00', endTime: '10:30', master,
+    alternates: stopPois.filter((p) => p.sortOrder > 1).map((p) => ({ ...p, ...(overtaken && { note: '旅伴剛改過的備註' }), version: overtaken ? 2 : 1 })),
+  })));
+  await page.route(/\/entries\/101\/pois\/201$/, (r) => { overtaken = true; return r.fulfill(json(errBody('STALE_ENTRY'), 409)); });
+};
+const clashPlaceInfo = async (page) => {
+  await fillPlaceInfo(page);
+  await page.getByTestId('place-info-submit').click();
+  await page.getByTestId('place-info-error').waitFor();
+};
 const discardPlaceInfo = async (page) => {
   await fillPlaceInfo(page);
   await page.getByTestId('place-info-step-back').click();
@@ -1178,6 +1192,7 @@ const SCENES = [
   { name: 'trip-stop-add-alternate', ...CHANGE_PLACE, path: `${STOP}/change-poi?mode=alternate`, act: pickOnePlace, proofText: '加入備選', proofAbsent: { selector: '[data-testid="change-poi-current"]', why: '加入備選不會換掉目前的地點' } },
   { name: 'trip-stop-place-info', ...PLACE_INFO, proof: 'place-info-note', proofText: '訂位資訊' },
   { name: 'trip-stop-place-info-failed', ...PLACE_INFO, act: failPlaceInfo, proofText: '輸入內容已保留', intended: `500 /api/trips/${TRIP}/entries/101/pois/201` },
+  { name: 'trip-stop-place-info-conflict', ...PLACE_INFO, stub: overtakePlace, act: clashPlaceInfo, proof: 'place-info-error', proofText: '協作者也修改了備註', intended: `409 /api/trips/${TRIP}/entries/101/pois/201` },
   { name: 'popup-place-info-discard', ...PLACE_INFO, act: discardPlaceInfo, scope: '.tp-form-discard', proofText: '捨棄變更' },
   { name: 'trip-stop-places-viewer', path: `${STOP}/places`, viewports: SHEET, scope: EDIT_STOP, stub: asViewer, proofText: '你是檢視成員，只能看', proofAbsent: { selector: '[data-testid="edit-entry-place-info"], [data-testid="edit-entry-change-poi"], [data-testid="edit-entry-alt-add"]', why: '檢視成員不能編輯地點' } },
   { name: 'trip-stop-edit', path: `${STOP}/edit`, viewports: SHEET, scope: EDIT_STOP, proof: 'edit-entry-manage-places', proofText: '備選 2' },
