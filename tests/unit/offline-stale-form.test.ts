@@ -84,6 +84,26 @@ describe('同一組的欄位分兩次輸入，第二次看到的是旅伴改過�
     expect(await t.list()).toEqual([]);
   });
 
+  it.each([
+    ['更早的修改已在衝突清單', true],
+    ['更早的修改還在佇列', false],
+  ])('在同一個版本上先後改分攤與幣別，更早的修改湊不起來（%s）：後兩次的輸入都保留', async (_what, isAsked) => {
+    const v1 = { ...V1, splitMethod: 'equal', splits: [{ memberId: 'a' }, { memberId: 'b' }] };
+    const t = await setup('expense.patch', EXPENSE, v1);
+    await t.edit(v1, { splitMethod: 'shares', splits: [{ memberId: 'a', value: 1 }, { memberId: 'b', value: 1 }] });
+    const v2 = t.partner(exact(400, 600));
+    if (isAsked) await t.queue.flush();
+    await t.edit(v2, { splits: exact(300, 700).splits });
+    await t.edit(v2, { currency: 'USD' });
+    t.partner({ title: '旅伴的名稱' });
+    await t.queue.flush();
+
+    const [conflict] = await t.list();
+    expect({ ...conflict!.base, ...(conflict!.body as object) }).toMatchObject({ amount: 1000, currency: 'USD', ...exact(300, 700) });
+    await t.inbox.resolve(conflict!, 'mine');
+    expect(t.cloud()).toMatchObject({ amount: 1000, currency: 'USD', ...exact(300, 700) });
+  });
+
   it('還款：付款人與收款人湊成同一人時，用最後一次輸入時畫面上的整組', async () => {
     const v1: Row = { id: 'r1', amount: 500, currency: 'JPY', fromId: 'a', toId: 'b', version: 1 };
     const t = await setup('repayment.patch', '/api/trips/t1/repayments/r1', v1);

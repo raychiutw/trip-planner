@@ -53,7 +53,8 @@ function latestOf(edits: readonly StampedEdit[], fields: readonly string[]): Sta
   return edits.reduce((latest, e) => (enteredAt(latest) > enteredAt(e) ? latest : e));
 }
 
-export function combineEdits(edits: readonly StampedEdit[], { fieldGroups = [], takenTogether = [], fits = () => true }: OfflineRebaseSpec = {}): StampedEdit {
+export function combineEdits(edits: readonly StampedEdit[], spec: OfflineRebaseSpec = {}): StampedEdit {
+  const { fieldGroups = [], takenTogether = [], fits = () => true } = spec;
   const typed = [...new Set(edits.flatMap((e) => Object.keys(e.entered)))];
   const body: Fields = {};
   const entered: EnteredAt = {};
@@ -86,10 +87,13 @@ export function combineEdits(edits: readonly StampedEdit[], { fieldGroups = [], 
     const isValid = () => fits({ ...base, ...body }) && takenTogether.every((fields) => !fields.some((f) => touched.includes(f)) || matchesOneScreen(fields));
     if (!isValid()) Object.assign(base, pick(latest.base ?? {}, group));
     if (!isValid()) {
-      const onScreen = { ...base, ...(latest.body as Fields) };
+      const onSameVersion = edits.filter((e) => baseVersion(e) === baseVersion(latest));
+      const kept = onSameVersion.length < edits.length ? combineEdits(onSameVersion, spec) : latest;
+      Object.assign(base, pick(kept.base ?? {}, group));
+      const onScreen = { ...base, ...(kept.body as Fields) };
       for (const f of touched.filter((g) => !sameValue(body[g], onScreen[g]))) {
-        if (f in latest.entered) {
-          take(f, latest);
+        if (f in kept.entered) {
+          take(f, kept);
           continue;
         }
         delete body[f];
