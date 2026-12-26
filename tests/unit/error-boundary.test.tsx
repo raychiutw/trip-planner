@@ -47,7 +47,7 @@ describe('ErrorBoundary', () => {
         <Boom />
       </ErrorBoundary>,
     );
-    expect(screen.getByText('哎呀，出了點狀況')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: '哎呀，出了點狀況' })).toBeInTheDocument();
     expect(screen.getByText('重新載入')).toBeInTheDocument();
   });
 

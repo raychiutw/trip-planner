@@ -11,8 +11,7 @@ import TitleBar from '../components/shell/TitleBar';
 import AccountCircle from '../components/shell/AccountCircle';
 import TripTitleSwitcher from '../components/shell/TripTitleSwitcher';
 import { tripDestination } from '../components/shell/navItems';
-import ExpenseState from '../components/expense/ExpenseState';
-import { EXPENSE_STATE_STYLES } from '../components/expense/expenseStyles';
+import PageState from '../components/shared/PageState';
 import { useExpenseHome } from '../components/expense/useExpenseHome';
 import { useCurrencyCatalog, type CatalogCurrency } from '../lib/expense/currencyCatalog';
 import { useMediaQuery } from '../hooks/useMediaQuery';
@@ -31,8 +30,7 @@ import type { SettlementSettingsPatch } from '../components/expense/ExpenseSettl
 
 const STYLES = `
 .tp-expense-shell { min-height: 100%; background: var(--color-background); }
-.tp-expense-body { max-width: 760px; margin: 0 auto; padding: 8px 16px calc(24px + var(--nav-overlay-h)); }
-${EXPENSE_STATE_STYLES}`;
+.tp-expense-body { max-width: 760px; margin: 0 auto; padding: 8px 16px calc(24px + var(--nav-overlay-h)); }`;
 
 export default function ExpensePage() {
   const { tripId } = useParams<{ tripId?: string }>();
@@ -56,31 +54,31 @@ export default function ExpensePage() {
   let body: ReactNode = null;
   if (!tripId && status === 'error') {
     body = (
-      <ExpenseState title="無法載入行程清單" testId="expense-error" role="alert">
+      <PageState icon="nav-split" title="無法載入行程清單" testId="expense-error" role="alert">
         <button type="button" className="tp-btn tp-btn-primary" onClick={() => window.location.reload()}>重試</button>
-      </ExpenseState>
+      </PageState>
     );
   } else if (!tripId) {
     body = (
-      <ExpenseState title="還沒有行程可以分帳" text="新增第一個行程後，就能在這裡記下旅伴先墊的錢，最後算出誰該付誰多少。" testId="expense-no-trips">
+      <PageState icon="nav-split" title="還沒有行程可以分帳" text="新增第一個行程後，就能在這裡記下旅伴先墊的錢，最後算出誰該付誰多少。" testId="expense-no-trips">
         <button type="button" className="tp-btn tp-btn-primary" onClick={openNewTrip} data-testid="expense-new-trip">
           新增行程
         </button>
-      </ExpenseState>
+      </PageState>
     );
   } else if (ledger.status === 'denied') {
-    body = <ExpenseState title="看不到這趟的帳本" text="只有行程的擁有者與旅伴能看。" testId="expense-not-member" />;
+    body = <PageState icon="nav-split" title="看不到這趟的帳本" text="只有行程的擁有者與旅伴能看。" testId="expense-not-member" />;
   } else if (ledger.status === 'needsOnline') {
     body = (
-      <ExpenseState title="需要先連線一次" text="這趟的帳本還沒下載。連線打開一次後，離線也能記帳。" testId="expense-needs-online">
+      <PageState icon="nav-split" title="需要先連線一次" text="這趟的帳本還沒下載。連線打開一次後，離線也能記帳。" testId="expense-needs-online">
         <button type="button" className="tp-btn tp-btn-primary" onClick={() => { void ledger.ledgerHandle?.refresh(); }}>重試</button>
-      </ExpenseState>
+      </PageState>
     );
   } else if (ledger.status === 'error') {
     body = (
-      <ExpenseState title="無法載入分帳" testId="expense-ledger-error" role="alert">
+      <PageState icon="nav-split" title="無法載入分帳" testId="expense-ledger-error" role="alert">
         <button type="button" className="tp-btn tp-btn-primary" onClick={() => { void ledger.ledgerHandle?.refresh(); }}>重試</button>
-      </ExpenseState>
+      </PageState>
     );
   }
 

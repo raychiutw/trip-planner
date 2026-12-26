@@ -67,11 +67,8 @@ export const RailRow = memo(function RailRow({ entry, index, expanded, onToggle,
   const entryIdNum = entry.id ?? null;
 
   // 備註存在正選地點（sortOrder=1）的 per-POI note；沒有正選或正選還沒存檔就不能編輯。
-  const masterPoiId = useMemo(() => {
-    const items = entry.stopPois ?? [];
-    const masterRow = items.find((p) => p.sortOrder === 1);
-    return masterRow?.poiId ?? null;
-  }, [entry.stopPois]);
+  const masterPoi = useMemo(() => entry.stopPois?.find((p) => p.sortOrder === 1), [entry.stopPois]);
+  const masterPoiId = masterPoi?.poiId ?? null;
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const navigate = useNavigate();
   // Section 4.5 (terracotta-ui-parity-polish): 取代 window.confirm 為 ConfirmModal pattern
@@ -86,8 +83,19 @@ export const RailRow = memo(function RailRow({ entry, index, expanded, onToggle,
   const dayNum = dayNumFromId(allDays, dayId);
   const open = expanded && !sortMode;
   const note = entry.note?.trim() ?? '';
-  const noteEdit = useEntryNoteEdit({ tripId: tripId ?? null, entryId: entryIdNum, dayNum, poiId: canEditNote ? masterPoiId : null, note });
-  const { editing: editingNote, problem: noteProblem, close: closeNote } = noteEdit;
+  const expandedRef = useRef(expanded);
+  expandedRef.current = expanded;
+  const expand = () => {
+    if (expandedRef.current) return;
+    expandedRef.current = true;
+    onToggle();
+  };
+  const noteEdit = useEntryNoteEdit({
+    tripId: tripId ?? null, entryId: entryIdNum, dayNum, name: entry.displayTitle?.trim() || undefined,
+    poiId: canEditNote ? masterPoiId : null, note, version: masterPoi?.version,
+    onRestore: expand,
+  });
+  const { editing: editingNote, problem: noteProblem, close: closeNote, replaced: replacedNote } = noteEdit;
   // 收合或進入排序就是存檔；存不了時留在卡片上，讓使用者重試或放棄。
   useEffect(() => {
     if (!open && editingNote && !noteProblem) void closeNote();
@@ -254,6 +262,7 @@ export const RailRow = memo(function RailRow({ entry, index, expanded, onToggle,
                 name={entryDisplayTitle}
                 start={parsed.start}
                 end={parsed.end}
+                version={entry.version}
                 readOnly={!canEdit || entryIdNum == null || sortMode}
               />
               <span className="tp-rail-sub-type">{typeLabel}</span>
@@ -267,8 +276,8 @@ export const RailRow = memo(function RailRow({ entry, index, expanded, onToggle,
             </div>
           </div>
 
-          {(open || editingNote) && entry.id != null && (
-            <div className="tp-rail-detail" hidden={!open && !noteProblem} data-testid={`timeline-rail-detail-${entry.id}`}>
+          {(open || editingNote || replacedNote) && entry.id != null && (
+            <div className="tp-rail-detail" hidden={!open && !noteProblem && !replacedNote} data-testid={`timeline-rail-detail-${entry.id}`}>
               {open && (entryDesc || masterDesc || facts) && (
                 <div className="tp-rail-detail-section" data-testid={`timeline-rail-description-${entry.id}`}>
                   {entryDesc && <MarkdownText text={entryDesc} as="div" className="tp-rail-detail-desc" />}

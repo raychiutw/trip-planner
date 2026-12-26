@@ -24,6 +24,15 @@ describe('logoutSession 清 PWA api-cache', () => {
     await expect(logoutSession()).resolves.toBeUndefined();
   });
 
+  it('登出後沒存到的草稿也清掉', async () => {
+    const { logoutSession } = await import('../../src/lib/logout');
+    const { unsavedEdits } = await import('../../src/lib/unsavedEdits');
+    unsavedEdits.keep({ tripId: 't1', entryId: 1, field: 'time', base: {}, mine: { end: '11:15' }, turns: { end: unsavedEdits.nextTurn() }, failure: { kind: 'retry' } }, () => () => undefined);
+    expect(unsavedEdits.ofTrip('t1')).toHaveLength(1);
+    await logoutSession();
+    expect(unsavedEdits.ofTrip('t1')).toEqual([]);
+  });
+
   it('caches.delete 失敗不阻擋登出', async () => {
     vi.stubGlobal('caches', { delete: vi.fn(async () => { throw new Error('boom'); }) });
     const { logoutSession } = await import('../../src/lib/logout');

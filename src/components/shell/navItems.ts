@@ -92,6 +92,10 @@ export function tripDestination(pathname: string, tripId: string): string {
   return tripHref(tripId);
 }
 
+const WITHOUT_NAV = /^\/(?:$|(?:login|signup|auth|oauth|invite|privacy|s)(?:\/|$)|trip\/[^/]+\/print\/?$)/;
+
+export const pageHasNav = (pathname: string) => !WITHOUT_NAV.test(pathname);
+
 export function activeNavItem(pathname: string): NavItem | undefined {
   return PRIMARY_NAV_ITEMS.find((item) => isItemActive(pathname, item));
 }

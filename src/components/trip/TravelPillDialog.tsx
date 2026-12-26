@@ -8,7 +8,7 @@
  */
 import { useRef, useState } from 'react';
 import Icon from '../shared/Icon';
-import ConfirmModal from '../shared/ConfirmModal';
+import KeepMineModal from '../shared/KeepMineModal';
 import FormSheet from '../form/FormSheet';
 import { FormChoiceRow, FormGroup, FormInputRow, FormRow, FormSwitchRow, FormTextRow } from '../form/FormRows';
 import { jsonData, typedApiRaw } from '../../lib/api/typed';
@@ -255,12 +255,9 @@ export default function TravelPillDialog({
           </FormGroup>
         </div>
       </FormSheet>
-      <ConfirmModal
+      <KeepMineModal
         open={confirmingKeep}
-        title="保留你的版本？"
-        message="協作者也修改了交通設定。繼續會以你的版本覆蓋對方的版本。"
-        confirmLabel="保留我的版本"
-        cancelLabel="繼續編輯"
+        clashes={['交通設定']}
         onConfirm={() => void save()}
         onCancel={() => setConfirmingKeep(false)}
       />

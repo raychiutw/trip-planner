@@ -6,6 +6,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import * as sheetBehavior from '../../src/hooks/useSheetBehavior';
 
 const updateEntry = vi.fn();
@@ -17,7 +18,7 @@ vi.mock('../../src/components/shared/Toast', () => ({ showToast: vi.fn() }));
 import { EntryTimeChip } from '../../src/components/trip/EntryTimeChip';
 
 function renderChip() {
-  return render(<EntryTimeChip tripId="t1" entryId={7} dayNum={1} start="09:00" end="09:30" />);
+  return render(<EntryTimeChip tripId="t1" entryId={7} dayNum={1} start="09:00" end="09:30" />, { wrapper: MemoryRouter });
 }
 
 async function openAndEdit() {

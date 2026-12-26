@@ -50,6 +50,7 @@ import { useCurrentUser } from '../hooks/useCurrentUser';
 import AppShell from '../components/shell/AppShell';
 import DesktopSidebarConnected from '../components/shell/DesktopSidebarConnected';
 import ToastContainer from '../components/shared/Toast';
+import { unsavedEdits } from '../lib/unsavedEdits';
 import { FooterArt } from '../components/trip/ThemeArt';
 import DaySkeleton from '../components/trip/DaySkeleton';
 
@@ -257,9 +258,9 @@ function TripPage({ tripId: propTripId, noShell = false, usePortalMain = false, 
   const scrollDayRef = useRef(0);
   const jumpingRef = useRef(false);
   useEffect(() => { initialScrollDone.current = false; }, [activeTripId]);
-  useEffect(() => onOfflineConflict((op) => {
-    if (!op.type.startsWith('entry.') || op.args?.tripId !== activeTripId) return;
-    showToast('離線時改的停留點有同步衝突', 'error', 10_000, { label: '檢視', onClick: () => navigate(`/trip/${encodeURIComponent(String(activeTripId))}/expense/conflicts`) });
+  useEffect(() => onOfflineConflict((op, conflict) => {
+    if (conflict.errorCode === 'PERM_DENIED' || !op.type.startsWith('entry.') || !activeTripId || op.args?.tripId !== activeTripId) return;
+    showToast('離線時改的停留點有同步衝突', 'error', 10_000, { label: '檢視', onClick: () => navigate(routes.tripSyncConflicts(activeTripId)) });
   }), [activeTripId, navigate]);
 
   /* --- Scroll restore when returning from StopDetailPage --- */
@@ -502,6 +503,23 @@ function TripPage({ tripId: propTripId, noShell = false, usePortalMain = false, 
       showToast('跨天移動失敗，請稍後再試', 'error');
     }
   }, [activeTripId, dayOptions, allDays]);
+
+  useEffect(() => {
+    if (!activeTripId || !myTrips) return;
+    if (!canEditEntries) {
+      const lost = unsavedEdits.ofTrip(activeTripId);
+      lost.forEach(unsavedEdits.take);
+      if (lost.length > 0) showToast('你沒有編輯這趟行程的權限，你的修改無法儲存。', 'error', 10_000);
+      return;
+    }
+    if (loading || dayNums.length === 0) return;
+    const stops = new Set(dayNums.flatMap((n) => allDays[n]?.timeline.map((stop) => stop.id) ?? []));
+    for (const edit of unsavedEdits.ofTrip(activeTripId)) {
+      if (stops.has(edit.entryId)) continue;
+      unsavedEdits.take(edit);
+      showToast('此停留點已被刪除，你的修改無法儲存。', 'error', 10_000);
+    }
+  }, [loading, activeTripId, myTrips, canEditEntries, dayNums, allDays]);
 
   /* --- Pins for TripMapRail (hoisted out of JSX IIFE for AppShell sheet slot) --- */
   const mapRailData = useMemo(() => {

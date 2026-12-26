@@ -8,6 +8,7 @@
 import { useRef, type ReactNode } from 'react';
 import { usePullToRefresh } from '../../hooks/usePullToRefresh';
 import { useRefreshRunner } from '../../contexts/RefreshContext';
+import { InsideShell } from '../../contexts/InsideShellContext';
 import { useSheetMode } from '../../contexts/SheetModeContext';
 import { useSheetBehavior } from '../../hooks/useSheetBehavior';
 import { closeSidebarDrawer, useSidebarState } from '../../lib/sidebarCollapse';
@@ -436,12 +437,12 @@ export default function AppShell({ sidebar, main, sheet, sheetPortalId, bottomNa
               更新失敗，請再下拉重試
             </div>
           )}
-          {main}
+          <InsideShell>{main}</InsideShell>
         </main>
         {(sheet || sheetPortalId) && (
           <>
             <aside className="app-shell-sheet" data-testid="app-shell-sheet" id={sheetPortalId} ref={sheetRef} inert={drawerOpen}>
-              {sheet}
+              <InsideShell>{sheet}</InsideShell>
             </aside>
             <div {...dividerProps} inert={drawerOpen} />
           </>

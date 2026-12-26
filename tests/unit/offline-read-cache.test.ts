@@ -59,6 +59,69 @@ describe('讀取快取', () => {
     await expect(cache.read('/api/lists/a', offline)).rejects.toMatchObject({ code: 'NET_OFFLINE' });
   });
 
+  describe('讀到一半帳號變了', () => {
+    const pendingOf = (item: string) => ({ type: 'list.append', method: 'POST' as const, path: '/api/lists/a', args: { list: 'a', item } });
+    const change = {
+      換成另一個帳號: async (queue: Awaited<ReturnType<typeof setup>>['queue']) => {
+        await queue.setAccount('u2');
+        await queue.enqueue(pendingOf('u2 待送'));
+      },
+      登出: (queue: Awaited<ReturnType<typeof setup>>['queue']) => queue.logout(),
+    };
+
+    it.each(Object.keys(change) as (keyof typeof change)[])('%s：不寫回上一個帳號的快取', async (what) => {
+      const { queue, store, cache } = await setup('u1');
+      let reads = 0;
+      const shown = await cache.read('/api/lists/a', async ({ update }) => {
+        if (++reads > 1) return ['u2 的內容'];
+        await change[what](queue);
+        await store.put('u1', '/api/lists/all', ['別的分頁存的']);
+        await update('/api/lists/all', () => ['u1 的內容']);
+        return ['u1 的內容'];
+      });
+      expect(shown).toEqual(what === '登出' ? ['u1 的內容'] : ['u2 的內容', 'u2 待送']);
+      expect(await store.get('u1', '/api/lists/all')).toEqual(['別的分頁存的']);
+      expect(await store.get('u1', '/api/lists/a')).toBeUndefined();
+      expect(await store.get('u2', '/api/lists/a')).toEqual(what === '登出' ? undefined : ['u2 的內容']);
+    });
+
+    it.each(Object.keys(change) as (keyof typeof change)[])('%s，接著斷線：不拿上一個帳號的快取來顯示', async (what) => {
+      const { queue, store, cache } = await setup('u1');
+      await store.put('u1', '/api/lists/a', ['u1 的內容']);
+      let changed = false;
+      await expect(cache.read('/api/lists/a', async () => {
+        if (!changed) await change[what](queue);
+        changed = true;
+        return offline();
+      })).rejects.toMatchObject({ code: 'NET_OFFLINE' });
+    });
+
+    it('只讀快取、改寫快取的途中也一樣', async () => {
+      const { queue, store, cache } = await setup('u1');
+      await store.put('u1', '/api/lists/a', ['u1 的內容']);
+      const get = store.get.bind(store);
+      store.get = async (...args) => {
+        const found = await get(...args);
+        await queue.setAccount('u2');
+        return found;
+      };
+      expect(await cache.peek('/api/lists/a')).toBeUndefined();
+      await queue.setAccount('u1');
+      await cache.update('/api/lists/a', () => ['改寫']);
+      expect(await get('u1', '/api/lists/a')).toEqual(['u1 的內容']);
+    });
+
+    it('剛開啟、讀取途中才確認帳號：照常顯示，並疊上待送的內容', async () => {
+      const { queue, store, cache } = await setup(null);
+      expect(await cache.read('/api/lists/a', async () => {
+        await queue.setAccount('u1');
+        await queue.enqueue(pendingOf('待送'));
+        return ['x'];
+      })).toEqual(['x', '待送']);
+      expect(await store.get('u1', '/api/lists/a')).toBeUndefined();
+    });
+  });
+
   it('尚未送出的操作疊在快取與新抓的資料上，存下的仍是伺服器原樣', async () => {
     const { queue, store, cache } = await setup();
     await cache.read('/api/lists/a', async () => ['x']);

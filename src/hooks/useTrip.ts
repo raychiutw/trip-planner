@@ -79,9 +79,9 @@ export function useTrip(tripId: string | null): UseTripReturn {
       try {
         const cache = getReadCache();
         const raw = await cache
-          .read(dayKey(tripId, dayNum), async () => {
+          .read(dayKey(tripId, dayNum), async ({ update }) => {
             const fresh = unwrap(await typedApi.get('/api/trips/{id}/days/{num}', { path: { id: tripId, num: String(dayNum) } })) as unknown as Record<string, unknown>;
-            await cache.update(daysKey(tripId, true), (all) => (Array.isArray(all) ? all.map((d: Record<string, unknown>) => (d.dayNum === dayNum ? fresh : d)) : all));
+            await update(daysKey(tripId, true), (all) => (Array.isArray(all) ? all.map((d: Record<string, unknown>) => (d.dayNum === dayNum ? fresh : d)) : all));
             return fresh;
           })
           .catch(async (err: unknown) => {

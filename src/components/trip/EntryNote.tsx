@@ -1,104 +1,209 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import clsx from 'clsx';
 import { updateEntryPoi } from '../../lib/entryMutations';
-import { canRetrySave, cardSaveFailure, type SaveFailure } from '../../lib/cardSaveFailure';
+import { cardSaveFailure, failureOf, type SaveFailure } from '../../lib/cardSaveFailure';
+import { ApiError } from '../../lib/errors';
 import { useJustSaved } from '../../hooks/useJustSaved';
 import { useAutosave } from '../../hooks/useAutosave';
+import { fetchStop, type StopVersion } from '../../hooks/useStopForm';
+import { useCardSave } from '../../hooks/useCardSave';
+import { unsavedEdits, type UnsavedEdit } from '../../lib/unsavedEdits';
 import InlineError from '../shared/InlineError';
+import { clashNotice, useKeepMine } from '../shared/KeepMineModal';
 import MarkdownText from '../shared/MarkdownText';
-import { showToast } from '../shared/Toast';
+import ReplacedNote from './ReplacedNote';
 import UnsavedEditGuard from './UnsavedEditGuard';
 
 interface NoteTarget {
   tripId: string | null;
   entryId: number | null;
   dayNum: number | null;
+  name?: string;
   poiId: number | null;
   note: string;
+  version?: number;
+  onRestore?: () => void;
 }
 
-export function useEntryNoteEdit({ tripId, entryId, dayNum, poiId, note: loadedNote }: NoteTarget) {
-  const scopeKey = `${tripId}:${entryId}:${poiId}`;
+type NoteStop = StopVersion & { master?: { poiId?: number; note?: string | null; version?: number } | null };
+
+const LABELS = { note: '備註' };
+const CLASH: SaveFailure = { kind: 'clash', labels: [LABELS.note] };
+const POI_CHANGED: SaveFailure = { kind: 'poiChanged' };
+
+export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: loadedNote, version, onRestore }: NoteTarget) {
+  const scopeOf = (poi: number | null) => `${tripId}:${entryId}:${poi}`;
+  const scopeKey = scopeOf(poiId);
   const [note, commitNote] = useJustSaved(loadedNote, scopeKey);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
-  const failureRef = useRef<SaveFailure>({ status: 0 });
+  const [base, setBase] = useState('');
+  const clashing = editing && note !== base && note !== draft.trim();
+  const live = useRef({ scopeKey, note, base });
+  live.current = { scopeKey, note, base };
+  const rebase = (next: string) => {
+    if (live.current.scopeKey !== scopeKey) return;
+    live.current.base = next;
+    setBase(next);
+  };
+  const failureRef = useRef<SaveFailure>({ kind: 'offline' });
+  const turnRef = useRef(0);
   const goneScopeRef = useRef<string | null>(null);
+  const writtenForRef = useRef({ poiId, name });
+  const sendNote = (seen: string, mine: string, turn: number) => saveCard({ base: { note: seen }, mine: { note: mine }, turns: { note: turn } }, async (changes, _all, from) => {
+    const sent = await updateEntryPoi(tripId!, entryId!, dayNum, poiId!, { ...changes, ...(from.version !== undefined && { expectedVersion: from.version }) });
+    if (sent.ok) return sent;
+    if (sent.status !== 404) return { ok: false, failure: failureOf(sent) };
+    const failure = await fetchStop<NoteStop>(tripId!, entryId!).then(
+      ({ master }): SaveFailure => (master?.poiId !== poiId ? POI_CHANGED : { kind: 'retry' }),
+      (error: unknown) => failureOf({ status: error instanceof ApiError ? error.status : 0 }),
+    );
+    return { ok: false, failure };
+  }, async () => {
+    const { master } = await fetchStop<NoteStop>(tripId!, entryId!);
+    if (master?.poiId !== poiId) throw new Error('POI changed');
+    return { fields: { note: master.note?.trim() ?? '' }, version: master.version };
+  });
   const autosave = useAutosave<{ note: string }>({
     scopeKey,
     debounceMs: 800,
     save: async (body) => {
       if (!tripId || entryId == null || poiId == null) throw new Error('Missing tripId / entryId / masterPoiId');
-      const r = await updateEntryPoi(tripId, entryId, dayNum, poiId, body);
-      if (!r.ok) {
-        failureRef.current = r;
-        if (r.status === 404) goneScopeRef.current = scopeKey;
-        throw new Error(cardSaveFailure('備註', r, true));
+      const refuse = (failure: SaveFailure) => {
+        failureRef.current = failure;
+        return new Error((failure.kind === 'clash' && clashNotice(failure.labels)) || cardSaveFailure('備註', failure));
+      };
+      const mine = (body.note ?? '').trim();
+      const { note: seen, base: started } = live.current;
+      if (seen !== started && seen !== mine) throw refuse(CLASH);
+      const result = await sendNote(seen, mine, turnRef.current);
+      if (result.ok) {
+        rebase(mine);
+        return;
       }
-      if (body.note !== undefined) commitNote(body.note.trim());
+      if (result.failure.kind === 'gone') goneScopeRef.current = scopeKey;
+      throw refuse(result.failure);
     },
   });
-  const { state, error, patch, flush, cancel, hasUnsaved } = autosave;
+  const { state, error, patch, restore, flush, cancel, hasUnsaved } = autosave;
+
+  const { save: saveCard, beginSave, replaced } = useCardSave({
+    tripId, entryId, field: 'note', poiId, name, version, labels: LABELS, ready: poiId != null && !editing,
+    commit: (now) => {
+      if (live.current.scopeKey === scopeKey) live.current.note = now.note;
+      commitNote(now.note);
+    },
+  }, (edit) => {
+    const { note: mine = '' } = edit.mine;
+    if (mine.trim() === note) return;
+    writtenForRef.current = { poiId, name };
+    turnRef.current = edit.turns.note!;
+    setDraft(mine);
+    rebase(edit.base.note ?? '');
+    setEditing(true);
+    restore({ note: mine }, cardSaveFailure('備註', edit.failure));
+    onRestore?.();
+  }, () => discard());
+  const onRestoreRef = useRef(onRestore);
+  onRestoreRef.current = onRestore;
+  useEffect(() => { if (replaced) onRestoreRef.current?.(); }, [replaced]);
+
+  const saveReplaced = async (written: UnsavedEdit<'note'>): Promise<SaveFailure | null> => {
+    const result = await sendNote(live.current.note, (written.mine.note ?? '').trim(), unsavedEdits.nextTurn());
+    if (!result.ok) return result.failure;
+    unsavedEdits.saved(written, written.turns);
+    return null;
+  };
 
   const begin = () => {
     if (poiId == null) return;
+    writtenForRef.current = { poiId, name };
     setDraft(note);
+    rebase(note);
     setEditing(true);
   };
   const change = (value: string) => {
+    turnRef.current = unsavedEdits.nextTurn();
     setDraft(value);
     patch({ note: value });
   };
   const close = useCallback(async () => {
-    const saved = await flush();
-    if (saved) setEditing(false);
-    return saved;
-  }, [flush]);
+    const done = await flush() && !hasUnsaved();
+    if (done) setEditing(false);
+    return done;
+  }, [flush, hasUnsaved]);
+  const keepMine = useKeepMine(clashing ? [LABELS.note] : [], () => {
+    rebase(note);
+    void close();
+  });
+  const finish = async () => !keepMine.askFirst() && close();
   const discard = () => {
     cancel();
     setEditing(false);
   };
 
+  const setAsideRef = useRef<() => void>(() => {});
+  setAsideRef.current = () => {
+    if (!editing || poiId == null || writtenForRef.current.poiId === poiId) return;
+    if (draft.trim() !== live.current.base) beginSave({ base: { note: live.current.base }, mine: { note: draft }, turns: { note: turnRef.current } }, writtenForRef.current).reportUnsaved(POI_CHANGED);
+    cancel(scopeOf(writtenForRef.current.poiId));
+    setEditing(false);
+  };
+  useLayoutEffect(() => setAsideRef.current(), [poiId]);
+
   const leaveRef = useRef<() => void>(() => {});
   leaveRef.current = () => {
     if (!hasUnsaved()) return;
     if (goneScopeRef.current === scopeKey) {
-      showToast(cardSaveFailure('備註', { status: 404 }, false), 'error', 10_000, undefined);
+      beginSave({ base: {}, mine: {}, turns: { note: turnRef.current } }).reportUnsaved({ kind: 'gone' });
       return;
     }
-    const save = () => {
-      failureRef.current = { status: 0 };
-      void flush().then((saved) => {
-        const failure = failureRef.current;
-        if (!saved) showToast(cardSaveFailure('備註', failure, false), 'error', 10_000, canRetrySave(failure) ? { label: '重試', onClick: save } : undefined);
-      });
-    };
-    save();
+    failureRef.current = { kind: 'offline' };
+    const attempt = beginSave({ base: { note: live.current.base }, mine: { note: draft }, turns: { note: turnRef.current } });
+    void flush().then((saved) => {
+      if (!saved) attempt.reportUnsaved(failureRef.current);
+    });
   };
   useEffect(() => () => leaveRef.current(), []);
 
   const problem = !editing ? null
-    : state === 'error' ? error
+    : keepMine.notice ?? (state === 'error' ? error
       : state === 'offline' && hasUnsaved() ? '目前離線，恢復連線後會自動儲存'
-        : null;
-  return { note, editing, draft, problem, begin, change, close, discard };
+        : null);
+  return { note, editing, draft, problem, clashing, begin, change, close, finish, keepMineModal: keepMine.modal, discard, name, scopeKey, replaced: editing ? undefined : replaced, saveReplaced };
 }
 
 export type EntryNoteEdit = ReturnType<typeof useEntryNoteEdit>;
 
 export function EntryNote({ entryId, canEdit, edit }: { entryId: number; canEdit: boolean; edit: EntryNoteEdit }) {
+  const { replaced } = edit;
+  const refocusRef = useRef(false);
+  if (!replaced) return <NoteField entryId={entryId} canEdit={canEdit} edit={edit} refocusRef={refocusRef} />;
+  return (
+    <ReplacedNote
+      key={`${replaced.poiId}>${edit.scopeKey}`}
+      entryId={entryId}
+      written={replaced}
+      place={edit.name}
+      note={edit.note}
+      save={edit.saveReplaced}
+      refocusRef={refocusRef}
+    />
+  );
+}
+
+function NoteField({ entryId, canEdit, edit, refocusRef }: { entryId: number; canEdit: boolean; edit: EntryNoteEdit; refocusRef: RefObject<boolean> }) {
   const { note } = edit;
   const valueRef = useRef<HTMLDivElement>(null);
-  const refocusRef = useRef(false);
   useEffect(() => {
     if (edit.editing || !refocusRef.current) return;
     refocusRef.current = false;
-    valueRef.current?.focus();
-  }, [edit.editing]);
+    if (document.activeElement === document.body) valueRef.current?.focus();
+  }, [edit.editing, refocusRef]);
 
   const finish = () => {
     refocusRef.current = true;
-    void edit.close().then((saved) => { if (!saved) refocusRef.current = false; });
+    void edit.finish().then((saved) => { if (!saved) refocusRef.current = false; });
   };
   const keepFocus = (e: React.MouseEvent) => e.preventDefault();
 
@@ -111,7 +216,7 @@ export function EntryNote({ entryId, canEdit, edit }: { entryId: number; canEdit
           value={edit.draft}
           onChange={(e) => edit.change(e.target.value)}
           onBlur={(e) => {
-            if (edit.problem || document.activeElement === e.target) return;
+            if (edit.problem || document.activeElement === e.target || e.target.closest('[hidden]')) return;
             void edit.close();
           }}
           onKeyDown={(e) => {
@@ -134,10 +239,11 @@ export function EntryNote({ entryId, canEdit, edit }: { entryId: number; canEdit
             <button type="button" className="tp-btn tp-btn-inline tp-btn-destructive" onMouseDown={keepFocus} onClick={edit.discard} data-testid={`timeline-rail-note-discard-${entryId}`}>放棄修改</button>
           )}
           <button type="button" className="tp-btn tp-btn-inline tp-btn-primary" onMouseDown={keepFocus} onClick={finish} data-testid={`timeline-rail-note-close-${entryId}`}>
-            {edit.problem ? '重試' : '完成'}
+            {edit.problem && !edit.clashing ? '重試' : '完成'}
           </button>
         </div>
-        {edit.problem && <UnsavedEditGuard />}
+        {edit.problem && <UnsavedEditGuard onDiscard={edit.discard} />}
+        {edit.keepMineModal}
       </div>
     );
   }

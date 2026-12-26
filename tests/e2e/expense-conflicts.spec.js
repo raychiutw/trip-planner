@@ -53,6 +53,7 @@ test.describe('桌機', () => {
     await page.goto(`/trip/${TRIP}/expense`);
     await seedConflicts(page);
     await page.reload();
+    await expect(page.getByTestId('expense-page')).toHaveAttribute('data-can-write', 'true');
 
     await page.getByTestId('expense-conflicts-entry').getByRole('button', { name: '檢視' }).click();
     await expect(page).toHaveURL(new RegExp(`/trip/${TRIP}/expense/conflicts$`));
@@ -73,6 +74,6 @@ test.describe('桌機', () => {
 
     await expect(page).toHaveURL(new RegExp(`/trip/${TRIP}/expense$`));
     await expect(page.getByTestId('expense-conflicts-entry')).toHaveCount(0);
-    expect(sent).toEqual([{ method: 'PATCH', body: { amount: 12500, title: '居酒屋', expectedVersion: 4 } }]);
+    expect(sent).toEqual([{ method: 'PATCH', body: { amount: 12500, splitMethod: 'equal', splits: BASE.splits, title: '居酒屋', expectedVersion: 4 } }]);
   });
 });

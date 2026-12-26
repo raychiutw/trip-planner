@@ -1,0 +1,56 @@
+import { withoutSaved } from './conflictLeftover';
+import { changedFields, splitBySave, stampedOp, withEntered, type StampedEdit } from './editHistory';
+import { pick } from './fieldMerge';
+import type { OfflineRecords } from './offlineRecords';
+import type { NewQueuedOp } from './queueStore';
+import { rowPath, withoutVersion } from './rowVersion';
+
+export function createSavedEdits({ store, conflicts, specOf }: OfflineRecords) {
+  const settleSaved = async (accountId: string, done: NewQueuedOp & StampedEdit, { seq, wroteToServer = true, version }: { seq?: number; wroteToServer?: boolean; version?: number | null } = {}): Promise<boolean> => {
+    if (done.method !== 'PATCH') return false;
+    const groups = specOf(done.type)?.rebase?.fieldGroups ?? [];
+    const mine = wroteToServer ? pick(withoutVersion(done.body), changedFields(done)) : {};
+    const afterMySave = <T extends NewQueuedOp>(edit: T, reopened: readonly string[] = []): T => {
+      if (!edit.base) return edit;
+      const known = Object.keys(mine).filter((f) => !reopened.includes(f));
+      const seen = version == null ? {} : Object.fromEntries(known.map((f) => [f, version]));
+      return { ...edit, base: { ...edit.base, ...pick(mine, known) }, unseen: edit.unseen?.filter((f) => !known.includes(f)), seenVersions: { ...edit.seenVersions, ...pick(seen, Object.keys(withoutVersion(edit.body))) } };
+    };
+    const withoutDone = <T extends NewQueuedOp>(edit: T): T | undefined => {
+      const { body, settled, reopened } = splitBySave(withEntered(edit, 0), done, groups);
+      const left = afterMySave({ ...edit, body, unseen: [...(edit.unseen ?? []), ...reopened] }, reopened);
+      return settled.length > 0 && changedFields(left).length === 0 ? undefined : left;
+    };
+    for (const queued of await store.list(accountId)) {
+      if (queued.seq === seq || rowPath(queued.path) !== done.path) continue;
+      const left = queued.method === 'PATCH' ? withoutDone(stampedOp(queued)) : afterMySave({ ...queued, undone: queued.undone && withoutDone(queued.undone) });
+      if (left) await store.replace(accountId, left);
+      else await store.remove(accountId, queued.seq);
+    }
+    let sending = false;
+    for (const record of (await conflicts?.list(accountId)) ?? []) {
+      if (rowPath(record.path) !== done.path) continue;
+      const undone = record.undone && withoutDone(record.undone);
+      if (record.undone) await conflicts?.apply(accountId, { put: { ...record, undone } });
+      const after = record.method === 'PATCH' ? withoutSaved(record, done, specOf(record.type)) : null;
+      if (!after) continue;
+      if (after !== 'empty' && 'keep' in after) {
+        await conflicts?.apply(accountId, { put: after.keep });
+        continue;
+      }
+      if (after !== 'empty') {
+        await store.append(accountId, after.send);
+        sending = true;
+      }
+      await conflicts?.remove(accountId, record.id);
+    }
+    return sending;
+  };
+
+  const dropConflicts = async (accountId: string, path: string) => {
+    const gone = ((await conflicts?.list(accountId)) ?? []).filter((c) => rowPath(c.path) === rowPath(path));
+    if (gone.length > 0) await conflicts?.apply(accountId, { remove: gone.map((c) => c.id) });
+  };
+
+  return { settleSaved, dropConflicts };
+}

@@ -7,6 +7,7 @@
 
 export const FAKE_API_BASE = 'https://api.test';
 export const FAKE_EMAIL = 'ray@example.test';
+export const FAKE_OTHER_EMAIL = 'other@example.test';
 export const FAKE_PASSWORD = 'correct-horse-battery';
 /** tripline-web 的 allowed_scopes（對應 api repo migration 0101 之後的值）；請求的 scope 必須是它的子集。 */
 export const FAKE_WEB_ALLOWED_SCOPES = ['openid', 'profile', 'email', 'offline_access', 'trips:read', 'trips:write'];
@@ -54,7 +55,7 @@ export function createFakeOAuthApi() {
   const revokedFamilies = new Set<string>();
   const seenJti = new Set<string>();
   const requests: RecordedRequest[] = [];
-  const state = { tokenDelayMs: 0, refreshCalls: 0, failRefreshWith503: false, rejectResource: false };
+  const state = { tokenDelayMs: 0, refreshCalls: 0, failRefreshWith503: false, rejectResource: false, withIdToken: false };
 
   const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
     new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } });
@@ -100,6 +101,7 @@ export function createFakeOAuthApi() {
     return {
       access_token: access, refresh_token: refresh, token_type: grant.jkt ? 'DPoP' : 'Bearer',
       expires_in: 900, scope: grant.scope,
+      ...(state.withIdToken && { id_token: `x.${bytesToB64u(new TextEncoder().encode(JSON.stringify({ sub: grant.email })))}.x` }),
     };
   }
 
@@ -132,7 +134,7 @@ export function createFakeOAuthApi() {
       if (b.email === 'locked@example.test') {
         return json(429, { error: { code: 'LOGIN_RATE_LIMITED', message: 'locked' } }, { 'Retry-After': '600' });
       }
-      if (b.email !== FAKE_EMAIL || b.password !== FAKE_PASSWORD) {
+      if (![FAKE_EMAIL, FAKE_OTHER_EMAIL].includes(b.email) || b.password !== FAKE_PASSWORD) {
         return json(401, { error: { code: 'LOGIN_INVALID', message: 'invalid' } });
       }
       const code = randomToken();

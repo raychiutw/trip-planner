@@ -1,3 +1,4 @@
+import { withoutVersion } from '../offline/rowVersion';
 import type { ExpenseLedger, ExpenseMember, LedgerExpense, LedgerRepayment } from './types';
 
 export interface PendingLedgerOp {
@@ -17,13 +18,6 @@ export function parseLedgerPath(path: string): { tripId: string; collection: Col
   const match = PATH.exec(path);
   if (!match) return null;
   return { tripId: decodeURIComponent(match[1]!), collection: COLLECTIONS[match[2] as keyof typeof COLLECTIONS], id: decodeURIComponent(match[3]!) };
-}
-
-type Fields = Record<string, unknown>;
-
-function withoutVersion(body: unknown): Fields {
-  const { expectedVersion: _ignored, ...rest } = (body ?? {}) as Fields;
-  return rest;
 }
 
 function createExpense(id: string, op: PendingLedgerOp): LedgerExpense {

@@ -1,20 +1,14 @@
 import '../lib/polyfills';
 import { initSentry } from '../lib/sentry';
 import { flushPendingReports } from '../components/shared/ErrorPlaceholder';
+import { reloadOnNewWorker } from '../lib/reloadOnNewWorker';
 initSentry();
 
 // 上線後自動送出離線暫存的錯誤回報
 flushPendingReports();
 
 if ('serviceWorker' in navigator) {
-  const hadController = Boolean(navigator.serviceWorker.controller);
-  const reloadKey = 'tp-sw-controller-reload';
-  sessionStorage.removeItem(reloadKey);
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController || sessionStorage.getItem(reloadKey)) return;
-    sessionStorage.setItem(reloadKey, '1');
-    window.location.reload();
-  });
+  reloadOnNewWorker(navigator.serviceWorker);
   // SW load 失敗（iOS Chrome 偶發 TypeError/SecurityError）會讓 getRegistration 或
   // reg.update() reject。沒 catch 會 bubble 成 unhandled rejection 進 Sentry。
   // 真實 user 沒 functional impact（SW 是 enhancement），靜默吞 reject。
@@ -36,6 +30,7 @@ import TripPageHost from '../components/trip/TripPageHost';
 import AccountSheet from '../components/shell/AccountSheet';
 import { AccountSheetProvider, useAccountSheet } from '../contexts/AccountSheetContext';
 import { RefreshProvider } from '../contexts/RefreshContext';
+import { InsideShell } from '../contexts/InsideShellContext';
 import { SheetPane, SheetBackground, SheetRouteProvider, useBackgroundLocation, useSheetRoute } from '../contexts/SheetRouteContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { activeNavItem } from '../components/shell/navItems';
@@ -45,8 +40,11 @@ import { Suspense, StrictMode, useEffect, useRef, type ReactNode } from 'react';
 import { useDarkMode } from '../hooks/useDarkMode';
 import { useKeyboardInset } from '../hooks/useKeyboardInset';
 import { useGlobalShortcuts } from '../lib/globalShortcuts';
+import ToastContainer from '../components/shared/Toast';
 import { OfflineQueueStatus } from '../components/OfflineQueueStatus';
+import { useOfflineAccessToast } from '../hooks/useOfflineAccessToast';
 import { useCurrentUser } from '../hooks/useCurrentUser';
+import { useUnsavedEditsOwner } from '../hooks/useUnsavedEditsOwner';
 import { getOfflineQueue } from '../lib/offline';
 
 /**
@@ -62,7 +60,8 @@ function DarkModeInit() {
 }
 
 import '../../css/tokens.css';
-import { lazyWithRetry } from '../lib/lazyWithRetry';
+import { lazyWithRetry, setReloadNotice } from '../lib/lazyWithRetry';
+import ReloadToContinue from '../components/shared/ReloadToContinue';
 
 // AdminPage removed 2026-04-26 (PR-O) — admin 共編管理拆進每個 trip 的
 // OverflowMenu →「共編設定」(現為 CollabPage 獨立頁)，一般 user 也可管自己 owner
@@ -262,8 +261,15 @@ function KeyboardInsetTracker() {
 }
 
 function OfflineQueueStatusHost() {
+  useOfflineAccessToast();
   const { user } = useCurrentUser();
   return <OfflineQueueStatus queue={getOfflineQueue()} userId={user === undefined ? undefined : user?.id ?? null} />;
+}
+
+function UnsavedEditsOwner() {
+  const { user } = useCurrentUser();
+  useUnsavedEditsOwner(user === undefined ? undefined : user?.id ?? null);
+  return null;
 }
 
 /** DocumentTitleTracker — 全站掛一次 useDocumentTitle（#1696）。需在 ActiveTripProvider 內。 */
@@ -281,6 +287,7 @@ function SheetRoutes() {
   const sheet = useSheetRoute()?.sheet;
   if (!sheet) return null;
   return (
+    <InsideShell kind="sheet">
     <Suspense fallback={null}>
       <Routes location={sheet}>
         <Route path="/trips/new" element={<NewTripPage />} />
@@ -291,8 +298,11 @@ function SheetRoutes() {
         <Route path="/developer/apps/:clientId/edit" element={<DeveloperAppEditPage />} />
       </Routes>
     </Suspense>
+    </InsideShell>
   );
 }
+
+setReloadNotice(ReloadToContinue);
 
 const el = document.getElementById('reactRoot');
 if (el) {
@@ -307,6 +317,8 @@ if (el) {
           <AccountSheetProvider>
           <DarkModeInit />
           <OfflineQueueStatusHost />
+          <UnsavedEditsOwner />
+          <ToastContainer />
           <SheetRouteProvider>
           <BranchLocationTracker />
           <KeyboardInsetTracker />

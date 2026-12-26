@@ -6,6 +6,7 @@ import { getNewApiAuth } from './auth';
 import { resetCurrentUserCache } from './currentUserCache';
 import { getOfflineQueue, getReadCache } from './offline';
 import { clearLocalLedgers } from './expense';
+import { unsavedEdits } from './unsavedEdits';
 
 /** SW 的 api-cache 會存登入後的行程／筆記（SW 讀不到 Cookie，無法分辨是否已登入），登出時整個丟掉（#1437）。 */
 export async function clearApiCache(): Promise<void> {
@@ -26,6 +27,7 @@ export async function logoutSession(): Promise<void> {
     await getNewApiAuth().logout();
   } finally {
     resetCurrentUserCache();
+    unsavedEdits.clear();
   }
   await Promise.all([clearApiCache(), quietly(() => getOfflineQueue().logout()), quietly(() => getReadCache().clearAll()), quietly(clearLocalLedgers)]);
 }

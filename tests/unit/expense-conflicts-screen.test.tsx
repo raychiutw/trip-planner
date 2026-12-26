@@ -106,7 +106,7 @@ describe('衝突待處理畫面', () => {
 
   it('沒處理成功時視窗留著，可以再試一次', async () => {
     const { inbox } = await setup();
-    const resolve = vi.spyOn(inbox, 'resolve').mockRejectedValueOnce(new Error('x'));
+    const resolve = vi.spyOn(inbox, 'resolveAll').mockRejectedValueOnce(new Error('x'));
     fireEvent.click(screen.getByRole('radio', { name: /^你的/ }));
     fireEvent.click(screen.getByRole('button', { name: '完成' }));
     expect(await screen.findByText('有變更沒處理成功，請再試一次。')).toBeTruthy();
@@ -131,7 +131,8 @@ describe('選好之後內容又換了', () => {
   async function live() {
     let row: Fields & { version: number } = { id: 'e1', title: '晚餐', note: '備註', amount: 1000, currency: 'JPY', splitMethod: 'equal', splits: [{ memberId: 'a' }], version: 1 };
     const send: OfflineSend = async (method, url, body) => {
-      const { expectedVersion, ...fields } = (body ?? { expectedVersion: Number(new URLSearchParams(url.split('?')[1]).get('expectedVersion')) }) as Fields;
+      const { expectedVersion, ...fields } = (body ?? Object.fromEntries([...new URLSearchParams(url.split('?')[1])].map(([k, v]) => [k, Number(v)]))) as Fields;
+      if (expectedVersion === undefined) throw err(400, 'DATA_VALIDATION');
       if (method !== 'PATCH' || expectedVersion !== row.version) throw err(409, 'STALE_ENTRY', { current: { ...row } });
       row = { ...row, ...fields, version: row.version + 1 };
       return { ...row };
@@ -165,7 +166,7 @@ describe('選好之後內容又換了', () => {
     expect(screen.queryByRole('dialog', { name: '還有沒儲存的變更' })).toBeNull();
   };
 
-  it('前一筆選完併進後一筆：後一筆的選擇不套用，我的名稱還在', async () => {
+  it('保留對方的之後又問到我先前改的名稱：備註照選擇，名稱還在、再選一次', async () => {
     const t = await live();
     const seen = t.row();
     await t.edit(seen, { title: '我的店名' });
@@ -180,13 +181,34 @@ describe('選好之後內容又換了', () => {
     choose(/^對方的：旅伴備註/);
     done();
     await asksAgain();
-    expect(await t.records()).toMatchObject([{ body: { title: '我的店名', note: '我的備註' } }]);
+    expect(await t.records()).toMatchObject([{ body: { title: '我的店名' }, fields: ['title'] }]);
+    expect(t.row()).toMatchObject({ title: '旅伴店名', note: '旅伴備註' });
 
     choose(/^你的/);
     expect(screen.queryByText('內容剛有更新，請重新選擇。')).toBeNull();
     done();
     await waitFor(() => expect(screen.getByTestId('back-to-expense')).toBeTruthy());
-    expect(t.row()).toMatchObject({ title: '我的店名', note: '我的備註' });
+    expect(t.row()).toMatchObject({ title: '我的店名', note: '旅伴備註' });
+  });
+
+  it('同時選了「保留」和「對方的」，旅伴剛好改回原本的值：不會存成我的', async () => {
+    const t = await live();
+    const seen = t.row();
+    await t.edit(seen, { title: 'A' });
+    await t.remove({ ...seen, title: 'A' });
+    t.partner({ title: '旅伴一' });
+    await t.sync();
+    await t.edit(t.row(), { title: 'B' });
+    t.partner({ title: '旅伴二' });
+    await t.sync();
+    t.show();
+    t.partner({ title: '旅伴一' });
+    choose(/^保留/);
+    choose(/^對方的：旅伴二/);
+    done();
+    await asksAgain();
+    expect(t.row()).toMatchObject({ title: '旅伴一' });
+    expect(await t.records()).toMatchObject([{ body: { title: 'A' }, theirs: { title: '旅伴一' } }]);
   });
 
   it('套用途中旅伴又改了：選「你的」不會蓋掉沒看過的內容', async () => {

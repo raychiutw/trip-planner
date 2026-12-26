@@ -26,6 +26,7 @@ const TS_DOM_FILES = [
   'tests/unit/sanitize-uri-attrs.test.ts',
   'tests/unit/scroll-spy.test.ts',
   'tests/unit/v2_31_79-marker-label-text-outline.test.ts',
+  'tests/unit/offline-real-paths.test.ts',
 ];
 
 const NODE_FILES = [

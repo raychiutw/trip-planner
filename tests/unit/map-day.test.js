@@ -270,3 +270,9 @@ describe('formatDateLabel', () => {
     expect(formatDateLabel('2026/07/26')).toBe('');
   });
 });
+
+describe('toTimelineEntry — 版本', () => {
+  it('保留停留點的版本，離線修改才能分辨旅伴改過', () => {
+    expect(toTimelineEntry({ id: 1, version: 4 }).version).toBe(4);
+  });
+});

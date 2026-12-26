@@ -22,6 +22,11 @@ function decodePayload(idToken: string): Record<string, unknown> | null {
   }
 }
 
+export function subjectOf(idToken: string | null): string | null {
+  const sub = idToken ? decodePayload(idToken)?.sub : undefined;
+  return typeof sub === 'string' && sub ? sub : null;
+}
+
 export function userFromIdToken(idToken: string | null, clientId: string, nowMs = Date.now()): CurrentUser | null {
   if (!idToken) return null;
   const c = decodePayload(idToken);

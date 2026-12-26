@@ -1,12 +1,3 @@
-export const EXPENSE_STATE_STYLES = `
-.tp-expense-state { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 48px 24px; text-align: center; }
-.tp-expense-state h2 { margin: 0; font-size: var(--font-size-title3); font-weight: 700; }
-.tp-expense-state p { max-width: 20em; margin: 0; color: var(--color-muted); font-size: var(--font-size-callout); line-height: 1.55; }
-.tp-expense-state .tp-btn { margin-top: 8px; }
-.tp-expense-state-icon { display: grid; place-items: center; width: 76px; height: 76px; margin-bottom: 10px; border-radius: 24px; background: var(--color-accent-bg); color: var(--color-accent-text); }
-.tp-expense-state-icon .svg-icon { width: 34px; height: 34px; }
-`;
-
 export const EXPENSE_STYLES = `
 .tp-xp-inner { max-width: 760px; margin: 0 auto; padding: 8px 16px calc(24px + var(--nav-overlay-h)); }
 .tp-xp-sub { font-size: var(--font-size-footnote); color: var(--color-muted); }

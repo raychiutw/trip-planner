@@ -46,8 +46,10 @@ const SCOPED_STYLES = `
   font-size: var(--font-size-title3);
   font-weight: 700;
   color: var(--color-foreground);
+  overflow-wrap: anywhere;
 }
 .tp-confirm-message {
+  overflow-wrap: anywhere;
   margin: 0 0 20px;
   font-size: var(--font-size-callout);
   line-height: 1.55;

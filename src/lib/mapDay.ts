@@ -94,6 +94,7 @@ interface RawEntryPoi {
   reservationUrl?: string | null;
   description?: string | null;
   note?: string | null;
+  version?: number;
 }
 
 type RawStopPoi = RawEntryPoi;
@@ -102,6 +103,7 @@ type RawStopPoi = RawEntryPoi;
 interface RawEntry {
   id?: number | null;
   startTime?: string | null;
+  version?: number;
   endTime?: string | null;
   title?: string | null;
   description?: string | null;
@@ -163,6 +165,7 @@ function toStopPoiOption(p: RawStopPoi): StopPoiOptionData | null {
     reservationUrl: p.reservationUrl ?? null,
     description: p.description ?? null,
     note: p.note ?? null,
+    version: p.version,
     location: buildLocation(p.maps ?? null, name, p.lat ?? null, p.lng ?? null),
   };
 }
@@ -226,6 +229,7 @@ export function toTimelineEntry(raw: RawEntry): TimelineEntryData {
     time: composedTime,
     startTime: raw.startTime ?? null,
     endTime: raw.endTime ?? null,
+    version: raw.version,
     displayTitle,
     title: null,
     description: raw.description ?? null,

@@ -1,5 +1,9 @@
 export type Fields = Record<string, unknown>;
 
+export function asFields(value: unknown): Fields | null {
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Fields) : null;
+}
+
 export function sameValue(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   if (a === undefined || b === undefined) return a === b;
@@ -15,6 +19,10 @@ export function sameValue(a: unknown, b: unknown): boolean {
     return ka.every((k) => sameValue((a as Fields)[k], (b as Fields)[k]));
   }
   return false;
+}
+
+export function pick<T>(fields: Record<string, T>, keys: readonly string[]): Record<string, T> {
+  return Object.fromEntries(keys.filter((k) => k in fields).map((k) => [k, fields[k]!]));
 }
 
 function groupView(group: readonly string[], side: Fields, base: Fields): Fields {
@@ -43,4 +51,11 @@ export function rebaseMerge(base: Fields, ours: Fields, theirs: Fields, groups: 
 
 export function dirtyFields(base: Fields, ours: Fields): string[] {
   return Object.keys(ours).filter((f) => !sameValue(ours[f], base[f]));
+}
+
+export function reapply(base: Fields | null | undefined, ours: Fields, theirs: Fields, groups: readonly (readonly string[])[] = []): { mine: Fields; conflicts: string[] } {
+  const before = base ?? {};
+  const changed = pick(ours, dirtyFields(before, ours));
+  const conflicts = rebaseMerge(before, changed, theirs, groups);
+  return { mine: { ...pick(before, conflicts), ...changed }, conflicts };
 }

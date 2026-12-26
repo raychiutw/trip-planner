@@ -11,6 +11,7 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import FormSheet, { type FormSheetStep } from '../components/form/FormSheet';
 import { FormGroup, FormRow, FormTextAreaRow, FormTimeRow } from '../components/form/FormRows';
 import ConfirmModal from '../components/shared/ConfirmModal';
+import KeepMineModal, { clashNotice } from '../components/shared/KeepMineModal';
 import ToastContainer, { showToast } from '../components/shared/Toast';
 import ChangePlaceStep, { CHANGE_PLACE_TEXT, type ChangePlaceMode } from '../components/trip/ChangePlaceStep';
 import PlaceInfoStep from '../components/trip/PlaceInfoStep';
@@ -21,7 +22,7 @@ import { useRequireAuth } from '../hooks/useRequireAuth';
 import { readStop, useStopForm } from '../hooks/useStopForm';
 import type { StepBar } from '../hooks/useStepBar';
 import { getConflictInbox, getReadCache } from '../lib/offline';
-import { withoutVersion } from '../lib/offline/conflicts';
+import { withoutVersion } from '../lib/offline/rowVersion';
 import type { ConflictRecord } from '../lib/offline/conflictStore';
 import { parseConflictPath } from '../lib/expenseConflictView';
 import { dayKey } from '../lib/offline/tripOfflineOps';
@@ -254,6 +255,7 @@ function EditEntryPageContent() {
   }, [altSwapConfirm, siblingMasterCoords]);
 
   const [confirmingKeep, setConfirmingKeep] = useState(false);
+  const clashing = stop.conflictLabels.length > 0;
   const save = async (keepMine: boolean) => {
     setConfirmingKeep(false);
     setError(null);
@@ -263,7 +265,7 @@ function EditEntryPageContent() {
   };
   const submitStop = () => {
     if (altSwapConfirm || altRemoveConfirm || showDeleteStopConfirm || confirmingKeep) return;
-    if (stop.conflictLabels) setConfirmingKeep(true);
+    if (clashing) setConfirmingKeep(true);
     else void save(false);
   };
 
@@ -580,11 +582,9 @@ function EditEntryPageContent() {
           shortcut: true,
         }}
         dirty={stop.dirty}
-        error={stop.conflictLabels
-          ? `協作者也修改了${stop.conflictLabels}。你的修改已保留；再次儲存前請確認是否覆蓋對方的版本。`
-          : error ?? stop.failure?.message}
+        error={clashNotice(stop.conflictLabels) ?? error ?? stop.failure?.message}
         errorTestId="edit-entry-error"
-        onRetry={!stop.conflictLabels && !error && stop.failure?.retry ? submitStop : undefined}
+        onRetry={!clashing && !error && stop.failure?.retry ? submitStop : undefined}
         step={steps[page]}
       >
         {loadError && <p className="tp-form-status" role="alert">{loadError}</p>}
@@ -647,12 +647,9 @@ function EditEntryPageContent() {
         onConfirm={() => void handleDeleteStop()}
         onCancel={() => setShowDeleteStopConfirm(false)}
       />
-      <ConfirmModal
+      <KeepMineModal
         open={confirmingKeep}
-        title="保留你的版本？"
-        message={`協作者也修改了${stop.conflictLabels}。繼續會以你的版本覆蓋對方的版本。`}
-        confirmLabel="保留我的版本"
-        cancelLabel="繼續編輯"
+        clashes={stop.conflictLabels}
         onConfirm={() => void save(true)}
         onCancel={() => setConfirmingKeep(false)}
       />

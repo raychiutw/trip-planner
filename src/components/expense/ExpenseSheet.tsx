@@ -9,14 +9,14 @@ import { formatMoney, symbolOf } from '../../lib/expense/money';
 import type { CatalogCurrency } from '../../lib/expense/currencyCatalog';
 import type { ExpenseLedger } from '../../lib/expense/types';
 import type { SplitMethod } from '../../lib/splitCore';
-
-export const SAVE_FAILED = '沒有存到，輸入的內容還在。可能是沒有這趟行程分帳的修改權限，請再試一次。';
+import { useSheetSave } from './useSheetSave';
 
 export interface ExpenseSheetProps {
   mode: 'new' | 'edit' | 'fix';
   initialDraft: ExpenseDraft;
   ledger: ExpenseLedger;
   currencies: readonly CatalogCurrency[];
+  clashesOf?: (draft: ExpenseDraft, evaluation: DraftEvaluation) => string[];
   onSubmit: (draft: ExpenseDraft, evaluation: DraftEvaluation) => Promise<boolean>;
   onClose: () => void;
 }
@@ -193,31 +193,25 @@ function SplitRow({ row, name, label, method, amount, onChange }: {
   );
 }
 
-export default function ExpenseSheet({ mode, initialDraft, ledger, currencies, onSubmit, onClose }: ExpenseSheetProps) {
+export default function ExpenseSheet({ mode, initialDraft, ledger, currencies, clashesOf, onSubmit, onClose }: ExpenseSheetProps) {
   const [draft, setDraft] = useState(initialDraft);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const evaluation = useMemo(() => evaluateDraft(draft, ledger, currencies), [draft, ledger, currencies]);
   const canSubmit = evaluation.error === null && evaluation.expense !== null;
-  const submit = async () => {
-    if (!canSubmit || busy) return;
-    setBusy(true);
-    setError(null);
-    if (await onSubmit(draft, evaluation)) return;
-    setBusy(false);
-    setError(SAVE_FAILED);
-  };
+  const { submit, busy, error, modal } = useSheetSave({ canSave: canSubmit, clashes: clashesOf?.(draft, evaluation) ?? [], save: () => onSubmit(draft, evaluation) });
   return (
-    <FormSheet
-      title={TITLE[mode]}
-      testId="expense-sheet"
-      onClose={onClose}
-      submit={{ label: mode === 'new' ? '加入' : '儲存', onSubmit: () => void submit(), disabled: !canSubmit, busy, testId: 'expense-submit' }}
-      dirty={JSON.stringify(draft) !== JSON.stringify(initialDraft)}
-      error={error}
-      errorTestId="expense-sheet-error"
-    >
-      <ExpenseForm draft={draft} onChange={setDraft} ledger={ledger} currencies={currencies} evaluation={evaluation} />
-    </FormSheet>
+    <>
+      <FormSheet
+        title={TITLE[mode]}
+        testId="expense-sheet"
+        onClose={onClose}
+        submit={{ label: mode === 'new' ? '加入' : '儲存', onSubmit: submit, disabled: !canSubmit, busy, testId: 'expense-submit' }}
+        dirty={JSON.stringify(draft) !== JSON.stringify(initialDraft)}
+        error={error}
+        errorTestId="expense-sheet-error"
+      >
+        <ExpenseForm draft={draft} onChange={setDraft} ledger={ledger} currencies={currencies} evaluation={evaluation} />
+      </FormSheet>
+      {modal}
+    </>
   );
 }

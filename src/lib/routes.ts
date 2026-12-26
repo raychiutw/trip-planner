@@ -22,6 +22,7 @@ export const routes = {
   tripShare: (tripId: string) => `/trip/${encodeURIComponent(tripId)}/share`,
   tripPrint: (tripId: string) => `/trip/${encodeURIComponent(tripId)}/print`,
   tripMap: (tripId: string) => `/trip/${encodeURIComponent(tripId)}/map`,
+  tripSyncConflicts: (tripId: string) => `/trip/${encodeURIComponent(tripId)}/expense/conflicts`,
   tripAddStop: (tripId: string, open: { day?: string | null; tab?: string | null } = {}) => {
     const query = new URLSearchParams(Object.entries(open).filter((pair): pair is [string, string] => !!pair[1])).toString();
     return `/trip/${encodeURIComponent(tripId)}/add-stop${query && `?${query}`}`;
@@ -78,3 +79,8 @@ export function safeReturnTo(raw: unknown, fallback = '/trips'): string {
   if (raw.includes('\\')) return fallback;
   return raw;
 }
+
+export const stopOnTripPage = ({ tripId, entryId }: { tripId: string; entryId: number }): [string, { state: { scrollAnchor: string } }] => [
+  `${routes.tripsSelected(tripId)}&focus=${entryId}`,
+  { state: { scrollAnchor: `entry-${entryId}` } },
+];

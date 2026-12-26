@@ -492,7 +492,7 @@ describe('衝突待處理的「修正…」', () => {
     const conflict = {
       id: 8, accountId: 'u2', createdAt: 'x', kind: 'rejected' as const, type: 'expense.patch', method: 'PATCH' as const,
       path: `/api/trips/t1/expenses/${E1}`, fields: ['payerId'], errorCode: 'DATA_VALIDATION', reason: 'PAYER_UNKNOWN',
-      body: { title: '一蘭拉麵（加點）', expectedVersion: 1 },
+      body: { title: '一蘭拉麵（加點）', expectedVersion: 1 }, base: { ...ledger().expenses[0]! },
     };
     const { submit } = setup({ conflicts: { items: [conflict], resolve } }, `/trip/t1/expense?op=edit&sel=${E1}&conflict=8`);
     const dialog = screen.getByRole('dialog', { name: '修正支出' });
@@ -504,7 +504,7 @@ describe('衝突待處理的「修正…」', () => {
 
   it.each([
     ['支出', `/trip/t1/expense?op=edit&sel=${E1}&conflict=8`, '名稱', {
-      type: 'expense.patch', method: 'PATCH' as const, path: `/api/trips/t1/expenses/${E1}`, body: { title: '離線名稱', expectedVersion: 1 },
+      type: 'expense.patch', method: 'PATCH' as const, path: `/api/trips/t1/expenses/${E1}`, body: { title: '離線名稱', expectedVersion: 1 }, base: { ...ledger().expenses[0]! },
     }],
     ['還款', '/trip/t1/expense?repay=r9&conflict=8', '備註', {
       type: 'repayment.put', method: 'PUT' as const, path: '/api/trips/t1/repayments/r9', body: { currency: 'JPY', amount: 700, fromId: B, toId: A, date: '2027-03-13', note: '現金' },
@@ -521,6 +521,106 @@ describe('衝突待處理的「修正…」', () => {
     await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
     expect(JSON.stringify(submit.mock.calls[0]![0].body)).toContain('正在輸入');
     await vi.waitFor(() => expect(screen.queryByRole('dialog', { name: `修正${what}` })).toBeNull());
+  });
+
+  const REPAYMENT = { id: 'r9', currency: 'JPY', amount: 700, fromId: B, toId: A, date: '2027-03-13', note: '現金', createdBy: 'u1', updatedBy: 'u1', createdByBot: null, updatedByBot: null, createdAt: 'x', updatedAt: 'x', version: 1 };
+  const rejected = { id: 8, accountId: 'u2', createdAt: 'x', kind: 'rejected' as const, fields: [], errorCode: 'DATA_VALIDATION', method: 'PATCH' as const };
+
+  describe.each([
+    {
+      what: '支出', url: `/trip/t1/expense?op=edit&sel=${E1}&conflict=8`, field: '名稱', now: { title: '旅伴改的', amount: 6000, category: 'transport' },
+      op: { type: 'expense.patch', path: `/api/trips/t1/expenses/${E1}`, body: { title: '我的店名', splits: [{ memberId: A }], expectedVersion: 1 }, base: { ...ledger().expenses[0]! } },
+      saved: { title: '我的店名', amount: 4800, splits: [{ memberId: A }] },
+    },
+    {
+      what: '還款', url: '/trip/t1/expense?repay=r9&conflict=8', field: '備註', now: { note: '旅伴改的', amount: 900, date: '2027-03-14' },
+      op: { type: 'repayment.patch', path: '/api/trips/t1/repayments/r9', body: { note: '轉帳', currency: 'TWD', expectedVersion: 1 }, base: REPAYMENT },
+      saved: { note: '轉帳', currency: 'TWD', amount: 700 },
+    },
+  ])('$what被拒絕後，旅伴也改了同一欄', ({ what, url, field, now, op, saved }) => {
+    const open = (over: Record<string, unknown> = now) => {
+      const base = ledger();
+      const rows = what === '支出' ? { expenses: [{ ...base.expenses[0]!, ...over, version: 2 }] } : { repayments: [{ ...REPAYMENT, ...over, version: 2 }] };
+      const t = setup({ ledger: ledger(rows as Partial<ExpenseLedger>), conflicts: { items: [{ ...rejected, ...op }], resolve: vi.fn().mockResolvedValue(undefined) } }, url);
+      return { ...t, dialog: screen.getByRole('dialog', { name: `修正${what}` }) };
+    };
+    const openCached = (over: Record<string, unknown>) => {
+      const base = ledger();
+      const rows = (change: Record<string, unknown>) => ledger((what === '支出' ? { expenses: [{ ...base.expenses[0]!, ...change }] } : { repayments: [{ ...REPAYMENT, ...change }] }) as Partial<ExpenseLedger>);
+      const resolve = vi.fn().mockResolvedValue(undefined);
+      const t = setup({ ledger: rows({}), conflicts: { items: [{ ...rejected, ...op }], resolve } }, url);
+      const dialog = screen.getByRole('dialog', { name: `修正${what}` });
+      expect(within(dialog).queryByRole('alert')).toBeNull();
+      t.reload(rows({ ...over, version: 2 }));
+      return { ...t, dialog, resolve };
+    };
+    const save = (dialog: HTMLElement) => fireEvent.click(within(dialog).getByRole('button', { name: '儲存' }));
+
+    it('存檔前先問；同意後整組存成我的，沒改的欄位用旅伴的', async () => {
+      const { submit, dialog } = open();
+      expect(within(dialog).getByRole('alert')).toHaveTextContent(/^協作者也修改了.+。你的修改已保留；再次儲存前請確認是否覆蓋對方的版本。$/);
+      save(dialog);
+      const ask = await screen.findByText('保留你的版本？');
+      expect(ask).toBeInTheDocument();
+      expect(submit).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: '保留我的版本' }));
+      await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+      expect(submit.mock.calls[0]![0]).toMatchObject({ expectedVersion: 2, body: saved });
+      expect(Object.keys(submit.mock.calls[0]![0].body).sort()).toEqual(Object.keys(saved).sort());
+    });
+
+    it('打開時還是舊快取，之後才讀到旅伴的修改：一樣先問，輸入的內容還在，同意後存成我的', async () => {
+      const { submit, dialog } = openCached(now);
+      expect(within(dialog).getByRole('alert')).toHaveTextContent(/^協作者也修改了/);
+      expect(within(dialog).getByRole('textbox', { name: field })).toHaveValue(field === '名稱' ? '我的店名' : '轉帳');
+      save(dialog);
+      await screen.findByText('保留你的版本？');
+      expect(submit).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: '保留我的版本' }));
+      await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+      expect(submit.mock.calls[0]![0]).toMatchObject({ expectedVersion: 2, body: saved, base: { version: 2 } });
+      expect(Object.keys(submit.mock.calls[0]![0].body).sort()).toEqual(Object.keys(saved).sort());
+    });
+
+    it('打開後才讀到旅伴改了別的欄位：不用問，也不會把旅伴的改回去', () => {
+      const { submit, dialog } = openCached(what === '支出' ? { category: 'transport' } : { date: '2027-03-14' });
+      save(dialog);
+      expect(submit).toHaveBeenCalledTimes(1);
+      expect(submit.mock.calls[0]![0]).toMatchObject({ expectedVersion: 2 });
+      expect(submit.mock.calls[0]![0].body).not.toHaveProperty(what === '支出' ? 'category' : 'date');
+    });
+
+    it('選「繼續編輯」不會存；把那些欄位改回旅伴的就不用問', () => {
+      const { submit, dialog } = open({ [field === '名稱' ? 'title' : 'note']: '旅伴改的' });
+      save(dialog);
+      fireEvent.click(screen.getByRole('button', { name: '繼續編輯' }));
+      expect(submit).not.toHaveBeenCalled();
+      fireEvent.change(within(dialog).getByRole('textbox', { name: field }), { target: { value: '旅伴改的' } });
+      expect(within(dialog).queryByRole('alert')).toBeNull();
+      save(dialog);
+      expect(submit).toHaveBeenCalledTimes(1);
+    });
+
+    it('打開時還是舊快取，讀到旅伴的修改後把自己的內容改回原本的：一樣先問，不會沒存就清掉紀錄', async () => {
+      const mine = field === '名稱' ? 'title' : 'note';
+      const { submit, dialog, resolve } = openCached({ [mine]: '旅伴改的' });
+      const original = String((op.base as Record<string, unknown>)[mine]);
+      fireEvent.change(within(dialog).getByRole('textbox', { name: field }), { target: { value: original } });
+      expect(within(dialog).getByRole('alert')).toHaveTextContent(/^協作者也修改了/);
+      save(dialog);
+      await screen.findByText('保留你的版本？');
+      expect(resolve).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: '保留我的版本' }));
+      await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+      expect(submit.mock.calls[0]![0]).toMatchObject({ expectedVersion: 2, body: { [mine]: original } });
+    });
+
+    it('旅伴只改了別的欄位：不用問', () => {
+      const { submit, dialog } = open(what === '支出' ? { category: 'transport' } : { date: '2027-03-14' });
+      save(dialog);
+      expect(submit).toHaveBeenCalledTimes(1);
+      expect(submit.mock.calls[0]![0].body).not.toHaveProperty(what === '支出' ? 'category' : 'date');
+    });
   });
 });
 

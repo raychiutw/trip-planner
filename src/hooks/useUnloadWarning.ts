@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { watchUnsavedWork } from '../lib/unsavedWork';
 
 export function useUnloadWarning(hasUnsaved: () => boolean): void {
   const hasUnsavedRef = useRef(hasUnsaved);
@@ -9,7 +10,11 @@ export function useUnloadWarning(hasUnsaved: () => boolean): void {
       e.preventDefault();
       e.returnValue = '';
     };
+    const unwatch = watchUnsavedWork(() => hasUnsavedRef.current());
     window.addEventListener('beforeunload', onBeforeUnload);
-    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+    return () => {
+      unwatch();
+      window.removeEventListener('beforeunload', onBeforeUnload);
+    };
   }, []);
 }
