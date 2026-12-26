@@ -3,7 +3,7 @@ import Icon from '../shared/Icon';
 import AlertPanel from '../shared/AlertPanel';
 import ErrorBanner from '../shared/ErrorBanner';
 import ConfirmModal from '../shared/ConfirmModal';
-import ExpenseState from './ExpenseState';
+import PageState from '../shared/PageState';
 import StackPanelHeader from '../shell/StackPanelHeader';
 import ExpenseSheet from './ExpenseSheet';
 import RepaymentSheet from './RepaymentSheet';
@@ -285,13 +285,13 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
   const unconfirmed = canWrite && ledger.settings.version === 0 && !!currencySection;
 
   const emptyState = unconfirmed ? (
-    <ExpenseState title="先確認旅行幣別" text="記支出時能選的幣別來自這裡，排第一的是預設幣別。" testId="expense-empty">
+    <PageState icon="nav-split" title="先確認旅行幣別" text="記支出時能選的幣別來自這裡，排第一的是預設幣別。" testId="expense-empty">
       <button type="button" className="tp-btn tp-btn-primary" onClick={openCurrencies}>確認幣別</button>
-    </ExpenseState>
+    </PageState>
   ) : (
-    <ExpenseState title="還沒有支出" text={canWrite ? '記下第一筆支出後，這裡會顯示你應收或應付的金額。' : '有人記下支出後，這裡會列出每一筆。'} testId="expense-empty">
+    <PageState icon="nav-split" title="還沒有支出" text={canWrite ? '記下第一筆支出後，這裡會顯示你應收或應付的金額。' : '有人記下支出後，這裡會列出每一筆。'} testId="expense-empty">
       {canWrite && <button type="button" className="tp-btn tp-btn-primary" onClick={openNew} data-testid="expense-empty-add">記支出</button>}
-    </ExpenseState>
+    </PageState>
   );
 
   const ledgerView = ledger.expenses.length === 0 ? null : desktop ? (

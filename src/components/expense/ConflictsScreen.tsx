@@ -2,7 +2,7 @@ import { useMemo, useState, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router-dom';
 import FormSheet from '../form/FormSheet';
 import { FormCheckRow, FormChoiceRow, FormGroup, FormRow } from '../form/FormRows';
-import ExpenseState from './ExpenseState';
+import PageState from '../shared/PageState';
 import { useCloseSheet } from '../../contexts/SheetRouteContext';
 import { describeConflict, parseConflictPath, type ConflictView, type ConflictViewContext } from '../../lib/expenseConflictView';
 import type { ConflictChoice, ConflictInbox, ConflictPick } from '../../lib/offline/conflictInbox';
@@ -101,7 +101,7 @@ export default function ConflictsScreen({ inbox, tripId, ctx }: { inbox: Conflic
     >
       <style>{STYLES}</style>
       {views.length === 0 ? (
-        <ExpenseState icon="check" title="沒有待處理的衝突" text="所有變更都已同步。" testId="expense-conflicts-empty" />
+        <PageState icon="check" title="沒有待處理的衝突" text="所有變更都已同步。" testId="expense-conflicts-empty" />
       ) : (
         <>
           <p className="tp-conflicts-intro">這些變更和雲端版本不同，請逐筆選要保留哪一邊。還沒選的會留到下次。</p>
