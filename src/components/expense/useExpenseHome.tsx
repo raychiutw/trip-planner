@@ -77,7 +77,7 @@ interface Opened<Draft, Row> {
 }
 
 function editOf<Row extends object>({ base, fix, clashes }: Opened<unknown, Row>, form: Record<string, unknown>, current: Row | null, entity: keyof typeof FIELD_GROUPS) {
-  return base && reopenedOnLatest({ base, clashes }, form, fix ? current : null, FIELD_GROUPS[entity]);
+  return base && reopenedOnLatest({ base, clashes, fix }, form, fix ? current : null, FIELD_GROUPS[entity]);
 }
 
 function openFix<Draft, Row extends object>(fix: ConflictRecord, row: Row | null, entity: keyof typeof FIELD_GROUPS, draftOf: (fields: Row) => Draft): Opened<Draft, Row> | null {

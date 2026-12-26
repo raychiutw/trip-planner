@@ -547,11 +547,12 @@ describe('衝突待處理的「修正…」', () => {
     const openCached = (over: Record<string, unknown>) => {
       const base = ledger();
       const rows = (change: Record<string, unknown>) => ledger((what === '支出' ? { expenses: [{ ...base.expenses[0]!, ...change }] } : { repayments: [{ ...REPAYMENT, ...change }] }) as Partial<ExpenseLedger>);
-      const t = setup({ ledger: rows({}), conflicts: { items: [{ ...rejected, ...op }], resolve: vi.fn().mockResolvedValue(undefined) } }, url);
+      const resolve = vi.fn().mockResolvedValue(undefined);
+      const t = setup({ ledger: rows({}), conflicts: { items: [{ ...rejected, ...op }], resolve } }, url);
       const dialog = screen.getByRole('dialog', { name: `修正${what}` });
       expect(within(dialog).queryByRole('alert')).toBeNull();
       t.reload(rows({ ...over, version: 2 }));
-      return { ...t, dialog };
+      return { ...t, dialog, resolve };
     };
     const save = (dialog: HTMLElement) => fireEvent.click(within(dialog).getByRole('button', { name: '儲存' }));
 
@@ -598,6 +599,20 @@ describe('衝突待處理的「修正…」', () => {
       expect(within(dialog).queryByRole('alert')).toBeNull();
       save(dialog);
       expect(submit).toHaveBeenCalledTimes(1);
+    });
+
+    it('打開時還是舊快取，讀到旅伴的修改後把自己的內容改回原本的：一樣先問，不會沒存就清掉紀錄', async () => {
+      const mine = field === '名稱' ? 'title' : 'note';
+      const { submit, dialog, resolve } = openCached({ [mine]: '旅伴改的' });
+      const original = String((op.base as Record<string, unknown>)[mine]);
+      fireEvent.change(within(dialog).getByRole('textbox', { name: field }), { target: { value: original } });
+      expect(within(dialog).getByRole('alert')).toHaveTextContent(/^協作者也修改了/);
+      save(dialog);
+      await screen.findByText('保留你的版本？');
+      expect(resolve).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: '保留我的版本' }));
+      await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+      expect(submit.mock.calls[0]![0]).toMatchObject({ expectedVersion: 2, body: { [mine]: original } });
     });
 
     it('旅伴只改了別的欄位：不用問', () => {
