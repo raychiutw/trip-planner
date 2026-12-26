@@ -544,6 +544,15 @@ describe('衝突待處理的「修正…」', () => {
       const t = setup({ ledger: ledger(rows as Partial<ExpenseLedger>), conflicts: { items: [{ ...rejected, ...op }], resolve: vi.fn().mockResolvedValue(undefined) } }, url);
       return { ...t, dialog: screen.getByRole('dialog', { name: `修正${what}` }) };
     };
+    const openCached = (over: Record<string, unknown>) => {
+      const base = ledger();
+      const rows = (change: Record<string, unknown>) => ledger((what === '支出' ? { expenses: [{ ...base.expenses[0]!, ...change }] } : { repayments: [{ ...REPAYMENT, ...change }] }) as Partial<ExpenseLedger>);
+      const t = setup({ ledger: rows({}), conflicts: { items: [{ ...rejected, ...op }], resolve: vi.fn().mockResolvedValue(undefined) } }, url);
+      const dialog = screen.getByRole('dialog', { name: `修正${what}` });
+      expect(within(dialog).queryByRole('alert')).toBeNull();
+      t.reload(rows({ ...over, version: 2 }));
+      return { ...t, dialog };
+    };
     const save = (dialog: HTMLElement) => fireEvent.click(within(dialog).getByRole('button', { name: '儲存' }));
 
     it('存檔前先問；同意後整組存成我的，沒改的欄位用旅伴的', async () => {
@@ -557,6 +566,27 @@ describe('衝突待處理的「修正…」', () => {
       await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
       expect(submit.mock.calls[0]![0]).toMatchObject({ expectedVersion: 2, body: saved });
       expect(Object.keys(submit.mock.calls[0]![0].body).sort()).toEqual(Object.keys(saved).sort());
+    });
+
+    it('打開時還是舊快取，之後才讀到旅伴的修改：一樣先問，輸入的內容還在，同意後存成我的', async () => {
+      const { submit, dialog } = openCached(now);
+      expect(within(dialog).getByRole('alert')).toHaveTextContent(/^協作者也修改了/);
+      expect(within(dialog).getByRole('textbox', { name: field })).toHaveValue(field === '名稱' ? '我的店名' : '轉帳');
+      save(dialog);
+      await screen.findByText('保留你的版本？');
+      expect(submit).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: '保留我的版本' }));
+      await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+      expect(submit.mock.calls[0]![0]).toMatchObject({ expectedVersion: 2, body: saved, base: { version: 2 } });
+      expect(Object.keys(submit.mock.calls[0]![0].body).sort()).toEqual(Object.keys(saved).sort());
+    });
+
+    it('打開後才讀到旅伴改了別的欄位：不用問，也不會把旅伴的改回去', () => {
+      const { submit, dialog } = openCached(what === '支出' ? { category: 'transport' } : { date: '2027-03-14' });
+      save(dialog);
+      expect(submit).toHaveBeenCalledTimes(1);
+      expect(submit.mock.calls[0]![0]).toMatchObject({ expectedVersion: 2 });
+      expect(submit.mock.calls[0]![0].body).not.toHaveProperty(what === '支出' ? 'category' : 'date');
     });
 
     it('選「繼續編輯」不會存；把那些欄位改回旅伴的就不用問', () => {

@@ -25,8 +25,7 @@ import type { LedgerOp } from '../../lib/expense/localLedger';
 import type { Repayment } from '../../lib/splitCore';
 import type { ExpenseLedger, ExpenseMember, LedgerExpense, LedgerRepayment } from '../../lib/expense/types';
 import type { ConflictRecord } from '../../lib/offline/conflictStore';
-import { sameValue } from '../../lib/offline/fieldMerge';
-import { reopenConflict } from '../../lib/offline/reopenConflict';
+import { reopenConflict, reopenedOnLatest } from '../../lib/offline/reopenConflict';
 import { FIELD_GROUPS } from '../../lib/expense/ops';
 import { labelsOf, parseConflictPath, type ConflictEntity } from '../../lib/expenseConflictView';
 
@@ -66,10 +65,6 @@ type Deletion =
 
 const deletionName = (d: Deletion) => (d.kind === 'expense' ? d.expense.title || UNTITLED_EXPENSE : d.member.name);
 
-function fieldsOf(e: LedgerExpense) {
-  return { currency: e.currency, amount: e.amount, payerId: e.payerId, splitMethod: e.splitMethod, splits: e.splits, title: e.title, date: e.date, category: e.category, note: e.note };
-}
-
 function referenced(ledger: ExpenseLedger, memberId: string): boolean {
   return ledger.expenses.some((e) => e.payerId === memberId || e.splits.some((s) => s.memberId === memberId));
 }
@@ -81,9 +76,9 @@ interface Opened<Draft, Row> {
   clashes?: string[];
 }
 
-const clashLabels = (opened: Opened<unknown, object> | null, body: Record<string, unknown>) => labelsOf(
-  (opened?.clashes ?? []).filter((f) => !sameValue(body[f] ?? null, (opened!.base as Record<string, unknown>)[f] ?? null)),
-);
+function editOf<Row extends object>({ base, fix, clashes }: Opened<unknown, Row>, form: Record<string, unknown>, current: Row | null, entity: keyof typeof FIELD_GROUPS) {
+  return base && reopenedOnLatest({ base, clashes }, form, fix ? current : null, FIELD_GROUPS[entity]);
+}
 
 function openFix<Draft, Row extends object>(fix: ConflictRecord, row: Row | null, entity: keyof typeof FIELD_GROUPS, draftOf: (fields: Row) => Draft): Opened<Draft, Row> | null {
   const reopened = reopenConflict(fix, row as Record<string, unknown> | null, FIELD_GROUPS[entity]);
@@ -179,15 +174,15 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
   const memberBase = useOpened(memberKey, () => editingMember);
   const memberReadOnly = !canWrite || locked(editingMember);
 
+  const expenseEdit = (form: Record<string, unknown>) => sheet && editOf(sheet, form, expenseById(sheet.base?.id ?? null), 'expense');
+  const repaymentEdit = (form: Record<string, unknown>) => repay && editOf(repay, form, editingRepayment, 'repayment');
+
   const submitExpense = async (draft: ExpenseDraft, evaluation: DraftEvaluation): Promise<boolean> => {
     const body = expenseBody(draft, evaluation.expense!);
-    const base = sheet?.base ?? null;
-    if (!base) {
+    const edit = expenseEdit(body);
+    if (!edit) {
       if (!await save({ type: 'expense.put', id: draft.id, body })) return false;
-    } else {
-      const diff = changedFields(fieldsOf(base), body);
-      if (Object.keys(diff).length > 0 && !await save({ type: 'expense.patch', id: base.id, expectedVersion: base.version, body: diff, base })) return false;
-    }
+    } else if (Object.keys(edit.changes).length > 0 && !await save({ type: 'expense.patch', id: edit.base.id, expectedVersion: edit.base.version, body: edit.changes, base: edit.base })) return false;
     if (sheet?.fix) {
       void conflicts?.resolve(sheet.fix, 'fixed');
       close({ op: null, sel: null, conflict: null });
@@ -198,11 +193,9 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
 
   const submitRepayment = async (draft: RepaymentDraft, repayment: Repayment): Promise<boolean> => {
     const body = repaymentBody(draft, repayment);
-    const base = repay?.base ?? null;
-    if (base) {
-      const { currency, amount, fromId, toId, date, note } = base;
-      const diff = changedFields<Record<string, unknown>>({ currency, amount, fromId, toId, date, note }, body);
-      if (Object.keys(diff).length > 0 && !await save({ type: 'repayment.patch', id: base.id, expectedVersion: base.version, body: diff, base })) return false;
+    const edit = repaymentEdit(body);
+    if (edit) {
+      if (Object.keys(edit.changes).length > 0 && !await save({ type: 'repayment.patch', id: edit.base.id, expectedVersion: edit.base.version, body: edit.changes, base: edit.base })) return false;
     } else if (!await save({ type: 'repayment.put', id: draft.id, body })) return false;
     if (repay?.fix) void conflicts?.resolve(repay.fix, 'fixed');
     closeRepay();
@@ -374,12 +367,12 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
     <>
       {sheetKey && sheet && currencies && (
         <ExpenseSheet key={sheetKey} mode={fix ? 'fix' : op === 'edit' ? 'edit' : 'new'} initialDraft={sheet.draft} ledger={ledger} currencies={currencies}
-          clashesOf={(draft, evaluation) => clashLabels(sheet, evaluation.expense ? expenseBody(draft, evaluation.expense) : {})}
+          clashesOf={(draft, evaluation) => labelsOf(evaluation.expense ? expenseEdit(expenseBody(draft, evaluation.expense))?.clashes ?? [] : [])}
           onSubmit={submitExpense} onClose={() => close(fix ? { op: null, sel: null, conflict: null } : pageOp === 'detail' ? { op: 'detail', copy: null } : { op: null, sel: null, copy: null })} />
       )}
       {repayKey && repay && currencies && (
         <RepaymentSheet key={repayKey} mode={repayId ? 'fix' : 'new'} initialDraft={repay.draft} suggestedCurrency={repaySuggestion?.currency ?? null} ledger={ledger} currencies={currencies}
-          clashesOf={(draft, repayment) => clashLabels(repay, repayment ? repaymentBody(draft, repayment) : {})}
+          clashesOf={(draft, repayment) => labelsOf(repayment ? repaymentEdit(repaymentBody(draft, repayment))?.clashes ?? [] : [])}
           onSubmit={submitRepayment} onClose={closeRepay} />
       )}
       {memberKey && (editingMember || (memberKey === NEW_MEMBER && canWrite)) && (
