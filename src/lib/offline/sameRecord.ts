@@ -4,8 +4,10 @@ import { rowPath, withoutVersion } from './rowVersion';
 
 const META = ['version', 'createdAt', 'updatedAt', 'updatedBy', 'updatedByBot'];
 
+export const isMeta = (field: string) => META.includes(field);
+
 function withoutMeta(row: Fields | null | undefined): Fields | null {
-  return row ? Object.fromEntries(Object.entries(row).filter(([f]) => !META.includes(f))) : null;
+  return row ? Object.fromEntries(Object.entries(row).filter(([f]) => !isMeta(f))) : null;
 }
 
 export function sameRow(seen: Fields, now: Fields): boolean {

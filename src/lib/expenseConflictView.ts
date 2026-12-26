@@ -2,6 +2,7 @@ import type { ConflictChoice } from './offline/conflictInbox';
 import { autoMergedFields } from './offline/conflictInbox';
 import type { ConflictRecord } from './offline/conflictStore';
 import { withoutVersion } from './offline/rowVersion';
+import { isMeta } from './offline/sameRecord';
 import { sameValue, type Fields } from './offline/fieldMerge';
 import { EXPENSE_MONEY_FIELDS } from './expense/ops';
 import { categoryLabel, UNTITLED_EXPENSE } from './expense/ledgerView';
@@ -154,7 +155,7 @@ export function describeConflict(c: ConflictRecord, ctx: ConflictViewContext): C
 
   if (c.kind === 'deleteStale') {
     view.kindLabel = `刪除與修改衝突 · ${entityLabel}`;
-    const changed = Object.keys(theirs).filter((f) => f !== 'version' && f !== 'updatedAt' && f !== 'updatedBy' && f !== 'updatedByBot' && !sameValue(theirs[f], base[f]));
+    const changed = Object.keys(theirs).filter((f) => !isMeta(f) && !sameValue(theirs[f], base[f]));
     const moneyChanged = changed.some((f) => (EXPENSE_MONEY_FIELDS as readonly string[]).includes(f));
     const theirsLines = moneyChanged && entity !== 'expenseMember'
       ? [`${moneyLines(base, ctx)[0] ?? ''} → ${moneyLines(theirs, ctx)[0] ?? ''}`]
