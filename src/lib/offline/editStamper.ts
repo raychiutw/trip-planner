@@ -1,13 +1,9 @@
-import type { ConflictAwareSpec } from './conflictSpec';
-import type { OfflineConflictStore } from './conflictStore';
 import { changedFields, lastEntered, withEntered } from './editHistory';
-import type { NewQueuedOp, OfflineQueueStore } from './queueStore';
+import type { OfflineRecords } from './offlineRecords';
+import type { NewQueuedOp } from './queueStore';
 import { inCurrentFormat, seenOnServer } from './seenBase';
 
-interface EditStamperOptions {
-  store: OfflineQueueStore;
-  conflicts?: OfflineConflictStore;
-  specOf: (type: string) => ConflictAwareSpec | undefined;
+interface EditStamperOptions extends OfflineRecords {
   resolvePath: (op: NewQueuedOp) => string;
 }
 
@@ -23,8 +19,8 @@ export function createEditStamper({ store, conflicts, specOf, resolvePath }: Edi
   };
 
   return {
-    stamped: <T extends NewQueuedOp>(op: T) => withEntered(op, last),
-    async stamp<T extends NewQueuedOp>(accountId: string | null, op: T): Promise<T> {
+    withLastStamp: <T extends NewQueuedOp>(op: T) => withEntered(op, last),
+    async stampNew<T extends NewQueuedOp>(accountId: string | null, op: T): Promise<T> {
       if (!['PATCH', 'DELETE'].includes(op.method) || op.entered) return op;
       const [queued, records] = accountId ? await kept(accountId).catch(() => [[], []] as [[], []]) : [[], []];
       const seen = accountId

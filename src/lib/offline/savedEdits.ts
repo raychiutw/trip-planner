@@ -1,18 +1,11 @@
 import { withoutSaved } from './conflictLeftover';
-import type { ConflictAwareSpec } from './conflictSpec';
-import type { OfflineConflictStore } from './conflictStore';
 import { changedFields, splitBySave, stampedOp, withEntered, type StampedEdit } from './editHistory';
 import { pick } from './fieldMerge';
-import type { NewQueuedOp, OfflineQueueStore } from './queueStore';
+import type { OfflineRecords } from './offlineRecords';
+import type { NewQueuedOp } from './queueStore';
 import { rowPath, withoutVersion } from './rowVersion';
 
-interface SavedEditsOptions {
-  store: OfflineQueueStore;
-  conflicts?: OfflineConflictStore;
-  specOf: (type: string) => ConflictAwareSpec | undefined;
-}
-
-export function createSavedEdits({ store, conflicts, specOf }: SavedEditsOptions) {
+export function createSavedEdits({ store, conflicts, specOf }: OfflineRecords) {
   const settleSaved = async (accountId: string, done: NewQueuedOp & StampedEdit, { seq, wroteToServer = true, version }: { seq?: number; wroteToServer?: boolean; version?: number | null } = {}): Promise<boolean> => {
     if (done.method !== 'PATCH') return false;
     const groups = specOf(done.type)?.rebase?.fieldGroups ?? [];

@@ -50,9 +50,10 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
   let accountConfirmed = false;
   const logouts = new Map<string, number>();
 
+  const records = { store, conflicts, specOf };
   const syncedRows = createSyncedRows({ store, specOf });
-  const stamper = createEditStamper({ store, conflicts, specOf, resolvePath: (op) => syncedRows.resolve(op).path });
-  const savedEdits = createSavedEdits({ store, conflicts, specOf });
+  const stamper = createEditStamper({ ...records, resolvePath: (op) => syncedRows.resolve(op).path });
+  const savedEdits = createSavedEdits(records);
 
   const update = (next: Partial<OfflineQueueSnapshot>) => {
     const merged = { ...snapshot, ...next };
@@ -63,7 +64,7 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
 
   const countPending = async (accountId: string | null) => (accountId ? (await store.list(accountId)).length : 0);
 
-  const stamp = <T extends NewQueuedOp>(op: T) => stamper.stamp(snapshot.accountId, op);
+  const stamp = <T extends NewQueuedOp>(op: T) => stamper.stampNew(snapshot.accountId, op);
 
   const refresh = async () => {
     const accountId = snapshot.accountId;
@@ -87,7 +88,7 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
   const sendQueued = async (accountId: string, hasLoggedOut: () => boolean): Promise<FlushResult> => {
     const isCurrent = () => snapshot.accountId === accountId && !hasLoggedOut();
     const canSend = () => isCurrent() && !snapshot.paused;
-    const deliver = createDelivery({ send, store, conflicts, specOf, onConflict: (conflict, op) => { if (isCurrent()) onConflict?.(conflict, op); } });
+    const deliver = createDelivery({ ...records, send, onConflict: (conflict, op) => { if (isCurrent()) onConflict?.(conflict, op); } });
     await stamper.adoptOlderFormat(accountId);
     let synced = 0;
     const rejected: OfflineRejection[] = [];
@@ -110,7 +111,7 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
         continue;
       }
       const { saved, response, wroteToServer } = delivery;
-      await savedEdits.settleSaved(accountId, stamper.stamped(saved), { seq: op.seq, wroteToServer, version: versionOf(asFields(response)?.version) }).catch(() => undefined);
+      await savedEdits.settleSaved(accountId, stamper.withLastStamp(saved), { seq: op.seq, wroteToServer, version: versionOf(asFields(response)?.version) }).catch(() => undefined);
       if (op.method === 'DELETE') await savedEdits.dropConflicts(accountId, op.path).catch(() => undefined);
       await store.remove(accountId, op.seq);
       synced++;
@@ -188,7 +189,7 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
       if (!accountId || accountId !== savedBy) return;
       await lockQueue(accountId, async () => {
         await stamper.adoptOlderFormat(accountId);
-        if (await savedEdits.settleSaved(accountId, stamper.stamped(syncedRows.resolve(saved)))) await flushAccount(accountId);
+        if (await savedEdits.settleSaved(accountId, stamper.withLastStamp(syncedRows.resolve(saved)))) await flushAccount(accountId);
       });
     },
   };

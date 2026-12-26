@@ -2,8 +2,9 @@ import { ApiError } from '../errors';
 import { combineConflict, mergeWithLater } from './combineConflict';
 import type { ConflictAwareSpec } from './conflictSpec';
 import type { ConflictRecord, NewConflict, OfflineConflictStore } from './conflictStore';
-import type { NewQueuedOp, OfflineMethod, OfflineQueueStore, QueuedOp } from './queueStore';
-import { askingIfUnseen } from './rebase';
+import type { OfflineRecords } from './offlineRecords';
+import type { NewQueuedOp, OfflineMethod, QueuedOp } from './queueStore';
+import { withStaleVersionIfUnseen } from './rebase';
 import { isRetryable, isStale, keepsRejection, settleRejection } from './settleRejection';
 
 export type OfflineSend = (method: OfflineMethod | 'GET', path: string, body?: unknown) => Promise<unknown>;
@@ -21,11 +22,8 @@ export interface DeliverySession {
   canSend: () => boolean;
 }
 
-interface DeliveryOptions {
+interface DeliveryOptions extends OfflineRecords {
   send: OfflineSend;
-  store: OfflineQueueStore;
-  conflicts?: OfflineConflictStore;
-  specOf: (type: string) => ConflictAwareSpec | undefined;
   onConflict: (conflict: ConflictRecord, op: QueuedOp) => void;
 }
 
@@ -78,7 +76,7 @@ export function createDelivery({ send, store, conflicts, specOf, onConflict }: D
   return async (session: DeliverySession, op: QueuedOp): Promise<Delivery> => {
     let delivery: Delivery;
     try {
-      const { path, body } = askingIfUnseen(op, specOf(op.type));
+      const { path, body } = withStaleVersionIfUnseen(op, specOf(op.type));
       delivery = { outcome: 'synced', op, saved: op, response: await send(op.method, path, body), wroteToServer: true };
     } catch (error) {
       if (session.hasLoggedOut()) return { outcome: 'stopped' };

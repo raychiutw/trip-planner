@@ -24,7 +24,7 @@ export function overlaidFields(shown: object | undefined, cloud: object | undefi
 const isOnOverlaidRow = (op: QueuedOp, spec: ConflictAwareSpec) => !!op.overlaid
   && unitsOf(changedFields(op), spec.rebase?.fieldGroups ?? []).some((unit) => unit.some((f) => op.overlaid!.includes(f)));
 
-export function askingIfUnseen(op: QueuedOp, spec?: ConflictAwareSpec): Pick<QueuedOp, 'path' | 'body'> {
+export function withStaleVersionIfUnseen(op: QueuedOp, spec?: ConflictAwareSpec): Pick<QueuedOp, 'path' | 'body'> {
   const { path, body } = op;
   const isDelete = op.method === 'DELETE';
   const version = isDelete ? pathVersion(path) : bodyVersion(body);
