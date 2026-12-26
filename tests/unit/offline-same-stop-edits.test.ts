@@ -4,6 +4,7 @@ import { EXPENSE_OFFLINE_OPS } from '../../src/lib/expense/ops';
 import { createConflictInbox } from '../../src/lib/offline/conflictInbox';
 import { createMemoryConflictStore } from '../../src/lib/offline/conflictStore';
 import { createOfflineQueue, type OfflineSend } from '../../src/lib/offline/queueEngine';
+import { staleFields } from '../../src/lib/offline/rebase';
 import { createMemoryQueueStore, type NewQueuedOp } from '../../src/lib/offline/queueStore';
 import { stopBase, TRIP_OFFLINE_OPS } from '../../src/lib/offline/tripOfflineOps';
 import type { ErrorCodeType } from '../../src/types/api';
@@ -924,6 +925,71 @@ describe('同一筆支出另有還沒處理的修改', () => {
     await t.inbox.resolve(deletion!, 'theirs');
     expect(t.rows[EXPENSE]).toMatchObject({ note: '備註' });
     expect(t.inbox.getSnapshot().items).toMatchObject([{ kind: 'stale', body: { note: '我' }, base: { note: '備註' }, fields: ['note'] }]);
+  });
+
+  it.each(['mine', 'theirs'] as const)('刪除衝突還沒解，看過新版本又刪一次、旅伴又改：只留最新的一筆，選 %s 都收得完', async (choice) => {
+    const t = await open();
+    await t.enqueue(remove(3));
+    partner(t, { title: '旅伴一' });
+    await t.sync();
+    await t.enqueue(remove(4, { title: '旅伴一' }));
+    partner(t, { title: '旅伴二' });
+    const items = await t.sync();
+    expect(items).toMatchObject([{ kind: 'deleteStale', theirs: { title: '旅伴二' } }]);
+    expect(items).toHaveLength(1);
+    expect(await t.inbox.resolve(items[0]!, choice)).toBe('applied');
+    expect(t.inbox.getSnapshot().items).toEqual([]);
+    expect(t.rows[EXPENSE]?.title).toBe(choice === 'mine' ? undefined : '旅伴二');
+  });
+
+  it('刪除衝突帶著沒存到的修改，再刪一次又衝突：修改併進同一筆，選「保留」後還在', async () => {
+    const t = await open();
+    await t.enqueue(patch({ note: '我' }, 3), remove(3, { note: '我' }));
+    partner(t, { note: '旅伴' });
+    await t.sync();
+    await t.enqueue(patch({ title: 'A' }, 4, { note: '旅伴' }), remove(4, { title: 'A', note: '旅伴' }));
+    partner(t, { title: '旅伴' });
+    const items = await t.sync();
+    expect(items).toHaveLength(1);
+    expect(items).toMatchObject([{ kind: 'deleteStale', undone: { body: { note: '我', title: 'A' } } }]);
+    expect(await t.inbox.resolve(items[0]!, 'theirs')).toBe('conflictedAgain');
+    expect(t.inbox.getSnapshot().items).toMatchObject([{ kind: 'stale', body: { note: '我', title: 'A' } }]);
+  });
+
+  it('名稱衝突還沒解時只改金額，先前的幣別沒有和它一起輸入：選「對方的」不存成新金額配舊幣別', async () => {
+    const t = await open();
+    await t.enqueue(patch({ title: 'A', currency: 'TWD' }, 3));
+    partner(t, { title: '旅伴' });
+    await t.sync();
+    await t.enqueue(patch({ amount: 200 }, 4, { title: '旅伴' }));
+    const [item] = await t.sync();
+    expect(item).toMatchObject({ body: { title: 'A', currency: 'TWD' }, fields: expect.arrayContaining(['title', 'amount', 'currency']) });
+    await t.inbox.resolve(item!, 'theirs');
+    expect(t.rows[EXPENSE]).toMatchObject({ title: '旅伴', amount: 200, currency: 'JPY' });
+    expect(t.inbox.getSnapshot().items).toEqual([]);
+  });
+
+  it('名稱衝突還沒解時又改名稱與金額、再起衝突，先前的幣別沒有和金額一起輸入：金額要問，選「對方的」不存', async () => {
+    const t = await open();
+    await t.enqueue(patch({ title: 'A', currency: 'TWD' }, 3));
+    partner(t, { title: '旅伴' });
+    await t.sync();
+    await t.enqueue(patch({ title: 'B', amount: 200 }, 4, { title: '旅伴' }));
+    partner(t, { title: '旅伴二' });
+    const items = await t.sync();
+    expect(items).toMatchObject([{ body: { title: 'B', amount: 200, currency: 'TWD' }, fields: expect.arrayContaining(['title', 'amount', 'currency']) }]);
+    await t.inbox.resolve(items[0]!, 'theirs');
+    expect(t.rows[EXPENSE]).toMatchObject({ title: '旅伴二', amount: 1000, currency: 'JPY' });
+    expect(t.inbox.getSnapshot().items).toEqual([]);
+  });
+
+  it.each([
+    ['同組另一欄和旅伴不同', { amount: 200, currency: 'TWD' }, { currency: 'TWD' }, {}],
+    ['旅伴改了同組沒輸入的欄位', { amount: 1000 }, {}, { currency: 'TWD' }],
+  ])('沒看過的欄位剛好和旅伴一樣，但%s：整組都要問', (_what, body, seen, theirs) => {
+    const spec = EXPENSE_OFFLINE_OPS.find((op) => op.type === 'expense.patch')!;
+    const edited = { body: { ...body, expectedVersion: 3 }, base: { ...EXP, ...seen, version: 3 }, unseen: [Object.keys(body).at(-1)!] };
+    expect(staleFields(edited, { ...EXP, ...seen, ...theirs, version: 4 }, spec).sort()).toEqual(['amount', 'currency', 'splitMethod', 'splits']);
   });
 
   it('備註的衝突還沒解，旅伴改回原值，另一欄又起衝突：備註仍要問', async () => {

@@ -46,10 +46,11 @@ function laterEdits(op: QueuedOp, queued: readonly QueuedOp[], editType = op.typ
 }
 
 function combineIntoDeletion(op: QueuedOp, conflict: NewConflict, sameRow: readonly ConflictRecord[], specOf: SpecOf): CombinedConflict {
-  const replaced = sameRow.filter(canCombine);
-  const [last] = replaced.slice(-1);
+  const replaced = sameRow.filter((c) => c.kind === 'deleteStale' || canCombine(c));
+  const [last] = replaced.flatMap((c) => (c.kind === 'deleteStale' ? c.undone ?? [] : c)).slice(-1);
   if (!last) return { absorbed: [], replaced, conflict: { ...conflict, undone: op.undone } };
-  const edit = combineEdits([...replaced.map(stampedConflict), ...undoneEdit(op.undone)], specOf(last.type).rebase?.fieldGroups);
+  const kept = replaced.flatMap((c) => (c.kind === 'deleteStale' ? undoneEdit(c.undone) : [stampedConflict(c)]));
+  const edit = combineEdits([...kept, ...undoneEdit(op.undone)], specOf(last.type).rebase?.fieldGroups);
   const pending = { ...edit, body: { ...(last.body as Fields), ...(edit.body as Fields) } };
   return { absorbed: [], replaced, conflict: { ...conflict, undone: keptUndone(last, pending, conflict.theirs, specOf(last.type)) } };
 }
