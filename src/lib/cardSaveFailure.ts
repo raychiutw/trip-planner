@@ -16,7 +16,7 @@ export const clashReason = (clashes: readonly string[]) => `協作者也修改�
 
 export const TIME_ORDER_REASON = '結束時間要晚於開始時間。';
 
-function reasonOf(failure: SaveFailure): string {
+export function reasonOf(failure: SaveFailure): string {
   switch (failure.kind) {
     case 'clash': return clashReason(failure.labels);
     case 'gone': return '此停留點已被刪除。';

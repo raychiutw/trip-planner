@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { dismissToast, showToast } from '../components/shared/Toast';
 import { canReturnToEdit, leftSaveFailure, type SaveFailure } from '../lib/cardSaveFailure';
 import { stopOnTripPage } from '../lib/routes';
-import { unsavedEdits, type CardField, type EditDraft, type EditTarget, type UnsavedEdit } from '../lib/unsavedEdits';
+import { CARD_FIELD_LABELS, unsavedEdits, type CardField, type EditDraft, type EditTarget, type UnsavedEdit } from '../lib/unsavedEdits';
 
 export interface UnsavedTarget<F extends CardField> {
   tripId: string | null;
@@ -13,8 +13,6 @@ export interface UnsavedTarget<F extends CardField> {
   name?: string;
   ready: boolean;
 }
-
-const LABELS: Record<CardField, string> = { time: '時間', note: '備註' };
 
 export function useUnsavedEdit<F extends CardField>({ tripId, entryId, field, poiId, name, ready }: UnsavedTarget<F>, restore: (edit: UnsavedEdit<F>) => void) {
   const navigate = useNavigate();
@@ -33,20 +31,20 @@ export function useUnsavedEdit<F extends CardField>({ tripId, entryId, field, po
 
   const beginSave = useCallback((draft: EditDraft<F>, writtenFor = { poiId, name }) => {
     const current = () => tripId != null && entryId != null && unsavedEdits.session() === session.current;
-    const target = { tripId: tripId!, entryId: entryId!, field, poiId: writtenFor.poiId };
+    const target = { tripId: tripId!, entryId: entryId!, field, ...writtenFor };
+    const messageOf = (failed: SaveFailure) => leftSaveFailure(writtenFor.name ?? '停留點', CARD_FIELD_LABELS[field], failed);
     return {
       saved() {
         if (current()) unsavedEdits.saved(target, draft.turns);
       },
       reportUnsaved(failure: SaveFailure) {
         if (!current()) return;
-        const message = leftSaveFailure(writtenFor.name ?? '停留點', LABELS[field], failure);
         if (!canReturnToEdit(failure)) {
-          showToast(message, 'error', 10_000);
+          showToast(messageOf(failure), 'error', 10_000);
           return;
         }
-        unsavedEdits.keep({ ...target, ...draft, failure }, () => {
-          const notice = showToast(message, 'error', 10_000, {
+        unsavedEdits.keep({ ...target, ...draft, failure }, (edit) => {
+          const notice = showToast(messageOf(edit.failure), 'error', 10_000, {
             label: '回去處理',
             onClick: () => navigate(...stopOnTripPage(target)),
           });

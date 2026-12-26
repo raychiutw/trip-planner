@@ -91,11 +91,11 @@ export const RailRow = memo(function RailRow({ entry, index, expanded, onToggle,
     onToggle();
   };
   const noteEdit = useEntryNoteEdit({
-    tripId: tripId ?? null, entryId: entryIdNum, dayNum, name: entryDisplayTitle,
+    tripId: tripId ?? null, entryId: entryIdNum, dayNum, name: entry.displayTitle?.trim() || undefined,
     poiId: canEditNote ? masterPoiId : null, note, version: masterPoi?.version,
     onRestore: expand,
   });
-  const { editing: editingNote, problem: noteProblem, close: closeNote } = noteEdit;
+  const { editing: editingNote, problem: noteProblem, close: closeNote, replaced: replacedNote } = noteEdit;
   // 收合或進入排序就是存檔；存不了時留在卡片上，讓使用者重試或放棄。
   useEffect(() => {
     if (!open && editingNote && !noteProblem) void closeNote();
@@ -276,8 +276,8 @@ export const RailRow = memo(function RailRow({ entry, index, expanded, onToggle,
             </div>
           </div>
 
-          {(open || editingNote) && entry.id != null && (
-            <div className="tp-rail-detail" hidden={!open && !noteProblem} data-testid={`timeline-rail-detail-${entry.id}`}>
+          {(open || editingNote || replacedNote) && entry.id != null && (
+            <div className="tp-rail-detail" hidden={!open && !noteProblem && !replacedNote} data-testid={`timeline-rail-detail-${entry.id}`}>
               {open && (entryDesc || masterDesc || facts) && (
                 <div className="tp-rail-detail-section" data-testid={`timeline-rail-description-${entry.id}`}>
                   {entryDesc && <MarkdownText text={entryDesc} as="div" className="tp-rail-detail-desc" />}

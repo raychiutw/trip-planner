@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import clsx from 'clsx';
 import { updateEntryPoi } from '../../lib/entryMutations';
 import { cardSaveFailure, failureOf, type SaveFailure } from '../../lib/cardSaveFailure';
@@ -11,7 +11,7 @@ import { unsavedEdits, type UnsavedEdit } from '../../lib/unsavedEdits';
 import InlineError from '../shared/InlineError';
 import { clashNotice, useKeepMine } from '../shared/KeepMineModal';
 import MarkdownText from '../shared/MarkdownText';
-import { showToast } from '../shared/Toast';
+import ReplacedNote from './ReplacedNote';
 import UnsavedEditGuard from './UnsavedEditGuard';
 
 interface NoteTarget {
@@ -50,6 +50,20 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
   const turnRef = useRef(0);
   const goneScopeRef = useRef<string | null>(null);
   const writtenForRef = useRef({ poiId, name });
+  const sendNote = (seen: string, mine: string, turn: number) => saveCard({ base: { note: seen }, mine: { note: mine }, turns: { note: turn } }, async (changes, _all, from) => {
+    const sent = await updateEntryPoi(tripId!, entryId!, dayNum, poiId!, { ...changes, ...(from.version !== undefined && { expectedVersion: from.version }) });
+    if (sent.ok) return sent;
+    if (sent.status !== 404) return { ok: false, failure: failureOf(sent) };
+    const failure = await fetchStop<NoteStop>(tripId!, entryId!).then(
+      ({ master }): SaveFailure => (master?.poiId !== poiId ? POI_CHANGED : { kind: 'retry' }),
+      (error: unknown) => failureOf({ status: error instanceof ApiError ? error.status : 0 }),
+    );
+    return { ok: false, failure };
+  }, async () => {
+    const { master } = await fetchStop<NoteStop>(tripId!, entryId!);
+    if (master?.poiId !== poiId) throw new Error('POI changed');
+    return { fields: { note: master.note?.trim() ?? '' }, version: master.version };
+  });
   const autosave = useAutosave<{ note: string }>({
     scopeKey,
     debounceMs: 800,
@@ -62,20 +76,7 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
       const mine = (body.note ?? '').trim();
       const { note: seen, base: started } = live.current;
       if (seen !== started && seen !== mine) throw refuse(CLASH);
-      const result = await saveCard({ base: { note: seen }, mine: { note: mine }, turns: { note: turnRef.current } }, async (changes, _all, from) => {
-        const sent = await updateEntryPoi(tripId, entryId, dayNum, poiId, { ...changes, ...(from.version !== undefined && { expectedVersion: from.version }) });
-        if (sent.ok) return sent;
-        if (sent.status !== 404) return { ok: false, failure: failureOf(sent) };
-        const failure = await fetchStop<NoteStop>(tripId, entryId).then(
-          ({ master }): SaveFailure => (master?.poiId !== poiId ? POI_CHANGED : { kind: 'retry' }),
-          (error: unknown) => failureOf({ status: error instanceof ApiError ? error.status : 0 }),
-        );
-        return { ok: false, failure };
-      }, async () => {
-        const { master } = await fetchStop<NoteStop>(tripId, entryId);
-        if (master?.poiId !== poiId) throw new Error('POI changed');
-        return { fields: { note: master.note?.trim() ?? '' }, version: master.version };
-      });
+      const result = await sendNote(seen, mine, turnRef.current);
       if (result.ok) {
         rebase(mine);
         return;
@@ -106,6 +107,13 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
   const onRestoreRef = useRef(onRestore);
   onRestoreRef.current = onRestore;
   useEffect(() => { if (replaced) onRestoreRef.current?.(); }, [replaced]);
+
+  const saveReplaced = async (written: UnsavedEdit<'note'>): Promise<SaveFailure | null> => {
+    const result = await sendNote(live.current.note, (written.mine.note ?? '').trim(), unsavedEdits.nextTurn());
+    if (!result.ok) return result.failure;
+    unsavedEdits.saved(written, written.turns);
+    return null;
+  };
 
   const begin = () => {
     if (poiId == null) return;
@@ -162,51 +170,36 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
     : keepMine.notice ?? (state === 'error' ? error
       : state === 'offline' && hasUnsaved() ? '目前離線，恢復連線後會自動儲存'
         : null);
-  return { note, editing, draft, problem, clashing, begin, change, close, finish, keepMineModal: keepMine.modal, discard, replaced };
+  return { note, editing, draft, problem, clashing, begin, change, close, finish, keepMineModal: keepMine.modal, discard, name, scopeKey, replaced: editing ? undefined : replaced, saveReplaced };
 }
 
 export type EntryNoteEdit = ReturnType<typeof useEntryNoteEdit>;
 
-function ReplacedPoiNote({ entryId, edit }: { entryId: number; edit: UnsavedEdit<'note'> }) {
-  const { note: written = '' } = edit.mine;
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(written);
-      showToast('已複製備註', 'success');
-    } catch {
-      showToast('無法複製，請選取文字自行複製', 'error');
-    }
-  };
-  return (
-    <div className="tp-rail-detail-section" data-testid={`timeline-rail-note-replaced-${entryId}`}>
-      <InlineError message="景點已更換，這段備註沒有存到。" className="tp-rail-edit-error" />
-      <textarea className="tp-rail-note-input" aria-label="沒有存到的備註" value={written} readOnly />
-      <div className="tp-rail-edit-actions">
-        <button type="button" className="tp-btn tp-btn-inline tp-btn-destructive" onClick={() => unsavedEdits.take(edit)}>放棄修改</button>
-        <button type="button" className="tp-btn tp-btn-inline tp-btn-primary" onClick={() => void copy()}>複製備註</button>
-      </div>
-    </div>
-  );
-}
-
 export function EntryNote({ entryId, canEdit, edit }: { entryId: number; canEdit: boolean; edit: EntryNoteEdit }) {
+  const { replaced } = edit;
+  const refocusRef = useRef(false);
+  if (!replaced) return <NoteField entryId={entryId} canEdit={canEdit} edit={edit} refocusRef={refocusRef} />;
   return (
-    <>
-      {edit.replaced && <ReplacedPoiNote entryId={entryId} edit={edit.replaced} />}
-      <NoteField entryId={entryId} canEdit={canEdit} edit={edit} />
-    </>
+    <ReplacedNote
+      key={`${replaced.poiId}>${edit.scopeKey}`}
+      entryId={entryId}
+      written={replaced}
+      place={edit.name}
+      note={edit.note}
+      save={edit.saveReplaced}
+      refocusRef={refocusRef}
+    />
   );
 }
 
-function NoteField({ entryId, canEdit, edit }: { entryId: number; canEdit: boolean; edit: EntryNoteEdit }) {
+function NoteField({ entryId, canEdit, edit, refocusRef }: { entryId: number; canEdit: boolean; edit: EntryNoteEdit; refocusRef: RefObject<boolean> }) {
   const { note } = edit;
   const valueRef = useRef<HTMLDivElement>(null);
-  const refocusRef = useRef(false);
   useEffect(() => {
     if (edit.editing || !refocusRef.current) return;
     refocusRef.current = false;
-    valueRef.current?.focus();
-  }, [edit.editing]);
+    if (document.activeElement === document.body) valueRef.current?.focus();
+  }, [edit.editing, refocusRef]);
 
   const finish = () => {
     refocusRef.current = true;

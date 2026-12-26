@@ -6,6 +6,7 @@ export type CardValues = {
   note: { note: string };
 };
 export type CardField = keyof CardValues;
+export const CARD_FIELD_LABELS: Record<CardField, string> = { time: '時間', note: '備註' };
 
 export interface EditTarget<F extends CardField = CardField> {
   tripId: string;
@@ -21,19 +22,28 @@ export interface EditDraft<F extends CardField = CardField> {
 }
 
 export interface UnsavedEdit<F extends CardField = CardField> extends EditTarget<F>, EditDraft<F> {
+  name?: string;
   failure: SaveFailure;
+}
+
+type Announce = (edit: UnsavedEdit) => () => void;
+
+interface KeptEdit extends UnsavedEdit {
+  announce: Announce;
   dismissNotice: () => void;
 }
 
-const edits = new Map<string, UnsavedEdit>();
+const edits = new Map<string, KeptEdit>();
 const savedTurns = new Map<string, Record<string, number>>();
 const takenTurns = new Map<string, Record<string, number>>();
+const presenters = new Set<(edit: UnsavedEdit) => boolean>();
 const listeners = new Set<() => void>();
 let owner: string | null | undefined;
 let session = 0;
 let lastTurn = 0;
 
 const keyOf = ({ tripId, entryId, field, poiId }: EditTarget) => `${field}:${entryId}:${poiId ?? ''}:${tripId}`;
+const isPresented = (edit: UnsavedEdit) => [...presenters].some((covers) => covers(edit));
 const notify = () => listeners.forEach((listener) => listener());
 
 function clear(): void {
@@ -51,9 +61,11 @@ function withLatest(before: Record<string, number> = {}, turns: Record<string, n
 
 function take(edit: UnsavedEdit): void {
   const key = keyOf(edit);
-  if (!edits.delete(key)) return;
+  const kept = edits.get(key);
+  if (!kept) return;
+  edits.delete(key);
   takenTurns.set(key, withLatest(takenTurns.get(key), edit.turns));
-  edit.dismissNotice();
+  kept.dismissNotice();
   notify();
 }
 
@@ -65,22 +77,42 @@ export const unsavedEdits = {
   },
   clear,
   nextTurn: () => (lastTurn += 1),
-  keep({ base, mine, turns, failure, ...target }: Omit<UnsavedEdit, 'dismissNotice'>, announce: () => () => void): void {
+  keep({ base, mine, turns, failure, ...target }: UnsavedEdit, announce: Announce): void {
     const key = keyOf(target);
     const kept = edits.get(key);
     const isOutdated = (f: string) => turns[f]! <= Math.max(kept?.turns[f] ?? 0, savedTurns.get(key)?.[f] ?? 0) || turns[f]! < (takenTurns.get(key)?.[f] ?? 0);
     const fields = Object.keys(mine).filter((f) => !isOutdated(f));
     if (fields.length === 0) return;
     kept?.dismissNotice();
-    edits.set(key, {
+    const edit = {
       ...target,
       failure,
       base: { ...kept?.base, ...pick(base, fields) },
       mine: { ...kept?.mine, ...pick(mine, fields) },
       turns: { ...kept?.turns, ...pick(turns, fields) },
-      dismissNotice: announce(),
-    });
+    };
+    edits.set(key, { ...edit, announce, dismissNotice: isPresented(edit) ? () => undefined : announce(edit) });
     notify();
+  },
+  rewrite<F extends CardField>(edit: UnsavedEdit<F>, mine: Partial<CardValues[F]>): void {
+    const key = keyOf(edit);
+    const kept = edits.get(key);
+    if (!kept) return;
+    lastTurn += 1;
+    edits.set(key, { ...kept, mine: { ...kept.mine, ...mine }, turns: { ...kept.turns, ...Object.fromEntries(Object.keys(mine).map((f) => [f, lastTurn])) } });
+    notify();
+  },
+  present(covers: (edit: UnsavedEdit) => boolean, failure?: SaveFailure): (quietly?: boolean) => void {
+    presenters.add(covers);
+    for (const edit of edits.values()) if (covers(edit)) edit.dismissNotice();
+    return (quietly = false) => {
+      presenters.delete(covers);
+      if (quietly) return;
+      for (const [key, edit] of edits) {
+        if (covers(edit) && !isPresented(edit)) edits.set(key, { ...edit, dismissNotice: edit.announce(failure ? { ...edit, failure } : edit) });
+      }
+      notify();
+    };
   },
   saved(target: EditTarget, turns: Record<string, number>): void {
     const key = keyOf(target);
@@ -100,6 +132,7 @@ export const unsavedEdits = {
   ofReplacedPoi: <F extends CardField>({ tripId, entryId, field, poiId }: EditTarget<F>) => (poiId == null ? undefined
     : [...edits.values()].find((edit) => edit.tripId === tripId && edit.entryId === entryId && edit.field === field && edit.poiId !== poiId) as UnsavedEdit<F> | undefined),
   any: () => edits.size > 0,
+  count: () => edits.size,
   first: (): UnsavedEdit | undefined => edits.values().next().value,
   ofTrip: (tripId: string) => [...edits.values()].filter((edit) => edit.tripId === tripId),
   subscribe(listener: () => void): () => void {

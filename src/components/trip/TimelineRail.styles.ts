@@ -80,7 +80,15 @@ export const RAIL_ROW_STYLES = `
 .tp-rail-edit-actions {
   display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px;
 }
-.tp-rail-edit-error { margin: 0; }
+.tp-rail-edit-actions.is-replaced { flex-wrap: nowrap; }
+.tp-rail-edit-actions.is-replaced .tp-btn-primary { flex-shrink: 1; min-width: 0; }
+.tp-rail-edit-error { margin: 0; overflow-wrap: anywhere; }
+.tp-rail-note-original {
+  max-height: 40dvh; margin: 0 0 16px; padding: 10px 14px; overflow-y: auto;
+  background: var(--color-tertiary); border-radius: 14px;
+  font-size: var(--font-size-callout); line-height: 1.55;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
 .tp-rail-note-kbd { font-size: var(--font-size-caption); color: var(--color-muted); margin-right: auto; }
 .tp-rail-note-kbd kbd {
   background: var(--color-tertiary); padding: 1px 6px; border-radius: var(--radius-xs);

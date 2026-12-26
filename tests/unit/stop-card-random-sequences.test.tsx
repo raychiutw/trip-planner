@@ -23,6 +23,7 @@ interface Flight { what: string; answer: (how: 'ok' | 'offline' | 'error') => vo
 
 const LABELS = { start: '開始', end: '結束' };
 const FIRST_HOUR = { start: 2, end: 13 };
+const PLACES: Record<number, string> = { 11: '首里城', 12: '玉陵' };
 const MINUTES = ['05', '20', '35', '50'];
 
 function randomFrom(seed: number) {
@@ -54,6 +55,8 @@ async function runSequence(seed: number, kind: 'time' | 'note') {
   const landed = new Set<string>();
   const partners = new Set<string>();
   const agreed = new Set<string>();
+  const typedFor = new Map<string, number>();
+  const moved = new Set<string>();
   const flights: Flight[] = [];
   const writtenAt = new Map<string, number>(fields.map((field) => [`${field} ${row[field]}`, 0]));
   const loadedAt = new Map<Field, number>();
@@ -69,8 +72,8 @@ async function runSequence(seed: number, kind: 'time' | 'note') {
   };
   const learn = () => { known = { start: row.start, end: row.end, note: row.note }; };
   const stopNow = (): TimelineEntryData => ({
-    id: 1, version: row.version, startTime: row.start, endTime: row.end, displayTitle: '首里城', note: row.note,
-    stopPois: [{ poiId: row.poiId, sortOrder: 1, name: '首里城', type: 'attraction', note: row.note, version: row.noteVersion }],
+    id: 1, version: row.version, startTime: row.start, endTime: row.end, displayTitle: PLACES[row.poiId], note: row.note,
+    stopPois: [{ poiId: row.poiId, sortOrder: 1, name: PLACES[row.poiId]!, type: 'attraction', note: row.note, version: row.noteVersion }],
   });
   const newValue = (field: Field) => {
     made += 1;
@@ -111,6 +114,7 @@ async function runSequence(seed: number, kind: 'time' | 'note') {
     landed.add(value);
   };
   const send = (changes: Partial<Values>, versionKey: 'version' | 'noteVersion', expected: number, poiId = row.poiId) => new Promise((resolve) => {
+    if (changes.note && typedFor.get(changes.note) !== poiId && !moved.has(changes.note)) problems.push(`沒有按就把 ${changes.note} 送到${PLACES[poiId]}`);
     const refuse = (status: number, code?: string) => resolve({ ok: false, status, code, message: '' });
     flights.push({
       what: JSON.stringify(changes),
@@ -165,7 +169,15 @@ async function runSequence(seed: number, kind: 'time' | 'note') {
 
   const actions: Record<string, () => Promise<void> | void> = {
     輸入() {
-      if (away || button('保留我的版本')) return;
+      if (away || button('保留我的版本') || button('繼續編輯')) return;
+      if (find('note-replaced')) {
+        const value = newValue('note');
+        fireEvent.change(find('note-replaced')!.querySelector('textarea')!, { target: { value } });
+        typed.push(value);
+        latest.set('note', value);
+        log.push(`改換下來的備註=${value}`);
+        return;
+      }
       openEditor();
       const field = oneOf(fields);
       const before = inEditor(field);
@@ -174,6 +186,7 @@ async function runSequence(seed: number, kind: 'time' | 'note') {
       const value = newValue(field);
       enter(field, value);
       typed.push(value);
+      typedFor.set(value, shown.stopPois![0]!.poiId!);
       latest.set(field, value);
       log.push(`輸入 ${field}=${value}`);
     },
@@ -205,11 +218,30 @@ async function runSequence(seed: number, kind: 'time' | 'note') {
     async 放棄() {
       const replaced = find('note-replaced');
       const old = replaced && chance(0.5);
-      const pressed = [...(old ? replaced : document).querySelectorAll('button')].filter((b) => b.textContent === '放棄修改').at(-1);
-      if (!pressed) return;
+      const pressed = [...(old ? replaced : document).querySelectorAll('button')].filter((b) => b.textContent === '放棄修改' && !b.disabled).at(-1);
+      if (!pressed || button('繼續編輯')) return;
       const inReplaced = replaced?.contains(pressed);
       giveUp(inReplaced ? [replaced!.querySelector('textarea')!.value] : fields.map(inEditor));
       await act(async () => { fireEvent.click(pressed); });
+      if (inReplaced) await act(async () => { fireEvent.click(document.querySelector('[data-testid="confirm-modal-confirm"]')!); });
+    },
+    async 存到新景點() {
+      const replaced = find('note-replaced');
+      const pressed = [...replaced?.querySelectorAll('button') ?? []].find((b) => b.textContent?.startsWith('存到') && !b.disabled);
+      if (!pressed) return;
+      const value = replaced!.querySelector('textarea')!.value;
+      const original = shown.stopPois![0]!.poiId;
+      if (!button('繼續編輯')) await act(async () => { fireEvent.click(pressed); if (!button('繼續編輯')) moved.add(value); });
+      const dialog = document.querySelector('[data-testid="confirm-modal"]');
+      log.push(`存到${PLACES[original!]} ${value}${dialog ? '（詢問）' : ''}`);
+      if (!dialog) return;
+      if (chance(0.3)) {
+        await act(async () => { fireEvent.click(button('繼續編輯')!); });
+        return;
+      }
+      agreed.add(dialog.querySelector('.tp-rail-note-original')?.textContent ?? '');
+      moved.add(value);
+      await act(async () => { fireEvent.click(document.querySelector('[data-testid="confirm-modal-confirm"]')!); });
     },
     async 停一下() {
       log.push('停一下');
@@ -217,7 +249,7 @@ async function runSequence(seed: number, kind: 'time' | 'note') {
     },
   };
   const common = ['輸入', '輸入', '離開或回來', '離開或回來', '收到回應', '收到回應', '按按鈕'];
-  const weighted = chance(0.5) ? common : [...common, '輸入', '輸入', '按按鈕', '旅伴修改', '放棄', '停一下'];
+  const weighted = chance(0.5) ? common : [...common, '輸入', '輸入', '按按鈕', '旅伴修改', '放棄', '停一下', '存到新景點', '存到新景點'];
 
   const onScreen = (field: Field) => {
     if (inEditor(field) !== undefined) return undefined;
