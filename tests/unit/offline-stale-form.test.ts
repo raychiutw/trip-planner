@@ -1,43 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { ApiError } from '../../src/lib/errors';
-import { EXPENSE_OFFLINE_OPS } from '../../src/lib/expense/ops';
-import { createConflictInbox } from '../../src/lib/offline/conflictInbox';
-import { createMemoryConflictStore } from '../../src/lib/offline/conflictStore';
-import { createOfflineQueue, type OfflineSend } from '../../src/lib/offline/queueEngine';
-import { createMemoryQueueStore } from '../../src/lib/offline/queueStore';
-import type { ErrorCodeType } from '../../src/types/api';
+import { createVersionedRow } from './__helpers__/versionedRow';
 
 type Row = Record<string, unknown> & { version: number };
 
 async function setup(type: string, path: string, start: Row) {
-  let row = start;
-  let exists = true;
-  let remaining = Infinity;
-  const send: OfflineSend = async (method, url, body) => {
-    if (remaining-- <= 0) throw new ApiError('NET_OFFLINE' as ErrorCodeType, 0);
-    const { expectedVersion, ...fields } = (body ?? {}) as Row;
-    const seen = method === 'DELETE' ? Number(new URLSearchParams(url.split('?')[1]).get('expectedVersion')) : expectedVersion;
-    if (seen !== row.version) throw new ApiError('STALE_ENTRY' as ErrorCodeType, 409, undefined, { error: { code: 'STALE_ENTRY', current: { ...row } } });
-    if (method === 'DELETE') {
-      exists = false;
-      return {};
-    }
-    row = { ...row, ...fields, version: row.version + 1 };
-    return { ...row };
-  };
-  const conflicts = createMemoryConflictStore();
-  const queue = createOfflineQueue({ send, store: createMemoryQueueStore(), ops: EXPENSE_OFFLINE_OPS, conflicts });
-  await queue.setAccount('u1');
-  const inbox = createConflictInbox({ store: conflicts, queue });
+  const server = createVersionedRow<Row>(start);
+  const { queue, inbox } = await server.openQueue();
   return {
+    ...server,
     queue,
     inbox,
-    cloud: () => row,
-    exists: () => exists,
-    dropAfter: (requests: number) => { remaining = requests; },
     remove: (shown: Row) => queue.enqueue({ type: type.replace('.patch', '.delete'), method: 'DELETE', path: `${path}?expectedVersion=${shown.version}`, base: shown }),
-    list: () => conflicts.list('u1'),
-    partner: (changes: Record<string, unknown>) => { row = { ...row, ...changes, version: row.version + 1 }; return { ...row }; },
     edit: (shown: Row, changes: Record<string, unknown>) => queue.enqueue({ type, method: 'PATCH', path, body: { ...changes, expectedVersion: shown.version }, base: shown }),
   };
 }

@@ -54,7 +54,7 @@ function latestOf(edits: readonly StampedEdit[], fields: readonly string[]): Sta
 }
 
 export function combineEdits(edits: readonly StampedEdit[], spec: OfflineRebaseSpec = {}): StampedEdit {
-  const { fieldGroups = [], takenTogether = [], fits = () => true } = spec;
+  const { fieldGroups = [], mustShareScreen = [], fits = () => true } = spec;
   const typed = [...new Set(edits.flatMap((e) => Object.keys(e.entered)))];
   const body: Fields = {};
   const entered: EnteredAt = {};
@@ -84,7 +84,7 @@ export function combineEdits(edits: readonly StampedEdit[], spec: OfflineRebaseS
     const untypedFrom = typedTogether ? latest : latestOf(edits, touched.slice(0, 1));
     for (const f of group.filter((g) => !(g in body) && untypedFrom.base && g in untypedFrom.base)) base[f] = untypedFrom.base![f];
     if (typedTogether) continue;
-    const isValid = () => fits({ ...base, ...body }) && takenTogether.every((fields) => !fields.some((f) => touched.includes(f)) || matchesOneScreen(fields));
+    const isValid = () => fits({ ...base, ...body }) && mustShareScreen.every((fields) => !fields.some((f) => touched.includes(f)) || matchesOneScreen(fields));
     if (!isValid()) Object.assign(base, pick(latest.base ?? {}, group));
     if (!isValid()) {
       const onSameVersion = edits.filter((e) => baseVersion(e) === baseVersion(latest));

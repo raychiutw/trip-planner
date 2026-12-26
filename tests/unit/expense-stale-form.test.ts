@@ -1,14 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { ApiError } from '../../src/lib/errors';
 import { createMemoryLedgerStore } from '../../src/lib/expense/ledgerStore';
 import { createLocalLedgerHub } from '../../src/lib/expense/localLedger';
-import { EXPENSE_OFFLINE_OPS } from '../../src/lib/expense/ops';
 import type { ExpenseLedger, LedgerExpense } from '../../src/lib/expense/types';
-import { createConflictInbox } from '../../src/lib/offline/conflictInbox';
-import { createMemoryConflictStore } from '../../src/lib/offline/conflictStore';
-import { createOfflineQueue, type OfflineSend } from '../../src/lib/offline/queueEngine';
-import { createMemoryQueueStore } from '../../src/lib/offline/queueStore';
-import type { ErrorCodeType } from '../../src/types/api';
+import { createVersionedRow, failure } from './__helpers__/versionedRow';
 
 const TRIP = 'trip-a';
 const A = '11111111-1111-4111-8111-111111111111';
@@ -23,50 +17,29 @@ const METHODS: [string, Money, Money][] = [
 ];
 
 async function setup(split: Money) {
-  let row = {
+  const start = {
     id: E1, currency: 'JPY', amount: 1000, payerId: A, title: '晚餐', date: null, category: 'food', note: null, ...split,
     createdBy: 'u1', updatedBy: 'u1', createdByBot: null, updatedByBot: null, version: 1, createdAt: '2026-12-20T00:00:00Z', updatedAt: '2026-12-20T00:00:00Z',
   } as LedgerExpense;
-  let online = true;
   const refusedCurrencies = new Set(['TWD']);
-  const seenVersions: number[] = [];
-  const failure = (status: number, code: string, extra = {}) => new ApiError(code as ErrorCodeType, status, undefined, { error: { code, ...extra } });
-  let exists = true;
-  const send: OfflineSend = async (method, path, body) => {
-    if (!online) throw failure(0, 'NET_OFFLINE');
-    if (method === 'DELETE') {
-      if (Number(new URLSearchParams(path.split('?')[1]).get('expectedVersion')) !== row.version) throw failure(409, 'STALE_ENTRY', { current: { ...row } });
-      exists = false;
-      return {};
-    }
-    const { expectedVersion, ...fields } = body as Money & { expectedVersion: number };
-    seenVersions.push(expectedVersion);
-    if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 1) throw failure(400, 'DATA_VALIDATION');
-    if (expectedVersion !== row.version) throw failure(409, 'STALE_ENTRY', { current: { ...row } });
-    if (fields.currency && refusedCurrencies.has(fields.currency)) throw failure(400, 'DATA_VALIDATION', { reason: 'CURRENCY_NOT_ALLOWED' });
-    row = { ...row, ...fields, version: row.version + 1 };
-    return { ...row };
-  };
+  const server = createVersionedRow<LedgerExpense>(start, ({ currency }) => (currency && refusedCurrencies.has(currency) ? failure(400, 'DATA_VALIDATION', { reason: 'CURRENCY_NOT_ALLOWED' }) : null));
   const fetchLedger = async (): Promise<ExpenseLedger> => {
-    if (!online) throw failure(0, 'NET_OFFLINE');
+    if (!server.isOnline()) throw failure(0, 'NET_OFFLINE');
     return {
       tripId: TRIP,
       settings: { tripId: TRIP, homeCurrency: 'TWD', travelCurrencies: ['JPY'], settlementCurrency: null, rates: {}, version: 0, updatedAt: null },
       members: [A, B].map((id, sortOrder) => ({ id, name: id, userId: null, defaultIncluded: true, defaultShares: 1, sortOrder, version: 1 })),
-      expenses: [{ ...row }], repayments: [], myMemberId: A, canWrite: true,
+      expenses: [{ ...server.cloud() }], repayments: [], myMemberId: A, canWrite: true,
     };
   };
-  const conflicts = createMemoryConflictStore();
-  const store = createMemoryQueueStore();
   const openTab = async () => {
-    const queue = createOfflineQueue({ send, store, ops: EXPENSE_OFFLINE_OPS, conflicts });
-    await queue.setAccount('u1');
+    const { queue, inbox } = await server.openQueue();
     const ledger = createLocalLedgerHub({ store: createMemoryLedgerStore(), queue, fetchLedger }).open('u1', TRIP);
     await ledger.whenIdle();
     const shown = () => ledger.getSnapshot().ledger!.expenses[0]!;
     return {
       queue,
-      inbox: createConflictInbox({ store: conflicts, queue }),
+      inbox,
       openForm: () => ({ ...shown() }),
       refresh: ledger.refresh,
       async save(form: LedgerExpense, body: Money) {
@@ -84,14 +57,10 @@ async function setup(split: Money) {
     };
   };
   return {
+    ...server,
     openTab,
-    cloud: () => row,
-    exists: () => exists,
-    seenVersions,
-    list: () => conflicts.list('u1'),
-    goOffline: () => { online = false; },
-    goOnline: () => { online = true; },
-    partner: (changes: Money) => { row = { ...row, ...changes, version: row.version + 1 }; },
+    goOffline: () => server.dropAfter(0),
+    goOnline: () => server.dropAfter(Infinity),
   };
 }
 
