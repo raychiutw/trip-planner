@@ -53,6 +53,7 @@ test.describe('桌機', () => {
     await page.goto(`/trip/${TRIP}/expense`);
     await seedConflicts(page);
     await page.reload();
+    await expect(page.getByTestId('expense-page')).toHaveAttribute('data-can-write', 'true');
 
     await page.getByTestId('expense-conflicts-entry').getByRole('button', { name: '檢視' }).click();
     await expect(page).toHaveURL(new RegExp(`/trip/${TRIP}/expense/conflicts$`));
