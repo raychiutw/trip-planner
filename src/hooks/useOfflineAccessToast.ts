@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { parseConflictPath } from '../lib/expenseConflictView';
 import { onOfflineConflict } from '../lib/offline';
+import { routes } from '../lib/routes';
 import { dismissToast, showToast } from '../lib/toastBus';
 
 export function useOfflineAccessToast(): void {
@@ -13,7 +14,7 @@ export function useOfflineAccessToast(): void {
     const before = shown.current.get(tripId);
     if (before !== undefined) dismissToast(before);
     shown.current.set(tripId, showToast('離線時的變更沒有存進去：你沒有編輯這趟行程的權限。', 'error', 10_000, {
-      label: '檢視', onClick: () => navigate(`/trip/${encodeURIComponent(tripId)}/expense/conflicts`),
+      label: '檢視', onClick: () => navigate(routes.tripSyncConflicts(tripId)),
     }));
   }), [navigate]);
 }

@@ -259,8 +259,8 @@ function TripPage({ tripId: propTripId, noShell = false, usePortalMain = false, 
   const jumpingRef = useRef(false);
   useEffect(() => { initialScrollDone.current = false; }, [activeTripId]);
   useEffect(() => onOfflineConflict((op, conflict) => {
-    if (conflict.errorCode === 'PERM_DENIED' || !op.type.startsWith('entry.') || op.args?.tripId !== activeTripId) return;
-    showToast('離線時改的停留點有同步衝突', 'error', 10_000, { label: '檢視', onClick: () => navigate(`/trip/${encodeURIComponent(String(activeTripId))}/expense/conflicts`) });
+    if (conflict.errorCode === 'PERM_DENIED' || !op.type.startsWith('entry.') || !activeTripId || op.args?.tripId !== activeTripId) return;
+    showToast('離線時改的停留點有同步衝突', 'error', 10_000, { label: '檢視', onClick: () => navigate(routes.tripSyncConflicts(activeTripId)) });
   }), [activeTripId, navigate]);
 
   /* --- Scroll restore when returning from StopDetailPage --- */

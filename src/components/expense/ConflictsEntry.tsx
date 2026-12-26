@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AlertPanel from '../shared/AlertPanel';
 import { parseConflictPath } from '../../lib/expenseConflictView';
+import { routes } from '../../lib/routes';
 import type { ConflictInbox } from '../../lib/offline/conflictInbox';
 
 const STYLES = `
@@ -16,7 +17,7 @@ export function ConflictsEntry({ inbox, tripId }: { inbox: ConflictInbox; tripId
   return (
     <div className="tp-conflicts-entry" data-testid="expense-conflicts-entry">
       <style>{STYLES}</style>
-      <AlertPanel variant="error" title={`${count} 筆同步衝突`} actionLabel="檢視" onAction={() => navigate(`/trip/${encodeURIComponent(tripId)}/expense/conflicts`)} />
+      <AlertPanel variant="error" title={`${count} 筆同步衝突`} actionLabel="檢視" onAction={() => navigate(routes.tripSyncConflicts(tripId))} />
     </div>
   );
 }
