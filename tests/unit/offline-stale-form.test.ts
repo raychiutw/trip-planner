@@ -12,7 +12,9 @@ type Row = Record<string, unknown> & { version: number };
 async function setup(type: string, path: string, start: Row) {
   let row = start;
   let exists = true;
+  let remaining = Infinity;
   const send: OfflineSend = async (method, url, body) => {
+    if (remaining-- <= 0) throw new ApiError('NET_OFFLINE' as ErrorCodeType, 0);
     const { expectedVersion, ...fields } = (body ?? {}) as Row;
     const seen = method === 'DELETE' ? Number(new URLSearchParams(url.split('?')[1]).get('expectedVersion')) : expectedVersion;
     if (seen !== row.version) throw new ApiError('STALE_ENTRY' as ErrorCodeType, 409, undefined, { error: { code: 'STALE_ENTRY', current: { ...row } } });
@@ -32,6 +34,7 @@ async function setup(type: string, path: string, start: Row) {
     inbox,
     cloud: () => row,
     exists: () => exists,
+    dropAfter: (requests: number) => { remaining = requests; },
     remove: (shown: Row) => queue.enqueue({ type: type.replace('.patch', '.delete'), method: 'DELETE', path: `${path}?expectedVersion=${shown.version}`, base: shown }),
     list: () => conflicts.list('u1'),
     partner: (changes: Record<string, unknown>) => { row = { ...row, ...changes, version: row.version + 1 }; return { ...row }; },
@@ -181,6 +184,36 @@ describe('第一次的修改還在等你選，又存了一次舊畫面', () => {
 
     expect(t.cloud().title).toBe('C');
     expect(await t.list()).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'stale', body: expect.objectContaining({ title: 'B' }) })]));
+  });
+
+  it('修改後又離線刪除、刪除因為斷線還沒送出，開著的表單才存：版本沒變也先問', async () => {
+    const v1 = { ...V1, title: 'X' };
+    const t = await setup('expense.patch', EXPENSE, v1);
+    await t.edit(v1, { title: 'A' });
+    const v2 = t.partner({ title: 'C' });
+    await t.remove({ ...v2, title: 'A' });
+    t.dropAfter(1);
+    await t.queue.flush();
+    expect(await t.queue.listPending()).toMatchObject([{ method: 'DELETE', undone: { body: { title: 'A' } } }]);
+    await t.edit({ ...v2, title: 'A' }, { title: 'B' });
+    t.dropAfter(Infinity);
+    await t.queue.flush();
+
+    expect(t.cloud().title).toBe('C');
+    expect(await t.list()).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'stale', body: expect.objectContaining({ title: 'B' }) })]));
+  });
+
+  it('還沒更新的分頁打的內容，剛好是自己在較新畫面上改掉的那個：仍算新的輸入，旅伴又改過就先問', async () => {
+    const v1 = { ...V1, title: 'X' };
+    const t = await setup('expense.patch', EXPENSE, v1);
+    const v2 = t.partner({ title: 'C' });
+    await t.edit(v2, { title: 'A' });
+    await t.edit({ ...v1, title: 'A' }, { title: 'C' });
+    t.partner({ title: 'D' });
+    await t.queue.flush();
+
+    expect(t.cloud().title).toBe('D');
+    expect(await t.list()).toMatchObject([{ kind: 'stale', body: { title: 'C' }, theirs: { title: 'D' } }]);
   });
 
   it('看完衝突清單後又改了同一組的另一欄：舊畫面上的選擇不會帶走後來輸入的內容', async () => {
