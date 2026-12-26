@@ -173,7 +173,9 @@ async function runSequence(seed: number, kind: 'time' | 'note') {
       if (away || button('保留我的版本') || button('繼續編輯')) return;
       if (find('note-replaced')) {
         const value = newValue('note');
-        fireEvent.change(find('note-replaced')!.querySelector('textarea')!, { target: { value } });
+        const box = find('note-replaced')!.querySelector('textarea')!;
+        typedFor.set(value, typedFor.get(box.value)!);
+        fireEvent.change(box, { target: { value } });
         typed.push(value);
         latest.set('note', value);
         log.push(`改換下來的備註=${value}`);
