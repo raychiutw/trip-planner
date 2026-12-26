@@ -19,6 +19,7 @@ const passthrough: AuthClient = {
   refresh: async () => {},
   logout: async () => {},
   getIdToken: () => null,
+  assumeAccount: () => {},
 };
 
 export const getNewApiBase = (): string => '';
