@@ -39,9 +39,10 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
   const [draft, setDraft] = useState('');
   const [base, setBase] = useState('');
   const clashing = editing && note !== base && note !== draft.trim();
-  const live = useRef({ note, base });
-  live.current = { note, base };
+  const live = useRef({ scopeKey, note, base });
+  live.current = { scopeKey, note, base };
   const rebase = (next: string) => {
+    if (live.current.scopeKey !== scopeKey) return;
     live.current.base = next;
     setBase(next);
   };
@@ -88,8 +89,9 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
   const { save: saveCard, beginSave, replaced } = useCardSave({
     tripId, entryId, field: 'note', poiId, name, version, labels: LABELS, ready: poiId != null && !editing,
     commit: (now) => {
-      live.current.note = now.note as string;
-      commitNote(live.current.note);
+      const saved = now.note as string;
+      if (live.current.scopeKey === scopeKey) live.current.note = saved;
+      commitNote(saved);
     },
   }, (edit) => {
     const mine = edit.mine.note as string;

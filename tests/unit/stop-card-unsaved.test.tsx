@@ -420,6 +420,21 @@ describe('舊的儲存失敗較晚回來', () => {
     expect(noteInput()!.value).toBe('寫好的');
   });
 
+  it.each([['時間', '10:30'], ['備註', '先看正殿']])('%s：帶回後來輸入的、還沒處理時舊失敗才到，放棄後兩次的都不再出現', async (what, original) => {
+    const isTime = what === '時間';
+    const { first, second } = twoSaves(isTime ? mutations.updateEntry : mutations.updateEntryPoi);
+    open();
+    if (isTime) editTime(); else editNote('舊的一段');
+    await leave(); await home();
+    if (isTime) editEnd('12', '30'); else editNote('新的一段');
+    await leave();
+    await second.fail(); await back(); await first.fail();
+    await press('放棄修改');
+    expect(editor() ?? noteInput()).toBeNull();
+    expect(screen.getByTestId('timeline-rail-card-1').textContent).toContain(original);
+    expect(unsavedEdits.ofTrip('t1')).toEqual([]);
+  });
+
   it('時間：帶回來的舊內容改了另一欄才存好，同一欄後來輸入的還在', async () => {
     const { first, second } = twoSaves();
     open();
@@ -585,6 +600,26 @@ describe('寫備註時主要景點被換掉', () => {
     expect(lost()!.value).toBe('寫到一半');
     await press('放棄修改');
     expect(screen.queryByText(/沒有存到/)).toBeNull();
+  });
+
+  it('舊景點的備註晚點才存好：新景點剛寫的直接自動儲存，不多問', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const reply = later();
+    mutations.updateEntryPoi.mockImplementationOnce(() => reply.reply);
+    open();
+    editNote('甲');
+    await act(async () => { await vi.advanceTimersByTimeAsync(900); });
+    swapped();
+    await act(async () => show(server));
+    fireEvent.click(screen.getByTestId('timeline-rail-note-value-1'));
+    fireEvent.change(noteInput()!, { target: { value: '新寫' } });
+    await reply.save(4);
+    expect(screen.queryByText(/協作者也修改了/)).toBeNull();
+    await act(async () => { await vi.advanceTimersByTimeAsync(900); });
+    expect(mutations.updateEntryPoi).toHaveBeenLastCalledWith('t1', 1, null, 12, { note: '新寫', expectedVersion: 1 });
+    expect(mutations.updateEntryPoi).toHaveBeenCalledTimes(2);
+    expect(noteInput()!.value).toBe('新寫');
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('只是打開編輯、沒有改過：換景點後直接關閉', async () => {

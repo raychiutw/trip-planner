@@ -23,6 +23,7 @@ export interface UnsavedEdit extends EditTarget, EditDraft {
 
 const edits = new Map<string, UnsavedEdit>();
 const savedTurns = new Map<string, Record<string, number>>();
+const takenTurns = new Map<string, Record<string, number>>();
 const listeners = new Set<() => void>();
 let owner: string | null | undefined;
 let session = 0;
@@ -36,11 +37,18 @@ function clear(): void {
   for (const edit of edits.values()) edit.dismissNotice();
   edits.clear();
   savedTurns.clear();
+  takenTurns.clear();
   notify();
 }
 
+function withLatest(before: Record<string, number> = {}, turns: Record<string, number>): Record<string, number> {
+  return { ...before, ...Object.fromEntries(Object.entries(turns).map(([f, turn]) => [f, Math.max(turn, before[f] ?? 0)])) };
+}
+
 function take(edit: UnsavedEdit): void {
-  if (!edits.delete(keyOf(edit))) return;
+  const key = keyOf(edit);
+  if (!edits.delete(key)) return;
+  takenTurns.set(key, withLatest(takenTurns.get(key), edit.turns));
   edit.dismissNotice();
   notify();
 }
@@ -56,7 +64,8 @@ export const unsavedEdits = {
   keep({ base, mine, turns, failure, ...target }: Omit<UnsavedEdit, 'dismissNotice'>, announce: () => () => void): void {
     const key = keyOf(target);
     const kept = edits.get(key);
-    const fields = Object.keys(mine).filter((f) => turns[f]! > Math.max(kept?.turns[f] ?? 0, savedTurns.get(key)?.[f] ?? 0));
+    const isOutdated = (f: string) => turns[f]! <= Math.max(kept?.turns[f] ?? 0, savedTurns.get(key)?.[f] ?? 0) || turns[f]! < (takenTurns.get(key)?.[f] ?? 0);
+    const fields = Object.keys(mine).filter((f) => !isOutdated(f));
     if (fields.length === 0) return;
     kept?.dismissNotice();
     edits.set(key, {
@@ -71,8 +80,7 @@ export const unsavedEdits = {
   },
   saved(target: EditTarget, turns: Record<string, number>): void {
     const key = keyOf(target);
-    const before = savedTurns.get(key);
-    savedTurns.set(key, { ...before, ...Object.fromEntries(Object.entries(turns).map(([f, turn]) => [f, Math.max(turn, before?.[f] ?? 0)])) });
+    savedTurns.set(key, withLatest(savedTurns.get(key), turns));
     const kept = edits.get(key);
     if (!kept) return;
     const left = Object.keys(kept.mine).filter((f) => !(f in turns) || kept.turns[f]! > turns[f]!);
