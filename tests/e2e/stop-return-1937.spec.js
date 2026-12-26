@@ -167,6 +167,31 @@ test('離開後停留點被旅伴刪除：回去時說明無法儲存', async ({
   await expect(editor(page)).toHaveCount(0);
 });
 
+for (const what of ['時間', '備註']) {
+  test(`離開後${what}沒存到、又被改成檢視者：回去時說明無法儲存，重新整理不再被擋`, async ({ page }) => {
+    const { server } = await openTimeline(page);
+    server.fail = 500;
+    if (what === '時間') await pickEnd(page);
+    else {
+      await page.getByTestId('timeline-rail-row-101').click();
+      await page.getByTestId('timeline-rail-note-value-101').click();
+      await page.getByTestId('timeline-rail-note-input-101').fill('我寫的');
+    }
+    await leave(page);
+    const back = page.getByRole('button', { name: '回去處理' });
+    await expect(back).toBeVisible();
+    await page.route(/\/api\/my-trips$/, (r) => r.fulfill(json([{ ...MOCK_TRIPS_LIST[0], role: 'viewer' }])));
+    const reloaded = page.waitForResponse(/\/api\/my-trips$/);
+    await page.evaluate((tripId) => window.dispatchEvent(new CustomEvent('tp-trip-updated', { detail: { tripId } })), TRIP);
+    await reloaded;
+    await back.click();
+    await expect(page.getByText('你沒有編輯這趟行程的權限，你的修改無法儲存。')).toBeVisible();
+    await expect(page.getByTestId('timeline-rail-card-101')).toContainText('10:30');
+    await expect(page.getByText('我寫的')).toHaveCount(0);
+    expect(await page.evaluate(() => window.dispatchEvent(new Event('beforeunload', { cancelable: true })))).toBe(true);
+  });
+}
+
 test('連線時直接改時間、旅伴改過同一欄：不蓋掉旅伴，先問', async ({ page }) => {
   const { server } = await openTimeline(page);
   await pickEnd(page);
