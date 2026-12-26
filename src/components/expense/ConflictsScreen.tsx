@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import FormSheet from '../form/FormSheet';
 import { FormCheckRow, FormChoiceRow, FormGroup, FormRow } from '../form/FormRows';
 import ExpenseState from './ExpenseState';
-import { EXPENSE_STATE_STYLES } from './expenseStyles';
 import { useCloseSheet } from '../../contexts/SheetRouteContext';
 import { describeConflict, parseConflictPath, type ConflictView, type ConflictViewContext } from '../../lib/expenseConflictView';
 import type { ConflictChoice, ConflictInbox, ConflictPick } from '../../lib/offline/conflictInbox';
@@ -101,7 +100,6 @@ export default function ConflictsScreen({ inbox, tripId, ctx }: { inbox: Conflic
       errorTestId="expense-conflicts-error"
     >
       <style>{STYLES}</style>
-      <style>{EXPENSE_STATE_STYLES}</style>
       {views.length === 0 ? (
         <ExpenseState icon="check" title="沒有待處理的衝突" text="所有變更都已同步。" testId="expense-conflicts-empty" />
       ) : (

@@ -30,6 +30,7 @@ import TripPageHost from '../components/trip/TripPageHost';
 import AccountSheet from '../components/shell/AccountSheet';
 import { AccountSheetProvider, useAccountSheet } from '../contexts/AccountSheetContext';
 import { RefreshProvider } from '../contexts/RefreshContext';
+import { InsideShell } from '../contexts/InsideShellContext';
 import { SheetPane, SheetBackground, SheetRouteProvider, useBackgroundLocation, useSheetRoute } from '../contexts/SheetRouteContext';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { activeNavItem } from '../components/shell/navItems';
@@ -286,6 +287,7 @@ function SheetRoutes() {
   const sheet = useSheetRoute()?.sheet;
   if (!sheet) return null;
   return (
+    <InsideShell kind="sheet">
     <Suspense fallback={null}>
       <Routes location={sheet}>
         <Route path="/trips/new" element={<NewTripPage />} />
@@ -296,6 +298,7 @@ function SheetRoutes() {
         <Route path="/developer/apps/:clientId/edit" element={<DeveloperAppEditPage />} />
       </Routes>
     </Suspense>
+    </InsideShell>
   );
 }
 

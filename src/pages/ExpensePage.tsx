@@ -12,7 +12,6 @@ import AccountCircle from '../components/shell/AccountCircle';
 import TripTitleSwitcher from '../components/shell/TripTitleSwitcher';
 import { tripDestination } from '../components/shell/navItems';
 import ExpenseState from '../components/expense/ExpenseState';
-import { EXPENSE_STATE_STYLES } from '../components/expense/expenseStyles';
 import { useExpenseHome } from '../components/expense/useExpenseHome';
 import { useCurrencyCatalog, type CatalogCurrency } from '../lib/expense/currencyCatalog';
 import { useMediaQuery } from '../hooks/useMediaQuery';
@@ -31,8 +30,7 @@ import type { SettlementSettingsPatch } from '../components/expense/ExpenseSettl
 
 const STYLES = `
 .tp-expense-shell { min-height: 100%; background: var(--color-background); }
-.tp-expense-body { max-width: 760px; margin: 0 auto; padding: 8px 16px calc(24px + var(--nav-overlay-h)); }
-${EXPENSE_STATE_STYLES}`;
+.tp-expense-body { max-width: 760px; margin: 0 auto; padding: 8px 16px calc(24px + var(--nav-overlay-h)); }`;
 
 export default function ExpensePage() {
   const { tripId } = useParams<{ tripId?: string }>();
