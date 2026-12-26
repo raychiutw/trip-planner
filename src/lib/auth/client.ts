@@ -100,8 +100,18 @@ export function createAuthClient(opts: AuthClientOptions): AuthClient {
   let inflightRefresh: Promise<void> | null = null;
   let loggingOut = false;
   let lostSession: { subject: string | null } | null = null;
+  let session = 0;
 
   const url = (path: string) => new URL(path, apiBase + '/').href;
+
+  function startSession(): void {
+    session += 1;
+    inflightRefresh = null;
+  }
+
+  function assertSameSession(started: number): void {
+    if (session !== started) throw authRequired('登入已經換了');
+  }
 
   async function clearLocal(): Promise<void> {
     accessToken = null;
@@ -126,7 +136,10 @@ export function createAuthClient(opts: AuthClientOptions): AuthClient {
   }
 
   async function getKeyPair(): Promise<CryptoKeyPair | null> {
-    keyPairCache ??= await storage.getKeyPair();
+    if (keyPairCache) return keyPairCache;
+    const started = session;
+    const stored = await storage.getKeyPair();
+    if (session === started) keyPairCache ??= stored;
     return keyPairCache;
   }
 
@@ -197,7 +210,9 @@ export function createAuthClient(opts: AuthClientOptions): AuthClient {
 
     // 第一方 code 沒有 redirect_uri，兌換時不可帶
     const tokens = await postToken({ grant_type: 'authorization_code', client_id: CLIENT_ID, code, code_verifier: verifier }, keyPair);
+    startSession();
     await storage.saveSession({ refreshToken: tokens.refresh_token, keyPair });
+    startSession();
     lostSession = null;
     keyPairCache = keyPair;
     accessToken = tokens.access_token;
@@ -205,22 +220,27 @@ export function createAuthClient(opts: AuthClientOptions): AuthClient {
   }
 
   async function doRefresh(): Promise<void> {
+    const started = session;
     // 鎖內才讀：別的分頁剛輪替過的話，這裡讀到的就是新的那顆
     const refreshToken = await storage.getRefreshToken();
     const keyPair = await getKeyPair();
+    assertSameSession(started);
     if (!refreshToken || !keyPair) return failReauth('沒有可用的登入憑證');
     let tokens: TokenResponse;
     try {
       tokens = await postToken({ grant_type: 'refresh_token', client_id: CLIENT_ID, refresh_token: refreshToken }, keyPair);
     } catch (e) {
+      assertSameSession(started);
       // 暫時性失敗（網路、5xx、429）保留憑證；其餘 4xx（invalid_grant 等）= 被重用／撤銷／過期
       if (e instanceof AuthError && e.code !== 'AUTH_NETWORK' && e.code !== 'AUTH_UNAVAILABLE' && e.code !== 'AUTH_PROTOCOL') {
         return failReauth(`refresh 被拒絕（${e.code}）`);
       }
       throw e;
     }
+    assertSameSession(started);
     // 先存下輪替後的新 refresh token，再開放新 access token：舊的已經作廢，掉了就回不去
     await storage.saveRefreshToken(tokens.refresh_token);
+    assertSameSession(started);
     if (lostSession && !belongsToLostSession(subjectOf(tokens.id_token ?? null))) {
       keyPairCache = null;
       return requireLogin('已換成別的帳號');
@@ -231,8 +251,14 @@ export function createAuthClient(opts: AuthClientOptions): AuthClient {
   }
 
   function refresh(): Promise<void> {
-    inflightRefresh ??= lock(doRefresh).finally(() => { inflightRefresh = null; });
-    return inflightRefresh;
+    if (inflightRefresh) return inflightRefresh;
+    const started = session;
+    const refreshing = lock(async () => {
+      assertSameSession(started);
+      await doRefresh();
+    }).finally(() => { if (inflightRefresh === refreshing) inflightRefresh = null; });
+    inflightRefresh = refreshing;
+    return refreshing;
   }
 
   async function restoreSession(): Promise<boolean> {
@@ -252,18 +278,28 @@ export function createAuthClient(opts: AuthClientOptions): AuthClient {
 
   async function apiFetch(input: string | URL, init: RequestInit = {}): Promise<Response> {
     const target = url(String(input));
+    const started = session;
     if (!accessToken) {
-      if (await storage.getRefreshToken()) await refreshOrAbort(refresh, init.signal);
+      const stored = await storage.getRefreshToken();
+      assertSameSession(started);
+      if (stored) await refreshOrAbort(refresh, init.signal);
       else return failReauth('尚未登入');
+      assertSameSession(started);
     }
     const used = accessToken!;
     const keyPair = (await getKeyPair())!;
+    assertSameSession(started);
     const first = await send(target, init, used, keyPair);
     if (first.status !== 401) return first;
+    assertSameSession(started);
     // 別的請求已經 refresh 過就直接重試，不再多輪替一次
     if (accessToken === used) await refreshOrAbort(refresh, init.signal);
+    assertSameSession(started);
     if (!accessToken) return failReauth('refresh 之後仍無 access token');
-    return send(target, init, accessToken, (await getKeyPair())!);
+    const latest = accessToken;
+    const latestKeyPair = (await getKeyPair())!;
+    assertSameSession(started);
+    return send(target, init, latest, latestKeyPair);
   }
 
   async function logout(): Promise<void> {
@@ -279,6 +315,7 @@ export function createAuthClient(opts: AuthClientOptions): AuthClient {
     } catch {
       // 撤銷失敗（網路等）不阻擋本地登出
     } finally {
+      startSession();
       await clearLocal();
       lostSession = null;
       loggingOut = false;
