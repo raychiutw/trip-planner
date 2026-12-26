@@ -173,6 +173,9 @@ test('有衝突時直接改同一欄並存好：衝突提示消失', async ({ pa
   await reconnect(page, server);
   const entry = page.getByTestId('expense-conflicts-entry');
   await expect(entry).toBeVisible({ timeout: 20000 });
+  const notice = page.getByText('離線時改的停留點有同步衝突');
+  await expect(notice).toBeVisible();
+  await expect(notice).toHaveCount(0, { timeout: 15_000 });
 
   await page.getByTestId('timeline-rail-menu-101').click();
   await page.getByTestId('timeline-rail-edit-101').click();
