@@ -27,6 +27,8 @@ export function autoMergedFields(c: ConflictRecord): string[] {
   return changedFields(c).filter((f) => !c.fields.includes(f));
 }
 
+const givenUpWhole = (c: ConflictRecord) => [...changedFields(c), ...c.fields];
+
 function enteredFor(c: ConflictRecord, mine: Fields): EnteredAt {
   const { entered } = stampedConflict(c);
   return Object.fromEntries(Object.keys(mine).map((f) => [f, entered[f] ?? 0]));
@@ -82,15 +84,15 @@ export function createConflictInbox({ store, queue }: { store: OfflineConflictSt
   };
 
   const giveUpBeforeDeletion = async (accountId: string, record: ConflictRecord, choice: ConflictChoice, records: readonly ConflictRecord[]) => {
-    const fields = choice === 'discard' ? [...changedFields(record), ...record.fields] : record.fields;
+    const fields = choice === 'discard' ? givenUpWhole(record) : record.fields;
     for (const deletion of records.filter((c) => c.kind === 'deleteStale' && c.undone && rowPath(c.path) === rowPath(record.path))) {
       await store.apply(accountId, { put: { ...deletion, undone: withoutGivenUp(deletion.undone!, record, fields, queue.specOf(record.type)) } });
     }
   };
 
   const withoutAsked = (deletion: ConflictRecord, records: readonly ConflictRecord[]): ConflictRecord => {
-    const asking = records.filter((c) => c.kind === 'stale' && rowPath(c.path) === rowPath(deletion.path));
-    return { ...deletion, undone: asking.reduce((undone, c) => undone && withoutGivenUp(undone, c, c.fields, queue.specOf(c.type)), deletion.undone) };
+    const asking = records.filter((c) => c.method === 'PATCH' && rowPath(c.path) === rowPath(deletion.path));
+    return { ...deletion, undone: asking.reduce((undone, c) => undone && withoutGivenUp(undone, c, c.kind === 'rejected' ? givenUpWhole(c) : c.fields, queue.specOf(c.type)), deletion.undone) };
   };
 
   const applyChoice = async (accountId: string, seen: ConflictRecord, choice: ConflictChoice | 'fixed'): Promise<{ outcome: ConflictOutcome; sending: boolean }> => {

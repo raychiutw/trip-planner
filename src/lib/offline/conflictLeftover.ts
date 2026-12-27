@@ -67,7 +67,7 @@ export function withoutGivenUp(undone: NewQueuedOp, givenUp: ConflictRecord, fie
   const units = unitsOf(fields, spec?.rebase?.fieldGroups ?? []).map((unit) => unit.filter((f) => typed.includes(f)));
   const isRetyped = (f: string) => (entered[f] ?? -Infinity) >= (edit.entered[f] ?? 0);
   const dropped = units.filter((unit) => unit.every(isRetyped)).flat();
-  const asked = units.flat().filter((f) => !dropped.includes(f));
+  const asked = givenUp.kind === 'rejected' ? [] : units.flat().filter((f) => !dropped.includes(f));
   const left = typed.filter((f) => !dropped.includes(f));
   if (left.length === 0) return undefined;
   return { ...edit, body: pick(asFields(undone.body) ?? {}, ['expectedVersion', ...left]), entered: pick(edit.entered, left), unseen: [...new Set([...(undone.unseen ?? []).filter((f) => !dropped.includes(f)), ...asked])] };
