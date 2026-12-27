@@ -153,6 +153,17 @@ describe('備註寫到一半被改成只能檢視', () => {
     expect(writeText).toHaveBeenCalledWith('我寫的');
   });
 
+  it('登出或換帳號後，前一個人的備註不能再複製', async () => {
+    open();
+    writeNote();
+    await demote();
+    await act(async () => setEvents([]));
+    expect(screen.getByRole('button', { name: '複製' })).toBeTruthy();
+    act(() => unsavedEdits.clear());
+    expect(screen.queryByRole('button', { name: '複製' })).toBeNull();
+    expect(screen.queryByText(/備註沒有存到/)).toBeNull();
+  });
+
   it('權限恢復後可以接著存', async () => {
     open();
     writeNote();

@@ -52,7 +52,8 @@ export function useUnsavedEdit<F extends CardField>({ tripId, entryId, field, po
         if (!canReturnToEdit(failure)) {
           const { note } = draft.mine as { note?: string };
           const copyable = failure.kind === 'forbidden' ? note?.trim() : undefined;
-          showToast(messageOf(failure), 'error', 10_000, ...(copyable ? [{ label: '複製', onClick: () => void copyText(copyable) }] : []));
+          const notice = showToast(messageOf(failure), 'error', 10_000, ...(copyable ? [{ label: '複製', onClick: () => void copyText(copyable) }] : []));
+          if (copyable) unsavedEdits.onClear(() => dismissToast(notice));
           return;
         }
         unsavedEdits.keep({ ...target, ...draft, failure }, (edit) => {

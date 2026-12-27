@@ -42,6 +42,7 @@ let owner: string | null | undefined;
 let lastTurn = 0;
 let clearedTurn = 0;
 let timesCleared = 0;
+const clearTasks = new Set<() => void>();
 
 const keyOf = ({ tripId, entryId, field, poiId }: EditTarget) => `${field}:${entryId}:${poiId ?? ''}:${tripId}`;
 const isPresented = (edit: UnsavedEdit) => [...presenters].some((covers) => covers(edit));
@@ -51,6 +52,8 @@ function clear(): void {
   clearedTurn = lastTurn;
   timesCleared += 1;
   for (const edit of edits.values()) edit.dismissNotice();
+  clearTasks.forEach((task) => task());
+  clearTasks.clear();
   edits.clear();
   savedTurns.clear();
   takenTurns.clear();
@@ -75,6 +78,7 @@ export const unsavedEdits = {
   isFromBeforeClear: (turns: Record<string, number>) => Object.values(turns).every((turn) => turn <= clearedTurn),
   hasAnyFromBeforeClear: (turns: Record<string, number>) => Object.values(turns).some((turn) => turn <= clearedTurn),
   timesCleared: () => timesCleared,
+  onClear: (task: () => void): void => { clearTasks.add(task); },
   setOwner(next: string | null): void {
     if (owner !== undefined && owner !== next) clear();
     owner = next;
