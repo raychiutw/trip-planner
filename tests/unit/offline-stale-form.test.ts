@@ -513,6 +513,52 @@ describe('刪除還在等你選，之後的修改也有衝突', () => {
     });
   });
 
+  describe('被伺服器拒絕的修改沒有對方的版本，刪除前的內容不必再問', () => {
+    const refusable = async () => {
+      const refusing = { now: false };
+      const t = await setup('expense.patch', EXPENSE, { ...V1, note: '甲' }, () => (refusing.now ? failure(400, 'DATA_VALIDATION') : null));
+      const editRefused = async (shown: Row, changes: Record<string, unknown>) => {
+        refusing.now = true;
+        await t.edit(shown, changes);
+        await t.queue.flush();
+        refusing.now = false;
+      };
+      return { t, v1: t.cloud(), editRefused };
+    };
+
+    it('被拒絕之後才改的備註，不刪除就直接存', async () => {
+      const { t, v1, editRefused } = await refusable();
+      await editRefused(v1, { note: '戊' });
+      await t.edit(v1, { note: '乙', title: '我的' });
+      await t.remove({ ...v1, note: '乙', title: '我的' });
+      t.partner({ title: '旅伴' });
+      await t.queue.flush();
+      t.partner({ title: '我的' });
+      const deletion = (await t.list()).find((c) => c.kind === 'deleteStale');
+      await t.inbox.resolve(deletion!, 'theirs');
+
+      expect(t.cloud().note).toBe('乙');
+      expect((await t.list()).filter((c) => c.kind === 'stale')).toEqual([]);
+    });
+
+    it.each([['先不刪除再捨棄', ['deleteStale', 'rejected']], ['先捨棄再不刪除', ['rejected', 'deleteStale']]])('之後只重打幣別被拒，%s：刪除前的整組金額直接存', async (_what, order) => {
+      const { t, v1, editRefused } = await refusable();
+      const before = { title: '我的', currency: 'USD', ...AMOUNTS.before };
+      await t.edit(v1, before);
+      await t.remove({ ...v1, ...before });
+      t.partner({ title: '旅伴' });
+      await t.queue.flush();
+      await editRefused(t.partner({ title: '我的' }), { currency: 'TWD' });
+      for (const kind of order) {
+        const seen = (await t.list()).find((c) => c.kind === kind);
+        await t.inbox.resolve(seen!, kind === 'rejected' ? 'discard' : 'theirs');
+      }
+
+      expect(t.cloud()).toMatchObject({ currency: 'USD', ...AMOUNTS.before });
+      expect(await t.list()).toEqual([]);
+    });
+  });
+
   it('刪除前改了金額與幣別，之後只重打幣別、選了「對方的」：金額先問，不直接存也不丟掉', async () => {
     const { t, original } = await bothAsked({ currency: 'USD', ...AMOUNTS.before }, { currency: 'USD' }, { currency: 'TWD' });
     await t.inbox.resolveAll((await t.list()).map((seen) => ({ seen, choice: 'theirs' as const })));
