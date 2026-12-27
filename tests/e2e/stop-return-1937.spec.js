@@ -224,8 +224,10 @@ for (const what of ['時間', '備註']) {
   });
 }
 
-test('離開後備註沒存到、又被移出行程：說明無法儲存、可以複製，重新整理不再被擋', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+test('離開後備註沒存到、又被移出行程：說明無法儲存、可以複製，重新整理不再被擋', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text) => { window.copiedText = text; } } });
+  });
   const { server } = await openTimeline(page);
   server.fail = 500;
   await page.getByTestId('timeline-rail-row-101').click();
@@ -243,7 +245,7 @@ test('離開後備註沒存到、又被移出行程：說明無法儲存、可�
   await expect(page.getByText('你已經無法開啟這趟行程，你的修改無法儲存。')).toBeVisible();
   await page.getByRole('button', { name: '複製', exact: true }).click();
   await expect(page.getByText('已複製')).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('我寫的');
+  expect(await page.evaluate(() => window.copiedText)).toBe('我寫的');
   expect(await page.evaluate(() => window.dispatchEvent(new Event('beforeunload', { cancelable: true })))).toBe(true);
 });
 
