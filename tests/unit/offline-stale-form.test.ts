@@ -114,6 +114,61 @@ describe('同一組的欄位分兩次輸入，第二次看到的是旅伴改過�
   });
 });
 
+describe('金額衝突還在清單，舊表單又存一次', () => {
+  const equal = { splitMethod: 'equal', splits: [{ memberId: 'a' }, { memberId: 'b' }] };
+
+  it('舊表單只改分攤方式：先前在同一版上輸入的每人金額還在', async () => {
+    const t = await setup('expense.patch', EXPENSE, V1);
+    await t.edit(V1, { amount: 1300, splits: exact(600, 700).splits });
+    const v2 = t.partner(equal);
+    t.dropAfter(0);
+    await t.queue.flush();
+    t.dropAfter(Infinity);
+    const opened = { ...v2, amount: 1300, splits: exact(600, 700).splits };
+    await t.edit(opened, exact(400, 900));
+    t.partner({ title: '旅伴的名稱' });
+    await t.queue.flush();
+    await t.edit(opened, { splitMethod: 'exact' });
+    await t.queue.flush();
+
+    const [conflict] = await t.list();
+    expect({ ...conflict!.base, ...(conflict!.body as object) }).toMatchObject({ amount: 1300, ...exact(400, 900) });
+    await t.inbox.resolve(conflict!, 'mine');
+    expect(t.cloud()).toMatchObject({ amount: 1300, ...exact(400, 900) });
+  });
+
+  it('不刪除後，刪除前的金額併進剛改的幣別：看著新版改的每人金額還在', async () => {
+    const t = await setup('expense.patch', EXPENSE, { ...V1, ...equal });
+    const v1 = t.cloud();
+    await t.edit(v1, { amount: 1500 });
+    await t.remove({ ...v1, amount: 1500 });
+    const v2 = t.partner({ amount: 1300, ...exact(600, 700) });
+    await t.queue.flush();
+    const [deletion] = await t.list();
+    await t.edit(v2, { splits: exact(400, 900).splits });
+    t.partner({ currency: 'TWD', ...exact(650, 650) });
+    await t.queue.flush();
+    await t.edit(v2, { currency: 'USD' });
+    await t.inbox.resolve(deletion!, 'theirs');
+
+    const [conflict] = await t.list();
+    expect({ ...conflict!.base, ...(conflict!.body as object) }).toMatchObject({ amount: 1300, currency: 'USD', ...exact(400, 900) });
+  });
+
+  it('選了「你的」，另一份舊表單又改回更早的內容：再問一次，不默默留下旅伴的', async () => {
+    const t = await setup('expense.patch', EXPENSE, V1);
+    await t.edit(V1, exact(400, 600));
+    t.partner(exact(300, 700));
+    await t.queue.flush();
+    const [conflict] = await t.list();
+    await t.edit({ ...V1, ...exact(400, 600) }, exact(500, 500));
+    await t.inbox.resolve(conflict!, 'mine');
+
+    expect(t.cloud()).toMatchObject(exact(300, 700));
+    expect(await t.list()).toMatchObject([{ kind: 'stale', body: { splits: exact(500, 500).splits }, theirs: exact(300, 700) }]);
+  });
+});
+
 describe('第一次的修改還在等你選，又存了一次舊畫面', () => {
   it.each([
     ['開著的表單，上面是自己改過的', 'A'],

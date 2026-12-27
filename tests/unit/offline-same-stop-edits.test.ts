@@ -687,6 +687,16 @@ describe('離線新增被拒絕', () => {
     });
   });
 
+  it('修正時沒有改備註又被拒：開著的舊表單後來改的備註還在', async () => {
+    const t = await refused();
+    await t.enqueue(create, patch({ title: '宵夜', note: '備註一' }));
+    const [opened] = await t.sync();
+    await t.enqueue(patch({ note: '備註二' }));
+    await t.enqueue({ ...create, body: { ...EXP, note: '備註一', amount: 2222 }, base: opened!.body as Record<string, unknown> });
+    await t.inbox.resolve(opened!, 'fixed');
+    expect(await t.sync()).toMatchObject([{ method: 'PUT', body: { ...EXP, amount: 2222, note: '備註二' } }]);
+  });
+
   it('修正後的新增還沒送出，用舊表單改成修正後的內容再改回來：存成最後輸入的', async () => {
     const t = await setup({ [EXPENSE]: null });
     const opened = { ...EXP, note: '備註', id: 'e1', version: 0 };
