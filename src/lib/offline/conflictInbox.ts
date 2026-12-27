@@ -38,7 +38,7 @@ function followUp(c: ConflictRecord, choice: ConflictChoice): NewQueuedOp | null
   const version = typeof c.theirs?.version === 'number' ? c.theirs.version : null;
   if (c.kind === 'deleteStale') {
     if (choice === 'theirs') return c.undone ?? null;
-    return { type: c.type, method: 'DELETE', path: version === null ? c.path : withPathVersion(c.path, version), entered: {}, unseen: [], ...(c.theirs ? { base: c.theirs } : {}), ...(c.undone && { undone: c.undone }) };
+    return { type: c.type, method: 'DELETE', path: version === null ? c.path : withPathVersion(c.path, version), entered: {}, unseen: [], ...(c.args && { args: c.args }), ...(c.theirs ? { base: c.theirs } : {}), ...(c.undone && { undone: c.undone }) };
   }
   const ours = withoutVersion(c.body);
   const mine = choice === 'mine' ? { ...pick(c.base ?? {}, c.fields), ...pick(ours, [...changedFields(c), ...c.fields]) } : pick(ours, autoMergedFields(c));

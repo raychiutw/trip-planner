@@ -24,7 +24,7 @@ let intercept: ((method: string, path: string) => Response | null) | null;
 function serve(method: string, path: string, query: URLSearchParams, body: Record<string, unknown> | undefined): Response {
   if (method === 'GET') {
     if (path.endsWith('/expenses')) return json(ledger());
-    if (path.endsWith('/notes')) return json({ lodgings: [rows['/api/trips/t1/notes/lodgings/3']].filter(Boolean) });
+    if (path === '/api/trips/t1/notes') return json({ lodgings: [rows['/api/trips/t1/notes/lodgings/3']].filter(Boolean) });
     if (path.endsWith('/days/1')) return json({ id: 1, dayNum: 1, timeline: [rows['/api/trips/t1/entries/5']] });
     return rows[path] ? json(rows[path]) : json({ error: { code: 'DATA_NOT_FOUND' } }, 404);
   }
@@ -411,6 +411,32 @@ describe('筆記走真正的離線路徑', () => {
     expect(asked).toMatchObject({ kind: 'deleteStale' });
     await getConflictInbox().resolve(asked!, 'theirs');
     expect(rows[NOTE]).toMatchObject({ phone: '1', note: '旅伴' });
+  });
+
+  it('選刪除之前旅伴又改了：再問一次', async () => {
+    await offlineDelete();
+    partner(NOTE, { note: '旅伴' });
+    await sync();
+    const [asked] = await conflicts();
+    partner(NOTE, { note: '旅伴又改' });
+    expect(await getConflictInbox().resolve(asked!, 'mine')).toBe('conflictedAgain');
+    expect(rows[NOTE]).not.toBeNull();
+    const [again] = await conflicts();
+    expect(again).toMatchObject({ kind: 'deleteStale', theirs: { note: '旅伴又改' } });
+    await getConflictInbox().resolve(again!, 'mine');
+    expect(rows[NOTE]).toBeNull();
+  });
+
+  it('離線時選刪除：清單先拿掉，連線後刪除', async () => {
+    await offlineDelete();
+    partner(NOTE, { note: '旅伴' });
+    await sync();
+    expect(await readNote()).toBeDefined();
+    online = false;
+    await getConflictInbox().resolve((await conflicts())[0]!, 'mine');
+    expect(await readNote()).toBeUndefined();
+    await sync();
+    expect(rows[NOTE]).toBeNull();
   });
 
   it('只有順序被換過：直接刪掉', async () => {
