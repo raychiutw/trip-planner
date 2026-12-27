@@ -1,8 +1,10 @@
 import type { OfflineOpSpec, SyncedRow } from './conflictSpec';
 import type { NewQueuedOp, OfflineQueueStore, QueuedOp } from './queueStore';
+import { rowPath } from './rowVersion';
 
 function replaceId(path: string, from: number, to: number): string {
-  return path.split('/').map((seg) => (seg === String(from) ? String(to) : seg)).join('/');
+  const row = rowPath(path);
+  return row.split('/').map((seg) => (seg === String(from) ? String(to) : seg)).join('/') + path.slice(row.length);
 }
 
 function remapOp<T extends NewQueuedOp>(op: T, from: number, to: number): T {
@@ -31,11 +33,11 @@ export function createSyncedRows({ store, specOf }: { store: OfflineQueueStore; 
     async apply(accountId: string, op: QueuedOp, response: unknown): Promise<void> {
       const row = specOf(op.type)?.syncedRow?.(op, response);
       if (!row || typeof row.id !== 'number') return;
-      const rowPath = op.tempId != null ? `${op.path}/${row.id}` : op.path;
+      const synced = op.tempId != null ? `${op.path}/${row.id}` : op.path;
       if (op.tempId != null) resolvedIds.set(op.tempId, row.id);
       for (const later of await store.list(accountId)) {
         let next = op.tempId != null ? remapOp(later, op.tempId, row.id) : later;
-        if (typeof row.version === 'number' && next.path === rowPath) next = withExpectedVersion(next, row);
+        if (typeof row.version === 'number' && next.path === synced) next = withExpectedVersion(next, row);
         if (next !== later) await store.replace(accountId, next);
       }
     },

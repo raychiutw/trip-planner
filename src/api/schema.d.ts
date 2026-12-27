@@ -4767,7 +4767,10 @@ export interface paths {
         /** 緊急聯絡：刪除 */
         delete: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description 該筆的 version；帶了且與目前不符 → 409 STALE_ENTRY，不刪除 */
+                    expectedVersion?: string;
+                };
                 header?: never;
                 path: {
                     id: string;
@@ -4815,6 +4818,15 @@ export interface paths {
                 };
                 /** @description 找不到（DATA_NOT_FOUND） */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 版本衝突（STALE_ENTRY）或狀態不允許（NOTES_AI_NOT_REASSIGNABLE） */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -5094,7 +5106,10 @@ export interface paths {
         /** 航班：刪除 */
         delete: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description 該筆的 version；帶了且與目前不符 → 409 STALE_ENTRY，不刪除 */
+                    expectedVersion?: string;
+                };
                 header?: never;
                 path: {
                     id: string;
@@ -5142,6 +5157,15 @@ export interface paths {
                 };
                 /** @description 找不到（DATA_NOT_FOUND） */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 版本衝突（STALE_ENTRY）或狀態不允許（NOTES_AI_NOT_REASSIGNABLE） */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -5421,7 +5445,10 @@ export interface paths {
         /** 住宿：刪除 */
         delete: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description 該筆的 version；帶了且與目前不符 → 409 STALE_ENTRY，不刪除 */
+                    expectedVersion?: string;
+                };
                 header?: never;
                 path: {
                     id: string;
@@ -5469,6 +5496,15 @@ export interface paths {
                 };
                 /** @description 找不到（DATA_NOT_FOUND） */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 版本衝突（STALE_ENTRY）或狀態不允許（NOTES_AI_NOT_REASSIGNABLE） */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -5748,7 +5784,10 @@ export interface paths {
         /** 行前須知：刪除 */
         delete: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description 該筆的 version；帶了且與目前不符 → 409 STALE_ENTRY，不刪除 */
+                    expectedVersion?: string;
+                };
                 header?: never;
                 path: {
                     id: string;
@@ -5796,6 +5835,15 @@ export interface paths {
                 };
                 /** @description 找不到（DATA_NOT_FOUND） */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 版本衝突（STALE_ENTRY）或狀態不允許（NOTES_AI_NOT_REASSIGNABLE） */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -6075,7 +6123,10 @@ export interface paths {
         /** 訂位：刪除 */
         delete: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description 該筆的 version；帶了且與目前不符 → 409 STALE_ENTRY，不刪除 */
+                    expectedVersion?: string;
+                };
                 header?: never;
                 path: {
                     id: string;
@@ -6123,6 +6174,15 @@ export interface paths {
                 };
                 /** @description 找不到（DATA_NOT_FOUND） */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description 版本衝突（STALE_ENTRY）或狀態不允許（NOTES_AI_NOT_REASSIGNABLE） */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -9193,6 +9253,15 @@ export interface paths {
                         "application/json": components["schemas"]["Signup_ShareCreated"];
                     };
                 };
+                /** @description SHARE_EXPIRY_INVALID：到期日已過去、超過一年或格式不對 */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
                 /** @description 未帶有效 bearer token */
                 401: {
                     headers: {
@@ -9308,7 +9377,7 @@ export interface paths {
                         "application/json": components["schemas"]["Signup_SharePatchResult"];
                     };
                 };
-                /** @description DATA_VALIDATION：action 未知，或 update 沒有任何可更新欄位 */
+                /** @description DATA_VALIDATION：action 未知，或 update 沒有任何可更新欄位；SHARE_EXPIRY_INVALID：到期日已過去、超過一年或格式不對 */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -12559,8 +12628,8 @@ export interface components {
             visibleSections?: ("flights" | "lodgings" | "reservations" | "pretrip" | "emergency")[];
             /** @description 會 trim 並截成 80 字 */
             label?: string;
-            /** @description epoch ms；必須是未來且一年內，否則視為永不過期（不報錯） */
-            expiresAt?: number;
+            /** @description epoch ms；必須是未來且一年內，否則 400 SHARE_EXPIRY_INVALID；省略或 null＝永不過期 */
+            expiresAt?: number | null;
             /** @description 只有 true 才算匿名 */
             anonymous?: boolean;
         };
@@ -12587,7 +12656,7 @@ export interface components {
             visibleSections?: ("flights" | "lodgings" | "reservations" | "pretrip" | "emergency")[];
             /** @description 僅 action=update */
             label?: string;
-            /** @description 僅 action=update；有此鍵就會寫入，非法值／null＝清除（永不過期） */
+            /** @description 僅 action=update；必須是未來且一年內，否則 400 SHARE_EXPIRY_INVALID；null＝清除（永不過期） */
             expiresAt?: number | null;
             /** @description 僅 action=update */
             anonymous?: boolean;

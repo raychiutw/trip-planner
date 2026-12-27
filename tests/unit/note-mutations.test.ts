@@ -39,13 +39,13 @@ describe('updateNote', () => {
 describe('deleteNote', () => {
   it('DELETE 該列', async () => {
     apiFetch.mockResolvedValue(undefined);
-    await deleteNote('trip-1', 'flights', 9);
-    expect(apiFetch).toHaveBeenCalledWith('/trips/trip-1/notes/flights/9', expect.objectContaining({ method: 'DELETE' }));
+    await deleteNote('trip-1', 'flights', { id: 9, version: 2 });
+    expect(apiFetch).toHaveBeenCalledWith('/trips/trip-1/notes/flights/9?expectedVersion=2', expect.objectContaining({ method: 'DELETE' }));
   });
 
   it('失敗時丟出原本的錯誤，讓畫面顯示', async () => {
     apiFetch.mockRejectedValue(new Error('你沒有此操作的權限'));
-    await expect(deleteNote('trip-1', 'flights', 9)).rejects.toThrow('你沒有此操作的權限');
+    await expect(deleteNote('trip-1', 'flights', { id: 9, version: 2 })).rejects.toThrow('你沒有此操作的權限');
   });
 });
 

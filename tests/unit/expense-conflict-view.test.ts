@@ -126,6 +126,11 @@ describe('衝突卡片內容', () => {
       expect(view.groups).toEqual([{ label: '類型', mine: ['票券'], theirs: ['交通'] }, { label: '人數', mine: ['4'], theirs: ['（空白）'] }]);
     });
 
+    it('刪除與修改衝突：列出對方改了什麼', () => {
+      const view = describeConflict(record({ ...note, type: 'note.delete', kind: 'deleteStale', method: 'DELETE', path: '/api/trips/t1/notes/flights/3?expectedVersion=3', body: undefined, theirs: { ...base, depart_airport: '成田', version: 5 } }), ctx);
+      expect(view).toMatchObject({ title: 'NH1863', kindLabel: '刪除與修改衝突 · 航班', groups: [{ mine: ['刪除這筆'], theirs: ['出發機場：成田'] }], choices: ['mine', 'theirs'] });
+    });
+
     it('筆記已刪除：列出沒存進去的內容，只能捨棄', () => {
       const view = describeConflict(record({ ...note, kind: 'rejected', errorCode: 'DATA_NOT_FOUND', body: { note: '靠窗', expectedVersion: 3 } }), ctx);
       expect(view).toMatchObject({ title: 'NH1863', summary: '備註：靠窗', message: '這則筆記已被刪除，這次的修改沒有存進去。', editHref: null, choices: ['discard'] });

@@ -30,7 +30,7 @@ export default function NoteSheet({ tripId, spec, row, month, onSaved, onDeleted
   const dirty = Object.keys(changes).length > 0;
   const set = (patch: NoteFields) => setDraft((prev) => ({ ...prev, ...patch }));
 
-  const run = async (work: () => Promise<void>, fallback: string) => {
+  const run = async (work: () => Promise<void>, fallback: string, again = '。你輸入的內容還在，再按一次就會存成你的版本。') => {
     if (busy) return;
     setBusy(true);
     setError(null);
@@ -42,7 +42,7 @@ export default function NoteSheet({ tripId, spec, row, month, onSaved, onDeleted
         const latest = await onStale();
         if (latest) setSeen(latest);
         setError(latest
-          ? '旅伴剛改過這一則。你輸入的內容還在，再按一次就會存成你的版本。'
+          ? `旅伴剛改過這一則${again}`
           : '旅伴剛改過或刪掉這一則，現在讀不到最新內容。你輸入的內容還在，請稍後再試。');
       } else {
         setError(`${fallback}，輸入的內容還在。${err instanceof Error ? err.message : ''}`);
@@ -65,13 +65,13 @@ export default function NoteSheet({ tripId, spec, row, month, onSaved, onDeleted
   }, '沒有存到');
 
   const remove = () => {
-    if (!row) return;
+    if (!row || !seen) return;
     setConfirmingDelete(false);
     void run(async () => {
-      await deleteNote(tripId, spec.key, row.id);
+      await deleteNote(tripId, spec.key, sameIn(initial, row, seen) ? row : seen);
       showToast('已刪除', 'info', 4000);
       onDeleted();
-    }, '沒有刪除');
+    }, '沒有刪除', '，還沒有刪除。仍要刪除請再按一次。');
   };
 
   const returnToBot = () => {
