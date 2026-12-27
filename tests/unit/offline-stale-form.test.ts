@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { createVersionedRow } from './__helpers__/versionedRow';
+import { createVersionedRow, failure } from './__helpers__/versionedRow';
 
 type Row = Record<string, unknown> & { version: number };
 
-async function setup(type: string, path: string, start: Row) {
-  const server = createVersionedRow<Row>(start);
+async function setup(type: string, path: string, start: Row, refuse?: Parameters<typeof createVersionedRow<Row>>[1]) {
+  const server = createVersionedRow<Row>(start, refuse);
   const { queue, inbox } = await server.openQueue();
   return {
     ...server,
@@ -470,6 +470,45 @@ describe('刪除還在等你選，之後的修改也有衝突', () => {
       await t.inbox.resolve(left!, choice);
 
       expect(t.cloud()).toMatchObject(choice === 'mine' ? later : wantedOf(original));
+      expect(await t.list()).toEqual([]);
+    });
+  });
+
+  describe.each([
+    ['備註', { note: '乙' }, { note: '戊' }],
+    ['金額', AMOUNTS.before, AMOUNTS.later],
+  ])('之後改的%s被伺服器拒絕', (_what, before, later) => {
+    const refusedLater = async () => {
+      let isRefusing = false;
+      const t = await setup('expense.patch', EXPENSE, { ...V1, note: '甲' }, () => (isRefusing ? failure(400, 'DATA_VALIDATION') : null));
+      const v1 = t.cloud();
+      await t.edit(v1, { title: '我的', payerId: 'b', ...before });
+      await t.remove({ ...v1, title: '我的', payerId: 'b', ...before });
+      t.partner({ title: '旅伴' });
+      await t.queue.flush();
+      const v3 = t.partner({ title: '我的' });
+      isRefusing = true;
+      await t.edit(v3, later);
+      await t.queue.flush();
+      isRefusing = false;
+      const [deletion, refused] = await t.list();
+      expect([deletion!.kind, refused!.kind]).toEqual(['deleteStale', 'rejected']);
+      return { t, original: Object.fromEntries(Object.keys(before).map((f) => [f, v1[f]])), deletion: deletion!, refused: refused! };
+    };
+
+    it.each(['先不刪除再捨棄', '先捨棄再不刪除', '一起選'])('%s：刪除前輸入的同一欄都不存，別欄照樣存', async (order) => {
+      const { t, original, deletion, refused } = await refusedLater();
+      const keep = { seen: deletion, choice: 'theirs' as const };
+      const discard = { seen: refused, choice: 'discard' as const };
+      if (order === '一起選') await t.inbox.resolveAll([keep, discard]);
+      else {
+        for (const { seen, choice } of order === '先不刪除再捨棄' ? [keep, discard] : [discard, keep]) {
+          const [now] = (await t.list()).filter((c) => c.id === seen.id);
+          await t.inbox.resolve(now!, choice);
+        }
+      }
+
+      expect(t.cloud()).toMatchObject({ ...original, payerId: 'b', title: '我的' });
       expect(await t.list()).toEqual([]);
     });
   });
