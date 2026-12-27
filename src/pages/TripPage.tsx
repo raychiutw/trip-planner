@@ -6,6 +6,7 @@ import { useCoveredBySheet } from '../contexts/SheetRouteContext';
 import { isStopSheetPath } from '../lib/sheetRoutes';
 import { DndContext, closestCenter, type DragEndEvent } from '@dnd-kit/core';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { useStopConflictToast } from '../hooks/useStopConflictToast';
 import { useOfflineToast } from '../hooks/useOfflineToast';
 import { useDragDrop } from '../hooks/useDragDrop';
 import { TP_DRAG_ACCESSIBILITY } from '../lib/drag-announcements';
@@ -44,7 +45,7 @@ const TripSheet = lazyWithRetry(() => import('../components/trip/TripSheet'));
 // stays.
 import AlertPanel from '../components/shared/AlertPanel';
 import { ConflictsEntry } from '../components/expense/ConflictsEntry';
-import { getConflictInbox, onOfflineConflict } from '../lib/offline';
+import { getConflictInbox } from '../lib/offline';
 import GlobalBottomNav from '../components/shell/GlobalBottomNav';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import AppShell from '../components/shell/AppShell';
@@ -173,6 +174,7 @@ function findScrollContainer(el: HTMLElement): HTMLElement | Window {
 }
 
 const JUMP_IDLE_MS = 200;
+const BANNER_SCROLL_SLACK = 8;
 
 function scrollToDay(dayNum: number): void {
   const header = document.getElementById('day' + dayNum);
@@ -258,10 +260,6 @@ function TripPage({ tripId: propTripId, noShell = false, usePortalMain = false, 
   const scrollDayRef = useRef(0);
   const jumpingRef = useRef(false);
   useEffect(() => { initialScrollDone.current = false; }, [activeTripId]);
-  useEffect(() => onOfflineConflict((op, conflict) => {
-    if (conflict.errorCode === 'PERM_DENIED' || !op.type.startsWith('entry.') || !activeTripId || op.args?.tripId !== activeTripId) return;
-    showToast('離線時改的停留點有同步衝突', 'error', 10_000, { label: '檢視', onClick: () => navigate(routes.tripSyncConflicts(activeTripId)) });
-  }), [activeTripId, navigate]);
 
   /* --- Scroll restore when returning from StopDetailPage --- */
   useScrollRestoreOnBack();
@@ -389,6 +387,13 @@ function TripPage({ tripId: propTripId, noShell = false, usePortalMain = false, 
 
   const { trip, days, currentDayNum, switchDay, refetchCurrentDay, refetchDay, allDays, loading, error } =
     useTrip(activeTripId);
+
+  const mainRef = useRef<HTMLElement>(null);
+  useStopConflictToast(activeTripId, () => {
+    if (coveredRef.current || loading || !trip || !mainRef.current) return false;
+    const scroller = findScrollContainer(mainRef.current);
+    return (scroller instanceof Window ? scroller.scrollY : scroller.scrollTop) <= BANNER_SCROLL_SLACK;
+  });
 
   // v2.31.x N+1 fix: 集中 fetch segments，children TimelineRail 透過 context 共用。
   // 不傳 provider 時 hook 退回自己 fetch（EditEntryPage 等獨立頁面適用）。
@@ -814,7 +819,7 @@ function TripPage({ tripId: propTripId, noShell = false, usePortalMain = false, 
 
       <ToastContainer />
 
-      <main className="tp-page">
+      <main ref={mainRef} className="tp-page">
         {!loading && trip && <ConflictsEntry inbox={getConflictInbox()} tripId={trip.id} />}
         {!loading && trip && (
           <TripHero
