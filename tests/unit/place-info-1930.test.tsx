@@ -14,6 +14,7 @@ let calls: Call[] = [];
 let master: Row;
 let alternates: Row[];
 let role: string;
+let structure: string;
 let dayMaster: Row | undefined;
 let dayReads = 0;
 let readFirst: (path: string) => Promise<void> | undefined = () => undefined;
@@ -22,9 +23,9 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 
 function read(path: string): unknown {
   if (path === '/my-trips') return [{ tripId: 't1', name: '沖繩', role }];
-  if (path === '/trips/t1/entries/42') return { id: 42, dayId: 7, startTime: '12:00', endTime: '13:30', master, alternates, entryPoisVersion: '5' };
+  if (path === '/trips/t1/entries/42') return { id: 42, dayId: 7, startTime: '12:00', endTime: '13:30', master, alternates, entryPoisVersion: structure };
   if (path === '/trips/t1/days') return [{ id: 7, dayNum: 3 }];
-  if (path === '/trips/t1/days/3') { dayReads += 1; return { id: 7, dayNum: 3, timeline: [{ id: 42, master: dayMaster ?? master, alternates, entryPoisVersion: '5' }] }; }
+  if (path === '/trips/t1/days/3') { dayReads += 1; return { id: 7, dayNum: 3, timeline: [{ id: 42, master: dayMaster ?? master, alternates, entryPoisVersion: structure }] }; }
   return {};
 }
 function patchPlace(poiId: number, body: Row): Response {
@@ -67,6 +68,7 @@ const masterRow = () => screen.findByTestId('edit-entry-poi-summary');
 beforeEach(() => {
   calls = [];
   role = 'member';
+  structure = '5';
   dayMaster = undefined;
   dayReads = 0;
   respond = () => undefined;
@@ -360,6 +362,103 @@ describe('旅伴也改了同一個地點', () => {
     }
     expect(patches().map((c) => c.body.expectedVersion)).toEqual([3, 4]);
     expect(master.note).toBe('第二次');
+  });
+});
+
+describe('改分類換了識別碼 (#1955)', () => {
+  const PLACE_GONE = '找不到這個地點，可能已經移除或換成別的地點；你的修改仍保留。';
+  const error = () => screen.findByTestId('place-info-error');
+  const retype = (place: Row, change: Row) => { Object.assign(place, change, { version: Number(place.version) + 1 }); };
+  const paths = () => patches().map((c) => [c.path.split('/').at(-1), c.body]);
+
+  it('旅伴只改分類：我改的備註存到同一個地點，分類留旅伴的', async () => {
+    const at = open(infoPath(100));
+    await form();
+    type('備註', '我的備註');
+    retype(master, { poiId: 1000, type: 'shopping' });
+    fireEvent.click(save());
+    await waitFor(() => expect(at()).toBe(PLACES));
+    expect(paths()).toEqual([['100', { note: '我的備註', expectedVersion: 3 }], ['1000', { note: '我的備註', expectedVersion: 4 }]]);
+    expect(master).toMatchObject({ poiId: 1000, type: 'shopping', note: '我的備註' });
+  });
+
+  it('備選被改分類也一樣', async () => {
+    const at = open(infoPath(202));
+    await form();
+    type('備註', '我的備註');
+    retype(alternates[1]!, { poiId: 1102, type: 'attraction' });
+    fireEvent.click(save());
+    await waitFor(() => expect(at()).toBe(PLACES));
+    expect(alternates[1]).toMatchObject({ poiId: 1102, type: 'attraction', note: '我的備註' });
+    expect(alternates[0]!.note).toBe('賣完就關');
+  });
+
+  it('旅伴改分類又改了同一項：先問，確認後存到同一個地點', async () => {
+    const at = open(infoPath(100));
+    await form();
+    type('備註', '我的備註');
+    retype(master, { poiId: 1000, type: 'shopping', note: '旅伴的備註' });
+    fireEvent.click(save());
+    expect(await error()).toHaveTextContent('協作者也修改了備註');
+    expect(master.note).toBe('旅伴的備註');
+    fireEvent.click(save());
+    fireEvent.click(await screen.findByRole('button', { name: '保留我的版本' }));
+    await waitFor(() => expect(at()).toBe(PLACES));
+    expect(master).toMatchObject({ poiId: 1000, note: '我的備註' });
+  });
+
+  it('兩人都改分類、改成不同的：先問', async () => {
+    open(infoPath(100));
+    pickMenu(await form(), /分類/, '景點');
+    retype(master, { poiId: 1000, type: 'shopping' });
+    fireEvent.click(save());
+    expect(await error()).toHaveTextContent('協作者也修改了分類');
+    expect(master.type).toBe('shopping');
+  });
+
+  it('我改分類後回應遺失：再按一次就完成，不重複寫入', async () => {
+    const at = open(infoPath(100));
+    pickMenu(await form(), /分類/, '景點');
+    type('備註', '我的備註');
+    respond = (c) => {
+      if (c.method !== 'PATCH') return undefined;
+      patchPlace(100, c.body);
+      return Promise.reject(new TypeError('Failed to fetch'));
+    };
+    fireEvent.click(save());
+    expect(await error()).toHaveTextContent('儲存失敗，輸入內容已保留，請重試');
+    respond = () => undefined;
+    fireEvent.click(save());
+    await waitFor(() => expect(at()).toBe(PLACES));
+    expect(master).toMatchObject({ poiId: 1000, type: 'attraction', note: '我的備註', version: 4 });
+    expect(await masterRow()).toHaveTextContent('我的備註');
+  });
+
+  it.each([
+    ['換成同名的另一家', () => { master = { poiId: 555, name: '花織そば', type: 'shopping', version: 9 }; structure = '6'; }],
+    ['改分類後又換了正選', () => { [master, alternates] = [alternates[0]!, [{ ...master, poiId: 1000, type: 'shopping', version: 4 }, alternates[1]!]]; structure = '6'; }],
+    ['同一個位置是別的名稱', () => { master = { ...master, poiId: 555, name: '別的店', version: 9 }; }],
+    ['版本沒有增加', () => { master = { ...master, poiId: 555, type: 'shopping' }; }],
+  ])('不能確定是同一個地點（%s）：維持提示，不存', async (_name, change) => {
+    open(infoPath(100));
+    await form();
+    type('備註', '我的備註');
+    change();
+    fireEvent.click(save());
+    expect(await error()).toHaveTextContent(PLACE_GONE);
+    expect(field('備註')).toHaveValue('我的備註');
+    expect(patches()).toHaveLength(1);
+  });
+
+  it('地點不見、原本的備選補上來：不當成同一個地點', async () => {
+    alternates[1] = { ...alternates[1]!, name: '首里そば', version: 9 };
+    open(infoPath(201));
+    await form();
+    type('備註', '我的備註');
+    alternates = [alternates[1]!];
+    fireEvent.click(save());
+    expect(await error()).toHaveTextContent(PLACE_GONE);
+    expect(patches()).toHaveLength(1);
   });
 });
 

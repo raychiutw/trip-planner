@@ -1,7 +1,7 @@
 import { FormGroup, FormRow, FormTextAreaRow, FormTextRow } from '../form/FormRows';
 import { useKeepMine } from '../shared/KeepMineModal';
 import { TripSelect } from '../TripSelect';
-import { usePlaceInfoForm } from '../../hooks/usePlaceInfoForm';
+import { usePlaceInfoForm, type PlaceList } from '../../hooks/usePlaceInfoForm';
 import { useStepBar, type StepPort } from '../../hooks/useStepBar';
 import { POI_TYPE_OPTIONS, type PoiType } from '../../lib/poiCategory';
 import type { StopPlace } from './StopPlaces';
@@ -11,12 +11,13 @@ interface PlaceInfoStepProps extends StepPort {
   entryId: number;
   dayNum: number | null;
   place: StopPlace;
+  places: PlaceList;
   onSaved: (change: Partial<StopPlace>) => void;
   onStale: () => void;
 }
 
-export default function PlaceInfoStep({ tripId, entryId, dayNum, place, onSaved, onStale, ...port }: PlaceInfoStepProps) {
-  const { form, setField, save, busy, failure, dirty, canSave, conflictLabels } = usePlaceInfoForm({ tripId, entryId, dayNum, place, onSaved, onStale });
+export default function PlaceInfoStep({ tripId, entryId, dayNum, place, places, onSaved, onStale, ...port }: PlaceInfoStepProps) {
+  const { form, setField, save, busy, failure, dirty, canSave, conflictLabels } = usePlaceInfoForm({ tripId, entryId, dayNum, place, places, onSaved, onStale });
   const keepMine = useKeepMine(conflictLabels, () => void save({ keepMine: true }));
   useStepBar(port, { disabled: !canSave, busy, dirty, error: keepMine.notice ?? failure }, () => {
     if (!keepMine.askFirst()) void save();
