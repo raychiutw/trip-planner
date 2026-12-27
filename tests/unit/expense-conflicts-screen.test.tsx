@@ -208,7 +208,7 @@ describe('選好之後內容又換了', () => {
     expect(t.row()).toMatchObject({ title: '我的店名', note: '旅伴備註' });
   });
 
-  it('同時選了「保留」和「對方的」，旅伴剛好改回原本的值：不會存成我的', async () => {
+  it('同時選了「保留」和「對方的」，旅伴剛好改回原本的值：留下旅伴的內容，較早的輸入不再問', async () => {
     const t = await live();
     const seen = t.row();
     await t.edit(seen, { title: 'A' });
@@ -223,9 +223,9 @@ describe('選好之後內容又換了', () => {
     choose(/^保留/);
     choose(/^對方的：旅伴二/);
     done();
-    await asksAgain();
+    await waitFor(() => expect(screen.getByTestId('back-to-expense')).toBeTruthy());
     expect(t.row()).toMatchObject({ title: '旅伴一' });
-    expect(await t.records()).toMatchObject([{ body: { title: 'A' }, theirs: { title: '旅伴一' } }]);
+    expect(await t.records()).toEqual([]);
   });
 
   it('套用途中旅伴又改了：選「你的」不會蓋掉沒看過的內容', async () => {
