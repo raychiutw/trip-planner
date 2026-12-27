@@ -84,12 +84,11 @@ function mergeFittingLatest(edits: readonly StampedEdit[], group: readonly strin
   const versionsOf = (e: StampedEdit, f: string) => [e.typedOn[f], e.seenVersions[f]];
   const lastVersions = group.filter((f) => latest.entered[f] === last).flatMap((f) => versionsOf(latest, f));
   const only = (e: StampedEdit, fields: readonly string[]): StampedEdit => ({ ...e, body: pick(e.body as Fields, fields), entered: pick(e.entered, fields) });
-  const isRetyped = (f: string) => {
-    const shared = [f, ...(spec.mustShareScreen ?? []).filter((fields) => fields.includes(f)).flat()];
-    return shared.some((g) => lastEnteredIn(latestOf(edits, [g]), [g]) > Math.max(latest.entered[f]!, latest.entered[g] ?? -Infinity));
-  };
-  const isTypedLast = (f: string) => [f, ...(spec.mustShareScreen ?? []).filter((fields) => fields.includes(f)).flat()].some((g) => latest.entered[g] === last);
-  const retyped = group.filter((f) => f in latest.entered && (isRetyped(f) || !isTypedLast(f)));
+  const isRetyped = (f: string) => group.some((g) => {
+    const other = latestOf(edits, [g]);
+    return other !== latest && other.entered[g]! > latest.entered[f]!;
+  });
+  const retyped = group.filter((f) => f in latest.entered && isRetyped(f));
   const current = only(latest, group.filter((f) => f in latest.entered && !retyped.includes(f)));
   const superseded = only(latest, retyped);
   const older = [...edits.filter((e) => e !== latest), superseded].flatMap((edit) => {
