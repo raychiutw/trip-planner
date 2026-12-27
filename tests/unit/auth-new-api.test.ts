@@ -760,6 +760,21 @@ describe('apiFetch', () => {
       expect(onReauthRequired).not.toHaveBeenCalled();
     });
 
+    it('瀏覽器沒有 navigator.locks：兩個分頁同時更新會重用同一顆 token，登入被撤銷（現況）', async () => {
+      vi.stubGlobal('navigator', {});
+      const { api, make, storage, onReauthRequired } = setup();
+      const tab1 = make();
+      await tab1.login(FAKE_EMAIL, FAKE_PASSWORD);
+      const tab2 = make();
+      await tab2.login(FAKE_EMAIL, FAKE_PASSWORD);
+      api.expireAccessTokens();
+      const results = await Promise.allSettled([tab1.refresh(), tab2.refresh()]);
+      expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+      expect(results.find((r) => r.status === 'rejected')).toMatchObject({ reason: { code: 'AUTH_REQUIRED' } });
+      expect(await storage.getRefreshToken()).toBeNull();
+      expect(onReauthRequired).toHaveBeenCalledTimes(1);
+    });
+
     it('在舊分頁按登出：只登出自己，新帳號的登入還在', async () => {
       const { api, make, tab1, tab2 } = await twoTabs(FAKE_OTHER_EMAIL);
       await tab1.logout();

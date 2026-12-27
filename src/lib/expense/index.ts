@@ -16,7 +16,6 @@ export function getLocalLedgerHub(): LocalLedgerHub {
   return singleton;
 }
 
-export async function clearLocalLedgers(): Promise<void> {
-  if (singleton) await singleton.clear();
-  else await store.clearAll();
+export async function clearLocalLedgers(accountId?: string): Promise<void> {
+  await getLocalLedgerHub().clear(accountId);
 }

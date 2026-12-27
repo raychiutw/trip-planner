@@ -25,6 +25,7 @@ vi.mock('../src/lib/auth', async (importOriginal) => {
     logout: async () => {},
     getIdToken: () => null,
     assumeAccount: () => {},
+    getAccount: () => null,
     checkStoredLogin: async () => 'mine',
   };
   return { ...actual, getNewApiAuth: () => passthrough, getNewApiBase: () => '' };

@@ -64,6 +64,7 @@ export interface AuthClient {
   /** 最近一次 token 回應的 id_token（只在記憶體；顯示用，見 idToken.ts）。 */
   getIdToken(): string | null;
   assumeAccount(id: string): void;
+  getAccount(): string | null;
   checkStoredLogin(): Promise<StoredLogin>;
 }
 
@@ -378,5 +379,5 @@ export function createAuthClient(opts: AuthClientOptions): AuthClient {
     }
   }
 
-  return { login, refresh, restoreSession, logout, apiFetch, checkStoredLogin, isAuthenticated: () => accessToken !== null, getIdToken: () => idToken, assumeAccount: (id) => { if (pageLogin.account === undefined) pageLogin.account = id; } };
+  return { login, refresh, restoreSession, logout, apiFetch, checkStoredLogin, isAuthenticated: () => accessToken !== null, getIdToken: () => idToken, getAccount: () => pageLogin.account ?? null, assumeAccount: (id) => { if (pageLogin.account === undefined) pageLogin.account = id; } };
 }

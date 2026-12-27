@@ -15,6 +15,7 @@ vi.mock('../../src/lib/auth', async (orig) => {
     ...m,
     getNewApiBase: () => 'https://api.test',
     getNewApiAuth: () => ({
+      getAccount: () => null,
       isAuthenticated: () => true,
       restoreSession: async () => true,
       apiFetch: (input: string | URL, init?: RequestInit) => fetch(String(input), init),

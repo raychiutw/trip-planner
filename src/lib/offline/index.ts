@@ -1,4 +1,6 @@
 import { typedApi, unwrap } from '../api/typed';
+import { getNewApiAuth } from '../auth';
+import { ApiError } from '../errors';
 import { browserLock } from './offlineLock';
 import { createOfflineQueue, type OfflineOpSpec, type OfflineQueue, type OfflineRejection, type OfflineSend } from './queueEngine';
 import { createIdbQueueStore, type QueuedOp } from './queueStore';
@@ -38,13 +40,19 @@ const callers = typedApi as unknown as Record<'get' | 'post' | 'put' | 'patch' |
 export const sendViaTypedApi: OfflineSend = async (method, path, body) =>
   unwrap(await callers[method.toLowerCase() as Lowercase<typeof method>](path, body === undefined ? {} : { body }));
 
+const sendAsQueueAccount: OfflineSend = async (method, path, body) => {
+  const signedIn = getNewApiAuth().getAccount();
+  if (signedIn && signedIn !== getOfflineQueue().getSnapshot().accountId) throw new ApiError('AUTH_REQUIRED', 401);
+  return sendViaTypedApi(method, path, body);
+};
+
 let singleton: OfflineQueue | null = null;
 let inbox: ConflictInbox | null = null;
 const conflictStore = createIdbConflictStore();
 
 export function getOfflineQueue(): OfflineQueue {
   singleton ??= createOfflineQueue({
-    send: sendViaTypedApi,
+    send: sendAsQueueAccount,
     store: createIdbQueueStore(),
     ops: APP_OFFLINE_OPS,
     lock: browserLock(),
@@ -55,6 +63,9 @@ export function getOfflineQueue(): OfflineQueue {
   });
   return singleton;
 }
+
+export const rememberAccountOnly = (id: string): Promise<void> => createIdbQueueStore().setAccountId(id);
+export const storedAccountId = (): Promise<string | null> => createIdbQueueStore().getAccountId();
 
 export async function rememberedAccountId(): Promise<string | null> {
   const queue = getOfflineQueue();

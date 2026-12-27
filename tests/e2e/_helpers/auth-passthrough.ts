@@ -20,6 +20,7 @@ const passthrough: AuthClient = {
   logout: async () => {},
   getIdToken: () => null,
   assumeAccount: () => {},
+  getAccount: () => null,
   checkStoredLogin: async () => 'mine',
 };
 

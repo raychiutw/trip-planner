@@ -4,7 +4,7 @@ import { sanitizeRedirectAfter } from './redirect';
 
 export async function rememberSignedInAccount(id: string | null): Promise<void> {
   forgetCurrentUser();
-  if (id) await getOfflineQueue().setAccount(id).catch(() => undefined);
+  await getOfflineQueue().setAccount(id).catch(() => undefined);
 }
 
 export const invitationPathOf = (token: string | null): string | null => (token ? `/invite?token=${encodeURIComponent(token)}` : null);

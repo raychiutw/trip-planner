@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.unmock('../../src/lib/auth');
-import { render, renderHook, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, render, renderHook, fireEvent, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { IDBFactory } from 'fake-indexeddb';
 import { createFakeOAuthApi, FAKE_API_BASE, FAKE_EMAIL, FAKE_OTHER_EMAIL, FAKE_PASSWORD, swapRefreshToken } from './__helpers__/fake-oauth-api';
@@ -366,5 +366,83 @@ describe('別的分頁換了登入 (#1947)', () => {
     fireEvent.click(screen.getByTestId('login-submit'));
     await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/trips'));
     expect(await createIdbQueueStore().getAccountId()).toBe(FAKE_OTHER_EMAIL);
+  });
+
+  describe('離線佇列與登入的帳號', () => {
+    const NOTE = { type: 'note.create', method: 'POST' as const, path: '/api/trips/t1/notes', body: { text: 'B 的修改' } };
+    const withQueueOfOther = async () => {
+      const { auth } = await boot();
+      const { getOfflineQueue } = await import('../../src/lib/offline');
+      const { createIdbQueueStore } = await import('../../src/lib/offline/queueStore');
+      const store = createIdbQueueStore();
+      await store.append(FAKE_OTHER_EMAIL, NOTE);
+      await auth.getNewApiAuth().login(FAKE_EMAIL, FAKE_PASSWORD);
+      const queue = getOfflineQueue();
+      await queue.setAccount(FAKE_EMAIL);
+      return { auth, queue, store };
+    };
+
+    it('授權頁換帳號（撤銷沒送達）：新帳號的離線修改不以主登入的舊帳號送出，也不消失', async () => {
+      const { queue, store } = await withQueueOfOther();
+      const { useAuthorizeFlow } = await import('../../src/hooks/useAuthorizeFlow');
+      const { result } = renderHook(() => useAuthorizeFlow({ requestId: 'req1' }));
+      await waitFor(() => expect(result.current.view.kind).not.toBe('init'));
+      fetchSpy.mockImplementation((input: RequestInfo | URL, init?: RequestInit) => (String(input).endsWith('/api/oauth/logout') ? Promise.reject(new TypeError('Failed to fetch')) : api.fetch(input, init)));
+      await act(async () => { await result.current.switchAccount(); });
+      await act(async () => { await result.current.login(FAKE_OTHER_EMAIL, FAKE_PASSWORD, false); });
+      await queue.flush();
+      expect(api.requests.filter((r) => r.url.endsWith(NOTE.path))).toEqual([]);
+      expect(await store.list(FAKE_OTHER_EMAIL)).toHaveLength(1);
+      expect(await store.getAccountId()).toBe(FAKE_OTHER_EMAIL);
+      expect(queue.getSnapshot().accountId).toBe(FAKE_EMAIL);
+    });
+
+    it('佇列與登入的帳號不同時不送出，修改留著；帳號一致後才送', async () => {
+      const { auth, queue, store } = await withQueueOfOther();
+      await queue.setAccount(FAKE_OTHER_EMAIL);
+      await queue.flush();
+      expect(api.requests.filter((r) => r.url.endsWith(NOTE.path))).toEqual([]);
+      expect(await store.list(FAKE_OTHER_EMAIL)).toHaveLength(1);
+      expect(queue.getSnapshot().paused).toBe(true);
+      await auth.getNewApiAuth().login(FAKE_OTHER_EMAIL, FAKE_PASSWORD);
+      await queue.setAccount(FAKE_OTHER_EMAIL);
+      await queue.flush();
+      expect(api.requests.filter((r) => r.url.endsWith(NOTE.path))).toHaveLength(1);
+    });
+
+    it('登入後問不到是哪個帳號：前一個帳號的離線修改先不送', async () => {
+      const { queue, store } = await withQueueOfOther();
+      await store.append(FAKE_EMAIL, NOTE);
+      const { rememberSignedInAccount } = await import('../../src/lib/signedInAccount');
+      await rememberSignedInAccount(null);
+      await queue.flush();
+      expect(api.requests.filter((r) => r.url.endsWith(NOTE.path))).toEqual([]);
+      expect(await store.list(FAKE_EMAIL)).toHaveLength(1);
+    });
+  });
+
+  it('在舊分頁按登出：只清自己的本機資料，新帳號記住的帳號、離線修改、快取與帳本都還在', async () => {
+    const { auth } = await boot();
+    await auth.getNewApiAuth().login(FAKE_EMAIL, FAKE_PASSWORD);
+    const { getOfflineQueue } = await import('../../src/lib/offline');
+    const { createIdbQueueStore } = await import('../../src/lib/offline/queueStore');
+    const { createIdbReadCacheStore } = await import('../../src/lib/offline/readCache');
+    const { createIdbLedgerStore } = await import('../../src/lib/expense/ledgerStore');
+    const { logoutSession } = await import('../../src/lib/logout');
+    await getOfflineQueue().setAccount(FAKE_EMAIL);
+    await loginInAnotherTab(auth, FAKE_OTHER_EMAIL);
+    const [queueStore, cache, ledgers] = [createIdbQueueStore(), createIdbReadCacheStore(), createIdbLedgerStore()];
+    await queueStore.setAccountId(FAKE_OTHER_EMAIL);
+    const ledger = { tripId: 't1', settings: { tripId: 't1', homeCurrency: 'TWD', travelCurrencies: [], settlementCurrency: null, rates: {}, version: 0, updatedAt: null }, members: [], expenses: [], myMemberId: null, canWrite: true };
+    for (const id of [FAKE_EMAIL, FAKE_OTHER_EMAIL]) {
+      await queueStore.append(id, { type: 'note.create', method: 'POST', path: '/api/trips/t1/notes', body: {} });
+      await cache.put(id, 'k', 1);
+      await ledgers.put(id, ledger);
+    }
+    await logoutSession();
+    const left = async (id: string) => [(await queueStore.list(id)).length, await cache.get(id, 'k'), (await ledgers.get(id, 't1'))?.tripId];
+    expect(await left(FAKE_EMAIL)).toEqual([0, undefined, undefined]);
+    expect(await left(FAKE_OTHER_EMAIL)).toEqual([1, 1, 't1']);
+    expect(await queueStore.getAccountId()).toBe(FAKE_OTHER_EMAIL);
   });
 });

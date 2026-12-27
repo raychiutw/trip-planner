@@ -200,10 +200,10 @@ export function createLocalLedgerHub(options: LocalLedgerHubOptions) {
       }
       return ledger;
     },
-    async clear(): Promise<void> {
+    async clear(accountId?: string): Promise<void> {
       for (const ledger of ledgers.values()) ledger.dispose();
       ledgers.clear();
-      await options.store.clearAll();
+      await (accountId ? options.store.clear(accountId) : options.store.clearAll());
     },
   };
 }
