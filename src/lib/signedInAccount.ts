@@ -23,7 +23,10 @@ async function resume(): Promise<void> {
   const { accountId, paused } = queue.getSnapshot();
   if (accountId === account && !paused) return;
   await queue.setAccount(account);
-  if (auth.getAccount() !== account) return resume();
+  if (auth.getAccount() !== account) {
+    if (auth.getAccount() === null) await rememberSignedInAccount(null);
+    return resume();
+  }
   await queue.flush();
 }
 

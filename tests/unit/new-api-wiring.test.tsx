@@ -463,6 +463,27 @@ describe('別的分頁換了登入 (#1947)', () => {
       expect(await store.list(email === FAKE_EMAIL ? FAKE_OTHER_EMAIL : FAKE_EMAIL)).toHaveLength(1);
     });
 
+    it('接回前一個帳號的途中改由別人登入且問不到帳號：佇列不留在前一個帳號', async () => {
+      const { auth, net, queue, store } = await loginUnknown(FAKE_EMAIL);
+      const { rememberSignedInAccount, resumeQueueAccount } = await import('../../src/lib/signedInAccount');
+      const setAccount = queue.setAccount.bind(queue);
+      vi.spyOn(queue, 'setAccount').mockImplementationOnce(async (id) => {
+        net.isUserinfoDown = true;
+        await rememberSignedInAccount(await auth.getNewApiAuth().login(FAKE_OTHER_EMAIL, FAKE_PASSWORD));
+        await setAccount(id);
+      });
+      net.isUserinfoDown = false;
+      await resumeQueueAccount();
+      expect(auth.getNewApiAuth().getAccount()).toBeNull();
+      expect(queue.getSnapshot()).toMatchObject({ accountId: null, paused: true });
+      expect(sentNotes()).toEqual([]);
+      expect(await store.list(FAKE_EMAIL)).toHaveLength(1);
+      net.isUserinfoDown = false;
+      await resumeQueueAccount();
+      expect(queue.getSnapshot()).toMatchObject({ accountId: FAKE_OTHER_EMAIL, paused: false });
+      expect(await store.list(FAKE_EMAIL)).toHaveLength(1);
+    });
+
     it('登入後的頁面讀到使用者資料，就接著續送', async () => {
       const { net, queue } = await loginUnknown(FAKE_OTHER_EMAIL);
       net.isUserinfoDown = false;
