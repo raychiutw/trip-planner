@@ -5,6 +5,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [2.69.11] - 2026-12-27
+
+### Fixed
+- 同一筆同時有刪除衝突和被拒絕的修改時，處理順序不再影響最後留下的內容（#1970）。
+
 ## [2.69.9] - 2026-12-27
 
 ### Fixed
