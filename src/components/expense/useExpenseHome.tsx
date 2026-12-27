@@ -25,6 +25,7 @@ import type { LedgerOp } from '../../lib/expense/localLedger';
 import type { Repayment } from '../../lib/splitCore';
 import type { ExpenseLedger, ExpenseMember, LedgerExpense, LedgerRepayment } from '../../lib/expense/types';
 import type { ConflictRecord } from '../../lib/offline/conflictStore';
+import { asFields } from '../../lib/offline/fieldMerge';
 import { reopenConflict, reopenedOnLatest } from '../../lib/offline/reopenConflict';
 import { FIELD_GROUPS } from '../../lib/expense/ops';
 import { labelsOf, parseConflictPath, type ConflictEntity } from '../../lib/expenseConflictView';
@@ -182,7 +183,7 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
     const body = expenseBody(draft, evaluation.expense!);
     const edit = expenseEdit(body);
     if (!edit) {
-      if (!await save({ type: 'expense.put', id: draft.id, body })) return false;
+      if (!await save({ type: 'expense.put', id: draft.id, body, base: asFields(sheet?.fix?.body) ?? undefined })) return false;
     } else if (Object.keys(edit.changes).length > 0 && !await save({ type: 'expense.patch', id: edit.base.id, expectedVersion: edit.base.version, body: edit.changes, base: edit.base })) return false;
     if (sheet?.fix) {
       void conflicts?.resolve(sheet.fix, 'fixed');
@@ -197,7 +198,7 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
     const edit = repaymentEdit(body);
     if (edit) {
       if (Object.keys(edit.changes).length > 0 && !await save({ type: 'repayment.patch', id: edit.base.id, expectedVersion: edit.base.version, body: edit.changes, base: edit.base })) return false;
-    } else if (!await save({ type: 'repayment.put', id: draft.id, body })) return false;
+    } else if (!await save({ type: 'repayment.put', id: draft.id, body, base: asFields(repay?.fix?.body) ?? undefined })) return false;
     if (repay?.fix) void conflicts?.resolve(repay.fix, 'fixed');
     closeRepay();
     return true;

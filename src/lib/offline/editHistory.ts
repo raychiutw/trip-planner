@@ -25,8 +25,8 @@ export const stampedConflict = (c: ConflictRecord) => ({ ...withEntered(c, c.id)
 export const undoneEdit = (undone: NewQueuedOp | undefined): StampedEdit[] => (undone ? [withEntered(undone, 0)] : []);
 
 export function lastEntered(queued: readonly QueuedOp[], records: readonly ConflictRecord[]): number {
-  const kept = [...queued.map(stampedOp), ...records.map(stampedConflict)];
-  return Math.max(0, ...kept.flatMap((k) => [k, ...undoneEdit(k.undone)]).flatMap((k) => Object.values(k.entered)));
+  const stamped = [...queued.map(stampedOp), ...records.map(stampedConflict)].flatMap((k) => [k, ...undoneEdit(k.undone)]);
+  return Math.max(0, ...[...stamped, ...queued, ...records].flatMap((k) => Object.values(k.entered ?? {})));
 }
 
 export function changedFields({ body, base, unseen = [] }: Edit): string[] {
@@ -67,13 +67,10 @@ function mergeGroup(edits: readonly StampedEdit[], group: readonly string[], scr
   const body = Object.fromEntries(touched.map((f) => [f, typedValue(from[f]!, f)]));
   const isValid = (before: Fields) => {
     const merged = { ...before, ...body };
-    const matchesOneScreen = (fields: readonly string[]) => {
-      const enteredAt = Math.max(...fields.filter((f) => f in from).map((f) => from[f]!.entered[f]!));
-      return screens.filter((e) => lastEnteredIn(e, fields) === enteredAt).some((e) => {
-        const screen: Fields = { ...e.base, ...(e.body as Fields) };
-        return fields.every((f) => !(f in screen) || sameValue(merged[f], screen[f]));
-      });
-    };
+    const matchesOneScreen = (fields: readonly string[]) => screens.some((e) => {
+      const screen: Fields = { ...e.base, ...(e.body as Fields) };
+      return fields.every((f) => (f in screen ? sameValue(merged[f], screen[f]) : !touched.includes(f)));
+    });
     return fits(merged) && mustShareScreen.every((fields) => !fields.some((f) => touched.includes(f)) || matchesOneScreen(fields));
   };
   const screenBases = [latest, ...Object.values(from)].map((e) => ({ ...base, ...pick(e.base ?? {}, group) }));
@@ -87,10 +84,9 @@ function mergeFittingLatest(edits: readonly StampedEdit[], group: readonly strin
   const versionsOf = (e: StampedEdit, f: string) => [e.typedOn[f], e.seenVersions[f]];
   const lastVersions = group.filter((f) => latest.entered[f] === last).flatMap((f) => versionsOf(latest, f));
   const only = (e: StampedEdit, fields: readonly string[]): StampedEdit => ({ ...e, body: pick(e.body as Fields, fields), entered: pick(e.entered, fields) });
-  const isRetyped = (f: string) => {
-    const shared = [f, ...(spec.mustShareScreen ?? []).filter((fields) => fields.includes(f)).flat()];
-    return shared.some((g) => lastEnteredIn(latestOf(edits, [g]), [g]) > Math.max(latest.entered[f]!, latest.entered[g] ?? -Infinity));
-  };
+  const sharedWith = (f: string) => [f, ...(spec.mustShareScreen ?? []).filter((fields) => fields.includes(f)).flat()];
+  const lastInLatest = (f: string) => lastEnteredIn(latest, sharedWith(f));
+  const isRetyped = (f: string) => group.some((g) => lastEnteredIn(latestOf(edits, [g]), [g]) > Math.max(lastInLatest(f), lastInLatest(g)));
   const retyped = group.filter((f) => f in latest.entered && isRetyped(f));
   const current = only(latest, group.filter((f) => f in latest.entered && !retyped.includes(f)));
   const superseded = only(latest, retyped);
@@ -124,6 +120,12 @@ function mergeFittingLatest(edits: readonly StampedEdit[], group: readonly strin
   return { ...merged, isMixed: true, from: { ...merged.from, ...Object.fromEntries(shown) } };
 }
 
+const undoesNewerEdit = (edits: readonly StampedEdit[], latest: StampedEdit, f: string) => {
+  const value = typedValue(latest, f);
+  return !!latest.base && sameValue(value, latest.base[f])
+    && edits.some((e) => e !== latest && !!e.base && f in e.entered && !sameValue(e.base[f], value) && (e.seenVersions[f] ?? 0) > (latest.seenVersions[f] ?? 0));
+};
+
 export function combineEdits(edits: readonly StampedEdit[], spec: OfflineRebaseSpec = {}): StampedEdit {
   const typed = [...new Set(edits.flatMap((e) => Object.keys(e.entered)))];
   const original = edits.find((e) => e.base)?.base;
@@ -136,7 +138,7 @@ export function combineEdits(edits: readonly StampedEdit[], spec: OfflineRebaseS
       combined.entered[f] = latest.entered[f]!;
       Object.assign(combined.seenVersions, pick(latest.seenVersions, [f]));
       Object.assign(combined.typedOn, pick(latest.typedOn, [f]));
-      if (isMixed || !latest.base || latest.unseen?.includes(f)) combined.unseen.push(f);
+      if (isMixed || !latest.base || latest.unseen?.includes(f) || undoesNewerEdit(edits, latest, f)) combined.unseen.push(f);
     }
   }
   return { ...combined, base: original ? combined.base : null };

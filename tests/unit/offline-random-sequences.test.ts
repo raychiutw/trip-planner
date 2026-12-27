@@ -74,9 +74,11 @@ async function runSequence(seed: number) {
   let agreed: Partial<Record<Field, { value: unknown; version: number }>> = {};
   const hasAgreed = (f: Field, value: unknown) => !!agreed[f] && (writes[f].version <= agreed[f].version || agreed[f].value === value);
   const chosen = forEachField(() => new Set<unknown>());
+  const choseMineAfter = forEachField(() => 0);
   const shown: Partial<Record<Field, { value: unknown; version: number }>> = {};
   const markShown = (f: Field, value: unknown, version: number) => { if (version >= (shown[f]?.version ?? 0)) shown[f] = { value, version }; };
   let direct: EnteredAt | null = null;
+  let unpicked: ConflictRecord[] = [];
   let clock = 1_800_000_000_000;
 
   const inputAt = (field: string, stamp: number | undefined) => inputs.filter((i) => i.field === field && stamp !== undefined && i.stamp === stamp).at(-1);
@@ -101,6 +103,7 @@ async function runSequence(seed: number) {
     for (const f of FIELDS.filter((name) => name in fields)) {
       const value = fields[f];
       const input = inputAt(f, sending[f]);
+      if (unpicked.some((c) => c.fields.includes(f) && (sending[f] ?? 0) < (c.entered?.[f] ?? -Infinity))) problems.push(`${f} 的衝突留到下次才選，卻存入較早的 ${String(value)}`);
       if (!input || input.value !== value) {
         if (!chosen[f].has(value)) problems.push(`存入沒有輸入也沒有選過的 ${f}=${String(value)}`);
         continue;
@@ -112,12 +115,12 @@ async function runSequence(seed: number) {
         if (input.stillAsked && writes[f].order === null) problems.push(`${f} 的衝突還沒選就存入 ${String(value)}`);
         const { order, version } = writes[f];
         const hasReplacedShown = inputs.some((i) => i.field === f && i.shownAs === before[f] && (i === input || (i.onOldForm && i.order < input.order)));
-        const hasReplaced = sinceOldForm(input) && inputs.some((i) => i.field === f && i.order < input.order 
-          && (((i.landed || i.matched) && i.value === before[f]) || ((i.seenVersion >= version || i.value === input.shownAs) && startOf(i) === before[f])));
+        const hasReplaced = sinceOldForm(input) && (everShown(input).has(before[f]) || inputs.some((i) => i.field === f && i.order < input.order
+          && (((i.landed || i.matched) && i.value === before[f]) || ((i.seenVersion >= version || i.value === input.shownAs) && startOf(i) === before[f]))));
         const hasReplacedMySave = chosen[f].has(before[f]) || inputs.some((i) => i.field === f && i.order < input.order && i.value === before[f] && input.seenVersion <= (i.savedVersion ?? 0));
         const isShownOnOldForm = isBesideNewer && inputs.some((i) => i.onOldForm && i.order > input.order && i.onForm[f] === value);
         if (input.landed && !isShownOnOldForm) problems.push(`${f}=${String(value)} 已經存好過，又蓋掉 ${String(before[f])}`);
-        else if (order === null ? startOf(input) !== before[f] && !hasReplacedShown && !hasReplaced && !hasReplacedMySave : order > input.order) problems.push(`${f}=${String(value)} 蓋掉 ${String(before[f])}`);
+        else if (order === null ? startOf(input) !== before[f] && !hasReplacedShown && !hasReplaced && !hasReplacedMySave : order > input.order && !(isShownOnOldForm && startOf(input) === before[f])) problems.push(`${f}=${String(value)} 蓋掉 ${String(before[f])}`);
       }
       const isWholeForm = inputs.some((i) => MONEY.includes(i.field) && i.order >= input.order && i.stamp === sending[i.field] && MONEY.every((g) => i.onForm[g] === after[g]));
       if (!MONEY.includes(f) || isWholeForm) continue;
@@ -260,7 +263,7 @@ async function runSequence(seed: number) {
     const { fields, made } = type({ seen: empty, raw: empty, pending: {} }, FIELDS, Object.fromEntries(Object.entries(reopened).filter(() => chance(0.5))));
     for (const input of made.filter((i) => i.value === reopened[i.field])) inputs.splice(inputs.indexOf(input), 1);
     show('離線新增', fields);
-    await queue.enqueue({ type: 'expense.put', method: 'PUT', path: PATH, body: fields });
+    await queue.enqueue({ type: 'expense.put', method: 'PUT', path: PATH, body: fields, ...('title' in reopened && { base: reopened }) });
   };
 
   const everShown = ({ field, order, shownAs }: Input) => {
@@ -268,7 +271,7 @@ async function runSequence(seed: number) {
     for (const i of inputs.filter((e) => e.field === field && e.order < order).reverse()) if (values.has(i.value)) values.add(i.shownAs).add(startOf(i));
     return values;
   };
-  const isMyOwnSaveStillThere = ({ field, order, value }: Input) => !!row && row[field] !== value && writes[field].order !== null && writes[field].order < order;
+  const isMyOwnSaveStillThere = ({ field, order, value }: Input) => !!row && row[field] !== value && writes[field].order !== null && writes[field].order < order && choseMineAfter[field] < order;
   const firstTyped = (input: Input): Input => (!input.typedOver || input.typedOver.saved ? input : firstTyped(input.typedOver));
   const isBackToMySave = (input: Input) => inputs.some((i) => i.field === input.field && i.order < input.order && i.value === input.value && (i.savedVersion ?? 0) > firstTyped(input).seenVersion);
   const isBackToStart = (input: Input) => !isMyOwnSaveStillThere(input) && ([startOf(input), input.startedFrom].includes(input.value) || isBackToMySave(input) || (sinceOldForm(input) && everShown(input).has(input.value)));
@@ -314,7 +317,9 @@ async function runSequence(seed: number) {
       for (const input of dropped) Object.assign(input, { givenUp: true, declined: input.stamp === seen.entered?.[input.field] });
       givenUpNow.set(seen, dropped);
     }
+    unpicked = (await conflicts.list('u1')).filter((c) => c.kind === 'stale' && !picks.some(({ seen }) => seen.id === c.id));
     const { allApplied } = await inbox.resolveAll(picks);
+    unpicked = [];
     for (const input of inputs) input.stillAsked = false;
     show('  結果', { allApplied });
     const left = await conflicts.list('u1');
@@ -334,6 +339,7 @@ async function runSequence(seed: number) {
         }
       }
       if (choice !== 'mine' || deleted || !allApplied) continue;
+      for (const f of clashing(seen)) choseMineAfter[f] = lastOrder;
       for (const input of inputs) if (seen.earlier?.includes(input.field) && !(await isKept(input))) input.givenUp = true;
       if (seen.kind === 'deleteStale' && ![...pending, ...left].some((x) => x.method === 'DELETE')) problems.push('選了「仍要刪除」但沒有生效');
       if (!alone || !row || pending.length > 0 || left.length > 0) continue;

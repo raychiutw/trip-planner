@@ -114,6 +114,61 @@ describe('同一組的欄位分兩次輸入，第二次看到的是旅伴改過�
   });
 });
 
+describe('金額衝突還在清單，舊表單又存一次', () => {
+  const equal = { splitMethod: 'equal', splits: [{ memberId: 'a' }, { memberId: 'b' }] };
+
+  it('舊表單只改分攤方式：先前在同一版上輸入的每人金額還在', async () => {
+    const t = await setup('expense.patch', EXPENSE, V1);
+    await t.edit(V1, { amount: 1300, splits: exact(600, 700).splits });
+    const v2 = t.partner(equal);
+    t.dropAfter(0);
+    await t.queue.flush();
+    t.dropAfter(Infinity);
+    const opened = { ...v2, amount: 1300, splits: exact(600, 700).splits };
+    await t.edit(opened, exact(400, 900));
+    t.partner({ title: '旅伴的名稱' });
+    await t.queue.flush();
+    await t.edit(opened, { splitMethod: 'exact' });
+    await t.queue.flush();
+
+    const [conflict] = await t.list();
+    expect({ ...conflict!.base, ...(conflict!.body as object) }).toMatchObject({ amount: 1300, ...exact(400, 900) });
+    await t.inbox.resolve(conflict!, 'mine');
+    expect(t.cloud()).toMatchObject({ amount: 1300, ...exact(400, 900) });
+  });
+
+  it('不刪除後，刪除前的金額併進剛改的幣別：看著新版改的每人金額還在', async () => {
+    const t = await setup('expense.patch', EXPENSE, { ...V1, ...equal });
+    const v1 = t.cloud();
+    await t.edit(v1, { amount: 1500 });
+    await t.remove({ ...v1, amount: 1500 });
+    const v2 = t.partner({ amount: 1300, ...exact(600, 700) });
+    await t.queue.flush();
+    const [deletion] = await t.list();
+    await t.edit(v2, { splits: exact(400, 900).splits });
+    t.partner({ currency: 'TWD', ...exact(650, 650) });
+    await t.queue.flush();
+    await t.edit(v2, { currency: 'USD' });
+    await t.inbox.resolve(deletion!, 'theirs');
+
+    const [conflict] = await t.list();
+    expect({ ...conflict!.base, ...(conflict!.body as object) }).toMatchObject({ amount: 1300, currency: 'USD', ...exact(400, 900) });
+  });
+
+  it('選了「你的」，另一份舊表單又改回更早的內容：再問一次，不默默留下旅伴的', async () => {
+    const t = await setup('expense.patch', EXPENSE, V1);
+    await t.edit(V1, exact(400, 600));
+    t.partner(exact(300, 700));
+    await t.queue.flush();
+    const [conflict] = await t.list();
+    await t.edit({ ...V1, ...exact(400, 600) }, exact(500, 500));
+    await t.inbox.resolve(conflict!, 'mine');
+
+    expect(t.cloud()).toMatchObject(exact(300, 700));
+    expect(await t.list()).toMatchObject([{ kind: 'stale', body: { splits: exact(500, 500).splits }, theirs: exact(300, 700) }]);
+  });
+});
+
 describe('第一次的修改還在等你選，又存了一次舊畫面', () => {
   it.each([
     ['開著的表單，上面是自己改過的', 'A'],
@@ -316,6 +371,18 @@ describe('剛存好，畫面還是存檔前的內容', () => {
     expect(await t.list()).toMatchObject([{ kind: 'stale', body: { amount: 1000 }, theirs: { amount: 1500 } }]);
   });
 
+  it('旅伴改掉自己存的內容，看著旅伴的內容再改；旅伴又改回自己存過的內容：先問，不直接覆蓋', async () => {
+    const t = await setup('repayment.patch', '/api/trips/t1/repayments/r1', REPAYMENT);
+    await save(t, REPAYMENT, { note: '甲' });
+    const v3 = t.partner({ note: '' });
+    await t.edit(v3, { note: '乙' });
+    t.partner({ note: '甲' });
+    await t.queue.flush();
+
+    expect(t.cloud().note).toBe('甲');
+    expect(await t.list()).toMatchObject([{ kind: 'stale', body: { note: '乙' }, theirs: { note: '甲' } }]);
+  });
+
   it('自己存的還有同一組的另一欄、畫面上看不到：先問，不把舊畫面的幣別當成看過', async () => {
     const t = await setup('repayment.patch', '/api/trips/t1/repayments/r1', REPAYMENT);
     await save(t, REPAYMENT, { amount: 1200, currency: 'USD' });
@@ -361,6 +428,58 @@ describe('不刪除之後，刪除前的修改接著送出', () => {
 
     const [left] = await t.list();
     expect({ ...left!.base, ...(left!.body as object) }).toMatchObject({ amount: 1000, ...shares(1, 1) });
+  });
+});
+
+describe('刪除還在等你選，之後的修改也有衝突', () => {
+  const AMOUNTS = { before: { amount: 1200, ...exact(600, 600) }, partner: { amount: 1300, ...exact(700, 600) }, later: { amount: 1500, ...exact(700, 800) } };
+  const bothAsked = async (before: Record<string, unknown>, partner: Record<string, unknown>, later: Record<string, unknown>) => {
+    const t = await setup('expense.patch', EXPENSE, { ...V1, note: '甲' });
+    const v1 = t.cloud();
+    await t.edit(v1, { title: '我的', ...before });
+    await t.remove({ ...v1, title: '我的', ...before });
+    t.partner({ title: '旅伴' });
+    await t.queue.flush();
+    await t.edit(t.partner(partner), later);
+    t.partner({ ...Object.fromEntries(Object.keys(partner).map((f) => [f, v1[f]])), title: '我的' });
+    await t.queue.flush();
+    const [deletion, conflict] = await t.list();
+    expect([deletion!.kind, conflict!.kind]).toEqual(['deleteStale', 'stale']);
+    return { t, original: v1, conflict: conflict! };
+  };
+
+  describe.each([
+    ['備註', { note: '乙' }, { note: '丙' }, { note: '戊' }],
+    ['金額', AMOUNTS.before, AMOUNTS.partner, AMOUNTS.later],
+  ])('%s', (_what, before, partner, later) => {
+    const wantedOf = (original: Row) => Object.fromEntries(Object.keys(before).map((f) => [f, original[f]]));
+
+    it('一起選「對方的」與不刪除：留下對方的內容', async () => {
+      const { t, original } = await bothAsked(before, partner, later);
+      await t.inbox.resolveAll((await t.list()).map((seen) => ({ seen, choice: 'theirs' as const })));
+
+      expect(t.cloud()).toMatchObject(wantedOf(original));
+      expect(await t.list()).toEqual([]);
+    });
+
+    it.each(['theirs', 'mine'] as const)('先選不刪除，衝突留到下次才選 %s：刪除前的內容不會先存進去', async (choice) => {
+      const { t, original } = await bothAsked(before, partner, later);
+      await t.inbox.resolve((await t.list())[0]!, 'theirs');
+      expect(t.cloud()).toMatchObject(wantedOf(original));
+      const [left] = await t.list();
+      await t.inbox.resolve(left!, choice);
+
+      expect(t.cloud()).toMatchObject(choice === 'mine' ? later : wantedOf(original));
+      expect(await t.list()).toEqual([]);
+    });
+  });
+
+  it('刪除前改了金額與幣別，之後只重打幣別、選了「對方的」：金額先問，不直接存也不丟掉', async () => {
+    const { t, original } = await bothAsked({ currency: 'USD', ...AMOUNTS.before }, { currency: 'USD' }, { currency: 'TWD' });
+    await t.inbox.resolveAll((await t.list()).map((seen) => ({ seen, choice: 'theirs' as const })));
+
+    expect(t.cloud()).toMatchObject({ amount: original.amount, currency: 'JPY', ...exact(500, 500) });
+    expect(await t.list()).toMatchObject([{ kind: 'stale', body: { amount: 1200 }, theirs: { amount: 1000 } }]);
   });
 });
 

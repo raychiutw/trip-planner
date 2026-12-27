@@ -66,6 +66,11 @@ describe('衝突卡片內容', () => {
     expect(view.editHref).toBe('/trip/t1/expense?op=edit&sel=e1&conflict=7');
   });
 
+  it('修正被拒的新增時清空名稱：標題是未命名，不拿修正前的名稱', () => {
+    const create = { kind: 'rejected' as const, type: 'expense.put', method: 'PUT' as const, errorCode: 'DATA_VALIDATION' as const };
+    expect(describeConflict(record({ ...create, body: { ...BASE, title: null } }), ctx).title).toBe(describeConflict(record({ ...create, body: { ...BASE, title: null }, base: null }), ctx).title);
+  });
+
   it('被拒絕的還款：修正連到修正還款的視窗', () => {
     const body = { currency: 'KRW', amount: 700, fromId: 'a', toId: 'b', date: '2027-03-13', note: null };
     const view = describeConflict(record({ kind: 'rejected', method: 'PUT', path: '/api/trips/t1/repayments/r1', body, base: null, errorCode: 'DATA_VALIDATION', reason: 'CURRENCY_NOT_ALLOWED' }), ctx);

@@ -24,13 +24,13 @@ type MemberFields = Omit<ExpenseMember, 'id' | 'version'>;
 type MemberCreate = Pick<MemberFields, 'name'> & Partial<MemberFields>;
 
 export type LedgerOp =
-  | { type: 'expense.put'; id: string; body: ExpenseCreate }
+  | { type: 'expense.put'; id: string; body: ExpenseCreate; base?: Record<string, unknown> }
   | { type: 'expense.patch'; id: string; expectedVersion: number; body: Partial<ExpenseFields>; base?: LedgerExpense }
   | { type: 'expense.delete'; id: string; expectedVersion: number }
   | { type: 'expenseMember.put'; id: string; body: MemberCreate }
   | { type: 'expenseMember.patch'; id: string; expectedVersion: number; body: Partial<MemberFields>; base?: ExpenseMember }
   | { type: 'expenseMember.delete'; id: string; expectedVersion: number }
-  | { type: 'repayment.put'; id: string; body: RepaymentCreate }
+  | { type: 'repayment.put'; id: string; body: RepaymentCreate; base?: Record<string, unknown> }
   | { type: 'repayment.patch'; id: string; expectedVersion: number; body: Partial<RepaymentFields>; base?: LedgerRepayment }
   | { type: 'repayment.delete'; id: string; expectedVersion: number };
 
@@ -66,7 +66,7 @@ function toRequest(tripId: string, op: LedgerOp, base?: Record<string, unknown>)
     case 'expense.put':
     case 'expenseMember.put':
     case 'repayment.put':
-      return { type: op.type, method: 'PUT' as const, path, body: op.body };
+      return { type: op.type, method: 'PUT' as const, path, body: op.body, ...('base' in op && op.base ? { base: op.base } : {}) };
     case 'expense.patch':
     case 'expenseMember.patch':
     case 'repayment.patch':

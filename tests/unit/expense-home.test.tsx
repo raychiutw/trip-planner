@@ -483,7 +483,7 @@ describe('衝突待處理的「修正…」', () => {
     fireEvent.change(within(dialog).getByRole('textbox', { name: '金額' }), { target: { value: '4000' } });
     fireEvent.click(within(dialog).getByRole('button', { name: '儲存' }));
     await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
-    expect(submit.mock.calls[0]![0]).toMatchObject({ type: 'expense.put', id: NEW, body: { currency: 'JPY', amount: 4000, title: '藥妝店' } });
+    expect(submit.mock.calls[0]![0]).toMatchObject({ type: 'expense.put', id: NEW, body: { currency: 'JPY', amount: 4000, title: '藥妝店' }, base: conflict.body });
     await vi.waitFor(() => expect(resolve).toHaveBeenCalledWith(conflict, 'fixed'));
   });
 
@@ -756,7 +756,7 @@ describe('記一筆還款', () => {
     const dialog = screen.getByRole('dialog', { name: '修正還款' });
     expect(within(dialog).getByRole('textbox', { name: '備註' })).toHaveValue('現金');
     fireEvent.click(within(dialog).getByRole('button', { name: '儲存' }));
-    await vi.waitFor(() => expect(submit).toHaveBeenCalledWith({ type: 'repayment.put', id: 'r9', body: { currency: 'JPY', amount: 700, fromId: B, toId: A, date: '2027-03-13', note: '現金' } }));
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledWith({ type: 'repayment.put', id: 'r9', body: { currency: 'JPY', amount: 700, fromId: B, toId: A, date: '2027-03-13', note: '現金' }, base: conflict.body }));
     await vi.waitFor(() => expect(resolve).toHaveBeenCalledWith(conflict, 'fixed'));
   });
 

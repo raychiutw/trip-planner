@@ -50,10 +50,11 @@ function laterEdits(op: QueuedOp, queued: readonly QueuedOp[], editType = op.typ
 
 function combineRefixedCreate(create: NewConflict, notFound: readonly ConflictRecord[], spec: ConflictAwareSpec): NewConflict {
   const [last] = notFound.slice(-1);
-  if (!last?.base) return create;
+  const opened = create.base ?? last?.base;
+  if (!opened) return create;
   const fixed = asFields(create.body) ?? {};
   const missed = notFound.map(stampedConflict);
-  const body = refixedBody(fixed, last.base, missed, spec);
+  const body = refixedBody(fixed, opened, missed, spec);
   return { ...create, body, entered: pick(Object.assign({}, ...missed.map((e) => e.entered)) as EnteredAt, dirtyFields(fixed, body)) };
 }
 
