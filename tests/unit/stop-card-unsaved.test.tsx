@@ -23,7 +23,7 @@ const other: TimelineEntryData = { id: 2, version: 1, startTime: '12:00', endTim
 let server: TimelineEntryData[];
 let show: (events: TimelineEntryData[]) => void;
 let go: (path: string) => void;
-let canEdit = true;
+let canEdit: boolean | null = true;
 
 function Timeline() {
   const [events, setEvents] = useState(server);
@@ -329,6 +329,21 @@ describe('離開之後才知道沒存到', () => {
     expect(editor()).toBeNull();
     expect(unsavedEdits.any()).toBe(false);
     expect(mutations.updateEntry).toHaveBeenCalledTimes(1);
+  });
+
+  it('權限還在載入：先不取走草稿，載入後才帶回來', async () => {
+    mutations.updateEntryPoi.mockImplementationOnce(() => fail(500));
+    open();
+    editNote('改走小路');
+    await leave();
+    canEdit = null;
+    await home();
+    expect(noteInput()).toBeNull();
+    expect(unsavedEdits.count()).toBe(1);
+    canEdit = true;
+    await act(async () => show([...server]));
+    expect(noteInput()!.value).toBe('改走小路');
+    expect(noteInput()!.readOnly).toBe(false);
   });
 
   it('離開後才被改成只能檢視：回去看得到沒存到的備註，可以複製，不能再改', async () => {

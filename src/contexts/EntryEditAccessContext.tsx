@@ -7,5 +7,6 @@
  */
 import { createContext, useContext } from 'react';
 
-export const EntryEditAccessContext = createContext<boolean>(false);
-export const useCanEditEntries = () => useContext(EntryEditAccessContext);
+export const EntryEditAccessContext = createContext<boolean | null>(false);
+export const useCanEditEntries = () => useContext(EntryEditAccessContext) === true;
+export const useIsViewOnly = () => useContext(EntryEditAccessContext) === false;

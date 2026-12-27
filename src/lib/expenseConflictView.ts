@@ -90,7 +90,11 @@ function splitDetail(fields: Fields, ctx: ConflictViewContext): string {
   return splits.map(({ memberId, value }) => `${ctx.memberName(memberId) ?? '已刪除的成員'}${share(value)}`).join('、');
 }
 
-const hasSameSplit = (a: Fields, b: Fields) => sameValue(a.splitMethod, b.splitMethod) && sameValue(a.splits, b.splits);
+const splitsOf = ({ splits }: Fields) => (Array.isArray(splits) ? [...(splits as { memberId: string }[])].sort((a, b) => a.memberId.localeCompare(b.memberId)) : null);
+const isSplitDifferent = (a: Fields, b: Fields) => {
+  const [mine, theirs] = [splitsOf(a), splitsOf(b)];
+  return !!mine && !!theirs && !(sameValue(a.splitMethod, b.splitMethod) && sameValue(mine, theirs));
+};
 
 function moneyLines(fields: Fields, ctx: ConflictViewContext): string[] {
   const amount = typeof fields.amount === 'number' && typeof fields.currency === 'string' ? formatMoney(fields.amount, fields.currency, ctx.currencies) : '';
@@ -198,13 +202,12 @@ export function describeConflict(c: ConflictRecord, ctx: ConflictViewContext): C
   if (c.kind === 'deleteStale') {
     view.kindLabel = `刪除與修改衝突 · ${entityLabel}`;
     const changed = Object.keys(theirs).filter((f) => !isMeta(f) && !sameValue(theirs[f], base[f]));
-    const moneyChanged = changed.some((f) => (EXPENSE_MONEY_FIELDS as readonly string[]).includes(f));
-    const isOnlySplit = moneyChanged && entity === 'expense' && sameValue(base.amount, theirs.amount) && sameValue(base.currency, theirs.currency);
-    const theirsLines = isOnlySplit
-      ? [`分攤：${splitSummary(theirs)}，${splitDetail(theirs, ctx)}`]
-      : moneyChanged && entity !== 'expenseMember'
-      ? [`${moneyLines(base, ctx)[0] ?? ''} → ${moneyLines(theirs, ctx)[0] ?? ''}`]
-      : changed.filter((f) => section || FIELD_LABEL[f]).map((f) => `${labelOf(f)}：${valueOf(f, theirs[f])}`);
+    const isMoney = (f: string) => entity !== 'expenseMember' && ['amount', 'currency', 'splitMethod', 'splits'].includes(f);
+    const theirsLines = [
+      ...(changed.some((f) => isMoney(f) && !f.startsWith('split')) ? [`${moneyLines(base, ctx)[0] ?? ''} → ${moneyLines(theirs, ctx)[0] ?? ''}`] : []),
+      ...(entity === 'expense' && isSplitDifferent(base, theirs) ? [`分攤：${splitSummary(theirs)}，${splitDetail(theirs, ctx)}`] : []),
+      ...changed.filter((f) => !isMoney(f) && (section || FIELD_LABEL[f])).map((f) => `${labelOf(f)}：${valueOf(f, theirs[f])}`),
+    ];
     view.groups = [{ label: '', mine: ['刪除這筆'], theirs: theirsLines.length ? theirsLines : ['保留這筆'] }];
     view.choices = ['mine', 'theirs'];
     return view;
@@ -214,7 +217,7 @@ export function describeConflict(c: ConflictRecord, ctx: ConflictViewContext): C
   const money = c.fields.filter((f) => (EXPENSE_MONEY_FIELDS as readonly string[]).includes(f));
   if (money.length > 0) {
     view.groups.push({ label: money.length > 1 ? '金額與分攤（一起選）' : (FIELD_LABEL[money[0]!] ?? money[0]!), mine: moneyLines(mineView, ctx), theirs: moneyLines(theirs, ctx) });
-    if (entity === 'expense' && !hasSameSplit(mineView, theirs)) view.groups.push({ label: '每人', mine: [splitDetail(mineView, ctx)], theirs: [splitDetail(theirs, ctx)] });
+    if (entity === 'expense' && isSplitDifferent(mineView, theirs)) view.groups.push({ label: '每人', mine: [splitDetail(mineView, ctx)], theirs: [splitDetail(theirs, ctx)] });
   }
   for (const f of c.fields.filter((x) => !money.includes(x))) {
     view.groups.push({ label: labelOf(f), mine: [valueOf(f, mineView[f])], theirs: [valueOf(f, theirs[f])] });

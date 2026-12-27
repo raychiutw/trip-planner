@@ -58,6 +58,21 @@ describe('衝突卡片內容', () => {
     expect(view.groups).toHaveLength(1);
   });
 
+  it('分攤只有順序不同、或一邊沒有分攤資料：不列每個人', () => {
+    for (const splits of [[...BASE.splits].reverse(), undefined]) {
+      const view = describeConflict(record({ body: { amount: 12500, expectedVersion: 3 }, theirs: { ...BASE, amount: 13000, splits, version: 4 }, fields: ['amount', 'splits'] }), ctx);
+      expect(view.groups).toHaveLength(1);
+    }
+  });
+
+  it('要刪除的支出，旅伴改了金額、分攤和名稱：全部列出', () => {
+    const theirs = { ...BASE, title: '宵夜', amount: 9000, splits: BASE.splits.slice(0, 1), version: 4 };
+    const [money, split, ...others] = describeConflict(record({ kind: 'deleteStale', method: 'DELETE', theirs }), ctx).groups[0]!.theirs;
+    expect(money).toMatch(/12,000 → .*9,000/);
+    expect(split).toMatch(/^分攤：/);
+    expect(others).toEqual(['名稱：宵夜']);
+  });
+
   it('要刪除的支出，旅伴只改了分攤：說明分攤，不寫成金額沒變', () => {
     const theirs = { ...BASE, splitMethod: 'shares', splits: [{ memberId: 'a', value: 2 }, { memberId: 'b', value: 1 }], version: 4 };
     const view = describeConflict(record({ kind: 'deleteStale', method: 'DELETE', theirs }), ctx);

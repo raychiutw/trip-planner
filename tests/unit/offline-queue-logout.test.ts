@@ -53,4 +53,23 @@ describe('登出清除離線佇列', () => {
     await saving;
     expect(await store.savedFields('u1', path)).toEqual({});
   });
+
+  it('等鎖時登出，別的分頁重新登入同一個帳號並排入修改：不清掉新排入的', async () => {
+    const store = createMemoryQueueStore();
+    const conflicts = createMemoryConflictStore();
+    let release = () => {};
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    const openTab = () => createOfflineQueue({ send: async () => ({}), store, conflicts, ops: EXPENSE_OFFLINE_OPS, lock: async (_name, fn) => { await held; return fn(); } });
+    const [tabA, tabB] = [openTab(), openTab()];
+    const edit = (id: string) => ({ type: 'expense.patch', method: 'PATCH' as const, path: `/api/trips/t1/expenses/${id}`, body: { amount: 1200, expectedVersion: 1 }, base: { amount: 1000, version: 1 } });
+    await tabA.setAccount('u1');
+    const saving = tabA.markSaved(edit('e1'));
+    await new Promise((resolve) => { setTimeout(resolve); });
+    await tabA.logout();
+    await tabB.setAccount('u1');
+    await tabB.enqueue(edit('e2'));
+    release();
+    await saving;
+    expect(await store.list('u1')).toHaveLength(1);
+  });
 });

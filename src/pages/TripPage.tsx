@@ -491,21 +491,14 @@ function TripPage({ tripId: propTripId, noShell = false, usePortalMain = false, 
   }, [activeTripId, dayOptions, allDays]);
 
   useEffect(() => {
-    if (!activeTripId || !myTrips) return;
-    if (!canEditEntries) {
-      const lost = unsavedEdits.ofTrip(activeTripId);
-      lost.forEach(unsavedEdits.take);
-      if (lost.length > 0) showToast('你沒有編輯這趟行程的權限，你的修改無法儲存。', 'error', 10_000);
-      return;
-    }
-    if (loading || dayNums.length === 0) return;
+    if (!activeTripId || !myTrips || loading || dayNums.length === 0) return;
     const stops = new Set(dayNums.flatMap((n) => allDays[n]?.timeline.map((stop) => stop.id) ?? []));
     for (const edit of unsavedEdits.ofTrip(activeTripId)) {
       if (stops.has(edit.entryId)) continue;
       unsavedEdits.take(edit);
       showToast('此停留點已被刪除，你的修改無法儲存。', 'error', 10_000);
     }
-  }, [loading, activeTripId, myTrips, canEditEntries, dayNums, allDays]);
+  }, [loading, activeTripId, myTrips, dayNums, allDays]);
 
   /* --- Pins for TripMapRail (hoisted out of JSX IIFE for AppShell sheet slot) --- */
   const mapRailData = useMemo(() => {
@@ -892,7 +885,7 @@ function TripPage({ tripId: propTripId, noShell = false, usePortalMain = false, 
   // v2.10 Wave 1：TripDaysContext 提供 ⎘/⇅ popover 用的 DayOption[] 給 RailRow。
   const wrappedMain = (
     <TripIdContext.Provider value={activeTripId}>
-      <EntryEditAccessContext.Provider value={canEditEntries}>
+      <EntryEditAccessContext.Provider value={myTrips ? canEditEntries : null}>
         <TripDaysContext.Provider value={dayOptions}>
           <TripSegmentsContext.Provider value={tripSegmentsContextValue}>
             {mainContent}

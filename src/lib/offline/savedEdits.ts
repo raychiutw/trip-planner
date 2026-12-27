@@ -44,6 +44,8 @@ export function createSavedEdits({ store, conflicts, specOf, onNotAdopted }: Off
       if (left) await store.replace(accountId, left);
       else await store.remove(accountId, queued.seq);
     }
+    const later = (await store.list(accountId)).filter((q) => q.seq !== seq && q.method === 'PATCH' && rowPath(q.path) === done.path);
+    const retypedLater = new Set(later.flatMap((q) => Object.keys(stampedOp(q).entered)));
     let sending = false;
     for (const record of (await conflicts?.list(accountId)) ?? []) {
       if (rowPath(record.path) !== done.path) continue;
@@ -51,7 +53,7 @@ export function createSavedEdits({ store, conflicts, specOf, onNotAdopted }: Off
       if (record.undone) await conflicts?.apply(accountId, { put: { ...record, undone } });
       const after = record.method === 'PATCH' ? withoutSaved(record, done, specOf(record.type), Object.keys(written)) : null;
       if (!after) continue;
-      const dropped = wroteToServer ? notAdopted(record, after, done) : [];
+      const dropped = wroteToServer ? notAdopted(record, after, done).filter((f) => !retypedLater.has(f)) : [];
       if (dropped.length > 0) onNotAdopted?.(record, dropped);
       if (after !== 'empty' && 'keep' in after) {
         await conflicts?.apply(accountId, { put: after.keep });
