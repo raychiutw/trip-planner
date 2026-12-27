@@ -23,6 +23,8 @@ export function jwkThumbprint(jwk: PublicJwk): Promise<string> {
   return sha256Base64Url(JSON.stringify({ crv: jwk.crv, kty: jwk.kty, x: jwk.x, y: jwk.y }));
 }
 
+export const keyThumbprint = async (keyPair: CryptoKeyPair): Promise<string> => jwkThumbprint(await exportPublicJwk(keyPair));
+
 export interface DpopProofInput {
   keyPair: CryptoKeyPair;
   method: string;

@@ -7,6 +7,7 @@ vi.unmock('../../src/lib/auth');
 import { userFromIdToken } from '../../src/lib/auth/idToken';
 import { createAuthClient } from '../../src/lib/auth/client';
 import { createMemoryAuthStorage } from '../../src/lib/auth/storage';
+import { swapRefreshToken } from './__helpers__/fake-oauth-api';
 import { generateDpopKeyPair } from '../../src/lib/auth/dpop';
 
 const b64u = (o: unknown) => btoa(JSON.stringify(o)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -97,7 +98,7 @@ describe('清憑證一律清掉共享的使用者（非 logoutSession 的路徑�
 
   it('restoreSession 發現只剩一半殘留', async () => {
     const storage = createMemoryAuthStorage();
-    await storage.saveRefreshToken('rt-orphan'); // 有 refresh token、沒有金鑰
+    await swapRefreshToken(storage, 'rt-orphan'); // 有 refresh token、沒有金鑰
     const c = createAuthClient({ apiBase: 'https://api.test', storage, fetch: (async () => new Response('{}')) as unknown as typeof fetch, lock: (fn) => fn() });
     const get = await seed();
     expect(await c.restoreSession()).toBe(false);

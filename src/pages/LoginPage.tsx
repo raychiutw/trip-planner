@@ -10,7 +10,7 @@
  *   ?redirect_after=/path → 成功登入後 navigate 此 path（已 sanitize 內部 path only）
  *   ?invitation=token → 登入後接受邀請；失敗回原邀請頁顯示結果
  */
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import AuthTitleBar from '../components/auth/AuthTitleBar';
 import ErrorBanner from '../components/shared/ErrorBanner';
@@ -18,7 +18,9 @@ import PasswordToggle, { usePasswordVisibility } from '../components/auth/Passwo
 import { jsonData, typedApiRaw } from '../lib/api/typed';
 import { getNewApiAuth } from '../lib/auth';
 import { classifyLoginError, type LoginErrorKind } from '../lib/auth/loginError';
-import { resetCurrentUserCache } from '../lib/currentUserCache';
+import { invitationPathOf, reloadAsSignedInAccount, rememberSignedInAccount } from '../lib/signedInAccount';
+import { useStoredLoginCheck } from '../hooks/useStoredLoginCheck';
+import type { StoredLogin } from '../lib/auth/client';
 import { sanitizeRedirectAfter } from '../lib/redirect';
 
 const SCOPED_STYLES = `
@@ -201,7 +203,7 @@ export default function LoginPage() {
   const verifyError = params.get('verify_error');
   const redirectAfter = sanitizeRedirectAfter(params.get('redirect_after'));
   const invitationToken = params.get('invitation');
-  const invitationPath = invitationToken ? `/invite?token=${encodeURIComponent(invitationToken)}` : null;
+  const invitationPath = invitationPathOf(invitationToken);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -213,6 +215,10 @@ export default function LoginPage() {
   const credentialError = banner?.credential === true;
   const setBannerError = (message: string | null, credential = false) => setBanner(message === null ? null : { message, credential });
   const [lockedRetryAfter, setLockedRetryAfter] = useState<number | null>(null);
+  const [isSignedInElsewhere, setIsSignedInElsewhere] = useState(false);
+  useStoredLoginCheck(useCallback((stored: StoredLogin) => {
+    setIsSignedInElsewhere(!getNewApiAuth().isAuthenticated() && (stored === 'mine' || stored === 'unclaimed'));
+  }, []));
   const lockoutHeadingRef = useRef<HTMLHeadingElement>(null);
   const isLocked = lockedRetryAfter !== null;
   // v2.33.47 round 7b LOW: lazy init via useState — 之前 mount-effect read 後
@@ -243,8 +249,7 @@ export default function LoginPage() {
     pwd: string,
   ): Promise<{ ok: true } | { ok: false; error: LoginErrorKind }> {
     try {
-      await getNewApiAuth().login(trimmedEmail, pwd);
-      resetCurrentUserCache(); // 換了身分：不可沿用登入前共享的使用者
+      await rememberSignedInAccount(await getNewApiAuth().login(trimmedEmail, pwd)); // 換了身分：不可沿用登入前共享的使用者
       return { ok: true };
     } catch (err) {
       return { ok: false, error: classifyLoginError(err, { statusFallback: false }) };
@@ -428,6 +433,13 @@ export default function LoginPage() {
           </div>
         )}
 
+        {isSignedInElsewhere && (
+          <ErrorBanner
+            message="這個瀏覽器已經登入，重新載入即可繼續使用。"
+            testId="login-elsewhere"
+            action={{ label: '重新載入', onClick: reloadAsSignedInAccount }}
+          />
+        )}
         {bannerError && <ErrorBanner message={bannerError} testId="login-banner-error" />}
 
         <form className="tp-form tp-form--auth" onSubmit={handleSubmit} noValidate>

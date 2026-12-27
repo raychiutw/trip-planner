@@ -9,7 +9,7 @@ vi.unmock('../../src/lib/auth');
 import { render, renderHook, fireEvent, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { IDBFactory } from 'fake-indexeddb';
-import { createFakeOAuthApi, FAKE_API_BASE, FAKE_EMAIL, FAKE_PASSWORD } from './__helpers__/fake-oauth-api';
+import { createFakeOAuthApi, FAKE_API_BASE, FAKE_EMAIL, FAKE_OTHER_EMAIL, FAKE_PASSWORD, swapRefreshToken } from './__helpers__/fake-oauth-api';
 
 const navigateMock = vi.fn();
 vi.mock('react-router-dom', async () => {
@@ -91,7 +91,7 @@ describe('apiClient 走新 api', () => {
     await auth.getNewApiAuth()!.login(FAKE_EMAIL, FAKE_PASSWORD);
     api.expireAccessTokens();
     const storage = auth.createIdbAuthStorage({ indexedDB: idb });
-    await storage.saveRefreshToken('garbage'); // api 端視為未知 → invalid_grant
+    await swapRefreshToken(storage, 'garbage'); // api 端視為未知 → invalid_grant
     await expect(apiClient.apiFetch('/me')).rejects.toMatchObject({ code: 'AUTH_REQUIRED', status: 401 });
     expect(api.state.refreshCalls).toBe(1); // 只 refresh 一次
     expect(assign).toHaveBeenCalledWith('/login?redirect_after=' + encodeURIComponent('/trips?selected=x'));
@@ -184,7 +184,7 @@ describe('useCurrentUser 走新 api', () => {
     vi.resetModules();
     const assign = vi.fn();
     vi.stubGlobal('location', { pathname: '/', search: '', assign });
-    await storage.saveRefreshToken('garbage'); // api 端視為未知 → invalid_grant
+    await swapRefreshToken(storage, 'garbage'); // api 端視為未知 → invalid_grant
     const { fetchCurrentUserViaNewApi, auth } = await probe();
     const res = await fetchCurrentUserViaNewApi(auth);
     expect(res.status).toBe(401);
@@ -275,5 +275,96 @@ describe('LoginPage 走新 api 第一方登入', () => {
     await renderLogin();
     submit(FAKE_EMAIL, FAKE_PASSWORD);
     await waitFor(() => expect(screen.getByTestId('login-banner-error').textContent).toContain('網路連線失敗'));
+  });
+});
+
+describe('別的分頁換了登入 (#1947)', () => {
+  const loginInAnotherTab = async (auth: typeof import('../../src/lib/auth'), email: string) => {
+    const other = auth.createAuthClient({ apiBase: FAKE_API_BASE, storage: auth.createIdbAuthStorage({ indexedDB: idb }), fetch: api.fetch });
+    await other.login(email, FAKE_PASSWORD);
+    return other;
+  };
+  const stubLocation = (pathname: string, search = '') => {
+    const location = { pathname, search, assign: vi.fn(), reload: vi.fn() };
+    vi.stubGlobal('location', location);
+    return location;
+  };
+  const focusTab = () => fireEvent(window, new Event('focus'));
+
+  it('換成別的帳號：說明並提供重新載入，頁面留在原使用者、不導去登入頁，內容不送出', async () => {
+    const { auth, apiClient } = await boot();
+    const location = stubLocation('/trips', '?selected=x');
+    await auth.getNewApiAuth().login(FAKE_EMAIL, FAKE_PASSWORD);
+    const { useCurrentUser } = await import('../../src/hooks/useCurrentUser');
+    const { ServerStatusBanner } = await import('../../src/components/ServerStatusBanner');
+    const { AUTH_HINT_KEY } = await import('../../src/lib/authHint');
+    const first = renderHook(() => useCurrentUser());
+    await waitFor(() => expect(first.result.current.user).toMatchObject({ email: FAKE_EMAIL }));
+    render(<ServerStatusBanner />);
+
+    const other = await loginInAnotherTab(auth, FAKE_OTHER_EMAIL);
+    api.expireAccessTokens();
+    await expect(apiClient.apiFetch('/me', { method: 'PATCH', body: 'A 的內容' })).rejects.toMatchObject({ status: 401 });
+
+    expect((await screen.findByTestId('account-changed-banner')).textContent).toContain('別的帳號');
+    expect(location.assign).not.toHaveBeenCalled();
+    const again = renderHook(() => useCurrentUser());
+    await waitFor(() => expect(again.result.current.user).not.toBeUndefined());
+    expect(again.result.current.user).toMatchObject({ email: FAKE_EMAIL });
+    expect(localStorage.getItem(AUTH_HINT_KEY)).toBe('1');
+    expect(await (await other.apiFetch('/api/me')).json()).toMatchObject({ email: FAKE_OTHER_EMAIL });
+
+    fireEvent.click(screen.getByRole('button', { name: '重新載入' }));
+    expect(location.reload).toHaveBeenCalledOnce();
+  });
+
+  it('切回分頁就發現換了帳號，不必等到存檔；自己的帳號登入回來就收起', async () => {
+    const { auth } = await boot();
+    stubLocation('/trips');
+    await auth.getNewApiAuth().login(FAKE_EMAIL, FAKE_PASSWORD);
+    const { useStoredLoginCheck } = await import('../../src/hooks/useStoredLoginCheck');
+    const { ServerStatusBanner } = await import('../../src/components/ServerStatusBanner');
+    const Host = () => { useStoredLoginCheck(); return <ServerStatusBanner />; };
+    render(<Host />);
+    await loginInAnotherTab(auth, FAKE_OTHER_EMAIL);
+    const sent = api.requests.length;
+    focusTab();
+    expect(await screen.findByTestId('account-changed-banner')).toBeTruthy();
+    expect(api.requests).toHaveLength(sent);
+    await loginInAnotherTab(auth, FAKE_EMAIL);
+    focusTab();
+    await waitFor(() => expect(screen.queryByTestId('account-changed-banner')).toBeNull());
+  });
+
+  it.each([
+    ['redirect_after=%2Fexplore', '/explore'],
+    ['redirect_after=%2F%2Fevil.test', '/trips'],
+    ['invitation=a%2Fb', '/invite?token=a%2Fb'],
+    ['', '/trips'],
+  ])('停在登入頁（%s）時別的分頁登入了：提供重新載入，前往 %s', async (query, target) => {
+    const { auth } = await boot();
+    const location = stubLocation('/login', query && `?${query}`);
+    const { default: LoginPage } = await import('../../src/pages/LoginPage');
+    render(<MemoryRouter initialEntries={[`/login?${query}`]}><LoginPage /></MemoryRouter>);
+    focusTab();
+    await loginInAnotherTab(auth, FAKE_OTHER_EMAIL);
+    expect(screen.queryByTestId('login-elsewhere')).toBeNull();
+    focusTab();
+    expect((await screen.findByTestId('login-elsewhere')).textContent).toContain('已經登入');
+    fireEvent.click(screen.getByRole('button', { name: '重新載入' }));
+    expect(location.assign).toHaveBeenCalledWith(target);
+  });
+
+  it('登入成功就更新瀏覽器記住的帳號，不等下次讀到使用者資料', async () => {
+    await boot();
+    const { createIdbQueueStore } = await import('../../src/lib/offline/queueStore');
+    await createIdbQueueStore().setAccountId('前一個帳號');
+    const { default: LoginPage } = await import('../../src/pages/LoginPage');
+    render(<MemoryRouter initialEntries={['/login']}><LoginPage /></MemoryRouter>);
+    fireEvent.change(screen.getByTestId('login-email'), { target: { value: FAKE_OTHER_EMAIL } });
+    fireEvent.change(screen.getByTestId('login-password'), { target: { value: FAKE_PASSWORD } });
+    fireEvent.click(screen.getByTestId('login-submit'));
+    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith('/trips'));
+    expect(await createIdbQueueStore().getAccountId()).toBe(FAKE_OTHER_EMAIL);
   });
 });

@@ -9,6 +9,7 @@
 const TTL_MS = 30_000;
 
 let entry: { promise: Promise<unknown>; at: number } | null = null;
+let lastUser: unknown = null;
 
 export function getCachedCurrentUser<T>(): Promise<T> | null {
   return entry && Date.now() - entry.at < TTL_MS ? (entry.promise as Promise<T>) : null;
@@ -17,7 +18,18 @@ export function getCachedCurrentUser<T>(): Promise<T> | null {
 export function setCachedCurrentUser<T>(promise: Promise<T | null>): void {
   const mine = { promise, at: Date.now() };
   entry = mine;
-  void promise.then((u) => { if (u === null && entry === mine) entry = null; }, () => { if (entry === mine) entry = null; });
+  void promise.then((u) => {
+    if (entry !== mine) return;
+    if (u === null) entry = null;
+    else lastUser = u;
+  }, () => { if (entry === mine) entry = null; });
+}
+
+export const lastCurrentUser = <T>(): T | null => lastUser as T | null;
+
+export function forgetCurrentUser(): void {
+  entry = null;
+  lastUser = null;
 }
 
 export function resetCurrentUserCache(): void {

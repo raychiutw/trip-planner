@@ -3,7 +3,7 @@
  * 撤銷請求失敗（網路等）不阻擋本機登出。
  */
 import { getNewApiAuth } from './auth';
-import { resetCurrentUserCache } from './currentUserCache';
+import { forgetCurrentUser } from './currentUserCache';
 import { getOfflineQueue, getReadCache } from './offline';
 import { clearLocalLedgers } from './expense';
 import { unsavedEdits } from './unsavedEdits';
@@ -26,7 +26,7 @@ export async function logoutSession(): Promise<void> {
   try {
     await getNewApiAuth().logout();
   } finally {
-    resetCurrentUserCache();
+    forgetCurrentUser();
     unsavedEdits.clear();
   }
   await Promise.all([clearApiCache(), quietly(() => getOfflineQueue().logout()), quietly(() => getReadCache().clearAll()), quietly(clearLocalLedgers)]);
