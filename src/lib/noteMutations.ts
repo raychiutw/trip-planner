@@ -2,6 +2,7 @@ import { typedApi, unwrap } from './api/typed';
 import { noteBase, snakeNoteFields } from './noteForms';
 import { getOfflineQueue } from './offline';
 import type { NewQueuedOp } from './offline/queueStore';
+import { withStaleVersionIfUnseen } from './offline/rebase';
 import { resolveTempId, sendOrQueue } from './offline/sendOrQueue';
 import { newTempId, optimisticNoteRow } from './offline/tripOfflineOps';
 
@@ -85,7 +86,10 @@ export async function updateNote<T>(
   const { accountId } = queue.getSnapshot();
   const change: NewQueuedOp = { type: 'note.update', method: 'PATCH', path: notePath(tripId, section, rowId), body, base: noteBase(section, row), args: { tripId, section, rowId } };
   const stamped = queue.stamp(change);
-  const sent = await sendOrQueue(change, async () => unwrap(await ROUTES[section].update(tripId, String(rowId), body)) as T, stamped);
+  const sent = await sendOrQueue(change, async () => {
+    const { body: checked } = withStaleVersionIfUnseen(await stamped, queue.specOf(change.type));
+    return unwrap(await ROUTES[section].update(tripId, String(rowId), checked as FieldPatch)) as T;
+  }, stamped);
   if (!sent.queued) void stamped.then((op) => queue.markSaved(op, accountId)).catch(() => undefined);
   return sent.queued ? ({ ...row, id: rowId, ...fields } as T) : sent.result;
 }

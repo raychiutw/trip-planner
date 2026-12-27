@@ -280,6 +280,18 @@ describe('編輯', () => {
     expect(writes.map((w) => w.body)).toEqual([{ note: '靠窗', expectedVersion: 3 }, { note: '靠窗', expectedVersion: 4 }]);
   });
 
+  it('旅伴先改過，但讀不到最新內容：不說再按一次就會存', async () => {
+    onWrite = () => {
+      notes.flights = [];
+      throw new ApiError('STALE_ENTRY', 409);
+    };
+    renderNotes('flights');
+    await openRow(1);
+    type('note', '靠窗');
+    submit();
+    expect(await screen.findByTestId('note-sheet-error')).toHaveTextContent('旅伴剛改過或刪掉這一則，現在讀不到最新內容。你輸入的內容還在，請稍後再試。');
+  });
+
   it('編輯中畫面更新成旅伴的新內容：改到同一欄時仍先說明，不直接蓋掉', async () => {
     onWrite = ({ body }) => {
       if (body!.expectedVersion === 3) throw new ApiError('STALE_ENTRY', 409);

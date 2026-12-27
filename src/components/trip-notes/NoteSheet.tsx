@@ -41,7 +41,9 @@ export default function NoteSheet({ tripId, spec, row, month, onSaved, onDeleted
       if (err instanceof ApiError && err.code === 'STALE_ENTRY') {
         const latest = await onStale();
         if (latest) setSeen(latest);
-        setError('旅伴剛改過這一則。你輸入的內容還在，再按一次就會存成你的版本。');
+        setError(latest
+          ? '旅伴剛改過這一則。你輸入的內容還在，再按一次就會存成你的版本。'
+          : '旅伴剛改過或刪掉這一則，現在讀不到最新內容。你輸入的內容還在，請稍後再試。');
       } else {
         setError(`${fallback}，輸入的內容還在。${err instanceof Error ? err.message : ''}`);
       }

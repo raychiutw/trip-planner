@@ -324,6 +324,20 @@ describe('筆記走真正的離線路徑', () => {
     expect(rows[NOTE]).toMatchObject({ phone: '最後決定' });
   });
 
+  it('畫面還是自己的內容配旅伴的新版本時，線上再改同一欄：先說明，看過旅伴的內容才蓋掉', async () => {
+    await offlineEdit({ phone: '1' });
+    partner(NOTE, { phone: '旅伴' });
+    online = true;
+    const screen = await readNote();
+    expect(screen).toMatchObject({ phone: '1', version: 4 });
+    await sync();
+    await expect(updateNote('t1', 'lodgings', screen, { phone: '2' })).rejects.toMatchObject({ code: 'STALE_ENTRY' });
+    expect(rows[NOTE]).toMatchObject({ phone: '旅伴' });
+    expect(await conflicts()).toHaveLength(1);
+    await change({ phone: '2' });
+    expect(rows[NOTE]).toMatchObject({ phone: '2' });
+  });
+
   it('伺服器不接受離線新增的筆記：內容留在同步衝突', async () => {
     online = false;
     await createNote('t1', 'pretrip', { title: '護照', content: '要帶影本' });
