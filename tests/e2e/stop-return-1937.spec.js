@@ -224,6 +224,29 @@ for (const what of ['時間', '備註']) {
   });
 }
 
+test('離開後備註沒存到、又被移出行程：說明無法儲存、可以複製，重新整理不再被擋', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const { server } = await openTimeline(page);
+  server.fail = 500;
+  await page.getByTestId('timeline-rail-row-101').click();
+  await page.getByTestId('timeline-rail-note-value-101').click();
+  await page.getByTestId('timeline-rail-note-input-101').fill('我寫的');
+  await leave(page);
+  const back = page.getByRole('button', { name: '回去處理' });
+  await expect(back).toBeVisible();
+  await page.route(/\/api\/my-trips$/, (r) => r.fulfill(json([MOCK_TRIPS_LIST[1]])));
+  await page.route(new RegExp(`/api/trips/${TRIP}(/.*)?$`), (r) => r.fulfill(json({ error: { code: 'PERM_DENIED', message: 'x' } }, 403)));
+  const reloaded = page.waitForResponse(/\/api\/my-trips$/);
+  await page.evaluate((tripId) => window.dispatchEvent(new CustomEvent('tp-trip-updated', { detail: { tripId } })), TRIP);
+  await reloaded;
+  await back.click();
+  await expect(page.getByText('你已經無法開啟這趟行程，你的修改無法儲存。')).toBeVisible();
+  await page.getByRole('button', { name: '複製', exact: true }).click();
+  await expect(page.getByText('已複製')).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('我寫的');
+  expect(await page.evaluate(() => window.dispatchEvent(new Event('beforeunload', { cancelable: true })))).toBe(true);
+});
+
 test('連線時直接改時間、旅伴改過同一欄：不蓋掉旅伴，先問', async ({ page }) => {
   const { server } = await openTimeline(page);
   await pickEnd(page);

@@ -24,6 +24,7 @@ import { useDarkMode } from '../hooks/useDarkMode';
 import { usePrintMode } from '../hooks/usePrintMode';
 import { getLocalToday } from '../lib/constants';
 import { resolveTripTimeZone } from '../lib/tripTimeZone';
+import { dropUnsavedEdit } from '../lib/dropUnsavedEdit';
 import { showToast } from '../lib/toastBus';
 import { computeActiveDayIndex, getStableViewportH, computeInitialHash, getDayStripOffset } from '../lib/scrollSpy';
 import { useScrollRestoreOnBack, type ScrollAnchorState } from '../hooks/useScrollRestoreOnBack';
@@ -495,10 +496,15 @@ function TripPage({ tripId: propTripId, noShell = false, usePortalMain = false, 
     const stops = new Set(dayNums.flatMap((n) => allDays[n]?.timeline.map((stop) => stop.id) ?? []));
     for (const edit of unsavedEdits.ofTrip(activeTripId)) {
       if (stops.has(edit.entryId)) continue;
-      unsavedEdits.take(edit);
-      showToast('此停留點已被刪除，你的修改無法儲存。', 'error', 10_000);
+      dropUnsavedEdit(edit, '此停留點已被刪除');
     }
   }, [loading, activeTripId, myTrips, dayNums, allDays]);
+
+  const isTripGone = !!error && !trip && !!myTrips && !myTrips.some((t) => t.tripId === activeTripId);
+  useEffect(() => {
+    if (!activeTripId || !isTripGone) return;
+    for (const edit of unsavedEdits.ofTrip(activeTripId)) dropUnsavedEdit(edit, '你已經無法開啟這趟行程');
+  }, [activeTripId, isTripGone]);
 
   /* --- Pins for TripMapRail (hoisted out of JSX IIFE for AppShell sheet slot) --- */
   const mapRailData = useMemo(() => {
