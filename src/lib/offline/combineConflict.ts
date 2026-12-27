@@ -1,8 +1,9 @@
+import { refixedBody } from './conflictLeftover';
 import type { ConflictAwareSpec } from './conflictSpec';
 import type { ConflictRecord, NewConflict } from './conflictStore';
 import { changedFields, combineEdits, earlierFields, stampedConflict, stampedOp, undoneEdit, unitsOf, unsentFields, withEntered, type StampedEdit } from './editHistory';
-import { asFields, pick, type Fields } from './fieldMerge';
-import type { NewQueuedOp, QueuedOp } from './queueStore';
+import { asFields, dirtyFields, pick, type Fields } from './fieldMerge';
+import type { EnteredAt, NewQueuedOp, QueuedOp } from './queueStore';
 import { rebaseOnto, staleFields, withoutLanded } from './rebase';
 import { rowPath } from './rowVersion';
 
@@ -47,6 +48,15 @@ function laterEdits(op: QueuedOp, queued: readonly QueuedOp[], editType = op.typ
   return { absorbed, deletion: null };
 }
 
+function combineRefixedCreate(create: NewConflict, notFound: readonly ConflictRecord[], spec: ConflictAwareSpec): NewConflict {
+  const [last] = notFound.slice(-1);
+  if (!last?.base) return create;
+  const fixed = asFields(create.body) ?? {};
+  const missed = notFound.map(stampedConflict);
+  const body = refixedBody(fixed, last.base, missed, spec);
+  return { ...create, body, entered: pick(Object.assign({}, ...missed.map((e) => e.entered)) as EnteredAt, dirtyFields(fixed, body)) };
+}
+
 function stillEarlier(edits: readonly Pick<NewQueuedOp, 'earlier' | 'entered'>[], spec: ConflictAwareSpec): string[] | undefined {
   return edits.reduce<string[] | undefined>((marked, { earlier, entered = {} }) => {
     const typedAgain = unitsOf(Object.keys(entered), spec.rebase?.fieldGroups ?? []).flat();
@@ -65,8 +75,13 @@ function combineIntoDeletion(op: QueuedOp, conflict: NewConflict, sameRow: reado
   return { absorbed: [], replaced, conflict: { ...conflict, undone: keptUndone(last, pending, conflict.theirs, specOf(last.type)) } };
 }
 
-function combineIntoCreate<T extends NewConflict>(create: T, edits: readonly StampedEdit[]): T {
-  return edits.length === 0 ? create : { ...create, body: combineEdits([withEntered(create, 0), ...edits]).body };
+function combineIntoCreate<T extends NewConflict>(create: T, edits: readonly StampedEdit[], spec: ConflictAwareSpec): T {
+  if (edits.length === 0) return create;
+  const whole = asFields(create.body) ?? {};
+  const typedAt = { ...Object.fromEntries(Object.keys(whole).map((f) => [f, 0])), ...create.entered };
+  const { body, base, entered } = combineEdits([withEntered({ body: { ...whole, expectedVersion: 0 }, entered: typedAt }, 0), ...edits], spec.rebase);
+  const units = unitsOf(Object.keys(body as Fields), spec.rebase?.fieldGroups ?? []).flat();
+  return { ...create, body: { ...whole, ...pick(base ?? {}, units), ...(body as Fields) }, entered: Object.fromEntries(Object.entries(entered).filter(([, at]) => at > 0)) };
 }
 
 function combineEditConflict(op: QueuedOp, conflict: NewConflict, { absorbed, deletion }: LaterEdits, sameRow: readonly ConflictRecord[], spec: ConflictAwareSpec): CombinedConflict {
@@ -107,8 +122,11 @@ export function combineConflict(op: QueuedOp, conflict: NewConflict, queued: rea
   const later = laterEdits(op, queued, spec.editType);
   const { absorbed } = later;
   const edits = absorbed.map(stampedOp);
-  if (isRefusedCreate(conflict)) return { absorbed, replaced: [], conflict: combineIntoCreate(conflict, edits) };
+  if (isRefusedCreate(conflict)) {
+    const replaced = sameRow.filter((c) => c.type === spec.editType && canCombine(c) && isGone(c));
+    return { absorbed, replaced, conflict: combineIntoCreate(replaced.length > 0 ? combineRefixedCreate(conflict, replaced, specOf(spec.editType!)) : conflict, edits, specOf(spec.editType ?? op.type)) };
+  }
   const refusedCreate = isGone(conflict) ? sameRow.find(isRefusedCreate) : undefined;
-  if (refusedCreate) return { absorbed, replaced: [refusedCreate], conflict: combineIntoCreate(refusedCreate, [withEntered(conflict, 0), ...edits]) };
+  if (refusedCreate) return { absorbed, replaced: [refusedCreate], conflict: combineIntoCreate(refusedCreate, [withEntered(conflict, 0), ...edits], spec) };
   return combineEditConflict(op, conflict, later, sameRow, spec);
 }

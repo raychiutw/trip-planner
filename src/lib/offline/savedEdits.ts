@@ -1,6 +1,6 @@
 import { withoutSaved } from './conflictLeftover';
 import { changedFields, earlierFields, splitBySave, stampedOp, withEntered, type StampedEdit } from './editHistory';
-import { pick } from './fieldMerge';
+import { asFields, pick, sameValue } from './fieldMerge';
 import type { OfflineRecords } from './offlineRecords';
 import type { NewQueuedOp, QueuedOp } from './queueStore';
 import { bodyVersion, rowPath, withoutVersion } from './rowVersion';
@@ -60,10 +60,22 @@ export function createSavedEdits({ store, conflicts, specOf }: OfflineRecords) {
     if (dropped.length > 0) await settleSaved(accountId, { ...edit, body: pick(withoutVersion(body), dropped), entered: pick(entered, dropped) }, { seq: op.seq, wroteToServer: false });
   };
 
+  const markEarlier = async (accountId: string, path: string, created: unknown) => {
+    const now = asFields(created) ?? {};
+    for (const record of (await conflicts?.list(accountId)) ?? []) {
+      if (record.method !== 'PATCH' || rowPath(record.path) !== rowPath(path)) continue;
+      const mine = asFields(record.body) ?? {};
+      const shown = { ...record.base, ...mine };
+      const groups = specOf(record.type)?.rebase?.fieldGroups ?? [];
+      const replaced = groups.filter((g) => g.some((f) => f in mine) && g.some((f) => f in now && !sameValue(shown[f], now[f]))).flat();
+      if (replaced.length > 0) await conflicts?.apply(accountId, { put: { ...record, earlier: earlierFields(record.earlier, replaced) } });
+    }
+  };
+
   const dropConflicts = async (accountId: string, path: string) => {
     const gone = ((await conflicts?.list(accountId)) ?? []).filter((c) => rowPath(c.path) === rowPath(path));
     if (gone.length > 0) await conflicts?.apply(accountId, { remove: gone.map((c) => c.id) });
   };
 
-  return { settleSaved, settleDropped, dropConflicts };
+  return { settleSaved, settleDropped, markEarlier, dropConflicts };
 }

@@ -1,7 +1,7 @@
 import type { ConflictAwareSpec } from './conflictSpec';
 import type { ConflictRecord } from './conflictStore';
-import { baseVersion, changedFields, earlierFields, splitBySave, stampedConflict, unsentFields, type StampedEdit } from './editHistory';
-import { asFields, pick, sameValue } from './fieldMerge';
+import { baseVersion, changedFields, combineEdits, earlierFields, splitBySave, stampedConflict, unitsOf, unsentFields, withEntered, type StampedEdit } from './editHistory';
+import { asFields, dirtyFields, pick, sameValue, type Fields } from './fieldMerge';
 import type { NewQueuedOp } from './queueStore';
 import { rebaseOnto } from './rebase';
 import { versionOf, withoutVersion } from './rowVersion';
@@ -37,6 +37,27 @@ export function withoutSaved(record: ConflictRecord, saved: StampedEdit, spec?: 
   const theirs = record.theirs && { ...record.theirs, ...pick(withoutVersion(saved.body), changedFields(saved)) };
   const marked = { ...edit, body, theirs, earlier: earlierFields(record.earlier?.filter((f) => !settled.includes(f)), earlier) };
   return leftover({ ...record, fields: [...new Set([...record.fields, ...(theirs ? reopened : [])])] }, marked, spec);
+}
+
+export function refixedBody(fixed: Fields, opened: Fields, missed: readonly StampedEdit[], spec?: ConflictAwareSpec): Fields {
+  const typedLast = Math.max(0, ...missed.flatMap((e) => Object.values(e.entered))) + 1;
+  const refixed = withEntered({ body: pick(fixed, dirtyFields(opened, fixed)), base: opened }, typedLast);
+  const { body, base } = combineEdits([...missed, refixed], spec?.rebase);
+  const units = unitsOf(Object.keys(body as Fields), spec?.rebase?.fieldGroups ?? []).flat();
+  return { ...fixed, ...pick(base ?? {}, units), ...(body as Fields) };
+}
+
+export function withoutFixedCreate(record: ConflictRecord, seen: ConflictRecord, refixed: Fields | undefined, editType: string, spec?: ConflictAwareSpec): Leftover {
+  const opened = asFields(seen.body) ?? {};
+  const now = asFields(record.body) ?? {};
+  const missed = withEntered({ body: pick(now, dirtyFields(opened, now)), base: { ...opened, version: 0 } }, 0);
+  const fixed = refixed ?? opened;
+  const wanted = refixedBody(fixed, opened, [missed], spec);
+  const left = dirtyFields(fixed, wanted);
+  if (left.length === 0) return 'empty';
+  const unseen = unitsOf(left, spec?.rebase?.fieldGroups ?? []).filter((unit) => unit.some((f) => left.includes(f) && !(f in (record.entered ?? {})))).flat();
+  const { path, args } = record;
+  return { send: { type: editType, method: 'PATCH', path, args, body: { ...pick(wanted, left), expectedVersion: 0 }, base: { ...fixed, version: 0 }, entered: Object.fromEntries(left.map((f) => [f, record.entered?.[f] ?? 0])), unseen, earlier: earlierFields(unseen) } };
 }
 
 export function withoutFixed(record: ConflictRecord, seen: ConflictRecord, spec?: ConflictAwareSpec): Leftover {

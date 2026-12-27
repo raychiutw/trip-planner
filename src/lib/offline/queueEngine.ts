@@ -113,6 +113,7 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
       const { saved, response, wroteToServer, sent } = delivery;
       await savedEdits.settleSaved(accountId, stamper.withLastStamp(saved), { seq: op.seq, wroteToServer, sent, version: versionOf(asFields(response)?.version) }).catch(() => undefined);
       if (op.method === 'DELETE') await savedEdits.dropConflicts(accountId, op.path).catch(() => undefined);
+      if (op.method === 'PUT') await savedEdits.markEarlier(accountId, op.path, op.body).catch(() => undefined);
       if (op.method === 'DELETE' || op.method === 'PUT') await store.rememberSaved(accountId, rowPath(op.path), null).catch(() => undefined);
       await store.remove(accountId, op.seq);
       synced++;

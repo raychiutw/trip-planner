@@ -647,6 +647,89 @@ describe('離線新增被拒絕', () => {
     expect(await t.sync()).toMatchObject([{ id: first!.id, method: 'PUT', reason: 'CURRENCY_NOT_ALLOWED', body: { ...EXP, amount: 2222 } }]);
   });
 
+  describe('修正後重存又被拒，清單裡已有同一筆找不到的修改', () => {
+    const refusedAgain = async (edited: Record<string, unknown>, fixed: Record<string, unknown>) => {
+      const t = await refused();
+      await t.enqueue(create);
+      const [first] = await t.sync();
+      await t.enqueue(patch(edited), { ...create, body: { ...EXP, ...fixed } });
+      await t.inbox.resolve(first!, 'fixed');
+      return t.sync();
+    };
+
+    it('只列一筆，內容是最後一次輸入', async () => {
+      const items = await refusedAgain({ title: '宵夜' }, { title: '早餐', amount: 2222 });
+      expect(items).toHaveLength(1);
+      expect(items[0]).toMatchObject({ method: 'PUT', reason: 'CURRENCY_NOT_ALLOWED', body: { ...EXP, title: '早餐', amount: 2222 } });
+    });
+
+    it('修正時沒有改到的欄位，之前沒存進去的修改還在', async () => {
+      const items = await refusedAgain({ title: '宵夜' }, { amount: 2222 });
+      expect(items).toHaveLength(1);
+      expect(items[0]!.body).toEqual({ ...EXP, title: '宵夜', amount: 2222 });
+    });
+
+    it.each([['又被拒', true], ['存好了', false]])('開著修正時又併進別的修改，修正後%s：沒有改到的欄位留著', async (_what, isRefused) => {
+      const t = await refused();
+      await t.enqueue(create);
+      const [opened] = await t.sync();
+      await t.enqueue(patch({ title: '宵夜', note: '備註' }));
+      await t.sync();
+      if (!isRefused) t.refuse(null);
+      await t.enqueue({ ...create, body: { ...EXP, title: '早餐', amount: 2222 } });
+      await t.inbox.resolve(opened!, 'fixed');
+      const items = await t.sync();
+
+      const wanted = { ...EXP, title: '早餐', amount: 2222, note: '備註' };
+      if (isRefused) expect(items).toMatchObject([{ method: 'PUT', body: wanted }]);
+      else expect(items).toEqual([]);
+      if (!isRefused) expect(t.rows[EXPENSE]).toMatchObject(wanted);
+    });
+  });
+
+  it('修正後的新增還沒送出，用舊表單改成修正後的內容再改回來：存成最後輸入的', async () => {
+    const t = await setup({ [EXPENSE]: null });
+    const opened = { ...EXP, note: '備註', id: 'e1', version: 0 };
+    await t.enqueue({ ...create, body: { ...EXP, note: '修正' } });
+    await t.enqueue({ ...patch({ note: '修正' }), base: opened });
+    await t.enqueue({ ...patch({ note: '備註' }), base: { ...opened, note: '修正' } });
+    expect(await t.sync()).toEqual([]);
+    expect(t.rows[EXPENSE]).toMatchObject({ note: '備註' });
+  });
+
+  it('開著的舊表單只改每人分攤，和被拒新增裡後來改的指定分攤湊不起來：用最後那次畫面上的整組', async () => {
+    const t = await refused();
+    const both = [{ memberId: 'a' }, { memberId: 'b' }];
+    await t.enqueue(create, patch({ amount: 1500, splitMethod: 'exact', splits: [{ memberId: 'a', value: 1500 }] }));
+    await t.sync();
+    await t.enqueue(patch({ splits: both }));
+    expect(await t.sync()).toMatchObject([{ method: 'PUT', body: { ...EXP, amount: 1000, splitMethod: 'equal', splits: both } }]);
+  });
+
+  it('開著修正時，舊表單的分攤併進來連帶換了金額：修正存好後先問，不直接改掉剛存的金額', async () => {
+    const t = await refused();
+    await t.enqueue(create, patch({ amount: 1500, splitMethod: 'exact', splits: [{ memberId: 'a', value: 1500 }] }));
+    const [opened] = await t.sync();
+    await t.enqueue(patch({ splits: [{ memberId: 'a' }, { memberId: 'b' }] }));
+    await t.sync();
+    t.refuse(null);
+    await t.enqueue({ ...create, body: { ...(opened!.body as object), title: '宵夜' } });
+    await t.inbox.resolve(opened!, 'fixed');
+    expect(await t.sync()).toMatchObject([{ kind: 'stale', body: { amount: 1000, splitMethod: 'equal' }, theirs: { amount: 1500 } }]);
+    expect(t.rows[EXPENSE]).toMatchObject({ title: '宵夜', amount: 1500, splitMethod: 'exact' });
+  });
+
+  it.each([['金額', { amount: 1500 }, { amount: 2222 }], ['同一組的分攤', { currency: 'TWD' }, { currency: 'TWD', splits: [{ memberId: 'b' }] }]])('修正後的新增換了%s並存好，還留在清單的舊內容標明是較早輸入的', async (_what, edited, fixed) => {
+    const t = await refused();
+    await t.enqueue(create);
+    const [first] = await t.sync();
+    t.refuse(null);
+    await t.enqueue(patch(edited), { ...create, body: { ...EXP, ...fixed } });
+    await t.inbox.resolve(first!, 'fixed');
+    expect(await t.sync()).toMatchObject([{ method: 'PATCH', body: edited, earlier: ['amount', 'currency', 'splitMethod', 'splits'] }]);
+    expect(t.rows[EXPENSE]).toMatchObject(fixed);
+  });
+
   it('接著刪除：不留下任何東西', async () => {
     const t = await refused();
     await t.enqueue(create, patch({ amount: 2222 }), { type: 'expense.delete', method: 'DELETE', path: `${EXPENSE}?expectedVersion=0`, base: { ...EXP, id: 'e1', version: 0 } });

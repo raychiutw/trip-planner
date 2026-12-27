@@ -1,6 +1,7 @@
 import { changedFields, lastEntered, withEntered } from './editHistory';
 import type { OfflineRecords } from './offlineRecords';
-import type { NewQueuedOp } from './queueStore';
+import { asFields } from './fieldMerge';
+import type { NewQueuedOp, QueuedOp, SavedFields } from './queueStore';
 import { rowPath } from './rowVersion';
 import { inCurrentFormat, seenOnServer, startFromMySaves } from './seenBase';
 
@@ -12,6 +13,11 @@ export function createEditStamper({ store, conflicts, specOf, resolvePath }: Edi
   let last = 0;
   const groupsOf = (type: string) => specOf(type)?.rebase?.fieldGroups ?? [];
   const kept = (accountId: string) => Promise.all([store.list(accountId), conflicts?.list(accountId) ?? []]);
+
+  const waitingCreate = (queued: readonly QueuedOp[], row: string): SavedFields => {
+    const [create] = queued.filter((q) => q.method === 'PUT' && rowPath(q.path) === row).slice(-1);
+    return Object.fromEntries(Object.entries(asFields(create?.body) ?? {}).map(([f, value]) => [f, { value, version: 1 }]));
+  };
 
   const nextStamp = (keptUntil: number) => {
     last = Math.max(Date.now(), last + 1);
@@ -30,7 +36,7 @@ export function createEditStamper({ store, conflicts, specOf, resolvePath }: Edi
         : op;
       if (op.method === 'DELETE') return { ...shown, entered: {} };
       const saved = accountId ? await store.savedFields(accountId, rowPath(path)).catch(() => ({})) : {};
-      const seen = startFromMySaves(shown, changedFields(op), saved, groupsOf(op.type));
+      const seen = startFromMySaves(shown, changedFields(op), { ...saved, ...waitingCreate(queued, rowPath(path)) }, groupsOf(op.type));
       const entered = nextStamp(lastEntered(queued, records));
       return withEntered({ ...seen, entered: { ...seen.entered, ...Object.fromEntries(changedFields(op).map((f) => [f, entered])) } }, entered);
     },
