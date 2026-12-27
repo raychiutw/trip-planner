@@ -35,7 +35,7 @@ export function createDelivery({ send, store, conflicts, specOf, onConflict, set
     const kept = combined.conflict;
     const replaced = combined.replaced.map((c) => c.id);
     const reused = kept && combined.replaced[combined.replaced.length - 1];
-    const record = reused ? { ...reused, ...kept } : kept ? await records.apply(accountId, { add: kept }) : null;
+    const record = reused ? { ...reused, ...kept, earlier: kept.earlier } : kept ? await records.apply(accountId, { add: kept }) : null;
     if (reused) await records.apply(accountId, { put: record!, remove: replaced.filter((id) => id !== reused.id) });
     await store.apply(accountId, {
       put: combined.requeue,

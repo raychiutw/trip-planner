@@ -1,5 +1,5 @@
 import { withoutSaved } from './conflictLeftover';
-import { changedFields, splitBySave, stampedOp, withEntered, type StampedEdit } from './editHistory';
+import { changedFields, earlierFields, splitBySave, stampedOp, withEntered, type StampedEdit } from './editHistory';
 import { pick } from './fieldMerge';
 import type { OfflineRecords } from './offlineRecords';
 import type { NewQueuedOp, QueuedOp } from './queueStore';
@@ -19,8 +19,8 @@ export function createSavedEdits({ store, conflicts, specOf }: OfflineRecords) {
       return { ...edit, base: { ...edit.base, ...pick(mine, known) }, unseen: edit.unseen?.filter((f) => !known.includes(f)), seenVersions: { ...edit.seenVersions, ...pick(seen, Object.keys(withoutVersion(edit.body))) } };
     };
     const withoutDone = <T extends NewQueuedOp>(edit: T): T | undefined => {
-      const { body, settled, reopened } = splitBySave(withEntered(edit, 0), done, groups);
-      const left = afterMySave({ ...edit, body, unseen: [...(edit.unseen ?? []), ...reopened] }, reopened);
+      const { body, settled, reopened, earlier } = splitBySave(withEntered(edit, 0), done, groups);
+      const left = afterMySave({ ...edit, body, unseen: [...(edit.unseen ?? []), ...reopened], earlier: earlierFields(edit.earlier, earlier) }, reopened);
       return settled.length > 0 && changedFields(left).length === 0 ? undefined : left;
     };
     const expected = bodyVersion(done.body);
@@ -38,7 +38,7 @@ export function createSavedEdits({ store, conflicts, specOf }: OfflineRecords) {
       if (rowPath(record.path) !== done.path) continue;
       const undone = record.undone && withoutDone(record.undone);
       if (record.undone) await conflicts?.apply(accountId, { put: { ...record, undone } });
-      const after = record.method === 'PATCH' ? withoutSaved(record, done, specOf(record.type)) : null;
+      const after = record.method === 'PATCH' ? withoutSaved(record, done, specOf(record.type), wroteToServer) : null;
       if (!after) continue;
       if (after !== 'empty' && 'keep' in after) {
         await conflicts?.apply(accountId, { put: after.keep });

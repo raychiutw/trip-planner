@@ -1,10 +1,10 @@
 import type { ConflictAwareSpec } from './conflictSpec';
 import type { ConflictRecord } from './conflictStore';
-import { changedFields, splitBySave, stampedConflict, unsentFields, type StampedEdit } from './editHistory';
+import { baseVersion, changedFields, earlierFields, splitBySave, stampedConflict, unsentFields, type StampedEdit } from './editHistory';
 import { asFields, pick, sameValue } from './fieldMerge';
 import type { NewQueuedOp } from './queueStore';
 import { rebaseOnto } from './rebase';
-import { withoutVersion } from './rowVersion';
+import { versionOf, withoutVersion } from './rowVersion';
 
 type Leftover = { keep: ConflictRecord } | { send: NewQueuedOp } | 'empty';
 const groupOf = (f: string, spec?: ConflictAwareSpec) => spec?.rebase?.fieldGroups?.find((g) => g.includes(f)) ?? [f];
@@ -25,12 +25,18 @@ function leftover(record: ConflictRecord, rest: ConflictRecord & StampedEdit, sp
   return { keep: { ...rest, fields } };
 }
 
-export function withoutSaved(record: ConflictRecord, saved: StampedEdit, spec?: ConflictAwareSpec): Leftover | null {
+export function withoutSaved(record: ConflictRecord, saved: StampedEdit, spec?: ConflictAwareSpec, wroteToServer = true): Leftover | null {
   const edit = stampedConflict(record);
-  const { body, settled, reopened } = splitBySave(edit, saved, spec?.rebase?.fieldGroups ?? []);
+  const isReplaced = (unit: readonly string[]) => {
+    if (!wroteToServer || !record.theirs || !saved.base || !unit.some((f) => record.fields.includes(f)) || unit.some((f) => saved.unseen?.includes(f))) return false;
+    const [seen, asked] = [baseVersion(saved), versionOf(record.theirs.version)];
+    return (seen !== null && asked !== null && seen >= asked) || unit.every((f) => sameValue(saved.base![f], record.theirs![f]));
+  };
+  const { body, settled, reopened, earlier } = splitBySave(edit, saved, spec?.rebase?.fieldGroups ?? [], isReplaced);
   if (settled.length === 0 && (reopened.length === 0 || !record.theirs)) return null;
   const theirs = record.theirs && { ...record.theirs, ...pick(withoutVersion(saved.body), changedFields(saved)) };
-  return leftover({ ...record, fields: [...new Set([...record.fields, ...(theirs ? reopened : [])])] }, { ...edit, body, theirs }, spec);
+  const marked = { ...edit, body, theirs, earlier: earlierFields(record.earlier?.filter((f) => !settled.includes(f)), earlier) };
+  return leftover({ ...record, fields: [...new Set([...record.fields, ...(theirs ? reopened : [])])] }, marked, spec);
 }
 
 export function withoutFixed(record: ConflictRecord, seen: ConflictRecord, spec?: ConflictAwareSpec): Leftover {

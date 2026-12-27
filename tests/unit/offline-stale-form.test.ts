@@ -342,3 +342,60 @@ describe('剛存好，畫面還是存檔前的內容', () => {
     expect((await t.list())[0]!.body).not.toHaveProperty('title');
   });
 });
+
+describe('較早的衝突還在清單，自己又存了同一組的新內容', () => {
+  const REPAYMENT_PATH = '/api/trips/t1/repayments/r1';
+  const conflicted = async () => {
+    const t = await setup('repayment.patch', REPAYMENT_PATH, REPAYMENT);
+    await t.edit(REPAYMENT, { amount: 1200, currency: 'USD' });
+    const v2 = t.partner({ amount: 1300 });
+    await t.queue.flush();
+    expect(await t.list()).toMatchObject([{ body: { amount: 1200, currency: 'USD' }, theirs: { amount: 1300 } }]);
+    return { t, v2 };
+  };
+
+  it('看過旅伴的內容才改的：較早的衝突收掉，雲端是較晚的內容', async () => {
+    const { t, v2 } = await conflicted();
+    await t.edit(v2, { amount: 1500 });
+    await t.queue.flush();
+
+    expect(await t.list()).toEqual([]);
+    expect(t.cloud()).toMatchObject({ amount: 1500, currency: 'JPY' });
+  });
+
+  it('同一筆還有別欄的衝突：只收掉金額那一組，別欄照樣要選', async () => {
+    const t = await setup('repayment.patch', REPAYMENT_PATH, REPAYMENT);
+    await t.edit(REPAYMENT, { amount: 1200, currency: 'USD', note: '我' });
+    const v2 = t.partner({ amount: 1300, note: '旅伴' });
+    await t.queue.flush();
+    await t.edit(v2, { amount: 1500 });
+    await t.queue.flush();
+
+    const [left] = await t.list();
+    expect(left).toMatchObject({ body: { note: '我' }, theirs: { amount: 1500, note: '旅伴' }, fields: ['note'] });
+    await t.inbox.resolve(left!, 'mine');
+    expect(t.cloud()).toMatchObject({ amount: 1500, currency: 'JPY', note: '我' });
+  });
+
+  it('較晚的修改最後沒有存進雲端：較早的衝突保留，標明是較早輸入的', async () => {
+    const { t, v2 } = await conflicted();
+    await t.edit(v2, { amount: 1500 });
+    await t.edit({ ...v2, amount: 1500 }, { amount: 1300 });
+    t.partner({ note: '旅伴' });
+    await t.queue.flush();
+
+    expect(await t.list()).toMatchObject([{ body: { amount: 1200, currency: 'USD' }, earlier: ['amount', 'currency', 'fromId', 'toId'] }]);
+    expect(t.cloud()).toMatchObject({ amount: 1300, currency: 'JPY', note: '旅伴' });
+  });
+
+  it('較早的輸入裡，還沒問過的那一組不收掉，標明是較早輸入的', async () => {
+    const t = await setup('repayment.patch', REPAYMENT_PATH, REPAYMENT);
+    await t.edit(REPAYMENT, { note: '我', currency: 'USD' });
+    const v2 = t.partner({ note: '旅伴' });
+    await t.queue.flush();
+    await t.edit(v2, { amount: 1500 });
+    await t.queue.flush();
+
+    expect(await t.list()).toMatchObject([{ body: { note: '我', currency: 'USD' }, theirs: { amount: 1500, currency: 'JPY' }, earlier: ['amount', 'currency', 'fromId', 'toId'] }]);
+  });
+});

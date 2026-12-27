@@ -5,7 +5,7 @@ import type { EnteredAt, NewQueuedOp, QueuedOp, SeenVersions } from './queueStor
 import { bodyVersion, versionOf, withoutVersion } from './rowVersion';
 
 export type FieldGroups = readonly (readonly string[])[];
-export type Edit = Pick<QueuedOp, 'body' | 'unseen'> & { base?: Fields | null };
+export type Edit = Pick<QueuedOp, 'body' | 'unseen' | 'earlier'> & { base?: Fields | null };
 interface Stamps { entered: EnteredAt; seenVersions: SeenVersions; typedOn: SeenVersions }
 export type StampedEdit = Edit & Stamps;
 
@@ -128,11 +128,17 @@ export function combineEdits(edits: readonly StampedEdit[], spec: OfflineRebaseS
   return { ...combined, base: original ? combined.base : null };
 }
 
-export function splitBySave(edit: StampedEdit, saved: StampedEdit, groups: FieldGroups): { body: Fields; settled: string[]; reopened: string[] } {
+export function earlierFields(...marked: readonly (readonly string[] | undefined)[]): string[] | undefined {
+  const fields = [...new Set(marked.flatMap((m) => m ?? []))];
+  return fields.length > 0 ? fields : undefined;
+}
+
+export function splitBySave(edit: StampedEdit, saved: StampedEdit, groups: FieldGroups, isReplaced: (unit: readonly string[]) => boolean = () => false): { body: Fields; settled: string[]; reopened: string[]; earlier: string[] } {
   const ours = asFields(edit.body) ?? {};
   const done = Object.keys(saved.entered);
   const settled: string[] = [];
   const reopened: string[] = [];
+  const earlier: string[] = [];
   for (const unit of unitsOf(done, groups)) {
     const mine = unit.filter((f) => f in edit.entered);
     if (mine.length === 0) continue;
@@ -140,12 +146,14 @@ export function splitBySave(edit: StampedEdit, saved: StampedEdit, groups: Field
     const savedAt = Math.max(...savedHere.map((f) => saved.entered[f]!));
     const isOlder = (f: string) => done.includes(f) && edit.entered[f]! <= saved.entered[f]!;
     const isCoveredByGroup = (f: string) => edit.entered[f]! <= savedAt && !!saved.base && sameValue(ours[f], saved.base[f]);
+    const isTypedAfter = mine.some((f) => edit.entered[f]! > savedAt);
     if (mine.some(isOlder) && mine.every((f) => isOlder(f) || isCoveredByGroup(f))) settled.push(...mine);
+    else if (!isTypedAfter && isReplaced(unit)) settled.push(...mine);
     else if (unit.length > 1) {
-      const isTypedAfter = Math.max(...mine.map((f) => edit.entered[f]!)) > savedAt;
       const isOnTop = (f: string) => edit.entered[f]! > saved.entered[f]! || sameValue(f in ours ? ours[f] : edit.base?.[f], (saved.body as Fields)[f]);
       if (!isTypedAfter || !savedHere.every(isOnTop)) reopened.push(...unit);
+      if (!isTypedAfter) earlier.push(...unit);
     }
   }
-  return { body: pick(ours, Object.keys(ours).filter((f) => !settled.includes(f))), settled, reopened };
+  return { body: pick(ours, Object.keys(ours).filter((f) => !settled.includes(f))), settled, reopened, earlier };
 }

@@ -27,7 +27,7 @@ const isWhole = (row: Fields) => fits(row) && row.splitMethod === methodOf(row.s
 const OPS = EXPENSE_OFFLINE_OPS.map((spec) => (spec.type === 'expense.patch' ? { ...spec, rebase: { ...spec.rebase, fits } } : spec));
 type Row = Fields & { version: number };
 type Shown = Record<Field, Set<unknown>>;
-interface Input { field: Field; value: unknown; order: number; stamp?: number; seenVersion: number; shownAs: unknown; typedOver?: Input; startedFrom?: unknown; onOldForm?: boolean; stillAsked?: boolean; onForm: Fields; money: Shown; landed: boolean; saved: boolean; savedVersion?: number; matched: boolean; givenUp: boolean; declined: boolean }
+interface Input { field: Field; value: unknown; order: number; stamp?: number; seenVersion: number; shownAs: unknown; typedOver?: Input; startedFrom?: unknown; onOldForm?: boolean; stillAsked?: boolean; onForm: Fields; money: Shown; landed: boolean; saved: boolean; savedVersion?: number; asked?: Row; matched: boolean; givenUp: boolean; declined: boolean }
 const startOf = ({ shownAs, typedOver }: Input): unknown => (!typedOver || typedOver.saved ? shownAs : startOf(typedOver));
 interface Write { version: number; order: number | null }
 
@@ -113,7 +113,7 @@ async function runSequence(seed: number) {
         const hasReplacedShown = inputs.some((i) => i.field === f && i.shownAs === before[f] && (i === input || (i.onOldForm && i.order < input.order)));
         const hasReplaced = sinceOldForm(input) && inputs.some((i) => i.field === f && i.order < input.order 
           && (((i.landed || i.matched) && i.value === before[f]) || ((i.seenVersion >= version || i.value === input.shownAs) && startOf(i) === before[f])));
-        const hasReplacedMySave = inputs.some((i) => i.field === f && i.order < input.order && i.value === before[f] && input.seenVersion < (i.savedVersion ?? 0));
+        const hasReplacedMySave = inputs.some((i) => i.field === f && i.order < input.order && i.value === before[f] && input.seenVersion <= (i.savedVersion ?? 0));
         const isShownOnOldForm = isBesideNewer && inputs.some((i) => i.onOldForm && i.order > input.order && i.onForm[f] === value);
         if (input.landed && !isShownOnOldForm) problems.push(`${f}=${String(value)} 已經存好過，又蓋掉 ${String(before[f])}`);
         else if (order === null ? startOf(input) !== before[f] && !hasReplacedShown && !hasReplaced && !hasReplacedMySave : order > input.order) problems.push(`${f}=${String(value)} 蓋掉 ${String(before[f])}`);
@@ -198,7 +198,7 @@ async function runSequence(seed: number) {
   };
 
   const openTab = async () => {
-    const queue = createOfflineQueue({ send, store, ops: OPS, conflicts });
+    const queue = createOfflineQueue({ send, store, ops: OPS, conflicts, onConflict: (c) => { for (const f of c.kind === 'stale' ? c.fields : []) Object.assign(inputAt(f, c.entered?.[f]) ?? {}, { asked: c.theirs }); } });
     await queue.setAccount('u1');
     return { queue, inbox: createConflictInbox({ store: conflicts, queue }) };
   };
@@ -271,6 +271,8 @@ async function runSequence(seed: number) {
   const isBackToMySave = (input: Input) => inputs.some((i) => i.field === input.field && i.order < input.order && i.value === input.value && (i.savedVersion ?? 0) > firstTyped(input).seenVersion);
   const isBackToStart = (input: Input) => !isMyOwnSaveStillThere(input) && ([startOf(input), input.startedFrom].includes(input.value) || isBackToMySave(input) || (sinceOldForm(input) && everShown(input).has(input.value)));
   const earlierMoney = (f: Field, at: Input, on?: number) => [at.onForm[f], ...inputs.filter((i) => i.order < at.order && i.field === f && (on === undefined || i.seenVersion === on)).map((i) => i.value), ...chosen[f]];
+  const isReplacedByMySave = ({ field, order, asked }: Input) => MONEY.includes(field) && !!asked
+    && inputs.some((i) => MONEY.includes(i.field) && i.order > order && i.saved && (i.seenVersion >= asked.version || MONEY.every((g) => i.money[g].has(asked[g]))));
   const isReplacedByWholeGroup = (input: Input) => MONEY.includes(input.field)
     && inputs.some((i) => {
       if (i.order <= input.order || !MONEY.includes(i.field) || i.onForm[input.field] === input.value) return false;
@@ -330,6 +332,7 @@ async function runSequence(seed: number) {
         }
       }
       if (choice !== 'mine' || deleted || !allApplied) continue;
+      for (const input of inputs) if (seen.earlier?.includes(input.field) && !(await isKept(input))) input.givenUp = true;
       if (seen.kind === 'deleteStale' && ![...pending, ...left].some((x) => x.method === 'DELETE')) problems.push('選了「仍要刪除」但沒有生效');
       if (!alone || !row || pending.length > 0 || left.length > 0) continue;
       for (const f of clashing(seen)) {
@@ -505,9 +508,16 @@ async function runSequence(seed: number) {
     const records = await conflicts.list('u1');
     if (records.some((c) => c.kind === 'stale' && c.fields.length === 0)) problems.push('留下沒有內容的衝突');
     if (!recreatedAfterEdit && records.some((c) => c.kind === 'rejected' && c.errorCode === 'DATA_NOT_FOUND') && records.some((c) => c.method === 'PUT')) problems.push('新增被拒絕後，之後的修改變成另一筆');
+    for (const c of records.filter((r) => r.kind === 'stale')) {
+      const asked = MONEY.filter((f) => c.fields.includes(f));
+      const typed = asked.map((f) => inputAt(f, c.entered?.[f])).filter((i) => !!i);
+      for (const input of typed) input.asked = c.theirs as Row;
+      const last = Math.max(...typed.map((i) => i.order));
+      if (typed.length > 0 && !c.earlier?.length && MONEY.some((f) => (writes[f].order ?? 0) > last)) problems.push('較早的衝突會蓋掉自己較晚存的，沒有收掉也沒有標明');
+    }
     for (const f of FIELDS) {
       const input = latestOf(f);
-      if (input && !input.landed && !input.matched && !input.givenUp && !isBackToStart(input) && !isReplacedByWholeGroup(input) && !(await isKept(input))) problems.push(`找不到 ${f}=${String(input.value)}`);
+      if (input && !input.landed && !input.matched && !input.givenUp && !isBackToStart(input) && !isReplacedByWholeGroup(input) && !isReplacedByMySave(input) && !(await isKept(input))) problems.push(`找不到 ${f}=${String(input.value)}`);
     }
   }
   return { log, problems };

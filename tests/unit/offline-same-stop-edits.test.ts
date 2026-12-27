@@ -299,15 +299,15 @@ describe('清單裡已有衝突，之後又存成功', () => {
     expect(t.rows[STOP]).toMatchObject({ endTime: '12:00' });
   });
 
-  it('支出的金額與分攤是一組：之後存了較新的金額，原本的金額與分攤整組再問，不拆開混用', async () => {
+  it('支出的金額與分攤是一組：看過旅伴的金額後存了較新的，較早的整組收掉，不拆開混用', async () => {
     const base = { id: 'e1', title: '晚餐', amount: 1000, currency: 'JPY', splitMethod: 'equal', splits: [{ memberId: 'a' }] };
     const splits = [{ memberId: 'a' }, { memberId: 'b' }];
     const t = await setup({ [EXPENSE]: { ...base, amount: 1300, version: 4 } });
     await t.enqueue({ type: 'expense.patch', method: 'PATCH', path: EXPENSE, body: { amount: 1100, splits, expectedVersion: 3 }, base: { ...base, version: 3 } });
     await t.sync();
     await t.enqueue({ type: 'expense.patch', method: 'PATCH', path: EXPENSE, body: { amount: 1500, expectedVersion: 4 }, base: { ...base, amount: 1300, version: 4 } });
-    const items = await t.sync();
-    expect(items).toMatchObject([{ body: { amount: 1100, splits }, theirs: { amount: 1500 }, fields: expect.arrayContaining(['amount', 'splits']) }]);
+    expect(await t.sync()).toEqual([]);
+    expect(t.rows[EXPENSE]).toMatchObject({ amount: 1500, splits: base.splits });
   });
 
   it('支出的金額與旅伴相同、分攤已另外存好：只剩名稱要選', async () => {
@@ -888,15 +888,14 @@ describe('同一筆支出另有還沒處理的修改', () => {
     expect(t.inbox.getSnapshot().items).toEqual([]);
   });
 
-  it('金額與幣別衝突還沒解，之後改存 400 JPY：選「你的」存成當初輸入的 200 TWD，不是 400 TWD', async () => {
+  it('金額與幣別衝突還沒解，看過旅伴的金額後改存 400 JPY：較早的收掉，不會變成 200 TWD 或 400 TWD', async () => {
     const t = await open();
     await t.enqueue(patch({ amount: 200, currency: 'TWD' }, 3));
     partner(t, { amount: 300 });
     await t.sync();
     await t.enqueue(patch({ amount: 400 }, 4, { amount: 300 }));
-    const [item] = await t.sync();
-    await t.inbox.resolve(item!, 'mine');
-    expect(t.rows[EXPENSE]).toMatchObject({ amount: 200, currency: 'TWD' });
+    expect(await t.sync()).toEqual([]);
+    expect(t.rows[EXPENSE]).toMatchObject({ amount: 400, currency: 'JPY' });
   });
 
   it('改了金額又改回原本：前一次已存好時，改回的也要存', async () => {
@@ -1022,13 +1021,14 @@ describe('同一筆支出另有還沒處理的修改', () => {
     expect(t.rows[EXPENSE]).toMatchObject({ note: '備註', title: '旅伴' });
   });
 
-  it('衝突裡的金額之後又存了同樣的：對方那一欄跟著更新', async () => {
+  it('看過旅伴的幣別後又存了同樣的金額：較早的整組收掉', async () => {
     const t = await open();
     await t.enqueue(patch({ amount: 200, splits: both }, 3));
     partner(t, { currency: 'TWD' });
     await t.sync();
     await t.enqueue(patch({ amount: 200 }, 4, { currency: 'TWD' }));
-    expect(await t.sync()).toMatchObject([{ body: { amount: 200, splits: both }, theirs: { amount: 200, currency: 'TWD' }, fields: expect.arrayContaining(['splits']) }]);
+    expect(await t.sync()).toEqual([]);
+    expect(t.rows[EXPENSE]).toMatchObject({ amount: 200, currency: 'TWD' });
   });
 
   it('佇列裡的金額較早輸入，另一個分頁後來存回原本的金額：整組要問，不蓋掉', async () => {
@@ -1116,17 +1116,14 @@ describe('同一筆支出另有還沒處理的修改', () => {
       expect(t.rows[EXPENSE]).toMatchObject({ note: '旅伴' });
     });
 
-    it.each(['mine', 'theirs'] as const)('衝突清單照樣讀得到、選得了（%s），之後存過較新的金額也整組再問', async (choice) => {
+    it('看過旅伴的金額後存過較新的：衝突清單裡較早的金額收掉，備註照樣自動合併', async () => {
       const t = await open();
       partner(t, { amount: 300 });
       const { type, method, path, body, base } = patch({ amount: 200, currency: 'TWD', note: '備註' }, 3);
       await t.conflicts.add('u1', { kind: 'stale', type, method, path, body, base, theirs: { ...EXP, amount: 300, version: 4 }, fields: ['amount', 'currency', 'splitMethod', 'splits'], entered: { amount: 1, currency: 1, note: 1 } });
       await t.enqueue(patch({ amount: 400 }, 4, { amount: 300 }));
-      const [item] = await t.sync();
-      expect(item).toMatchObject({ body: { amount: 200, currency: 'TWD' }, theirs: { amount: 400 } });
-      await t.inbox.resolve(item!, choice);
-      expect(t.rows[EXPENSE]).toMatchObject(choice === 'mine' ? { amount: 200, currency: 'TWD', note: '備註' } : { amount: 400, currency: 'JPY', note: '備註' });
-      expect(t.inbox.getSnapshot().items).toEqual([]);
+      expect(await t.sync()).toEqual([]);
+      expect(t.rows[EXPENSE]).toMatchObject({ amount: 400, currency: 'JPY', note: '備註' });
     });
   });
 

@@ -1,6 +1,6 @@
 import type { ConflictAwareSpec } from './conflictSpec';
 import type { ConflictRecord, NewConflict } from './conflictStore';
-import { changedFields, combineEdits, stampedConflict, stampedOp, undoneEdit, unsentFields, withEntered, type StampedEdit } from './editHistory';
+import { changedFields, combineEdits, earlierFields, stampedConflict, stampedOp, undoneEdit, unitsOf, unsentFields, withEntered, type StampedEdit } from './editHistory';
 import { asFields, pick, type Fields } from './fieldMerge';
 import type { NewQueuedOp, QueuedOp } from './queueStore';
 import { rebaseOnto, staleFields, withoutLanded } from './rebase';
@@ -20,7 +20,7 @@ const isGone = (c: NewConflict) => c.kind === 'rejected' && c.errorCode === 'DAT
 const canCombine = (c: NewConflict) => c.method === 'PATCH' && (c.kind === 'stale' || isGone(c));
 const isRefusedCreate = (c: NewConflict) => c.kind === 'rejected' && c.method === 'PUT';
 type Target = Pick<NewQueuedOp, 'type' | 'method' | 'path' | 'args'>;
-const editOp = ({ type, method, path, args }: Target, { body, base, entered, seenVersions, typedOn, unseen }: StampedEdit): NewQueuedOp => ({ type, method, path, args, body, base: base ?? undefined, entered, seenVersions, typedOn, unseen });
+const editOp = ({ type, method, path, args }: Target, { body, base, entered, seenVersions, typedOn, unseen, earlier }: StampedEdit): NewQueuedOp => ({ type, method, path, args, body, base: base ?? undefined, entered, seenVersions, typedOn, unseen, earlier });
 
 const bodyOf = (sent: Pick<NewQueuedOp, 'body'>, edit: StampedEdit): Fields => ({ ...pick(asFields(sent.body) ?? {}, ['expectedVersion']), ...(edit.body as Fields) });
 
@@ -47,13 +47,21 @@ function laterEdits(op: QueuedOp, queued: readonly QueuedOp[], editType = op.typ
   return { absorbed, deletion: null };
 }
 
+function stillEarlier(edits: readonly Pick<NewQueuedOp, 'earlier' | 'entered'>[], spec: ConflictAwareSpec): string[] | undefined {
+  return edits.reduce<string[] | undefined>((marked, { earlier, entered = {} }) => {
+    const typedAgain = unitsOf(Object.keys(entered), spec.rebase?.fieldGroups ?? []).flat();
+    return earlierFields(marked?.filter((f) => !typedAgain.includes(f)), earlier);
+  }, undefined);
+}
+
 function combineIntoDeletion(op: QueuedOp, conflict: NewConflict, sameRow: readonly ConflictRecord[], specOf: SpecOf): CombinedConflict {
   const replaced = sameRow.filter((c) => c.kind === 'deleteStale' || canCombine(c));
   const [last] = replaced.flatMap((c) => (c.kind === 'deleteStale' ? c.undone ?? [] : c)).slice(-1);
   if (!last) return { absorbed: [], replaced, conflict: { ...conflict, undone: op.undone } };
   const kept = replaced.flatMap((c) => (c.kind === 'deleteStale' ? undoneEdit(c.undone) : [stampedConflict(c)]));
-  const edit = combineEdits([...kept, ...undoneEdit(op.undone)], specOf(last.type).rebase);
-  const pending = { ...edit, body: bodyOf(last, edit) };
+  const edits = [...kept, ...undoneEdit(op.undone)];
+  const edit = combineEdits(edits, specOf(last.type).rebase);
+  const pending = { ...edit, body: bodyOf(last, edit), earlier: stillEarlier(edits, specOf(last.type)) };
   return { absorbed: [], replaced, conflict: { ...conflict, undone: keptUndone(last, pending, conflict.theirs, specOf(last.type)) } };
 }
 
@@ -66,8 +74,9 @@ function combineEditConflict(op: QueuedOp, conflict: NewConflict, { absorbed, de
   if (!deletion && absorbed.length === 0 && replaced.length === 0) return { absorbed, replaced, conflict };
 
   const { theirs = null } = conflict;
-  const merged = combineEdits([...undoneEdit(deletion?.undone), ...replaced.map(stampedConflict), withEntered(conflict, 0), ...absorbed.map(stampedOp)], spec.rebase);
-  const edit = { ...merged, body: bodyOf(conflict, merged) };
+  const edits = [...undoneEdit(deletion?.undone), ...replaced.map(stampedConflict), withEntered(conflict, 0), ...absorbed.map(stampedOp)];
+  const merged = combineEdits(edits, spec.rebase);
+  const edit = { ...merged, body: bodyOf(conflict, merged), earlier: stillEarlier(edits, spec) };
   if (deletion) {
     return { absorbed, replaced, requeue: { ...deletion, base: deletion.base || edit.base ? { ...edit.base, ...deletion.base } : undefined, undone: keptUndone(op, edit, theirs, spec) } };
   }
@@ -85,7 +94,7 @@ export function mergeWithLater(op: QueuedOp, queued: readonly QueuedOp[], spec: 
   const [last] = absorbed.slice(-1);
   if (op.method !== 'PATCH' || !last) return null;
   const merged = combineEdits([op, ...absorbed].map(stampedOp), spec.rebase);
-  const put = { ...last, ...merged, base: merged.base ?? undefined, body: bodyOf(op, merged) };
+  const put = { ...last, ...merged, base: merged.base ?? undefined, body: bodyOf(op, merged), earlier: stillEarlier([op, ...absorbed].map(stampedOp), spec) };
   return { put, remove: [op, ...absorbed.slice(0, -1)].map((o) => o.seq) };
 }
 

@@ -124,6 +124,23 @@ describe('衝突待處理畫面', () => {
   });
 });
 
+describe('較早的衝突', () => {
+  it('自己後來又改過：兩個選項與說明都標明哪一份較早', async () => {
+    const store = createMemoryConflictStore();
+    const queue = createOfflineQueue({ send: async () => ({}), store: createMemoryQueueStore(), ops: EXPENSE_OFFLINE_OPS, conflicts: store });
+    const inbox = createConflictInbox({ store, queue });
+    await queue.setAccount('u1');
+    const fields = ['amount', 'currency', 'splitMethod', 'splits'];
+    await store.add('u1', { kind: 'stale', type: 'expense.patch', method: 'PATCH', path: '/api/trips/t1/expenses/e1', body: { amount: 12500, expectedVersion: 3 }, base: BASE, theirs: THEIRS, fields, earlier: fields });
+    await inbox.refresh();
+    render(<MemoryRouter><ConflictsScreen inbox={inbox} tripId="t1" ctx={CTX} /></MemoryRouter>);
+
+    expect(screen.getByRole('radio', { name: /^你較早改的：.*12,500/ })).not.toBeChecked();
+    expect(screen.getByRole('radio', { name: /^雲端目前的：.*13,200/ })).not.toBeChecked();
+    expect(screen.getByText(/你後來又改過金額與分攤，選「你較早改的」會換回較早的內容。/)).toBeTruthy();
+  });
+});
+
 describe('選好之後內容又換了', () => {
   const PATH = '/api/trips/t1/expenses/e1';
   type Fields = Record<string, unknown>;

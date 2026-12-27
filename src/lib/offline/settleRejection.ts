@@ -44,6 +44,7 @@ function rejectedConflict(op: QueuedOp, error: ApiError): NewConflict {
     seenVersions: op.seenVersions,
     typedOn: op.typedOn,
     unseen: op.unseen,
+    earlier: op.earlier,
     base: op.base ?? null,
     theirs: null,
     fields: [],
@@ -74,7 +75,7 @@ export async function settleRejection(original: QueuedOp, rejection: ApiError, s
     }
     const conflict = (kind: NewConflict['kind'], fields: string[]): RejectionOutcome => ({
       outcome: 'conflict',
-      conflict: { kind, type: op.type, method: op.method, path: op.path, body: theirs && fields.length > 0 ? withoutLanded(op, theirs, fields).body : op.body, args: op.args, entered: op.entered, seenVersions: op.seenVersions, typedOn: op.typedOn, unseen: op.unseen, base: op.base ?? null, theirs, fields },
+      conflict: { kind, type: op.type, method: op.method, path: op.path, body: theirs && fields.length > 0 ? withoutLanded(op, theirs, fields).body : op.body, args: op.args, entered: op.entered, seenVersions: op.seenVersions, typedOn: op.typedOn, unseen: op.unseen, earlier: op.earlier, base: op.base ?? null, theirs, fields },
     });
     const isDelete = op.method === 'DELETE';
     if (!theirs || typeof theirs.version !== 'number') return conflict(isDelete ? 'deleteStale' : 'stale', []);

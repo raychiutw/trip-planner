@@ -20,6 +20,7 @@ export interface NewConflict {
   seenVersions?: SeenVersions;
   typedOn?: SeenVersions;
   unseen?: string[];
+  earlier?: string[];
 }
 
 export interface ConflictRecord extends NewConflict {
