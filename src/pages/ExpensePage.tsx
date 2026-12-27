@@ -92,8 +92,8 @@ export default function ExpensePage() {
     />
   ) : null;
 
-  if (tripId && ledger.status === 'ready' && ledger.ledger) {
-    return <ReadyExpensePage tripId={tripId} state={ledger} handle={ledger.ledgerHandle} ledger={ledger.ledger} switcher={switcher} authed={user !== null} countries={parseTripCountries(trip?.countries)} />;
+  if (tripId) {
+    return <TripExpensePage key={tripId} tripId={tripId} state={ledger} handle={ledger.ledgerHandle} placeholder={body} switcher={switcher} authed={user !== null} countries={parseTripCountries(trip?.countries)} />;
   }
 
   return (
@@ -102,7 +102,7 @@ export default function ExpensePage() {
       canWrite={undefined}
       authed={user !== null}
       titleBar={<TitleBar title="分帳" rootTab switcher={switcher} account={<AccountCircle />} />}
-      main={<main className="tp-expense-body">{tripId && <ConflictsEntry inbox={getConflictInbox()} tripId={tripId} />}{body}</main>}
+      main={<main className="tp-expense-body">{body}</main>}
     />
   );
 }
@@ -136,27 +136,40 @@ function ExpenseShell({ tripId, canWrite, authed, titleBar, main, pane, overlays
 }
 
 const NO_CURRENCIES: CatalogCurrency[] = [];
+const EMPTY_LEDGER: ExpenseLedger = {
+  tripId: '',
+  settings: { tripId: '', homeCurrency: '', travelCurrencies: [], settlementCurrency: null, rates: {}, version: 0, updatedAt: null },
+  members: [],
+  expenses: [],
+  repayments: [],
+  myMemberId: null,
+  canWrite: false,
+};
 
-function ReadyExpensePage({ tripId, state, handle, ledger, switcher, authed, countries }: {
+function TripExpensePage({ tripId, state, handle, placeholder, switcher, authed, countries }: {
   tripId: string;
   state: LocalLedgerState;
   handle: LocalLedger | null;
-  ledger: ExpenseLedger;
+  placeholder: ReactNode;
   switcher: ReactNode;
   authed: boolean;
   countries: string[];
 }) {
+  const ready = state.status === 'ready' && state.ledger !== null;
+  const ledger = (ready && state.ledger) || EMPTY_LEDGER;
+  const canWrite = ready && state.canWrite;
   const desktop = useMediaQuery(MQ_WIDE);
   const currencies = useCurrencyCatalog();
   const online = useOnlineStatus();
   const refreshLedger = useCallback(() => { void handle?.refresh(); }, [handle]);
-  const currencySettings = useTripCurrencySettings(tripId, authed, countries, currencies, refreshLedger);
+  const currencySettings = useTripCurrencySettings(tripId, authed && ready, countries, currencies, refreshLedger);
   const inbox = getConflictInbox();
   const conflictItems = useSyncExternalStore(inbox.subscribe, inbox.getSnapshot).items;
   const home = useExpenseHome({
     ledger,
-    canWrite: state.canWrite,
-    currencies: currencies ?? NO_CURRENCIES,
+    canWrite,
+    placeholder: ready ? undefined : placeholder,
+    currencies: ready ? currencies ?? NO_CURRENCIES : null,
     submit: async (op) => { if (!handle) throw new Error('帳本還沒載入'); await handle.submit(op); },
     desktop,
     pendingIds: state.pendingIds,
@@ -168,13 +181,13 @@ function ReadyExpensePage({ tripId, state, handle, ledger, switcher, authed, cou
       return message;
     },
     currencySection: currencies && currencySettings.draft
-      ? <TripCurrencySection state={currencySettings} currencies={currencies} canEdit={state.canWrite} online={online} rowClassName="tp-xp-currency-row" />
+      ? <TripCurrencySection state={currencySettings} currencies={currencies} canEdit={canWrite} online={online} rowClassName="tp-xp-currency-row" />
       : null,
   });
   return (
     <ExpenseShell
       tripId={tripId}
-      canWrite={state.canWrite}
+      canWrite={ready ? canWrite : undefined}
       authed={authed}
       titleBar={home.opTitle !== null
         ? <TitleBar title={home.opTitle} back={home.back ?? undefined} backLabel="分帳" actions={home.actions} />
