@@ -19,13 +19,14 @@ import { unsavedEdits, type CardValues } from '../../lib/unsavedEdits';
 import UnsavedEditGuard from './UnsavedEditGuard';
 
 const TIME_ORDER: SaveFailure = { kind: 'timeOrder' };
+const FORBIDDEN: SaveFailure = { kind: 'forbidden' };
 
 type Times = CardValues['time'];
 const LABELS = { start: '開始時間', end: '結束時間' };
 const FIELDS = Object.keys(LABELS) as (keyof Times)[];
 const outOfOrder = ({ start, end }: Times) => !!start && !!end && start >= end;
 
-export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, version, readOnly = false }: {
+export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, version, canEdit = true, readOnly = !canEdit }: {
   tripId: string | null;
   entryId: number | null;
   dayNum: number | null;
@@ -33,6 +34,7 @@ export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, versi
   start: string | null;
   end: string | null;
   version?: number;
+  canEdit?: boolean;
   readOnly?: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -46,6 +48,7 @@ export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, versi
   const clashLabels = clashes.map((f) => LABELS[f]);
   const [failure, setFailure] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const isStuck = open && !canEdit && dirtyFields(saved, draft).length > 0;
   const editorId = useId();
   const chipRef = useRef<HTMLButtonElement>(null);
   const editorRef = useRef<HTMLDivElement>(null);
@@ -56,6 +59,7 @@ export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, versi
   const invalid = outOfOrder(draft);
   const editTurns = () => pick(turnsRef.current, Object.keys(edits));
   const change = (field: keyof Times, value: string) => {
+    if (!canEdit) return;
     turnsRef.current = { ...turnsRef.current, [field]: unsavedEdits.nextTurn() };
     setEdits(({ [field]: _before, ...rest }) => (value === saved[field] ? rest : { ...rest, [field]: value }));
     if (value === saved[field] || !(field in edits)) setBase((now) => ({ ...now, [field]: saved[field] }));
@@ -126,12 +130,12 @@ export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, versi
   });
   const { askFirst } = keepMine;
   const closeAndSave = useCallback(() => {
-    if (invalid || askFirst()) return false;
+    if (isStuck || invalid || askFirst()) return false;
     setOpen(false);
     setFailure(null);
     void saveRef.current();
     return true;
-  }, [invalid, askFirst]);
+  }, [isStuck, invalid, askFirst]);
 
   const finish = () => { if (closeAndSave()) chipRef.current?.focus(); };
   const drop = () => {
@@ -156,7 +160,7 @@ export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, versi
 
   // 點到或移到編輯區外面就關閉並存檔；已經存失敗的留著等使用者決定。
   useEffect(() => {
-    if (!open || failure || clashing) return;
+    if (!open || failure || clashing || isStuck) return;
     const onOutside = (e: Event) => {
       const target = e.target as Node | null;
       if (!target || editorRef.current?.contains(target) || chipRef.current?.contains(target)) return;
@@ -168,16 +172,20 @@ export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, versi
       document.removeEventListener('mousedown', onOutside);
       document.removeEventListener('focusin', onOutside);
     };
-  }, [open, failure, clashing, closeAndSave]);
+  }, [open, failure, clashing, isStuck, closeAndSave]);
 
+  const dropRef = useRef(drop);
+  dropRef.current = drop;
   useEffect(() => {
-    if (readOnly && open && !failure && !clashing) closeAndSave();
-  }, [readOnly, open, failure, clashing, closeAndSave]);
+    if (!readOnly || !open || isStuck) return;
+    if (!canEdit) dropRef.current();
+    else if (!failure && !clashing) closeAndSave();
+  }, [readOnly, canEdit, open, failure, clashing, isStuck, closeAndSave]);
 
   const leaveRef = useRef<() => void>(() => {});
   leaveRef.current = () => {
     if (!open || discardedRef.current || Object.keys(edits).length === 0) return;
-    const blocked: SaveFailure | null = clashing ? { kind: 'clash', labels: clashLabels } : invalid ? TIME_ORDER : null;
+    const blocked: SaveFailure | null = isStuck ? FORBIDDEN : clashing ? { kind: 'clash', labels: clashLabels } : invalid ? TIME_ORDER : null;
     if (blocked) beginSave({ base: { ...saved, ...base }, mine: edits, turns: editTurns() }).reportUnsaved(blocked);
     else void save();
   };
@@ -209,16 +217,17 @@ export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, versi
   }, [open, closeAndSave]);
 
   const timeText = formatTimeRange(savedStart, savedEnd);
-  if (readOnly) return timeText ? <span className="tp-rail-time">{timeText}</span> : null;
+  const plainTime = timeText ? <span className="tp-rail-time">{timeText}</span> : null;
+  if (readOnly && !isStuck) return plainTime;
 
   const disabled = entryId == null || tripId == null;
   // WCAG 2.5.3：accessible name 以可見文字開頭
   const chipText = timeText || '設定時間';
-  const error = keepMine.notice ?? failure ?? (invalid ? TIME_ORDER_REASON : null);
+  const error = isStuck ? cardSaveFailure('時間', FORBIDDEN) : keepMine.notice ?? failure ?? (invalid ? TIME_ORDER_REASON : null);
 
   return (
     <>
-      <button
+      {isStuck ? plainTime : <button
         ref={chipRef}
         type="button"
         className={clsx('tp-rail-time-chip', !timeText && 'is-empty')}
@@ -230,7 +239,7 @@ export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, versi
         data-testid={entryId != null ? `timeline-rail-time-chip-${entryId}` : undefined}
       >
         <span>{chipText}</span>
-      </button>
+      </button>}
       {open && (
         <div
           ref={editorRef}
@@ -248,17 +257,17 @@ export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, versi
             finish();
           }}
         >
-          <FormGroup>
-            <FormTimeRow label="開始" ariaLabel="開始時間" value={draft.start} onChange={(v) => change('start', v)} clearable />
-            <FormTimeRow label="結束" ariaLabel="結束時間" value={draft.end} onChange={(v) => change('end', v)} clearable />
+          <FormGroup key={isStuck ? 'readOnly' : 'editable'}>
+            <FormTimeRow label="開始" ariaLabel="開始時間" value={draft.start} onChange={(v) => change('start', v)} disabled={isStuck} clearable />
+            <FormTimeRow label="結束" ariaLabel="結束時間" value={draft.end} onChange={(v) => change('end', v)} disabled={isStuck} clearable />
           </FormGroup>
           {error && <InlineError message={error} className="tp-rail-edit-error" testId={`timeline-rail-time-error-${entryId}`} />}
           <div className="tp-rail-edit-actions">
             {error && <button type="button" className="tp-btn tp-btn-inline tp-btn-destructive" onClick={discard}>放棄修改</button>}
-            <button type="button" className="tp-btn tp-btn-inline tp-btn-primary" onClick={finish} disabled={invalid}>{failure && !clashing ? '重試' : '完成'}</button>
+            {!isStuck && <button type="button" className="tp-btn tp-btn-inline tp-btn-primary" onClick={finish} disabled={invalid}>{failure && !clashing ? '重試' : '完成'}</button>}
           </div>
-          {error && <UnsavedEditGuard onDiscard={discard} />}
-          {keepMine.modal}
+          {error && <UnsavedEditGuard onDiscard={discard} readOnly={isStuck} />}
+          {!isStuck && keepMine.modal}
         </div>
       )}
     </>

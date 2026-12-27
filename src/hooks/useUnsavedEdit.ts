@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useSyncExternalStore }
 import { useNavigate } from 'react-router-dom';
 import { dismissToast, showToast } from '../components/shared/Toast';
 import { canReturnToEdit, leftSaveFailure, type SaveFailure } from '../lib/cardSaveFailure';
+import { copyText } from '../lib/copyText';
 import { stopOnTripPage } from '../lib/routes';
 import { CARD_FIELD_LABELS, unsavedEdits, type CardField, type EditDraft, type EditTarget, type UnsavedEdit } from '../lib/unsavedEdits';
 
@@ -49,7 +50,9 @@ export function useUnsavedEdit<F extends CardField>({ tripId, entryId, field, po
       reportUnsaved(failure: SaveFailure) {
         if (!hasTarget || unsavedEdits.isFromBeforeClear(draft.turns)) return;
         if (!canReturnToEdit(failure)) {
-          showToast(messageOf(failure), 'error', 10_000);
+          const { note } = draft.mine as { note?: string };
+          const copyable = failure.kind === 'forbidden' ? note?.trim() : undefined;
+          showToast(messageOf(failure), 'error', 10_000, ...(copyable ? [{ label: '複製', onClick: () => void copyText(copyable) }] : []));
           return;
         }
         unsavedEdits.keep({ ...target, ...draft, failure }, (edit) => {

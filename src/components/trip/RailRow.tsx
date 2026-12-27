@@ -92,7 +92,7 @@ export const RailRow = memo(function RailRow({ entry, index, expanded, onToggle,
   };
   const noteEdit = useEntryNoteEdit({
     tripId: tripId ?? null, entryId: entryIdNum, dayNum, name: entry.displayTitle?.trim() || undefined,
-    poiId: canEditNote ? masterPoiId : null, note, version: masterPoi?.version,
+    poiId: masterPoiId, canEdit, note, version: masterPoi?.version,
     onRestore: expand,
   });
   const { editing: editingNote, problem: noteProblem, close: closeNote, replaced: replacedNote } = noteEdit;
@@ -263,6 +263,7 @@ export const RailRow = memo(function RailRow({ entry, index, expanded, onToggle,
                 start={parsed.start}
                 end={parsed.end}
                 version={entry.version}
+                canEdit={canEdit}
                 readOnly={!canEdit || entryIdNum == null || sortMode}
               />
               <span className="tp-rail-sub-type">{typeLabel}</span>
