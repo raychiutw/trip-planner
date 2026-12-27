@@ -13,6 +13,7 @@ export function createVersionedRow<Row extends { version: number }>(start: Row, 
   let exists = true;
   let remaining = Infinity;
   const seenVersions: number[] = [];
+  const notAdopted: string[][] = [];
   const store = createMemoryQueueStore();
   const conflicts = createMemoryConflictStore();
   const stale = () => failure(409, 'STALE_ENTRY', { current: { ...row } });
@@ -37,12 +38,13 @@ export function createVersionedRow<Row extends { version: number }>(start: Row, 
     cloud: () => row,
     exists: () => exists,
     seenVersions,
+    notAdopted,
     list: () => conflicts.list('u1'),
     isOnline: () => remaining > 0,
     dropAfter: (requests: number) => { remaining = requests; },
     partner: (changes: Partial<Row>) => { row = { ...row, ...changes, version: row.version + 1 }; return { ...row }; },
     async openQueue() {
-      const queue = createOfflineQueue({ send, store, ops: EXPENSE_OFFLINE_OPS, conflicts });
+      const queue = createOfflineQueue({ send, store, ops: EXPENSE_OFFLINE_OPS, conflicts, onNotAdopted: (_conflict, fields) => { notAdopted.push(fields); } });
       await queue.setAccount('u1');
       return { queue, inbox: createConflictInbox({ store: conflicts, queue }) };
     },

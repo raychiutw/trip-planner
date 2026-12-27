@@ -1,5 +1,6 @@
 import { withoutSaved } from './conflictLeftover';
-import { changedFields, earlierFields, splitBySave, stampedOp, withEntered, type StampedEdit } from './editHistory';
+import type { ConflictRecord } from './conflictStore';
+import { changedFields, earlierFields, splitBySave, stampedConflict, stampedOp, withEntered, type StampedEdit } from './editHistory';
 import { asFields, pick, sameValue } from './fieldMerge';
 import type { OfflineRecords } from './offlineRecords';
 import type { NewQueuedOp, QueuedOp } from './queueStore';
@@ -7,7 +8,17 @@ import { bodyVersion, rowPath, withoutVersion } from './rowVersion';
 
 export type SavedEdits = ReturnType<typeof createSavedEdits>;
 
-export function createSavedEdits({ store, conflicts, specOf }: OfflineRecords) {
+type Settled = ReturnType<typeof withoutSaved>;
+
+function notAdopted(record: ConflictRecord, after: Settled, done: StampedEdit): string[] {
+  const ours = withoutVersion(record.body);
+  const left = !after || after === 'empty' ? {} : withoutVersion('keep' in after ? after.keep.body : after.send.body);
+  const saved: Record<string, unknown> = { ...done.base, ...withoutVersion(done.body) };
+  const retyped = changedFields(done);
+  return changedFields(stampedConflict(record)).filter((f) => f in ours && f in saved && !(f in left) && !retyped.includes(f) && !sameValue(ours[f], saved[f]));
+}
+
+export function createSavedEdits({ store, conflicts, specOf, onNotAdopted }: OfflineRecords & { onNotAdopted?: (conflict: ConflictRecord, fields: string[]) => void }) {
   const settleSaved = async (accountId: string, done: NewQueuedOp & StampedEdit, { seq, wroteToServer = true, sent = done, version }: { seq?: number; wroteToServer?: boolean; sent?: NewQueuedOp; version?: number | null } = {}): Promise<boolean> => {
     if (done.method !== 'PATCH') return false;
     const groups = specOf(done.type)?.rebase?.fieldGroups ?? [];
@@ -40,6 +51,8 @@ export function createSavedEdits({ store, conflicts, specOf }: OfflineRecords) {
       if (record.undone) await conflicts?.apply(accountId, { put: { ...record, undone } });
       const after = record.method === 'PATCH' ? withoutSaved(record, done, specOf(record.type), Object.keys(written)) : null;
       if (!after) continue;
+      const dropped = wroteToServer ? notAdopted(record, after, done) : [];
+      if (dropped.length > 0) onNotAdopted?.(record, dropped);
       if (after !== 'empty' && 'keep' in after) {
         await conflicts?.apply(accountId, { put: after.keep });
         continue;

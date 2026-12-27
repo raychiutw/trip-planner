@@ -95,7 +95,7 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, canEdit
   const { state, error, patch, restore, flush, cancel, hasUnsaved } = autosave;
 
   const { save: saveCard, beginSave, replaced } = useCardSave({
-    tripId, entryId, field: 'note', poiId, name, version, labels: LABELS, ready: canEdit && poiId != null && !editing,
+    tripId, entryId, field: 'note', poiId, name, version, labels: LABELS, ready: poiId != null && !editing,
     commit: (now) => {
       if (live.current.scopeKey === scopeKey) live.current.note = now.note;
       commitNote(now.note);
@@ -202,6 +202,7 @@ export function EntryNote({ entryId, canEdit, edit }: { entryId: number; canEdit
       written={replaced}
       place={edit.name}
       note={edit.note}
+      canEdit={canEdit}
       save={edit.saveReplaced}
       refocusRef={refocusRef}
     />

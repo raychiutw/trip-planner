@@ -67,7 +67,7 @@ export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, versi
   };
 
   const { save: saveCard, beginSave } = useCardSave({
-    tripId, entryId, field: 'time', name, version, labels: LABELS, ready: !readOnly && !open && !saving,
+    tripId, entryId, field: 'time', name, version, labels: LABELS, ready: (!readOnly || !canEdit) && !open && !saving,
     commit: (now) => {
       commitStart(now.start);
       commitEnd(now.end);

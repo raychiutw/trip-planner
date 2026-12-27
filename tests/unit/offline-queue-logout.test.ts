@@ -2,6 +2,10 @@ import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { logoutSession } from '../../src/lib/logout';
 import { createIdbQueueStore } from '../../src/lib/offline/queueStore';
+import { createOfflineQueue } from '../../src/lib/offline/queueEngine';
+import { createMemoryConflictStore } from '../../src/lib/offline/conflictStore';
+import { createMemoryQueueStore } from '../../src/lib/offline/queueStore';
+import { EXPENSE_OFFLINE_OPS } from '../../src/lib/expense/ops';
 import { createIdbReadCacheStore } from '../../src/lib/offline/readCache';
 
 describe('登出清除離線佇列', () => {
@@ -25,5 +29,28 @@ describe('登出清除離線佇列', () => {
     await logoutSession();
 
     expect(await cache.get('u1', '/api/trips/t1/notes')).toBeUndefined();
+  });
+
+  it.each(['等鎖時', '寫入時'])('線上存檔還沒收尾就登出（%s）：本機不留下存好的值，再登入別的帳號也沒有', async (when) => {
+    const store = createMemoryQueueStore();
+    let release = () => {};
+    let reached = () => {};
+    const isReached = new Promise<void>((resolve) => { reached = resolve; });
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    const remember = store.rememberSaved;
+    if (when === '寫入時') store.rememberSaved = async (...args) => { reached(); await held; return remember(...args); };
+    const queue = createOfflineQueue({
+      send: async () => ({}), store, conflicts: createMemoryConflictStore(), ops: EXPENSE_OFFLINE_OPS,
+      ...(when === '等鎖時' && { lock: async (_name, fn) => { reached(); await held; return fn(); } }),
+    });
+    await queue.setAccount('u1');
+    const path = '/api/trips/t1/expenses/e1';
+    const saving = queue.markSaved({ type: 'expense.patch', method: 'PATCH', path, body: { amount: 1200, expectedVersion: 1 }, base: { amount: 1000, version: 1 } });
+    await isReached;
+    await queue.logout();
+    await queue.setAccount('u2');
+    release();
+    await saving;
+    expect(await store.savedFields('u1', path)).toEqual({});
   });
 });

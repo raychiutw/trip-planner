@@ -62,7 +62,7 @@ export function newExpenseDraft(ledger: ExpenseLedger, id: string, today: string
   };
 }
 
-function percentText(value: number): string {
+export function percentText(value: number): string {
   const whole = Math.floor(value / 100);
   const frac = value % 100;
   return frac === 0 ? String(whole) : `${whole}.${String(frac).padStart(2, '0').replace(/0$/, '')}`;

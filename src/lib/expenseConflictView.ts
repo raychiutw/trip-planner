@@ -5,6 +5,7 @@ import { withoutVersion } from './offline/rowVersion';
 import { isMeta } from './offline/sameRecord';
 import { sameValue, type Fields } from './offline/fieldMerge';
 import { EXPENSE_MONEY_FIELDS } from './expense/ops';
+import { percentText } from './expense/expenseDraft';
 import { categoryLabel, UNTITLED_EXPENSE } from './expense/ledgerView';
 import { noteFieldText, NOTE_SECTIONS, NOTE_SECTION_TITLES, camelNoteFields, type NoteRow } from './noteForms';
 import type { NoteSection } from './noteMutations';
@@ -78,6 +79,19 @@ function splitSummary(fields: Fields): string {
   }
 }
 
+function splitDetail(fields: Fields, ctx: ConflictViewContext): string {
+  const splits = Array.isArray(fields.splits) ? fields.splits as { memberId: string; value?: number }[] : [];
+  const share = (value: number | undefined) => {
+    if (value === undefined || fields.splitMethod === 'equal') return '';
+    if (fields.splitMethod === 'percent') return ` ${percentText(value)}%`;
+    if (fields.splitMethod === 'shares') return ` ${value} 份`;
+    return ` ${formatMoney(value, String(fields.currency ?? ''), ctx.currencies)}`;
+  };
+  return splits.map(({ memberId, value }) => `${ctx.memberName(memberId) ?? '已刪除的成員'}${share(value)}`).join('、');
+}
+
+const hasSameSplit = (a: Fields, b: Fields) => sameValue(a.splitMethod, b.splitMethod) && sameValue(a.splits, b.splits);
+
 function moneyLines(fields: Fields, ctx: ConflictViewContext): string[] {
   const amount = typeof fields.amount === 'number' && typeof fields.currency === 'string' ? formatMoney(fields.amount, fields.currency, ctx.currencies) : '';
   return [amount, splitSummary(fields)].filter(Boolean);
@@ -136,6 +150,11 @@ function editHrefFor(c: ConflictRecord, tripId: string | null, entity: ConflictE
   return `/trip/${encodeURIComponent(tripId)}/expense?op=${op}&sel=${encodeURIComponent(entityId)}&conflict=${c.id}`;
 }
 
+export function notAdoptedMessage(c: ConflictRecord, fields: readonly string[]): string {
+  const { title } = describeConflict(c, { currencies: [], memberName: () => null, userName: () => null });
+  return `「${title}」較早改的${labelsOf(fields).join('、')}沒有採用，以你最後存的內容為準。`;
+}
+
 export function describeConflict(c: ConflictRecord, ctx: ConflictViewContext): ConflictView {
   const { tripId, entity, entityId } = parseConflictPath(c.path);
   const ours = withoutVersion(c.body);
@@ -180,7 +199,10 @@ export function describeConflict(c: ConflictRecord, ctx: ConflictViewContext): C
     view.kindLabel = `刪除與修改衝突 · ${entityLabel}`;
     const changed = Object.keys(theirs).filter((f) => !isMeta(f) && !sameValue(theirs[f], base[f]));
     const moneyChanged = changed.some((f) => (EXPENSE_MONEY_FIELDS as readonly string[]).includes(f));
-    const theirsLines = moneyChanged && entity !== 'expenseMember'
+    const isOnlySplit = moneyChanged && entity === 'expense' && sameValue(base.amount, theirs.amount) && sameValue(base.currency, theirs.currency);
+    const theirsLines = isOnlySplit
+      ? [`分攤：${splitSummary(theirs)}，${splitDetail(theirs, ctx)}`]
+      : moneyChanged && entity !== 'expenseMember'
       ? [`${moneyLines(base, ctx)[0] ?? ''} → ${moneyLines(theirs, ctx)[0] ?? ''}`]
       : changed.filter((f) => section || FIELD_LABEL[f]).map((f) => `${labelOf(f)}：${valueOf(f, theirs[f])}`);
     view.groups = [{ label: '', mine: ['刪除這筆'], theirs: theirsLines.length ? theirsLines : ['保留這筆'] }];
@@ -192,6 +214,7 @@ export function describeConflict(c: ConflictRecord, ctx: ConflictViewContext): C
   const money = c.fields.filter((f) => (EXPENSE_MONEY_FIELDS as readonly string[]).includes(f));
   if (money.length > 0) {
     view.groups.push({ label: money.length > 1 ? '金額與分攤（一起選）' : (FIELD_LABEL[money[0]!] ?? money[0]!), mine: moneyLines(mineView, ctx), theirs: moneyLines(theirs, ctx) });
+    if (entity === 'expense' && !hasSameSplit(mineView, theirs)) view.groups.push({ label: '每人', mine: [splitDetail(mineView, ctx)], theirs: [splitDetail(theirs, ctx)] });
   }
   for (const f of c.fields.filter((x) => !money.includes(x))) {
     view.groups.push({ label: labelOf(f), mine: [valueOf(f, mineView[f])], theirs: [valueOf(f, theirs[f])] });
