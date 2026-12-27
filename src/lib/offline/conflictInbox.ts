@@ -88,6 +88,11 @@ export function createConflictInbox({ store, queue }: { store: OfflineConflictSt
     }
   };
 
+  const withoutAsked = (deletion: ConflictRecord, records: readonly ConflictRecord[]): ConflictRecord => {
+    const asking = records.filter((c) => c.kind === 'stale' && rowPath(c.path) === rowPath(deletion.path));
+    return { ...deletion, undone: asking.reduce((undone, c) => undone && withoutGivenUp(undone, c, c.fields, queue.specOf(c.type)), deletion.undone) };
+  };
+
   const applyChoice = async (accountId: string, seen: ConflictRecord, choice: ConflictChoice | 'fixed'): Promise<{ outcome: ConflictOutcome; sending: boolean }> => {
     const records = await store.list(accountId);
     const record = records.find((c) => c.id === seen.id);
@@ -101,7 +106,7 @@ export function createConflictInbox({ store, queue }: { store: OfflineConflictSt
       await store.apply(accountId, { put: left.keep });
       return { outcome: 'applied', sending: false };
     }
-    const op = choice === 'fixed' ? (left === 'empty' ? null : left.send) : followUp(record, choice);
+    const op = choice === 'fixed' ? (left === 'empty' ? null : left.send) : followUp(record.kind === 'deleteStale' && choice === 'theirs' ? withoutAsked(record, records) : record, choice);
     if (op) await queue.enqueue(op, accountId);
     if (record.kind !== 'deleteStale' && (choice === 'theirs' || choice === 'discard')) await giveUpBeforeDeletion(accountId, record, choice, records);
     await store.remove(accountId, record.id);

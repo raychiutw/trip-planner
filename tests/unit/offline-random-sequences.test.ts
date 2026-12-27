@@ -78,6 +78,7 @@ async function runSequence(seed: number) {
   const shown: Partial<Record<Field, { value: unknown; version: number }>> = {};
   const markShown = (f: Field, value: unknown, version: number) => { if (version >= (shown[f]?.version ?? 0)) shown[f] = { value, version }; };
   let direct: EnteredAt | null = null;
+  let unpicked: ConflictRecord[] = [];
   let clock = 1_800_000_000_000;
 
   const inputAt = (field: string, stamp: number | undefined) => inputs.filter((i) => i.field === field && stamp !== undefined && i.stamp === stamp).at(-1);
@@ -102,6 +103,7 @@ async function runSequence(seed: number) {
     for (const f of FIELDS.filter((name) => name in fields)) {
       const value = fields[f];
       const input = inputAt(f, sending[f]);
+      if (unpicked.some((c) => c.fields.includes(f) && (sending[f] ?? 0) < (c.entered?.[f] ?? -Infinity))) problems.push(`${f} 的衝突留到下次才選，卻存入較早的 ${String(value)}`);
       if (!input || input.value !== value) {
         if (!chosen[f].has(value)) problems.push(`存入沒有輸入也沒有選過的 ${f}=${String(value)}`);
         continue;
@@ -315,7 +317,9 @@ async function runSequence(seed: number) {
       for (const input of dropped) Object.assign(input, { givenUp: true, declined: input.stamp === seen.entered?.[input.field] });
       givenUpNow.set(seen, dropped);
     }
+    unpicked = (await conflicts.list('u1')).filter((c) => c.kind === 'stale' && !picks.some(({ seen }) => seen.id === c.id));
     const { allApplied } = await inbox.resolveAll(picks);
+    unpicked = [];
     for (const input of inputs) input.stillAsked = false;
     show('  結果', { allApplied });
     const left = await conflicts.list('u1');

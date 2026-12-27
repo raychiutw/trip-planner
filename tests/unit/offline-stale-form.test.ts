@@ -431,40 +431,54 @@ describe('不刪除之後，刪除前的修改接著送出', () => {
   });
 });
 
-describe('刪除還在等你選，之後的修改選了「對方的」', () => {
-  const deletedAfter = async (changes: Record<string, unknown>) => {
+describe('刪除還在等你選，之後的修改也有衝突', () => {
+  const AMOUNTS = { before: { amount: 1200, ...exact(600, 600) }, partner: { amount: 1300, ...exact(700, 600) }, later: { amount: 1500, ...exact(700, 800) } };
+  const bothAsked = async (before: Record<string, unknown>, partner: Record<string, unknown>, later: Record<string, unknown>) => {
     const t = await setup('expense.patch', EXPENSE, { ...V1, note: '甲' });
     const v1 = t.cloud();
-    await t.edit(v1, { title: '我的', ...changes });
-    await t.remove({ ...v1, title: '我的', ...changes });
+    await t.edit(v1, { title: '我的', ...before });
+    await t.remove({ ...v1, title: '我的', ...before });
     t.partner({ title: '旅伴' });
     await t.queue.flush();
-    return t;
-  };
-  const keepTheirs = async (t: Awaited<ReturnType<typeof setup>>) => t.inbox.resolveAll((await t.list()).map((seen) => ({ seen, choice: 'theirs' as const })));
-
-  it('不刪除：刪除前輸入的備註不再蓋掉對方的，別的欄位照樣保留', async () => {
-    const t = await deletedAfter({ note: '乙' });
-    const v3 = t.partner({ note: '丙' });
-    await t.edit(v3, { note: '乙' });
-    t.partner({ note: '甲', title: '我的' });
+    await t.edit(t.partner(partner), later);
+    t.partner({ ...Object.fromEntries(Object.keys(partner).map((f) => [f, v1[f]])), title: '我的' });
     await t.queue.flush();
-    expect(await t.list()).toMatchObject([{ kind: 'deleteStale' }, { kind: 'stale', body: { note: '乙' }, theirs: { note: '甲' } }]);
-    await keepTheirs(t);
+    const [deletion, conflict] = await t.list();
+    expect([deletion!.kind, conflict!.kind]).toEqual(['deleteStale', 'stale']);
+    return { t, original: v1, conflict: conflict! };
+  };
 
-    expect(t.cloud().note).toBe('甲');
-    expect(await t.list()).toEqual([]);
+  describe.each([
+    ['備註', { note: '乙' }, { note: '丙' }, { note: '戊' }],
+    ['金額', AMOUNTS.before, AMOUNTS.partner, AMOUNTS.later],
+  ])('%s', (_what, before, partner, later) => {
+    const wantedOf = (original: Row) => Object.fromEntries(Object.keys(before).map((f) => [f, original[f]]));
+
+    it('一起選「對方的」與不刪除：留下對方的內容', async () => {
+      const { t, original } = await bothAsked(before, partner, later);
+      await t.inbox.resolveAll((await t.list()).map((seen) => ({ seen, choice: 'theirs' as const })));
+
+      expect(t.cloud()).toMatchObject(wantedOf(original));
+      expect(await t.list()).toEqual([]);
+    });
+
+    it.each(['theirs', 'mine'] as const)('先選不刪除，衝突留到下次才選 %s：刪除前的內容不會先存進去', async (choice) => {
+      const { t, original } = await bothAsked(before, partner, later);
+      await t.inbox.resolve((await t.list())[0]!, 'theirs');
+      expect(t.cloud()).toMatchObject(wantedOf(original));
+      const [left] = await t.list();
+      await t.inbox.resolve(left!, choice);
+
+      expect(t.cloud()).toMatchObject(choice === 'mine' ? later : wantedOf(original));
+      expect(await t.list()).toEqual([]);
+    });
   });
 
-  it('不刪除：刪除前改的金額沒有出現在那次選擇裡，先問，不直接存也不丟掉', async () => {
-    const t = await deletedAfter({ amount: 1200, ...exact(600, 600) });
-    const v3 = t.partner({ payerId: 'b' });
-    await t.edit(v3, { splits: exact(700, 300).splits });
-    t.partner(exact(400, 600));
-    await t.queue.flush();
-    await keepTheirs(t);
+  it('刪除前改了金額與幣別，之後只重打幣別、選了「對方的」：金額先問，不直接存也不丟掉', async () => {
+    const { t, original } = await bothAsked({ currency: 'USD', ...AMOUNTS.before }, { currency: 'USD' }, { currency: 'TWD' });
+    await t.inbox.resolveAll((await t.list()).map((seen) => ({ seen, choice: 'theirs' as const })));
 
-    expect(t.cloud()).toMatchObject({ amount: 1000, ...exact(400, 600) });
+    expect(t.cloud()).toMatchObject({ amount: original.amount, currency: 'JPY', ...exact(500, 500) });
     expect(await t.list()).toMatchObject([{ kind: 'stale', body: { amount: 1200 }, theirs: { amount: 1000 } }]);
   });
 });
