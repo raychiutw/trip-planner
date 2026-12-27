@@ -18,11 +18,16 @@ const DEMO = { email: 'demo@example.test', password: 'correct-horse-1' };
 test.beforeEach(async ({ request }) => { await request.post(`${API}/__fake/reset`); });
 
 async function loginThenArmDelay(page) {
+  const pending = new Set();
+  let lastChange = Date.now();
+  page.on('request', (r) => { pending.add(r); lastChange = Date.now(); });
+  for (const event of ['requestfinished', 'requestfailed']) page.on(event, (r) => { pending.delete(r); lastChange = Date.now(); });
   await page.goto('/login');
   await page.getByTestId('login-email').fill(DEMO.email);
   await page.getByTestId('login-password').fill(DEMO.password);
   await page.getByTestId('login-submit').click();
   await expect(page).toHaveURL(/\/trips/);
+  await expect.poll(() => pending.size === 0 && Date.now() - lastChange > 500, { timeout: 15000 }).toBe(true);
   /** @type {{ path: string, start: number, end: number }[]} */
   const log = [];
   await page.route(`${API}/api/**`, async (route) => {
