@@ -9,6 +9,7 @@
  * 不涵蓋：真實 api 的行為（沒有真實帳號，也不連外網）、Firefox／WebKit。
  */
 import { test, expect } from '@playwright/test';
+import { settled, watchTraffic } from './_helpers/page-ready';
 
 const API = process.env.FAKE_API_ORIGIN ?? 'http://localhost:3102';
 const DEMO = { email: 'demo@example.test', password: 'correct-horse-1' };
@@ -126,8 +127,10 @@ test.describe('兩個分頁 (#1947)', () => {
     await page.goto('/account');
     await expect(page.getByTestId('account-hero')).toContainText(DEMO.email);
     const second = await context.newPage();
+    watchTraffic(second);
     await loginWithPassword(second, OTHER);
     await expect(second).toHaveURL(/\/trips/);
+    await settled(second);
     await request.post(`${API}/__fake/expire-access`);
 
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));

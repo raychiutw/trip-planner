@@ -35,12 +35,48 @@ describe('衝突卡片內容', () => {
     expect(view.kindLabel).toBe('雙方都改到 · 支出');
     expect(view.title).toBe('居酒屋');
     expect(view.theirsLabel).toBe('小美的');
-    expect(view.groups).toHaveLength(1);
+    expect(view.groups.slice(1)).toEqual([{ label: '每人', mine: ['大雄、小美、胖虎'], theirs: ['大雄 JP¥6,600、小美 JP¥6,600'.replaceAll('JP¥', formatMoney(0, 'JPY', CURRENCIES).slice(0, -1))] }]);
     expect(view.groups[0].label).toBe('金額與分攤（一起選）');
     expect(view.groups[0].mine.join(' ')).toMatch(/12,500.*3 人均分/);
     expect(view.groups[0].theirs.join(' ')).toMatch(/13,200.*指定金額/);
     expect(view.autoMerged).toBe('名稱只有你改到，會自動合併。');
     expect(view.choices).toEqual(['mine', 'theirs', 'discard']);
+  });
+
+  it.each([
+    ['shares', [1, 1], [1, 2], '大雄 1 份、小美 1 份', '大雄 1 份、小美 2 份'],
+    ['percent', [5000, 5000], [3350, 6650], '大雄 50%、小美 50%', '大雄 33.5%、小美 66.5%'],
+  ])('分攤方式相同（%s）：列出每個人的份數或比例，看得出差別', (splitMethod, mine, theirs, mineText, theirsText) => {
+    const split = (values: number[]) => ({ splitMethod, splits: [{ memberId: 'a', value: values[0] }, { memberId: 'b', value: values[1] }] });
+    const fields = ['amount', 'currency', 'splitMethod', 'splits'];
+    const view = describeConflict(record({ body: { ...split(mine), expectedVersion: 3 }, theirs: { ...BASE, ...split(theirs), version: 4 }, fields }), ctx);
+    expect(view.groups[1]).toEqual({ label: '每人', mine: [mineText], theirs: [theirsText] });
+  });
+
+  it('分攤相同、只有金額不同：不列每個人', () => {
+    const view = describeConflict(record({ body: { amount: 12500, expectedVersion: 3 }, theirs: { ...BASE, amount: 13000, version: 4 }, fields: ['amount'] }), ctx);
+    expect(view.groups).toHaveLength(1);
+  });
+
+  it('分攤只有順序不同、或一邊沒有分攤資料：不列每個人', () => {
+    for (const splits of [[...BASE.splits].reverse(), undefined]) {
+      const view = describeConflict(record({ body: { amount: 12500, expectedVersion: 3 }, theirs: { ...BASE, amount: 13000, splits, version: 4 }, fields: ['amount', 'splits'] }), ctx);
+      expect(view.groups).toHaveLength(1);
+    }
+  });
+
+  it('要刪除的支出，旅伴改了金額、分攤和名稱：全部列出', () => {
+    const theirs = { ...BASE, title: '宵夜', amount: 9000, splits: BASE.splits.slice(0, 1), version: 4 };
+    const [money, split, ...others] = describeConflict(record({ kind: 'deleteStale', method: 'DELETE', theirs }), ctx).groups[0]!.theirs;
+    expect(money).toMatch(/12,000 → .*9,000/);
+    expect(split).toMatch(/^分攤：/);
+    expect(others).toEqual(['名稱：宵夜']);
+  });
+
+  it('要刪除的支出，旅伴只改了分攤：說明分攤，不寫成金額沒變', () => {
+    const theirs = { ...BASE, splitMethod: 'shares', splits: [{ memberId: 'a', value: 2 }, { memberId: 'b', value: 1 }], version: 4 };
+    const view = describeConflict(record({ kind: 'deleteStale', method: 'DELETE', theirs }), ctx);
+    expect(view.groups[0]!.theirs).toEqual(['分攤：依份數，大雄 2 份、小美 1 份']);
   });
 
   it('自己後來又改過同一組：標明清單上的是較早輸入的，雲端那份不說成對方的', () => {

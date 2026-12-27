@@ -26,7 +26,7 @@ const LABELS = { start: '開始時間', end: '結束時間' };
 const FIELDS = Object.keys(LABELS) as (keyof Times)[];
 const outOfOrder = ({ start, end }: Times) => !!start && !!end && start >= end;
 
-export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, version, canEdit = true, readOnly = !canEdit }: {
+export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, version, canEdit = true, viewOnly = false, readOnly = !canEdit }: {
   tripId: string | null;
   entryId: number | null;
   dayNum: number | null;
@@ -35,6 +35,7 @@ export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, versi
   end: string | null;
   version?: number;
   canEdit?: boolean;
+  viewOnly?: boolean;
   readOnly?: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -67,7 +68,7 @@ export function EntryTimeChip({ tripId, entryId, dayNum, name, start, end, versi
   };
 
   const { save: saveCard, beginSave } = useCardSave({
-    tripId, entryId, field: 'time', name, version, labels: LABELS, ready: !readOnly && !open && !saving,
+    tripId, entryId, field: 'time', name, version, labels: LABELS, ready: (!readOnly || viewOnly) && !open && !saving,
     commit: (now) => {
       commitStart(now.start);
       commitEnd(now.end);

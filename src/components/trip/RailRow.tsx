@@ -11,7 +11,7 @@ import { poiCategoryLabel } from '../../lib/poiCategory';
 import Icon from '../shared/Icon';
 import ConfirmModal from '../shared/ConfirmModal';
 import MarkdownText from '../shared/MarkdownText';
-import { useCanEditEntries } from '../../contexts/EntryEditAccessContext';
+import { useCanEditEntries, useIsViewOnly } from '../../contexts/EntryEditAccessContext';
 import { useNavigate } from 'react-router-dom';
 import MapLinks from './MapLinks';
 import type { StopPoiOptionData, TimelineEntryData } from './TimelineEvent';
@@ -76,6 +76,7 @@ export const RailRow = memo(function RailRow({ entry, index, expanded, onToggle,
   const headRef = useRef<HTMLDivElement>(null);
   // #1695：沒有編輯權限（viewer / 匿名）不提供編輯與刪除；選單項與 Delete 鍵共用這一份判斷。
   const canEdit = useCanEditEntries();
+  const viewOnly = useIsViewOnly();
   const canDelete = canEdit && entryIdNum != null;
   const [deleting, setDeleting] = useState(false);
 
@@ -92,7 +93,7 @@ export const RailRow = memo(function RailRow({ entry, index, expanded, onToggle,
   };
   const noteEdit = useEntryNoteEdit({
     tripId: tripId ?? null, entryId: entryIdNum, dayNum, name: entry.displayTitle?.trim() || undefined,
-    poiId: masterPoiId, canEdit, note, version: masterPoi?.version,
+    poiId: masterPoiId, canEdit, viewOnly, note, version: masterPoi?.version,
     onRestore: expand,
   });
   const { editing: editingNote, problem: noteProblem, close: closeNote, replaced: replacedNote } = noteEdit;
@@ -264,6 +265,7 @@ export const RailRow = memo(function RailRow({ entry, index, expanded, onToggle,
                 end={parsed.end}
                 version={entry.version}
                 canEdit={canEdit}
+                viewOnly={viewOnly}
                 readOnly={!canEdit || entryIdNum == null || sortMode}
               />
               <span className="tp-rail-sub-type">{typeLabel}</span>

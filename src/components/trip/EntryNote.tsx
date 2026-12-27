@@ -22,6 +22,7 @@ interface NoteTarget {
   name?: string;
   poiId: number | null;
   canEdit: boolean;
+  viewOnly: boolean;
   note: string;
   version?: number;
   onRestore?: () => void;
@@ -34,7 +35,7 @@ const CLASH: SaveFailure = { kind: 'clash', labels: [LABELS.note] };
 const POI_CHANGED: SaveFailure = { kind: 'poiChanged' };
 const FORBIDDEN: SaveFailure = { kind: 'forbidden' };
 
-export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, canEdit, note: loadedNote, version, onRestore }: NoteTarget) {
+export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, canEdit, viewOnly, note: loadedNote, version, onRestore }: NoteTarget) {
   const scopeOf = (poi: number | null) => `${tripId}:${entryId}:${poi}`;
   const scopeKey = scopeOf(poiId);
   const [note, commitNote] = useJustSaved(loadedNote, scopeKey);
@@ -95,7 +96,7 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, canEdit
   const { state, error, patch, restore, flush, cancel, hasUnsaved } = autosave;
 
   const { save: saveCard, beginSave, replaced } = useCardSave({
-    tripId, entryId, field: 'note', poiId, name, version, labels: LABELS, ready: canEdit && poiId != null && !editing,
+    tripId, entryId, field: 'note', poiId, name, version, labels: LABELS, ready: (canEdit || viewOnly) && poiId != null && !editing,
     commit: (now) => {
       if (live.current.scopeKey === scopeKey) live.current.note = now.note;
       commitNote(now.note);
@@ -202,6 +203,7 @@ export function EntryNote({ entryId, canEdit, edit }: { entryId: number; canEdit
       written={replaced}
       place={edit.name}
       note={edit.note}
+      canEdit={canEdit}
       save={edit.saveReplaced}
       refocusRef={refocusRef}
     />

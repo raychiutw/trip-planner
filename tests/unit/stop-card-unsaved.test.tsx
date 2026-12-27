@@ -23,7 +23,7 @@ const other: TimelineEntryData = { id: 2, version: 1, startTime: '12:00', endTim
 let server: TimelineEntryData[];
 let show: (events: TimelineEntryData[]) => void;
 let go: (path: string) => void;
-let canEdit = true;
+let canEdit: boolean | null = true;
 
 function Timeline() {
   const [events, setEvents] = useState(server);
@@ -315,14 +315,51 @@ describe('離開之後才知道沒存到', () => {
     expect(screen.getByTestId('timeline-rail-card-1').contains(editor())).toBe(true);
   });
 
-  it('只能檢視時不打開編輯器', async () => {
+  it('離開後才被改成只能檢視：回去看得到改過的時間，不能存，可以放棄', async () => {
     mutations.updateEntry.mockImplementationOnce(() => fail(500));
     open();
     editTime();
     await leave();
     canEdit = false;
     await back();
+    expect(editor()!.textContent).toContain('11:15');
+    expect(screen.getByRole('alert').textContent).toBe('時間沒有存到，輸入的內容還在。你沒有編輯這趟行程的權限。');
+    expect(screen.queryByRole('button', { name: /^(完成|重試)$/ })).toBeNull();
+    await press('放棄修改');
     expect(editor()).toBeNull();
+    expect(unsavedEdits.any()).toBe(false);
+    expect(mutations.updateEntry).toHaveBeenCalledTimes(1);
+  });
+
+  it('權限還在載入：先不取走草稿，載入後才帶回來', async () => {
+    mutations.updateEntryPoi.mockImplementationOnce(() => fail(500));
+    open();
+    editNote('改走小路');
+    await leave();
+    canEdit = null;
+    await home();
+    expect(noteInput()).toBeNull();
+    expect(unsavedEdits.count()).toBe(1);
+    canEdit = true;
+    await act(async () => show([...server]));
+    expect(noteInput()!.value).toBe('改走小路');
+    expect(noteInput()!.readOnly).toBe(false);
+  });
+
+  it('離開後才被改成只能檢視：回去看得到沒存到的備註，可以複製，不能再改', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: { writeText } }));
+    mutations.updateEntryPoi.mockImplementationOnce(() => fail(500));
+    open();
+    editNote('改走小路');
+    await leave();
+    canEdit = false;
+    await back();
+    expect(noteInput()!.value).toBe('改走小路');
+    expect(noteInput()!.readOnly).toBe(true);
+    await press('複製');
+    expect(writeText).toHaveBeenCalledWith('改走小路');
+    expect(mutations.updateEntryPoi).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -614,6 +651,22 @@ describe('寫備註時主要景點被換掉', () => {
     expect(screen.getByTestId('timeline-rail-toggle-1').getAttribute('aria-expanded')).toBe('true');
     expect(screen.queryByRole('button', { name: '回去處理' })).toBeNull();
     expect(toNew()).toEqual([]);
+  });
+
+  it('換掉後又被改成只能檢視：內容可以複製，不能改也不能存', async () => {
+    canEdit = true;
+    mutations.updateEntryPoi.mockImplementationOnce(() => fail(500));
+    open();
+    editNote('改走小路');
+    await leave();
+    swapped();
+    canEdit = false;
+    await home();
+    expect(lost()!.value).toBe('改走小路');
+    expect(lost()!.readOnly).toBe(true);
+    expect(message()).toBe(`${LOST}你沒有編輯這趟行程的權限。`);
+    expect(within(section()!).queryByRole('button', { name: /^存到/ })).toBeNull();
+    expect(within(section()!).getByRole('button', { name: '複製' })).toBeTruthy();
   });
 
   it('放棄修改先確認；放棄後顯示新景點自己的備註', async () => {

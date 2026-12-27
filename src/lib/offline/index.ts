@@ -34,6 +34,14 @@ export function onOfflineConflict(listener: ConflictListener): () => void {
   return () => { conflictListeners.delete(listener); };
 }
 
+type NotAdoptedListener = (conflict: ConflictRecord, fields: string[]) => void;
+const notAdoptedListeners = new Set<NotAdoptedListener>();
+
+export function onEarlierEditNotAdopted(listener: NotAdoptedListener): () => void {
+  notAdoptedListeners.add(listener);
+  return () => { notAdoptedListeners.delete(listener); };
+}
+
 type UntypedCaller = (path: string, options?: { body?: unknown }) => Promise<{ ok: boolean }>;
 const callers = typedApi as unknown as Record<'get' | 'post' | 'put' | 'patch' | 'delete', UntypedCaller>;
 
@@ -60,6 +68,7 @@ export function getOfflineQueue(): OfflineQueue {
     onSynced: (op, response) => { for (const listener of syncedListeners) listener(op, response); },
     conflicts: conflictStore,
     onConflict: (conflict, op) => { for (const listener of conflictListeners) listener(op, conflict); },
+    onNotAdopted: (conflict, fields) => { for (const listener of notAdoptedListeners) listener(conflict, fields); },
   });
   return singleton;
 }

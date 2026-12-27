@@ -40,9 +40,10 @@ export interface OfflineQueueOptions {
   lock?: OfflineLock;
   conflicts?: OfflineConflictStore;
   onConflict?: (conflict: ConflictRecord, op: QueuedOp) => void;
+  onNotAdopted?: (conflict: ConflictRecord, fields: string[]) => void;
 }
 
-export function createOfflineQueue({ send, store, ops, onRejected, onSynced, lock = createInProcessLock(), conflicts, onConflict }: OfflineQueueOptions) {
+export function createOfflineQueue({ send, store, ops, onRejected, onSynced, lock = createInProcessLock(), conflicts, onConflict, onNotAdopted }: OfflineQueueOptions) {
   const specs = new Map(ops.map((op) => [op.type, op]));
   const specOf = (type: string) => specs.get(type);
   const listeners = new Set<() => void>();
@@ -53,7 +54,7 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
   const records = { store, conflicts, specOf };
   const syncedRows = createSyncedRows({ store, specOf });
   const stamper = createEditStamper({ ...records, resolvePath: (op) => syncedRows.resolve(op).path });
-  const savedEdits = createSavedEdits(records);
+  const savedEdits = createSavedEdits({ ...records, onNotAdopted: (conflict, fields) => { if (snapshot.accountId === conflict.accountId) onNotAdopted?.(conflict, fields); } });
 
   const update = (next: Partial<OfflineQueueSnapshot>) => {
     const merged = { ...snapshot, ...next };
@@ -74,15 +75,7 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
 
   const flushAccount = async (accountId: string): Promise<FlushResult> => {
     const startedAt = logouts.get(accountId);
-    const hasLoggedOut = () => logouts.get(accountId) !== startedAt;
-    try {
-      return await sendQueued(accountId, hasLoggedOut);
-    } finally {
-      if (hasLoggedOut() && snapshot.accountId !== accountId) {
-        await store.clear(accountId);
-        await conflicts?.clear(accountId);
-      }
-    }
+    return sendQueued(accountId, () => logouts.get(accountId) !== startedAt);
   };
 
   const sendQueued = async (accountId: string, hasLoggedOut: () => boolean): Promise<FlushResult> => {
@@ -124,7 +117,33 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
     return { synced, rejected };
   };
 
-  const lockQueue = <T>(accountId: string, fn: () => Promise<T>) => lock(`tripline-offline-queue:${accountId}`, fn);
+  let loggingOut: Promise<void> = Promise.resolve();
+  const clearAccount = async () => {
+    const current = snapshot.accountId;
+    if (current) logouts.set(current, (logouts.get(current) ?? 0) + 1);
+    accountConfirmed = false;
+    update({ accountId: null, pending: 0, paused: true });
+    const accountId = current ?? (await store.getAccountId());
+    if (accountId) await store.clear(accountId);
+    if (accountId) await conflicts?.clear(accountId);
+    if (snapshot.accountId === null) await store.setAccountId(null);
+  };
+
+  const lockQueue = <T>(accountId: string, fn: () => Promise<T>) => {
+    const startedAt = logouts.get(accountId);
+    return lock(`tripline-offline-queue:${accountId}`, async () => {
+      try {
+        return await fn();
+      } finally {
+        const hasLoggedOut = logouts.get(accountId) !== startedAt;
+        if (hasLoggedOut) await loggingOut.catch(() => undefined);
+        if (hasLoggedOut && snapshot.accountId !== accountId && (await store.getAccountId()) !== accountId) {
+          await store.clear(accountId);
+          await conflicts?.clear(accountId);
+        }
+      }
+    });
+  };
 
   return {
     getSnapshot: () => snapshot,
@@ -152,15 +171,9 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
       update({ accountId: null, pending: 0, paused: true });
       await store.setAccountId(null);
     },
-    async logout() {
-      const current = snapshot.accountId;
-      if (current) logouts.set(current, (logouts.get(current) ?? 0) + 1);
-      accountConfirmed = false;
-      update({ accountId: null, pending: 0, paused: true });
-      const accountId = current ?? (await store.getAccountId());
-      if (accountId) await store.clear(accountId);
-      if (accountId) await conflicts?.clear(accountId);
-      if (snapshot.accountId === null) await store.setAccountId(null);
+    logout() {
+      loggingOut = clearAccount();
+      return loggingOut;
     },
     async listPending(): Promise<QueuedOp[]> {
       const accountId = snapshot.accountId;
