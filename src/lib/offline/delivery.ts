@@ -5,12 +5,13 @@ import type { ConflictRecord, NewConflict, OfflineConflictStore } from './confli
 import type { OfflineRecords } from './offlineRecords';
 import type { NewQueuedOp, OfflineMethod, QueuedOp } from './queueStore';
 import { withStaleVersionIfUnseen } from './rebase';
+import type { SavedEdits } from './savedEdits';
 import { isRetryable, isStale, keepsRejection, settleRejection } from './settleRejection';
 
 export type OfflineSend = (method: OfflineMethod | 'GET', path: string, body?: unknown) => Promise<unknown>;
 
 export type Delivery =
-  | { outcome: 'synced'; op: QueuedOp; saved: NewQueuedOp; response?: unknown; wroteToServer: boolean }
+  | { outcome: 'synced'; op: QueuedOp; saved: NewQueuedOp; response?: unknown; wroteToServer: boolean; sent?: QueuedOp }
   | { outcome: 'rejected'; op: QueuedOp; error: ApiError }
   | { outcome: 'retryLater'; error: unknown }
   | { outcome: 'requeued' }
@@ -25,15 +26,16 @@ export interface DeliverySession {
 interface DeliveryOptions extends OfflineRecords {
   send: OfflineSend;
   onConflict: (conflict: ConflictRecord, op: QueuedOp) => void;
+  settleDropped: SavedEdits['settleDropped'];
 }
 
-export function createDelivery({ send, store, conflicts, specOf, onConflict }: DeliveryOptions) {
+export function createDelivery({ send, store, conflicts, specOf, onConflict, settleDropped }: DeliveryOptions) {
   const keepConflict = async (accountId: string, records: OfflineConflictStore, op: QueuedOp, conflict: NewConflict, spec: ConflictAwareSpec): Promise<Delivery> => {
     const combined = combineConflict(op, conflict, await store.list(accountId), await records.list(accountId), (type) => specOf(type) ?? spec);
     const kept = combined.conflict;
     const replaced = combined.replaced.map((c) => c.id);
     const reused = kept && combined.replaced[combined.replaced.length - 1];
-    const record = reused ? { ...reused, ...kept } : kept ? await records.apply(accountId, { add: kept }) : null;
+    const record = reused ? { ...reused, ...kept, earlier: kept.earlier } : kept ? await records.apply(accountId, { add: kept }) : null;
     if (reused) await records.apply(accountId, { put: record!, remove: replaced.filter((id) => id !== reused.id) });
     await store.apply(accountId, {
       put: combined.requeue,
@@ -59,14 +61,19 @@ export function createDelivery({ send, store, conflicts, specOf, onConflict }: D
     if (hasLoggedOut()) return { outcome: 'stopped' };
     switch (settled.outcome) {
       case 'requeue':
+        await settleDropped(accountId, op, settled.op);
         await store.replace(accountId, settled.op);
         return { outcome: 'requeued' };
       case 'conflict':
+        await settleDropped(accountId, op, settled.conflict);
         return keepConflict(accountId, conflicts, op, settled.conflict, spec);
       case 'synced':
-        return { outcome: 'synced', op, saved: op, response: settled.response, wroteToServer: settled.wroteToServer };
+        return { outcome: 'synced', op, saved: op, response: settled.response, wroteToServer: settled.wroteToServer, sent: settled.sent };
       case 'retryLater':
-        if (settled.op !== op) await store.replace(accountId, settled.op);
+        if (settled.op !== op) {
+          await settleDropped(accountId, op, settled.op);
+          await store.replace(accountId, settled.op);
+        }
         return { outcome: 'retryLater', error: settled.error };
       case 'rejected':
         return { outcome: 'rejected', op, error: settled.error };

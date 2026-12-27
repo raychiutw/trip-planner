@@ -43,6 +43,16 @@ describe('衝突卡片內容', () => {
     expect(view.choices).toEqual(['mine', 'theirs', 'discard']);
   });
 
+  it('自己後來又改過同一組：標明清單上的是較早輸入的，雲端那份不說成對方的', () => {
+    const fields = ['amount', 'currency', 'splitMethod', 'splits'];
+    const view = describeConflict(record({ body: { amount: 12500, title: '居酒屋', expectedVersion: 3 }, theirs: { ...BASE, amount: 9000, updatedBy: 'u-b', version: 4 }, fields, earlier: fields }), ctx);
+
+    expect(view.mineLabel).toBe('你較早改的');
+    expect(view.theirsLabel).toBe('雲端目前的');
+    expect(view.earlier).toBe('你後來又改過金額與分攤，選「你較早改的」會換回較早的內容。');
+    expect(view.autoMerged).toBe('名稱只有你改到，會自動合併。');
+  });
+
   it('被拒絕：說明原因（幣別已不在旅行幣別），可修正或捨棄，修正連到編輯畫面', () => {
     const body = { currency: 'KRW', amount: 38000, payerId: 'a', splitMethod: 'equal', splits: [{ memberId: 'a' }, { memberId: 'b' }, { memberId: 'c' }, { memberId: 'x' }], title: '藥妝店' };
     const view = describeConflict(record({ kind: 'rejected', method: 'PUT', body, base: null, errorCode: 'DATA_VALIDATION', reason: 'CURRENCY_NOT_ALLOWED' }), ctx);

@@ -18,7 +18,9 @@ export interface NewConflict {
   undone?: NewQueuedOp;
   entered?: EnteredAt;
   seenVersions?: SeenVersions;
+  typedOn?: SeenVersions;
   unseen?: string[];
+  earlier?: string[];
 }
 
 export interface ConflictRecord extends NewConflict {

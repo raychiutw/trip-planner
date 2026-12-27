@@ -1,7 +1,7 @@
-import { withoutFixed } from './conflictLeftover';
+import { withoutFixed, withoutFixedCreate } from './conflictLeftover';
 import type { ConflictRecord, OfflineConflictStore } from './conflictStore';
 import { changedFields, stampedConflict } from './editHistory';
-import { dirtyFields, pick, type Fields } from './fieldMerge';
+import { asFields, dirtyFields, pick, type Fields } from './fieldMerge';
 import type { OfflineQueue } from './queueEngine';
 import type { EnteredAt, NewQueuedOp } from './queueStore';
 import { rowPath, withoutVersion, withPathVersion } from './rowVersion';
@@ -21,7 +21,7 @@ export interface ConflictInboxSnapshot {
   items: ConflictRecord[];
 }
 
-type QueueLike = Pick<OfflineQueue, 'getSnapshot' | 'subscribe' | 'enqueue' | 'flush' | 'exclusive' | 'specOf'>;
+type QueueLike = Pick<OfflineQueue, 'getSnapshot' | 'subscribe' | 'enqueue' | 'flush' | 'exclusive' | 'specOf' | 'listPending'>;
 
 export function autoMergedFields(c: ConflictRecord): string[] {
   return changedFields(c).filter((f) => !c.fields.includes(f));
@@ -44,7 +44,7 @@ function followUp(c: ConflictRecord, choice: ConflictChoice): NewQueuedOp | null
   const mine = choice === 'mine' ? { ...pick(c.base ?? {}, c.fields), ...pick(ours, [...changedFields(c), ...c.fields]) } : pick(ours, autoMergedFields(c));
   const keys = c.theirs ? dirtyFields(c.theirs, mine) : Object.keys(mine);
   if (keys.length === 0) return null;
-  const target = { type: c.type, method: c.method, path: c.path, entered: enteredFor(c, mine), unseen: [], ...(c.args && { args: c.args }) };
+  const target = { type: c.type, method: c.method, path: c.path, entered: enteredFor(c, mine), typedOn: stampedConflict(c).typedOn, unseen: [], earlier: c.earlier, ...(c.args && { args: c.args }) };
   if (version === null) return choice === 'mine' ? { ...target, body: c.body, ...(c.base ? { base: c.base } : {}) } : null;
   return { ...target, body: { ...pick(mine, keys), expectedVersion: version }, base: c.theirs ?? undefined };
 }
@@ -74,6 +74,13 @@ export function createConflictInbox({ store, queue }: { store: OfflineConflictSt
     void refresh().catch(() => undefined);
   });
 
+  const leftAfterFix = async (record: ConflictRecord, seen: ConflictRecord, records: readonly ConflictRecord[]) => {
+    const spec = queue.specOf(record.type);
+    if (record.method !== 'PUT' || !spec?.editType) return withoutFixed(record, seen, spec);
+    const onRow = [...records.filter((c) => c.id !== record.id), ...await queue.listPending()].filter((e) => e.method === 'PUT' && rowPath(e.path) === rowPath(record.path));
+    return withoutFixedCreate(record, seen, asFields(onRow.slice(-1)[0]?.body) ?? undefined, spec.editType, queue.specOf(spec.editType));
+  };
+
   const applyChoice = async (accountId: string, seen: ConflictRecord, choice: ConflictChoice | 'fixed'): Promise<{ outcome: ConflictOutcome; sending: boolean }> => {
     const records = await store.list(accountId);
     const record = records.find((c) => c.id === seen.id);
@@ -82,7 +89,7 @@ export function createConflictInbox({ store, queue }: { store: OfflineConflictSt
       return { outcome: mergedElsewhere ? 'changed' : 'applied', sending: false };
     }
     if (choice !== 'fixed' && !sameContent(record, seen)) return { outcome: 'changed', sending: false };
-    const left = choice === 'fixed' ? withoutFixed(record, seen, queue.specOf(record.type)) : 'empty';
+    const left = choice === 'fixed' ? await leftAfterFix(record, seen, records) : 'empty';
     if (left !== 'empty' && 'keep' in left) {
       await store.apply(accountId, { put: left.keep });
       return { outcome: 'applied', sending: false };

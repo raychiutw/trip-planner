@@ -27,7 +27,7 @@ const isWhole = (row: Fields) => fits(row) && row.splitMethod === methodOf(row.s
 const OPS = EXPENSE_OFFLINE_OPS.map((spec) => (spec.type === 'expense.patch' ? { ...spec, rebase: { ...spec.rebase, fits } } : spec));
 type Row = Fields & { version: number };
 type Shown = Record<Field, Set<unknown>>;
-interface Input { field: Field; value: unknown; order: number; stamp?: number; seenVersion: number; shownAs: unknown; typedOver?: Input; startedFrom?: unknown; onOldForm?: boolean; stillAsked?: boolean; onForm: Fields; money: Shown; landed: boolean; saved: boolean; matched: boolean; givenUp: boolean; declined: boolean }
+interface Input { field: Field; value: unknown; order: number; stamp?: number; seenVersion: number; shownAs: unknown; typedOver?: Input; startedFrom?: unknown; onOldForm?: boolean; stillAsked?: boolean; onForm: Fields; money: Shown; landed: boolean; saved: boolean; savedVersion?: number; asked?: Row; matched: boolean; givenUp: boolean; declined: boolean }
 const startOf = ({ shownAs, typedOver }: Input): unknown => (!typedOver || typedOver.saved ? shownAs : startOf(typedOver));
 interface Write { version: number; order: number | null }
 
@@ -70,6 +70,7 @@ async function runSequence(seed: number) {
   const seenAtDelete: Fields[] = [];
 
   const inputs: Input[] = [];
+  let lastOrder = 0;
   let agreed: Partial<Record<Field, { value: unknown; version: number }>> = {};
   const hasAgreed = (f: Field, value: unknown) => !!agreed[f] && (writes[f].version <= agreed[f].version || agreed[f].value === value);
   const chosen = forEachField(() => new Set<unknown>());
@@ -113,9 +114,10 @@ async function runSequence(seed: number) {
         const hasReplacedShown = inputs.some((i) => i.field === f && i.shownAs === before[f] && (i === input || (i.onOldForm && i.order < input.order)));
         const hasReplaced = sinceOldForm(input) && inputs.some((i) => i.field === f && i.order < input.order 
           && (((i.landed || i.matched) && i.value === before[f]) || ((i.seenVersion >= version || i.value === input.shownAs) && startOf(i) === before[f])));
+        const hasReplacedMySave = chosen[f].has(before[f]) || inputs.some((i) => i.field === f && i.order < input.order && i.value === before[f] && input.seenVersion <= (i.savedVersion ?? 0));
         const isShownOnOldForm = isBesideNewer && inputs.some((i) => i.onOldForm && i.order > input.order && i.onForm[f] === value);
         if (input.landed && !isShownOnOldForm) problems.push(`${f}=${String(value)} 已經存好過，又蓋掉 ${String(before[f])}`);
-        else if (order === null ? startOf(input) !== before[f] && !hasReplacedShown && !hasReplaced : order > input.order) problems.push(`${f}=${String(value)} 蓋掉 ${String(before[f])}`);
+        else if (order === null ? startOf(input) !== before[f] && !hasReplacedShown && !hasReplaced && !hasReplacedMySave : order > input.order) problems.push(`${f}=${String(value)} 蓋掉 ${String(before[f])}`);
       }
       const isWholeForm = inputs.some((i) => MONEY.includes(i.field) && i.order >= input.order && i.stamp === sending[i.field] && MONEY.every((g) => i.onForm[g] === after[g]));
       if (!MONEY.includes(f) || isWholeForm) continue;
@@ -126,7 +128,7 @@ async function runSequence(seed: number) {
   const markLanded = (fields: Fields, sending: EnteredAt, isSaved: boolean) => {
     for (const f of FIELDS.filter((name) => name in fields)) {
       const input = inputAt(f, sending[f]);
-      if (input) Object.assign(input, { landed: true, saved: input.saved || isSaved });
+      if (input) Object.assign(input, { landed: true, saved: input.saved || isSaved, ...(isSaved && { savedVersion: row!.version }) });
     }
   };
 
@@ -197,7 +199,7 @@ async function runSequence(seed: number) {
   };
 
   const openTab = async () => {
-    const queue = createOfflineQueue({ send, store, ops: OPS, conflicts });
+    const queue = createOfflineQueue({ send, store, ops: OPS, conflicts, onConflict: (c) => { for (const f of c.kind === 'stale' ? c.fields : []) Object.assign(inputAt(f, c.entered?.[f]) ?? {}, { asked: c.theirs }); } });
     await queue.setAccount('u1');
     return { queue, inbox: createConflictInbox({ store: conflicts, queue }) };
   };
@@ -224,7 +226,7 @@ async function runSequence(seed: number) {
   };
   const reload = () => { cached = row && { ...row }; };
 
-  const type = ({ seen, raw, pending }: View, picked = FIELDS.filter(() => chance(0.3))): { fields: Fields; made: Input[] } => {
+  const type = ({ seen, raw, pending }: View, picked = FIELDS.filter(() => chance(0.3)), values: Fields = {}): { fields: Fields; made: Input[] } => {
     const typedOver = (f: Field) => {
       const before = pending[f];
       const partnerTypedTheSame = !!before && raw.version > before.seenVersion && raw[f] === seen[f];
@@ -234,28 +236,29 @@ async function runSequence(seed: number) {
     const money = forEachField((f) => new Set([seen[f], ...(pending[f] ? [startOf(pending[f]!)] : [])]));
     const onForm: Fields = { ...seen };
     const changing = picked.length ? picked : [oneOf(FIELDS)];
-    for (const f of changing) onForm[f] = otherThan(f, seen[f]);
+    for (const f of changing) onForm[f] = f in values && values[f] !== seen[f] ? values[f] : otherThan(f, seen[f]);
     Object.assign(onForm, settleSplits(onForm, changing));
     if (FIELDS.every((f) => onForm[f] === seen[f])) onForm.splits = otherSplits(seen);
     const made = FIELDS.filter((f) => onForm[f] !== seen[f]).map((field): Input => {
       return { field, value: onForm[field], order: 0, seenVersion: raw.version, shownAs: seen[field], typedOver: typedOver(field), onForm, money, landed: false, saved: false, matched: false, givenUp: false, declined: false };
     });
-    for (const input of made) inputs.push(Object.assign(input, { order: inputs.length + 1, startedFrom: startOf(input) }));
+    for (const input of made) inputs.push(Object.assign(input, { order: ++lastOrder, startedFrom: startOf(input) }));
     return { fields: Object.fromEntries(made.map((i) => [i.field, i.value])), made };
   };
   const stampWith = (made: Input[], entered: EnteredAt | undefined) => { for (const input of made) input.stamp = entered?.[input.field]; };
   const patch = ({ seen, raw }: View, fields: Fields): NewQueuedOp => ({ type: 'expense.patch', method: 'PATCH', path: PATH, body: { ...fields, expectedVersion: seen.version }, base: seen, overlaid: overlaidFields(seen, raw) });
-  const enqueuePatch = async (now: View, picked?: Field[], onOldForm = false) => {
-    const { fields, made } = type(now, picked);
+  const enqueuePatch = async (now: View, picked?: Field[], onOldForm = false, values?: Fields) => {
+    const { fields, made } = type(now, picked, values);
     const waiting: string[] = (await conflicts.list('u1')).filter((c) => Number(c.theirs?.version) > now.raw.version)
       .flatMap((c) => (c.kind === 'deleteStale' ? FIELDS.filter((f) => c.base?.[f] !== c.theirs?.[f]) : c.kind === 'stale' ? c.fields : []));
     for (const input of made) Object.assign(input, { onOldForm, stillAsked: !MONEY.includes(input.field) && waiting.includes(input.field) });
     show('離線修改', { ...fields, seen: now.seen.version });
     stampWith(made, (await queue.enqueue(patch(now, fields))).entered);
   };
-  const create = async () => {
+  const create = async (reopened: Fields = {}) => {
     const empty = { version: 0 } as Row;
-    const { fields } = type({ seen: empty, raw: empty, pending: {} }, FIELDS);
+    const { fields, made } = type({ seen: empty, raw: empty, pending: {} }, FIELDS, Object.fromEntries(Object.entries(reopened).filter(() => chance(0.5))));
+    for (const input of made.filter((i) => i.value === reopened[i.field])) inputs.splice(inputs.indexOf(input), 1);
     show('離線新增', fields);
     await queue.enqueue({ type: 'expense.put', method: 'PUT', path: PATH, body: fields });
   };
@@ -265,11 +268,19 @@ async function runSequence(seed: number) {
     for (const i of inputs.filter((e) => e.field === field && e.order < order).reverse()) if (values.has(i.value)) values.add(i.shownAs).add(startOf(i));
     return values;
   };
-  const isBackToStart = (input: Input) => [startOf(input), input.startedFrom].includes(input.value) || (sinceOldForm(input) && everShown(input).has(input.value));
-  const earlierMoney = (f: Field, at: Input) => [at.onForm[f], ...inputs.filter((i) => i.order < at.order && i.field === f).map((i) => i.value), ...chosen[f]];
+  const isMyOwnSaveStillThere = ({ field, order, value }: Input) => !!row && row[field] !== value && writes[field].order !== null && writes[field].order < order;
+  const firstTyped = (input: Input): Input => (!input.typedOver || input.typedOver.saved ? input : firstTyped(input.typedOver));
+  const isBackToMySave = (input: Input) => inputs.some((i) => i.field === input.field && i.order < input.order && i.value === input.value && (i.savedVersion ?? 0) > firstTyped(input).seenVersion);
+  const isBackToStart = (input: Input) => !isMyOwnSaveStillThere(input) && ([startOf(input), input.startedFrom].includes(input.value) || isBackToMySave(input) || (sinceOldForm(input) && everShown(input).has(input.value)));
+  const earlierMoney = (f: Field, at: Input, on?: number) => [at.onForm[f], ...inputs.filter((i) => i.order < at.order && i.field === f && (on === undefined || i.seenVersion === on)).map((i) => i.value), ...chosen[f]];
+  const isReplacedByMySave = ({ field, order, asked }: Input) => MONEY.includes(field) && !!asked
+    && inputs.some((i) => MONEY.includes(i.field) && i.order > order && i.saved && (i.seenVersion >= asked.version || MONEY.every((g) => i.money[g].has(asked[g]))));
   const isReplacedByWholeGroup = (input: Input) => MONEY.includes(input.field)
-    && inputs.some((i) => i.order > input.order && MONEY.includes(i.field) && i.onForm[input.field] !== input.value
-      && earlierMoney('amount', i).some((amount) => earlierMoney('splits', i).some((splits) => earlierMoney('splitMethod', i).some((splitMethod) => !isWhole({ amount, splitMethod, splits })))));
+    && inputs.some((i) => {
+      if (i.order <= input.order || !MONEY.includes(i.field) || i.onForm[input.field] === input.value) return false;
+      const [amounts, splits, methods] = (['amount', 'splits', 'splitMethod'] as const).map((f) => earlierMoney(f, i, i.seenVersion === input.seenVersion ? i.seenVersion : undefined));
+      return amounts!.some((amount) => splits!.some((s) => methods!.some((splitMethod) => !isWhole({ amount, splitMethod, splits: s }))));
+    });
   const isKept = async (input: Input) => {
     const items = [...(await queue.listPending()), ...(await conflicts.list('u1'))];
     return items.some((x) => {
@@ -323,6 +334,7 @@ async function runSequence(seed: number) {
         }
       }
       if (choice !== 'mine' || deleted || !allApplied) continue;
+      for (const input of inputs) if (seen.earlier?.includes(input.field) && !(await isKept(input))) input.givenUp = true;
       if (seen.kind === 'deleteStale' && ![...pending, ...left].some((x) => x.method === 'DELETE')) problems.push('選了「仍要刪除」但沒有生效');
       if (!alone || !row || pending.length > 0 || left.length > 0) continue;
       for (const f of clashing(seen)) {
@@ -333,7 +345,6 @@ async function runSequence(seed: number) {
   };
 
   let form: View | null = null;
-  let recreatedAfterEdit = false;
   const actions: Record<string, () => Promise<unknown>> = {
     async 離線修改() {
       const now = await view();
@@ -359,6 +370,38 @@ async function runSequence(seed: number) {
       if (chance(0.3)) await actions['選擇']!();
       show('同步後才存舊表單');
       await enqueuePatch(opened, undefined, true);
+    },
+    async 又衝突後看著同一版再改() {
+      const now = await view();
+      if (!now || !row) return;
+      await enqueuePatch(now, [oneOf(MONEY)]);
+      partnerEdits();
+      await actions['同步']!();
+      reload();
+      const opened = await view();
+      if (!opened) return;
+      show('又衝突後看著同一版再改');
+      await enqueuePatch(opened, [oneOf(MONEY)]);
+      partnerEdits();
+      await actions['同步']!();
+      await enqueuePatch(opened, [oneOf(MONEY)], true);
+    },
+    async 存好後用舊畫面改回原值() {
+      const now = await view();
+      if (!now || !row) return;
+      const beforeSave = cached;
+      const f = oneOf(FIELDS);
+      await enqueuePatch(now, [f]);
+      const saved = { [f]: latestOf(f)?.value };
+      await actions['同步']!();
+      if (chance(0.3)) partnerEdits();
+      if (chance(0.3)) await actions['重開分頁']!();
+      cached = beforeSave;
+      show('存好後用舊畫面改回原值');
+      for (const values of [saved, { [f]: now.seen[f] }]) {
+        const opened = await view();
+        if (opened) await enqueuePatch(opened, [f], true, values);
+      }
     },
     async 直接存檔() {
       const now = await view();
@@ -435,8 +478,7 @@ async function runSequence(seed: number) {
       if (chance(0.5)) await actions['離線修改']!();
       if (chance(0.5)) await actions['同步']!();
       if (item.method === 'PUT') {
-        recreatedAfterEdit ||= (await queue.listPending()).some((op) => op.method === 'PATCH') || (await conflicts.list('u1')).some((c) => c.errorCode === 'DATA_NOT_FOUND');
-        await create();
+        await create(item.body as Fields);
       } else {
         const now = await view();
         if (!now) return;
@@ -447,6 +489,16 @@ async function runSequence(seed: number) {
       show('修正後存檔');
       await inbox.resolve(item, 'fixed');
       if (chance(0.5)) reload();
+    },
+    async 存了舊表單再修正被拒的新增() {
+      const item = (await conflicts.list('u1')).find((c) => c.method === 'PUT');
+      if (!item || (await queue.listPending()).length > 0) return;
+      const opened = { id: 'e1', ...(item.body as Fields), version: 0 } as Row;
+      show('存了舊表單再修正被拒的新增');
+      await enqueuePatch({ seen: opened, raw: opened, pending: {} }, undefined, true);
+      await create(item.body as Fields);
+      await inbox.resolve(item, 'fixed');
+      await actions['同步']!();
     },
     async 重開分頁() {
       clock -= Math.floor(random() * 3) * 3600_000;
@@ -465,10 +517,17 @@ async function runSequence(seed: number) {
     if (deleted) for (const input of inputs) input.givenUp = true;
     const records = await conflicts.list('u1');
     if (records.some((c) => c.kind === 'stale' && c.fields.length === 0)) problems.push('留下沒有內容的衝突');
-    if (!recreatedAfterEdit && records.some((c) => c.kind === 'rejected' && c.errorCode === 'DATA_NOT_FOUND') && records.some((c) => c.method === 'PUT')) problems.push('新增被拒絕後，之後的修改變成另一筆');
+    if (records.some((c) => c.kind === 'rejected' && c.errorCode === 'DATA_NOT_FOUND') && records.some((c) => c.method === 'PUT')) problems.push('新增被拒絕後，之後的修改變成另一筆');
+    for (const c of records.filter((r) => r.kind === 'stale')) {
+      const asked = MONEY.filter((f) => c.fields.includes(f));
+      const typed = asked.map((f) => inputAt(f, c.entered?.[f])).filter((i) => !!i);
+      for (const input of typed) input.asked = c.theirs as Row;
+      const last = Math.max(...typed.map((i) => i.order));
+      if (typed.length > 0 && !c.earlier?.length && MONEY.some((f) => (writes[f].order ?? 0) > last)) problems.push('較早的衝突會蓋掉自己較晚存的，沒有收掉也沒有標明');
+    }
     for (const f of FIELDS) {
       const input = latestOf(f);
-      if (input && !input.landed && !input.matched && !input.givenUp && !isBackToStart(input) && !isReplacedByWholeGroup(input) && !(await isKept(input))) problems.push(`找不到 ${f}=${String(input.value)}`);
+      if (input && !input.landed && !input.matched && !input.givenUp && !isBackToStart(input) && !isReplacedByWholeGroup(input) && !isReplacedByMySave(input) && !(await isKept(input))) problems.push(`找不到 ${f}=${String(input.value)}`);
     }
   }
   return { log, problems };
