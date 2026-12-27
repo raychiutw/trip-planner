@@ -431,6 +431,44 @@ describe('不刪除之後，刪除前的修改接著送出', () => {
   });
 });
 
+describe('刪除還在等你選，之後的修改選了「對方的」', () => {
+  const deletedAfter = async (changes: Record<string, unknown>) => {
+    const t = await setup('expense.patch', EXPENSE, { ...V1, note: '甲' });
+    const v1 = t.cloud();
+    await t.edit(v1, { title: '我的', ...changes });
+    await t.remove({ ...v1, title: '我的', ...changes });
+    t.partner({ title: '旅伴' });
+    await t.queue.flush();
+    return t;
+  };
+  const keepTheirs = async (t: Awaited<ReturnType<typeof setup>>) => t.inbox.resolveAll((await t.list()).map((seen) => ({ seen, choice: 'theirs' as const })));
+
+  it('不刪除：刪除前輸入的備註不再蓋掉對方的，別的欄位照樣保留', async () => {
+    const t = await deletedAfter({ note: '乙' });
+    const v3 = t.partner({ note: '丙' });
+    await t.edit(v3, { note: '乙' });
+    t.partner({ note: '甲', title: '我的' });
+    await t.queue.flush();
+    expect(await t.list()).toMatchObject([{ kind: 'deleteStale' }, { kind: 'stale', body: { note: '乙' }, theirs: { note: '甲' } }]);
+    await keepTheirs(t);
+
+    expect(t.cloud().note).toBe('甲');
+    expect(await t.list()).toEqual([]);
+  });
+
+  it('不刪除：刪除前改的金額沒有出現在那次選擇裡，先問，不直接存也不丟掉', async () => {
+    const t = await deletedAfter({ amount: 1200, ...exact(600, 600) });
+    const v3 = t.partner({ payerId: 'b' });
+    await t.edit(v3, { splits: exact(700, 300).splits });
+    t.partner(exact(400, 600));
+    await t.queue.flush();
+    await keepTheirs(t);
+
+    expect(t.cloud()).toMatchObject({ amount: 1000, ...exact(400, 600) });
+    expect(await t.list()).toMatchObject([{ kind: 'stale', body: { amount: 1200 }, theirs: { amount: 1000 } }]);
+  });
+});
+
 describe('較早的衝突還在清單，自己又存了同一組的新內容', () => {
   const REPAYMENT_PATH = '/api/trips/t1/repayments/r1';
   const conflicted = async () => {

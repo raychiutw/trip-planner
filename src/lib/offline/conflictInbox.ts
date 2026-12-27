@@ -1,4 +1,4 @@
-import { withoutFixed, withoutFixedCreate } from './conflictLeftover';
+import { withoutFixed, withoutFixedCreate, withoutGivenUp } from './conflictLeftover';
 import type { ConflictRecord, OfflineConflictStore } from './conflictStore';
 import { changedFields, stampedConflict } from './editHistory';
 import { asFields, dirtyFields, pick, type Fields } from './fieldMerge';
@@ -81,6 +81,13 @@ export function createConflictInbox({ store, queue }: { store: OfflineConflictSt
     return withoutFixedCreate(record, seen, asFields(onRow.slice(-1)[0]?.body) ?? undefined, spec.editType, queue.specOf(spec.editType));
   };
 
+  const giveUpBeforeDeletion = async (accountId: string, record: ConflictRecord, choice: ConflictChoice, records: readonly ConflictRecord[]) => {
+    const fields = choice === 'discard' ? [...changedFields(record), ...record.fields] : record.fields;
+    for (const deletion of records.filter((c) => c.kind === 'deleteStale' && c.undone && rowPath(c.path) === rowPath(record.path))) {
+      await store.apply(accountId, { put: { ...deletion, undone: withoutGivenUp(deletion.undone!, record, fields, queue.specOf(record.type)) } });
+    }
+  };
+
   const applyChoice = async (accountId: string, seen: ConflictRecord, choice: ConflictChoice | 'fixed'): Promise<{ outcome: ConflictOutcome; sending: boolean }> => {
     const records = await store.list(accountId);
     const record = records.find((c) => c.id === seen.id);
@@ -96,6 +103,7 @@ export function createConflictInbox({ store, queue }: { store: OfflineConflictSt
     }
     const op = choice === 'fixed' ? (left === 'empty' ? null : left.send) : followUp(record, choice);
     if (op) await queue.enqueue(op, accountId);
+    if (record.kind !== 'deleteStale' && (choice === 'theirs' || choice === 'discard')) await giveUpBeforeDeletion(accountId, record, choice, records);
     await store.remove(accountId, record.id);
     return { outcome: 'applied', sending: !!op };
   };

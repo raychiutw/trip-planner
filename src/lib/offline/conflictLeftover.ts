@@ -60,6 +60,19 @@ export function withoutFixedCreate(record: ConflictRecord, seen: ConflictRecord,
   return { send: { type: editType, method: 'PATCH', path, args, body: { ...pick(wanted, left), expectedVersion: 0 }, base: { ...fixed, version: 0 }, entered: Object.fromEntries(left.map((f) => [f, record.entered?.[f] ?? 0])), unseen, earlier: earlierFields(unseen) } };
 }
 
+export function withoutGivenUp(undone: NewQueuedOp, givenUp: ConflictRecord, fields: readonly string[], spec?: ConflictAwareSpec): NewQueuedOp | undefined {
+  const edit = withEntered(undone, 0);
+  const { entered } = stampedConflict(givenUp);
+  const typed = changedFields(edit);
+  const units = unitsOf(fields, spec?.rebase?.fieldGroups ?? []).map((unit) => unit.filter((f) => typed.includes(f)));
+  const isRetyped = (f: string) => (entered[f] ?? -Infinity) >= (edit.entered[f] ?? 0);
+  const dropped = units.filter((unit) => unit.every(isRetyped)).flat();
+  const asked = units.flat().filter((f) => !dropped.includes(f));
+  const left = typed.filter((f) => !dropped.includes(f));
+  if (left.length === 0) return undefined;
+  return { ...edit, body: pick(asFields(undone.body) ?? {}, ['expectedVersion', ...left]), entered: pick(edit.entered, left), unseen: [...new Set([...(undone.unseen ?? []).filter((f) => !dropped.includes(f)), ...asked])] };
+}
+
 export function withoutFixed(record: ConflictRecord, seen: ConflictRecord, spec?: ConflictAwareSpec): Leftover {
   const fixed = withoutVersion(seen.body);
   const unfixed = (body: unknown) => {
