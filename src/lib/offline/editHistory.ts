@@ -76,8 +76,8 @@ function mergeGroup(edits: readonly StampedEdit[], group: readonly string[], scr
     };
     return fits(merged) && mustShareScreen.every((fields) => !fields.some((f) => touched.includes(f)) || matchesOneScreen(fields));
   };
-  const onLatest = { ...base, ...pick(latest.base ?? {}, group) };
-  const valid = [base, onLatest].find(isValid);
+  const screenBases = [latest, ...Object.values(from)].map((e) => ({ ...base, ...pick(e.base ?? {}, group) }));
+  const valid = [base, ...screenBases].find(isValid);
   return valid ? { from, base: valid, isMixed: true } : null;
 }
 
@@ -86,24 +86,38 @@ function mergeFittingLatest(edits: readonly StampedEdit[], group: readonly strin
   const last = lastEnteredIn(latest, group);
   const versionsOf = (e: StampedEdit, f: string) => [e.typedOn[f], e.seenVersions[f]];
   const lastVersions = group.filter((f) => latest.entered[f] === last).flatMap((f) => versionsOf(latest, f));
-  const older = edits.filter((e) => e !== latest).flatMap((edit) => {
+  const only = (e: StampedEdit, fields: readonly string[]): StampedEdit => ({ ...e, body: pick(e.body as Fields, fields), entered: pick(e.entered, fields) });
+  const isRetyped = (f: string) => {
+    const shared = [f, ...(spec.mustShareScreen ?? []).filter((fields) => fields.includes(f)).flat()];
+    return shared.some((g) => lastEnteredIn(latestOf(edits, [g]), [g]) > Math.max(latest.entered[f]!, latest.entered[g] ?? -Infinity));
+  };
+  const retyped = group.filter((f) => f in latest.entered && isRetyped(f));
+  const current = only(latest, group.filter((f) => f in latest.entered && !retyped.includes(f)));
+  const superseded = only(latest, retyped);
+  const older = [...edits.filter((e) => e !== latest), superseded].flatMap((edit) => {
     const typed = group.filter((f) => f in edit.entered);
     return [...new Set(typed.map((f) => edit.entered[f]!))].map((enteredAt) => {
       const together = typed.filter((f) => edit.entered[f] === enteredAt);
       const sharing = (spec.mustShareScreen ?? []).filter((fields) => fields.some((f) => together.includes(f))).flat();
       const fields = typed.filter((f) => together.includes(f) || sharing.includes(f));
-      const isOnSameVersion = together.every((f) => versionsOf(edit, f).some((version) => lastVersions.includes(version)));
-      return { edit: { ...edit, body: pick(edit.body as Fields, fields), entered: pick(edit.entered, fields) }, enteredAt, isOnSameVersion };
+      const isOnSameVersion = edit === superseded || together.every((f) => versionsOf(edit, f).some((version) => lastVersions.includes(version)));
+      return { edit: only(edit, fields), enteredAt, isOnSameVersion };
     });
   }).filter((o) => o.isOnSameVersion).sort((a, b) => b.enteredAt - a.enteredAt);
 
-  let kept = [latest];
+  let kept = [current];
   let merged = mergeGroup(kept, group, edits, spec)!;
-  for (const { edit } of older) {
+  for (let i = 0; i < older.length;) {
+    const { edit } = older[i]!;
     const next = mergeGroup([edit, ...kept], group, edits, spec);
-    if (!next) continue;
+    if (!next) {
+      i += 1;
+      continue;
+    }
     kept = [edit, ...kept];
     merged = next;
+    older.splice(i, 1);
+    i = 0;
   }
   const isShown = (f: string, e: StampedEdit) => sameValue(typedValue(e, f), f in merged.from ? typedValue(merged.from[f]!, f) : merged.base[f]);
   const shown = group.filter((f) => edits.some((e) => f in e.entered)).map((f) => [f, latestOf(edits, [f])] as const).filter(([f, e]) => isShown(f, e));

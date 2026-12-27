@@ -343,6 +343,27 @@ describe('剛存好，畫面還是存檔前的內容', () => {
   });
 });
 
+describe('不刪除之後，刪除前的修改接著送出', () => {
+  it('後來看著新版改的分攤與金額都保留，不換回刪除前的分攤', async () => {
+    const shares = (a: number, b: number) => ({ splitMethod: 'shares', splits: [{ memberId: 'a', value: a }, { memberId: 'b', value: b }] });
+    const equal = { splitMethod: 'equal', splits: [{ memberId: 'a' }, { memberId: 'b' }] };
+    const t = await setup('expense.patch', EXPENSE, V1);
+    await t.edit(V1, equal);
+    await t.remove({ ...V1, ...equal });
+    const v2 = t.partner({ amount: 1300, ...shares(1, 2) });
+    await t.queue.flush();
+    await t.edit(v2, { splits: shares(1, 1).splits });
+    t.partner({ currency: 'TWD' });
+    await t.queue.flush();
+    await t.edit(v2, { amount: 1000 });
+    const deletion = (await t.list()).find((c) => c.kind === 'deleteStale')!;
+    await t.inbox.resolve(deletion, 'theirs');
+
+    const [left] = await t.list();
+    expect({ ...left!.base, ...(left!.body as object) }).toMatchObject({ amount: 1000, ...shares(1, 1) });
+  });
+});
+
 describe('較早的衝突還在清單，自己又存了同一組的新內容', () => {
   const REPAYMENT_PATH = '/api/trips/t1/repayments/r1';
   const conflicted = async () => {
