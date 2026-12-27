@@ -25,10 +25,10 @@ function leftover(record: ConflictRecord, rest: ConflictRecord & StampedEdit, sp
   return { keep: { ...rest, fields } };
 }
 
-export function withoutSaved(record: ConflictRecord, saved: StampedEdit, spec?: ConflictAwareSpec, wroteToServer = true): Leftover | null {
+export function withoutSaved(record: ConflictRecord, saved: StampedEdit, spec?: ConflictAwareSpec, written: readonly string[] = []): Leftover | null {
   const edit = stampedConflict(record);
   const isReplaced = (unit: readonly string[]) => {
-    if (!wroteToServer || !record.theirs || !saved.base || !unit.some((f) => record.fields.includes(f)) || unit.some((f) => saved.unseen?.includes(f))) return false;
+    if (!unit.some((f) => written.includes(f)) || !record.theirs || !saved.base || !unit.some((f) => record.fields.includes(f)) || unit.some((f) => saved.unseen?.includes(f) || record.earlier?.includes(f))) return false;
     const [seen, asked] = [baseVersion(saved), versionOf(record.theirs.version)];
     return (seen !== null && asked !== null && seen >= asked) || unit.every((f) => sameValue(saved.base![f], record.theirs![f]));
   };

@@ -38,7 +38,7 @@ export function createSavedEdits({ store, conflicts, specOf }: OfflineRecords) {
       if (rowPath(record.path) !== done.path) continue;
       const undone = record.undone && withoutDone(record.undone);
       if (record.undone) await conflicts?.apply(accountId, { put: { ...record, undone } });
-      const after = record.method === 'PATCH' ? withoutSaved(record, done, specOf(record.type), wroteToServer) : null;
+      const after = record.method === 'PATCH' ? withoutSaved(record, done, specOf(record.type), Object.keys(written)) : null;
       if (!after) continue;
       if (after !== 'empty' && 'keep' in after) {
         await conflicts?.apply(accountId, { put: after.keep });
