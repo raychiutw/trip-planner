@@ -1,5 +1,8 @@
+import { ApiError } from '../errors';
+import { camelNoteFields, noteBase, NOTE_SECTIONS } from '../noteForms';
 import type { OfflineOpSpec, SyncedRow } from './queueEngine';
 import type { QueuedOp } from './queueStore';
+import { withoutVersion } from './rowVersion';
 
 export type OfflineNoteSection = 'lodgings' | 'flights' | 'emergency' | 'reservations' | 'pretrip';
 
@@ -53,6 +56,21 @@ function rowFromResponse(_op: QueuedOp, response: unknown): SyncedRow | null {
   return typeof response.version === 'number' ? { id: response.id, version: response.version } : { id: response.id };
 }
 
+function rowFromUpdate(op: QueuedOp, response: unknown): SyncedRow | null {
+  const row = rowFromResponse(op, response);
+  return row?.version === undefined ? row : { ...row, previousVersion: row.version - 1 };
+}
+
+function latestNote(notes: unknown, op: QueuedOp): Args | null {
+  const { section, rowId } = argsOf(op);
+  const spec = NOTE_SECTIONS.find((s) => s.key === section);
+  const rows = spec && isRow(notes) ? notes[spec.dataKey] : null;
+  if (!spec || !Array.isArray(rows)) return null;
+  const row = (rows as Row[]).find((r) => r.id === rowId);
+  if (!row) throw new ApiError('DATA_NOT_FOUND', 404);
+  return { ...noteBase(spec.key, row), version: row.version };
+}
+
 function patchNoteSection(cached: unknown, op: QueuedOp, edit: (rows: Row[]) => Row[]): unknown {
   const section = argsOf(op).section as OfflineNoteSection;
   const key = NOTES_RESPONSE_KEY[section];
@@ -65,6 +83,7 @@ const noteKeys = (op: QueuedOp) => [notesKey(String(argsOf(op).tripId))];
 
 export const noteCreate: OfflineOpSpec = {
   type: 'note.create',
+  keepWhenRejected: true,
   syncedRow: rowFromResponse,
   cacheKeys: noteKeys,
   patch: (cached, op) => patchNoteSection(cached, op, (rows) => {
@@ -75,11 +94,13 @@ export const noteCreate: OfflineOpSpec = {
 
 export const noteUpdate: OfflineOpSpec = {
   type: 'note.update',
-  syncedRow: rowFromResponse,
+  keepWhenRejected: true,
+  rebase: { latestPath: (op) => notesKey(String(argsOf(op).tripId)), latestFrom: latestNote },
+  syncedRow: rowFromUpdate,
   cacheKeys: noteKeys,
   patch: (cached, op) => patchNoteSection(cached, op, (rows) => {
-    const { rowId, fields } = argsOf(op);
-    return rows.map((r) => (r.id === rowId ? { ...r, ...(fields as Args) } : r));
+    const { rowId } = argsOf(op);
+    return rows.map((r) => (r.id === rowId ? { ...r, ...camelNoteFields(withoutVersion(op.body)) } : r));
   }),
 };
 
@@ -134,10 +155,7 @@ export const entryUpdate: OfflineOpSpec = {
       ? { ...stopBase({ ...stop, title: isRow(stop.master) ? stop.master.name : stop.title }), version: stop.version }
       : null),
   },
-  syncedRow: (op, response) => {
-    const row = rowFromResponse(op, response);
-    return row?.version === undefined ? row : { ...row, previousVersion: row.version - 1 };
-  },
+  syncedRow: rowFromUpdate,
   cacheKeys: (op) => {
     const { tripId, dayNum, entryId } = argsOf(op);
     return [daysKey(String(tripId), true), dayKey(String(tripId), String(dayNum)), entryKey(String(tripId), String(entryId))];

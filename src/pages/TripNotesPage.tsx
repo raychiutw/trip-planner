@@ -14,16 +14,20 @@ import Icon from '../components/shared/Icon';
 import AlertPanel from '../components/shared/AlertPanel';
 import ToastContainer from '../components/shared/Toast';
 import AskBotPanel from '../components/bot/AskBotPanel';
+import { ConflictsEntry } from '../components/expense/ConflictsEntry';
 import NoteList from '../components/trip-notes/NoteList';
 import NoteSheet from '../components/trip-notes/NoteSheet';
 import { typedApi, unwrap } from '../lib/api/typed';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useCurrentUser } from '../hooks/useCurrentUser';
+import { isScrolledToTop, useSyncConflictToast } from '../hooks/useSyncConflictToast';
 import { useNavigateBack } from '../hooks/useNavigateBack';
 import { canEditTrip, useMyTrips } from '../hooks/useMyTrips';
 import { routes } from '../lib/routes';
+import { useCoveredBySheet } from '../contexts/SheetRouteContext';
 import { TripContext } from '../contexts/TripContext';
-import { getReadCache, onOfflineSynced } from '../lib/offline';
+import { getConflictInbox, getReadCache, onOfflineConflict, onOfflineSynced } from '../lib/offline';
+import type { QueuedOp } from '../lib/offline/queueStore';
 import { notesKey } from '../lib/offline/tripOfflineOps';
 import { resolveTempId } from '../lib/offline/sendOrQueue';
 import { NOTE_SECTIONS, rowName, type NoteRow, type NoteSectionSpec, type NotesAggregate } from '../lib/noteForms';
@@ -79,23 +83,31 @@ export default function TripNotesPage() {
   const [sheet, setSheet] = useState<{ row: NoteRow | null } | null>(null);
   const requestRef = useRef(0);
 
-  const loadData = useCallback(async (silent = false) => {
-    if (!tripId) return;
+  const loadData = useCallback(async (silent = false): Promise<NotesAggregate | null> => {
+    if (!tripId) return null;
     const request = ++requestRef.current;
     if (!silent) { setData(null); setError(null); }
     try {
       const next = await getReadCache().read(notesKey(tripId), async () => unwrap(await typedApi.get('/api/trips/{id}/notes', { path: { id: tripId } })) as NotesAggregate);
       if (request === requestRef.current) setData(next);
+      return next;
     } catch (err) {
       if (request === requestRef.current && !silent) setError(err instanceof Error ? err.message : '載入失敗');
+      return null;
     }
   }, [tripId]);
 
   useEffect(() => { void loadData(); }, [loadData]);
 
-  useEffect(() => onOfflineSynced((op) => {
-    if (op.type.startsWith('note.') && op.args?.tripId === tripId) void loadData(true);
-  }), [tripId, loadData]);
+  useEffect(() => {
+    const reload = (op: QueuedOp) => { if (op.type.startsWith('note.') && op.args?.tripId === tripId) void loadData(true); };
+    const stops = [onOfflineSynced(reload), onOfflineConflict(reload)];
+    return () => stops.forEach((stop) => stop());
+  }, [tripId, loadData]);
+
+  const covered = useCoveredBySheet();
+  const bodyRef = useRef<HTMLDivElement>(null);
+  useSyncConflictToast(tripId, () => !covered && !sheet && !!data && !!bodyRef.current && isScrolledToTop(bodyRef.current));
 
   const spec = NOTE_SECTIONS.find((s) => s.key === section);
   const backToTrip = useNavigateBack(tripId ? routes.tripsSelected(tripId) : routes.trips());
@@ -188,7 +200,10 @@ export default function TripNotesPage() {
           </button>
         )}
       />
-      <div className="tp-notes-page-body">{body}</div>
+      <div className="tp-notes-page-body" ref={bodyRef}>
+        {data && <ConflictsEntry inbox={getConflictInbox()} tripId={tripId} />}
+        {body}
+      </div>
     </div>
   );
 
@@ -213,7 +228,10 @@ export default function TripNotesPage() {
             setItems((rows) => rows.filter((row) => row.id !== gone && row.id !== sheet.row!.id));
             setSheet(null);
           }}
-          onStale={() => loadData(true)}
+          onStale={async () => {
+            const latest = await loadData(true);
+            return (latest && rowsOf(latest, spec).find((row) => row.id === resolveTempId(sheet.row!.id))) ?? null;
+          }}
           onClose={() => setSheet(null)}
         />
       )}

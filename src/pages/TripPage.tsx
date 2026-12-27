@@ -6,7 +6,8 @@ import { useCoveredBySheet } from '../contexts/SheetRouteContext';
 import { isStopSheetPath } from '../lib/sheetRoutes';
 import { DndContext, closestCenter, type DragEndEvent } from '@dnd-kit/core';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
-import { useStopConflictToast } from '../hooks/useStopConflictToast';
+import { findScrollContainer } from '../lib/scrollContainer';
+import { isScrolledToTop, useSyncConflictToast } from '../hooks/useSyncConflictToast';
 import { useOfflineToast } from '../hooks/useOfflineToast';
 import { useDragDrop } from '../hooks/useDragDrop';
 import { TP_DRAG_ACCESSIBILITY } from '../lib/drag-announcements';
@@ -155,26 +156,7 @@ function getQueryTrip(): string | null {
 
 /* ===== Scroll helpers ===== */
 
-/**
- * Find the actual scrolling ancestor of `el`. AppShell uses a constrained
- * `.app-shell-main { overflow-y: auto }` as the scroll container, so the
- * window doesn't scroll. Fall back to document if no ancestor scrolls.
- */
-function findScrollContainer(el: HTMLElement): HTMLElement | Window {
-  let parent: HTMLElement | null = el.parentElement;
-  while (parent) {
-    const cs = getComputedStyle(parent);
-    const overflowY = cs.overflowY;
-    if ((overflowY === 'auto' || overflowY === 'scroll') && parent.scrollHeight > parent.clientHeight) {
-      return parent;
-    }
-    parent = parent.parentElement;
-  }
-  return window;
-}
-
 const JUMP_IDLE_MS = 200;
-const BANNER_SCROLL_SLACK = 8;
 
 function scrollToDay(dayNum: number): void {
   const header = document.getElementById('day' + dayNum);
@@ -389,10 +371,9 @@ function TripPage({ tripId: propTripId, noShell = false, usePortalMain = false, 
     useTrip(activeTripId);
 
   const mainRef = useRef<HTMLElement>(null);
-  useStopConflictToast(activeTripId, () => {
+  useSyncConflictToast(activeTripId, () => {
     if (coveredRef.current || loading || !trip || !mainRef.current) return false;
-    const scroller = findScrollContainer(mainRef.current);
-    return (scroller instanceof Window ? scroller.scrollY : scroller.scrollTop) <= BANNER_SCROLL_SLACK;
+    return isScrolledToTop(mainRef.current);
   });
 
   // v2.31.x N+1 fix: 集中 fetch segments，children TimelineRail 透過 context 共用。

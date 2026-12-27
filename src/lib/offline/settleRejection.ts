@@ -68,7 +68,7 @@ export async function settleRejection(original: QueuedOp, rejection: ApiError, s
     let theirs = asFields(errorBody(error).current);
     if (!theirs && spec.rebase?.latestFrom) {
       try {
-        theirs = spec.rebase.latestFrom(await send({ method: 'GET', path: op.path }));
+        theirs = spec.rebase.latestFrom(await send({ method: 'GET', path: spec.rebase.latestPath?.(op) ?? op.path }), op);
       } catch (e) {
         return isRetryable(e) ? { outcome: 'retryLater', error: e, op } : refused(op, e as ApiError, spec);
       }

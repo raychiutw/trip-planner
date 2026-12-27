@@ -1,4 +1,8 @@
 import { typedApi, unwrap } from './api/typed';
+import { noteBase, snakeNoteFields } from './noteForms';
+import { getOfflineQueue } from './offline';
+import type { NewQueuedOp } from './offline/queueStore';
+import { withStaleVersionIfUnseen } from './offline/rebase';
 import { resolveTempId, sendOrQueue } from './offline/sendOrQueue';
 import { newTempId, optimisticNoteRow } from './offline/tripOfflineOps';
 
@@ -55,22 +59,14 @@ const ROUTES: Record<NoteSection, SectionRoutes> = {
   },
 };
 
-function toSnake(field: string): string {
-  return field.replace(/[A-Z]/g, (m) => '_' + m.toLowerCase());
-}
-
 function notePath(tripId: string, section: NoteSection, rowId?: number): string {
   return `/api/trips/${encodeURIComponent(tripId)}/notes/${section}${rowId === undefined ? '' : `/${rowId}`}`;
-}
-
-function toBody(fields: NoteFields): NoteFields {
-  return Object.fromEntries(Object.entries(fields).map(([field, value]) => [toSnake(field), value]));
 }
 
 export async function createNote<T>(tripId: string, section: NoteSection, fields: NoteFields): Promise<T> {
   const tempId = newTempId();
   const row = { ...optimisticNoteRow(section, tempId), ...fields };
-  const body = toBody(fields);
+  const body = snakeNoteFields(fields);
   const sent = await sendOrQueue(
     { type: 'note.create', method: 'POST', path: notePath(tripId, section), body, tempId, args: { tripId, section, row } },
     async () => unwrap(await ROUTES[section].create(tripId, body)) as T,
@@ -85,11 +81,16 @@ export async function updateNote<T>(
   fields: NoteFields,
 ): Promise<T> {
   const rowId = resolveTempId(row.id);
-  const body = { ...toBody(fields), expectedVersion: row.version };
-  const sent = await sendOrQueue(
-    { type: 'note.update', method: 'PATCH', path: notePath(tripId, section, rowId), body, args: { tripId, section, rowId, fields } },
-    async () => unwrap(await ROUTES[section].update(tripId, String(rowId), body)) as T,
-  );
+  const body = { ...snakeNoteFields(fields), expectedVersion: row.version };
+  const queue = getOfflineQueue();
+  const { accountId } = queue.getSnapshot();
+  const change: NewQueuedOp = { type: 'note.update', method: 'PATCH', path: notePath(tripId, section, rowId), body, base: noteBase(section, row), args: { tripId, section, rowId } };
+  const stamped = queue.stamp(change);
+  const sent = await sendOrQueue(change, async () => {
+    const { body: checked } = withStaleVersionIfUnseen(await stamped, queue.specOf(change.type));
+    return unwrap(await ROUTES[section].update(tripId, String(rowId), checked as FieldPatch)) as T;
+  }, stamped);
+  if (!sent.queued) void stamped.then((op) => queue.markSaved(op, accountId)).catch(() => undefined);
   return sent.queued ? ({ ...row, id: rowId, ...fields } as T) : sent.result;
 }
 

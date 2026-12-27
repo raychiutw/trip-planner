@@ -6,11 +6,13 @@ import { isMeta } from './offline/sameRecord';
 import { sameValue, type Fields } from './offline/fieldMerge';
 import { EXPENSE_MONEY_FIELDS } from './expense/ops';
 import { categoryLabel, UNTITLED_EXPENSE } from './expense/ledgerView';
+import { noteFieldText, NOTE_SECTIONS, NOTE_SECTION_TITLES, camelNoteFields, type NoteRow } from './noteForms';
+import type { NoteSection } from './noteMutations';
 import { formatMoney } from './expense/money';
 import { routes } from './routes';
 import type { Currency } from './splitCore';
 
-export type ConflictEntity = 'entry' | 'expense' | 'expenseMember' | 'repayment';
+export type ConflictEntity = 'entry' | 'expense' | 'expenseMember' | 'repayment' | 'note';
 
 export interface ConflictViewContext {
   currencies: readonly Currency[];
@@ -45,9 +47,10 @@ export interface ConflictView {
 }
 
 const PATH_RE = /^\/api\/trips\/([^/]+)(?:\/(entries|expenses|expense-members|repayments)\/([^/?]+))?/;
+const NOTE_PATH_RE = /^\/api\/trips\/[^/]+\/notes\/([^/?]+)(?:\/([^/?]+))?/;
 const ENTITY_BY_SEGMENT: Record<string, ConflictEntity> = { entries: 'entry', expenses: 'expense', 'expense-members': 'expenseMember', repayments: 'repayment' };
-const ENTITY_LABEL: Record<ConflictEntity, string> = { entry: '停留點', expense: '支出', expenseMember: '分帳成員', repayment: '還款' };
-const UNTITLED: Record<ConflictEntity, string> = { entry: '停留點', expense: UNTITLED_EXPENSE, expenseMember: '未命名成員', repayment: '還款' };
+const ENTITY_LABEL: Record<ConflictEntity, string> = { entry: '停留點', expense: '支出', expenseMember: '分帳成員', repayment: '還款', note: '行程筆記' };
+const UNTITLED: Record<ConflictEntity, string> = { entry: '停留點', expense: UNTITLED_EXPENSE, expenseMember: '未命名成員', repayment: '還款', note: '行程筆記' };
 
 const FIELD_LABEL: Record<string, string> = {
   title: '名稱', date: '日期', category: '分類', note: '備註', payerId: '付款人',
@@ -59,6 +62,8 @@ const FIELD_LABEL: Record<string, string> = {
 export function parseConflictPath(path: string): { tripId: string | null; entity: ConflictEntity | null; entityId: string | null } {
   const m = PATH_RE.exec(path);
   if (!m) return { tripId: null, entity: null, entityId: null };
+  const note = NOTE_PATH_RE.exec(path);
+  if (note) return { tripId: decodeURIComponent(m[1]!), entity: 'note', entityId: note[2] ?? null };
   return { tripId: decodeURIComponent(m[1]!), entity: ENTITY_BY_SEGMENT[m[2]!] ?? null, entityId: m[3] ? decodeURIComponent(m[3]) : null };
 }
 
@@ -91,9 +96,18 @@ export function labelsOf(fields: readonly string[]): string[] {
   return fields.map((f) => FIELD_LABEL[f] ?? f);
 }
 
+const noteSectionOf = (path: string) => NOTE_SECTIONS.find((s) => s.key === NOTE_PATH_RE.exec(path)?.[1]);
+
+function noteTitle(section: NoteSection, ...sides: Fields[]): string {
+  const { rowTitle } = NOTE_SECTIONS.find((s) => s.key === section)!;
+  return sides.map((side) => rowTitle(camelNoteFields(side) as NoteRow)).find(Boolean) || NOTE_SECTION_TITLES[section];
+}
+
 function rejectionMessage(c: ConflictRecord, fields: Fields): string {
   const code = c.reason ?? c.errorCode;
   if (c.errorCode === 'PERM_DENIED') return `你沒有編輯這趟行程的權限，${c.method === 'DELETE' ? '沒有刪除' : '這筆沒有存進去'}。`;
+  if (c.type === 'note.create') return '伺服器不接受這次新增，沒有存進去。';
+  if (c.type.startsWith('note.')) return c.errorCode === 'DATA_NOT_FOUND' ? '這則筆記已被刪除，這次的修改沒有存進去。' : '伺服器不接受這次修改，沒有存進去。';
   switch (code) {
     case 'CURRENCY_NOT_ALLOWED':
       return `幣別「${String(fields.currency ?? '')}」已不在這趟行程的旅行幣別裡，這筆沒有存進去。修正後再送出，或捨棄這筆。`;
@@ -114,7 +128,7 @@ function rejectionMessage(c: ConflictRecord, fields: Fields): string {
 }
 
 function editHrefFor(c: ConflictRecord, tripId: string | null, entity: ConflictEntity | null, entityId: string | null): string | null {
-  if (!tripId || !entity || !entityId || c.method === 'DELETE' || c.errorCode === 'PERM_DENIED') return null;
+  if (!tripId || !entity || !entityId || entity === 'note' || c.method === 'DELETE' || c.errorCode === 'PERM_DENIED') return null;
   if (c.errorCode === 'DATA_NOT_FOUND' && c.method !== 'PUT') return null;
   if (entity === 'entry') return `${routes.tripStopSheet(tripId, Number(entityId), 'edit')}?conflict=${c.id}`;
   if (entity === 'repayment') return `/trip/${encodeURIComponent(tripId)}/expense?repay=${encodeURIComponent(entityId)}&conflict=${c.id}`;
@@ -130,13 +144,17 @@ export function describeConflict(c: ConflictRecord, ctx: ConflictViewContext): C
   const mineView: Fields = { ...base, ...ours };
   const nameKey = entity === 'expenseMember' || (!entity && 'name' in ours) ? 'name' : 'title';
   const pickTitle = (...sides: Fields[]) => sides.map((s) => s[nameKey]).find((v): v is string => typeof v === 'string' && v !== '');
-  const entityLabel = entity ? ENTITY_LABEL[entity] : '變更';
+  const section = noteSectionOf(c.path)?.key;
+  const entityLabel = section ? NOTE_SECTION_TITLES[section] : entity ? ENTITY_LABEL[entity] : '變更';
+  const labelOf = (f: string) => (section ? noteFieldText(section, f, null).label : FIELD_LABEL[f] ?? f);
+  const valueOf = (f: string, value: unknown) => fieldValue(f, section ? noteFieldText(section, f, value).text : value, ctx);
+  const labelled = (fields: readonly string[]) => fields.map(labelOf).join('、');
   const updatedBy = typeof theirs.updatedBy === 'string' ? ctx.userName(theirs.updatedBy) : null;
 
   const view: ConflictView = {
     id: c.id, tripId, entity, entityId,
     kindLabel: '', problem: null, danger: false,
-    title: pickTitle(c.kind === 'deleteStale' ? theirs : mineView, theirs, base) ?? (entity ? UNTITLED[entity] : c.type.startsWith('note.') ? '行程筆記' : '停留點'),
+    title: section ? noteTitle(section, mineView, theirs, base) : pickTitle(c.kind === 'deleteStale' ? theirs : mineView, theirs, base) ?? (entity ? UNTITLED[entity] : '停留點'),
     mineLabel: '你的',
     theirsLabel: updatedBy ? `${updatedBy}的` : '對方的',
     groups: [], autoMerged: null, earlier: null, summary: null, message: null, choices: [], editHref: null,
@@ -148,7 +166,9 @@ export function describeConflict(c: ConflictRecord, ctx: ConflictViewContext): C
     view.danger = true;
     const parts = entity === 'expense'
       ? [...moneyLines(mineView, ctx).slice(0, 1), typeof mineView.payerId === 'string' ? `${ctx.memberName(mineView.payerId) ?? '已刪除的成員'}付` : '', splitSummary(mineView)]
-      : entity === 'entry' ? Object.keys(ours).map((f) => `${FIELD_LABEL[f] ?? f}：${fieldValue(f, ours[f], ctx)}`) : [];
+      : entity === 'entry' || entity === 'note'
+        ? Object.keys(ours).filter((f) => c.type !== 'note.create' || noteFieldText(section!, f, ours[f]).text).map((f) => `${labelOf(f)}：${valueOf(f, ours[f])}`)
+        : [];
     view.summary = parts.filter(Boolean).join(' · ') || null;
     view.message = rejectionMessage(c, mineView);
     view.choices = ['discard'];
@@ -174,14 +194,14 @@ export function describeConflict(c: ConflictRecord, ctx: ConflictViewContext): C
     view.groups.push({ label: money.length > 1 ? '金額與分攤（一起選）' : (FIELD_LABEL[money[0]!] ?? money[0]!), mine: moneyLines(mineView, ctx), theirs: moneyLines(theirs, ctx) });
   }
   for (const f of c.fields.filter((x) => !money.includes(x))) {
-    view.groups.push({ label: FIELD_LABEL[f] ?? f, mine: [fieldValue(f, mineView[f], ctx)], theirs: [fieldValue(f, theirs[f], ctx)] });
+    view.groups.push({ label: labelOf(f), mine: [valueOf(f, mineView[f])], theirs: [valueOf(f, theirs[f])] });
   }
   const merged = autoMergedFields(c);
-  if (merged.length > 0) view.autoMerged = `${labelsOf(merged).join('、')}只有你改到，會自動合併。`;
+  if (merged.length > 0) view.autoMerged = `${labelled(merged)}只有你改到，會自動合併。`;
   if (c.earlier?.length) {
     view.mineLabel = '你較早改的';
     view.theirsLabel = '雲端目前的';
-    view.earlier = `你後來又改過${c.earlier.includes('splits') ? '金額與分攤' : labelsOf(c.earlier).join('、')}，選「你較早改的」會換回較早的內容。`;
+    view.earlier = `你後來又改過${c.earlier.includes('splits') ? '金額與分攤' : labelled(c.earlier)}，選「你較早改的」會換回較早的內容。`;
   }
   view.choices = ['mine', 'theirs', 'discard'];
   return view;

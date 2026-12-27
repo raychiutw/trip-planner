@@ -1,7 +1,7 @@
 import type { ConflictAwareSpec } from './conflictSpec';
 import { changedFields, unitsOf, unsentFields, type Edit } from './editHistory';
 import { asFields, pick, rebaseMerge, sameValue, type Fields } from './fieldMerge';
-import type { QueuedOp } from './queueStore';
+import type { NewQueuedOp, QueuedOp } from './queueStore';
 import { bodyVersion, pathVersion, versionOf, withPathVersion, withoutVersion } from './rowVersion';
 
 export function staleFields(op: Edit, theirs: Fields, spec: ConflictAwareSpec): string[] {
@@ -21,16 +21,16 @@ export function overlaidFields(shown: object | undefined, cloud: object | undefi
   return Object.keys(theirs).filter((f) => !sameValue(mine[f], theirs[f]));
 }
 
-const groupsOfChangedFields = (op: QueuedOp, spec: ConflictAwareSpec) => unitsOf(changedFields(op), spec.rebase?.fieldGroups ?? []).flat();
+const groupsOfChangedFields = (op: NewQueuedOp, spec: ConflictAwareSpec) => unitsOf(changedFields(op), spec.rebase?.fieldGroups ?? []).flat();
 
-function hasUnseenContent(op: QueuedOp, spec: ConflictAwareSpec): boolean {
+function hasUnseenContent(op: NewQueuedOp, spec: ConflictAwareSpec): boolean {
   const { unseen = [], overlaid = [] } = op;
   if (op.method === 'DELETE') return unseen.length > 0 || overlaid.length > 0;
   if (changedFields(op).some((f) => unseen.includes(f))) return true;
   return op.method === 'PATCH' && groupsOfChangedFields(op, spec).some((f) => overlaid.includes(f));
 }
 
-export function withStaleVersionIfUnseen(op: QueuedOp, spec?: ConflictAwareSpec): Pick<QueuedOp, 'path' | 'body'> {
+export function withStaleVersionIfUnseen(op: NewQueuedOp, spec?: ConflictAwareSpec): Pick<QueuedOp, 'path' | 'body'> {
   const { path, body } = op;
   const isDelete = op.method === 'DELETE';
   const version = isDelete ? pathVersion(path) : bodyVersion(body);

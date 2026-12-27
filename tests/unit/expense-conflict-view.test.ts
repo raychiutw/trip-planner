@@ -95,10 +95,46 @@ describe('衝突卡片內容', () => {
     ['支出', { type: 'expense.patch', path: '/api/trips/t1/expenses/e1', body: { title: '居酒屋' } }, '居酒屋', '你沒有編輯這趟行程的權限，這筆沒有存進去。'],
     ['刪除支出', { type: 'expense.delete', method: 'DELETE' as const, path: '/api/trips/t1/expenses/e1?expectedVersion=1', body: undefined, base: { title: '晚餐' } }, '晚餐', '你沒有編輯這趟行程的權限，沒有刪除。'],
     ['新增停留點', { type: 'entry.add', method: 'POST' as const, path: '/api/trips/t1/days/1/entries', body: { name: '首里城' }, base: null }, '首里城', '你沒有編輯這趟行程的權限，這筆沒有存進去。'],
-    ['行程筆記', { type: 'note.update', path: '/api/trips/t1/notes/flights/3', body: { note: '靠窗' }, base: null }, '行程筆記', '你沒有編輯這趟行程的權限，這筆沒有存進去。'],
+    ['行程筆記', { type: 'note.update', path: '/api/trips/t1/notes/flights/3', body: { note: '靠窗' }, base: null }, '航班', '你沒有編輯這趟行程的權限，這筆沒有存進去。'],
   ])('沒有編輯權限的%s：說明原因，只能捨棄', (_what, c, title, message) => {
     const view = describeConflict(record({ kind: 'rejected', theirs: null, fields: [], errorCode: 'PERM_DENIED', ...c }), ctx);
     expect(view).toMatchObject({ tripId: 't1', title, message, problem: '沒有權限', choices: ['discard'], editHref: null });
+  });
+
+  describe('行程筆記', () => {
+    const base = { airline: '全日空', flight_no: 'NH1863', cabin_class: '', depart_airport: '羽田', depart_at: '2026-07-01T08:20', arrive_airport: '那霸', arrive_at: '', note: '' };
+    const note = { type: 'note.update', path: '/api/trips/t1/notes/flights/3', base };
+
+    it('雙方都改到：用筆記的名稱與欄位名稱，兩邊的值都看得到', () => {
+      const view = describeConflict(record({
+        ...note, body: { depart_at: '2026-07-01T09:00', depart_airport: '成田', note: '靠窗', expectedVersion: 3 },
+        theirs: { ...base, depart_at: '', depart_airport: '關西', version: 5 }, fields: ['depart_at', 'depart_airport'],
+      }), ctx);
+      expect(view).toMatchObject({
+        tripId: 't1', entity: 'note', entityId: '3', title: 'NH1863', kindLabel: '雙方都改到 · 航班', theirsLabel: '對方的',
+        groups: [{ label: '起飛', mine: ['2026-07-01 09:00'], theirs: ['（空白）'] }, { label: '出發機場', mine: ['成田'], theirs: ['關西'] }],
+        autoMerged: '備註只有你改到，會自動合併。', choices: ['mine', 'theirs', 'discard'],
+      });
+    });
+
+    it('類型與人數用畫面上的說法', () => {
+      const kept = { kind: 'restaurant', title: '晚餐', party_size: 0 };
+      const view = describeConflict(record({
+        type: 'note.update', path: '/api/trips/t1/notes/reservations/4', base: kept,
+        body: { kind: 'ticket', party_size: 4 }, theirs: { ...kept, kind: 'transport', party_size: 0, version: 5 }, fields: ['kind', 'party_size'],
+      }), ctx);
+      expect(view.groups).toEqual([{ label: '類型', mine: ['票券'], theirs: ['交通'] }, { label: '人數', mine: ['4'], theirs: ['（空白）'] }]);
+    });
+
+    it('筆記已刪除：列出沒存進去的內容，只能捨棄', () => {
+      const view = describeConflict(record({ ...note, kind: 'rejected', errorCode: 'DATA_NOT_FOUND', body: { note: '靠窗', expectedVersion: 3 } }), ctx);
+      expect(view).toMatchObject({ title: 'NH1863', summary: '備註：靠窗', message: '這則筆記已被刪除，這次的修改沒有存進去。', editHref: null, choices: ['discard'] });
+    });
+
+    it('新增被拒絕：列出填過的內容', () => {
+      const view = describeConflict(record({ type: 'note.create', method: 'POST', path: '/api/trips/t1/notes/reservations', kind: 'rejected', errorCode: 'DATA_VALIDATION', base: null, body: { kind: 'ticket', title: '水族館', party_size: 0, phone: '' } }), ctx);
+      expect(view).toMatchObject({ tripId: 't1', entity: 'note', title: '水族館', summary: '類型：票券 · 名稱：水族館', message: '伺服器不接受這次新增，沒有存進去。', editHref: null });
+    });
   });
 
   describe('停留點', () => {
