@@ -91,7 +91,7 @@ test('改過按 ✕ 先問；瀏覽器返回也會問，不會離開筆記頁', 
 });
 
 test('刪除要確認，刪完提示已刪除', async ({ page }) => {
-  await page.route(new RegExp(`/api/trips/${TRIP_ID}/notes/pretrip/2$`), (route) => {
+  await page.route(new RegExp(`/api/trips/${TRIP_ID}/notes/pretrip/2\\?expectedVersion=0$`), (route) => {
     if (route.request().method() !== 'DELETE') return route.fallback();
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) });
   });
