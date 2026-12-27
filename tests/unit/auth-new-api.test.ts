@@ -9,14 +9,14 @@ vi.unmock('../../src/lib/auth');
 import { IDBFactory } from 'fake-indexeddb';
 import { createPkcePair } from '../../src/lib/auth/pkce';
 import { createDpopProof, exportPublicJwk, generateDpopKeyPair, jwkThumbprint } from '../../src/lib/auth/dpop';
-import { createIdbAuthStorage, createMemoryAuthStorage } from '../../src/lib/auth/storage';
+import { createIdbAuthStorage, createMemoryAuthStorage, type AuthStorage } from '../../src/lib/auth/storage';
 import { AuthError, createAuthClient } from '../../src/lib/auth/client';
 import { sendViaNewApi } from '../../src/lib/auth/transport';
 import { ApiError } from '../../src/lib/errors';
 import { createMemoryConflictStore } from '../../src/lib/offline/conflictStore';
 import { createOfflineQueue, type OfflineSend } from '../../src/lib/offline/queueEngine';
 import { createMemoryQueueStore } from '../../src/lib/offline/queueStore';
-import { createFakeOAuthApi, FAKE_API_BASE, FAKE_EMAIL, FAKE_OTHER_EMAIL, FAKE_PASSWORD } from './__helpers__/fake-oauth-api';
+import { createFakeOAuthApi, FAKE_API_BASE, FAKE_EMAIL, FAKE_OTHER_EMAIL, FAKE_PASSWORD, swapRefreshToken } from './__helpers__/fake-oauth-api';
 
 const B64URL = /^[A-Za-z0-9_-]+$/;
 const b64u = (bytes: ArrayBuffer) => {
@@ -137,8 +137,6 @@ describe('儲存層', () => {
     await s.saveSession({ refreshToken: 'r1', keyPair: kp });
     expect(await s.getRefreshToken()).toBe('r1');
     expect(await s.getKeyPair()).toBe(kp);
-    await s.saveRefreshToken('r2');
-    expect(await s.getRefreshToken()).toBe('r2');
     await s.clear();
     expect(await s.getRefreshToken()).toBeNull();
     expect(await s.getKeyPair()).toBeNull();
@@ -162,6 +160,24 @@ describe('儲存層', () => {
     expect(await a.getKeyPair()).toBeNull();
   });
 
+  it('還沒更新的舊版分頁換了登入、沒寫帳號：不當成前一個帳號 (#1947)', async () => {
+    const idb = new IDBFactory();
+    const s = createIdbAuthStorage({ indexedDB: idb });
+    await s.saveSession({ refreshToken: 'a1', keyPair: await generateDpopKeyPair(), account: 'a' });
+    const keyPair = await generateDpopKeyPair();
+    await new Promise<void>((resolve, reject) => {
+      const open = idb.open('tripline-auth');
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const tx = open.result.transaction('kv', 'readwrite');
+        tx.objectStore('kv').put('b1', 'refreshToken');
+        tx.objectStore('kv').put(keyPair, 'keyPair');
+        tx.oncomplete = () => resolve();
+      };
+    });
+    expect(await s.readSession()).toMatchObject({ refreshToken: 'b1', account: null });
+  });
+
   it('建立轉接層時不碰 indexedDB（延遲到第一次使用）', () => {
     const touched = vi.fn();
     vi.stubGlobal('indexedDB', undefined);
@@ -169,6 +185,33 @@ describe('儲存層', () => {
     createIdbAuthStorage();
     expect(touched).not.toHaveBeenCalled();
     Reflect.deleteProperty(globalThis, 'indexedDB');
+  });
+});
+
+describe.each([
+  ['記憶體', () => createMemoryAuthStorage()],
+  ['IndexedDB', () => createIdbAuthStorage({ indexedDB: new IDBFactory() })],
+])('儲存區只換自己讀到的那組（%s，#1947）', (_name, create) => {
+  const session = async (refreshToken: string, account: string | null) => ({ refreshToken, keyPair: await generateDpopKeyPair(), account });
+
+  it('仍是讀到的那顆才寫入；別的分頁換過就不寫也不清', async () => {
+    const s = create();
+    await s.saveSession(await session('a1', 'a'));
+    expect(await s.replaceSession('a1', await session('a2', 'a'))).toBe(true);
+    await s.saveSession(await session('b1', 'b'));
+    expect(await s.replaceSession('a2', await session('a3', 'a'))).toBe(false);
+    expect(await s.replaceSession('a2', null)).toBe(false);
+    expect(await s.replaceSession(null, null)).toBe(false);
+    expect(await s.readSession()).toMatchObject({ refreshToken: 'b1', account: 'b' });
+    expect(await s.replaceSession('b1', null)).toBe(true);
+    expect(await s.readSession()).toEqual({ refreshToken: null, keyPair: null, account: null });
+  });
+
+  it('沒有帳號的登入不沿用前一個帳號', async () => {
+    const s = create();
+    await s.saveSession(await session('a1', 'a'));
+    await s.saveSession(await session('b1', null));
+    expect((await s.readSession()).account).toBeNull();
   });
 });
 
@@ -279,7 +322,7 @@ describe('access token 不落地', () => {
       };
       open.onerror = () => reject(open.error);
     });
-    expect(all).toHaveLength(2); // refresh token 與金鑰對，沒有第三樣
+    expect(all).toHaveLength(3); // refresh token、金鑰對，與這組登入是哪個帳號
     const strings = all.filter((v): v is string => typeof v === 'string');
     expect(strings).toEqual([(await storage.getRefreshToken())!]);
     for (const t of issued) expect(strings.join('')).not.toContain(t);
@@ -311,7 +354,7 @@ describe('restoreSession（重新整理頁面）', () => {
 
   it('只有 refresh token、缺金鑰 → 視為未登入並清掉殘留', async () => {
     const { api, storage, client } = setup();
-    await storage.saveRefreshToken('orphan');
+    await swapRefreshToken(storage, 'orphan');
     expect(await client.restoreSession()).toBe(false);
     expect(await storage.getRefreshToken()).toBeNull();
     expect(api.requests).toHaveLength(0);
@@ -566,6 +609,257 @@ describe('apiFetch', () => {
     });
   });
 
+  describe('分頁還留著前一次登入，別的分頁重新登入 (#1947)', () => {
+    type Client = ReturnType<typeof createAuthClient>;
+    const emailOf = async (client: Client) => ((await (await client.apiFetch('/api/me')).json()) as { email: string }).email;
+    const twoTabs = async (email: string, { withLogout = false, withIdToken = true, storage }: { withLogout?: boolean; withIdToken?: boolean; storage?: AuthStorage } = {}) => {
+      const world = setup();
+      const onAccountChange = vi.fn();
+      const make = (overrides = {}) => world.make({ onAccountChange, ...(storage && { storage }), ...overrides });
+      world.api.state.withIdToken = withIdToken;
+      const tab1 = make();
+      await tab1.login(FAKE_EMAIL, FAKE_PASSWORD);
+      const tab2 = make();
+      if (withLogout) { await tab2.restoreSession(); await tab2.logout(); }
+      await tab2.login(email, FAKE_PASSWORD);
+      world.api.expireAccessTokens();
+      onAccountChange.mockClear();
+      return { ...world, make, tab1, tab2, onAccountChange };
+    };
+
+    it.each([['有 id_token', true], ['沒有 id_token', false]])('同一個帳號、舊分頁先更新（%s）：接著用，兩個分頁都不會被登出', async (_, withIdToken) => {
+      const { api, tab1, tab2, onReauthRequired, onAccountChange } = await twoTabs(FAKE_EMAIL, { withLogout: true, withIdToken });
+      expect(await emailOf(tab1)).toBe(FAKE_EMAIL);
+      expect(await emailOf(tab2)).toBe(FAKE_EMAIL);
+      api.expireAccessTokens();
+      expect(await emailOf(tab2)).toBe(FAKE_EMAIL);
+      expect(await emailOf(tab1)).toBe(FAKE_EMAIL);
+      expect(onReauthRequired).not.toHaveBeenCalled();
+      expect(onAccountChange).not.toHaveBeenCalledWith(true);
+    });
+
+    it.each([['有 id_token', true], ['沒有 id_token', false]])('別的帳號（%s）：舊分頁不送出、不清掉新帳號的登入，說明已換帳號而不是要求登入', async (_, withIdToken) => {
+      const { api, make, tab1, tab2, onReauthRequired, onAccountChange } = await twoTabs(FAKE_OTHER_EMAIL, { withIdToken });
+      api.state.refreshCalls = 0;
+      for (let i = 0; i < 2; i += 1) await expect(tab1.apiFetch('/api/me', { method: 'PATCH', body: 'A 的內容' })).rejects.toMatchObject({ code: 'AUTH_REQUIRED' });
+      expect(api.requests.filter((r) => r.body === 'A 的內容')).toHaveLength(1);
+      expect(api.state.refreshCalls).toBe(0);
+      expect(onAccountChange).toHaveBeenLastCalledWith(true);
+      expect(onReauthRequired).not.toHaveBeenCalled();
+      expect(await emailOf(tab2)).toBe(FAKE_OTHER_EMAIL);
+      expect(await emailOf(make())).toBe(FAKE_OTHER_EMAIL);
+    });
+
+    const refreshingWhile = async (meanwhile: (world: ReturnType<typeof setup> & { tab2: Client }) => Promise<unknown>, isRefused = false) => {
+      const world = setup();
+      world.api.state.withIdToken = true;
+      const onAccountChange = vi.fn();
+      let release!: () => void;
+      let arrived!: () => void;
+      const gate = new Promise<void>((r) => { release = r; });
+      const waiting = new Promise<void>((r) => { arrived = r; });
+      let isHolding = false;
+      const tab1 = world.make({
+        onAccountChange,
+        fetch: async (input, init) => {
+          const response = await world.api.fetch(input, init);
+          if (!isHolding || !String(input).endsWith('/api/oauth/token')) return response;
+          isHolding = false;
+          arrived();
+          await gate;
+          return response;
+        },
+      });
+      await tab1.login(FAKE_EMAIL, FAKE_PASSWORD);
+      const tab2 = world.make({ lock: (fn) => fn() });
+      world.api.expireAccessTokens();
+      if (isRefused) await swapRefreshToken(world.storage, '已撤銷');
+      isHolding = true;
+      const sending = emailOf(tab1);
+      sending.catch(() => undefined);
+      await waiting;
+      await meanwhile({ ...world, tab2 });
+      release();
+      return { ...world, tab1, tab2, sending, onAccountChange };
+    };
+
+    it('更新還沒回應時別的分頁登入別的帳號：這次仍以自己的帳號送出，新帳號的登入不被蓋掉', async () => {
+      const { api, make, tab1, tab2, sending } = await refreshingWhile((w) => w.tab2.login(FAKE_OTHER_EMAIL, FAKE_PASSWORD));
+      expect(await sending).toBe(FAKE_EMAIL);
+      api.expireAccessTokens();
+      expect(await emailOf(make())).toBe(FAKE_OTHER_EMAIL);
+      expect(await emailOf(tab2)).toBe(FAKE_OTHER_EMAIL);
+      api.expireAccessTokens();
+      await expect(emailOf(tab1)).rejects.toMatchObject({ code: 'AUTH_REQUIRED' });
+      expect(await emailOf(tab2)).toBe(FAKE_OTHER_EMAIL);
+    });
+
+    it('更新被拒絕前別的分頁登入別的帳號：不清掉新帳號的登入', async () => {
+      const { api, make, sending, onReauthRequired, onAccountChange } = await refreshingWhile((w) => w.tab2.login(FAKE_OTHER_EMAIL, FAKE_PASSWORD), true);
+      await expect(sending).rejects.toMatchObject({ code: 'AUTH_REQUIRED' });
+      expect(onReauthRequired).not.toHaveBeenCalled();
+      expect(onAccountChange).toHaveBeenLastCalledWith(true);
+      api.expireAccessTokens();
+      expect(await emailOf(make())).toBe(FAKE_OTHER_EMAIL);
+    });
+
+    it('更新被拒絕前別的分頁登入同一個帳號：改用新的登入接著送出', async () => {
+      const { sending, tab2, onReauthRequired } = await refreshingWhile((w) => w.tab2.login(FAKE_EMAIL, FAKE_PASSWORD), true);
+      expect(await sending).toBe(FAKE_EMAIL);
+      expect(await emailOf(tab2)).toBe(FAKE_EMAIL);
+      expect(onReauthRequired).not.toHaveBeenCalled();
+    });
+
+    it('更新還沒回應時別的分頁登出：不讓登入復活', async () => {
+      const { sending, storage, tab1 } = await refreshingWhile((w) => w.storage.clear());
+      await expect(sending).rejects.toMatchObject({ code: 'AUTH_REQUIRED' });
+      expect(await storage.readSession()).toEqual({ refreshToken: null, keyPair: null, account: null });
+      expect(tab1.isAuthenticated()).toBe(false);
+    });
+
+    it.each(['offline', '503'] as const)('同一個帳號重新登入後，舊分頁更新時（%s）：不清登入，恢復後接著用', async (failure) => {
+      let isDown = false;
+      const world = setup();
+      const tab1 = world.make({
+        fetch: async (input, init) => {
+          if (!isDown) return world.api.fetch(input, init);
+          if (failure === 'offline') throw new TypeError('Failed to fetch');
+          return new Response('{}', { status: 503 });
+        },
+      });
+      await tab1.login(FAKE_EMAIL, FAKE_PASSWORD);
+      const tab2 = world.make();
+      await tab2.login(FAKE_EMAIL, FAKE_PASSWORD);
+      const before = await world.storage.readSession();
+      world.api.expireAccessTokens();
+      isDown = true;
+      await expect(tab1.refresh()).rejects.toMatchObject({ code: failure === 'offline' ? 'AUTH_NETWORK' : 'AUTH_UNAVAILABLE' });
+      expect(await world.storage.readSession()).toEqual(before);
+      expect(world.onReauthRequired).not.toHaveBeenCalled();
+      isDown = false;
+      expect(await emailOf(tab1)).toBe(FAKE_EMAIL);
+      expect(await emailOf(tab2)).toBe(FAKE_EMAIL);
+    });
+
+    it('兩個分頁同時更新：排隊輪替，都接著用', async () => {
+      let last: Promise<unknown> = Promise.resolve();
+      const lock = <T,>(fn: () => Promise<T>): Promise<T> => {
+        const next = last.then(fn, fn);
+        last = next.catch(() => undefined);
+        return next;
+      };
+      const { api, make, onReauthRequired } = setup();
+      const tab1 = make({ lock });
+      await tab1.login(FAKE_EMAIL, FAKE_PASSWORD);
+      const tab2 = make({ lock });
+      await tab2.login(FAKE_EMAIL, FAKE_PASSWORD);
+      for (let i = 0; i < 3; i += 1) {
+        api.expireAccessTokens();
+        expect(await Promise.all([emailOf(tab1), emailOf(tab2), emailOf(tab1)])).toEqual([FAKE_EMAIL, FAKE_EMAIL, FAKE_EMAIL]);
+      }
+      expect(onReauthRequired).not.toHaveBeenCalled();
+    });
+
+    it('瀏覽器沒有 navigator.locks：兩個分頁同時更新會重用同一顆 token，登入被撤銷（現況）', async () => {
+      vi.stubGlobal('navigator', {});
+      const { api, make, storage, onReauthRequired } = setup();
+      const tab1 = make();
+      await tab1.login(FAKE_EMAIL, FAKE_PASSWORD);
+      const tab2 = make();
+      await tab2.login(FAKE_EMAIL, FAKE_PASSWORD);
+      api.expireAccessTokens();
+      const results = await Promise.allSettled([tab1.refresh(), tab2.refresh()]);
+      expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+      expect(results.find((r) => r.status === 'rejected')).toMatchObject({ reason: { code: 'AUTH_REQUIRED' } });
+      expect(await storage.getRefreshToken()).toBeNull();
+      expect(onReauthRequired).toHaveBeenCalledTimes(1);
+    });
+
+    it('在舊分頁按登出：只登出自己，新帳號的登入還在', async () => {
+      const { api, make, tab1, tab2 } = await twoTabs(FAKE_OTHER_EMAIL);
+      await tab1.logout();
+      expect(tab1.isAuthenticated()).toBe(false);
+      expect(await emailOf(tab2)).toBe(FAKE_OTHER_EMAIL);
+      api.expireAccessTokens();
+      expect(await emailOf(make())).toBe(FAKE_OTHER_EMAIL);
+    });
+
+    it('自己的帳號又登入回來：接著用，並取消換帳號的說明', async () => {
+      const { tab1, tab2, onAccountChange } = await twoTabs(FAKE_OTHER_EMAIL);
+      await expect(emailOf(tab1)).rejects.toMatchObject({ code: 'AUTH_REQUIRED' });
+      await tab2.login(FAKE_EMAIL, FAKE_PASSWORD);
+      expect(await emailOf(tab1)).toBe(FAKE_EMAIL);
+      expect(onAccountChange).toHaveBeenLastCalledWith(false);
+    });
+
+    describe('API 沒有回 id_token、頁面只有記住的帳號', () => {
+      const openPage = async (remembered: string, account: string | null) => {
+        const world = setup();
+        const onAccountChange = vi.fn();
+        await world.make().login(FAKE_EMAIL, FAKE_PASSWORD);
+        await world.storage.saveSession({ ...(await world.storage.readSession()) as { refreshToken: string; keyPair: CryptoKeyPair }, account });
+        let isUserinfoDown = false;
+        const page = world.make({
+          onAccountChange,
+          fetch: async (input, init) => (isUserinfoDown && String(input).endsWith('/userinfo') ? new Response('{}', { status: 503 }) : world.api.fetch(input, init)),
+        });
+        page.assumeAccount(remembered);
+        return { ...world, page, onAccountChange, setUserinfoDown: (down: boolean) => { isUserinfoDown = down; } };
+      };
+
+      it.each([['儲存區記著帳號', FAKE_EMAIL], ['舊版存的登入，沒記帳號', null]])('同一個帳號（%s）：接著用，不必重新登入', async (_, account) => {
+        const { page, onReauthRequired } = await openPage(FAKE_EMAIL, account);
+        expect(await emailOf(page)).toBe(FAKE_EMAIL);
+        expect(onReauthRequired).not.toHaveBeenCalled();
+      });
+
+      it.each([['儲存區記著帳號', FAKE_EMAIL], ['舊版存的登入，沒記帳號', null]])('別的帳號（%s）：不送出，登入留著', async (_, account) => {
+        const { api, page, make, onAccountChange } = await openPage(FAKE_OTHER_EMAIL, account);
+        await expect(emailOf(page)).rejects.toMatchObject({ code: 'AUTH_REQUIRED' });
+        expect(api.requests.some((r) => r.url.endsWith('/api/me'))).toBe(false);
+        expect(onAccountChange).toHaveBeenLastCalledWith(true);
+        expect(await emailOf(make())).toBe(FAKE_EMAIL);
+      });
+
+      it('暫時問不到是哪個帳號：不送出也不登出，恢復後接著用', async () => {
+        const { api, page, setUserinfoDown, onReauthRequired, onAccountChange } = await openPage(FAKE_EMAIL, null);
+        setUserinfoDown(true);
+        await expect(emailOf(page)).rejects.toMatchObject({ code: 'AUTH_UNAVAILABLE' });
+        expect(api.requests.some((r) => r.url.endsWith('/api/me'))).toBe(false);
+        expect(onReauthRequired).not.toHaveBeenCalled();
+        expect(onAccountChange).not.toHaveBeenCalled();
+        setUserinfoDown(false);
+        expect(await emailOf(page)).toBe(FAKE_EMAIL);
+      });
+    });
+
+    it('查看儲存區的登入跟這個分頁的關係，不送請求', async () => {
+      const { api, make, tab1, tab2, storage, onAccountChange } = await twoTabs(FAKE_EMAIL);
+      const before = api.requests.length;
+      expect(await make().checkStoredLogin()).toBe('unclaimed');
+      expect(await tab1.checkStoredLogin()).toBe('mine');
+      expect(onAccountChange).not.toHaveBeenCalledWith(true);
+      expect(api.requests).toHaveLength(before);
+      await tab2.login(FAKE_OTHER_EMAIL, FAKE_PASSWORD);
+      onAccountChange.mockClear();
+      expect(await tab1.checkStoredLogin()).toBe('other');
+      expect(onAccountChange).toHaveBeenCalledWith(true);
+      await storage.clear();
+      expect(await tab1.checkStoredLogin()).toBe('none');
+    });
+
+    it('登入回傳帳號，沒有 id_token 時改問 userinfo；問不到仍算登入成功', async () => {
+      const { api, make } = setup();
+      expect(await make().login(FAKE_OTHER_EMAIL, FAKE_PASSWORD)).toBe(FAKE_OTHER_EMAIL);
+      api.state.withIdToken = true;
+      expect(await make().login(FAKE_EMAIL, FAKE_PASSWORD)).toBe(FAKE_EMAIL);
+      api.state.withIdToken = false;
+      const client = make({ fetch: async (input, init) => (String(input).endsWith('/userinfo') ? new Response('{}', { status: 503 }) : api.fetch(input, init)) });
+      expect(await client.login(FAKE_EMAIL, FAKE_PASSWORD)).toBeNull();
+      expect(client.isAuthenticated()).toBe(true);
+    });
+  });
+
   it('從未登入過的分頁：先失敗過，之後別的分頁登入仍可接手', async () => {
     const { client, make } = setup();
     await expect(client.apiFetch('/api/me')).rejects.toMatchObject({ code: 'AUTH_REQUIRED' });
@@ -584,7 +878,7 @@ describe('apiFetch', () => {
     await other.login(FAKE_OTHER_EMAIL, FAKE_PASSWORD);
     api.state.refreshCalls = 0;
     for (let i = 0; i < 3; i += 1) await expect(client.apiFetch('/api/me')).rejects.toMatchObject({ code: 'AUTH_REQUIRED' });
-    expect(api.state.refreshCalls).toBe(1);
+    expect(api.state.refreshCalls).toBe(0);
 
     await make().login(FAKE_EMAIL, FAKE_PASSWORD);
     expect((await client.apiFetch('/api/me')).status).toBe(200);
@@ -665,7 +959,7 @@ describe('apiFetch', () => {
       await t.client.login(FAKE_EMAIL, FAKE_PASSWORD);
       const client = isReloaded ? t.makeSlow() : t.client;
       t.api.expireAccessTokens();
-      if (isRefused) await t.storage.saveRefreshToken('已撤銷');
+      if (isRefused) await swapRefreshToken(t.storage, '已撤銷');
       t.startHolding();
       const sending = patch(client);
       await t.waiting;

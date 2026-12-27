@@ -5,6 +5,7 @@
  * 沒有舊的 cookie／同源 /api 路徑：apiClient／LoginPage／useCurrentUser／logout 一律經過這裡的 client。
  * client 本身在第一次呼叫才建立；IndexedDB 在第一次存取憑證時才開。
  */
+import { reportAccountChange } from './accountChange';
 import { createAuthClient, type AuthClient } from './client';
 import { createIdbAuthStorage } from './storage';
 import { defaultReauthHandler } from './transport';
@@ -24,7 +25,7 @@ export function getNewApiAuth(): AuthClient {
   if (!singleton) {
     const apiBase = getNewApiBase();
     if (!apiBase) throw new Error('必須設定 VITE_API_BASE_URL');
-    singleton = createAuthClient({ apiBase, storage: createIdbAuthStorage(), onReauthRequired: defaultReauthHandler });
+    singleton = createAuthClient({ apiBase, storage: createIdbAuthStorage(), onReauthRequired: defaultReauthHandler, onAccountChange: reportAccountChange });
   }
   return singleton;
 }

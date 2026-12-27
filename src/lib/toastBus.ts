@@ -31,20 +31,70 @@ export interface ToastItem {
 type Listener = () => void;
 let nextId = 1;
 let toasts: ToastItem[] = [];
+let shown: readonly ToastItem[] = toasts;
 const listeners = new Set<Listener>();
 
+const PRESS_LIMIT_MS = 5000;
+const CLICK_WAIT_MS = 300;
+let pressTimer: ReturnType<typeof setTimeout> | undefined;
+const pressed = new Set<number>();
+
 function notify(): void {
+  if (pressTimer !== undefined) return;
+  shown = toasts;
   listeners.forEach((fn) => fn());
 }
 
+function endPress(): void {
+  clearTimeout(pressTimer);
+  pressTimer = undefined;
+  pressed.clear();
+  if (shown !== toasts) notify();
+}
+
+function holdFor(ms: number): void {
+  clearTimeout(pressTimer);
+  pressTimer = setTimeout(endPress, ms);
+}
+
+function onPress({ pointerId }: PointerEvent): void {
+  if (pressed.size === 0) holdFor(PRESS_LIMIT_MS);
+  pressed.add(pointerId);
+}
+
+function onRelease({ pointerId }: PointerEvent): void {
+  if (pressed.delete(pointerId) && pressed.size === 0) holdFor(CLICK_WAIT_MS);
+}
+
+function onClick(): void {
+  if (pressed.size === 0) endPress();
+}
+
+function watchPresses(): void {
+  window.addEventListener('pointerdown', onPress, true);
+  window.addEventListener('pointerup', onRelease, true);
+  window.addEventListener('pointercancel', onRelease, true);
+  window.addEventListener('click', onClick);
+}
+
+function unwatchPresses(): void {
+  window.removeEventListener('pointerdown', onPress, true);
+  window.removeEventListener('pointerup', onRelease, true);
+  window.removeEventListener('pointercancel', onRelease, true);
+  window.removeEventListener('click', onClick);
+  endPress();
+}
+
 export function getToasts(): readonly ToastItem[] {
-  return toasts;
+  return shown;
 }
 
 export function subscribeToasts(fn: Listener): () => void {
+  if (listeners.size === 0) watchPresses();
   listeners.add(fn);
   return () => {
     listeners.delete(fn);
+    if (listeners.size === 0) unwatchPresses();
   };
 }
 
@@ -63,6 +113,7 @@ export function dismissToast(id: number): void {
 /** @internal — for testing only */
 export function resetToasts(): void {
   toasts = [];
+  endPress();
   notify();
 }
 

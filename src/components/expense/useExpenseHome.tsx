@@ -43,6 +43,7 @@ export interface ExpenseHomeOptions {
   pendingIds?: readonly string[];
   today?: string;
   banner?: ReactNode;
+  placeholder?: ReactNode;
   conflicts?: ExpenseConflictAccess;
   saveSettings?: SaveSettlementSettings;
   currencySection?: ReactNode;
@@ -101,7 +102,7 @@ function useOpenedConflict(id: string | null, live: ConflictRecord | null): Conf
   return next;
 }
 
-export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, pendingIds = [], today, banner, conflicts, saveSettings, currencySection }: ExpenseHomeOptions): ExpenseHome {
+export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, pendingIds = [], today, banner, placeholder, conflicts, saveSettings, currencySection }: ExpenseHomeOptions): ExpenseHome {
   const { params, op, sel, copyId, conflictId, go, close, closeAll } = useExpenseUrlState();
   const [menu, setMenu] = useState<{ id: string | null; x: number; y: number } | null>(null);
   const [confirm, setConfirm] = useState<Deletion | null>(null);
@@ -276,6 +277,23 @@ export function useExpenseHome({ ledger, canWrite, currencies, submit, desktop, 
         onClick={() => go({ sel: NEW_MEMBER })} data-testid="expense-member-add"><Icon name="plus" /></button>
     );
     opBack = () => close({ op: null, sel: null });
+  }
+
+  if (placeholder !== undefined) {
+    return {
+      main: (
+        <div className="tp-xp-inner">
+          <style>{EXPENSE_STYLES}</style>
+          {banner}
+          {placeholder}
+        </div>
+      ),
+      pane: null,
+      overlays: null,
+      actions: null,
+      opTitle: null,
+      back: null,
+    };
   }
 
   const inPane = desktop && isPaneOp(pageOp);

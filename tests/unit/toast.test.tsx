@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, act, cleanup, fireEvent } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -7,6 +7,91 @@ import ToastContainer, { showToast, dismissToast, showErrorToast, resetToasts } 
 afterEach(() => {
   act(() => { resetToasts(); });
   cleanup();
+});
+
+describe('手指按著時通知不插進來、也不收走 (#1945)', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+  const press = () => act(() => { fireEvent.pointerDown(document.body); });
+  const pass = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
+
+  it('按下與放開之間跳的通知，等這一下點擊完成才出現', () => {
+    const { queryByText, getByRole } = render(<ToastContainer />);
+    press();
+    act(() => { showToast('已恢復連線', 'online'); });
+    expect(queryByText('已恢復連線')).toBeNull();
+    act(() => { fireEvent.pointerUp(document.body); });
+    expect(queryByText('已恢復連線')).toBeNull();
+    act(() => { fireEvent.click(document.body); });
+    expect(getByRole('status')).toHaveTextContent('已恢復連線');
+  });
+
+  it('放開後沒有點擊（捲動、長按）也會出現', () => {
+    const { queryByText } = render(<ToastContainer />);
+    press();
+    act(() => { showToast('捲動時', 'info'); });
+    act(() => { fireEvent.pointerCancel(document.body); });
+    pass(300);
+    expect(queryByText('捲動時')).toBeTruthy();
+  });
+
+  it('收不到放開的事件時，通知最多等 5 秒', () => {
+    const { queryByText } = render(<ToastContainer />);
+    press();
+    act(() => { showToast('沒放開', 'info'); });
+    pass(5000);
+    expect(queryByText('沒放開')).toBeTruthy();
+  });
+
+  it('兩指按著，第二指放開或點擊時還不插進來，全部放開才出現', () => {
+    const { queryByText } = render(<ToastContainer />);
+    const pointer = (type: string, pointerId: number) => act(() => {
+      const event = new Event(type, { bubbles: true });
+      Object.defineProperty(event, 'pointerId', { value: pointerId });
+      document.body.dispatchEvent(event);
+    });
+    pointer('pointerdown', 1);
+    pointer('pointerdown', 2);
+    act(() => { showToast('兩指', 'info'); });
+    pointer('pointerup', 2);
+    act(() => { fireEvent.click(document.body); });
+    pass(300);
+    expect(queryByText('兩指')).toBeNull();
+    pointer('pointerup', 1);
+    pass(300);
+    expect(queryByText('兩指')).toBeTruthy();
+  });
+
+  it('按著時又多按一指，5 秒上限仍從第一指算起；超過後下一次按照常', () => {
+    const { queryByText } = render(<ToastContainer />);
+    press();
+    act(() => { showToast('等太久', 'info'); });
+    pass(4000);
+    press();
+    pass(1000);
+    expect(queryByText('等太久')).toBeTruthy();
+    press();
+    act(() => { showToast('下一則', 'info'); });
+    expect(queryByText('下一則')).toBeNull();
+    act(() => { fireEvent.pointerUp(document.body); });
+    pass(300);
+    expect(queryByText('下一則')).toBeTruthy();
+  });
+
+  it('正在按通知上的按鈕時，通知到時間也不收走', () => {
+    const onClick = vi.fn();
+    const { getByRole, queryByText } = render(<ToastContainer />);
+    act(() => { showToast('沒有存到', 'error', 1000, { label: '重試', onClick }); });
+    pass(900);
+    const retry = getByRole('button', { name: '重試' });
+    act(() => { fireEvent.pointerDown(retry); });
+    pass(1000);
+    expect(retry.isConnected).toBe(true);
+    act(() => { fireEvent.pointerUp(retry); fireEvent.click(retry); });
+    pass(0);
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(queryByText('沒有存到')).toBeNull();
+  });
 });
 
 describe('ToastContainer + showToast', () => {

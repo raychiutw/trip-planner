@@ -4,7 +4,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../../src/lib/auth', () => ({ getNewApiAuth: () => ({ logout: vi.fn(async () => {}) }) }));
+vi.mock('../../src/lib/auth', () => ({ getNewApiAuth: () => ({ getAccount: () => null, logout: vi.fn(async () => {}) }) }));
 
 afterEach(() => vi.unstubAllGlobals());
 

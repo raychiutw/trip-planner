@@ -3,8 +3,8 @@
  * 撤銷請求失敗（網路等）不阻擋本機登出。
  */
 import { getNewApiAuth } from './auth';
-import { resetCurrentUserCache } from './currentUserCache';
-import { getOfflineQueue, getReadCache } from './offline';
+import { forgetCurrentUser } from './currentUserCache';
+import { getOfflineQueue, getReadCache, rememberAccountOnly, storedAccountId } from './offline';
 import { clearLocalLedgers } from './expense';
 import { unsavedEdits } from './unsavedEdits';
 
@@ -22,12 +22,26 @@ function quietly(task: () => unknown): Promise<unknown> {
   return Promise.resolve().then(task).catch(() => undefined);
 }
 
+async function logoutOwnQueue(account: string): Promise<void> {
+  const queue = getOfflineQueue();
+  const remembered = await storedAccountId();
+  if (queue.getSnapshot().accountId === account) {
+    await queue.logout();
+    if (remembered && remembered !== account) await rememberAccountOnly(remembered);
+  }
+}
+
 export async function logoutSession(): Promise<void> {
+  const auth = getNewApiAuth();
+  const account = auth.getAccount();
   try {
-    await getNewApiAuth().logout();
+    await auth.logout();
   } finally {
-    resetCurrentUserCache();
+    forgetCurrentUser();
     unsavedEdits.clear();
   }
-  await Promise.all([clearApiCache(), quietly(() => getOfflineQueue().logout()), quietly(() => getReadCache().clearAll()), quietly(clearLocalLedgers)]);
+  const isOtherSignedIn = account !== null && await auth.checkStoredLogin().catch(() => 'none') === 'unclaimed';
+  await Promise.all([clearApiCache(), ...(isOtherSignedIn
+    ? [quietly(() => logoutOwnQueue(account)), quietly(() => getReadCache().clear(account)), quietly(() => clearLocalLedgers(account))]
+    : [quietly(() => getOfflineQueue().logout()), quietly(() => getReadCache().clearAll()), quietly(() => clearLocalLedgers())])]);
 }

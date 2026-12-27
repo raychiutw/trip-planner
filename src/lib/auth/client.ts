@@ -1,17 +1,17 @@
 /**
  * 新 api 的 auth client（OAuth public client：PKCE + DPoP）。
  *
- * - access token 只放這個 closure 的記憶體；持久儲存（AuthStorage）只收 refresh token 與 DPoP 金鑰。
+ * - access token 只放這個 closure 的記憶體；持久儲存（AuthStorage）只收 refresh token、DPoP 金鑰與帳號識別碼。
  * - refresh 是 single-flight：併發呼叫共用同一次請求（refresh 每次輪替，併發送兩次就會觸發 reuse 偵測、撤銷整個 family）。
- *   再加跨分頁的 Web Locks（可用時）：鎖內重新讀 refresh token，避免兩個分頁拿同一顆舊 token 互相踩。
+ *   再加跨分頁的 Web Locks（可用時）：鎖內重新讀整組登入（refresh token、金鑰、帳號），避免兩個分頁拿同一顆舊 token 互相踩。
  * - invalid_grant（被重用／撤銷／過期）→ 清除本地並要求重新登入。網路錯誤與 5xx／429 是暫時性的：不清憑證、不登出。
  * - 切換 flag 後沒有新格式的 refresh token＋金鑰，一律視為未登入，不嘗試沿用舊 cookie。
  */
-import { exportPublicJwk, generateDpopKeyPair, createDpopProof, jwkThumbprint } from './dpop';
+import { generateDpopKeyPair, createDpopProof, keyThumbprint } from './dpop';
 import { subjectOf } from './idToken';
 import { createPkcePair } from './pkce';
 import { resetCurrentUserCache } from '../currentUserCache';
-import type { AuthStorage } from './storage';
+import type { AuthStorage, StoredSession } from './storage';
 
 export const CLIENT_ID = 'tripline-web';
 
@@ -35,6 +35,8 @@ export class AuthError extends Error {
   }
 }
 
+const ASK_ACCOUNT_TIMEOUT_MS = 5000;
+
 const authRequired = (why: string) => new AuthError('AUTH_REQUIRED', `需要重新登入：${why}`);
 
 export interface AuthClientOptions {
@@ -44,12 +46,15 @@ export interface AuthClientOptions {
   fetch?: typeof fetch;
   /** refresh 失敗且憑證已清除、或根本沒有登入時呼叫，讓 UI 導向登入頁。 */
   onReauthRequired?: () => void;
+  onAccountChange?: (isOther: boolean) => void;
   /** 序列化 refresh 的鎖；預設用 navigator.locks（沒有就不鎖）。 */
   lock?: <T>(fn: () => Promise<T>) => Promise<T>;
 }
 
+export type StoredLogin = 'none' | 'mine' | 'other' | 'unclaimed';
+
 export interface AuthClient {
-  login(email: string, password: string): Promise<void>;
+  login(email: string, password: string): Promise<string | null>;
   refresh(): Promise<void>;
   /** 頁面載入時用持久的 refresh token＋金鑰換新 access token；沒有憑證回 false。 */
   restoreSession(): Promise<boolean>;
@@ -59,9 +64,12 @@ export interface AuthClient {
   /** 最近一次 token 回應的 id_token（只在記憶體；顯示用，見 idToken.ts）。 */
   getIdToken(): string | null;
   assumeAccount(id: string): void;
+  getAccount(): string | null;
+  confirmAccount(): Promise<string | null>;
+  checkStoredLogin(): Promise<StoredLogin>;
 }
 
-interface PageLogin { account?: string | null; refusedToken?: string }
+interface PageLogin { account?: string | null; loginId?: string }
 
 interface TokenResponse { access_token: string; refresh_token: string; token_type: string; id_token?: string }
 
@@ -115,33 +123,29 @@ export function createAuthClient(opts: AuthClientOptions): AuthClient {
     if (pageLogin !== started) throw authRequired('登入已經換了');
   }
 
-  async function clearLocal(): Promise<void> {
+  function dropTokens(): void {
     accessToken = null;
     idToken = null;
     keyPairCache = null;
     // 憑證一清，共享的使用者（lib/currentUserCache）就不能再給下一個身分；staleIdToken 不需歸零：它以 token 字串比對，新登入的 id_token 必然是另一個字串
     resetCurrentUserCache();
-    await storage.clear();
   }
 
-  const isPageAccount = (subject: string | null) => accessToken !== null || pageLogin.account === undefined || (subject !== null && subject === pageLogin.account);
-
-  async function failReauth(why: string): Promise<never> {
-    await clearLocal();
-    return requireLogin(why);
-  }
+  const isOtherAccount = (page: PageLogin, stored: StoredSession) => typeof page.account === 'string' && stored.account !== null && stored.account !== page.account;
 
   function requireLogin(why: string): never {
+    dropTokens();
     if (!loggingOut) opts.onReauthRequired?.();
     throw authRequired(why);
   }
 
-  async function getKeyPair(): Promise<CryptoKeyPair | null> {
-    if (keyPairCache) return keyPairCache;
-    const started = pageLogin;
-    const stored = await storage.getKeyPair();
-    if (pageLogin === started) keyPairCache ??= stored;
-    return keyPairCache;
+  function refuseOtherAccount(): never {
+    dropTokens();
+    if (!loggingOut) {
+      if (opts.onAccountChange) opts.onAccountChange(true);
+      else opts.onReauthRequired?.();
+    }
+    throw authRequired('已換成別的帳號');
   }
 
   async function send(target: string, init: RequestInit, token: string, keyPair: CryptoKeyPair): Promise<Response> {
@@ -185,9 +189,16 @@ export function createAuthClient(opts: AuthClientOptions): AuthClient {
     return t as TokenResponse;
   }
 
-  async function login(email: string, password: string): Promise<void> {
+  async function askAccount(tokens: TokenResponse, keyPair: CryptoKeyPair): Promise<string | null> {
+    const res = await send(url('/api/oauth/userinfo'), { signal: AbortSignal.timeout(ASK_ACCOUNT_TIMEOUT_MS) }, tokens.access_token, keyPair);
+    if (!res.ok) throw new AuthError('AUTH_UNAVAILABLE', '無法確認登入的帳號', { status: res.status });
+    const { id } = await res.json() as { id?: unknown };
+    return typeof id === 'string' && id ? id : null;
+  }
+
+  async function login(email: string, password: string): Promise<string | null> {
     const keyPair = await generateDpopKeyPair();
-    const jkt = await jwkThumbprint(await exportPublicJwk(keyPair));
+    const jkt = await keyThumbprint(keyPair);
     const { verifier, challenge } = await createPkcePair();
 
     let res: Response;
@@ -211,24 +222,35 @@ export function createAuthClient(opts: AuthClientOptions): AuthClient {
 
     // 第一方 code 沒有 redirect_uri，兌換時不可帶
     const tokens = await postToken({ grant_type: 'authorization_code', client_id: CLIENT_ID, code, code_verifier: verifier }, keyPair);
+    const account = subjectOf(tokens.id_token ?? null) ?? await askAccount(tokens, keyPair).catch(() => null);
     startLogin();
-    await storage.saveSession({ refreshToken: tokens.refresh_token, keyPair });
+    await storage.saveSession({ refreshToken: tokens.refresh_token, keyPair, account });
     startLogin();
     keyPairCache = keyPair;
     accessToken = tokens.access_token;
     idToken = tokens.id_token ?? null;
-    pageLogin.account = subjectOf(idToken);
+    pageLogin.account = account;
+    pageLogin.loginId = jkt;
+    opts.onAccountChange?.(false);
+    return account;
   }
 
-  async function doRefresh(): Promise<void> {
-    const started = pageLogin;
+  async function rotate(started: PageLogin): Promise<boolean> {
     // 鎖內才讀：別的分頁剛輪替過的話，這裡讀到的就是新的那顆
-    const refreshToken = await storage.getRefreshToken();
+    const stored = await storage.readSession();
     assertSameLogin(started);
-    if (refreshToken && refreshToken === pageLogin.refusedToken) return requireLogin('已換成別的帳號');
-    const keyPair = await getKeyPair();
+    const { refreshToken, keyPair } = stored;
+    if (!refreshToken || !keyPair) {
+      if (!await storage.replaceSession(refreshToken, null)) return false;
+      assertSameLogin(started);
+      return requireLogin('沒有可用的登入憑證');
+    }
+    if (isOtherAccount(started, stored)) return refuseOtherAccount();
+    const loginId = await keyThumbprint(keyPair);
     assertSameLogin(started);
-    if (!refreshToken || !keyPair) return failReauth('沒有可用的登入憑證');
+    const isSameLogin = started.loginId === loginId;
+    if (started.account === null && !isSameLogin) return refuseOtherAccount();
+
     let tokens: TokenResponse;
     try {
       tokens = await postToken({ grant_type: 'refresh_token', client_id: CLIENT_ID, refresh_token: refreshToken }, keyPair);
@@ -236,23 +258,39 @@ export function createAuthClient(opts: AuthClientOptions): AuthClient {
       assertSameLogin(started);
       // 暫時性失敗（網路、5xx、429）保留憑證；其餘 4xx（invalid_grant 等）= 被重用／撤銷／過期
       if (e instanceof AuthError && e.code !== 'AUTH_NETWORK' && e.code !== 'AUTH_UNAVAILABLE' && e.code !== 'AUTH_PROTOCOL') {
-        return failReauth(`refresh 被拒絕（${e.code}）`);
+        const isCleared = await storage.replaceSession(refreshToken, null);
+        assertSameLogin(started);
+        return isCleared ? requireLogin(`refresh 被拒絕（${e.code}）`) : false;
       }
       throw e;
     }
     assertSameLogin(started);
+    let account = subjectOf(tokens.id_token ?? null) ?? stored.account ?? (isSameLogin ? started.account ?? null : null);
+    const next = { refreshToken: tokens.refresh_token, keyPair };
     // 先存下輪替後的新 refresh token，再開放新 access token：舊的已經作廢，掉了就回不去
-    await storage.saveRefreshToken(tokens.refresh_token);
+    const isSaved = await storage.replaceSession(refreshToken, { ...next, account });
     assertSameLogin(started);
-    const subject = subjectOf(tokens.id_token ?? null);
-    if (!isPageAccount(subject)) {
-      pageLogin.refusedToken = tokens.refresh_token;
-      keyPairCache = null;
-      return requireLogin('已換成別的帳號');
+    if (!isSaved && !await storage.getRefreshToken()) return requireLogin('別的分頁已經登出');
+    if (account === null && started.account !== undefined && !isSameLogin) {
+      account = await askAccount(tokens, keyPair);
+      await storage.replaceSession(next.refreshToken, { ...next, account });
     }
-    pageLogin.account ??= subject;
+    assertSameLogin(started);
+    const isMine = started.account === undefined || (started.account === null ? isSameLogin : account === started.account);
+    if (!isMine) return refuseOtherAccount();
+    started.account ??= account;
+    started.loginId = loginId;
     accessToken = tokens.access_token;
     idToken = tokens.id_token ?? null;
+    keyPairCache = keyPair;
+    opts.onAccountChange?.(false);
+    return true;
+  }
+
+  async function doRefresh(): Promise<void> {
+    const started = pageLogin;
+    for (let attempt = 0; attempt < 3; attempt += 1) if (await rotate(started)) return;
+    throw new AuthError('AUTH_UNAVAILABLE', '別的分頁正在更新登入');
   }
 
   function refresh(): Promise<void> {
@@ -267,9 +305,10 @@ export function createAuthClient(opts: AuthClientOptions): AuthClient {
   }
 
   async function restoreSession(): Promise<boolean> {
-    const [refreshToken, keyPair] = await Promise.all([storage.getRefreshToken(), getKeyPair()]);
+    const { refreshToken, keyPair } = await storage.readSession();
     if (!refreshToken || !keyPair) {
-      if (refreshToken || keyPair) await clearLocal(); // 只剩一半的殘留
+      dropTokens();
+      if (refreshToken || keyPair) await storage.replaceSession(refreshToken, null); // 只剩一半的殘留
       return false;
     }
     try {
@@ -287,24 +326,53 @@ export function createAuthClient(opts: AuthClientOptions): AuthClient {
     if (!accessToken) {
       const stored = await storage.getRefreshToken();
       assertSameLogin(started);
-      if (stored) await refreshOrAbort(refresh, init.signal);
-      else return failReauth('尚未登入');
+      if (!stored) return requireLogin('尚未登入');
+      await refreshOrAbort(refresh, init.signal);
       assertSameLogin(started);
     }
     const used = accessToken!;
-    const keyPair = (await getKeyPair())!;
-    assertSameLogin(started);
-    const first = await send(target, init, used, keyPair);
+    const first = await send(target, init, used, keyPairCache!);
     if (first.status !== 401) return first;
     assertSameLogin(started);
     // 別的請求已經 refresh 過就直接重試，不再多輪替一次
-    if (accessToken === used) await refreshOrAbort(refresh, init.signal);
+    if (accessToken === used || !accessToken) await refreshOrAbort(refresh, init.signal);
     assertSameLogin(started);
-    if (!accessToken) return failReauth('refresh 之後仍無 access token');
-    const latest = accessToken;
-    const latestKeyPair = (await getKeyPair())!;
-    assertSameLogin(started);
-    return send(target, init, latest, latestKeyPair);
+    if (!accessToken) return requireLogin('refresh 之後仍無 access token');
+    return send(target, init, accessToken, keyPairCache!);
+  }
+
+  async function clearUnlessOther(page: PageLogin): Promise<void> {
+    const stored = await storage.readSession();
+    if (isOtherAccount(page, stored)) return;
+    if (!await storage.replaceSession(stored.refreshToken, null)) await clearUnlessOther(page);
+  }
+
+  async function checkStoredLogin(): Promise<StoredLogin> {
+    const page = pageLogin;
+    const stored = await storage.readSession();
+    if (pageLogin !== page) return 'none';
+    const isOther = !!stored.refreshToken && !!stored.keyPair && isOtherAccount(page, stored);
+    opts.onAccountChange?.(isOther);
+    if (isOther) return 'other';
+    if (!stored.refreshToken || !stored.keyPair) return 'none';
+    if (page.account === undefined) return 'unclaimed';
+    return (typeof page.account === 'string' && stored.account !== null) || page.loginId === await keyThumbprint(stored.keyPair) ? 'mine' : 'unclaimed';
+  }
+
+  async function confirmAccount(): Promise<string | null> {
+    const page = pageLogin;
+    if (typeof page.account === 'string') return page.account;
+    if (!accessToken) return null;
+    const res = await apiFetch('/api/oauth/userinfo', { signal: AbortSignal.timeout(ASK_ACCOUNT_TIMEOUT_MS) });
+    if (!res.ok) return null;
+    const { id } = await res.json() as { id?: unknown };
+    if (pageLogin !== page || typeof id !== 'string' || !id) return null;
+    page.account ??= id;
+    const { refreshToken, keyPair } = await storage.readSession();
+    if (refreshToken && keyPair && page.loginId === await keyThumbprint(keyPair)) {
+      await storage.replaceSession(refreshToken, { refreshToken, keyPair, account: page.account });
+    }
+    return page.account;
   }
 
   async function logout(): Promise<void> {
@@ -313,18 +381,20 @@ export function createAuthClient(opts: AuthClientOptions): AuthClient {
       // 進行中的 refresh 先等它結束：它已在 api 端輪替，結果要接住才撤銷得到
       await inflightRefresh?.catch(() => undefined);
       if (!accessToken && (await storage.getRefreshToken())) await refresh().catch(() => undefined);
-      const keyPair = await getKeyPair();
-      if (accessToken && keyPair) {
-        await send(url('/api/oauth/logout'), { method: 'POST' }, accessToken, keyPair);
+      if (accessToken && keyPairCache) {
+        await send(url('/api/oauth/logout'), { method: 'POST' }, accessToken, keyPairCache);
       }
     } catch {
       // 撤銷失敗（網路等）不阻擋本地登出
     } finally {
+      const page = pageLogin;
       startLogin();
-      await clearLocal();
+      dropTokens();
+      await clearUnlessOther(page);
+      opts.onAccountChange?.(false);
       loggingOut = false;
     }
   }
 
-  return { login, refresh, restoreSession, logout, apiFetch, isAuthenticated: () => accessToken !== null, getIdToken: () => idToken, assumeAccount: (id) => { if (pageLogin.account === undefined) pageLogin.account = id; } };
+  return { login, refresh, restoreSession, logout, apiFetch, checkStoredLogin, confirmAccount, isAuthenticated: () => accessToken !== null, getIdToken: () => idToken, getAccount: () => pageLogin.account ?? null, assumeAccount: (id) => { if (pageLogin.account === undefined) pageLogin.account = id; } };
 }

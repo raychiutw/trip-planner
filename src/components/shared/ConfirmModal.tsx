@@ -98,6 +98,7 @@ export interface ConfirmModalProps {
   confirmDisabled?: boolean;
   /** 點 confirm 觸發 */
   onConfirm: () => void;
+  alternative?: { label: string; onSelect: () => void };
   /** 點 cancel / Escape / backdrop 觸發 */
   onCancel: () => void;
   /**
@@ -119,6 +120,7 @@ export default function ConfirmModal({
   busy = false,
   confirmDisabled = false,
   onConfirm,
+  alternative,
   onCancel,
   children,
 }: ConfirmModalProps) {
@@ -177,6 +179,7 @@ export default function ConfirmModal({
             >
               {cancelLabel}
             </button>
+            {alternative && <button type="button" className="tp-confirm-btn tp-btn" onClick={alternative.onSelect} disabled={busy}>{alternative.label}</button>}
             <button
               ref={confirmRef}
               type="button"

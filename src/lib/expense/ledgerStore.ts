@@ -4,6 +4,7 @@ export interface LedgerSnapshotStore {
   get(accountId: string, tripId: string): Promise<ExpenseLedger | null>;
   put(accountId: string, ledger: ExpenseLedger): Promise<void>;
   remove(accountId: string, tripId: string): Promise<void>;
+  clear(accountId: string): Promise<void>;
   clearAll(): Promise<void>;
 }
 
@@ -15,6 +16,7 @@ export function createMemoryLedgerStore(): LedgerSnapshotStore {
     async get(accountId, tripId) { return structuredClone(rows.get(keyOf(accountId, tripId)) ?? null); },
     async put(accountId, ledger) { rows.set(keyOf(accountId, ledger.tripId), structuredClone(ledger)); },
     async remove(accountId, tripId) { rows.delete(keyOf(accountId, tripId)); },
+    async clear(accountId) { for (const key of [...rows.keys()]) if (JSON.parse(key)[0] === accountId) rows.delete(key); },
     async clearAll() { rows.clear(); },
   };
 }
@@ -65,6 +67,9 @@ export function createIdbLedgerStore(opts: { indexedDB?: IDBFactory } = {}): Led
     },
     async remove(accountId, tripId) {
       await run('readwrite', (store) => { store.delete([accountId, tripId]); });
+    },
+    async clear(accountId) {
+      await run('readwrite', (store) => { store.delete(IDBKeyRange.bound([accountId], [accountId, []])); });
     },
     async clearAll() {
       await run('readwrite', (store) => { store.clear(); });

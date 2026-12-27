@@ -5,6 +5,12 @@
  * 不連任何外部服務。
  */
 
+import type { AuthStorage } from '../../../src/lib/auth/storage';
+
+export async function swapRefreshToken(storage: AuthStorage, refreshToken: string): Promise<void> {
+  await storage.saveSession({ refreshToken, keyPair: (await storage.getKeyPair())! });
+}
+
 export const FAKE_API_BASE = 'https://api.test';
 export const FAKE_EMAIL = 'ray@example.test';
 export const FAKE_OTHER_EMAIL = 'other@example.test';
@@ -208,7 +214,7 @@ export function createFakeOAuthApi() {
     if (path === '/api/poi-search') return json(200, { results: [] });
     if (path === '/api/oauth/userinfo') {
       return json(200, {
-        id: 'u1', email: at.email, emailVerified: true, displayName: null, avatarUrl: null, createdAt: '2026-01-01T00:00:00Z',
+        id: at.email, email: at.email, emailVerified: true, displayName: null, avatarUrl: null, createdAt: '2026-01-01T00:00:00Z',
       });
     }
     return json(404, { error: { code: 'NOT_FOUND', message: 'x' } });

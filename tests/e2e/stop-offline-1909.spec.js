@@ -52,6 +52,9 @@ async function saveOffline(page, server) {
 }
 
 /** @param {import('@playwright/test').Page} page */
+const scrollTimeline = (page, top) => page.locator('.app-shell-main').evaluate((el, y) => { el.scrollTop = y; }, top);
+
+/** @param {import('@playwright/test').Page} page */
 const reconnect = async (page, server) => {
   server.online = true;
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
@@ -73,12 +76,14 @@ test('離線期間旅伴也改了說明：行程頁提示同步衝突，選「�
   const { server, writes } = await openTimeline(page);
   await saveOffline(page, server);
   Object.assign(server, { version: 5, startTime: '08:00', description: '旅伴改的說明' });
+  await scrollTimeline(page, 0);
   await reconnect(page, server);
 
   const entry = page.getByTestId('expense-conflicts-entry');
   await expect(entry).toContainText('1 筆同步衝突', { timeout: 20000 });
-  await expect(page.getByText('離線時改的停留點有同步衝突')).toBeVisible();
+  await expect(entry).toBeInViewport();
   await expect(page.getByTestId('timeline-rail-description-101')).toContainText('旅伴改的說明');
+  await expect(page.getByText('離線時改的停留點有同步衝突')).toHaveCount(0);
   await entry.getByRole('button', { name: '檢視' }).click();
   const conflict = page.getByRole('group', { name: '首里城 · 說明' });
   await expect(conflict.getByRole('radio', { name: '對方的：旅伴改的說明' })).toBeVisible();
@@ -90,6 +95,21 @@ test('離線期間旅伴也改了說明：行程頁提示同步衝突，選「�
   await expect(page.getByTestId('timeline-rail-description-101')).toContainText('離線改的說明');
   expect(writes.at(-1)).toEqual({ description: '離線改的說明', expectedVersion: 5 });
   expect(server.startTime).toBe('08:00');
+});
+
+test('往下捲、看不到橫幅時：跳通知，按「檢視」進入同步衝突', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 500 });
+  const { server } = await openTimeline(page);
+  await saveOffline(page, server);
+  Object.assign(server, { version: 5, description: '旅伴改的說明' });
+  await scrollTimeline(page, 400);
+  await expect.poll(() => page.locator('.app-shell-main').evaluate((el) => el.scrollTop)).toBeGreaterThan(100);
+  await reconnect(page, server);
+
+  const notice = page.getByRole('alert').filter({ hasText: '離線時改的停留點有同步衝突' });
+  await expect(notice).toBeVisible({ timeout: 20000 });
+  await notice.getByRole('button', { name: '檢視' }).click();
+  await expect(page.getByTestId('expense-conflict')).toHaveCount(1);
 });
 
 test('離線連續改同一欄、旅伴也改了：只有一筆衝突，選「你的」存成最後的內容', async ({ page }) => {
@@ -173,9 +193,6 @@ test('有衝突時直接改同一欄並存好：衝突提示消失', async ({ pa
   await reconnect(page, server);
   const entry = page.getByTestId('expense-conflicts-entry');
   await expect(entry).toBeVisible({ timeout: 20000 });
-  const notice = page.getByText('離線時改的停留點有同步衝突');
-  await expect(notice).toBeVisible();
-  await expect(notice).toHaveCount(0, { timeout: 15_000 });
 
   await page.getByTestId('timeline-rail-menu-101').click();
   await page.getByTestId('timeline-rail-edit-101').click();

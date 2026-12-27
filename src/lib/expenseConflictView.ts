@@ -33,9 +33,11 @@ export interface ConflictView {
   problem: string | null;
   danger: boolean;
   title: string;
+  mineLabel: string;
   theirsLabel: string;
   groups: ConflictGroupView[];
   autoMerged: string | null;
+  earlier: string | null;
   summary: string | null;
   message: string | null;
   choices: ConflictChoice[];
@@ -135,8 +137,9 @@ export function describeConflict(c: ConflictRecord, ctx: ConflictViewContext): C
     id: c.id, tripId, entity, entityId,
     kindLabel: '', problem: null, danger: false,
     title: pickTitle(c.kind === 'deleteStale' ? theirs : mineView, theirs, base) ?? (entity ? UNTITLED[entity] : c.type.startsWith('note.') ? '行程筆記' : '停留點'),
+    mineLabel: '你的',
     theirsLabel: updatedBy ? `${updatedBy}的` : '對方的',
-    groups: [], autoMerged: null, summary: null, message: null, choices: [], editHref: null,
+    groups: [], autoMerged: null, earlier: null, summary: null, message: null, choices: [], editHref: null,
   };
 
   if (c.kind === 'rejected') {
@@ -175,6 +178,11 @@ export function describeConflict(c: ConflictRecord, ctx: ConflictViewContext): C
   }
   const merged = autoMergedFields(c);
   if (merged.length > 0) view.autoMerged = `${labelsOf(merged).join('、')}只有你改到，會自動合併。`;
+  if (c.earlier?.length) {
+    view.mineLabel = '你較早改的';
+    view.theirsLabel = '雲端目前的';
+    view.earlier = `你後來又改過${c.earlier.includes('splits') ? '金額與分攤' : labelsOf(c.earlier).join('、')}，選「你較早改的」會換回較早的內容。`;
+  }
   view.choices = ['mine', 'theirs', 'discard'];
   return view;
 }

@@ -15,6 +15,7 @@ import KeepMineModal, { clashNotice } from '../components/shared/KeepMineModal';
 import ToastContainer, { showToast } from '../components/shared/Toast';
 import ChangePlaceStep, { CHANGE_PLACE_TEXT, type ChangePlaceMode } from '../components/trip/ChangePlaceStep';
 import PlaceInfoStep from '../components/trip/PlaceInfoStep';
+import type { PlaceList } from '../hooks/usePlaceInfoForm';
 import StopPlaces, { type StopPlace } from '../components/trip/StopPlaces';
 import { useCloseSheet, useSheetStepBack } from '../contexts/SheetRouteContext';
 import { canEditTrip, useMyTrips } from '../hooks/useMyTrips';
@@ -466,13 +467,14 @@ function EditEntryPageContent() {
   const leavePlaceInfo = () => stepBack(placesPath);
 
   const infoPoiId = Number(query.get('poi'));
+  const placeList = useMemo<PlaceList>(() => ({ version: entryPoisVersion, rows: [masterSummary, ...alternates] }), [entryPoisVersion, masterSummary, alternates]);
   const infoPlace = [masterSummary, ...alternates].find((place) => place?.poiId === infoPoiId);
   const infoRef = useRef<{ poiId: number; place: StopPlace } | null>(null);
   if (page !== 'place-info') infoRef.current = null;
   else if (infoPlace) infoRef.current = { poiId: infoPoiId, place: infoPlace };
   const editedPlace = infoRef.current?.poiId === infoPoiId ? infoRef.current.place : null;
   const finishPlaceInfo = (change: Partial<StopPlace>) => {
-    const apply = (place: StopPlace) => (place.poiId === infoPoiId ? { ...place, ...change } : place);
+    const apply = (place: StopPlace) => (place.poiId === infoPoiId || place.poiId === change.poiId ? { ...place, ...change } : place);
     setMasterSummary((place) => place && apply(place));
     setAlternates((places) => places.map(apply));
     finishStep(leavePlaceInfo);
@@ -523,7 +525,7 @@ function EditEntryPageContent() {
       error: bar?.error,
       errorTestId: 'place-info-error',
       content: editedPlace
-        ? <PlaceInfoStep key={infoPoiId} tripId={tripId} entryId={entryId} dayNum={dayNum} place={editedPlace} onBar={reportBar} submitRef={submitRef} onSaved={finishPlaceInfo} onStale={() => void refreshEntryPois()} />
+        ? <PlaceInfoStep key={infoPoiId} tripId={tripId} entryId={entryId} dayNum={dayNum} place={editedPlace} places={placeList} onBar={reportBar} submitRef={submitRef} onSaved={finishPlaceInfo} onStale={() => void refreshEntryPois()} />
         : entry || loadError
           ? <p className="tp-form-status" role="alert">{loadError ?? '找不到這個地點，可能已經移除或換成別的地點。'}</p>
           : <p className="tp-form-status" role="status">載入中⋯</p>,

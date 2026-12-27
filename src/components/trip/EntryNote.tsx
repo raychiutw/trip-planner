@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObje
 import clsx from 'clsx';
 import { updateEntryPoi } from '../../lib/entryMutations';
 import { cardSaveFailure, failureOf, type SaveFailure } from '../../lib/cardSaveFailure';
+import { copyText } from '../../lib/copyText';
 import { ApiError } from '../../lib/errors';
 import { useJustSaved } from '../../hooks/useJustSaved';
 import { useAutosave } from '../../hooks/useAutosave';
@@ -20,6 +21,7 @@ interface NoteTarget {
   dayNum: number | null;
   name?: string;
   poiId: number | null;
+  canEdit: boolean;
   note: string;
   version?: number;
   onRestore?: () => void;
@@ -30,8 +32,9 @@ type NoteStop = StopVersion & { master?: { poiId?: number; note?: string | null;
 const LABELS = { note: '備註' };
 const CLASH: SaveFailure = { kind: 'clash', labels: [LABELS.note] };
 const POI_CHANGED: SaveFailure = { kind: 'poiChanged' };
+const FORBIDDEN: SaveFailure = { kind: 'forbidden' };
 
-export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: loadedNote, version, onRestore }: NoteTarget) {
+export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, canEdit, note: loadedNote, version, onRestore }: NoteTarget) {
   const scopeOf = (poi: number | null) => `${tripId}:${entryId}:${poi}`;
   const scopeKey = scopeOf(poiId);
   const [note, commitNote] = useJustSaved(loadedNote, scopeKey);
@@ -41,6 +44,9 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
   const clashing = editing && note !== base && note !== draft.trim();
   const live = useRef({ scopeKey, note, base });
   live.current = { scopeKey, note, base };
+  const canEditRef = useRef(canEdit);
+  canEditRef.current = canEdit;
+  const isStuck = editing && !canEdit && draft.trim() !== base && draft.trim() !== note;
   const rebase = (next: string) => {
     if (live.current.scopeKey !== scopeKey) return;
     live.current.base = next;
@@ -73,6 +79,7 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
         failureRef.current = failure;
         return new Error((failure.kind === 'clash' && clashNotice(failure.labels)) || cardSaveFailure('備註', failure));
       };
+      if (!canEditRef.current) throw refuse(FORBIDDEN);
       const mine = (body.note ?? '').trim();
       const { note: seen, base: started } = live.current;
       if (seen !== started && seen !== mine) throw refuse(CLASH);
@@ -88,7 +95,7 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
   const { state, error, patch, restore, flush, cancel, hasUnsaved } = autosave;
 
   const { save: saveCard, beginSave, replaced } = useCardSave({
-    tripId, entryId, field: 'note', poiId, name, version, labels: LABELS, ready: poiId != null && !editing,
+    tripId, entryId, field: 'note', poiId, name, version, labels: LABELS, ready: canEdit && poiId != null && !editing,
     commit: (now) => {
       if (live.current.scopeKey === scopeKey) live.current.note = now.note;
       commitNote(now.note);
@@ -116,7 +123,7 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
   };
 
   const begin = () => {
-    if (poiId == null) return;
+    if (!canEdit || poiId == null) return;
     writtenForRef.current = { poiId, name };
     setDraft(note);
     rebase(note);
@@ -136,11 +143,15 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
     rebase(note);
     void close();
   });
-  const finish = async () => !keepMine.askFirst() && close();
+  const finish = async () => canEdit && !keepMine.askFirst() && close();
   const discard = () => {
     cancel();
     setEditing(false);
   };
+
+  const discardRef = useRef(discard);
+  discardRef.current = discard;
+  useEffect(() => { if (editing && !canEdit && !isStuck) discardRef.current(); }, [editing, canEdit, isStuck]);
 
   const setAsideRef = useRef<() => void>(() => {});
   setAsideRef.current = () => {
@@ -158,8 +169,12 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
       beginSave({ base: {}, mine: {}, turns: { note: turnRef.current } }).reportUnsaved({ kind: 'gone' });
       return;
     }
-    failureRef.current = { kind: 'offline' };
     const attempt = beginSave({ base: { note: live.current.base }, mine: { note: draft }, turns: { note: turnRef.current } });
+    if (!canEdit) {
+      attempt.reportUnsaved(FORBIDDEN);
+      return;
+    }
+    failureRef.current = { kind: 'offline' };
     void flush().then((saved) => {
       if (!saved) attempt.reportUnsaved(failureRef.current);
     });
@@ -167,10 +182,11 @@ export function useEntryNoteEdit({ tripId, entryId, dayNum, name, poiId, note: l
   useEffect(() => () => leaveRef.current(), []);
 
   const problem = !editing ? null
+    : isStuck ? cardSaveFailure('備註', FORBIDDEN)
     : keepMine.notice ?? (state === 'error' ? error
       : state === 'offline' && hasUnsaved() ? '目前離線，恢復連線後會自動儲存'
         : null);
-  return { note, editing, draft, problem, clashing, begin, change, close, finish, keepMineModal: keepMine.modal, discard, name, scopeKey, replaced: editing ? undefined : replaced, saveReplaced };
+  return { note, editing, draft, problem, isStuck, clashing, begin, change, close, finish, keepMineModal: keepMine.modal, discard, name, scopeKey, replaced: editing ? undefined : replaced, saveReplaced };
 }
 
 export type EntryNoteEdit = ReturnType<typeof useEntryNoteEdit>;
@@ -214,6 +230,7 @@ function NoteField({ entryId, canEdit, edit, refocusRef }: { entryId: number; ca
           className="tp-rail-note-input"
           aria-label="備註"
           value={edit.draft}
+          readOnly={edit.isStuck}
           onChange={(e) => edit.change(e.target.value)}
           onBlur={(e) => {
             if (edit.problem || document.activeElement === e.target || e.target.closest('[hidden]')) return;
@@ -238,12 +255,16 @@ function NoteField({ entryId, canEdit, edit, refocusRef }: { entryId: number; ca
           {edit.problem && (
             <button type="button" className="tp-btn tp-btn-inline tp-btn-destructive" onMouseDown={keepFocus} onClick={edit.discard} data-testid={`timeline-rail-note-discard-${entryId}`}>放棄修改</button>
           )}
-          <button type="button" className="tp-btn tp-btn-inline tp-btn-primary" onMouseDown={keepFocus} onClick={finish} data-testid={`timeline-rail-note-close-${entryId}`}>
-            {edit.problem && !edit.clashing ? '重試' : '完成'}
-          </button>
+          {edit.isStuck ? (
+            edit.draft.trim() && <button type="button" className="tp-btn tp-btn-inline tp-btn-primary" onMouseDown={keepFocus} onClick={() => void copyText(edit.draft)}>複製</button>
+          ) : (
+            <button type="button" className="tp-btn tp-btn-inline tp-btn-primary" onMouseDown={keepFocus} onClick={finish} data-testid={`timeline-rail-note-close-${entryId}`}>
+              {edit.problem && !edit.clashing ? '重試' : '完成'}
+            </button>
+          )}
         </div>
-        {edit.problem && <UnsavedEditGuard onDiscard={edit.discard} />}
-        {edit.keepMineModal}
+        {edit.problem && <UnsavedEditGuard onDiscard={edit.discard} readOnly={edit.isStuck} copyable={edit.isStuck ? edit.draft.trim() : undefined} />}
+        {!edit.isStuck && edit.keepMineModal}
       </div>
     );
   }

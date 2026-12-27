@@ -299,15 +299,15 @@ describe('清單裡已有衝突，之後又存成功', () => {
     expect(t.rows[STOP]).toMatchObject({ endTime: '12:00' });
   });
 
-  it('支出的金額與分攤是一組：之後存了較新的金額，原本的金額與分攤整組再問，不拆開混用', async () => {
+  it('支出的金額與分攤是一組：看過旅伴的金額後存了較新的，較早的整組收掉，不拆開混用', async () => {
     const base = { id: 'e1', title: '晚餐', amount: 1000, currency: 'JPY', splitMethod: 'equal', splits: [{ memberId: 'a' }] };
     const splits = [{ memberId: 'a' }, { memberId: 'b' }];
     const t = await setup({ [EXPENSE]: { ...base, amount: 1300, version: 4 } });
     await t.enqueue({ type: 'expense.patch', method: 'PATCH', path: EXPENSE, body: { amount: 1100, splits, expectedVersion: 3 }, base: { ...base, version: 3 } });
     await t.sync();
     await t.enqueue({ type: 'expense.patch', method: 'PATCH', path: EXPENSE, body: { amount: 1500, expectedVersion: 4 }, base: { ...base, amount: 1300, version: 4 } });
-    const items = await t.sync();
-    expect(items).toMatchObject([{ body: { amount: 1100, splits }, theirs: { amount: 1500 }, fields: expect.arrayContaining(['amount', 'splits']) }]);
+    expect(await t.sync()).toEqual([]);
+    expect(t.rows[EXPENSE]).toMatchObject({ amount: 1500, splits: base.splits });
   });
 
   it('支出的金額與旅伴相同、分攤已另外存好：只剩名稱要選', async () => {
@@ -647,6 +647,89 @@ describe('離線新增被拒絕', () => {
     expect(await t.sync()).toMatchObject([{ id: first!.id, method: 'PUT', reason: 'CURRENCY_NOT_ALLOWED', body: { ...EXP, amount: 2222 } }]);
   });
 
+  describe('修正後重存又被拒，清單裡已有同一筆找不到的修改', () => {
+    const refusedAgain = async (edited: Record<string, unknown>, fixed: Record<string, unknown>) => {
+      const t = await refused();
+      await t.enqueue(create);
+      const [first] = await t.sync();
+      await t.enqueue(patch(edited), { ...create, body: { ...EXP, ...fixed } });
+      await t.inbox.resolve(first!, 'fixed');
+      return t.sync();
+    };
+
+    it('只列一筆，內容是最後一次輸入', async () => {
+      const items = await refusedAgain({ title: '宵夜' }, { title: '早餐', amount: 2222 });
+      expect(items).toHaveLength(1);
+      expect(items[0]).toMatchObject({ method: 'PUT', reason: 'CURRENCY_NOT_ALLOWED', body: { ...EXP, title: '早餐', amount: 2222 } });
+    });
+
+    it('修正時沒有改到的欄位，之前沒存進去的修改還在', async () => {
+      const items = await refusedAgain({ title: '宵夜' }, { amount: 2222 });
+      expect(items).toHaveLength(1);
+      expect(items[0]!.body).toEqual({ ...EXP, title: '宵夜', amount: 2222 });
+    });
+
+    it.each([['又被拒', true], ['存好了', false]])('開著修正時又併進別的修改，修正後%s：沒有改到的欄位留著', async (_what, isRefused) => {
+      const t = await refused();
+      await t.enqueue(create);
+      const [opened] = await t.sync();
+      await t.enqueue(patch({ title: '宵夜', note: '備註' }));
+      await t.sync();
+      if (!isRefused) t.refuse(null);
+      await t.enqueue({ ...create, body: { ...EXP, title: '早餐', amount: 2222 } });
+      await t.inbox.resolve(opened!, 'fixed');
+      const items = await t.sync();
+
+      const wanted = { ...EXP, title: '早餐', amount: 2222, note: '備註' };
+      if (isRefused) expect(items).toMatchObject([{ method: 'PUT', body: wanted }]);
+      else expect(items).toEqual([]);
+      if (!isRefused) expect(t.rows[EXPENSE]).toMatchObject(wanted);
+    });
+  });
+
+  it('修正後的新增還沒送出，用舊表單改成修正後的內容再改回來：存成最後輸入的', async () => {
+    const t = await setup({ [EXPENSE]: null });
+    const opened = { ...EXP, note: '備註', id: 'e1', version: 0 };
+    await t.enqueue({ ...create, body: { ...EXP, note: '修正' } });
+    await t.enqueue({ ...patch({ note: '修正' }), base: opened });
+    await t.enqueue({ ...patch({ note: '備註' }), base: { ...opened, note: '修正' } });
+    expect(await t.sync()).toEqual([]);
+    expect(t.rows[EXPENSE]).toMatchObject({ note: '備註' });
+  });
+
+  it('開著的舊表單只改每人分攤，和被拒新增裡後來改的指定分攤湊不起來：用最後那次畫面上的整組', async () => {
+    const t = await refused();
+    const both = [{ memberId: 'a' }, { memberId: 'b' }];
+    await t.enqueue(create, patch({ amount: 1500, splitMethod: 'exact', splits: [{ memberId: 'a', value: 1500 }] }));
+    await t.sync();
+    await t.enqueue(patch({ splits: both }));
+    expect(await t.sync()).toMatchObject([{ method: 'PUT', body: { ...EXP, amount: 1000, splitMethod: 'equal', splits: both } }]);
+  });
+
+  it('開著修正時，舊表單的分攤併進來連帶換了金額：修正存好後先問，不直接改掉剛存的金額', async () => {
+    const t = await refused();
+    await t.enqueue(create, patch({ amount: 1500, splitMethod: 'exact', splits: [{ memberId: 'a', value: 1500 }] }));
+    const [opened] = await t.sync();
+    await t.enqueue(patch({ splits: [{ memberId: 'a' }, { memberId: 'b' }] }));
+    await t.sync();
+    t.refuse(null);
+    await t.enqueue({ ...create, body: { ...(opened!.body as object), title: '宵夜' } });
+    await t.inbox.resolve(opened!, 'fixed');
+    expect(await t.sync()).toMatchObject([{ kind: 'stale', body: { amount: 1000, splitMethod: 'equal' }, theirs: { amount: 1500 } }]);
+    expect(t.rows[EXPENSE]).toMatchObject({ title: '宵夜', amount: 1500, splitMethod: 'exact' });
+  });
+
+  it.each([['金額', { amount: 1500 }, { amount: 2222 }], ['同一組的分攤', { currency: 'TWD' }, { currency: 'TWD', splits: [{ memberId: 'b' }] }]])('修正後的新增換了%s並存好，還留在清單的舊內容標明是較早輸入的', async (_what, edited, fixed) => {
+    const t = await refused();
+    await t.enqueue(create);
+    const [first] = await t.sync();
+    t.refuse(null);
+    await t.enqueue(patch(edited), { ...create, body: { ...EXP, ...fixed } });
+    await t.inbox.resolve(first!, 'fixed');
+    expect(await t.sync()).toMatchObject([{ method: 'PATCH', body: edited, earlier: ['amount', 'currency', 'splitMethod', 'splits'] }]);
+    expect(t.rows[EXPENSE]).toMatchObject(fixed);
+  });
+
   it('接著刪除：不留下任何東西', async () => {
     const t = await refused();
     await t.enqueue(create, patch({ amount: 2222 }), { type: 'expense.delete', method: 'DELETE', path: `${EXPENSE}?expectedVersion=0`, base: { ...EXP, id: 'e1', version: 0 } });
@@ -888,15 +971,14 @@ describe('同一筆支出另有還沒處理的修改', () => {
     expect(t.inbox.getSnapshot().items).toEqual([]);
   });
 
-  it('金額與幣別衝突還沒解，之後改存 400 JPY：選「你的」存成當初輸入的 200 TWD，不是 400 TWD', async () => {
+  it('金額與幣別衝突還沒解，看過旅伴的金額後改存 400 JPY：較早的收掉，不會變成 200 TWD 或 400 TWD', async () => {
     const t = await open();
     await t.enqueue(patch({ amount: 200, currency: 'TWD' }, 3));
     partner(t, { amount: 300 });
     await t.sync();
     await t.enqueue(patch({ amount: 400 }, 4, { amount: 300 }));
-    const [item] = await t.sync();
-    await t.inbox.resolve(item!, 'mine');
-    expect(t.rows[EXPENSE]).toMatchObject({ amount: 200, currency: 'TWD' });
+    expect(await t.sync()).toEqual([]);
+    expect(t.rows[EXPENSE]).toMatchObject({ amount: 400, currency: 'JPY' });
   });
 
   it('改了金額又改回原本：前一次已存好時，改回的也要存', async () => {
@@ -1022,13 +1104,14 @@ describe('同一筆支出另有還沒處理的修改', () => {
     expect(t.rows[EXPENSE]).toMatchObject({ note: '備註', title: '旅伴' });
   });
 
-  it('衝突裡的金額之後又存了同樣的：對方那一欄跟著更新', async () => {
+  it('看過旅伴的幣別後又存了同樣的金額：較早的整組收掉', async () => {
     const t = await open();
     await t.enqueue(patch({ amount: 200, splits: both }, 3));
     partner(t, { currency: 'TWD' });
     await t.sync();
     await t.enqueue(patch({ amount: 200 }, 4, { currency: 'TWD' }));
-    expect(await t.sync()).toMatchObject([{ body: { amount: 200, splits: both }, theirs: { amount: 200, currency: 'TWD' }, fields: expect.arrayContaining(['splits']) }]);
+    expect(await t.sync()).toEqual([]);
+    expect(t.rows[EXPENSE]).toMatchObject({ amount: 200, currency: 'TWD' });
   });
 
   it('佇列裡的金額較早輸入，另一個分頁後來存回原本的金額：整組要問，不蓋掉', async () => {
@@ -1116,17 +1199,14 @@ describe('同一筆支出另有還沒處理的修改', () => {
       expect(t.rows[EXPENSE]).toMatchObject({ note: '旅伴' });
     });
 
-    it.each(['mine', 'theirs'] as const)('衝突清單照樣讀得到、選得了（%s），之後存過較新的金額也整組再問', async (choice) => {
+    it('看過旅伴的金額後存過較新的：衝突清單裡較早的金額收掉，備註照樣自動合併', async () => {
       const t = await open();
       partner(t, { amount: 300 });
       const { type, method, path, body, base } = patch({ amount: 200, currency: 'TWD', note: '備註' }, 3);
       await t.conflicts.add('u1', { kind: 'stale', type, method, path, body, base, theirs: { ...EXP, amount: 300, version: 4 }, fields: ['amount', 'currency', 'splitMethod', 'splits'], entered: { amount: 1, currency: 1, note: 1 } });
       await t.enqueue(patch({ amount: 400 }, 4, { amount: 300 }));
-      const [item] = await t.sync();
-      expect(item).toMatchObject({ body: { amount: 200, currency: 'TWD' }, theirs: { amount: 400 } });
-      await t.inbox.resolve(item!, choice);
-      expect(t.rows[EXPENSE]).toMatchObject(choice === 'mine' ? { amount: 200, currency: 'TWD', note: '備註' } : { amount: 400, currency: 'JPY', note: '備註' });
-      expect(t.inbox.getSnapshot().items).toEqual([]);
+      expect(await t.sync()).toEqual([]);
+      expect(t.rows[EXPENSE]).toMatchObject({ amount: 400, currency: 'JPY', note: '備註' });
     });
   });
 

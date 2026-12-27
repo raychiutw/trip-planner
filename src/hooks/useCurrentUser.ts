@@ -26,8 +26,10 @@ import { useEffect, useState } from 'react';
 import { nextAuthHintSeq, writeAuthHint } from '../lib/authHint';
 import { getNewApiAuth } from '../lib/auth';
 import { fetchCurrentUserViaNewApi } from '../lib/auth/transport';
-import { getCachedCurrentUser, setCachedCurrentUser } from '../lib/currentUserCache';
+import { isOtherAccountSignedIn } from '../lib/auth/accountChange';
+import { getCachedCurrentUser, lastCurrentUser, setCachedCurrentUser } from '../lib/currentUserCache';
 import { rememberedAccountId } from '../lib/offline';
+import { resumeIfAccountUnknown } from '../lib/signedInAccount';
 
 export interface CurrentUser {
   id: string;
@@ -67,6 +69,7 @@ function fetchCurrentUser(forceFresh = false): Promise<CurrentUser | null> {
   const promise: Promise<CurrentUser | null> = fetchCurrentUserViaNewApi(auth, staleIdToken)
     .then(async (res) => {
       if (!res.ok) {
+        if (isOtherAccountSignedIn()) return lastCurrentUser<CurrentUser>();
         // 401 / 503 / etc. → 視為未登入
         writeAuthHint(false, hintSeq);
         return null;
@@ -74,6 +77,7 @@ function fetchCurrentUser(forceFresh = false): Promise<CurrentUser | null> {
       const data = (await res.json()) as CurrentUser;
       // 記住結果供下次「首次 paint 就要決定畫什麼」的頁面用（見 lib/authHint）。
       writeAuthHint(true, hintSeq);
+      resumeIfAccountUnknown();
       return data;
     })
     .catch(async () => {

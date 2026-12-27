@@ -12,6 +12,7 @@ import { MY_TRIPS_PATH, REQUEST_ID, USERINFO_PATH, authorizePath, type McpGrant 
 import { ACCESS_SCOPES, REQUIRED_ACCESS_SCOPE, isAccessScope, type AccessScope } from '../lib/accessScopes';
 import { classifyLoginError } from '../lib/auth/loginError';
 import { clearApiCache } from '../lib/logout';
+import { rememberAccountOnly } from '../lib/offline';
 
 /** MCP OAuth 授權的同意資料。 */
 export interface McpRequestView {
@@ -199,7 +200,8 @@ export function useAuthorizeFlow({ requestId }: { requestId: string }) {
     wantBio.current = enableBio;
     setBusy(true);
     try {
-      await getAuthorizeAuth().login(email.trim(), password);
+      const account = await getAuthorizeAuth().login(email.trim(), password);
+      if (account) await rememberAccountOnly(account).catch(() => undefined);
     } catch (err) {
       setView(loginFailure(err));
       setBusy(false);

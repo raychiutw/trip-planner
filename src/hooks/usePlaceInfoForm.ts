@@ -11,14 +11,21 @@ export interface PlaceInfo {
   note: string;
 }
 
-type PlaceRow = Pick<StopPlace, 'poiId' | 'type' | 'reservation' | 'note' | 'version'>;
-type PlacesOfStop = StopVersion & { master?: Partial<PlaceRow> | null; alternates?: Partial<PlaceRow>[] };
+type PlaceRow = Pick<StopPlace, 'poiId' | 'name' | 'type' | 'reservation' | 'note' | 'version'>;
+type PlacesOfStop = StopVersion & { master?: Partial<PlaceRow> | null; alternates?: Partial<PlaceRow>[]; entryPoisVersion?: string | number | null };
+
+export interface PlaceList {
+  version: string | null;
+  rows: (Partial<PlaceRow> | null | undefined)[];
+}
 
 interface State {
   form: PlaceInfo;
   base: PlaceInfo;
   version: number | undefined;
   conflicts: (keyof PlaceInfo)[];
+  poiId: number;
+  seenIn: PlaceList;
 }
 
 const FIELDS: Record<keyof PlaceInfo, { label: string; column: string }> = {
@@ -35,15 +42,29 @@ const infoOf = (place: Partial<PlaceRow>): PlaceInfo => ({ type: place.type ?? '
 const trimmed = ({ type, reservation, note }: PlaceInfo) => ({ type, reservation: reservation.trim(), note: note.trim() });
 const changesOf = ({ form, base }: Pick<State, 'form' | 'base'>) => dirtyFields(trimmed(base), trimmed(form)) as (keyof PlaceInfo)[];
 
-export function usePlaceInfoForm({ tripId, entryId, dayNum, place, onSaved, onStale }: {
+const listOf = (stop: PlacesOfStop): PlaceList => ({
+  version: stop.entryPoisVersion == null ? null : String(stop.entryPoisVersion),
+  rows: [stop.master, ...(stop.alternates ?? [])],
+});
+
+function retypedRow({ poiId, version, seenIn }: State, latest: PlaceList): Partial<PlaceRow> | undefined {
+  if (version === undefined || seenIn.version === null || seenIn.version !== latest.version) return undefined;
+  const at = seenIn.rows.findIndex((row) => row?.poiId === poiId);
+  const row = latest.rows[at];
+  const known = seenIn.rows.some((seen) => seen?.poiId === row?.poiId);
+  return row?.poiId !== undefined && !known && row.name === seenIn.rows[at]?.name && (row.version ?? -1) > version ? row : undefined;
+}
+
+export function usePlaceInfoForm({ tripId, entryId, dayNum, place, places, onSaved, onStale }: {
   tripId: string;
   entryId: number;
   dayNum: number | null;
   place: StopPlace;
+  places: PlaceList;
   onSaved: (change: Partial<StopPlace>) => void;
   onStale: () => void;
 }) {
-  const [state, setState] = useState<State>(() => ({ form: infoOf(place), base: infoOf(place), version: place.version, conflicts: [] }));
+  const [state, setState] = useState<State>(() => ({ form: infoOf(place), base: infoOf(place), version: place.version, conflicts: [], poiId: place.poiId, seenIn: places }));
   const stateRef = useRef(state);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
@@ -56,8 +77,8 @@ export function usePlaceInfoForm({ tripId, entryId, dayNum, place, onSaved, onSt
     setState(stateRef.current);
   }, []);
 
-  const accept = useCallback((latest: Partial<PlaceRow>) => {
-    const { form, base, conflicts } = stateRef.current;
+  const accept = useCallback((latest: Partial<PlaceRow>, seenIn: PlaceList) => {
+    const { form, base, conflicts, poiId } = stateRef.current;
     const theirs = infoOf(latest);
     const clashing = new Set<string>([...conflicts, ...rebaseMerge(trimmed(base), trimmed(form), trimmed(theirs))]);
     update({
@@ -65,11 +86,13 @@ export function usePlaceInfoForm({ tripId, entryId, dayNum, place, onSaved, onSt
       base: theirs,
       version: latest.version,
       conflicts: FIELD_KEYS.filter((field) => clashing.has(field)),
+      poiId: latest.poiId ?? poiId,
+      seenIn,
     });
   }, [update]);
   useLayoutEffect(() => {
-    if (place.version !== undefined && place.version > (stateRef.current.version ?? -1)) accept(place);
-  }, [accept, place]);
+    if (place.version !== undefined && place.version > (stateRef.current.version ?? -1)) accept(place, places);
+  }, [accept, place, places]);
 
   const setField = <K extends keyof PlaceInfo>(field: K, value: PlaceInfo[K]) => {
     setFailure(null);
@@ -78,15 +101,17 @@ export function usePlaceInfoForm({ tripId, entryId, dayNum, place, onSaved, onSt
 
   const readLatest = async (): Promise<boolean> => {
     let latest: Partial<PlaceRow> | null | undefined;
+    let list: PlaceList;
     try {
       const stop = await fetchStop<PlacesOfStop>(tripId, entryId);
-      latest = [stop.master, ...(stop.alternates ?? [])].find((row) => row?.poiId === place.poiId);
+      list = listOf(stop);
+      latest = list.rows.find((row) => row?.poiId === stateRef.current.poiId) ?? retypedRow(stateRef.current, list);
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) setGone(STOP_GONE);
       else setFailure(SAVE_FAILED);
       return false;
     }
-    if (latest) accept(latest);
+    if (latest) accept(latest, list);
     else setGone(PLACE_GONE);
     if (latest && stateRef.current.conflicts.length === 0) return true;
     onStale();
@@ -96,17 +121,17 @@ export function usePlaceInfoForm({ tripId, entryId, dayNum, place, onSaved, onSt
   const send = async (): Promise<void> => {
     if (stateRef.current.version === undefined && !await readLatest()) return;
     for (let attempt = 0; attempt < 2; attempt += 1) {
-      const { form, version } = stateRef.current;
+      const { form, version, poiId } = stateRef.current;
       const changes = changesOf(stateRef.current);
       const now = trimmed(form);
       if (changes.length === 0) {
-        onSaved({ ...now, version });
+        onSaved({ ...now, poiId, version });
         return;
       }
       const body = Object.fromEntries(changes.map((field) => [FIELDS[field].column, now[field]]));
-      const saved = await updateEntryPoi<{ poiId?: number; version?: number }>(tripId, entryId, dayNum, place.poiId, { ...body, ...(version !== undefined && { expectedVersion: version }) });
+      const saved = await updateEntryPoi<{ poiId?: number; version?: number }>(tripId, entryId, dayNum, poiId, { ...body, ...(version !== undefined && { expectedVersion: version }) });
       if (saved.ok) {
-        onSaved({ ...now, poiId: saved.data?.poiId ?? place.poiId, version: saved.data?.version });
+        onSaved({ ...now, poiId: saved.data?.poiId ?? poiId, version: saved.data?.version });
         return;
       }
       if (saved.code !== 'STALE_ENTRY' && saved.status !== 404) break;

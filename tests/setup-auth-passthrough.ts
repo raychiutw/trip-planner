@@ -20,11 +20,14 @@ vi.mock('../src/lib/auth', async (importOriginal) => {
     isAuthenticated: () => true,
     restoreSession: async () => true,
     apiFetch: (input, init) => globalThis.fetch(String(input), init),
-    login: async () => {},
+    login: async () => null,
     refresh: async () => {},
     logout: async () => {},
     getIdToken: () => null,
     assumeAccount: () => {},
+    getAccount: () => null,
+    confirmAccount: async () => null,
+    checkStoredLogin: async () => 'mine',
   };
   return { ...actual, getNewApiAuth: () => passthrough, getNewApiBase: () => '' };
 });

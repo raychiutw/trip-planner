@@ -37,6 +37,7 @@ const rand = (n = 24) => b64u(crypto.randomBytes(n));
 
 const USERS = () => ({
   'demo@example.test': { id: 'u-demo', email: 'demo@example.test', displayName: 'Demo', password: 'correct-horse-1' },
+  'other@example.test': { id: 'u-other', email: 'other@example.test', displayName: 'Other', password: 'correct-horse-2' },
 });
 
 /** 建立存取權杖 body 的欄位以契約為準（同變更密碼）：契約外的欄位、缺必填一律 400。 */

@@ -9,7 +9,7 @@ import { sameRow } from './sameRecord';
 import { rebaseOnto, staleFields, withoutLanded } from './rebase';
 
 export type RejectionOutcome =
-  | { outcome: 'synced'; response?: unknown; wroteToServer: boolean }
+  | { outcome: 'synced'; response?: unknown; wroteToServer: boolean; sent?: QueuedOp }
   | { outcome: 'retryLater'; error: unknown; op: QueuedOp }
   | { outcome: 'requeue'; op: QueuedOp }
   | { outcome: 'conflict'; conflict: NewConflict }
@@ -42,7 +42,9 @@ function rejectedConflict(op: QueuedOp, error: ApiError): NewConflict {
     args: op.args,
     entered: op.entered,
     seenVersions: op.seenVersions,
+    typedOn: op.typedOn,
     unseen: op.unseen,
+    earlier: op.earlier,
     base: op.base ?? null,
     theirs: null,
     fields: [],
@@ -73,7 +75,7 @@ export async function settleRejection(original: QueuedOp, rejection: ApiError, s
     }
     const conflict = (kind: NewConflict['kind'], fields: string[]): RejectionOutcome => ({
       outcome: 'conflict',
-      conflict: { kind, type: op.type, method: op.method, path: op.path, body: theirs && fields.length > 0 ? withoutLanded(op, theirs, fields).body : op.body, args: op.args, entered: op.entered, seenVersions: op.seenVersions, unseen: op.unseen, base: op.base ?? null, theirs, fields },
+      conflict: { kind, type: op.type, method: op.method, path: op.path, body: theirs && fields.length > 0 ? withoutLanded(op, theirs, fields).body : op.body, args: op.args, entered: op.entered, seenVersions: op.seenVersions, typedOn: op.typedOn, unseen: op.unseen, earlier: op.earlier, base: op.base ?? null, theirs, fields },
     });
     const isDelete = op.method === 'DELETE';
     if (!theirs || typeof theirs.version !== 'number') return conflict(isDelete ? 'deleteStale' : 'stale', []);
@@ -90,7 +92,7 @@ export async function settleRejection(original: QueuedOp, rejection: ApiError, s
     }
     if (resends === MAX_RESENDS) return { outcome: 'retryLater', error, op };
     try {
-      return { outcome: 'synced', response: await send(op), wroteToServer: true };
+      return { outcome: 'synced', response: await send(op), wroteToServer: true, sent: op };
     } catch (e) {
       if (isDelete && (e as ApiError).status === 404) return { outcome: 'synced', wroteToServer: true };
       if (isRetryable(e)) return { outcome: 'retryLater', error: e, op };

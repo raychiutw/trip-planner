@@ -40,12 +40,12 @@ function ChoiceGroup({ view, chosen, onChoose }: GroupProps) {
     const lines = (choice === 'mine' ? first?.mine : first?.theirs) ?? [];
     if (deleted) return choice === 'mine' ? { label: '仍要刪除' } : { label: `保留${view.theirsLabel}`, detail: lines.join('，') };
     const others = rest.map((g) => `${g.label}：${(choice === 'mine' ? g.mine : g.theirs).join('，')}`);
-    const who = choice === 'mine' ? '你的' : view.theirsLabel;
+    const who = choice === 'mine' ? view.mineLabel : view.theirsLabel;
     return { label: `${who}：${lines.join('，') || (choice === 'mine' ? '覆蓋雲端版本' : '用雲端的版本')}`, detail: others.join('；') || undefined };
   };
   const what = deleted ? '刪除與修改衝突' : first?.label || '雙方都改到';
   return (
-    <FormGroup title={`${view.title} · ${what}`} note={view.autoMerged} testId="expense-conflict">
+    <FormGroup title={`${view.title} · ${what}`} note={[view.earlier, view.autoMerged].filter(Boolean).join('') || null} testId="expense-conflict">
       {view.choices.filter((c) => c !== 'discard' || view.autoMerged).map((choice) => (
         <FormChoiceRow key={choice} name={`conflict-${view.id}`} {...row(choice)} checked={chosen === choice} onSelect={() => onChoose(choice)} />
       ))}

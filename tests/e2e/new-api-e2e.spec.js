@@ -88,14 +88,14 @@ async function loginWithPassword(page, { email, password } = DEMO) {
 }
 
 test.describe('登入回跳', () => {
-  test('帳密登入：PKCE＋DPoP 換到 token，落在 /trips，瀏覽器只持久化 refresh token 與金鑰', async ({ page, request }) => {
+  test('帳密登入：PKCE＋DPoP 換到 token，落在 /trips，瀏覽器只持久化 refresh token、金鑰與帳號識別碼', async ({ page, request }) => {
     await loginWithPassword(page);
     await expect(page).toHaveURL(/\/trips/);
     const s = await apiState(request);
     expect(s.stats.codeGrants).toBe(1);
     expect(s.stats.dpopRejected).toBe(0);
     const store = await readAuthStore(page);
-    expect(store.keys).toEqual(['keyPair', 'refreshToken']); // 沒有 access token
+    expect(store.keys).toEqual(['account', 'keyPair', 'refreshToken']); // 沒有 access token
     expect(store.refreshToken).toBeTruthy();
     // access token 不落地：localStorage／sessionStorage／cookie 都不該有任何 token
     const leaked = await page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }) + document.cookie);
@@ -114,6 +114,53 @@ test.describe('登入回跳', () => {
     await expect(page.getByTestId('login-submit')).toBeVisible();
     await expect(page.getByTestId('login-google')).toHaveCount(0);
     await expect(page.getByText('使用 Google 登入')).toHaveCount(0);
+  });
+});
+
+test.describe('兩個分頁 (#1947)', () => {
+  const OTHER = { email: 'other@example.test', password: 'correct-horse-2' };
+
+  test('舊分頁更新失敗不會登出新帳號；說明已換帳號，重新載入後變成新帳號', async ({ page, context, request }) => {
+    await loginWithPassword(page);
+    await expect(page).toHaveURL(/\/trips/);
+    await page.goto('/account');
+    await expect(page.getByTestId('account-hero')).toContainText(DEMO.email);
+    const second = await context.newPage();
+    await loginWithPassword(second, OTHER);
+    await expect(second).toHaveURL(/\/trips/);
+    await request.post(`${API}/__fake/expire-access`);
+
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(page.getByTestId('account-changed-banner')).toContainText('別的帳號');
+    await expect(page).toHaveURL(/\/account$/);
+    await expect(page.getByTestId('account-hero')).toContainText(DEMO.email);
+
+    await second.goto('/account');
+    await expect(second.getByTestId('account-hero')).toContainText(OTHER.email);
+    await page.getByTestId('account-changed-banner').getByRole('button', { name: '重新載入' }).click();
+    await expect(page.getByTestId('account-hero')).toContainText(OTHER.email);
+    await expect(page.getByTestId('account-changed-banner')).toHaveCount(0);
+  });
+
+  test('同一個帳號在別的分頁重新登入：兩個分頁都能接著用', async ({ page, context, request }) => {
+    await loginWithPassword(page);
+    await expect(page).toHaveURL(/\/trips/);
+    await page.goto('/account');
+    await expect(page.getByTestId('account-hero')).toContainText('45');
+    const second = await context.newPage();
+    await loginWithPassword(second);
+    await expect(second).toHaveURL(/\/trips/);
+    await second.goto('/account');
+    await expect(second.getByTestId('account-hero')).toContainText('45');
+    await request.post(`${API}/__fake/expire-access`);
+    for (const tab of [page, second]) {
+      const { refreshGrants } = (await apiState(request)).stats;
+      await tab.getByTestId('account-row-change-password').click();
+      await expect(tab.getByTestId('change-password-page')).toBeVisible();
+      await expect.poll(async () => (await apiState(request)).stats.refreshGrants).toBe(refreshGrants + 1);
+      await expect(tab).not.toHaveURL(/\/login/);
+    }
+    expect((await apiState(request)).stats).toMatchObject({ dpopRejected: 0, reuseDetected: 0 });
   });
 });
 
