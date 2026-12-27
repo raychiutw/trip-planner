@@ -128,6 +128,7 @@ test.describe('兩個分頁 (#1947)', () => {
     const second = await context.newPage();
     await loginWithPassword(second, OTHER);
     await expect(second).toHaveURL(/\/trips/);
+    await second.waitForLoadState('networkidle');
     await request.post(`${API}/__fake/expire-access`);
 
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
