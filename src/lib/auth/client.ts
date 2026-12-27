@@ -65,6 +65,7 @@ export interface AuthClient {
   getIdToken(): string | null;
   assumeAccount(id: string): void;
   getAccount(): string | null;
+  confirmAccount(): Promise<string | null>;
   checkStoredLogin(): Promise<StoredLogin>;
 }
 
@@ -355,7 +356,23 @@ export function createAuthClient(opts: AuthClientOptions): AuthClient {
     if (isOther) return 'other';
     if (!stored.refreshToken || !stored.keyPair) return 'none';
     if (page.account === undefined) return 'unclaimed';
-    return stored.account !== null || page.loginId === await keyThumbprint(stored.keyPair) ? 'mine' : 'unclaimed';
+    return (typeof page.account === 'string' && stored.account !== null) || page.loginId === await keyThumbprint(stored.keyPair) ? 'mine' : 'unclaimed';
+  }
+
+  async function confirmAccount(): Promise<string | null> {
+    const page = pageLogin;
+    if (typeof page.account === 'string') return page.account;
+    if (!accessToken) return null;
+    const res = await apiFetch('/api/oauth/userinfo', { signal: AbortSignal.timeout(ASK_ACCOUNT_TIMEOUT_MS) });
+    if (!res.ok) return null;
+    const { id } = await res.json() as { id?: unknown };
+    if (pageLogin !== page || typeof id !== 'string' || !id) return null;
+    page.account ??= id;
+    const { refreshToken, keyPair } = await storage.readSession();
+    if (refreshToken && keyPair && page.loginId === await keyThumbprint(keyPair)) {
+      await storage.replaceSession(refreshToken, { refreshToken, keyPair, account: page.account });
+    }
+    return page.account;
   }
 
   async function logout(): Promise<void> {
@@ -379,5 +396,5 @@ export function createAuthClient(opts: AuthClientOptions): AuthClient {
     }
   }
 
-  return { login, refresh, restoreSession, logout, apiFetch, checkStoredLogin, isAuthenticated: () => accessToken !== null, getIdToken: () => idToken, getAccount: () => pageLogin.account ?? null, assumeAccount: (id) => { if (pageLogin.account === undefined) pageLogin.account = id; } };
+  return { login, refresh, restoreSession, logout, apiFetch, checkStoredLogin, confirmAccount, isAuthenticated: () => accessToken !== null, getIdToken: () => idToken, getAccount: () => pageLogin.account ?? null, assumeAccount: (id) => { if (pageLogin.account === undefined) pageLogin.account = id; } };
 }

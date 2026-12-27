@@ -29,6 +29,7 @@ import { fetchCurrentUserViaNewApi } from '../lib/auth/transport';
 import { isOtherAccountSignedIn } from '../lib/auth/accountChange';
 import { getCachedCurrentUser, lastCurrentUser, setCachedCurrentUser } from '../lib/currentUserCache';
 import { rememberedAccountId } from '../lib/offline';
+import { resumeIfAccountUnknown } from '../lib/signedInAccount';
 
 export interface CurrentUser {
   id: string;
@@ -76,6 +77,7 @@ function fetchCurrentUser(forceFresh = false): Promise<CurrentUser | null> {
       const data = (await res.json()) as CurrentUser;
       // 記住結果供下次「首次 paint 就要決定畫什麼」的頁面用（見 lib/authHint）。
       writeAuthHint(true, hintSeq);
+      resumeIfAccountUnknown();
       return data;
     })
     .catch(async () => {

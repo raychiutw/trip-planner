@@ -410,14 +410,84 @@ describe('別的分頁換了登入 (#1947)', () => {
       expect(api.requests.filter((r) => r.url.endsWith(NOTE.path))).toHaveLength(1);
     });
 
-    it('登入後問不到是哪個帳號：前一個帳號的離線修改先不送', async () => {
-      const { queue, store } = await withQueueOfOther();
-      await store.append(FAKE_EMAIL, NOTE);
+    const sentNotes = () => api.requests.filter((r) => r.url.endsWith(NOTE.path));
+    const loginUnknown = async (email: string) => {
+      const env = await withQueueOfOther();
+      await env.store.append(FAKE_EMAIL, { ...NOTE, body: { text: 'A 的修改' } });
+      const net = { isUserinfoDown: true, isDown: false };
+      fetchSpy.mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
+        if (net.isDown) return Promise.reject(new TypeError('Failed to fetch'));
+        if (net.isUserinfoDown && String(input).endsWith('/api/oauth/userinfo')) return Promise.resolve(new Response('{}', { status: 503 }));
+        return api.fetch(input, init);
+      });
       const { rememberSignedInAccount } = await import('../../src/lib/signedInAccount');
-      await rememberSignedInAccount(null);
+      const { useQueueAccountResume } = await import('../../src/hooks/useQueueAccountResume');
+      const { sendOrQueue } = await import('../../src/lib/offline/sendOrQueue');
+      await rememberSignedInAccount(await env.auth.getNewApiAuth().login(email, FAKE_PASSWORD));
+      renderHook(() => useQueueAccountResume());
+      return { ...env, net, sendOrQueue };
+    };
+
+    it('登入後問不到帳號：連得上就直接送，連不上就回報沒存到，都不進前一個帳號的佇列', async () => {
+      const { auth, net, queue, store, sendOrQueue } = await loginUnknown(FAKE_OTHER_EMAIL);
       await queue.flush();
-      expect(api.requests.filter((r) => r.url.endsWith(NOTE.path))).toEqual([]);
+      expect(sentNotes()).toEqual([]);
+      const send = () => auth.getNewApiAuth().apiFetch(NOTE.path, { method: 'POST', body: 'B 的新修改' });
+      expect(await sendOrQueue(NOTE, send)).toMatchObject({ queued: false });
+      expect(sentNotes()).toHaveLength(1);
+      net.isDown = true;
+      const { ApiError } = await import('../../src/lib/errors');
+      await expect(sendOrQueue(NOTE, () => Promise.reject(new ApiError('NET_OFFLINE', 0)))).rejects.toMatchObject({ status: 0 });
       expect(await store.list(FAKE_EMAIL)).toHaveLength(1);
+      expect(await store.getAccountId()).toBeNull();
+      await queue.restore();
+      expect(queue.getSnapshot()).toMatchObject({ accountId: null, paused: true });
+    });
+
+    it.each([
+      ['別的帳號', FAKE_OTHER_EMAIL, 'B 的修改'],
+      ['同一個帳號', FAKE_EMAIL, 'A 的修改'],
+    ])('問到帳號後自動續送，不必重新載入（%s）', async (_, email, text) => {
+      const { auth, net, queue, store } = await loginUnknown(email);
+      fireEvent(window, new Event('online'));
+      await waitFor(() => expect(fetchSpy.mock.calls.filter(([u]) => String(u).endsWith('/api/oauth/userinfo')).length).toBeGreaterThan(1));
+      expect(queue.getSnapshot().accountId).toBeNull();
+      net.isUserinfoDown = false;
+      focusTab();
+      await waitFor(() => expect(sentNotes()).toHaveLength(1));
+      expect(sentNotes()[0]!.body).toContain(text);
+      await waitFor(() => expect(queue.getSnapshot()).toMatchObject({ accountId: email, paused: false }));
+      expect(await store.getAccountId()).toBe(email);
+      expect(auth.getNewApiAuth().getAccount()).toBe(email);
+      expect((await auth.createIdbAuthStorage({ indexedDB: idb }).readSession()).account).toBe(email);
+      expect(await store.list(email === FAKE_EMAIL ? FAKE_OTHER_EMAIL : FAKE_EMAIL)).toHaveLength(1);
+    });
+
+    it('登入後的頁面讀到使用者資料，就接著續送', async () => {
+      const { net, queue } = await loginUnknown(FAKE_OTHER_EMAIL);
+      net.isUserinfoDown = false;
+      const { useCurrentUser } = await import('../../src/hooks/useCurrentUser');
+      renderHook(() => useCurrentUser());
+      await waitFor(() => expect(queue.getSnapshot()).toMatchObject({ accountId: FAKE_OTHER_EMAIL, paused: false }));
+    });
+
+    it('自己的帳號在別的分頁登入回來：因換帳號暫停的佇列跟著恢復並送出', async () => {
+      const { auth, queue, store } = await withQueueOfOther();
+      const { useQueueAccountResume } = await import('../../src/hooks/useQueueAccountResume');
+      const { useStoredLoginCheck } = await import('../../src/hooks/useStoredLoginCheck');
+      stubLocation('/trips');
+      renderHook(() => { useStoredLoginCheck(); useQueueAccountResume(); });
+      await loginInAnotherTab(auth, FAKE_OTHER_EMAIL);
+      api.expireAccessTokens();
+      await queue.enqueue(NOTE);
+      await queue.flush();
+      expect(queue.getSnapshot()).toMatchObject({ accountId: FAKE_EMAIL, paused: true, pending: 1 });
+      focusTab();
+      await loginInAnotherTab(auth, FAKE_EMAIL);
+      expect(queue.getSnapshot().pending).toBe(1);
+      focusTab();
+      await waitFor(() => expect(queue.getSnapshot()).toMatchObject({ accountId: FAKE_EMAIL, paused: false, pending: 0 }));
+      expect(await store.list(FAKE_OTHER_EMAIL)).toHaveLength(1);
     });
   });
 

@@ -145,6 +145,11 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
       await store.setAccountId(accountId);
       update({ accountId, pending: await countPending(accountId), paused: false });
     },
+    async releaseAccount() {
+      accountConfirmed = true;
+      update({ accountId: null, pending: 0, paused: true });
+      await store.setAccountId(null);
+    },
     async logout() {
       const current = snapshot.accountId;
       if (current) logouts.set(current, (logouts.get(current) ?? 0) + 1);

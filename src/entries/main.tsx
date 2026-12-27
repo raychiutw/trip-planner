@@ -43,6 +43,7 @@ import { useGlobalShortcuts } from '../lib/globalShortcuts';
 import ToastContainer from '../components/shared/Toast';
 import { OfflineQueueStatus } from '../components/OfflineQueueStatus';
 import { useOfflineAccessToast } from '../hooks/useOfflineAccessToast';
+import { useQueueAccountResume } from '../hooks/useQueueAccountResume';
 import { useStoredLoginCheck } from '../hooks/useStoredLoginCheck';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useUnsavedEditsOwner } from '../hooks/useUnsavedEditsOwner';
@@ -264,6 +265,7 @@ function KeyboardInsetTracker() {
 function OfflineQueueStatusHost() {
   useOfflineAccessToast();
   useStoredLoginCheck();
+  useQueueAccountResume();
   const { user } = useCurrentUser();
   return <OfflineQueueStatus queue={getOfflineQueue()} userId={user === undefined ? undefined : user?.id ?? null} />;
 }
