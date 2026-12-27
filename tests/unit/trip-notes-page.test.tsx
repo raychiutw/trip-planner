@@ -382,10 +382,31 @@ describe('刪除', () => {
     fireEvent.click(screen.getByTestId('note-delete'));
     fireEvent.click(screen.getByTestId('confirm-modal-confirm'));
     await sheetGone();
-    expect(writes).toEqual([{ method: 'DELETE', path: '/trips/trip-1/notes/flights/1', body: undefined }]);
+    expect(writes).toEqual([{ method: 'DELETE', path: '/trips/trip-1/notes/flights/1?expectedVersion=3', body: undefined }]);
     expect(screen.queryByTestId('note-row-1')).toBeNull();
     expect(screen.getByTestId('note-row-2')).toBeInTheDocument();
     expect(getToasts().map((t) => t.message)).toContain('已刪除');
+  });
+
+  it('旅伴先改過：還沒刪，說明後再按一次才刪', async () => {
+    onWrite = ({ path }) => {
+      if (path.endsWith('=3')) {
+        notes.flights[0] = { ...FLIGHT, note: '旅伴的備註', version: 4 };
+        throw new ApiError('STALE_ENTRY', 409);
+      }
+      return { ok: true };
+    };
+    renderNotes('flights');
+    await openRow(1);
+    const remove = () => {
+      fireEvent.click(screen.getByTestId('note-delete'));
+      fireEvent.click(screen.getByTestId('confirm-modal-confirm'));
+    };
+    remove();
+    expect(await screen.findByTestId('note-sheet-error')).toHaveTextContent('旅伴剛改過這一則，還沒有刪除。仍要刪除請再按一次。');
+    remove();
+    await sheetGone();
+    expect(writes.map((w) => w.path)).toEqual(['/trips/trip-1/notes/flights/1?expectedVersion=3', '/trips/trip-1/notes/flights/1?expectedVersion=4']);
   });
 
   it('新增時沒有刪除', async () => {

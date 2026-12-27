@@ -70,6 +70,7 @@ export async function settleRejection(original: QueuedOp, rejection: ApiError, s
       try {
         theirs = spec.rebase.latestFrom(await send({ method: 'GET', path: spec.rebase.latestPath?.(op) ?? op.path }), op);
       } catch (e) {
+        if (op.method === 'DELETE' && (e as ApiError).status === 404) return { outcome: 'synced', wroteToServer: true };
         return isRetryable(e) ? { outcome: 'retryLater', error: e, op } : refused(op, e as ApiError, spec);
       }
     }

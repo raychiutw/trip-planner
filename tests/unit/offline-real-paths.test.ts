@@ -24,7 +24,7 @@ let intercept: ((method: string, path: string) => Response | null) | null;
 function serve(method: string, path: string, query: URLSearchParams, body: Record<string, unknown> | undefined): Response {
   if (method === 'GET') {
     if (path.endsWith('/expenses')) return json(ledger());
-    if (path.endsWith('/notes')) return json({ lodgings: [rows['/api/trips/t1/notes/lodgings/3']].filter(Boolean) });
+    if (path === '/api/trips/t1/notes') return json({ lodgings: [rows['/api/trips/t1/notes/lodgings/3']].filter(Boolean) });
     if (path.endsWith('/days/1')) return json({ id: 1, dayNum: 1, timeline: [rows['/api/trips/t1/entries/5']] });
     return rows[path] ? json(rows[path]) : json({ error: { code: 'DATA_NOT_FOUND' } }, 404);
   }
@@ -33,7 +33,7 @@ function serve(method: string, path: string, query: URLSearchParams, body: Recor
   const row = rows[path];
   if (!row) return json({ error: { code: 'DATA_NOT_FOUND' } }, 404);
   const { expectedVersion = query.get('expectedVersion'), ...fields } = body ?? {};
-  if (expectedVersion == null && !(method === 'DELETE' && path.includes('/notes/'))) {
+  if (expectedVersion == null) {
     unversioned.push(`${method} ${path}`);
     if (/expense|repayments/.test(path)) return json({ error: { code: 'DATA_VALIDATION' } }, 400);
   }
@@ -205,6 +205,25 @@ describe('停留點走真正的離線路徑', () => {
     expect(await conflicts()).toMatchObject([{ kind: 'stale', body: { start_time: '09:20' }, theirs: { start_time: `08:0${times}` } }]);
   });
 
+  it('畫面還是自己的內容配旅伴的新版本時，線上再改同一欄：先說明，看過旅伴的內容才蓋掉', async () => {
+    await readDay();
+    online = false;
+    await change('09:10');
+    partner(STOP, { startTime: '08:00' });
+    online = true;
+    const screen = await readDay();
+    expect(screen).toMatchObject({ startTime: '09:10', version: 4 });
+    await sync();
+    const save = (stop: Row) => updateEntry('t1', 5, 1, { start_time: '09:20', expectedVersion: stop.version }, {
+      queueWhenOffline: true, base: stopBase({ title: '首里城', startTime: stop.startTime as string, endTime: stop.endTime as string }),
+    });
+    expect(await save(screen)).toMatchObject({ ok: false, code: 'STALE_ENTRY' });
+    expect(rows[STOP]).toMatchObject({ startTime: '08:00' });
+    expect(await conflicts()).toHaveLength(1);
+    expect(await save(await readDay())).toMatchObject({ ok: true });
+    expect(rows[STOP]).toMatchObject({ startTime: '09:20' });
+  });
+
   it('線上直接存檔也帶版本', async () => {
     await change('09:10');
     expect(writes).toEqual(['PATCH {"start_time":"09:10","expectedVersion":3}']);
@@ -346,13 +365,115 @@ describe('筆記走真正的離線路徑', () => {
     expect(await conflicts()).toMatchObject([{ kind: 'rejected', method: 'POST', body: { title: '護照', content: '要帶影本' } }]);
   });
 
-  it('改完再刪除：API 的刪除不帶版本，和線上刪除相同', async () => {
+  const removeNote = async () => deleteNote('t1', 'lodgings', await readNote());
+  const offlineDelete = async () => {
     await readNote();
     online = false;
-    await updateNote('t1', 'lodgings', await readNote(), { phone: '1' });
-    await deleteNote('t1', 'lodgings', 3);
-    await sync();
-    expect(writes.at(-1)).toBe('DELETE null');
+    await removeNote();
+  };
+
+  it('線上刪除帶版本', async () => {
+    await removeNote();
     expect(rows[NOTE]).toBeNull();
+  });
+
+  it('改完再刪除，沒有旅伴修改：直接刪掉，不誤報衝突', async () => {
+    await offlineEdit({ phone: '1' });
+    await removeNote();
+    await sync();
+    expect(rows[NOTE]).toBeNull();
+    expect(await conflicts()).toEqual([]);
+    expect(getOfflineQueue().getSnapshot().pending).toBe(0);
+  });
+
+  it.each([3, 0])('從第 %i 版離線刪除，旅伴改過：先問；選刪除才刪，選保留就留著', async (version) => {
+    for (const choice of ['theirs', 'mine'] as const) {
+      rows[NOTE] = { id: 3, name: '民宿', phone: '', note: '', version };
+      online = true;
+      await offlineDelete();
+      partner(NOTE, { note: '旅伴' });
+      await sync();
+      expect(rows[NOTE]).not.toBeNull();
+      const [asked] = await conflicts();
+      expect(asked).toMatchObject({ kind: 'deleteStale', theirs: { note: '旅伴' } });
+      await getConflictInbox().resolve(asked!, choice);
+      expect(rows[NOTE] === null).toBe(choice === 'mine');
+      expect(await conflicts()).toEqual([]);
+    }
+  });
+
+  it('改完再刪除，旅伴改過：先問，選保留時自己的修改仍會存', async () => {
+    await offlineEdit({ phone: '1' });
+    partner(NOTE, { note: '旅伴' });
+    await removeNote();
+    await sync();
+    const [asked] = await conflicts();
+    expect(asked).toMatchObject({ kind: 'deleteStale' });
+    await getConflictInbox().resolve(asked!, 'theirs');
+    expect(rows[NOTE]).toMatchObject({ phone: '1', note: '旅伴' });
+  });
+
+  it('選刪除之前旅伴又改了：再問一次', async () => {
+    await offlineDelete();
+    partner(NOTE, { note: '旅伴' });
+    await sync();
+    const [asked] = await conflicts();
+    partner(NOTE, { note: '旅伴又改' });
+    expect(await getConflictInbox().resolve(asked!, 'mine')).toBe('conflictedAgain');
+    expect(rows[NOTE]).not.toBeNull();
+    const [again] = await conflicts();
+    expect(again).toMatchObject({ kind: 'deleteStale', theirs: { note: '旅伴又改' } });
+    await getConflictInbox().resolve(again!, 'mine');
+    expect(rows[NOTE]).toBeNull();
+  });
+
+  it('離線時選刪除：清單先拿掉，連線後刪除', async () => {
+    await offlineDelete();
+    partner(NOTE, { note: '旅伴' });
+    await sync();
+    expect(await readNote()).toBeDefined();
+    online = false;
+    await getConflictInbox().resolve((await conflicts())[0]!, 'mine');
+    expect(await readNote()).toBeUndefined();
+    await sync();
+    expect(rows[NOTE]).toBeNull();
+  });
+
+  it('只有順序被換過：直接刪掉', async () => {
+    await offlineDelete();
+    partner(NOTE, { sortOrder: 4 });
+    await sync();
+    expect(rows[NOTE]).toBeNull();
+    expect(await conflicts()).toEqual([]);
+  });
+
+  it('旅伴已經刪掉：當成刪好了', async () => {
+    await offlineDelete();
+    partner(NOTE, { note: '旅伴' });
+    intercept = (method) => { if (method === 'GET') rows[NOTE] = null; return null; };
+    await sync();
+    expect(await conflicts()).toEqual([]);
+    expect(getOfflineQueue().getSnapshot().pending).toBe(0);
+  });
+
+  it('更新前就排著、沒有版本的刪除：照舊送出，不卡住', async () => {
+    online = false;
+    await getOfflineQueue().enqueue({ type: 'note.delete', method: 'DELETE', path: NOTE, args: { tripId: 't1', section: 'lodgings', rowId: 3 } });
+    await sync();
+    unversioned.splice(0);
+    expect(rows[NOTE]).toBeNull();
+  });
+
+  it('還沒看過旅伴的內容時，線上刪除先說明', async () => {
+    await offlineEdit({ phone: '1' });
+    partner(NOTE, { phone: '旅伴' });
+    online = true;
+    const screen = await readNote();
+    await sync();
+    await expect(deleteNote('t1', 'lodgings', screen)).rejects.toMatchObject({ code: 'STALE_ENTRY' });
+    expect(rows[NOTE]).not.toBeNull();
+    await removeNote();
+    expect(rows[NOTE]).toBeNull();
+    await vi.waitFor(async () => expect(await conflicts()).toEqual([]));
   });
 });

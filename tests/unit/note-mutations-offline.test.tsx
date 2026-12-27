@@ -68,7 +68,7 @@ describe('離線時的筆記寫入', () => {
 
   it('刪除：排入佇列不丟錯，連線後 DELETE', async () => {
     online = false;
-    await expect(deleteNote('t1', 'emergency', 9)).resolves.toBeUndefined();
+    await expect(deleteNote('t1', 'emergency', { id: 9, version: 0 })).resolves.toBeUndefined();
     await goOnlineAndFlush();
     expect(calls).toEqual([{ method: 'DELETE', path: '/api/trips/t1/notes/emergency/9', body: undefined }]);
   });
@@ -78,7 +78,7 @@ describe('離線時的筆記寫入', () => {
     const row = await createNote<{ id: number; version: number }>('t1', 'reservations', { title: '午餐' });
     const edited = await updateNote<{ id: number; version: number }>('t1', 'reservations', row, { title: '晚餐' });
     await updateNote('t1', 'reservations', edited, { phone: '03-1234' });
-    await deleteNote('t1', 'reservations', row.id);
+    await deleteNote('t1', 'reservations', row);
 
     respond = (call) => json(call.method === 'POST' ? { id: 41, version: 0 } : { id: 41, version: 1 });
     const result = await goOnlineAndFlush();
@@ -90,6 +90,14 @@ describe('離線時的筆記寫入', () => {
       { method: 'PATCH', path: '/api/trips/t1/notes/reservations/41', body: { phone: '03-1234', expectedVersion: 1 } },
       { method: 'DELETE', path: '/api/trips/t1/notes/reservations/41', body: undefined },
     ]);
+  });
+
+  it('離線新增後直接刪除：送伺服器 id', async () => {
+    online = false;
+    await deleteNote('t1', 'pretrip', await createNote<{ id: number; version: number }>('t1', 'pretrip', { title: '護照' }));
+    respond = () => json({ id: 41, version: 0 });
+    await goOnlineAndFlush();
+    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(['POST /api/trips/t1/notes/pretrip', 'DELETE /api/trips/t1/notes/pretrip/41']);
   });
 
   it('同步後畫面還拿著暫時 id 的列，之後的修改直接送伺服器 id', async () => {
@@ -106,17 +114,17 @@ describe('離線時的筆記寫入', () => {
 
   it('線上但佇列還有沒送出的：新的寫入排在後面，不插隊直送', async () => {
     online = false;
-    await deleteNote('t1', 'flights', 1);
+    await deleteNote('t1', 'flights', { id: 1, version: 0 });
     online = true;
     respond = () => { throw new TypeError('Failed to fetch'); };
     vi.spyOn(getOfflineQueue(), 'flush').mockResolvedValue({ synced: 0, rejected: [] });
 
-    await deleteNote('t1', 'flights', 2);
+    await deleteNote('t1', 'flights', { id: 2, version: 0 });
 
     expect(calls).toEqual([]);
     expect((await getOfflineQueue().listPending()).map((op) => op.path)).toEqual([
-      '/api/trips/t1/notes/flights/1',
-      '/api/trips/t1/notes/flights/2',
+      '/api/trips/t1/notes/flights/1?expectedVersion=0',
+      '/api/trips/t1/notes/flights/2?expectedVersion=0',
     ]);
   });
 
@@ -143,7 +151,7 @@ describe('筆記讀取快取疊加離線操作', () => {
     online = false;
     const created = await createNote<{ id: number }>('t1', 'pretrip', { title: '護照' });
     await updateNote('t1', 'flights', { id: 1, version: 0 }, { airline: 'NH' });
-    await deleteNote('t1', 'flights', 2);
+    await deleteNote('t1', 'flights', { id: 2, version: 0 });
 
     const shown = await getReadCache().read<typeof server>(notesKey('t1'), load);
     expect(shown.flights).toEqual([{ id: 1, version: 0, airline: 'NH' }]);

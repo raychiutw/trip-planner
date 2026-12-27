@@ -63,3 +63,28 @@ it('存不了：說明內容還在、可以再試', async () => {
   await act(async () => { await result.current.save(); });
   expect(result.current.failure).toEqual({ message: '停留點沒有存到，輸入的內容還在。可以再試一次。', retry: true });
 });
+
+it('自己的離線修改剛變成衝突、畫面還沒換成旅伴的內容：先問，選保留才蓋掉', async () => {
+  let server = { ...STOP };
+  vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+    if (!online) throw new TypeError('Failed to fetch');
+    if (init?.method !== 'PATCH') return json(server);
+    const body = JSON.parse(String(init.body)) as { description: string; expectedVersion: number };
+    if (body.expectedVersion !== server.version) return json({ error: { code: 'STALE_ENTRY' } }, 409);
+    server = { ...server, description: body.description, version: server.version + 1 };
+    return json({ id: 5, version: server.version });
+  }));
+  const offline = await edit('離線改的');
+  online = false;
+  await act(async () => { await offline.current.save(); });
+  server = { ...server, description: '旅伴的', version: 4 };
+  online = true;
+  const result = await edit('又改了');
+  expect(result.current.saved.description).toBe('離線改的');
+  await getOfflineQueue().flush();
+  await act(async () => { expect(await result.current.save()).toBe(false); });
+  expect(server.description).toBe('旅伴的');
+  expect(result.current.conflictLabels).toEqual(['說明']);
+  await act(async () => { expect(await result.current.save({ keepMine: true })).toBe(true); });
+  expect(server.description).toBe('又改了');
+});

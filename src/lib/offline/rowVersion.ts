@@ -4,7 +4,10 @@ export const versionOf = (value: unknown) => (typeof value === 'number' ? value 
 export const bodyVersion = (body: unknown) => versionOf(asFields(body)?.expectedVersion);
 export const rowPath = (path: string) => path.split('?')[0]!;
 
-export const pathVersion = (path: string) => Number(new URLSearchParams(path.split('?')[1]).get('expectedVersion')) || null;
+export function pathVersion(path: string): number | null {
+  const version = new URLSearchParams(path.split('?')[1]).get('expectedVersion');
+  return version && /^\d+$/.test(version) ? Number(version) : null;
+}
 
 export function withPathVersion(path: string, version: number): string {
   const [base, query = ''] = path.split('?');

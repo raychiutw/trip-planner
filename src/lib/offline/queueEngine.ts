@@ -196,6 +196,11 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
       if (!accountId || accountId !== savedBy) return;
       await lockQueue(accountId, async () => {
         await stamper.adoptOlderFormat(accountId);
+        if (op.method === 'DELETE') {
+          await savedEdits.dropConflicts(accountId, saved.path);
+          await store.rememberSaved(accountId, rowPath(saved.path), null);
+          return;
+        }
         if (await savedEdits.settleSaved(accountId, stamper.withLastStamp(syncedRows.resolve(saved)))) await flushAccount(accountId);
       });
     },

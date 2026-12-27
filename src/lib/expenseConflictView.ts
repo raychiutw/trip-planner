@@ -182,7 +182,7 @@ export function describeConflict(c: ConflictRecord, ctx: ConflictViewContext): C
     const moneyChanged = changed.some((f) => (EXPENSE_MONEY_FIELDS as readonly string[]).includes(f));
     const theirsLines = moneyChanged && entity !== 'expenseMember'
       ? [`${moneyLines(base, ctx)[0] ?? ''} → ${moneyLines(theirs, ctx)[0] ?? ''}`]
-      : changed.filter((f) => FIELD_LABEL[f]).map((f) => `${FIELD_LABEL[f]}：${fieldValue(f, theirs[f], ctx)}`);
+      : changed.filter((f) => section || FIELD_LABEL[f]).map((f) => `${labelOf(f)}：${valueOf(f, theirs[f])}`);
     view.groups = [{ label: '', mine: ['刪除這筆'], theirs: theirsLines.length ? theirsLines : ['保留這筆'] }];
     view.choices = ['mine', 'theirs'];
     return view;

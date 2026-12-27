@@ -16,6 +16,7 @@ import { requestTravelRecompute } from './travelRecompute';
 import { EVENT } from './events';
 import { getOfflineQueue } from './offline';
 import { resolveTempId, sendOrQueue } from './offline/sendOrQueue';
+import { withStaleVersionIfUnseen } from './offline/rebase';
 import { newTempId, offlineEntryFields, optimisticEntry } from './offline/tripOfflineOps';
 import type { NewQueuedOp } from './offline/queueStore';
 
@@ -109,18 +110,19 @@ export interface OfflineOption {
 
 type CallAfter<T> = Parameters<typeof call<T>>[1];
 
-async function callOrQueue<T>(change: NewQueuedOp, send: () => Promise<RawResult>, after: CallAfter<T>, optimistic: T): Promise<MutationResult<T>> {
-  const { accountId } = getOfflineQueue().getSnapshot();
-  const stamped = getOfflineQueue().stamp(change);
+async function callOrQueue<T>(change: NewQueuedOp, send: (body: unknown) => Promise<RawResult>, after: CallAfter<T>, optimistic: T): Promise<MutationResult<T>> {
+  const queue = getOfflineQueue();
+  const { accountId } = queue.getSnapshot();
+  const stamped = queue.stamp(change);
   let sent: Awaited<ReturnType<typeof sendOrQueue<RawResult>>>;
   try {
-    sent = await sendOrQueue(change, send, stamped);
+    sent = await sendOrQueue(change, async () => send(withStaleVersionIfUnseen(await stamped, queue.specOf(change.type)).body), stamped);
   } catch (err) {
     return call<T>(() => Promise.reject(err), after);
   }
   if (!sent.queued) {
     const raw = sent.result;
-    if (raw.ok) void stamped.then((op) => getOfflineQueue().markSaved(op, accountId)).catch(() => undefined);
+    if (raw.ok) void stamped.then((op) => queue.markSaved(op, accountId)).catch(() => undefined);
     return call<T>(() => Promise.resolve(raw), after);
   }
   const entryId = after.entryId ?? after.entryIdFrom?.(optimistic);
@@ -184,7 +186,7 @@ export function deleteEntry(tripId: string, entryId: number | string, dayNum: Da
 export function updateEntry<T = Record<string, unknown>>(tripId: string, entryId: number | string, dayNum: DayNum, body: Record<string, unknown>, opts: OfflineOption = {}): Promise<MutationResult<T>> {
   const fields = opts.queueWhenOffline ? offlineEntryFields(body) : null;
   const eid = fields && typeof entryId === 'number' ? resolveTempId(entryId) : entryId;
-  const send = () => typedApiRaw.patch('/api/trips/{id}/entries/{eid}', { path: { id: tripId, eid: id(eid) }, body });
+  const send = (checked: unknown = body) => typedApiRaw.patch('/api/trips/{id}/entries/{eid}', { path: { id: tripId, eid: id(eid) }, body: checked as typeof body });
   const after: CallAfter<T> = { tripId, entryId: eid, dayNums: [dayNum], recompute: true };
   if (!fields) return call<T>(send, after);
   return callOrQueue<T>({ type: 'entry.update', method: 'PATCH', path: `${tripPath(tripId)}/entries/${eid}`, body, base: opts.base, args: { tripId, dayNum, entryId: eid } },

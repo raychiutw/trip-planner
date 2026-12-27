@@ -3,6 +3,7 @@ import { noteBase, snakeNoteFields } from './noteForms';
 import { getOfflineQueue } from './offline';
 import type { NewQueuedOp } from './offline/queueStore';
 import { withStaleVersionIfUnseen } from './offline/rebase';
+import { pathVersion, withPathVersion } from './offline/rowVersion';
 import { resolveTempId, sendOrQueue } from './offline/sendOrQueue';
 import { newTempId, optimisticNoteRow } from './offline/tripOfflineOps';
 
@@ -22,7 +23,7 @@ type Sent = Promise<{ ok: boolean }>;
 interface SectionRoutes {
   create: (id: string, body: NoteFields) => Sent;
   update: (id: string, rowId: string, body: FieldPatch) => Sent;
-  remove: (id: string, rowId: string) => Sent;
+  remove: (id: string, rowId: string, expectedVersion: string) => Sent;
   reorder: (id: string, items: SortItem[]) => Sent;
 }
 
@@ -30,31 +31,31 @@ const ROUTES: Record<NoteSection, SectionRoutes> = {
   lodgings: {
     create: (id, body) => typedApi.post('/api/trips/{id}/notes/lodgings', { path: { id }, body }),
     update: (id, rowId, body) => typedApi.patch('/api/trips/{id}/notes/lodgings/{rowId}', { path: { id, rowId }, body }),
-    remove: (id, rowId) => typedApi.delete('/api/trips/{id}/notes/lodgings/{rowId}', { path: { id, rowId } }),
+    remove: (id, rowId, expectedVersion) => typedApi.delete('/api/trips/{id}/notes/lodgings/{rowId}', { path: { id, rowId }, query: { expectedVersion } }),
     reorder: (id, items) => typedApi.patch('/api/trips/{id}/notes/lodgings/reorder', { path: { id }, body: { items } }),
   },
   flights: {
     create: (id, body) => typedApi.post('/api/trips/{id}/notes/flights', { path: { id }, body }),
     update: (id, rowId, body) => typedApi.patch('/api/trips/{id}/notes/flights/{rowId}', { path: { id, rowId }, body }),
-    remove: (id, rowId) => typedApi.delete('/api/trips/{id}/notes/flights/{rowId}', { path: { id, rowId } }),
+    remove: (id, rowId, expectedVersion) => typedApi.delete('/api/trips/{id}/notes/flights/{rowId}', { path: { id, rowId }, query: { expectedVersion } }),
     reorder: (id, items) => typedApi.patch('/api/trips/{id}/notes/flights/reorder', { path: { id }, body: { items } }),
   },
   emergency: {
     create: (id, body) => typedApi.post('/api/trips/{id}/notes/emergency', { path: { id }, body }),
     update: (id, rowId, body) => typedApi.patch('/api/trips/{id}/notes/emergency/{rowId}', { path: { id, rowId }, body }),
-    remove: (id, rowId) => typedApi.delete('/api/trips/{id}/notes/emergency/{rowId}', { path: { id, rowId } }),
+    remove: (id, rowId, expectedVersion) => typedApi.delete('/api/trips/{id}/notes/emergency/{rowId}', { path: { id, rowId }, query: { expectedVersion } }),
     reorder: (id, items) => typedApi.patch('/api/trips/{id}/notes/emergency/reorder', { path: { id }, body: { items } }),
   },
   reservations: {
     create: (id, body) => typedApi.post('/api/trips/{id}/notes/reservations', { path: { id }, body }),
     update: (id, rowId, body) => typedApi.patch('/api/trips/{id}/notes/reservations/{rowId}', { path: { id, rowId }, body }),
-    remove: (id, rowId) => typedApi.delete('/api/trips/{id}/notes/reservations/{rowId}', { path: { id, rowId } }),
+    remove: (id, rowId, expectedVersion) => typedApi.delete('/api/trips/{id}/notes/reservations/{rowId}', { path: { id, rowId }, query: { expectedVersion } }),
     reorder: (id, items) => typedApi.patch('/api/trips/{id}/notes/reservations/reorder', { path: { id }, body: { items } }),
   },
   pretrip: {
     create: (id, body) => typedApi.post('/api/trips/{id}/notes/pretrip', { path: { id }, body }),
     update: (id, rowId, body) => typedApi.patch('/api/trips/{id}/notes/pretrip/{rowId}', { path: { id, rowId }, body }),
-    remove: (id, rowId) => typedApi.delete('/api/trips/{id}/notes/pretrip/{rowId}', { path: { id, rowId } }),
+    remove: (id, rowId, expectedVersion) => typedApi.delete('/api/trips/{id}/notes/pretrip/{rowId}', { path: { id, rowId }, query: { expectedVersion } }),
     reorder: (id, items) => typedApi.patch('/api/trips/{id}/notes/pretrip/reorder', { path: { id }, body: { items } }),
   },
 };
@@ -94,12 +95,20 @@ export async function updateNote<T>(
   return sent.queued ? ({ ...row, id: rowId, ...fields } as T) : sent.result;
 }
 
-export async function deleteNote(tripId: string, section: NoteSection, rowId: number): Promise<void> {
-  const id = resolveTempId(rowId);
-  await sendOrQueue(
-    { type: 'note.delete', method: 'DELETE', path: notePath(tripId, section, id), args: { tripId, section, rowId: id } },
-    async () => { unwrap(await ROUTES[section].remove(tripId, String(id))); },
-  );
+export async function deleteNote(tripId: string, section: NoteSection, row: NoteRowRef): Promise<void> {
+  const rowId = resolveTempId(row.id);
+  const queue = getOfflineQueue();
+  const { accountId } = queue.getSnapshot();
+  const change: NewQueuedOp = {
+    type: 'note.delete', method: 'DELETE', path: withPathVersion(notePath(tripId, section, rowId), row.version),
+    base: { ...noteBase(section, row), version: row.version }, args: { tripId, section, rowId },
+  };
+  const stamped = queue.stamp(change);
+  const sent = await sendOrQueue(change, async () => {
+    const { path } = withStaleVersionIfUnseen(await stamped, queue.specOf(change.type));
+    unwrap(await ROUTES[section].remove(tripId, String(rowId), String(pathVersion(path))));
+  }, stamped);
+  if (!sent.queued) void stamped.then((op) => queue.markSaved(op, accountId)).catch(() => undefined);
 }
 
 export async function reorderNotes(tripId: string, section: NoteSection, orderedIds: readonly number[]): Promise<void> {

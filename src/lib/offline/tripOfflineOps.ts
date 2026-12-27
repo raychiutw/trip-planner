@@ -92,10 +92,12 @@ export const noteCreate: OfflineOpSpec = {
   }),
 };
 
+const noteRebase = { latestPath: (op: QueuedOp) => notesKey(String(argsOf(op).tripId)), latestFrom: latestNote };
+
 export const noteUpdate: OfflineOpSpec = {
   type: 'note.update',
   keepWhenRejected: true,
-  rebase: { latestPath: (op) => notesKey(String(argsOf(op).tripId)), latestFrom: latestNote },
+  rebase: noteRebase,
   syncedRow: rowFromUpdate,
   cacheKeys: noteKeys,
   patch: (cached, op) => patchNoteSection(cached, op, (rows) => {
@@ -106,6 +108,7 @@ export const noteUpdate: OfflineOpSpec = {
 
 export const noteDelete: OfflineOpSpec = {
   type: 'note.delete',
+  rebase: noteRebase,
   cacheKeys: noteKeys,
   patch: (cached, op) => patchNoteSection(cached, op, (rows) => rows.filter((r) => r.id !== argsOf(op).rowId)),
 };
