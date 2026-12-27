@@ -5,7 +5,8 @@ export interface OfflineRebaseSpec {
   fieldGroups?: readonly (readonly string[])[];
   mustShareScreen?: readonly (readonly string[])[];
   fits?: (row: Fields) => boolean;
-  latestFrom?: (response: unknown) => Fields | null;
+  latestPath?: (op: QueuedOp) => string;
+  latestFrom?: (response: unknown, op: QueuedOp) => Fields | null;
 }
 
 export interface ConflictAwareSpec {

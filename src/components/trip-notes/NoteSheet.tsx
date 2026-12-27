@@ -15,12 +15,13 @@ export interface NoteSheetProps {
   month?: string;
   onSaved: (row: NoteRow) => void;
   onDeleted: () => void;
-  onStale: () => Promise<void>;
+  onStale: () => Promise<NoteRow | null>;
   onClose: () => void;
 }
 
 export default function NoteSheet({ tripId, spec, row, month, onSaved, onDeleted, onStale, onClose }: NoteSheetProps) {
   const [initial] = useState(() => draftOf(spec, row));
+  const [seen, setSeen] = useState(row);
   const [draft, setDraft] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -38,7 +39,8 @@ export default function NoteSheet({ tripId, spec, row, month, onSaved, onDeleted
     } catch (err) {
       setBusy(false);
       if (err instanceof ApiError && err.code === 'STALE_ENTRY') {
-        await onStale();
+        const latest = await onStale();
+        if (latest) setSeen(latest);
         setError('旅伴剛改過這一則。你輸入的內容還在，再按一次就會存成你的版本。');
       } else {
         setError(`${fallback}，輸入的內容還在。${err instanceof Error ? err.message : ''}`);
@@ -46,10 +48,15 @@ export default function NoteSheet({ tripId, spec, row, month, onSaved, onDeleted
     }
   };
 
+  const sameIn = (fields: NoteFields, a: NoteRow, b: NoteRow) => {
+    const [one, other] = [draftOf(spec, a), draftOf(spec, b)];
+    return Object.keys(fields).every((key) => one[key] === other[key]);
+  };
+
   const save = () => run(async () => {
     if (row && !dirty) { onClose(); return; }
-    const saved = row
-      ? await updateNote<NoteRow>(tripId, spec.key, row, changes)
+    const saved = row && seen
+      ? await updateNote<NoteRow>(tripId, spec.key, sameIn(changes, row, seen) ? row : seen, changes)
       : await createNote<NoteRow>(tripId, spec.key, { ...spec.defaults, ...changes });
     if (row?.managedBy === 'ai' && saved.managedBy === 'human') showToast('已改為人工維護，Bot 不會覆蓋此項目', 'info', 4000);
     onSaved(saved);

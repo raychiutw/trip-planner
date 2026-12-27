@@ -25,7 +25,7 @@ interface GroupProps {
 function RejectedGroup({ view, chosen, onChoose, onFix }: GroupProps) {
   return (
     <FormGroup title={`${view.title} · ${view.problem}`} note={view.message} testId="expense-conflict">
-      {view.summary && <FormRow label={view.summary} detail={view.entity === 'entry' ? '你離線時改的' : '你離線時記的'} />}
+      {view.summary && <FormRow label={view.summary} detail={view.entity === 'entry' || view.entity === 'note' ? '你離線時改的' : '你離線時記的'} />}
       {view.editHref && <FormRow action label="修正…" onPress={onFix} />}
       <FormCheckRow label="捨棄這筆" checked={chosen === 'discard'} onChange={(on) => onChoose(on ? 'discard' : undefined)} />
     </FormGroup>

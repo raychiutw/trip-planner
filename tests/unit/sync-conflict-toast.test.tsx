@@ -10,15 +10,15 @@ vi.mock('../../src/lib/offline', () => ({
   onOfflineConflict: (fn: (op: unknown, conflict: unknown) => void) => { bus.emit = fn; return () => { bus.emit = () => {}; }; },
 }));
 
-const { useStopConflictToast } = await import('../../src/hooks/useStopConflictToast');
+const { useSyncConflictToast } = await import('../../src/hooks/useSyncConflictToast');
 
 const conflictOn = (tripId: string, over: Partial<ConflictRecord> = {}) =>
   bus.emit({ type: 'entry.update', args: { tripId } } as unknown as QueuedOp, { path: `/api/trips/${tripId}/entries/1`, ...over } as ConflictRecord);
-const open = (bannerInView: boolean) => renderHook(() => useStopConflictToast('t1', () => bannerInView), { wrapper: MemoryRouter });
+const open = (bannerInView: boolean) => renderHook(() => useSyncConflictToast('t1', () => bannerInView), { wrapper: MemoryRouter });
 
 afterEach(() => resetToasts());
 
-describe('停留點同步衝突的通知 (#1945)', () => {
+describe('同步衝突的通知', () => {
   it('橫幅看得到時不再跳通知', () => {
     open(true);
     conflictOn('t1');
@@ -29,6 +29,18 @@ describe('停留點同步衝突的通知 (#1945)', () => {
     open(false);
     conflictOn('t1');
     expect(getToasts()).toMatchObject([{ message: '離線時改的停留點有同步衝突', type: 'error', action: { label: '檢視' } }]);
+  });
+
+  it('筆記的衝突說是筆記', () => {
+    open(false);
+    bus.emit({ type: 'note.update', args: { tripId: 't1' } }, { path: '/api/trips/t1/notes/flights/1' });
+    expect(getToasts()).toMatchObject([{ message: '離線時改的筆記有同步衝突', type: 'error', action: { label: '檢視' } }]);
+  });
+
+  it('分帳的衝突不在這裡通知', () => {
+    open(false);
+    bus.emit({ type: 'expense.patch', args: { tripId: 't1' } }, { path: '/api/trips/t1/expenses/1' });
+    expect(getToasts()).toEqual([]);
   });
 
   it('別趟行程的衝突、沒有權限的衝突不在這裡通知', () => {

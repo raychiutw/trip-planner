@@ -3,7 +3,7 @@ import { updateEntry } from '../../src/lib/entryMutations';
 import { createMemoryLedgerStore } from '../../src/lib/expense/ledgerStore';
 import { createLocalLedgerHub, type LedgerOp, type LocalLedger } from '../../src/lib/expense/localLedger';
 import type { ExpenseLedger } from '../../src/lib/expense/types';
-import { deleteNote, updateNote } from '../../src/lib/noteMutations';
+import { createNote, deleteNote, updateNote } from '../../src/lib/noteMutations';
 import { getConflictInbox, getOfflineQueue, getReadCache, onOfflineRejected } from '../../src/lib/offline';
 import { dayKey, notesKey, stopBase } from '../../src/lib/offline/tripOfflineOps';
 
@@ -218,20 +218,118 @@ describe('筆記走真正的離線路徑', () => {
     return notes.lodgings[0] as Row & { id: number };
   };
 
-  it.each([0, 1, 2])('連改兩次，旅伴在中間改了 %i 次：版本照實送出，不會蓋掉旅伴', async (times) => {
-    const refused: unknown[] = [];
-    const off = onOfflineRejected(({ op }) => refused.push(op.body));
+  const change = async (fields: Record<string, string>) => updateNote('t1', 'lodgings', await readNote(), fields);
+  const offlineEdit = async (fields: Record<string, string>) => {
     await readNote();
     online = false;
-    await updateNote('t1', 'lodgings', await readNote(), { phone: '1' });
+    await change(fields);
+  };
+
+  it.each([0, 1, 2])('連改兩次，旅伴在中間改了同一欄 %i 次：先問，兩份都留著', async (times) => {
+    const refused: unknown[] = [];
+    const off = onOfflineRejected(({ op }) => refused.push(op.body));
+    await offlineEdit({ phone: '1' });
     for (let i = 1; i <= times; i++) partner(NOTE, { phone: `旅伴${i}` });
     expect(await readNote()).toMatchObject({ phone: '1', version: 3 });
-    await updateNote('t1', 'lodgings', await readNote(), { phone: '2' });
+    await change({ phone: '2' });
     await sync();
     off();
     expect(rows[NOTE]).toMatchObject({ phone: times ? `旅伴${times}` : '2' });
-    expect(refused).toHaveLength(times ? 2 : 0);
+    expect(refused).toEqual([]);
+    expect(await conflicts()).toMatchObject(times ? [{ kind: 'stale', body: { phone: '2' }, theirs: { phone: `旅伴${times}` }, fields: ['phone'] }] : []);
     expect(getOfflineQueue().getSnapshot().pending).toBe(0);
+  });
+
+  it('旅伴改的是不同欄位：兩邊都存', async () => {
+    await offlineEdit({ phone: '1' });
+    partner(NOTE, { note: '旅伴的備註' });
+    await sync();
+    expect(rows[NOTE]).toMatchObject({ phone: '1', note: '旅伴的備註' });
+    expect(await conflicts()).toEqual([]);
+  });
+
+  it('只有順序被換過（版本變了、內容沒變）：直接存好', async () => {
+    await offlineEdit({ phone: '1' });
+    partner(NOTE, { sortOrder: 4 });
+    await sync();
+    expect(rows[NOTE]).toMatchObject({ phone: '1', sortOrder: 4 });
+    expect(await conflicts()).toEqual([]);
+  });
+
+  it.each([['mine', '我的', '我的備註'], ['theirs', '旅伴', '我的備註'], ['discard', '旅伴', '']] as const)('選 %s：存成選的那一份', async (choice, phone, note) => {
+    await offlineEdit({ phone: '我的', note: '我的備註' });
+    partner(NOTE, { phone: '旅伴', name: '新民宿' });
+    await sync();
+    const [asked] = await conflicts();
+    expect(asked).toMatchObject({ fields: ['phone'] });
+    await getConflictInbox().resolve(asked!, choice);
+    expect(rows[NOTE]).toMatchObject({ name: '新民宿', phone, note });
+    expect(await conflicts()).toEqual([]);
+  });
+
+  it('選「你的」但還沒連上時，畫面只蓋上這次要送的欄位', async () => {
+    await offlineEdit({ phone: '我的', note: '相同' });
+    partner(NOTE, { phone: '旅伴', note: '相同' });
+    await sync();
+    await readNote();
+    const [asked] = await conflicts();
+    partner(NOTE, { note: '旅伴後來改的' });
+    await readNote();
+    online = false;
+    await getConflictInbox().resolve(asked!, 'mine');
+    expect(await readNote()).toMatchObject({ phone: '我的', note: '旅伴後來改的' });
+  });
+
+  it('旅伴刪掉了這則：內容留在同步衝突', async () => {
+    await offlineEdit({ note: '打了很久的內容' });
+    rows[NOTE] = null;
+    await sync();
+    expect(await conflicts()).toMatchObject([{ kind: 'rejected', errorCode: 'DATA_NOT_FOUND', body: { note: '打了很久的內容' } }]);
+  });
+
+  it('重讀時發現旅伴剛刪掉：一樣當成已刪除', async () => {
+    await offlineEdit({ note: '打了很久的內容' });
+    partner(NOTE, { note: '旅伴' });
+    intercept = (method) => { if (method === 'GET') rows[NOTE] = null; return null; };
+    await sync();
+    expect(await conflicts()).toMatchObject([{ kind: 'rejected', errorCode: 'DATA_NOT_FOUND', body: { note: '打了很久的內容' } }]);
+  });
+
+  it('重讀時斷線：留在待送，之後再處理', async () => {
+    await offlineEdit({ phone: '1' });
+    partner(NOTE, { note: '旅伴' });
+    intercept = (method) => { if (method === 'GET') throw new TypeError('Failed to fetch'); return null; };
+    await sync();
+    expect(getOfflineQueue().getSnapshot().pending).toBe(1);
+    intercept = null;
+    await sync();
+    expect(rows[NOTE]).toMatchObject({ phone: '1', note: '旅伴' });
+  });
+
+  it('更新前就排著、沒有原始內容的修改：也先問，不丟掉', async () => {
+    await getOfflineQueue().enqueue({ type: 'note.update', method: 'PATCH', path: NOTE, body: { phone: '1', expectedVersion: 3 }, entered: { phone: 1 }, args: { tripId: 't1', section: 'lodgings', rowId: 3, fields: { phone: '1' } } });
+    partner(NOTE, { phone: '旅伴' });
+    await sync();
+    expect(rows[NOTE]).toMatchObject({ phone: '旅伴' });
+    expect(await conflicts()).toMatchObject([{ kind: 'stale', body: { phone: '1' }, theirs: { phone: '旅伴' } }]);
+  });
+
+  it('有衝突待處理時，線上重新存好同一欄：衝突跟著消失', async () => {
+    await offlineEdit({ phone: '1' });
+    partner(NOTE, { phone: '旅伴' });
+    await sync();
+    expect(await conflicts()).toHaveLength(1);
+    await change({ phone: '最後決定' });
+    await vi.waitFor(async () => expect(await conflicts()).toEqual([]));
+    expect(rows[NOTE]).toMatchObject({ phone: '最後決定' });
+  });
+
+  it('伺服器不接受離線新增的筆記：內容留在同步衝突', async () => {
+    online = false;
+    await createNote('t1', 'pretrip', { title: '護照', content: '要帶影本' });
+    intercept = (method) => (method === 'POST' ? json({ error: { code: 'DATA_VALIDATION' } }, 400) : null);
+    await sync();
+    expect(await conflicts()).toMatchObject([{ kind: 'rejected', method: 'POST', body: { title: '護照', content: '要帶影本' } }]);
   });
 
   it('改完再刪除：API 的刪除不帶版本，和線上刪除相同', async () => {

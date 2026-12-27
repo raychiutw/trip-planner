@@ -1,11 +1,12 @@
 /** 行程筆記：五類總覽、該類清單，以及在視窗裡新增、編輯、刪除（#1919）。 */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import axe from 'axe-core';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import TripNotesPage from '../../src/pages/TripNotesPage';
 import { TripContext } from '../../src/contexts/TripContext';
 import { ApiError } from '../../src/lib/errors';
+import { getOfflineQueue } from '../../src/lib/offline';
 import { getToasts, resetToasts } from '../../src/lib/toastBus';
 
 const apiFetchMock = vi.fn();
@@ -76,6 +77,23 @@ function renderNotes(section = '', trip: { title?: string; name?: string } | nul
     </MemoryRouter>,
   );
 }
+
+const reloadAfter = async (type: string) => {
+  const reads = () => apiFetchMock.mock.calls.filter(([, init]) => (init?.method ?? 'GET') === 'GET').length;
+  const before = reads();
+  await getOfflineQueue().setAccount('u1');
+  const write = onWrite;
+  onWrite = () => ({ id: 77, version: 1 });
+  await act(async () => {
+    await getOfflineQueue().enqueue({ type, method: 'PATCH', path: '/api/trips/trip-1/notes/flights/77', args: { tripId: 'trip-1', section: 'flights', rowId: 77 }, body: { note: 'x', expectedVersion: 0 }, base: { note: '' } });
+    await getOfflineQueue().flush();
+  });
+  await waitFor(() => expect(reads()).toBeGreaterThan(before));
+  await act(async () => {});
+  await act(() => getOfflineQueue().logout());
+  writes = [];
+  onWrite = write;
+};
 
 const openRow = async (id: number) => fireEvent.click(await screen.findByTestId(`note-open-${id}`));
 const type = (field: string, value: string) => fireEvent.change(screen.getByTestId(`note-field-${field}`), { target: { value } });
@@ -260,6 +278,53 @@ describe('編輯', () => {
     submit();
     await sheetGone();
     expect(writes.map((w) => w.body)).toEqual([{ note: '靠窗', expectedVersion: 3 }, { note: '靠窗', expectedVersion: 4 }]);
+  });
+
+  it('編輯中畫面更新成旅伴的新內容：改到同一欄時仍先說明，不直接蓋掉', async () => {
+    onWrite = ({ body }) => {
+      if (body!.expectedVersion === 3) throw new ApiError('STALE_ENTRY', 409);
+      return { ...FLIGHT, note: '靠窗', version: 5 };
+    };
+    renderNotes('flights');
+    await openRow(1);
+    type('note', '靠窗');
+    notes.flights[0] = { ...FLIGHT, note: '旅伴的備註', version: 4 };
+    await reloadAfter('note.update');
+    submit();
+    expect(await screen.findByTestId('note-sheet-error')).toHaveTextContent('旅伴剛改過這一則');
+    submit();
+    await sheetGone();
+    expect(writes.map((w) => w.body)).toEqual([{ note: '靠窗', expectedVersion: 3 }, { note: '靠窗', expectedVersion: 4 }]);
+  });
+
+  it('編輯中畫面更新，但旅伴改的是別欄：直接用新版本存', async () => {
+    renderNotes('flights');
+    await openRow(1);
+    type('note', '靠窗');
+    notes.flights[0] = { ...FLIGHT, cabinClass: '商務艙', version: 4 };
+    await reloadAfter('note.update');
+    submit();
+    await sheetGone();
+    expect(writes.map((w) => w.body)).toEqual([{ note: '靠窗', expectedVersion: 4 }]);
+  });
+
+  it('離線改的筆記有衝突：清單換成雲端的內容，並可以檢視衝突', async () => {
+    await getOfflineQueue().setAccount('u1');
+    renderNotes('flights');
+    await screen.findByTestId('note-open-1');
+    expect(screen.queryByTestId('expense-conflicts-entry')).toBeNull();
+    const change = { type: 'note.update', method: 'PATCH' as const, path: '/api/trips/trip-1/notes/flights/1', args: { tripId: 'trip-1', section: 'flights', rowId: 1 }, body: { flight_no: 'NH1', expectedVersion: 3 }, base: { flight_no: 'NH1863' } };
+    notes.flights[0] = { ...FLIGHT, flightNo: 'NH9', version: 4 };
+    onWrite = () => { throw new ApiError('STALE_ENTRY', 409); };
+    await act(async () => {
+      await getOfflineQueue().enqueue(change);
+      await getOfflineQueue().flush();
+    });
+    expect(await screen.findByTestId('expense-conflicts-entry')).toHaveTextContent('1 筆同步衝突');
+    expect(await screen.findByText('NH9')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '檢視' }));
+    expect(screen.getByTestId('where')).toHaveTextContent('/trip/trip-1/expense/conflicts');
+    await act(() => getOfflineQueue().logout());
   });
 
   it('Bot 維護的項目打開時不改變；存了才轉成人工維護，舊的分類不會被清掉', async () => {

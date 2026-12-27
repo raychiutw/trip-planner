@@ -194,6 +194,31 @@ export function draftOf(spec: NoteSectionSpec, row: NoteRow | null): NoteFields 
   }));
 }
 
+const toSnake = (field: string) => field.replace(/[A-Z]/g, (m) => '_' + m.toLowerCase());
+const toCamel = (field: string) => field.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
+const renamed = <T>(fields: Record<string, T>, rename: (field: string) => string): Record<string, T> =>
+  Object.fromEntries(Object.entries(fields).map(([field, value]) => [rename(field), value]));
+
+export const snakeNoteFields = <T>(fields: Record<string, T>): Record<string, T> => renamed(fields, toSnake);
+export const camelNoteFields = <T>(fields: Record<string, T>): Record<string, T> => renamed(fields, toCamel);
+
+export function noteBase(section: NoteSection, row: object): NoteFields {
+  return snakeNoteFields(draftOf(NOTE_SECTIONS.find((s) => s.key === section)!, row as NoteRow));
+}
+
+export function noteFieldText(section: NoteSection, snakeField: string, value: unknown): { label: string; text: string } {
+  const key = toCamel(snakeField);
+  const groups = NOTE_SECTIONS.find((s) => s.key === section)?.groups ?? [];
+  const group = groups.find((g) => g.fields.some((f) => f.key === key));
+  const field = group?.fields.find((f) => f.key === key);
+  if (!group || !field) return { label: snakeField, text: value == null ? '' : String(value) };
+  const raw = value == null ? '' : String(value);
+  const text = field.type === 'dateTime' ? raw.replace('T', ' ')
+    : field.type === 'count' && raw === '0' ? ''
+      : field.options?.find((o) => o.value === raw)?.label ?? raw;
+  return { label: `${isAirport(key) ? group.title : ''}${field.label}`, text };
+}
+
 export function changedFields(before: NoteFields, after: NoteFields): NoteFields {
   return Object.fromEntries(Object.entries(after).filter(([key, value]) => value !== before[key]));
 }
@@ -204,6 +229,8 @@ export function missingRequired(spec: NoteSectionSpec, draft: NoteFields): boole
     || (spec.requiredAny !== undefined && spec.requiredAny.every(blank));
 }
 
+const isAirport = (key: string) => key === 'departAirport' || key === 'arriveAirport';
+
 export const isBotManaged = (row: NoteRow): boolean => row.managedBy === 'ai' || (!row.managedBy && row.aiGenerated === 1);
 
 export function filledLines(spec: NoteSectionSpec, row: NoteRow): string[] {
@@ -212,7 +239,7 @@ export function filledLines(spec: NoteSectionSpec, row: NoteRow): string[] {
     const value = text(row, key);
     if (!value || value === title || (type === 'count' && value === '0')) return [];
     const shown = type === 'dateTime' ? shortDateTime(value) : type === 'select' ? options?.find((o) => o.value === value)?.label ?? value : value;
-    const name = key === 'departAirport' || key === 'arriveAirport' ? `${group.title}${label}` : label;
+    const name = isAirport(key) ? `${group.title}${label}` : label;
     return [`${name}：${shown}`];
   }));
 }
