@@ -37,6 +37,7 @@ const listeners = new Set<Listener>();
 const PRESS_LIMIT_MS = 5000;
 const CLICK_WAIT_MS = 300;
 let pressTimer: ReturnType<typeof setTimeout> | undefined;
+const pressed = new Set<number>();
 
 function notify(): void {
   if (pressTimer !== undefined) return;
@@ -47,6 +48,7 @@ function notify(): void {
 function endPress(): void {
   clearTimeout(pressTimer);
   pressTimer = undefined;
+  pressed.clear();
   if (shown !== toasts) notify();
 }
 
@@ -55,21 +57,31 @@ function holdFor(ms: number): void {
   pressTimer = setTimeout(endPress, ms);
 }
 
-const onPress = () => holdFor(PRESS_LIMIT_MS);
-const onRelease = () => holdFor(CLICK_WAIT_MS);
+function onPress({ pointerId }: PointerEvent): void {
+  if (pressed.size === 0) holdFor(PRESS_LIMIT_MS);
+  pressed.add(pointerId);
+}
+
+function onRelease({ pointerId }: PointerEvent): void {
+  if (pressed.delete(pointerId) && pressed.size === 0) holdFor(CLICK_WAIT_MS);
+}
+
+function onClick(): void {
+  if (pressed.size === 0) endPress();
+}
 
 function watchPresses(): void {
   window.addEventListener('pointerdown', onPress, true);
   window.addEventListener('pointerup', onRelease, true);
   window.addEventListener('pointercancel', onRelease, true);
-  window.addEventListener('click', endPress);
+  window.addEventListener('click', onClick);
 }
 
 function unwatchPresses(): void {
   window.removeEventListener('pointerdown', onPress, true);
   window.removeEventListener('pointerup', onRelease, true);
   window.removeEventListener('pointercancel', onRelease, true);
-  window.removeEventListener('click', endPress);
+  window.removeEventListener('click', onClick);
   endPress();
 }
 

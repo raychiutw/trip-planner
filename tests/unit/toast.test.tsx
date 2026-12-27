@@ -43,6 +43,41 @@ describe('手指按著時通知不插進來、也不收走 (#1945)', () => {
     expect(queryByText('沒放開')).toBeTruthy();
   });
 
+  it('兩指按著，第二指放開或點擊時還不插進來，全部放開才出現', () => {
+    const { queryByText } = render(<ToastContainer />);
+    const pointer = (type: string, pointerId: number) => act(() => {
+      const event = new Event(type, { bubbles: true });
+      Object.defineProperty(event, 'pointerId', { value: pointerId });
+      document.body.dispatchEvent(event);
+    });
+    pointer('pointerdown', 1);
+    pointer('pointerdown', 2);
+    act(() => { showToast('兩指', 'info'); });
+    pointer('pointerup', 2);
+    act(() => { fireEvent.click(document.body); });
+    pass(300);
+    expect(queryByText('兩指')).toBeNull();
+    pointer('pointerup', 1);
+    pass(300);
+    expect(queryByText('兩指')).toBeTruthy();
+  });
+
+  it('按著時又多按一指，5 秒上限仍從第一指算起；超過後下一次按照常', () => {
+    const { queryByText } = render(<ToastContainer />);
+    press();
+    act(() => { showToast('等太久', 'info'); });
+    pass(4000);
+    press();
+    pass(1000);
+    expect(queryByText('等太久')).toBeTruthy();
+    press();
+    act(() => { showToast('下一則', 'info'); });
+    expect(queryByText('下一則')).toBeNull();
+    act(() => { fireEvent.pointerUp(document.body); });
+    pass(300);
+    expect(queryByText('下一則')).toBeTruthy();
+  });
+
   it('正在按通知上的按鈕時，通知到時間也不收走', () => {
     const onClick = vi.fn();
     const { getByRole, queryByText } = render(<ToastContainer />);
