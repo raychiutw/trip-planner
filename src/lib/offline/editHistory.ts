@@ -25,8 +25,8 @@ export const stampedConflict = (c: ConflictRecord) => ({ ...withEntered(c, c.id)
 export const undoneEdit = (undone: NewQueuedOp | undefined): StampedEdit[] => (undone ? [withEntered(undone, 0)] : []);
 
 export function lastEntered(queued: readonly QueuedOp[], records: readonly ConflictRecord[]): number {
-  const kept = [...queued.map(stampedOp), ...records.map(stampedConflict)];
-  return Math.max(0, ...kept.flatMap((k) => [k, ...undoneEdit(k.undone)]).flatMap((k) => Object.values(k.entered)));
+  const stamped = [...queued.map(stampedOp), ...records.map(stampedConflict)].flatMap((k) => [k, ...undoneEdit(k.undone)]);
+  return Math.max(0, ...[...stamped, ...queued, ...records].flatMap((k) => Object.values(k.entered ?? {})));
 }
 
 export function changedFields({ body, base, unseen = [] }: Edit): string[] {

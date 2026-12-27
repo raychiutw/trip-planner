@@ -154,7 +154,7 @@ export function describeConflict(c: ConflictRecord, ctx: ConflictViewContext): C
   const view: ConflictView = {
     id: c.id, tripId, entity, entityId,
     kindLabel: '', problem: null, danger: false,
-    title: section ? noteTitle(section, mineView, theirs, base) : pickTitle(c.kind === 'deleteStale' ? theirs : mineView, theirs, base) ?? (entity ? UNTITLED[entity] : '停留點'),
+    title: section ? noteTitle(section, mineView, theirs, base) : pickTitle(c.kind === 'deleteStale' ? theirs : mineView, theirs, c.method === 'PUT' ? {} : base) ?? (entity ? UNTITLED[entity] : '停留點'),
     mineLabel: '你的',
     theirsLabel: updatedBy ? `${updatedBy}的` : '對方的',
     groups: [], autoMerged: null, earlier: null, summary: null, message: null, choices: [], editHref: null,

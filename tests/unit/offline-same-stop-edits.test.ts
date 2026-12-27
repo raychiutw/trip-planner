@@ -697,6 +697,31 @@ describe('離線新增被拒絕', () => {
     expect(await t.sync()).toMatchObject([{ method: 'PUT', body: { ...EXP, amount: 2222, note: '備註二' } }]);
   });
 
+  it('修正又被拒、舊表單把備註改回原樣，裝置時間倒退後再改：存的是最後輸入的', async () => {
+    const now = vi.spyOn(Date, 'now');
+    try {
+      const at = 1_800_000_000_000;
+      now.mockReturnValue(at);
+      const t = await refused();
+      await t.enqueue({ ...create, body: { ...EXP, note: '備註一' } });
+      const [opened] = await t.sync();
+      await t.enqueue({ ...create, body: { ...EXP, note: '備註二' }, base: opened!.body as Record<string, unknown> });
+      await t.inbox.resolve(opened!, 'fixed');
+      await t.sync();
+      const editNote = (note: string, shown: string) => ({ ...patch({ note }), base: { ...EXP, id: 'e1', version: 0, note: shown } });
+      await t.enqueue(editNote('備註一', '備註二'));
+      await t.sync();
+
+      now.mockReturnValue(at - 3_600_000);
+      const reopened = await t.openTab();
+      await reopened.enqueue(editNote('備註三', '備註一'));
+      await reopened.flush();
+      expect(await t.conflicts.list('u1')).toMatchObject([{ method: 'PUT', body: { note: '備註三' } }]);
+    } finally {
+      now.mockRestore();
+    }
+  });
+
   it('修正後的新增還沒送出，用舊表單改成修正後的內容再改回來：存成最後輸入的', async () => {
     const t = await setup({ [EXPENSE]: null });
     const opened = { ...EXP, note: '備註', id: 'e1', version: 0 };

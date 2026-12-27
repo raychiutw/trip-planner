@@ -113,8 +113,9 @@ async function runSequence(seed: number) {
         if (input.stillAsked && writes[f].order === null) problems.push(`${f} 的衝突還沒選就存入 ${String(value)}`);
         const { order, version } = writes[f];
         const hasReplacedShown = inputs.some((i) => i.field === f && i.shownAs === before[f] && (i === input || (i.onOldForm && i.order < input.order)));
-        const hasReplaced = (sinceOldForm(input) && everShown(input).has(before[f])) || inputs.some((i) => i.field === f && i.order < input.order
-          && ((i.landed && i.value === before[f]) || (sinceOldForm(input) && ((i.matched && i.value === before[f]) || ((i.seenVersion >= version || i.value === input.shownAs) && startOf(i) === before[f])))));
+        const hasTypedAgain = inputs.some((i) => i.field === f && i.order > input.order && i.value === value && startOf(i) === before[f]);
+        const hasReplaced = hasTypedAgain || (sinceOldForm(input) && (everShown(input).has(before[f]) || inputs.some((i) => i.field === f && i.order < input.order
+          && (((i.landed || i.matched) && i.value === before[f]) || ((i.seenVersion >= version || i.value === input.shownAs) && startOf(i) === before[f])))));
         const hasReplacedMySave = chosen[f].has(before[f]) || inputs.some((i) => i.field === f && i.order < input.order && i.value === before[f] && input.seenVersion <= (i.savedVersion ?? 0));
         const isShownOnOldForm = isBesideNewer && inputs.some((i) => i.onOldForm && i.order > input.order && i.onForm[f] === value);
         if (input.landed && !isShownOnOldForm) problems.push(`${f}=${String(value)} 已經存好過，又蓋掉 ${String(before[f])}`);

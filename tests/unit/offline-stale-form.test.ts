@@ -371,6 +371,18 @@ describe('剛存好，畫面還是存檔前的內容', () => {
     expect(await t.list()).toMatchObject([{ kind: 'stale', body: { amount: 1000 }, theirs: { amount: 1500 } }]);
   });
 
+  it('旅伴改掉自己存的內容，看著旅伴的內容再改；旅伴又改回自己存過的內容：先問，不直接覆蓋', async () => {
+    const t = await setup('repayment.patch', '/api/trips/t1/repayments/r1', REPAYMENT);
+    await save(t, REPAYMENT, { note: '甲' });
+    const v3 = t.partner({ note: '' });
+    await t.edit(v3, { note: '乙' });
+    t.partner({ note: '甲' });
+    await t.queue.flush();
+
+    expect(t.cloud().note).toBe('甲');
+    expect(await t.list()).toMatchObject([{ kind: 'stale', body: { note: '乙' }, theirs: { note: '甲' } }]);
+  });
+
   it('自己存的還有同一組的另一欄、畫面上看不到：先問，不把舊畫面的幣別當成看過', async () => {
     const t = await setup('repayment.patch', '/api/trips/t1/repayments/r1', REPAYMENT);
     await save(t, REPAYMENT, { amount: 1200, currency: 'USD' });
