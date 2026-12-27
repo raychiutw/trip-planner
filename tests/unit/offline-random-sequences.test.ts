@@ -266,10 +266,13 @@ async function runSequence(seed: number) {
     return values;
   };
   const isBackToStart = (input: Input) => [startOf(input), input.startedFrom].includes(input.value) || (sinceOldForm(input) && everShown(input).has(input.value));
-  const earlierMoney = (f: Field, at: Input) => [at.onForm[f], ...inputs.filter((i) => i.order < at.order && i.field === f).map((i) => i.value), ...chosen[f]];
+  const earlierMoney = (f: Field, at: Input, on?: number) => [at.onForm[f], ...inputs.filter((i) => i.order < at.order && i.field === f && (on === undefined || i.seenVersion === on)).map((i) => i.value), ...chosen[f]];
   const isReplacedByWholeGroup = (input: Input) => MONEY.includes(input.field)
-    && inputs.some((i) => i.order > input.order && MONEY.includes(i.field) && i.onForm[input.field] !== input.value
-      && earlierMoney('amount', i).some((amount) => earlierMoney('splits', i).some((splits) => earlierMoney('splitMethod', i).some((splitMethod) => !isWhole({ amount, splitMethod, splits })))));
+    && inputs.some((i) => {
+      if (i.order <= input.order || !MONEY.includes(i.field) || i.onForm[input.field] === input.value) return false;
+      const [amounts, splits, methods] = (['amount', 'splits', 'splitMethod'] as const).map((f) => earlierMoney(f, i, i.seenVersion === input.seenVersion ? i.seenVersion : undefined));
+      return amounts!.some((amount) => splits!.some((s) => methods!.some((splitMethod) => !isWhole({ amount, splitMethod, splits: s }))));
+    });
   const isKept = async (input: Input) => {
     const items = [...(await queue.listPending()), ...(await conflicts.list('u1'))];
     return items.some((x) => {
@@ -359,6 +362,21 @@ async function runSequence(seed: number) {
       if (chance(0.3)) await actions['選擇']!();
       show('同步後才存舊表單');
       await enqueuePatch(opened, undefined, true);
+    },
+    async 又衝突後看著同一版再改() {
+      const now = await view();
+      if (!now || !row) return;
+      await enqueuePatch(now, [oneOf(MONEY)]);
+      partnerEdits();
+      await actions['同步']!();
+      reload();
+      const opened = await view();
+      if (!opened) return;
+      show('又衝突後看著同一版再改');
+      await enqueuePatch(opened, [oneOf(MONEY)]);
+      partnerEdits();
+      await actions['同步']!();
+      await enqueuePatch(opened, [oneOf(MONEY)], true);
     },
     async 直接存檔() {
       const now = await view();

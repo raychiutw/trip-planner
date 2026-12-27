@@ -20,7 +20,7 @@ const isGone = (c: NewConflict) => c.kind === 'rejected' && c.errorCode === 'DAT
 const canCombine = (c: NewConflict) => c.method === 'PATCH' && (c.kind === 'stale' || isGone(c));
 const isRefusedCreate = (c: NewConflict) => c.kind === 'rejected' && c.method === 'PUT';
 type Target = Pick<NewQueuedOp, 'type' | 'method' | 'path' | 'args'>;
-const editOp = ({ type, method, path, args }: Target, { body, base, entered, seenVersions, unseen }: StampedEdit): NewQueuedOp => ({ type, method, path, args, body, base: base ?? undefined, entered, seenVersions, unseen });
+const editOp = ({ type, method, path, args }: Target, { body, base, entered, seenVersions, typedOn, unseen }: StampedEdit): NewQueuedOp => ({ type, method, path, args, body, base: base ?? undefined, entered, seenVersions, typedOn, unseen });
 
 const bodyOf = (sent: Pick<NewQueuedOp, 'body'>, edit: StampedEdit): Fields => ({ ...pick(asFields(sent.body) ?? {}, ['expectedVersion']), ...(edit.body as Fields) });
 

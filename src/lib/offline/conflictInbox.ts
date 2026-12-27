@@ -44,7 +44,7 @@ function followUp(c: ConflictRecord, choice: ConflictChoice): NewQueuedOp | null
   const mine = choice === 'mine' ? { ...pick(c.base ?? {}, c.fields), ...pick(ours, [...changedFields(c), ...c.fields]) } : pick(ours, autoMergedFields(c));
   const keys = c.theirs ? dirtyFields(c.theirs, mine) : Object.keys(mine);
   if (keys.length === 0) return null;
-  const target = { type: c.type, method: c.method, path: c.path, entered: enteredFor(c, mine), unseen: [], ...(c.args && { args: c.args }) };
+  const target = { type: c.type, method: c.method, path: c.path, entered: enteredFor(c, mine), typedOn: stampedConflict(c).typedOn, unseen: [], ...(c.args && { args: c.args }) };
   if (version === null) return choice === 'mine' ? { ...target, body: c.body, ...(c.base ? { base: c.base } : {}) } : null;
   return { ...target, body: { ...pick(mine, keys), expectedVersion: version }, base: c.theirs ?? undefined };
 }

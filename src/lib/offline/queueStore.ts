@@ -14,6 +14,7 @@ export interface NewQueuedOp {
   undone?: NewQueuedOp;
   entered?: EnteredAt;
   seenVersions?: SeenVersions;
+  typedOn?: SeenVersions;
   unseen?: string[];
   overlaid?: string[];
 }

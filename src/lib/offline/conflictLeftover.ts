@@ -19,8 +19,8 @@ function leftover(record: ConflictRecord, rest: ConflictRecord & StampedEdit, sp
   const fields = record.fields.filter((f) => stillClashes(groupOf(f, spec)));
   if (rest.theirs && record.fields.length > 0 && fields.length === 0) {
     if (unsent.length === 0) return 'empty';
-    const { type, method, path, args, entered } = rest;
-    return { send: { type, method, path, args, entered, ...rebaseOnto(rest, unsent, rest.theirs) } };
+    const { type, method, path, args, entered, typedOn } = rest;
+    return { send: { type, method, path, args, entered, typedOn, ...rebaseOnto(rest, unsent, rest.theirs) } };
   }
   return { keep: { ...rest, fields } };
 }

@@ -77,6 +77,25 @@ describe('同一組的欄位分兩次輸入，第二次看到的是旅伴改過�
     expect(t.cloud()).toMatchObject({ amount: 1000, currency: 'USD', ...exact(300, 700) });
   });
 
+  it('連續三次衝突，後兩次看著同一版先改幣別再改分攤：兩次的輸入都保留', async () => {
+    const v1 = { ...V1, splitMethod: 'equal', splits: [{ memberId: 'a' }, { memberId: 'b' }] };
+    const t = await setup('expense.patch', EXPENSE, v1);
+    await t.edit(v1, { amount: 1500 });
+    const v2 = t.partner(exact(400, 600));
+    await t.queue.flush();
+    await t.edit(v2, { currency: 'USD' });
+    t.partner(exact(450, 550));
+    await t.queue.flush();
+    await t.edit(v2, { splits: exact(300, 700).splits });
+    await t.queue.flush();
+
+    const [conflict] = await t.list();
+    expect({ ...conflict!.base, ...(conflict!.body as object) }).toMatchObject({ amount: 1000, currency: 'USD', ...exact(300, 700) });
+    await t.inbox.resolve(conflict!, 'mine');
+    expect(t.cloud()).toMatchObject({ amount: 1000, currency: 'USD', ...exact(300, 700) });
+    expect(await t.list()).toEqual([]);
+  });
+
   it('還款：付款人與收款人湊成同一人時，用最後一次輸入時畫面上的整組', async () => {
     const v1: Row = { id: 'r1', amount: 500, currency: 'JPY', fromId: 'a', toId: 'b', version: 1 };
     const t = await setup('repayment.patch', '/api/trips/t1/repayments/r1', v1);
