@@ -17,6 +17,7 @@ async function setup(type: string, path: string, start: Row) {
 
 const exact = (a: number, b: number) => ({ splitMethod: 'exact', splits: [{ memberId: 'a', value: a }, { memberId: 'b', value: b }] });
 const EXPENSE = '/api/trips/t1/expenses/e1';
+const REPAYMENT: Row = { id: 'r1', amount: 1000, currency: 'JPY', fromId: 'a', toId: 'b', note: '', version: 1 };
 const V1: Row = { id: 'e1', title: '晚餐', payerId: 'a', amount: 1000, currency: 'JPY', ...exact(500, 500), version: 1 };
 
 describe('同一組的欄位分兩次輸入，第二次看到的是旅伴改過的內容', () => {
@@ -268,5 +269,76 @@ describe('第一次的修改還在等你選，又存了一次舊畫面', () => {
 
     expect(t.cloud().title).toBe('D');
     expect(await t.list()).toEqual([]);
+  });
+});
+
+describe('剛存好，畫面還是存檔前的內容', () => {
+  const save = async (t: Awaited<ReturnType<typeof setup>>, shown: Row, changes: Record<string, unknown>) => {
+    await t.edit(shown, changes);
+    await t.queue.flush();
+  };
+
+  it('再存一次同樣的金額，接著改回原值：雲端存成原值', async () => {
+    const t = await setup('expense.patch', EXPENSE, V1);
+    const all = { splitMethod: 'equal', splits: [{ memberId: 'a' }, { memberId: 'b' }] };
+    const v1 = t.partner(all);
+    await save(t, v1, { amount: 1200 });
+    await t.edit(v1, { amount: 1200 });
+    await t.edit({ ...v1, amount: 1200 }, { amount: 1000 });
+    await t.queue.flush();
+
+    expect(t.cloud()).toMatchObject({ amount: 1000, ...all });
+    expect(await t.list()).toEqual([]);
+  });
+
+  it('重開分頁後，仍知道雲端的內容是自己存的', async () => {
+    const t = await setup('repayment.patch', '/api/trips/t1/repayments/r1', REPAYMENT);
+    await save(t, REPAYMENT, { note: 'A' });
+    const { queue } = await t.openQueue();
+    for (const [note, next] of [['', 'A'], ['A', '']]) {
+      await queue.enqueue({ type: 'repayment.patch', method: 'PATCH', path: '/api/trips/t1/repayments/r1', body: { note: next, expectedVersion: 1 }, base: { ...REPAYMENT, note } });
+    }
+    await queue.flush();
+
+    expect(t.cloud().note).toBe('');
+    expect(await t.list()).toEqual([]);
+  });
+
+  it('旅伴在自己存好之後又改過：先問，不直接覆蓋', async () => {
+    const t = await setup('repayment.patch', '/api/trips/t1/repayments/r1', REPAYMENT);
+    await save(t, REPAYMENT, { amount: 1200 });
+    await t.edit(REPAYMENT, { amount: 1200 });
+    await t.edit({ ...REPAYMENT, amount: 1200 }, { amount: 1000 });
+    t.partner({ amount: 1500 });
+    await t.queue.flush();
+
+    expect(t.cloud().amount).toBe(1500);
+    expect(await t.list()).toMatchObject([{ kind: 'stale', body: { amount: 1000 }, theirs: { amount: 1500 } }]);
+  });
+
+  it('自己存的還有同一組的另一欄、畫面上看不到：先問，不把舊畫面的幣別當成看過', async () => {
+    const t = await setup('repayment.patch', '/api/trips/t1/repayments/r1', REPAYMENT);
+    await save(t, REPAYMENT, { amount: 1200, currency: 'USD' });
+    await t.edit(REPAYMENT, { amount: 1200 });
+    await t.edit({ ...REPAYMENT, amount: 1200 }, { amount: 1000 });
+    await t.queue.flush();
+
+    expect(t.cloud()).toMatchObject({ amount: 1200, currency: 'USD' });
+    expect(await t.list()).toMatchObject([{ kind: 'stale', body: { amount: 1000 }, theirs: { amount: 1200, currency: 'USD' } }]);
+  });
+
+  it('更早的修改還在衝突清單，之後改了又改回原樣：不拿更早的修改來問', async () => {
+    const v1 = { ...V1, title: 'X' };
+    const t = await setup('expense.patch', EXPENSE, v1);
+    await t.edit(v1, { title: 'A', note: '我' });
+    const v2 = t.partner({ note: '旅伴' });
+    await t.queue.flush();
+    await t.edit(v2, { title: 'B', payerId: 'b' });
+    await t.edit({ ...v2, title: 'B', payerId: 'b' }, { title: 'X' });
+    t.partner({ title: 'C', payerId: 'c' });
+    await t.queue.flush();
+
+    expect(await t.list()).toMatchObject([{ fields: ['note', 'payerId'], body: { note: '我', payerId: 'b' } }]);
+    expect((await t.list())[0]!.body).not.toHaveProperty('title');
   });
 });

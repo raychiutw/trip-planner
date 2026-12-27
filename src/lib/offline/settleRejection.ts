@@ -9,7 +9,7 @@ import { sameRow } from './sameRecord';
 import { rebaseOnto, staleFields, withoutLanded } from './rebase';
 
 export type RejectionOutcome =
-  | { outcome: 'synced'; response?: unknown; wroteToServer: boolean }
+  | { outcome: 'synced'; response?: unknown; wroteToServer: boolean; sent?: QueuedOp }
   | { outcome: 'retryLater'; error: unknown; op: QueuedOp }
   | { outcome: 'requeue'; op: QueuedOp }
   | { outcome: 'conflict'; conflict: NewConflict }
@@ -91,7 +91,7 @@ export async function settleRejection(original: QueuedOp, rejection: ApiError, s
     }
     if (resends === MAX_RESENDS) return { outcome: 'retryLater', error, op };
     try {
-      return { outcome: 'synced', response: await send(op), wroteToServer: true };
+      return { outcome: 'synced', response: await send(op), wroteToServer: true, sent: op };
     } catch (e) {
       if (isDelete && (e as ApiError).status === 404) return { outcome: 'synced', wroteToServer: true };
       if (isRetryable(e)) return { outcome: 'retryLater', error: e, op };

@@ -31,12 +31,25 @@ export interface QueueChange {
   remove?: readonly number[];
 }
 
+export type SavedFields = Record<string, { value: unknown; version: number }>;
+type SavedRows = Record<string, SavedFields>;
+
+const MAX_SAVED_ROWS = 200;
+
+function withSavedRow(rows: SavedRows, path: string, fields: SavedFields | null): SavedRows {
+  const { [path]: before, ...others } = rows;
+  if (!fields) return others;
+  return Object.fromEntries([...Object.entries(others).slice(1 - MAX_SAVED_ROWS), [path, { ...before, ...fields }]]);
+}
+
 export interface OfflineQueueStore {
   list(accountId: string): Promise<QueuedOp[]>;
   append(accountId: string, op: NewQueuedOp): Promise<QueuedOp>;
   replace(accountId: string, op: QueuedOp): Promise<void>;
   remove(accountId: string, seq: number): Promise<void>;
   apply(accountId: string, change: QueueChange): Promise<void>;
+  savedFields(accountId: string, path: string): Promise<SavedFields>;
+  rememberSaved(accountId: string, path: string, fields: SavedFields | null): Promise<void>;
   clear(accountId: string): Promise<void>;
   getAccountId(): Promise<string | null>;
   setAccountId(accountId: string | null): Promise<void>;
@@ -46,6 +59,7 @@ export function createMemoryQueueStore(): OfflineQueueStore {
   let ops: QueuedOp[] = [];
   let nextSeq = 1;
   let accountId: string | null = null;
+  const saved = new Map<string, SavedRows>();
   const add = (id: string, op: NewQueuedOp): QueuedOp => {
     const queued: QueuedOp = { ...op, seq: nextSeq++, accountId: id, createdAt: new Date().toISOString() };
     ops.push(queued);
@@ -63,7 +77,12 @@ export function createMemoryQueueStore(): OfflineQueueStore {
         .map((op) => (put && op.accountId === id && op.seq === put.seq ? { ...put, accountId: id } : op));
       if (append) add(id, append);
     },
-    async clear(id) { ops = ops.filter((op) => op.accountId !== id); },
+    async savedFields(id, path) { return structuredClone(saved.get(id)?.[path] ?? {}); },
+    async rememberSaved(id, path, fields) { saved.set(id, structuredClone(withSavedRow(saved.get(id) ?? {}, path, fields))); },
+    async clear(id) {
+      ops = ops.filter((op) => op.accountId !== id);
+      saved.delete(id);
+    },
     async getAccountId() { return accountId; },
     async setAccountId(id) { accountId = id; },
   };
@@ -73,6 +92,7 @@ const DB_NAME = 'tripline-offline-queue';
 const OPS = 'ops';
 const META = 'meta';
 const KEY_ACCOUNT = 'accountId';
+const savedKey = (accountId: string) => `saved:${accountId}`;
 
 export function createIdbQueueStore(opts: { indexedDB?: IDBFactory } = {}): OfflineQueueStore {
   let dbPromise: Promise<IDBDatabase> | null = null;
@@ -140,8 +160,20 @@ export function createIdbQueueStore(opts: { indexedDB?: IDBFactory } = {}): Offl
         if (append) store.add({ ...append, accountId, createdAt: new Date().toISOString() });
       });
     },
+    async savedFields(accountId, path) {
+      const rows = await run([META], 'readonly', (tx) => tx.objectStore(META).get(savedKey(accountId)));
+      return (rows as SavedRows | undefined)?.[path] ?? {};
+    },
+    async rememberSaved(accountId, path, fields) {
+      await run([META], 'readwrite', (tx) => {
+        const store = tx.objectStore(META);
+        const req = store.get(savedKey(accountId));
+        req.onsuccess = () => { store.put(withSavedRow((req.result as SavedRows | undefined) ?? {}, path, fields), savedKey(accountId)); };
+      });
+    },
     async clear(accountId) {
-      await run([OPS], 'readwrite', (tx) => {
+      await run([OPS, META], 'readwrite', (tx) => {
+        tx.objectStore(META).delete(savedKey(accountId));
         const req = tx.objectStore(OPS).index(KEY_ACCOUNT).openCursor(accountId);
         req.onsuccess = () => {
           const cursor = req.result;

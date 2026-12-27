@@ -73,6 +73,24 @@ describe.each(adapters)('離線佇列儲存（%s）', (_name, make) => {
     await store.setAccountId(null);
     expect(await store.getAccountId()).toBeNull();
   });
+
+  it('記住自己存好的欄位：同一筆逐欄更新，別的帳號看不到，清除帳號時一起清掉', async () => {
+    const store = make();
+    await store.rememberSaved('u1', '/1', { amount: { value: 1200, version: 2 }, note: { value: '我', version: 2 } });
+    await store.rememberSaved('u1', '/1', { amount: { value: 1300, version: 3 } });
+    await store.rememberSaved('u1', '/2', { amount: { value: 5, version: 9 } });
+
+    expect(await store.savedFields('u1', '/1')).toEqual({ amount: { value: 1300, version: 3 }, note: { value: '我', version: 2 } });
+    expect(await store.savedFields('u2', '/1')).toEqual({});
+
+    await store.rememberSaved('u1', '/2', null);
+    expect(await store.savedFields('u1', '/2')).toEqual({});
+
+    await store.setAccountId('u1');
+    await store.clear('u1');
+    expect(await store.savedFields('u1', '/1')).toEqual({});
+    expect(await store.getAccountId()).toBe('u1');
+  });
 });
 
 describe('IndexedDB 儲存跨實例保留', () => {

@@ -8,7 +8,7 @@ import { createEditStamper } from './editStamper';
 import { asFields } from './fieldMerge';
 import { createInProcessLock, type OfflineLock } from './offlineLock';
 import type { NewQueuedOp, OfflineQueueStore, QueuedOp } from './queueStore';
-import { versionOf } from './rowVersion';
+import { rowPath, versionOf } from './rowVersion';
 import { createSavedEdits } from './savedEdits';
 import { createSyncedRows } from './syncedRows';
 
@@ -88,7 +88,7 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
   const sendQueued = async (accountId: string, hasLoggedOut: () => boolean): Promise<FlushResult> => {
     const isCurrent = () => snapshot.accountId === accountId && !hasLoggedOut();
     const canSend = () => isCurrent() && !snapshot.paused;
-    const deliver = createDelivery({ ...records, send, onConflict: (conflict, op) => { if (isCurrent()) onConflict?.(conflict, op); } });
+    const deliver = createDelivery({ ...records, send, settleDropped: savedEdits.settleDropped, onConflict: (conflict, op) => { if (isCurrent()) onConflict?.(conflict, op); } });
     await stamper.adoptOlderFormat(accountId);
     let synced = 0;
     const rejected: OfflineRejection[] = [];
@@ -110,9 +110,10 @@ export function createOfflineQueue({ send, store, ops, onRejected, onSynced, loc
         if (isCurrent()) onRejected?.(rejection);
         continue;
       }
-      const { saved, response, wroteToServer } = delivery;
-      await savedEdits.settleSaved(accountId, stamper.withLastStamp(saved), { seq: op.seq, wroteToServer, version: versionOf(asFields(response)?.version) }).catch(() => undefined);
+      const { saved, response, wroteToServer, sent } = delivery;
+      await savedEdits.settleSaved(accountId, stamper.withLastStamp(saved), { seq: op.seq, wroteToServer, sent, version: versionOf(asFields(response)?.version) }).catch(() => undefined);
       if (op.method === 'DELETE') await savedEdits.dropConflicts(accountId, op.path).catch(() => undefined);
+      if (op.method === 'DELETE' || op.method === 'PUT') await store.rememberSaved(accountId, rowPath(op.path), null).catch(() => undefined);
       await store.remove(accountId, op.seq);
       synced++;
       await syncedRows.apply(accountId, op, response);

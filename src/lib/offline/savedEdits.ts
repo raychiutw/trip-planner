@@ -2,11 +2,13 @@ import { withoutSaved } from './conflictLeftover';
 import { changedFields, splitBySave, stampedOp, withEntered, type StampedEdit } from './editHistory';
 import { pick } from './fieldMerge';
 import type { OfflineRecords } from './offlineRecords';
-import type { NewQueuedOp } from './queueStore';
-import { rowPath, withoutVersion } from './rowVersion';
+import type { NewQueuedOp, QueuedOp } from './queueStore';
+import { bodyVersion, rowPath, withoutVersion } from './rowVersion';
+
+export type SavedEdits = ReturnType<typeof createSavedEdits>;
 
 export function createSavedEdits({ store, conflicts, specOf }: OfflineRecords) {
-  const settleSaved = async (accountId: string, done: NewQueuedOp & StampedEdit, { seq, wroteToServer = true, version }: { seq?: number; wroteToServer?: boolean; version?: number | null } = {}): Promise<boolean> => {
+  const settleSaved = async (accountId: string, done: NewQueuedOp & StampedEdit, { seq, wroteToServer = true, sent = done, version }: { seq?: number; wroteToServer?: boolean; sent?: NewQueuedOp; version?: number | null } = {}): Promise<boolean> => {
     if (done.method !== 'PATCH') return false;
     const groups = specOf(done.type)?.rebase?.fieldGroups ?? [];
     const mine = wroteToServer ? pick(withoutVersion(done.body), changedFields(done)) : {};
@@ -21,6 +23,10 @@ export function createSavedEdits({ store, conflicts, specOf }: OfflineRecords) {
       const left = afterMySave({ ...edit, body, unseen: [...(edit.unseen ?? []), ...reopened] }, reopened);
       return settled.length > 0 && changedFields(left).length === 0 ? undefined : left;
     };
+    const expected = bodyVersion(done.body);
+    const savedVersion = version ?? (expected === null ? null : expected + 1);
+    const written = pick(mine, Object.keys(withoutVersion(sent.body)));
+    if (savedVersion !== null && Object.keys(written).length > 0) await store.rememberSaved(accountId, done.path, Object.fromEntries(Object.entries(written).map(([f, value]) => [f, { value, version: savedVersion }])));
     for (const queued of await store.list(accountId)) {
       if (queued.seq === seq || rowPath(queued.path) !== done.path) continue;
       const left = queued.method === 'PATCH' ? withoutDone(stampedOp(queued)) : afterMySave({ ...queued, undone: queued.undone && withoutDone(queued.undone) });
@@ -47,10 +53,17 @@ export function createSavedEdits({ store, conflicts, specOf }: OfflineRecords) {
     return sending;
   };
 
+  const settleDropped = async (accountId: string, op: QueuedOp, next: Pick<NewQueuedOp, 'body'>): Promise<void> => {
+    if (op.method !== 'PATCH') return;
+    const { body, entered, ...edit } = stampedOp(op);
+    const dropped = Object.keys(entered).filter((f) => !(f in withoutVersion(next.body)));
+    if (dropped.length > 0) await settleSaved(accountId, { ...edit, body: pick(withoutVersion(body), dropped), entered: pick(entered, dropped) }, { seq: op.seq, wroteToServer: false });
+  };
+
   const dropConflicts = async (accountId: string, path: string) => {
     const gone = ((await conflicts?.list(accountId)) ?? []).filter((c) => rowPath(c.path) === rowPath(path));
     if (gone.length > 0) await conflicts?.apply(accountId, { remove: gone.map((c) => c.id) });
   };
 
-  return { settleSaved, dropConflicts };
+  return { settleSaved, settleDropped, dropConflicts };
 }
