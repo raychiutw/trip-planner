@@ -15,7 +15,7 @@ import { FormGroup, FormRow } from '../components/form/FormRows';
 import AskBotPanel from '../components/bot/AskBotPanel';
 import PoiHealthSection, { POI_HEALTH_LABEL } from '../components/trip/PoiHealthSection';
 import { jsonData, typedApiRaw } from '../lib/api/typed';
-import { formatBotAttribution } from '../lib/botAttribution';
+import { formatCheckedAt } from '../lib/botAttribution';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useNavigateBack } from '../hooks/useNavigateBack';
@@ -41,15 +41,12 @@ interface Finding {
   actionTarget?: { day?: number; entryId?: number };
 }
 
-type Group = Dimension | 'other';
-
-const GROUPS: readonly { key: Group; label: string; icon: string; tone: string }[] = [
-  { key: 'timing', label: '時間', icon: 'clock', tone: 'accent' },
-  { key: 'distance', label: '移動', icon: 'car', tone: 'caramel' },
-  { key: 'meals', label: '餐飲', icon: 'utensils', tone: 'cocoa' },
-  { key: 'sights', label: '景點', icon: 'location-pin', tone: 'accent' },
-  { key: 'hotel', label: '住宿', icon: 'hotel', tone: 'caramel' },
-  { key: 'other', label: '其他', icon: 'pulse', tone: 'neutral' },
+const DIMENSIONS: readonly { key: Dimension; label: string }[] = [
+  { key: 'timing', label: '時間' },
+  { key: 'distance', label: '移動' },
+  { key: 'meals', label: '餐飲' },
+  { key: 'sights', label: '景點' },
+  { key: 'hotel', label: '住宿' },
 ];
 
 interface HealthReport {
@@ -63,11 +60,19 @@ interface HealthReport {
   generatedAt?: string | null;
 }
 
-const SEVERITIES: readonly { key: Severity; label: string }[] = [
-  { key: 'high', label: '高優先' },
-  { key: 'medium', label: '中等' },
-  { key: 'low', label: '低' },
+const SEVERITIES: readonly { key: Severity; label: string; note: string; icon: string }[] = [
+  { key: 'high', label: '高優先', note: '會影響行程能不能成行', icon: 'warning' },
+  { key: 'medium', label: '中等', note: '體驗會打折，建議調整', icon: 'exclamation' },
+  { key: 'low', label: '低', note: '有空再看', icon: 'info-mark' },
 ];
+
+const severityOf = (finding: Finding): Severity =>
+  SEVERITIES.some((s) => s.key === finding.severity) ? finding.severity : 'medium';
+
+const findingMeta = (finding: Finding) => [
+  typeof finding.actionTarget?.day === 'number' && `Day ${finding.actionTarget.day}`,
+  DIMENSIONS.find((d) => d.key === finding.dimension)?.label,
+].filter(Boolean).join(' · ');
 
 const SCOPED_STYLES = `
 .tp-ai-health-shell { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; min-height: 100%; background: var(--color-background); }
@@ -77,12 +82,35 @@ const SCOPED_STYLES = `
 }
 .tp-ai-health-body .tp-brand-hero { margin: 0 0 22px; }
 .tp-ai-health-poi-counts { display: flex; flex-wrap: wrap; gap: 8px; }
-.tp-ai-health-icon { flex: none; align-self: flex-start; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--tone); color: var(--tone-fg); }
-.tp-ai-health-icon .svg-icon { width: 22px; height: 22px; }
-.tp-ai-health-results .tp-form-line { padding-block: 14px; }
-.tp-ai-health-results .tp-form-line-label b { font-weight: 600; }
-.tp-ai-health-results .tp-form-line-label small { margin-top: 2px; line-height: 1.5; }
-.tp-ai-health-results .tp-ai-health-goto { color: var(--color-accent-text); font-weight: 600; }
+.tp-ai-health-summary { margin: 0 4px 16px; }
+.tp-ai-health-summary h2 { margin: 0; font-size: var(--font-size-title); font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; }
+.tp-ai-health-summary p { margin: 2px 0 0; font-size: var(--font-size-subheadline); color: var(--color-muted); overflow-wrap: anywhere; }
+[data-severity="high"] { --sev-solid: var(--color-destructive); --sev-on: var(--color-accent-foreground); --sev-bg: var(--color-destructive-bg); --sev-text: var(--color-destructive); }
+[data-severity="medium"] { --sev-solid: var(--color-warning); --sev-on: var(--color-foreground); --sev-bg: var(--color-warning-bg); --sev-text: var(--color-warning-deep); }
+[data-severity="low"] { --sev-solid: var(--color-success-deep); --sev-on: var(--color-accent-foreground); --sev-bg: var(--color-success-bg); --sev-text: var(--color-success-deep); }
+body.dark [data-severity="medium"] { --sev-on: var(--color-accent-foreground); }
+.tp-ai-health-icon { flex: none; align-self: flex-start; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--sev-solid); color: var(--sev-on); }
+.tp-ai-health-icon .svg-icon { width: 20px; height: 20px; }
+.tp-ai-health-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 6em), 1fr)); gap: 10px; margin-bottom: 22px; font-size: var(--font-size-subheadline); }
+.tp-ai-health-tile { display: grid; gap: 8px; min-width: 0; padding: 12px; border: 0; border-radius: 22px; background: var(--sev-bg); color: var(--sev-text); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.tp-ai-health-tile-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tp-ai-health-tile b { font-size: var(--font-size-title); line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--color-foreground); }
+.tp-ai-health-tile[aria-pressed="true"] { background: var(--sev-solid); color: var(--sev-on); }
+.tp-ai-health-tile[aria-pressed="true"] b { color: inherit; }
+.tp-ai-health-tile[aria-pressed="true"] .tp-ai-health-icon { background: var(--sev-on); color: var(--sev-solid); }
+.tp-ai-health-tile:disabled { cursor: default; }
+.tp-ai-health-tile:focus-visible { outline: 2px solid var(--color-focus-ring); outline-offset: 2px; }
+.tp-ai-health-group { margin: 0 0 22px; }
+.tp-ai-health-group h3 { margin: 0 6px 8px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; font-size: var(--font-size-title3); font-weight: 700; color: var(--sev-text); }
+.tp-ai-health-group h3 small { font-size: var(--font-size-footnote); font-weight: 400; color: var(--color-muted); }
+.tp-ai-health-group .tp-form-line { padding-block: 14px; }
+.tp-ai-health-group .tp-form-group-card > * + *::before { left: 60px; }
+.tp-ai-health-finding { display: grid; gap: 2px; }
+.tp-ai-health-finding b { font-weight: 600; }
+.tp-ai-health-finding > span { font-size: var(--font-size-subheadline); line-height: 1.45; color: var(--color-muted); }
+.tp-ai-health-finding > .tp-ai-health-meta { font-size: var(--font-size-footnote); }
+.tp-ai-health-finding > .tp-ai-health-suggestion { margin-top: 4px; color: var(--color-foreground); }
+.tp-ai-health-suggestion b { margin-right: 6px; color: var(--sev-text); }
 .tp-ai-health-ok { display: inline-flex; color: var(--color-accent-text); }
 .tp-ai-health-ok .svg-icon { width: 20px; height: 20px; }
 .tp-ai-health-empty { display: grid; justify-items: center; gap: 8px; padding: 40px 16px; text-align: center; }
@@ -113,6 +141,7 @@ export default function TripHealthCheckPage() {
   const [trip, setTrip] = useState<TripSummary | null>(null);
   const [report, setReport] = useState<HealthReport | null>(null);
   const [initialLoading, setInitialLoading] = useState(true);
+  const [onlySeverity, setOnlySeverity] = useState<Severity | null>(null);
   const [readState, setReadState] = useState<{ tripId?: string; status: 'loading' | 'fresh' | 'error' }>({
     tripId, status: 'loading',
   });
@@ -128,6 +157,7 @@ export default function TripHealthCheckPage() {
     setReadState({ tripId, status: 'loading' });
     setInitialLoading(true);
     setTrip(null);
+    setOnlySeverity(null);
     return () => { request.current++; };
   }, [tripId]);
 
@@ -202,7 +232,7 @@ export default function TripHealthCheckPage() {
   const hasNoIssues = !hasResults && visibleReport?.status === 'completed';
   const hasReport = hasResults || hasNoIssues;
   const reportTime = visibleReport?.generatedAt || visibleReport?.completedAt || visibleReport?.createdAt;
-  const source = hasReport ? formatBotAttribution(visibleReport?.sourceBotName, reportTime) : null;
+  const source = hasReport ? formatCheckedAt(visibleReport?.sourceBotName, reportTime) : null;
 
   const poiAttention = poiHealth.status === 'ready' ? poiHealth.data.closed + poiHealth.data.missing : null;
   let resultTitle = '看起來沒有問題';
@@ -216,13 +246,17 @@ export default function TripHealthCheckPage() {
       ))}
     </div>
   );
-  const groups = GROUPS.map((group) => ({
-    ...group,
-    findings: SEVERITIES.flatMap((severity) => findings
-      .filter((f) => f.severity === severity.key && (f.dimension ?? 'other') === group.key)
-      .map((f) => ({ ...f, severityLabel: severity.label }))),
+  const groups = SEVERITIES.map((severity) => ({
+    ...severity,
+    findings: findings.filter((f) => severityOf(f) === severity.key),
   }));
-  const clean = findings.every((f) => f.dimension) ? groups.filter((g) => g.key !== 'other' && g.findings.length === 0) : [];
+  const shown = groups.find((g) => g.key === onlySeverity && g.findings.length > 0)?.key;
+  const summary = (
+    <>
+      {source && <span data-testid="ai-health-source">{source}</span>}
+      {poiHealth.status === 'ready' && `${source ? ' · ' : ''}${poiHealth.data.dayCount} 天、${poiHealth.data.stopCount} 個停留點`}
+    </>
+  );
   const poiSection = !initialLoading && (
     <PoiHealthSection
       read={poiHealth}
@@ -248,27 +282,26 @@ export default function TripHealthCheckPage() {
 
         {initialLoading && (
           <div data-testid="ai-health-skeleton" role="status" aria-busy="true" aria-label="載入中">
+            <div className="tp-ai-health-skel" style={{ height: 56, marginBottom: 16 }} />
+            <div className="tp-ai-health-skel" style={{ height: 88, marginBottom: 22 }} />
             <div className="tp-ai-health-skel" style={{ height: 150, marginBottom: 22 }} />
-            <div className="tp-ai-health-skel" style={{ height: 76, marginBottom: 22 }} />
-            <div className="tp-ai-health-skel" style={{ height: 76, marginBottom: 22 }} />
           </div>
         )}
 
-        {hasReport && (
+        {hasResults && (
+          <div className="tp-ai-health-summary" data-testid="ai-health-summary">
+            <h2>{resultTitle}</h2>
+            <p>{summary}</p>
+          </div>
+        )}
+        {hasNoIssues && (
           <BrandHero
             titleLevel={2}
             testId="ai-health-hero"
             eyebrow="檢查結果"
             eyebrowIcon="pulse"
             title={resultTitle}
-            subtitle={(
-              <>
-                {source && <span data-testid="ai-health-source">{source}</span>}
-                {poiHealth.status === 'ready' && `${source ? ' · ' : ''}${poiHealth.data.dayCount} 天、${poiHealth.data.stopCount} 個停留點`}
-              </>
-            )}
-            stats={hasResults ? SEVERITIES.map(({ key, label }) => ({ label, value: findings.filter((f) => f.severity === key).length })) : undefined}
-            statsLabel="建議數量"
+            subtitle={summary}
             action={poiCounts || undefined}
           />
         )}
@@ -286,54 +319,81 @@ export default function TripHealthCheckPage() {
           </div>
         )}
 
-        {hasReport && (
-          <div className="tp-ai-health-results" data-testid={hasResults ? 'ai-health-results' : 'ai-health-noissues'}>
-            {groups.map((group) => group.findings.length > 0 && (
-              <FormGroup key={group.key} title={group.label} testId={`ai-health-group-${group.key}`}>
-                {group.findings.map((f, idx) => {
-                  const icon = <span className="tp-ai-health-icon" data-tone={group.tone} aria-hidden="true"><Icon name={group.icon} /></span>;
-                  let onPress: (() => void) | undefined;
-                  let goto: string | undefined;
-                  if (typeof f.actionTarget?.entryId === 'number') {
-                    onPress = () => goToEntry(f.actionTarget!.entryId!, f.actionTarget!.day);
-                    goto = '前往停留點';
-                  } else if (typeof f.actionTarget?.day === 'number') {
-                    onPress = () => goToDay(f.actionTarget!.day!);
-                    goto = `前往 Day ${f.actionTarget.day}`;
-                  }
-                  return (
-                    <FormRow
-                      key={idx}
-                      leading={icon}
-                      label={<b>{f.title}</b>}
-                      detail={(
-                        <>
-                          {f.severityLabel}{f.description && ` · ${f.description}`}
-                          {f.suggestion && <small>建議：{f.suggestion}</small>}
-                          {goto && <small className="tp-ai-health-goto">{goto}</small>}
-                        </>
-                      )}
-                      onPress={onPress}
-                      testId={`ai-health-finding-${group.key}-${idx}`}
-                    />
-                  );
-                })}
-              </FormGroup>
+        {hasResults && (
+          <div data-testid="ai-health-results">
+            <div className="tp-ai-health-tiles" role="group" aria-label="依優先程度篩選">
+              {groups.map((group) => (
+                <button
+                  key={group.key}
+                  type="button"
+                  className="tp-ai-health-tile"
+                  data-severity={group.key}
+                  aria-pressed={shown === group.key}
+                  aria-label={`${group.label}，${group.findings.length} 件`}
+                  disabled={group.findings.length === 0}
+                  onClick={() => setOnlySeverity(shown === group.key ? null : group.key)}
+                  data-testid={`ai-health-tile-${group.key}`}
+                >
+                  <span className="tp-ai-health-tile-top">
+                    <span className="tp-ai-health-icon"><Icon name={group.icon} /></span>
+                    <b>{group.findings.length}</b>
+                  </span>
+                  <span>{group.label}</span>
+                </button>
+              ))}
+            </div>
+            {groups.map((group) => group.findings.length > 0 && (!shown || shown === group.key) && (
+              <section key={group.key} className="tp-ai-health-group" role="group" aria-labelledby={`ai-health-${group.key}`} data-severity={group.key} data-testid={`ai-health-group-${group.key}`}>
+                <h3><span id={`ai-health-${group.key}`}>{group.label}</span><small>{group.note}</small></h3>
+                <div className="tp-form-group-card">
+                  {group.findings.map((f, idx) => {
+                    const { day, entryId } = f.actionTarget ?? {};
+                    let onPress: (() => void) | undefined;
+                    let goto: string | undefined;
+                    if (typeof entryId === 'number') {
+                      onPress = () => goToEntry(entryId, day);
+                      goto = '前往停留點';
+                    } else if (typeof day === 'number') {
+                      onPress = () => goToDay(day);
+                      goto = `前往 Day ${day}`;
+                    }
+                    const meta = findingMeta(f);
+                    return (
+                      <FormRow
+                        key={idx}
+                        leading={<span className="tp-ai-health-icon" aria-hidden="true"><Icon name={group.icon} /></span>}
+                        label={(
+                          <span className="tp-ai-health-finding">
+                            <b>{f.title}</b>
+                            {meta && <span className="tp-ai-health-meta">{meta}</span>}
+                            {f.description && <span>{f.description}</span>}
+                            {f.suggestion && <span className="tp-ai-health-suggestion"><b>建議</b>{f.suggestion}</span>}
+                            {goto && <span className="sr-only">{goto}</span>}
+                          </span>
+                        )}
+                        onPress={onPress}
+                        testId={`ai-health-finding-${group.key}-${idx}`}
+                      />
+                    );
+                  })}
+                </div>
+              </section>
             ))}
-            {hasResults && askBot}
           </div>
         )}
-        {!hasResults && !initialLoading && askBot}
+        {hasNoIssues && (
+          <div data-testid="ai-health-noissues">
+            <FormGroup title="五個面向" testId="ai-health-clean">
+              {DIMENSIONS.map((dimension) => (
+                <FormRow key={dimension.key} label={dimension.label} accessory={<span className="tp-ai-health-ok" role="img" aria-label="沒有問題"><Icon name="check" /></span>} />
+              ))}
+            </FormGroup>
+          </div>
+        )}
+        {!hasReport && !initialLoading && askBot}
 
         {poiSection}
-
-        {hasReport && clean.length > 0 && (
-          <FormGroup title="沒有問題" testId="ai-health-clean">
-            {clean.map((group) => (
-              <FormRow key={group.key} label={group.label} accessory={<span className="tp-ai-health-ok" role="img" aria-label="沒有問題"><Icon name="check" /></span>} />
-            ))}
-          </FormGroup>
-        )}
+        {hasReport && askBot}
       </div>
     </div>
   );

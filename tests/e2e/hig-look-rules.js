@@ -55,7 +55,7 @@ async function lookViolations(page) {
         if (/gradient/.test(s.backgroundImage)) shapes.add(`${name(el)} 漸層`);
         const left = parseFloat(s.borderLeftWidth);
         if (left >= 2 && left > parseFloat(s.borderRightWidth)) shapes.add(`${name(el)} 左邊框 ${left}px`);
-        if (ownText && isRed(s.color) && !red.test(text(el)) && !red.test(text(el.parentElement))) reds.add(`${name(el)}「${text(el)}」`);
+        if (ownText && isRed(s.color) && !el.closest('[data-severity=high]') && !red.test(text(el)) && !red.test(text(el.parentElement))) reds.add(`${name(el)}「${text(el)}」`);
 
         if (!el.matches('button, a[href], summary, [role=button]') || el.matches(notButtons)) continue;
         const surface = rgba(s.backgroundColor)[3] > 0 || (parseFloat(s.borderTopWidth) > 0 && rgba(s.borderTopColor)[3] > 0);

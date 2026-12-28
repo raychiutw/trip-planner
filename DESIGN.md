@@ -793,38 +793,33 @@ owner 2026-07-18「6 條全接」+ 2026-07-21「桌機三欄 shell panel 化」�
 |-------|----|
 | loading | skeleton（`ai-health-skeleton`） |
 | empty (`report === null`) | `tp-ai-health-empty` block + sparkle bubble；可寫入的成員看到「尚未健檢過此行程」並引導請 Bot 處理，檢視成員（viewer）只看到「尚未有健檢報告」 |
-| 有 findings | severity-grouped findings（高/中/低），hero meta 標示「由 〈Bot〉 產生於 〈日期〉」與建議數 |
-| completed 且 `findings.length===0` | 標題「看起來沒有問題」；有景點要處理時是「N 個景點要留意」，景點狀態讀取中或失敗時是「行程安排沒有建議」（#1923） |
+| 有 findings | 標題「N 件事可以調整」、檢查時間與停留點數；三塊色磚；依優先程度分段的卡片（#1985） |
+| completed 且 `findings.length===0` | 標題「看起來沒有問題」；有景點要處理時是「N 個景點要留意」，景點狀態讀取中或失敗時是「行程安排沒有建議」（#1923）；下面「五個面向」逐項打勾 |
 | 讀取失敗 | `ai-health-read-error` 提示 +「重試讀取健檢報告」；有上次報告時保留顯示 |
 
 **景點狀態（`tp-ai-health-poi*`）**：報告下方固定有一段，列出已歇業與缺少資料的景點，和報告分開讀取，沒有報告也看得到。
 
-- 數量放在頁首行程名稱下方（「已歇業 N」「缺少資料 N」），只列大於 0 的；數量以景點計，同一景點出現在多個停留點只算一個。
+- 沒有建議或還沒有報告時，數量放在頁首（「已歇業 N」「缺少資料 N」），只列大於 0 的；數量以景點計，同一景點出現在多個停留點只算一個。
 - 每列是景點名稱、「Day N 第 M 站 · 原因」與狀態標籤。標籤用中性底，不用紅色。備選寫成「第 M 站備選」。
 - 只在一個停留點時整列可點；在多個停留點時，景點下方逐一列出停留點，各自可點；找不到停留點時只顯示、不可點。
 - 可寫入的成員點了到編輯停留點；檢視成員點了回到行程並捲到該停留點。報告裡的「前往景點」相同。
 - 沒有問題顯示「景點狀態看起來正常」；行程還沒有停留點時整段不顯示；讀取失敗顯示「重試讀取景點狀態」，不影響報告。
 
-**請你的 Bot 處理**：hero 下方 `AskBotPanel` 卡片：標題、小字「把這句話貼給你的 Bot」、可複製的指令（「幫我健檢『行程名』」）與「還沒接 Bot？」連結到 `/bot`。檢視成員（viewer）不能寫入，不顯示。
+**請你的 Bot 處理**：`AskBotPanel` 卡片，有報告時在最下面，還沒有報告時在景點狀態之前：標題、小字「把這句話貼給你的 Bot」、可複製的指令（「幫我健檢『行程名』」）與「還沒接 Bot？」連結到 `/bot`。檢視成員（viewer）不能寫入，不顯示。
 
-**Severity 顏色**：用既有 `--color-priority-{high,medium,low}-{bg,dot}` token（不用 柔褐 — accent 仍保留給 chrome / CTA / sight-food icon）。finding card 是一般卡片、沒有左側色條；嚴重度由分組標題的 count chip（圓點＋文字）表達，bg = priority 半透明色、圓點 = priority dot、文字用前景色。
+**優先程度（#1985，照提醒事項的版面，App 相同）**
 
-**Finding action**：若 `action_target.day` 存在 → 「前往 Day N」accent-filled button，click → navigate `/trip/:id?day=N`。
+| 級別 | 實心底（圖示、選中的色磚） | 淡底 | 文字 | 圖示 |
+|---|---|---|---|---|
+| 高優先 | `--color-destructive` | `--color-destructive-bg` | `--color-destructive` | 三角驚嘆號 |
+| 中等 | `--color-warning` | `--color-warning-bg` | `--color-warning-deep` | 驚嘆號 |
+| 低 | `--color-success-deep` | `--color-success-bg` | `--color-success-deep` | i |
 
-**Finding card 結構（v2.31.1 Phase 2 extended）**
-
-```
-┌─ severity bar (6px column)
-│  ├─ head-row: title + dimension chip（「時間」「移動」「餐飲」「景點」「住宿」）
-│  ├─ desc: 具體描述（≤120 字）
-│  ├─ suggestion block: 「建議」label + 建議文字（accent-bg 底、`--color-accent-text` 字）
-│  └─ actions: 「前往景點」（有 entry_id）優先於「前往 Day N」（只有 day）
-└─
-```
-
-- **Dimension chip** (`.dimension-chip`)：tertiary bg + muted text + caption2 + 中文 label，緊接 title 旁邊
-- **Suggestion block** (`.suggestion`)：accent-bg + accent-text text + caption2 eyebrow「建議」label，不用 emoji（DESIGN.md 第 10 條無裝飾原則）
-- **Navigation hierarchy**：`action_target.entry_id` 帶 → 直接 navigate `/trip/:id/stop/:eid/edit`（更具體）；只有 `day` → navigate `/trip/:id?day=N`
+- 紅、橘、綠只用在這裡的優先程度，是「次要色同色系」的例外；一律搭配圖示與文字。
+- 色磚三塊並排，字放大放不下時換行；圖示在左上、數量在右上、級別在下。點一下只看那一級並變成實心，再點一次看全部；數量是 0 的不能點。
+- 每段標題是級別加一句說明，卡片列出圖示、標題、「Day N · 面向」、說明與「建議」。沒有左側色條。
+- 有 `entryId` 的整列到停留點，只有 `day` 的到那一天，都沒有的不能點。目的地只寫在輔助文字，畫面只放箭頭。
+- 不認得的級別當成中等。
 
 ### Trip Notes Page (`tp-notes-*`)
 
