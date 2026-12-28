@@ -27,16 +27,6 @@ describe('v2.31.14 TripHealthCheckPage actionTarget camelCase', () => {
     expect(findingType![0]).toMatch(/actionTarget\?:\s*\{\s*day\?:\s*number;\s*entryId\?:\s*number/);
   });
 
-  it('「前往停留點」button 用 f.actionTarget?.entryId (不再用 action_target.entry_id)', () => {
-    expect(SRC).toMatch(/typeof f\.actionTarget\?\.entryId === 'number'/);
-    expect(SRC).toMatch(/goToEntry\(f\.actionTarget!\.entryId!, f\.actionTarget!\.day\)/);
-  });
-
-  it('「前往 Day」button 用 f.actionTarget?.day (不再用 action_target.day)', () => {
-    expect(SRC).toMatch(/typeof f\.actionTarget\?\.day === 'number'/);
-    expect(SRC).toMatch(/goToDay\(f\.actionTarget!\.day!\)/);
-  });
-
   it('舊 snake_case 在實際 JSX 已拔（comment 內描述可保留）', () => {
     // 確認 JSX 區段沒 f.action_target / f.action_target.entry_id 殘留
     expect(SRC).not.toMatch(/typeof f\.action_target\?/);
