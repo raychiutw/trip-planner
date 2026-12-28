@@ -34,7 +34,7 @@ test('健檢頁顯示 Bot 寫入的報告，改由「請你的 Bot 處理」，�
   await page.goto(`/trip/${TRIP_ID}/health`);
   await expect(page.getByTestId('ai-health-page')).toBeVisible({ timeout: 10000 });
   await expect(page.getByTestId('ai-health-results')).toContainText('Day 3 行程過密');
-  await expect(page.getByTestId('ai-health-source')).toHaveText('由 MuseBot 產生於 2026/12/10');
+  await expect(page.getByTestId('ai-health-source')).toHaveText(/^MuseBot · 2026\/12\/10 \d\d:00 檢查$/);
   await expect(page.getByTestId('ai-health-start-btn')).toHaveCount(0);
 
   await expect(page.getByTestId('ask-bot-command')).toHaveText('幫我健檢『2026 沖繩自駕五日遊』');

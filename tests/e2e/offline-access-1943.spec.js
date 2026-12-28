@@ -31,7 +31,7 @@ test('失去一趟行程的編輯權限：別趟照常送出，這一趟說明�
     return r.fulfill({ status: 200, contentType: 'application/json', body: '{"version":1}' });
   });
   await openPage(page, `/trip/${B}/expense`);
-  const put = (trip, id, title) => ({ type: 'expense.put', method: 'PUT', path: `/api/trips/${trip}/expenses/${id}`, body: { title } });
+  const put = (trip, id, title) => ({ type: 'expense.put', method: 'PUT', path: `/api/trips/${trip}/expenses/${id}`, body: { title, currency: 'TWD', amount: 100, payerId: 'm1', splitMethod: 'equal', splits: [{ memberId: 'm1' }] } });
   await queueEdits(page, [put(A, 'a1', '居酒屋'), put(A, 'a2', '計程車'), put(B, 'b1', '早餐')]);
   await page.reload();
 

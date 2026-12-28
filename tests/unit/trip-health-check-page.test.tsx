@@ -184,7 +184,7 @@ describe('TripHealthCheckPage', () => {
     renderPage();
 
     await waitFor(() => expect(screen.getByTestId('ai-health-results')).toBeTruthy());
-    expect(screen.getByTestId('ai-health-source').textContent).toBe('由 MuseBot 產生於 2026/12/10');
+    expect(screen.getByTestId('ai-health-source').textContent).toMatch(/^MuseBot · 2026\/12\/10 \d\d:00 檢查$/);
   });
 
   it('沒有來源 Bot 的舊報告只顯示產生日期', async () => {
@@ -201,7 +201,7 @@ describe('TripHealthCheckPage', () => {
     renderPage();
 
     await waitFor(() => expect(screen.getByTestId('ai-health-results')).toBeTruthy());
-    expect(screen.getByTestId('ai-health-source').textContent).toBe('產生於 2026/12/10');
+    expect(screen.getByTestId('ai-health-source').textContent).toMatch(/^2026\/12\/10 \d\d:00 檢查$/);
   });
 
   it('上方寫幾件事可以調整與高、中、低數量，沒有重新生成按鈕', async () => {
@@ -229,8 +229,9 @@ describe('TripHealthCheckPage', () => {
       expect(screen.getByTestId('ai-health-results')).toBeTruthy();
     });
     expect(screen.getByRole('heading', { level: 2, name: '3 件事可以調整' })).toBeTruthy();
-    expect(within(screen.getByRole('list', { name: '建議數量' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['高優先1', '中等1', '低1']);
-    await waitFor(() => expect(screen.getByTestId('ai-health-hero').textContent).toContain('1 天、3 個停留點'));
+    expect(within(screen.getByRole('group', { name: '依優先程度篩選' })).getAllByRole('button').map((b) => b.getAttribute('aria-label')))
+      .toEqual(['高優先，1 件', '中等，1 件', '低，1 件']);
+    await waitFor(() => expect(screen.getByTestId('ai-health-summary').textContent).toContain('1 天、3 個停留點'));
     expect(screen.queryByTestId('ai-health-clean')).toBeNull();
     expect(screen.getByText('Day 3 行程過密')).toBeTruthy();
     expect(screen.queryByTestId('ai-health-start-btn')).toBeNull();
@@ -250,7 +251,7 @@ describe('TripHealthCheckPage', () => {
 
     await waitFor(() => expect(screen.getByTestId('ai-health-noissues')).toBeTruthy());
     expect(await screen.findByRole('heading', { level: 2, name: '看起來沒有問題' })).toBeTruthy();
-    expect(screen.getByRole('group', { name: '沒有問題' }).textContent).toBe('沒有問題時間移動餐飲景點住宿');
+    expect(screen.getByRole('group', { name: '五個面向' }).textContent).toBe('五個面向時間移動餐飲景點住宿');
   });
 
   const CLEAN_REPORT = { tripId: 'T1', userId: 'u1', status: 'completed', requestId: null, findings: [], createdAt: '2026-12-10 04:00:00', completedAt: '2026-12-10 04:00:00' };
@@ -290,7 +291,7 @@ describe('TripHealthCheckPage', () => {
     expect(screen.queryByTestId('ai-health-read-error')).toBeNull();
   });
 
-  it('依面向分組，寫出優先程度與建議；沒有建議的面向列在「沒有問題」', async () => {
+  it('依優先程度分段，寫出第幾天、面向與建議', async () => {
     mockSequence([
       makeResponse({
         report: {
@@ -325,14 +326,41 @@ describe('TripHealthCheckPage', () => {
     await waitFor(() => {
       expect(screen.getByTestId('ai-health-results')).toBeTruthy();
     });
-    const timing = screen.getByRole('group', { name: '時間' });
-    expect(timing.textContent).toContain('高優先 · 17:10 結束');
-    expect(within(timing).getByText('建議：把末站換成更近的景點')).toBeTruthy();
-    const meals = screen.getByRole('group', { name: '餐飲' });
-    expect(meals.textContent).toContain('中等 · 11:30–14:30 連續景點');
-    expect(meals.textContent).not.toContain('建議');
-    expect(within(meals).queryByRole('button')).toBeNull();
-    expect(screen.getByRole('group', { name: '沒有問題' }).textContent).toBe('沒有問題移動景點住宿');
+    const high = screen.getByRole('group', { name: '高優先' });
+    expect(high.textContent).toContain('Day 2 · 時間');
+    expect(high.textContent).toContain('17:10 結束');
+    expect(within(high).getByText('把末站換成更近的景點').textContent).toBe('建議把末站換成更近的景點');
+    const medium = screen.getByRole('group', { name: '中等' });
+    expect(medium.textContent).toContain('餐飲');
+    expect(within(medium).queryByText('建議')).toBeNull();
+    expect(within(medium).queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('group', { name: '低' })).toBeNull();
+    expect(screen.queryByTestId('ai-health-clean')).toBeNull();
+  });
+
+  it('點色磚只看那一級，再點一次看全部；數量是 0 的不能點', async () => {
+    mockPoiHealth(() => makeResponse(NO_POI_ISSUES), DAYS_WITH_ISSUES, {
+      ...CLEAN_REPORT,
+      findings: [
+        { severity: 'high', title: '趕不上', description: '' },
+        { severity: 'weird', title: '缺午餐', description: '' },
+      ],
+    });
+    renderPage();
+
+    const high = await screen.findByRole('button', { name: '高優先，1 件' });
+    const medium = screen.getByRole('button', { name: '中等，1 件' });
+    expect((screen.getByRole('button', { name: '低，0 件' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(medium);
+    expect(medium.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.queryByText('趕不上')).toBeNull();
+    expect(screen.getByText('缺午餐')).toBeTruthy();
+    fireEvent.click(high);
+    expect(screen.getByText('趕不上')).toBeTruthy();
+    expect(screen.queryByText('缺午餐')).toBeNull();
+    fireEvent.click(high);
+    expect(high.getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByText('缺午餐')).toBeTruthy();
   });
 
   it('Phase 2: action_target.entry_id → 「前往停留點」優先於 day-only button', async () => {
