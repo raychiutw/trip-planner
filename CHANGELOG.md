@@ -5,6 +5,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [2.70.0] - 2026-12-29
+
+### Changed
+- 行程健檢改版：上方是高優先、中等、低三塊色磚，點一下只看那一級；建議依優先程度分段，寫出第幾天與面向（#1985）。
+
 ## [2.69.13] - 2026-12-28
 
 ### Fixed
