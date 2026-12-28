@@ -91,9 +91,9 @@ const SCOPED_STYLES = `
 body.dark [data-severity="medium"] { --sev-on: var(--color-accent-foreground); }
 .tp-ai-health-icon { flex: none; align-self: flex-start; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--sev-solid); color: var(--sev-on); }
 .tp-ai-health-icon .svg-icon { width: 20px; height: 20px; }
-.tp-ai-health-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 6em), 1fr)); gap: 10px; margin-bottom: 22px; font-size: var(--font-size-subheadline); }
+.tp-ai-health-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5em), 1fr)); gap: 10px; margin-bottom: 22px; font-size: var(--font-size-subheadline); }
 .tp-ai-health-tile { display: grid; gap: 8px; min-width: 0; padding: 12px; border: 0; border-radius: 22px; background: var(--sev-bg); color: var(--sev-text); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
-.tp-ai-health-tile-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tp-ai-health-tile-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
 .tp-ai-health-tile b { font-size: var(--font-size-title); line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--color-foreground); }
 .tp-ai-health-tile[aria-pressed="true"] { background: var(--sev-solid); color: var(--sev-on); }
 .tp-ai-health-tile[aria-pressed="true"] b { color: inherit; }
