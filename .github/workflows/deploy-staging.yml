@@ -7,7 +7,7 @@ name: Deploy Stage（Pages preview 別名 staging）
 #   - 不等 CI(CI 約 45 分鐘,stage 就是要快);該 commit 的 CI 狀態寫在 job 摘要。
 # 版本號:scripts/beta-version.sh = max(最近正式 tag 的 x.y.(z+N), package.json 版本),建置時算出,
 #   以 VITE_APP_VERSION 注入、顯示在 stage 網頁(帳號頁版本頁尾「Stage · v…」)與 /version.json,不改 package.json。
-# build 好的 dist 存成 artifact;Re-run 沿用它不重建。上傳向 Cloudflare 逾時會自動重試。
+# build 好的 dist 存成 artifact;Re-run 沿用它不重建。上傳向 Cloudflare 逾時會自動重試 1 次。
 #
 # 需要的設定(GitHub):
 #   environment staging(部署分支限定 master、無審核人)
@@ -144,7 +144,7 @@ jobs:
           fi
           echo "stage 部署 ${SHA}:${state}" >> "$GITHUB_STEP_SUMMARY"
 
-      # wrangler 向 Cloudflare 上傳逾時會失敗:重試 3 次(間隔 60、120 秒)。
+      # 只有逾時才重試,最多 1 次、間隔 30 秒(scripts/retry-on-timeout.sh);權限或設定錯誤直接失敗。
       # Cloudflare 機密只放在用到它的這一步(job 層沒有,npm ci 的 lifecycle script 拿不到)。
       - name: 部署(wrangler pages deploy,帶重試)
         env:
@@ -155,19 +155,7 @@ jobs:
           : "${CF_PAGES_PROJECT:?缺少 Actions 變數 CF_PAGES_PROJECT}"
           : "${CLOUDFLARE_API_TOKEN:?缺少 secret CLOUDFLARE_API_TOKEN}"
           : "${CLOUDFLARE_ACCOUNT_ID:?缺少 secret CLOUDFLARE_ACCOUNT_ID}"
-          deploy_with_retry() {
-            attempt=1
-            while :; do
-              if npx wrangler pages deploy dist --project-name "$CF_PAGES_PROJECT" --branch=staging --commit-hash "$GITHUB_SHA" --commit-dirty=true; then
-                return 0
-              fi
-              if [ "$attempt" -ge 3 ]; then return 1; fi
-              echo "::warning::部署失敗(第 $attempt 次),$((60 * attempt)) 秒後重試"
-              sleep $((60 * attempt))
-              attempt=$((attempt + 1))
-            done
-          }
-          deploy_with_retry
+          scripts/retry-on-timeout.sh npx wrangler pages deploy dist --project-name "$CF_PAGES_PROJECT" --branch=staging --commit-hash "$GITHUB_SHA" --commit-dirty=true
 
       # 事後檢查:別名網址回 200,且 /version.json 是這一版(CDN 傳播要時間,最多等 5 分鐘)。
       - name: 事後檢查

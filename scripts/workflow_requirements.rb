@@ -123,7 +123,8 @@ class WF
     fail("jobs.#{job_name} 的 checkout 必須 fetch-depth: 0 且 fetch-tags: true(算 tag 之後的次數)") unless w["fetch-depth"] == 0 && w["fetch-tags"] == true
   end
 
-  # 部署那一步:wrangler pages deploy 只能出現在重試函式裡(`if npx wrangler ... --branch=<b>; then`),最後一行呼叫 deploy_with_retry。
+  # 部署那一步:wrangler pages deploy 只能出現一次,由 scripts/retry-on-timeout.sh 包住(只限逾時、最多重試 1 次),
+  # 而且是那一步的最後一行;外面不可再包迴圈或等待。
   def require_retrying_deploy(job_name, branch)
     return unless job(job_name)
     deploy_steps = steps(job_name).select { |s| run_of(s) =~ /wrangler\s+pages\s+deploy/ }
@@ -131,10 +132,9 @@ class WF
     r = run_of(deploy_steps[0])
     lines = r.lines.map(&:strip).reject(&:empty?)
     wr = lines.select { |l| l =~ /wrangler\s+pages\s+deploy/ }
-    fail("jobs.#{job_name} 的 wrangler pages deploy 必須只出現在重試函式內(if npx wrangler …; then)") unless wr.size == 1 && wr[0] =~ /\Aif npx wrangler pages deploy dist /
+    fail("jobs.#{job_name} 的 wrangler pages deploy 必須由 scripts/retry-on-timeout.sh 包住,且是最後一行") unless wr.size == 1 && wr[0] == lines.last && wr[0] =~ /\Ascripts\/retry-on-timeout\.sh npx wrangler pages deploy dist /
     fail("jobs.#{job_name} 必須部署到 --branch=#{branch}") unless wr[0] =~ /--branch=#{Regexp.escape(branch)}(\s|;|\z)/
-    fail("jobs.#{job_name} 的部署必須經 deploy_with_retry(最後一行呼叫)") unless lines.last == "deploy_with_retry" && r =~ /deploy_with_retry\(\)\s*\{/
-    steps(job_name).each { |s| fail("jobs.#{job_name} 的 wrangler 部署必須在自己的步驟內") if s != deploy_steps[0] && run_of(s) =~ /wrangler\s+pages\s+deploy/ }
+    fail("jobs.#{job_name} 的部署步驟不可以自己重試或等待") if lines.any? { |l| l =~ /\b(while|until|for|sleep)\b/ }
   end
 
   # build job 的標準流程:取回先前 dist → 安裝 → build → 掃描 → 保存;掃描在 build 之後、保存之前,沿用時略過 build 與保存。

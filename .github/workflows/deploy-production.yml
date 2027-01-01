@@ -6,7 +6,7 @@ name: Deploy Production（手動，限 master）
 #   - preflight(scripts/production-preflight.sh):package.json 版本是 x.y.z 且大於最近 tag、CHANGELOG 有該版段落、
 #     tag 與 Release 尚未存在、同一份內容已成功部署到 stage。
 #   - 掃描(scripts/scan-dist.sh production)在部署之前:產物不含 stage api 網址與 staging 別名網址。
-#   - 上傳向 Cloudflare 逾時會自動重試;失敗後 Re-run failed jobs 會沿用已 build 的 dist,不重建。
+#   - 上傳向 Cloudflare 逾時會自動重試 1 次;失敗後 Re-run failed jobs 會沿用已 build 的 dist,不重建。
 #   - Release 的「本版更新」取自 CHANGELOG.md(scripts/changelog-section.sh);已存在就略過。
 #
 # 需要的設定(GitHub):
@@ -180,7 +180,7 @@ jobs:
           name: dist-production-${{ github.run_id }}
           path: dist
 
-      # wrangler 向 Cloudflare 上傳逾時會失敗:重試 3 次(間隔 60、120 秒)。
+      # 只有逾時才重試,最多 1 次、間隔 30 秒(scripts/retry-on-timeout.sh);權限或設定錯誤直接失敗。
       # Cloudflare 機密只放在用到它的這一步(job 層沒有,npm ci 的 lifecycle script 拿不到)。
       - name: 部署(wrangler pages deploy,帶重試)
         env:
@@ -191,19 +191,7 @@ jobs:
           : "${CF_PAGES_PROJECT:?缺少 Actions 變數 CF_PAGES_PROJECT}"
           : "${CLOUDFLARE_API_TOKEN:?缺少 secret CLOUDFLARE_API_TOKEN}"
           : "${CLOUDFLARE_ACCOUNT_ID:?缺少 secret CLOUDFLARE_ACCOUNT_ID}"
-          deploy_with_retry() {
-            attempt=1
-            while :; do
-              if npx wrangler pages deploy dist --project-name "$CF_PAGES_PROJECT" --branch=master --commit-hash "$GITHUB_SHA" --commit-dirty=true; then
-                return 0
-              fi
-              if [ "$attempt" -ge 3 ]; then return 1; fi
-              echo "::warning::部署失敗(第 $attempt 次),$((60 * attempt)) 秒後重試"
-              sleep $((60 * attempt))
-              attempt=$((attempt + 1))
-            done
-          }
-          deploy_with_retry
+          scripts/retry-on-timeout.sh npx wrangler pages deploy dist --project-name "$CF_PAGES_PROJECT" --branch=master --commit-hash "$GITHUB_SHA" --commit-dirty=true
 
   verify:
     name: 事後檢查
