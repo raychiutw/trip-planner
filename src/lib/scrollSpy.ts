@@ -27,6 +27,27 @@ export function computeActiveDayIndex(
   return current;
 }
 
+/** 跳到某一天的進度：moving 捲動中、landed 到過定位、leaving 之後又開始捲、none 由捲動偵測決定選取的天。 */
+export type DayJump = 'none' | 'moving' | 'landed' | 'leaving';
+
+/**
+ * 每次捲動事件之後的跳轉進度。
+ * 機器慢時跳轉的捲動會晚開始或中途停頓，所以停頓本身不代表是使用者在捲；要到過定位、之後又離開才算。
+ *
+ * @param resumed 距離上一次捲動事件夠久，這是新的一段捲動
+ * @param sinceJump 距離跳轉開始幾毫秒
+ */
+export function nextDayJump(jump: DayJump, { atDay, resumed, sinceJump }: { atDay: boolean; resumed: boolean; sinceJump: number }): DayJump {
+  if (jump === 'none') return jump;
+  if (jump === 'moving') {
+    if (atDay) return 'landed';
+    return resumed && sinceJump > 3000 ? 'none' : jump;
+  }
+  const leaving = jump === 'leaving' || (resumed && sinceJump > 600);
+  if (!leaving) return jump;
+  return atDay ? 'leaving' : 'none';
+}
+
 export function getDayStripOffset(): number {
   const nav = document.getElementById('navPills');
   if (!nav) return 0;
