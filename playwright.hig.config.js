@@ -8,7 +8,7 @@ export default defineConfig({
   testMatch: HIG_SPECS,
   timeout: 30000,
   fullyParallel: true,
-  retries: process.env.CI ? 2 : 0,
+  retries: process.env.CI ? 1 : 0,
   workers: process.env.CI ? 3 : 1,
   reporter: process.env.CI ? [['dot'], ['github']] : 'list',
   use: { baseURL: 'http://localhost:3000', headless: true, serviceWorkers: 'block' },

@@ -72,8 +72,10 @@ npm test -- --run <file> # single file rerun (for flaky debug)
 
 ## playwright config
 
-- `retries: process.env.CI ? 2 : 0`
+- `retries: process.env.CI ? 1 : 0`，重跑才過的測試列在該次執行的註解；連續 20 次 CI 沒有 flaky 之後改成 0
+- 單元測試不重跑
 - `workers: process.env.CI ? 3 : 1`
 - 等畫面用 `tests/e2e/_helpers/page-ready.js`：`openPage()` 進頁、`settled()` 等畫面靜止；
+  `setupApiMocks()` 已擋掉 Google Fonts；不用它的測試自己呼叫 `stubWebFonts()`。
   要證明「一段時間內沒有發生」才用 `nothingHappensFor()`。測試檔不直接寫 `waitForTimeout`／`networkidle`。
 - `webServer: npm run build && vite preview --port 3000`

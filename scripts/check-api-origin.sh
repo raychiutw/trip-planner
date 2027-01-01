@@ -1,5 +1,5 @@
 #!/bin/sh
-# 守住「哪個環境連哪個 api」的原始檔設定(#1825);CI 的 release-guards 與本機都能跑。
+# 守住「哪個環境連哪個 api」的原始檔設定(#1825);CI 與本機都能跑。
 #   - .env.production 的 VITE_API_BASE_URL 是 production api,不是 stage;不帶 staging 環境值
 #   - .env.staging 的 VITE_API_BASE_URL 是 stage api,VITE_APP_ENVIRONMENT=staging
 #   - public/_headers 沒有寫死的 api 網址,只有佔位符 __API_ORIGIN__(build 時依 mode 取代)

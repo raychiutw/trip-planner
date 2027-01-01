@@ -36,8 +36,12 @@ describe('v2.33.65 #1 — vitest config clearMocks + restoreMocks + setup-dom re
 });
 
 describe('v2.33.65 #2 — playwright CI retries + workers', () => {
-  it('retries: process.env.CI ? 2 : 0', () => {
-    expect(PLAYWRIGHT_CONFIG).toMatch(/retries: process\.env\.CI \? 2 : 0/);
+  it.each(['playwright.config.js', 'playwright.hig.config.js', 'playwright.newapi.config.js', 'playwright.offline.config.js'])('%s 在 CI 最多重跑 1 次', (file) => {
+    expect(read(file).match(/retries:.*/g)).toEqual(['retries: process.env.CI ? 1 : 0,']);
+  });
+
+  it('單元測試不重跑', () => {
+    expect(VITEST_CONFIG).not.toMatch(/retry:/);
   });
 
   it('workers: process.env.CI ? 3 : 1', () => {

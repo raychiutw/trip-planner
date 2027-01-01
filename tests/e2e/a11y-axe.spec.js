@@ -450,7 +450,7 @@ test.describe('a11y 全頁面（淺/深 × 手機/桌機／手機提高對比）
   test.describe.configure({ mode: 'parallel' });
   for (const [w, h, contrasts] of /** @type {[number, number, ('no-preference' | 'more')[]][]} */ ([[390, 844, ['no-preference', 'more']], [1440, 900, ['no-preference']]])) {
     test(`a11y 全頁面：color-contrast 與 target-size 零違規 — 淺色與深色 ${w}px${contrasts.includes('more') ? '，一般與提高對比' : ''}`, async ({ page }, testInfo) => {
-      test.skip(testInfo.project.name !== 'chromium', '只在 chromium 專案跑（固定 viewport 自行量；master 矩陣不製造噪音）');
+      test.skip(testInfo.project.name !== 'chromium', '只在 chromium 專案跑（固定 viewport 自行量）');
       test.setTimeout(480000);
       await setupApiMocks(page);
       await page.route(/maps\.googleapis\.com/, (r) => r.abort());

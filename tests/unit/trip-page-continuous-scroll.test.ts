@@ -26,7 +26,8 @@ describe('⑨ TripPage 連續捲動 — 全天堆疊 + scroll-spy', () => {
   });
 
   it('DAY tab 換天 = switchDay + scrollToDay 到該天 section（非捲回頂）', () => {
-    expect(TRIP_PAGE).toMatch(/handleSwitchDay[\s\S]{0,240}scrollToDay\(dayNum\)/);
+    expect(TRIP_PAGE).toMatch(/handleSwitchDay[\s\S]{0,240}jumpToDay\(dayNum\)/);
+    expect(TRIP_PAGE).toMatch(/const jumpToDay = [\s\S]{0,160}switchDay\(dayNum\);\s*scrollToDay\(dayNum\);/);
   });
 
   it('scroll-spy switchDay 有 manualScrollTs 600ms gate（deep-link / 手動選天防搶）', () => {

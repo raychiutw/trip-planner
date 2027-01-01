@@ -23,22 +23,25 @@ describe('.github/workflows/lighthouse.yml', () => {
     expect(content).toContain('treosh/lighthouse-ci-action');
   });
 
-  it('對開向 master 的 PR 執行，不在 push master（正式部署）時執行', () => {
-    expect(content).toMatch(/pull_request:[\s\S]*?branches:\s*\[master\]/);
-    expect(content).not.toMatch(/^\s*push:/m);
+  it('每天一次，不在 PR 或 push 時執行', () => {
+    expect(content).toMatch(/schedule:\s*\n\s+- cron: '\d+ \d+ \* \* \*'/);
+    expect(content).not.toMatch(/^\s*(push|pull_request):/m);
   });
 
-  it('從 Cloudflare Pages check run 取得 staging 預覽網址，不打正式站', () => {
-    expect(content).toContain('check_name=Cloudflare%20Pages');
-    expect(content).toContain('trip-planner-dby\\.pages\\.dev');
+  it('量 stage，不打正式站；上次量測後沒有新部署就不跑', () => {
+    expect(content).toContain('https://staging.trip-planner-dby.pages.dev/');
     expect(content).not.toContain('https://trip-planner-dby.pages.dev');
+    expect(content).toMatch(/scripts\/daily-needed\.sh lighthouse\.yml deploy-staging\.yml\)/);
+  });
+
+  it('卡住時 20 分鐘內讓出 runner', () => {
+    expect(content).toMatch(/timeout-minutes: 20/);
   });
 
   it('測 5 個公開頁面（root / trip / stop detail / explore / login）', () => {
     for (const p of ['/trip/okinawa-trip-2026-Ray', '/trip/okinawa-trip-2026-Ray/stop/419', '/explore', '/login']) {
       expect(content).toContain(p);
     }
-    expect(content).toMatch(/urls:\s*\$\{\{\s*steps\.\w+\.outputs\.urls\s*\}\}/);
   });
 
   it('設定 configPath 指向 lighthouserc.json', () => {

@@ -22,8 +22,8 @@ const { setupApiMocks } = require('./api-mocks');
 const { openPage, settled } = require('./_helpers/page-ready');
 const { expectRendered } = require('./_helpers/rendered');
 
-// 只在 chromium 專案跑：用到 CDP（Emulation.setEmulatedMedia）／以固定 viewport 自行量版面；
-// master CI 的 mobile-chrome／mobile-safari 矩陣不該為這些測試製造噪音（PR 只跑 chromium）。
+// 只在 chromium 專案跑：用到 CDP（Emulation.setEmulatedMedia）／以固定 viewport 自行量版面，
+// 在 mobile-chrome／mobile-safari 重跑沒有意義。
 test.beforeEach(({}, testInfo) => { test.skip(testInfo.project.name !== 'chromium', '只在 chromium 專案跑'); });
 // 各測試彼此獨立，可以分給不同 worker。
 test.describe.configure({ mode: 'parallel' });

@@ -65,8 +65,12 @@ mutate "沒把版本號帶進 build" '/VITE_APP_VERSION:/d'
 mutate "checkout 沒取完整歷史" '/fetch-depth: 0/d'
 mutate "checkout 沒取 tag" '/fetch-tags: true/d'
 # 重試與沿用
-mutate "拿掉上傳重試" 's/^          deploy_with_retry$/          npx wrangler pages deploy dist --branch=staging/'
-mutate "重試函式沒被呼叫" '/^          deploy_with_retry$/d'
+mutate "拿掉逾時重試的包裝" 's/scripts\/retry-on-timeout\.sh npx/npx/'
+mutate "重試包裝只剩註解" 's/scripts\/retry-on-timeout\.sh npx\(.*\)/npx\1 # scripts\/retry-on-timeout.sh/'
+mutate "外面再包一層重試" 's/^          scripts\/retry-on-timeout\.sh npx/          for i in 1 2 3; do sleep 60; done\
+&/'
+mutate "部署兩次" 's/^          scripts\/retry-on-timeout\.sh npx.*/&\
+&/'
 mutate "拿掉部署時取回 dist" 's/actions\/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2/actions\/noop@x/'
 mutate "拿掉重跑時沿用先前的 dist" 's/gh run download/gh run noop/'
 mutate "重跑沿用不限 run_attempt" "s/if: github.run_attempt != '1'/if: true/"

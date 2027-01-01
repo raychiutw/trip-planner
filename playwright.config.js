@@ -4,9 +4,9 @@ const { HIG_SPECS } = require('./playwright.hig-servers.js');
 export default defineConfig({
   testDir: './tests/e2e',
   timeout: 30000,
-  // v2.33.65 round 15: CI retries=2 (吸收 transient network / SW race flake;
-  // local dev 仍 retries=0 fail fast)。workers=3 in CI for parallel run。
-  retries: process.env.CI ? 2 : 0,
+  // CI 最多重跑 1 次，重跑才過的測試會列在該次執行的註解（github reporter）。
+  // 連續 20 次 CI 沒有 flaky 之後改成 0。workers=3 in CI for parallel run。
+  retries: process.env.CI ? 1 : 0,
   workers: process.env.CI ? 3 : 1,
   reporter: process.env.CI ? [['dot'], ['github']] : 'list',
   use: {
@@ -15,9 +15,9 @@ export default defineConfig({
     serviceWorkers: 'block',
   },
   projects: [
-    // Desktop Chrome — default for PR runs
+    // Desktop Chrome
     { name: 'chromium', use: { browserName: 'chromium' } },
-    // B-P6 task 7.1 — mobile matrix（CI main branch 跑 full 含這 2 個；PR 只跑 chromium）
+    // B-P6 task 7.1 — mobile matrix（完整驗證跑 chromium 與 mobile-safari；mobile-chrome 每天一次，見 mobile-chrome.yml）
     { name: 'mobile-chrome', use: { ...devices['Pixel 5'], browserName: 'chromium' } },
     { name: 'mobile-safari', use: { ...devices['iPhone 13'], browserName: 'webkit' } },
   ],

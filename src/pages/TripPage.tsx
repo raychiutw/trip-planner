@@ -26,7 +26,7 @@ import { getLocalToday } from '../lib/constants';
 import { resolveTripTimeZone } from '../lib/tripTimeZone';
 import { dropUnsavedEdit } from '../lib/dropUnsavedEdit';
 import { showToast } from '../lib/toastBus';
-import { computeActiveDayIndex, getStableViewportH, computeInitialHash, getDayStripOffset } from '../lib/scrollSpy';
+import { computeActiveDayIndex, getStableViewportH, computeInitialHash, getDayStripOffset, nextDayJump, type DayJump } from '../lib/scrollSpy';
 import { useScrollRestoreOnBack, type ScrollAnchorState } from '../hooks/useScrollRestoreOnBack';
 import { TripIdContext } from '../contexts/TripIdContext';
 import { TripDaysContext } from '../contexts/TripDaysContext';
@@ -159,6 +159,20 @@ function getQueryTrip(): string | null {
 
 const JUMP_IDLE_MS = 200;
 
+/** 這一天是否已捲到定位；捲到底（或頂）不能再捲也算。 */
+function isAtDay(dayNum: number): boolean {
+  const header = document.getElementById('day' + dayNum);
+  if (!header) return false;
+  const found = findScrollContainer(header);
+  const scroller = found instanceof HTMLElement ? found : document.documentElement;
+  const scrollerTop = found instanceof HTMLElement ? found.getBoundingClientRect().top : 0;
+  const offset = header.getBoundingClientRect().top - scrollerTop - (parseFloat(getComputedStyle(header).scrollMarginTop) || 0);
+  if (Math.abs(offset) <= 2) return true;
+  return offset > 0
+    ? scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop <= 2
+    : scroller.scrollTop <= 2;
+}
+
 function scrollToDay(dayNum: number): void {
   const header = document.getElementById('day' + dayNum);
   if (!header) return;
@@ -241,7 +255,7 @@ function TripPage({ tripId: propTripId, noShell = false, usePortalMain = false, 
   const userPickedDay = useRef(false);
   // ⑨ 連續捲動：scroll-spy 最後同步過的 day，避免每個 scroll frame 都 switchDay。
   const scrollDayRef = useRef(0);
-  const jumpingRef = useRef(false);
+  const jumpRef = useRef<DayJump>('none');
   useEffect(() => { initialScrollDone.current = false; }, [activeTripId]);
 
   /* --- Scroll restore when returning from StopDetailPage --- */
@@ -530,20 +544,24 @@ function TripPage({ tripId: propTripId, noShell = false, usePortalMain = false, 
     return match?.dayNum;
   }, [days, localToday]);
 
+  const jumpToDay = useCallback((dayNum: number) => {
+    jumpRef.current = 'moving';
+    scrollDayRef.current = dayNum;
+    switchDay(dayNum);
+    scrollToDay(dayNum);
+    if (isAtDay(dayNum)) jumpRef.current = 'landed';
+  }, [switchDay]);
+
   /* --- DayNav click（⑨ 連續捲動）：switchDay 高亮該天 + scrollToDay 捲到該天 section。
-   * manualScrollTs 記下手動時間 → 下方 scroll-spy 在 600ms 內不搶回（讓點擊/deep-link 勝出、
-   * 不與程式化捲動打架）。全天已 render，scrollToDay 找得到 header。 */
+   * 跳轉期間 scroll-spy 不改選取的天（見 nextDayJump）。全天已 render，scrollToDay 找得到 header。 */
   const handleSwitchDay = useCallback(
     (dayNum: number) => {
       manualScrollTs.current = Date.now();
       userPickedDay.current = true;
-      jumpingRef.current = true;
-      scrollDayRef.current = dayNum;
-      switchDay(dayNum);
-      scrollToDay(dayNum);
+      jumpToDay(dayNum);
       replaceDayHash(coveredRef.current, '#day' + dayNum);
     },
-    [switchDay],
+    [jumpToDay],
   );
 
   /* --- Auto-scroll to today or hash on initial load (#3, #5, #18) --- */
@@ -612,10 +630,7 @@ function TripPage({ tripId: propTripId, noShell = false, usePortalMain = false, 
       if (dayNums.includes(hashDay)) {
         requestAnimationFrame(() => {
           if (userPickedDay.current) return;
-          jumpingRef.current = true;
-          scrollDayRef.current = hashDay;
-          switchDay(hashDay);
-          scrollToDay(hashDay);
+          jumpToDay(hashDay);
         });
         return;
       }
@@ -639,10 +654,7 @@ function TripPage({ tripId: propTripId, noShell = false, usePortalMain = false, 
     if (todayDayNum !== undefined) {
       rafId = requestAnimationFrame(() => {
         if (userPickedDay.current) return;
-        jumpingRef.current = true;
-        scrollDayRef.current = todayDayNum;
-        switchDay(todayDayNum);
-        scrollToDay(todayDayNum);
+        jumpToDay(todayDayNum);
         timeoutId = setTimeout(() => {
           const nowEl = document.querySelector('[data-now]');
           if (nowEl) {
@@ -658,13 +670,13 @@ function TripPage({ tripId: propTripId, noShell = false, usePortalMain = false, 
     // resolveState 是 discriminated union（tripId 只在 'resolved' variant），deps 不能
     // 取 .tripId（render 時可能是 loading variant → TS error）；依賴整個 resolveState 物件，
     // 變動由 initialScrollDone latch 擋住重跑。
-  }, [loading, dayNums, autoScrollDates, switchDay, localToday, navigate, resolveState, activeTripId]);
+  }, [loading, dayNums, autoScrollDates, switchDay, jumpToDay, localToday, navigate, resolveState, activeTripId]);
 
   /* --- ⑨ 連續捲動 scroll-spy：捲動時依 day header 位置更新 active day + hash（owner 2026-07-20
    * 回退 rev2 單日檢視 57814b67）。AppShell 的 `.app-shell-main { overflow-y:auto }` 是 scroll
    * container（window 不捲），listener 掛在 day header 的實際捲動祖先。
-   * deep-link 防護：switchDay 與 hash 都 gate 在 `manualScrollTs 600ms` → 點 DAY tab / deep-link /
-   * today 定位後 600ms 內 scroll-spy 不搶回（不與程式化捲動打架、不蓋掉正確選天）。 */
+   * 點 DAY tab / deep-link / today 定位後，600ms 內、且跳轉還沒交還（nextDayJump）時不 switchDay、
+   * 不改 hash，不與程式化捲動打架。 */
   useEffect(() => {
     if (loading || dayNums.length === 0) return;
     if (isPrintMode) return;
@@ -678,7 +690,9 @@ function TripPage({ tripId: propTripId, noShell = false, usePortalMain = false, 
       const now = Date.now();
       const resumed = now - lastScrollTs > JUMP_IDLE_MS;
       lastScrollTs = now;
-      if (resumed && now - manualScrollTs.current > 600) jumpingRef.current = false;
+      if (jumpRef.current !== 'none') {
+        jumpRef.current = nextDayJump(jumpRef.current, { atDay: isAtDay(scrollDayRef.current), resumed, sinceJump: now - manualScrollTs.current });
+      }
       const navH = getDayStripOffset();
       const headerTops = dayNums.map((n) => {
         const h = document.getElementById('day' + n);
@@ -689,7 +703,7 @@ function TripPage({ tripId: propTripId, noShell = false, usePortalMain = false, 
         const activeDayNum = dayNums[current] ?? -1;
         // 手動選天 / deep-link 後 600ms 內不搶（讓程式化捲動安定、不蓋正確選天）。
         const settled = Date.now() - manualScrollTs.current > 600;
-        if (settled && !jumpingRef.current && activeDayNum >= 0 && activeDayNum !== scrollDayRef.current) {
+        if (settled && jumpRef.current === 'none' && activeDayNum >= 0 && activeDayNum !== scrollDayRef.current) {
           scrollDayRef.current = activeDayNum;
           switchDay(activeDayNum);
           const newHash = '#day' + activeDayNum;
@@ -709,7 +723,7 @@ function TripPage({ tripId: propTripId, noShell = false, usePortalMain = false, 
     }
 
     function releaseJump() {
-      jumpingRef.current = false;
+      jumpRef.current = 'none';
       manualScrollTs.current = 0;
     }
 

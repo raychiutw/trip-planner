@@ -108,6 +108,29 @@ const openHealth = async (page) => {
   await expect(page).toHaveURL(/\/health$/);
 };
 
+test('機器慢、捲動晚 0.7 秒才開始時，「前往 Day 3」之後網址仍是 Day 3', async ({ page }) => {
+  await page.setViewportSize({ width: 834, height: 1194 }); // 這個高度捲到底時 Day 3 停在畫面中段，捲動偵測會認成 Day 2
+  await page.addInitScript(() => {
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (...args) {
+      original.apply(this, args);
+      if (this.id !== 'day3') return;
+      const until = performance.now() + 700;
+      while (performance.now() < until) { /* 卡住主執行緒 */ }
+    };
+  });
+  await stubReport(page, ALL_DAYS);
+  await openHealth(page);
+  await page.getByRole('button', { name: /前往 Day 3/ }).click();
+  await expect(page.locator('#day3')).toBeInViewport({ ratio: 0.99 });
+  await settled(page);
+  await nothingHappensFor(page, 300);
+  await expect(page).toHaveURL(/#day3$/);
+
+  await page.locator('.app-shell-main').evaluate((el) => { el.scrollTo({ top: 0, behavior: 'smooth' }); });
+  await expect(page).toHaveURL(/#day1$/);
+});
+
 for (const viewport of [{ width: 390, height: 844 }, { width: 834, height: 1194 }, { width: 1280, height: 800 }]) {
   test(`「前往 Day 3」捲到 Day 3，不回到上次的位置（${viewport.width}）`, async ({ page }) => {
     await page.setViewportSize(viewport);

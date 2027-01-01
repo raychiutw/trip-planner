@@ -24,16 +24,25 @@ w.forbid_run(/scan-dist\.sh\s+staging/, "production 不可用 stage 掃描")
 w.forbid_scalar(/trip-planner-api\.lean-lean\.workers\.dev/, "production workflow 不可含 stage api 網址")
 w.forbid_scalar(%r{https://staging\.|staging\.\$\{}, "production workflow 不可含 staging 別名網址")
 
-# CI 確認(purrdr #1177:ci.yml 只在 pull_request 觸發,記的 head_sha 是 PR head,不是合併 commit)
+# CI 確認:只認 scripts/full-ci-evidence.sh 的「tested」(查 PR head、限事件、比對 tree 等規則由它的測試守)。
+# 不可以自己查 ci.yml 的成功 run:草稿 PR 的快速檢查與主分支略過的執行也是 success。
 w.require_needs("check", %w[preflight])
-w.require_run("check", /parents\[1\]\.sha/, "必須取合併 commit 的第二個 parent(PR head)")
-w.require_run("check", /head_sha=\$head&event=pull_request&status=success/, "必須查 pull_request 事件的 ci.yml 成功 run")
-w.forbid_run(/head_sha=\$SHA/, "不可用合併 commit 的 SHA 查 CI")
+verdict, = w.step_where("check") { |s| s["id"] == "check" }
+want = [
+  "set -euo pipefail", 'evidence="$(scripts/full-ci-evidence.sh "$GITHUB_SHA")"', 'echo "完整驗證:$evidence"',
+  'if [ "$evidence" = "pending" ]; then', 'echo "::error::這個版本的 CI 還在跑,等它結束後再觸發一次"', "exit 1", "fi",
+  'if [ "$evidence" = "tested" ]; then tested=true; else tested=false; fi', 'echo "tested=$tested" >> "$GITHUB_OUTPUT"'
+]
+w.fail("check 的判斷必須剛好是:full-ci-evidence.sh 回 tested 才算通過、pending 就停") unless verdict && w.run_of(verdict).lines.map(&:strip).reject(&:empty?) == want
+w.fail("check 的 tested 必須來自那個判斷") unless (w.job("check") || {})["outputs"] == { "tested" => "${{ steps.check.outputs.tested }}" }
+w.fail("check 只能有 checkout 與判斷兩步") unless w.steps("check").size == 2 && w.checkout_step("check")
+w.forbid_run(/workflows\/ci\.yml/, "不可以自己查 ci.yml 的 run 當作通過")
 test = w.job("test")
 if test
   w.fail("test 必須 uses ./.github/workflows/ci.yml") unless test["uses"] == "./.github/workflows/ci.yml"
   w.fail("test 只在 CI 未通過時跑(if: needs.check.outputs.tested != 'true')") unless test["if"].to_s == "needs.check.outputs.tested != 'true'"
   w.require_needs("test", %w[check])
+  w.fail("test 必須給 ci.yml 需要的權限(contents: read、actions: read),否則整個 workflow 無法啟動") unless test["permissions"] == { "contents" => "read", "actions" => "read" }
 end
 
 # build:production 模式、掃描、保存

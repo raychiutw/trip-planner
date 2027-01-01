@@ -35,6 +35,15 @@ const TOOLBARS = [
   { scene: 'favorites', add: '新增收藏', filter: '篩選', more: '更多動作：收藏清單' },
 ];
 
+test('E2E 不向 Google Fonts 下載字型，畫面是否靜止與外部網路無關', async ({ page }) => {
+  /** @type {string[]} */
+  const fonts = [];
+  page.on('request', (r) => { if (new URL(r.url()).hostname === 'fonts.gstatic.com') fonts.push(r.url()); });
+  await open(page, 'trips-list', MOBILE);
+  expect(await page.evaluate(() => [...document.fonts].map((f) => f.family))).toEqual([]);
+  expect(fonts).toEqual([]);
+});
+
 for (const { scene, add, filter, more } of TOOLBARS) {
   for (const [vpName, vp] of /** @type {const} */ ([['手機', MOBILE], ['320', { width: 320, height: 568 }], ['桌機', DESKTOP]])) {
     test(`右上是「＋｜…或篩選」一顆膠囊：${scene} · ${vpName}`, async ({ page }) => {

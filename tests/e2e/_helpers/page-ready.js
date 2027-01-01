@@ -99,6 +99,13 @@ async function settled(page, { timeout = 15000, skipMotion = false } = {}) {
 }
 
 /**
+ * Google Fonts 的樣式表回空白，瀏覽器就不會去下載字型檔，改用系統字型。
+ * 不擋的話，外部網路慢的時候 settled() 會等字型等到逾時。
+ * @param {Page | import('@playwright/test').BrowserContext} target
+ */
+const stubWebFonts = (target) => target.route(/^https:\/\/fonts\.googleapis\.com\//, (route) => route.fulfill({ status: 200, contentType: 'text/css', body: '' }));
+
+/**
  * 路由處理：故意不回應，讓畫面停在送出中或載入中；settled() 不等這個請求。
  * @param {import('@playwright/test').Route} route
  */
@@ -127,4 +134,4 @@ async function openPage(page, url, options) {
  */
 const nothingHappensFor = (page, ms) => page.waitForTimeout(ms);
 
-module.exports = { watchTraffic, settled, openPage, leaveUnanswered, nothingHappensFor };
+module.exports = { watchTraffic, stubWebFonts, settled, openPage, leaveUnanswered, nothingHappensFor };

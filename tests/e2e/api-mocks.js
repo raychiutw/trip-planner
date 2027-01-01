@@ -10,7 +10,7 @@
  * - docs/[type].ts → GET /api/trips/:id/docs/:type → { docType, content (JSON string), updatedAt }
  */
 
-const { watchTraffic } = require('./_helpers/page-ready');
+const { watchTraffic, stubWebFonts } = require('./_helpers/page-ready');
 
 /* ===== /api/trips (trip list) ===== */
 const MOCK_TRIPS_LIST = [
@@ -775,6 +775,7 @@ const stubNoTrips = (page) => page.route(/\/api\/my-trips$/, (r) => r.fulfill({
 
 async function setupApiMocks(page, { ledgers: ledgerSeed } = {}) {
   if (page.on) watchTraffic(page);
+  await stubWebFonts(page);
   const savedPois = initialSavedPois();
   const ledgerMock = createLedgerMockStore(ledgerSeed);
   // V2 cutover: tripIdeas removed — concept retired in migration 0046

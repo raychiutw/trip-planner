@@ -1,0 +1,54 @@
+name: Mobile Chrome（每日）
+
+# PR 的完整驗證跑 chromium 與 mobile-safari；手機版 Chrome 只在這裡跑，主分支沒有新 commit 就略過。
+# 失敗的那天不算數，隔天會再跑。
+on:
+  schedule:
+    - cron: '23 18 * * *' # 台北 02:23
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-chrome
+  cancel-in-progress: false
+
+jobs:
+  mobile-chrome:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: 有沒有新 commit
+        id: gate
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          needed="$(scripts/daily-needed.sh mobile-chrome.yml)"
+          echo "要跑:$needed" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "needed=$needed" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.gate.outputs.needed != 'false'
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        if: steps.gate.outputs.needed != 'false'
+        run: npm ci
+
+      - name: Install Playwright browsers
+        if: steps.gate.outputs.needed != 'false'
+        run: npx playwright install --with-deps chromium
+
+      - name: Playwright E2E (mobile-chrome)
+        if: steps.gate.outputs.needed != 'false'
+        run: npx playwright test --project=mobile-chrome
