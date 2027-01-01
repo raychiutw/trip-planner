@@ -1,4 +1,4 @@
-# 部署 workflow 的 repo 專屬必要項,共用的 YAML 語法樹查詢工具(#1825)。
+# CI 與部署 workflow 的 repo 專屬必要項,共用的 YAML 語法樹查詢工具(#1825)。
 # 與 scripts/workflow-guards.rb(共同不變式,來源 purrdr.ios)互補:那支管「鎖 commit、不容錯、機密、concurrency」,
 # 這裡管「這支 workflow 一定要有／不可以有什麼」。全部在 Psych 解析出的語法樹上判斷:
 # 「某個 job 的某個 step 的 run 內有這個指令」,註解、key 名稱、其他 step 的文字都不算。
@@ -128,9 +128,8 @@ class WF
   def require_retrying_deploy(job_name, branch)
     return unless job(job_name)
     deploy_steps = steps(job_name).select { |s| run_of(s) =~ /wrangler\s+pages\s+deploy/ }
-    return fail("jobs.#{job_name} 沒有 wrangler pages deploy 的步驟") if deploy_steps.size != 1
-    r = run_of(deploy_steps[0])
-    lines = r.lines.map(&:strip).reject(&:empty?)
+    return fail("jobs.#{job_name} 必須剛好有一個 wrangler pages deploy 的步驟") if deploy_steps.size != 1
+    lines = run_of(deploy_steps[0]).lines.map(&:strip).reject(&:empty?)
     wr = lines.select { |l| l =~ /wrangler\s+pages\s+deploy/ }
     fail("jobs.#{job_name} 的 wrangler pages deploy 必須由 scripts/retry-on-timeout.sh 包住,且是最後一行") unless wr.size == 1 && wr[0] == lines.last && wr[0] =~ /\Ascripts\/retry-on-timeout\.sh npx wrangler pages deploy dist /
     fail("jobs.#{job_name} 必須部署到 --branch=#{branch}") unless wr[0] =~ /--branch=#{Regexp.escape(branch)}(\s|;|\z)/

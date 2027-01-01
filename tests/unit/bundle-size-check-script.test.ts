@@ -57,17 +57,19 @@ describe('ci.yml — bundle size gate step', () => {
   });
 });
 
-describe('ci.yml — Playwright matrix gate', () => {
-  it('PR 只跑 desktop chromium', () => {
-    expect(CI_YML).toMatch(/github\.event_name[\s\S]*pull_request/);
-    expect(CI_YML).toMatch(/npx playwright install --with-deps chromium/);
-    expect(CI_YML).toMatch(/npx playwright test --project=chromium/);
+describe('Playwright 瀏覽器分工', () => {
+  const DAILY = fs.readFileSync(path.resolve(__dirname, '../../.github/workflows/mobile-chrome.yml'), 'utf8');
+
+  it('完整驗證跑 chromium 與 mobile-safari', () => {
+    expect(CI_YML).toMatch(/npx playwright install --with-deps chromium webkit/);
+    expect(CI_YML).toMatch(/npx playwright test --project=chromium --project=mobile-safari$/m);
   });
 
-  it('push master 跑完整 Playwright matrix', () => {
-    expect(CI_YML).toMatch(/push:[\s\S]*branches:\s*\[master\]/);
-    expect(CI_YML).toMatch(/npx playwright install --with-deps chromium webkit/);
-    expect(CI_YML).toMatch(/else[\s\S]*npx playwright test/);
+  it('mobile-chrome 由每日排程跑，上次成功後沒有新 commit 就不跑', () => {
+    expect(DAILY).toMatch(/schedule:\s*\n\s+- cron: '\d+ \d+ \* \* \*'/);
+    expect(DAILY).toMatch(/npx playwright test --project=mobile-chrome$/m);
+    expect(DAILY).toMatch(/scripts\/daily-needed\.sh mobile-chrome\.yml\)/);
+    expect(DAILY).toMatch(/contents: read\n\s+actions: read/);
   });
 });
 

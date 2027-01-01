@@ -64,10 +64,15 @@ mutate "含 stage api 網址" '$a\
 mutate "含 staging 別名網址" '$a\
           echo https://staging.example.pages.dev'
 mutate "拿掉 environment production" 's/environment: production/environment: staging/'
-# CI 確認(purrdr #1177:以 PR head 查)
-mutate "CI 查詢改用合併 commit 的 SHA" 's/head_sha=\$head/head_sha=$SHA/g'
-mutate "CI 查詢沒限定 pull_request 事件" 's/&event=pull_request//g'
-mutate "不取合併 commit 的第二個 parent" 's/parents\[1\]\.sha/parents[0].sha/'
+# CI 確認:只認「這份內容已完整驗證」
+mutate "不查紀錄,一律當作測過" 's/evidence="$(scripts\/full-ci-evidence\.sh "\$GITHUB_SHA")"/evidence=tested/'
+mutate "沒有紀錄也放行" 's/tested=true; else tested=false/tested=true; else tested=true/'
+mutate "CI 還在跑也放行" 's/if \[ "\$evidence" = "tested" \]/if [ "$evidence" != "untested" ]/'
+mutate "CI 還在跑不停下來" 's/"\$evidence" = "pending"/"$evidence" = "x"/'
+mutate "改查 ci.yml 的成功 run(草稿的快速檢查也會成功)" 's/evidence="$(scripts\/full-ci-evidence\.sh "\$GITHUB_SHA")"/evidence="$(gh api "repos\/$GITHUB_REPOSITORY\/actions\/workflows\/ci.yml\/runs?status=success" --jq .total_count)"/'
+mutate "tested 輸出寫死" 's/tested: \${{ steps.check.outputs.tested }}/tested: true/'
+mutate "查別的 commit" 's/full-ci-evidence\.sh "\$GITHUB_SHA"/full-ci-evidence.sh HEAD~1/'
+mutate "沒給 ci.yml 需要的權限" '/^  test:/,/uses:/{/actions: read/d;}'
 mutate "CI 未通過時不再重跑(拿掉退路)" "s/needs\.check\.outputs\.tested != 'true'/false/"
 # 重試與沿用
 mutate "拿掉逾時重試的包裝" 's/scripts\/retry-on-timeout\.sh npx/npx/'

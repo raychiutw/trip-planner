@@ -4,7 +4,7 @@ name: Deploy Stage（Pages preview 別名 staging）
 #   - Pages 的 preview 環境、固定別名 staging(https://staging.<專案>.pages.dev),連 stage api。
 #   - 不建 GitHub Release、不碰 production。正式上線只走手動的 deploy-production.yml。
 #   - 沒有手動觸發入口(同一個 commit 要重新部署就 Re-run);只改文件(**/*.md、docs/**)的合併不部署。
-#   - 不等 CI(CI 約 45 分鐘,stage 就是要快);該 commit 的 CI 狀態寫在 job 摘要。
+#   - 不等 CI(合併後內容有變時 CI 要跑完整驗證,stage 就是要快);該 commit 的 CI 狀態寫在 job 摘要。
 # 版本號:scripts/beta-version.sh = max(最近正式 tag 的 x.y.(z+N), package.json 版本),建置時算出,
 #   以 VITE_APP_VERSION 注入、顯示在 stage 網頁(帳號頁版本頁尾「Stage · v…」)與 /version.json,不改 package.json。
 # build 好的 dist 存成 artifact;Re-run 沿用它不重建。上傳向 Cloudflare 逾時會自動重試 1 次。
@@ -128,20 +128,14 @@ jobs:
       - name: 該 commit 的 CI 狀態(只寫摘要,不擋部署)
         env:
           GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
         run: |
-          # 只是資訊摘要:查詢失敗就寫「查不到」,不擋部署(用 if 判斷,不吞錯誤)。
-          state="查不到 CI 狀態"
-          if head="$(gh api "repos/$REPO/commits/$SHA" --jq '.parents[1].sha // ""')"; then
-            state="沒有對應的 PR(不是 merge commit)"
-            if [ -n "$head" ]; then
-              state="查不到 CI 狀態"
-              if ok="$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$head&event=pull_request&status=success" --jq '.total_count')"; then
-                if [ "$ok" -gt 0 ]; then state="PR 的 CI 已通過"; else state="PR 的 CI 尚未通過或還在跑"; fi
-              fi
-            fi
-          fi
+          # 只是資訊摘要,不擋部署;判斷規則與正式部署相同(scripts/full-ci-evidence.sh)。
+          case "$(scripts/full-ci-evidence.sh "$SHA")" in
+            tested) state="這份內容已完整驗證" ;;
+            pending) state="CI 還在跑" ;;
+            *) state="沒有完整驗證的紀錄" ;;
+          esac
           echo "stage 部署 ${SHA}:${state}" >> "$GITHUB_STEP_SUMMARY"
 
       # 只有逾時才重試,最多 1 次、間隔 30 秒(scripts/retry-on-timeout.sh);權限或設定錯誤直接失敗。

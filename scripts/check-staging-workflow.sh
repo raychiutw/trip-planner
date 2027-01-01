@@ -1,5 +1,5 @@
 #!/bin/sh
-# 守住 staging 部署 workflow 的結構(#1825);CI 的 release-guards 與本機都能跑。
+# 守住 staging 部署 workflow 的結構(#1825);CI 與本機都能跑。
 # 用法:scripts/check-staging-workflow.sh [workflow 路徑]
 # 兩層,都在 YAML 語法樹上判斷(不 grep 整份檔案,註解不算):
 #   1. scripts/workflow-guards.rb:共同不變式(來源 purrdr.ios,四個 repo 同一份實作)——鎖 commit、不容錯、機密、concurrency、單一 YAML 文件

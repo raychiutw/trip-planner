@@ -62,7 +62,7 @@ secret（`SESSION_SECRET`、`OAUTH_SIGNING_PRIVATE_KEY`）一律用本機自己�
 
 Tripline Beta App 連 staging api；登入時 api 把使用者導到 `${WEB_ORIGIN}/oauth/authorize`，這頁要由**連 staging api 的網頁版**提供：`https://staging.trip-planner-dby.pages.dev`（Cloudflare Pages 的 branch alias，不影響正式部署）。staging api 的 `WEB_ORIGIN`、`ALLOWED_ORIGINS` 設在 trip-planner-api 的 `wrangler.toml` 頂層 `[vars]`。
 
-**自動部署**：合併進 master 後由 `.github/workflows/deploy-staging.yml` 建置、掃描、部署，最後跑煙霧檢查；PR 的 CI 會建置並掃描 staging 產物，但不部署。正式站的發版流程見 [`docs/deploy.md`](docs/deploy.md)。
+**自動部署**：合併進 master 後由 `.github/workflows/deploy-staging.yml` 建置、掃描、部署，最後跑煙霧檢查；PR 的完整驗證會建置並掃描 staging 產物，但不部署；草稿 PR 只跑快速檢查（見 [`docs/deploy.md`](docs/deploy.md#ci)）。正式站的發版流程見 [`docs/deploy.md`](docs/deploy.md)。
 
 - `scripts/scan-dist.sh`：產物不得含另一個環境的 api 網址；staging 不得回報到正式 Sentry。
 - `scripts/staging-smoke.sh`：Beta client 的 authorize 要 302 到 staging 網頁的 `/oauth/authorize`、該頁 200、CORS 預檢要 204 且放行 staging 網頁。

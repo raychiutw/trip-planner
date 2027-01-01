@@ -14,8 +14,8 @@
 import { test, expect } from '@playwright/test';
 const { setupApiMocks, MOCK_TRIPS_LIST, MOCK_TRIP_META_OKINAWA } = require('./api-mocks');
 
-// 只在 chromium 專案跑：以固定 viewport 自行量版面；master CI 的 mobile-chrome／mobile-safari
-// 矩陣不該為這些測試製造噪音（PR 只跑 chromium）。
+// 只在 chromium 專案跑：以固定 viewport 自行量版面，在 mobile-chrome／mobile-safari
+// 重跑沒有意義。
 test.beforeEach(({}, testInfo) => { test.skip(testInfo.project.name !== 'chromium', '只在 chromium 專案跑'); });
 
 const TRIP = 'okinawa-trip-2026-Ray';

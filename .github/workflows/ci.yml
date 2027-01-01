@@ -2,9 +2,10 @@ name: CI
 on:
   pull_request:
     branches: [master]
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [master]
-  # deploy-production.yml 在「PR 的 CI 沒過」時以 workflow_call 重跑整套 CI（#1825）。
+  # deploy-production.yml 在「這份內容沒有完整驗證過」時以 workflow_call 跑整套 CI（#1825）。
   workflow_call:
 
 # v2.33.66 round 16 HIGH-1: minimal default permissions; supply-chain compromise
@@ -12,135 +13,153 @@ on:
 permissions:
   contents: read
 
-# 同一個 ref 只保留最新一次：PR 連推會取消舊的；master 不取消（每個合併都要有完整結果）。
+# PR 連推會取消舊的。master 每次各自成組：同組排隊中的執行會被更新的 push 擠掉，那個合併就沒有結果。
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # 部署流程的結構守門與腳本測試（#1825）：很快、不需要 npm ci。
-  release-guards:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: 部署 workflow 結構守門與 api 網址設定
-        run: |
-          sh scripts/check-staging-workflow.sh
-          sh scripts/check-production-workflow.sh
-          sh scripts/check-api-origin.sh
-
-      - name: 腳本測試（含 mutation）
-        run: |
-          sh scripts/tests/beta-version-test.sh
-          sh scripts/tests/changelog-section-test.sh
-          sh scripts/tests/preflight-test.sh
-          sh scripts/tests/api-origin-test.sh
-          sh scripts/tests/staging-workflow-test.sh
-          sh scripts/tests/production-workflow-test.sh
-          sh scripts/tests/workflow-guard-commands-json-test.sh
-
-  staging-build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '22'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build and scan staging dist
-        run: |
-          VITE_GOOGLE_MAPS_BROWSER_KEY="AIza$(printf '%035d' 0)" npm run build:staging
-          sh scripts/scan-dist.sh staging dist
-
+  # 一台 runner 依序跑，前面失敗就停。要跑多少由 scripts/ci-scope.sh 決定：
+  #   fast＝草稿 PR、reuse＝合併後內容與 PR 測過的完全相同、full＝其他全部。
+  # 條件寫成「不是 reuse／fast」：判斷結果不明時會完整跑，不會漏跑。結構由 scripts/check-ci-workflow.sh 守住。
   ci:
     runs-on: ubuntu-latest
-    # 之前沒設，runner 失聯時燒了 55 分鐘才被判定。正常值：PR 約 30～40 分（含 mobile-safari）、master 全矩陣約 47 分。
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 60 || 70 }}
+    # 完整驗證的估計最長約 41 分，留餘裕免得慢的 runner 白跑。
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read # 查同一份內容是否已完整驗證過
     steps:
       # v2.33.66 round 16 LOW-1: pin SHA + version comment (per OpenSSF Scorecard)
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: 決定驗證範圍
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_DRAFT: ${{ github.event.pull_request.draft }}
+        run: |
+          set -euo pipefail
+          scope="$(scripts/ci-scope.sh)"
+          tree="$(git rev-parse 'HEAD^{tree}')"
+          echo "scope=$scope" >> "$GITHUB_OUTPUT"
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+          echo "這次的驗證範圍:$scope(tree $tree)" | tee -a "$GITHUB_STEP_SUMMARY"
+
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.scope.outputs.scope != 'reuse'
         with:
           node-version: '22'
+          cache: npm
 
+      # ---- 快速檢查（草稿 PR 只跑到單元測試）
       - name: Install dependencies
+        if: steps.scope.outputs.scope != 'reuse'
         run: npm ci
+
+      - name: CI 與部署 workflow 的結構守門、api 網址設定
+        if: steps.scope.outputs.scope != 'reuse'
+        run: |
+          sh scripts/check-ci-workflow.sh
+          sh scripts/check-staging-workflow.sh
+          sh scripts/check-production-workflow.sh
+          sh scripts/check-api-origin.sh
 
       # T19：契約（contracts/openapi.json）與已提交的 src/api/schema.d.ts 必須一致；
       # 契約改動沒重新產生型別就在這裡失敗，產生出的型別變動再由下面的 tsc 在編譯期擋住壞掉的呼叫端。
       - name: API contract (generated types in sync)
+        if: steps.scope.outputs.scope != 'reuse'
         run: npm run check:api-contract
 
       - name: Split core copy (sha256 matches api)
+        if: steps.scope.outputs.scope != 'reuse'
         run: npm run check:split-core
 
       - name: TypeScript check (frontend)
+        if: steps.scope.outputs.scope != 'reuse'
         run: npx tsc --noEmit
 
       - name: TypeScript check (functions)
+        if: steps.scope.outputs.scope != 'reuse'
         run: npx tsc --noEmit -p tsconfig.functions.json
 
       # v2.54.5: react-hooks/exhaustive-deps gate — repo 原本無 ESLint，hook 依賴漏列
       # 無人擋（v2.54.4 customCategory 存錯 bug 即此類）。只跑 react-hooks 兩條規則。
       - name: Lint (react-hooks)
+        if: steps.scope.outputs.scope != 'reuse'
         run: npm run lint
 
       - name: Unit tests
+        if: steps.scope.outputs.scope != 'reuse'
         run: npm test
 
+      # ---- 完整驗證
+      - name: 腳本測試（含 mutation）
+        if: steps.scope.outputs.scope != 'reuse' && steps.scope.outputs.scope != 'fast'
+        run: |
+          sh scripts/tests/beta-version-test.sh
+          sh scripts/tests/changelog-section-test.sh
+          sh scripts/tests/preflight-test.sh
+          sh scripts/tests/api-origin-test.sh
+          sh scripts/tests/full-ci-evidence-test.sh
+          sh scripts/tests/retry-on-timeout-test.sh
+          sh scripts/tests/ci-workflow-test.sh
+          sh scripts/tests/staging-workflow-test.sh
+          sh scripts/tests/production-workflow-test.sh
+          sh scripts/tests/workflow-guard-commands-json-test.sh
+
       - name: Build
+        if: steps.scope.outputs.scope != 'reuse' && steps.scope.outputs.scope != 'fast'
         run: npm run build
 
       - name: Verify Service Worker
+        if: steps.scope.outputs.scope != 'reuse' && steps.scope.outputs.scope != 'fast'
         run: node scripts/verify-sw.js
 
       - name: Bundle size gate (B-P6 task 11.3 / 6.4)
+        if: steps.scope.outputs.scope != 'reuse' && steps.scope.outputs.scope != 'fast'
         run: bash scripts/bundle-size-check.sh
         env:
           THRESHOLD_KB: 300
 
+      # 會覆蓋 dist，所以排在檢查正式產物之後。
+      - name: Build and scan staging dist
+        if: steps.scope.outputs.scope != 'reuse' && steps.scope.outputs.scope != 'fast'
+        run: |
+          VITE_GOOGLE_MAPS_BROWSER_KEY="AIza$(printf '%035d' 0)" npm run build:staging
+          sh scripts/scan-dist.sh staging dist
+
       - name: Install Playwright browsers
+        if: steps.scope.outputs.scope != 'reuse' && steps.scope.outputs.scope != 'fast'
         run: npx playwright install --with-deps chromium webkit
 
-      - name: Playwright E2E (PR chromium + mobile-safari / main full matrix)
-        run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            npx playwright test --project=chromium --project=mobile-safari
-          else
-            npx playwright test
-          fi
-
-  hig:
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '22'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium
+      # mobile-chrome 由 mobile-chrome.yml 每天跑一次。
+      - name: Playwright E2E (chromium + mobile-safari)
+        if: steps.scope.outputs.scope != 'reuse' && steps.scope.outputs.scope != 'fast'
+        run: npx playwright test --project=chromium --project=mobile-safari
 
       # HIG 取證場景（觸控目標棘輪）：另開 config，因為需要第二份新 api 旗標建置；兩份 dist 都由 config 自己建。
       - name: Playwright HIG evidence (chromium)
+        if: steps.scope.outputs.scope != 'reuse' && steps.scope.outputs.scope != 'fast'
         run: npx playwright test -c playwright.hig.config.js --project=chromium
 
       # 新 api 模式（旗標開啟）的 e2e：另建一份旗標開啟的 dist 並啟動本機假 api；不連外網、不用真實帳號。
       - name: Playwright new-api mode e2e (chromium)
+        if: steps.scope.outputs.scope != 'reuse' && steps.scope.outputs.scope != 'fast'
         run: npx playwright test -c playwright.newapi.config.js
 
       - name: Playwright offline navigation e2e (chromium, service worker allowed)
+        if: steps.scope.outputs.scope != 'reuse' && steps.scope.outputs.scope != 'fast'
         run: npx playwright test -c playwright.offline.config.js
+
+      # 完整驗證全部成功才走得到這裡。合併後與正式部署都以它判斷「這份內容測過了」（scripts/full-ci-evidence.sh）；
+      # 這一步的名稱、條件或順序改掉，就可能放行沒測完的版本。
+      - name: 記下這份內容已完整驗證
+        if: steps.scope.outputs.scope == 'full'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: full-ci-${{ steps.scope.outputs.tree }}
+          path: package.json
+          retention-days: 30
+          overwrite: true
