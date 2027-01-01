@@ -19,6 +19,7 @@ const exists = (p: string) => existsSync(path.resolve(__dirname, '../..', p));
 const WORKFLOWS = [
   '.github/workflows/ci.yml',
   '.github/workflows/lighthouse.yml',
+  '.github/workflows/mobile-chrome.yml',
   '.github/workflows/deploy-staging.yml',
   '.github/workflows/deploy-production.yml',
 ];
@@ -76,10 +77,22 @@ describe('v2.33.66 LOW-2 — dependabot.yml', () => {
     expect(src).toMatch(/package-ecosystem: npm/);
   });
 
-  it('npm 用 grouped PR (避免 PR flood)', () => {
+  it('minor／patch 每個 ecosystem 併成一個 PR，排在 major 分組之前', () => {
     const src = read('.github/dependabot.yml');
-    expect(src).toMatch(/groups:/);
-    expect(src).toMatch(/react-stack/);
+    const [actions, npm] = src.split('package-ecosystem: ').slice(1);
+    for (const [name, section] of [['github-actions', actions], ['npm', npm]] as const) {
+      expect(section.startsWith(name)).toBe(true);
+      const first = section.slice(section.indexOf('groups:'));
+      expect(first, name).toMatch(/^groups:\n(?:\s+#.*\n)*\s+[\w-]+:\n\s+patterns: \['\*'\]\n\s+update-types: \['minor', 'patch'\]\n/);
+    }
+  });
+
+  it('major 不與其他套件混在一起；react 與 react-dom 仍一起升', () => {
+    const npm = read('.github/dependabot.yml').split('package-ecosystem: npm')[1] ?? '';
+    const groups = npm.slice(npm.indexOf('groups:'), npm.indexOf('commit-message:'));
+    expect(groups.match(/patterns:/g)).toHaveLength(5);
+    expect(groups.match(/update-types: \['major'\]/g)).toHaveLength(4);
+    expect(groups).toMatch(/react-stack:/);
   });
 });
 

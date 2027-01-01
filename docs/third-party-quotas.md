@@ -85,7 +85,7 @@ Tripline 用到的第三方服務、免費額度、超量後會怎樣、對策�
 | 服務 | 用在哪裡 | 免費額度／費用 | 超量後 | 對策 | 監控 |
 |---|---|---|---|---|---|
 | GitHub Actions | 四個 repo 的 CI、商店發佈 | 公開 repo（api、web、flutter）的標準 runner 免費；私有 repo（agent）每月 US$12 用量（Linux 每分鐘 US$0.006，約 2,000 分鐘；macOS US$0.062） | 私有 repo 沒綁付款方式時，用完就停止執行 | agent 的 workflow 由 `vars.AGENT_WORKFLOWS_ENABLED` 控制；macOS runner 只在 App 發佈時用 | GitHub 帳單頁 |
-| Lighthouse CI 暫存報告 | 本 repo `lighthouse.yml` | 免費 | — | 改測 Cloudflare Pages 預覽部署，不打正式站（#1807） | — |
+| Lighthouse CI 暫存報告 | 本 repo `lighthouse.yml` | 免費 | — | 每天對 stage 量一次，不打正式站（#1807） | — |
 | Firebase Test Lab | 已停用（2026-11-02），workflow、測試與 Google Cloud 資源依 #1803 移除 | Blaze 每日 60 分鐘虛擬裝置、30 分鐘實體裝置 | 每裝置小時 US$1／US$5 | 移除 | — |
 | Apple Developer Program | App Store、TestFlight | **每年 US$99**，需續約 | 未續約時 App 從 App Store 下架、無法上傳新版 | 續約日前一個月確認付款 | 續約日：**待填**（在 developer.apple.com 的 Membership 頁查看） |
 | Google Play Console | Android 發佈 | 一次性 US$25 | — | — | — |

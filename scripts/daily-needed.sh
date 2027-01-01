@@ -15,9 +15,9 @@ if [ -z "${2:-}" ]; then
   if [ "$last" = "$GITHUB_SHA" ]; then skip; fi
   need
 fi
-measured="$(latest "$self" created_at)" || need
+last_start="$(latest "$self" created_at)" || need
 deployed="$(latest "$2" updated_at)" || need
-if [ -z "$measured" ] || [ -z "$deployed" ]; then need; fi
+if [ -z "$last_start" ] || [ -z "$deployed" ]; then need; fi
 # ISO 8601 UTC 字串的字典順序就是時間順序
-if [ "$(printf '%s\n%s\n' "$deployed" "$measured" | sort | tail -1)" = "$deployed" ]; then need; fi
+if [ "$(printf '%s\n%s\n' "$deployed" "$last_start" | sort | tail -1)" = "$deployed" ]; then need; fi
 skip
