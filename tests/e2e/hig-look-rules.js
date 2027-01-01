@@ -10,6 +10,8 @@ const NOT_BUTTONS = [
 async function lookViolations(page) {
   return page.evaluate(
     ({ notButtons, redWords }) => {
+      // 轉場途中的顏色不是設計值：先讓有限的動畫直接到終點再取色。
+      for (const a of document.getAnimations()) if (a.effect?.getComputedTiming().endTime !== Infinity) a.finish();
       const red = new RegExp(redWords);
       const buttons = new Set();
       const colors = new Set();

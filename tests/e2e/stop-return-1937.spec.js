@@ -44,6 +44,11 @@ const editor = (page) => page.getByRole('group', { name: '起訖時間' });
 const pickEnd = async (page) => {
   await page.getByTestId('timeline-rail-time-chip-101').click();
   await editor(page).getByRole('button', { name: '10:30，結束時間' }).click();
+  // 打開後會把選取的時刻捲到中間；還沒捲好就點，按下與放開會落在不同格。
+  await expect.poll(() => editor(page).locator('[data-h="10"]').evaluate((cell) => {
+    const column = /** @type {HTMLElement} */ (cell.parentElement);
+    return Math.abs(cell.offsetTop + cell.clientHeight / 2 - column.clientHeight / 2 - column.scrollTop);
+  })).toBeLessThan(2);
   await editor(page).locator('[data-h="11"]').click();
 };
 const leave = async (page) => {

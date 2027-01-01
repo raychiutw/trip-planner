@@ -56,11 +56,8 @@ test.describe('我的 Bot', () => {
     let deleteCount = 0;
     await page.route(/\/api\/account\/connected-apps\/calendar-exporter$/, async (route) => {
       deleteCount += 1;
-      await route.fulfill({
-        status: deleteCount === 1 ? 503 : 200,
-        contentType: 'application/json',
-        body: JSON.stringify(deleteCount === 1 ? { error: { code: 'SYS_INTERNAL' } } : { ok: true, revoked_client_id: 'calendar-exporter' }),
-      });
+      if (deleteCount > 1) return route.fallback();
+      await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: { code: 'SYS_INTERNAL' } }) });
     });
     await page.goto('/bot/oauth/calendar-exporter');
     await expect(page.getByRole('heading', { level: 1, name: 'Calendar Exporter' })).toBeVisible();
@@ -78,6 +75,7 @@ test.describe('我的 Bot', () => {
     await expect(dialog).toContainText('撤銷失敗，請重試。');
     await dialog.getByRole('button', { name: '撤銷' }).click();
     await expect(page).toHaveURL(/\/bot$/);
+    await expect(page.getByTestId('my-bot-token-at-2')).toBeVisible();
     await expect(page.getByTestId('my-bot-oauth-calendar-exporter')).toHaveCount(0);
     expect(deleteCount).toBe(2);
   });

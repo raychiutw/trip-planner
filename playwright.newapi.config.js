@@ -14,7 +14,8 @@ export default defineConfig({
   testDir: './tests/e2e',
   testMatch: [/new-api-e2e\.spec\.js$/, /cold-load-waterfall\.spec\.js$/],
   timeout: 30000,
-  retries: process.env.CI ? 2 : 0,
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? [['dot'], ['github']] : 'list',
   workers: 1, // 假 api 的狀態是全域的，測試之間靠 /__fake/reset 隔離，不能平行
   use: { baseURL: `http://localhost:${WEB}`, headless: true, serviceWorkers: 'block' },
   projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],

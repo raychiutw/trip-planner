@@ -9,12 +9,13 @@
  * 不涵蓋：真實 api 的行為（沒有真實帳號，也不連外網）、Firefox／WebKit。
  */
 import { test, expect } from '@playwright/test';
-import { settled, watchTraffic } from './_helpers/page-ready';
+import { settled, stubWebFonts, watchTraffic } from './_helpers/page-ready';
 
 const API = process.env.FAKE_API_ORIGIN ?? 'http://localhost:3102';
 const DEMO = { email: 'demo@example.test', password: 'correct-horse-1' };
 
-test.beforeEach(async ({ request }) => {
+test.beforeEach(async ({ request, context }) => {
+  await stubWebFonts(context);
   await request.post(`${API}/__fake/reset`);
 });
 
