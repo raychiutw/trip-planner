@@ -6,16 +6,20 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { useEffect, type ComponentType } from 'react';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
-import { createMemoryRouter, Outlet, RouterProvider, useLocation, useNavigate, type RouteObject } from 'react-router';
+import { createMemoryRouter, Link, Outlet, RouterProvider, useLocation, useNavigate, type RouteObject } from 'react-router';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ErrorBoundary } from '../../src/components/shared/ErrorBoundary';
 import { useAccountSheet } from '../../src/contexts/AccountSheetContext';
 import { lsSet } from '../../src/lib/localStorage';
 
 const pages = readdirSync('src/pages').filter((f) => f.endsWith('.tsx')).map((f) => f.replace('.tsx', ''));
 const mounts = new Map<string, number>();
 
+let broken: string | null = null;
+
 function stub(name: string): ComponentType {
   return function PageStub() {
+    if (broken === name) throw new Error(`${name} 壞掉`);
     useEffect(() => { mounts.set(name, (mounts.get(name) ?? 0) + 1); }, []);
     return <div data-testid={name}>{name.endsWith('Layout') && <Outlet />}</div>;
   };
@@ -29,6 +33,7 @@ function TripsListStub() {
   useEffect(() => { mounts.set('TripsListPage', (mounts.get('TripsListPage') ?? 0) + 1); }, []);
   return (
     <div data-testid="TripsListPage">
+      <Link to="/privacy#contact">隱私權</Link>
       <button onClick={() => { openSheet(location); navigate('/account'); }}>開帳號</button>
     </div>
   );
@@ -47,6 +52,7 @@ let wide = false;
 
 beforeEach(() => {
   mounts.clear();
+  broken = null;
   wide = false;
   document.title = '';
   vi.stubGlobal('matchMedia', (query: string) => ({
@@ -282,6 +288,36 @@ describe('掛在路由之上的常駐元件', () => {
     await screen.findByTestId('TripHistoryPage');
     await go(router, '/trips?selected=t1');
     expect(mounts.get('TripPage')).toBe(1);
+  });
+});
+
+describe('React Router 的預設行為', () => {
+  it('頁面渲染出錯：由 React Router 的預設錯誤畫面接住，傳不到外層 ErrorBoundary（現況）', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    broken = 'BotPage';
+    const router = createMemoryRouter(appRoutes, { initialEntries: ['/bot'] });
+    await act(async () => { render(<ErrorBoundary><RouterProvider router={router} /></ErrorBoundary>); });
+    expect(screen.getByText('Unexpected Application Error!')).toBeInTheDocument();
+    expect(screen.getByText('BotPage 壞掉')).toBeInTheDocument();
+  });
+
+  it('點連結換頁：帶著 # 也不由路由捲動，捲動位置交給各頁處理', async () => {
+    const scrollTo = vi.fn();
+    vi.stubGlobal('scrollTo', scrollTo);
+    const intoView = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = intoView;
+    try {
+      const router = await open('/trips');
+      await act(async () => { screen.getByRole('link', { name: '隱私權' }).click(); });
+      expect(await screen.findByTestId('PrivacyPage')).toBeInTheDocument();
+      expect(urlOf(router)).toBe('/privacy#contact');
+      await go(router, -1);
+      expect(scrollTo).not.toHaveBeenCalled();
+      expect(intoView).not.toHaveBeenCalled();
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
   });
 });
 
