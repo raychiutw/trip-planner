@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import EditTripPage from '../../src/pages/EditTripPage';
+import { autosave } from './__helpers__/tripForm';
 
 const apiFetchRaw = vi.fn<(path: string, init?: RequestInit) => Promise<Response>>();
 const user = vi.hoisted(() => ({ id: 'u1', email: 'owner@example.com' }));
@@ -28,7 +29,9 @@ async function open(published: number) {
   render(<MemoryRouter initialEntries={['/trip/t1/edit']}><Routes>
     <Route path="/trip/:tripId/edit" element={<EditTripPage />} />
   </Routes></MemoryRouter>);
-  return screen.findByRole('switch', { name: '公開行程' });
+  const toggle = await screen.findByRole('switch', { name: '公開行程' });
+  vi.useFakeTimers();
+  return toggle;
 }
 
 beforeEach(() => {
@@ -36,6 +39,7 @@ beforeEach(() => {
   window.scrollTo = vi.fn();
   Object.defineProperty(window, 'matchMedia', { configurable: true, value: vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })) });
 });
+afterEach(() => { vi.useRealTimers(); });
 
 describe('公開行程前先確認（#1922）', () => {
   it('打開時先說明誰看得到；按「公開」才送出', async () => {
@@ -46,7 +50,8 @@ describe('公開行程前先確認（#1922）', () => {
     expect(toggle).not.toBeChecked();
     fireEvent.click(dialog.getByRole('button', { name: '公開' }));
     expect(toggle).toBeChecked();
-    await waitFor(() => expect(puts).toEqual([{ published: 1 }]), { timeout: 3000 });
+    await autosave(puts);
+    expect(puts).toEqual([{ published: 1 }]);
   });
 
   it('取消仍是草稿，不送出', async () => {
@@ -56,13 +61,15 @@ describe('公開行程前先確認（#1922）', () => {
     expect(screen.queryByRole('alertdialog', { name: '公開這個行程？' })).toBeNull();
     expect(toggle).not.toBeChecked();
     fireEvent.change(screen.getByTestId('edit-trip-title-input'), { target: { value: '改標題' } });
-    await waitFor(() => expect(puts).toEqual([{ title: '改標題' }]), { timeout: 3000 });
+    await autosave(puts);
+    expect(puts).toEqual([{ title: '改標題' }]);
   });
 
   it('關閉公開不需要確認', async () => {
     const toggle = await open(1);
     fireEvent.click(toggle);
     expect(screen.queryByText('公開這個行程？')).toBeNull();
-    await waitFor(() => expect(puts).toEqual([{ published: 0 }]), { timeout: 3000 });
+    await autosave(puts);
+    expect(puts).toEqual([{ published: 0 }]);
   });
 });

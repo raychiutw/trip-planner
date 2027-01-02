@@ -12,6 +12,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import EditEntryPage from '../../src/pages/EditEntryPage';
 import { __resetTravelRecomputeState } from '../../src/lib/travelRecompute';
 import { getToasts, resetToasts } from '../../src/lib/toastBus';
+import { passTime } from './__helpers__/fakeClock';
 import { pickTime } from './__helpers__/tripTimePicker';
 
 const navigateSpy = vi.fn();
@@ -571,12 +572,18 @@ describe('EditEntryPage — 按 ✓ 才儲存（#1909）', () => {
     respond(() => answer(503), () => answer());
     const router = renderPage();
     await typeDescription('仍在本頁的說明');
-    pressSubmit();
-    expect(await screen.findByTestId('edit-entry-error')).toHaveTextContent('停留點沒有存到，輸入的內容還在。可以再試一次。');
-    expect(await description()).toHaveValue('仍在本頁的說明');
-    expect(router.state.location.pathname).toBe(EDIT_PATH);
-    await new Promise((resolve) => setTimeout(resolve, 950));
-    expect(patches()).toHaveLength(1);
+    vi.useFakeTimers();
+    try {
+      pressSubmit();
+      await passTime(0);
+      expect(screen.getByTestId('edit-entry-error')).toHaveTextContent('停留點沒有存到，輸入的內容還在。可以再試一次。');
+      expect(screen.getByTestId('edit-entry-description-input')).toHaveValue('仍在本頁的說明');
+      expect(router.state.location.pathname).toBe(EDIT_PATH);
+      await passTime(60_000);
+      expect(patches()).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
     fireEvent.click(screen.getByRole('button', { name: '重試' }));
     await closed(router);
     expect(patches()).toHaveLength(2);

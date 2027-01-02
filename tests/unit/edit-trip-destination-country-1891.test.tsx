@@ -1,8 +1,8 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import EditTripPage from '../../src/pages/EditTripPage';
-import { addDestination, removeDestination, toggleCountries } from './__helpers__/tripForm';
+import { addDestination, autosave, removeDestination, toggleCountries } from './__helpers__/tripForm';
 
 const apiFetchRaw = vi.fn<(path: string, init?: RequestInit) => Promise<Response>>();
 const user = vi.hoisted(() => ({ id: 'u1', email: 'owner@example.com' }));
@@ -59,6 +59,7 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
   Object.defineProperty(window, 'matchMedia', { configurable: true, value: vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })) });
 });
+afterEach(() => { vi.useRealTimers(); });
 
 const KYOTO = { destOrder: 1, name: '京都', country: 'JP' };
 const NARA = { destOrder: 2, name: '奈良', country: 'JP' };
@@ -69,9 +70,10 @@ const countries = () => screen.getByTestId('edit-trip-countries');
 async function load(trip: LoadedTrip) {
   setup(trip);
   await screen.findByTestId('edit-trip-countries');
+  vi.useFakeTimers();
 }
-async function lastPut(count = 1) {
-  await waitFor(() => expect(puts.length).toBe(count), { timeout: 3000 });
+async function nextPut() {
+  await autosave(puts);
   return puts.at(-1)!;
 }
 
@@ -81,7 +83,7 @@ describe('重開編輯行程後移除目的地，國家跟著移除（#1891）',
     removeDestination('edit-trip', '釜山');
     expect(countries()).not.toHaveTextContent('韓國');
     expect(countries()).toHaveTextContent('日本');
-    const body = await lastPut();
+    const body = await nextPut();
     expect(body.countries).toBe('JP');
     expect(body.destination_countries).toBe('JP');
     expect(body.destinations).toMatchObject([{ name: '京都', country: 'JP' }]);
@@ -90,7 +92,7 @@ describe('重開編輯行程後移除目的地，國家跟著移除（#1891）',
   it('同國還有其他目的地：保留', async () => {
     await load({ countries: 'JP', destinationCountries: 'JP', destinations: [KYOTO, NARA] });
     removeDestination('edit-trip', '京都');
-    const body = await lastPut();
+    const body = await nextPut();
     expect('countries' in body).toBe(false);
     expect(countries()).toHaveTextContent('日本');
   });
@@ -98,7 +100,7 @@ describe('重開編輯行程後移除目的地，國家跟著移除（#1891）',
   it('使用者手動加的國家：不會被自動移除', async () => {
     await load({ countries: 'JP,KR', destinationCountries: 'JP', destinations: [KYOTO, BUSAN] });
     removeDestination('edit-trip', '釜山');
-    const body = await lastPut();
+    const body = await nextPut();
     expect('countries' in body).toBe(false);
     expect(countries()).toHaveTextContent('韓國');
   });
@@ -107,7 +109,7 @@ describe('重開編輯行程後移除目的地，國家跟著移除（#1891）',
     await load({ countries: 'JP,KR', destinations: [{ destOrder: 1, name: '京都' }, { destOrder: 2, name: '釜山' }] });
     removeDestination('edit-trip', '釜山');
     removeDestination('edit-trip', '京都');
-    const body = await lastPut();
+    const body = await nextPut();
     expect('countries' in body).toBe(false);
     expect(countries()).toHaveTextContent('日本');
     expect(countries()).toHaveTextContent('韓國');
@@ -116,7 +118,7 @@ describe('重開編輯行程後移除目的地，國家跟著移除（#1891）',
   it('剩下的目的地沒有國家資料：不確定是否同國，保留', async () => {
     await load({ countries: 'JP', destinationCountries: 'JP', destinations: [KYOTO, UNKNOWN] });
     removeDestination('edit-trip', '京都');
-    const body = await lastPut();
+    const body = await nextPut();
     expect('countries' in body).toBe(false);
     expect(countries()).toHaveTextContent('日本');
   });
@@ -125,7 +127,7 @@ describe('重開編輯行程後移除目的地，國家跟著移除（#1891）',
     await load({ countries: 'KR,JP', destinationCountries: 'JP,KR', destinations: [KYOTO] });
     expect(countries()).toHaveTextContent('韓國');
     fireEvent.change(screen.getByTestId('edit-trip-title-input'), { target: { value: '改標題' } });
-    expect(await lastPut()).toEqual({ title: '改標題' });
+    expect(await nextPut()).toEqual({ title: '改標題' });
   });
 
   it('使用者拿掉過的國家：重開後不會由既有目的地加回來', async () => {
@@ -137,7 +139,7 @@ describe('重開編輯行程後移除目的地，國家跟著移除（#1891）',
     await load({ countries: 'JP', destinationCountries: 'JP', destinations: [KYOTO] });
     toggleCountries('edit-trip', '泰國');
     await addDestination('edit-trip', 'seoul');
-    const body = await lastPut();
+    const body = await nextPut();
     expect(body.countries).toBe('JP,KR,TH');
     expect(body.destination_countries).toBe('JP,KR');
     expect(body.destinations).toMatchObject([{ name: '京都', country: 'JP' }, { name: '首爾', country: 'KR' }]);
@@ -146,16 +148,16 @@ describe('重開編輯行程後移除目的地，國家跟著移除（#1891）',
   it('來源不明的既有國家，加同國目的地後仍不算由目的地帶入', async () => {
     await load({ countries: 'JP', destinations: [] });
     await addDestination('edit-trip', 'osaka');
-    const body = await lastPut();
+    const body = await nextPut();
     expect('destination_countries' in body).toBe(false);
   });
 
   it('拿掉再手動加回的國家改算手動，國家沒變也要存', async () => {
     await load({ countries: 'JP', destinationCountries: 'JP', destinations: [KYOTO] });
     toggleCountries('edit-trip', '日本', '日本');
-    expect(await lastPut()).toEqual({ countries: 'JP', destination_countries: '' });
+    expect(await nextPut()).toEqual({ countries: 'JP', destination_countries: '' });
     removeDestination('edit-trip', '京都');
-    const body = await lastPut(2);
+    const body = await nextPut();
     expect('countries' in body).toBe(false);
     expect(countries()).toHaveTextContent('日本');
   });

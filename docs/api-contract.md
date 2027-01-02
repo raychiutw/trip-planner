@@ -15,7 +15,8 @@
 
 ## 檢查分工
 
-- `npm run check:api-contract`（CI）：只保證 `schema.d.ts` 與 `contracts/openapi.json` 一致；CI 沒有 api repo，擋不到「契約檔本身落後 api」。
+- `npm run check:api-contract`（CI，不一致就失敗）：只保證 `schema.d.ts` 與 `contracts/openapi.json` 一致，看不到「契約檔本身落後 api」。
+- `sh scripts/check-api-contract.sh openapi contracts/openapi.json`（CI，只提醒）：與正式版 api 的 `/openapi.json` 比對。欄位、回應或端點不同是 warning，只有說明文字不同是 notice，連不到或讀不懂是「無法確認」的 warning；結果同時寫進 job summary。一律不擋合併，看到過期就照上面「同步步驟」更新。
 - `--against`（手動，發版前或 api 契約變動後跑）：保證契約檔與 api 匯出一致。
 
 ## 為何不是「各自維護」
@@ -32,4 +33,4 @@
 
 ## 目前快照
 
-`contracts/openapi.json` 取自 trip-planner-api master（raychiutw/trip-planner-api#190，隨 0.9.0 發佈）。從 production（`GET https://trip-planner-api-production.lean-lean.workers.dev/openapi.json`） 更新的指令：`curl -sS <上述網址> -o /tmp/o.json && node -e "const fs=require('fs');fs.writeFileSync('contracts/openapi.json',JSON.stringify(JSON.parse(fs.readFileSync('/tmp/o.json','utf8')),null,2)+'\\n')" && npm run gen:api`，再跑 `npm run check:api-contract` 與測試。
+`contracts/openapi.json` 取自正式環境的 0.9.6（2027-01-02）。從 production（`GET https://trip-planner-api-production.lean-lean.workers.dev/openapi.json`） 更新的指令：`curl -sS <上述網址> -o /tmp/o.json && node -e "const fs=require('fs');fs.writeFileSync('contracts/openapi.json',JSON.stringify(JSON.parse(fs.readFileSync('/tmp/o.json','utf8')),null,2)+'\\n')" && npm run gen:api`，再跑 `npm run check:api-contract` 與測試。

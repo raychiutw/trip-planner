@@ -51,6 +51,14 @@ mutate "步驟容錯" 's/^      - name: Unit tests/&\
         continue-on-error: true/'
 mutate "job 加條件" 's/^    runs-on: ubuntu-latest/&\
     if: github.event_name != '"'push'"'/'
+# API 契約提醒:要在、要有時限、不掩蓋腳本本身的錯誤
+mutate "拿掉 API 契約提醒" '/^      - name: API contract (compare/,/^$/d'
+mutate "API 契約提醒沒有時限" '/timeout-minutes: 1$/d'
+mutate "API 契約提醒放寬時限" 's/timeout-minutes: 1$/timeout-minutes: 30/'
+mutate "API 契約提醒吞掉腳本錯誤" 's/check-api-contract.sh openapi contracts\/openapi.json$/& || true/'
+mutate "API 契約提醒換掉副本" 's/openapi contracts\/openapi.json$/openapi \/tmp\/openapi.json/'
+mutate "其他步驟加時限" 's/^      - name: Unit tests/&\
+        timeout-minutes: 1/'
 # 範圍判斷
 mutate "範圍寫死" 's/scope="$(scripts\/ci-scope.sh)"/scope=reuse/'
 mutate "草稿狀態寫死" 's/\${{ github.event.pull_request.draft }}/true/'

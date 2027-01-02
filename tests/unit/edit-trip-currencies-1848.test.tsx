@@ -2,7 +2,8 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import EditTripPage from '../../src/pages/EditTripPage';
-import { openStep } from './__helpers__/tripForm';
+import { passTime } from './__helpers__/fakeClock';
+import { autosave, openStep } from './__helpers__/tripForm';
 
 const apiFetchRaw = vi.fn<(path: string, init?: RequestInit) => Promise<Response>>();
 const user = vi.hoisted(() => ({ id: 'u1', email: 'owner@example.com' }));
@@ -80,6 +81,7 @@ beforeEach(() => {
   Object.defineProperty(window, 'matchMedia', { configurable: true, value: vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })) });
 });
 afterEach(() => {
+  vi.useRealTimers();
   Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
 });
 
@@ -127,10 +129,12 @@ describe('編輯行程的幣別區塊（#1848）', () => {
     patchResponder = () => json({ error: { code: 'SYS_INTERNAL', message: '伺服器錯誤' } }, 500);
     setup();
     await openCurrencies();
+    vi.useFakeTimers();
     fireEvent.click(option('歐元 EUR'));
-    expect(await within(field()).findByRole('alert')).toHaveTextContent('幣別設定沒有存到');
+    await passTime(0);
+    expect(within(field()).getByRole('alert')).toHaveTextContent('幣別設定沒有存到');
     expect(travelCodes()).toEqual(['JPY', 'EUR']);
-    await new Promise((r) => setTimeout(r, 1200));
+    await passTime(60_000);
     expect(patches).toHaveLength(1);
   });
 
@@ -198,13 +202,14 @@ describe('編輯頁自動儲存遇到錯誤（#1848）', () => {
     putResponder = () => json({ error: { code: 'SYS_INTERNAL', message: '伺服器錯誤' } }, 500);
     setup();
     await screen.findByTestId('edit-trip-title-input');
+    vi.useFakeTimers();
     fireEvent.change(screen.getByTestId('edit-trip-title-input'), { target: { value: '改標題' } });
-    await waitFor(() => expect(puts).toHaveLength(1), { timeout: 3000 });
-    await new Promise((r) => setTimeout(r, 2000));
+    await autosave(puts);
+    await passTime(60_000);
     expect(puts).toHaveLength(1);
     fireEvent.change(screen.getByTestId('edit-trip-title-input'), { target: { value: '再改標題' } });
-    await waitFor(() => expect(puts).toHaveLength(2), { timeout: 3000 });
-  }, 10000);
+    await autosave(puts);
+  });
 });
 
 describe('分帳設定只能在線上修改（#1848）', () => {

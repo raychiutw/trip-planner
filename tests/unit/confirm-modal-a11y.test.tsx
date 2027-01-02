@@ -15,8 +15,9 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { afterEach } from 'vitest';
 import ConfirmModal from '../../src/components/shared/ConfirmModal';
+import { passTime } from './__helpers__/fakeClock';
 
-afterEach(() => cleanup());
+afterEach(() => { vi.useRealTimers(); cleanup(); });
 
 describe('ConfirmModal — a11y + interaction', () => {
   it('open=false 不 render', () => {
@@ -208,7 +209,7 @@ describe('ConfirmModal — 關閉後焦點回到觸發元素（#1160）', () => 
     await waitFor(() => expect(document.activeElement).toBe(trigger));
   });
 
-  it('觸發元素在對話框開啟期間被移除 → 焦點回到所在的 main', async () => {
+  it('觸發元素在對話框開啟期間被移除 → 等 5 秒沒有替代的元素，焦點回到所在的 main', async () => {
     // 真實情境：刪除流程關掉對話框時，觸發它的那一列已經連帶消失。
     function Vanishing({ open, withTrigger }: { open: boolean; withTrigger: boolean }) {
       return (
@@ -222,8 +223,12 @@ describe('ConfirmModal — 關閉後焦點回到觸發元素（#1160）', () => 
     (screen.getByTestId('trigger') as HTMLButtonElement).focus();
     rerender(<Vanishing open={true} withTrigger />);
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: '取消' })));
+    vi.useFakeTimers();
     // 觸發元素與對話框同時消失
     expect(() => rerender(<Vanishing open={false} withTrigger={false} />)).not.toThrow();
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('main')));
+    await passTime(4999);
+    expect(document.activeElement).toBe(document.body);
+    await passTime(1);
+    expect(document.activeElement).toBe(screen.getByRole('main'));
   });
 });

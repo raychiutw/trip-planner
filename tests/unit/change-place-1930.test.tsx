@@ -1,9 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import EditEntryPage from '../../src/pages/EditEntryPage';
 import { getToasts, resetToasts } from '../../src/lib/toastBus';
 import { __resetTravelRecomputeState } from '../../src/lib/travelRecompute';
+import { passTime } from './__helpers__/fakeClock';
 import { pickMenu } from './__helpers__/tripSelect';
 
 type Row = Record<string, unknown>;
@@ -85,6 +86,7 @@ beforeEach(() => {
   resetToasts();
   __resetTravelRecomputeState();
 });
+afterEach(() => { vi.useRealTimers(); });
 
 describe('換景點', () => {
   it('寫出目前的地點與不變的時間；只能選一個，按 ✓ 才換，並重算那一天', async () => {
@@ -107,9 +109,11 @@ describe('換景點', () => {
   it('打字不查，按 Enter 才查一次（#1935）', async () => {
     await open();
     const searches = () => calls.filter((c) => c.path.startsWith('/poi-search'));
+    vi.useFakeTimers();
     type('搜尋地點', '東京');
-    await act(() => new Promise((resolve) => { setTimeout(resolve, 450); }));
+    await passTime(1000);
     expect(searches()).toEqual([]);
+    vi.useRealTimers();
     fireEvent.click(screen.getByRole('button', { name: '搜尋「東京」' }));
     expect(await screen.findByRole('radio', { name: /淺草寺/ })).toBeVisible();
     expect(searches()).toHaveLength(1);
@@ -138,11 +142,13 @@ describe('換景點', () => {
     expect(screen.queryByLabelText('備註')).toBeNull();
     type('地點名稱', '集合點');
     expect(screen.getByText('自訂地點還沒填完：缺位置。')).toBeVisible();
+    vi.useFakeTimers();
     type('地址', '首');
     type('地址', '首里城');
-    await act(() => new Promise((resolve) => { setTimeout(resolve, 450); }));
+    await passTime(1000);
     const lookups = () => calls.filter((c) => c.path.startsWith('/places/'));
     expect(lookups()).toEqual([]);
+    vi.useRealTimers();
     fireEvent.keyDown(screen.getByLabelText('地址'), { key: 'Enter' });
     fireEvent.click(await screen.findByRole('button', { name: /首里城公園/ }));
     await waitFor(() => expect(submit()).toBeEnabled());
