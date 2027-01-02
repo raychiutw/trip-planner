@@ -3,7 +3,7 @@
  * MapPage supports ?day=N query param — reads dayNum from URL.
  *
  * 兩層測試：
- * 1. Source-code regression guard (原有)：避免 searchParams.get('day') 被誤刪
+ * 1. Source-code regression guard (原有)：TpMap 的 routes prop 仍在；讀取 ?day= 的行為在 map-page-overview-runtime.test.tsx
  * 2. Runtime tests (F011)：mount MapPage 驗證 ?day=2、?day=abc、?day=999 實際行為
  */
 
@@ -15,28 +15,9 @@ const MAP_PAGE_PATH = resolve(__dirname, '../../src/pages/MapPage.tsx');
 const source = readFileSync(MAP_PAGE_PATH, 'utf-8');
 
 /* ===== Source-code regression guard (Item 7, 保留) ===== */
-describe('MapPage — ?day=N query support (Item 7 source guard)', () => {
-  it('imports useSearchParams', () => {
-    expect(source).toContain('useSearchParams');
-  });
-
-  it('calls searchParams.get("day")', () => {
-    expect(source).toMatch(/searchParams\.get\(['"]day['"]\)/);
-  });
-
-  it('uses dayColor from dayPalette for polyline colouring', () => {
-    // MapPage should use dayColor() for coloured routes
-    // (currently handled by TpMap routes prop — check that it is still present)
+describe('MapPage — 路線 (source guard)', () => {
+  it('TpMap 有 routes prop（拿掉就不畫路線）', () => {
     expect(source).toContain('routes');
-  });
-
-  it('has initialTab logic reading from searchParams (map-page-multiday-overview: initialDayNum renamed to initialTab)', () => {
-    expect(source).toContain('initialTab');
-    expect(source).toMatch(/searchParams|q\s*=/); // uses the day query
-  });
-
-  it('breadcrumb or title references active day', () => {
-    expect(source).toMatch(/activeTab|Day/);
   });
 });
 

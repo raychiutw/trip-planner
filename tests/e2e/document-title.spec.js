@@ -1,6 +1,7 @@
 /**
  * #1696 每頁的瀏覽器分頁標題：「頁名 · 行程名 — Tripline」，路由改變時更新。
  * 行程名取自 /api/my-trips 的 title（沒有則 name）。
+ * 各路徑對應的頁名在 use-document-title-routes.test.ts，這裡只守接線。
  */
 import { test, expect } from '@playwright/test';
 const { setupApiMocks, MOCK_TRIPS_LIST } = require('./api-mocks');
@@ -15,9 +16,6 @@ test.beforeEach(async ({ page }) => {
 
 const cases = [
   ['/trips', '行程 — Tripline'],
-  ['/favorites', '收藏 — Tripline'],
-  ['/explore', '探索 — Tripline'],
-  ['/account', '帳號 — Tripline'],
   [`/trip/${A.tripId}`, `行程 · ${A.title} — Tripline`],
   [`/trip/${A.tripId}/map?day=all`, `地圖 · ${A.title} — Tripline`],
   [`/trip/${B.tripId}/notes`, `筆記 · ${B.title} — Tripline`],

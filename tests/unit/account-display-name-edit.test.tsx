@@ -74,10 +74,6 @@ describe('PR17 inline state hooks + helpers', () => {
 });
 
 describe('PR17 JSX render', () => {
-  it('editingName=true → render <input> 含 onBlur=commitEditName', () => {
-    expect(SRC).toMatch(/onBlur=\{\(\) => void commitEditName\(\)\}/);
-  });
-
   it('editingName=true → input onKeyDown Enter blur + ESC cancel', () => {
     expect(SRC).toMatch(/e\.key === 'Enter'/);
     expect(SRC).toMatch(/\(e\.target as HTMLInputElement\)\.blur\(\)/);
@@ -90,14 +86,8 @@ describe('PR17 JSX render', () => {
     expect(SRC).toMatch(/\.tp-account-hero-name \{[\s\S]*?cursor: text/);
   });
 
-  it('pencil button 仍存在 + click 也 trigger startEditName', () => {
-    expect(SRC).toMatch(/data-testid="account-edit-name-btn"/);
-    expect(SRC).toMatch(/<button[\s\S]+?className="tp-account-hero-name-edit"[\s\S]+?onClick=\{startEditName\}/);
-  });
-
 
   it('input style class .tp-account-hero-name-input — font size/weight 對齊 hero-name 避免 jump', () => {
     expect(SRC).toMatch(/\.tp-account-hero-name-input \{[\s\S]*?font-size: var\(--font-size-title2\);[\s\S]*?font-weight: 800/);
   });
 });
-

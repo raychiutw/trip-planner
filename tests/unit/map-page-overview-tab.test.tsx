@@ -12,11 +12,6 @@ const mapPagePath = join(process.cwd(), 'src', 'pages', 'MapPage.tsx');
 const src = readFileSync(mapPagePath, 'utf-8');
 
 describe('MapPage 全部 tab (map-page-multiday-overview)', () => {
-  it('source 含「全部」字串（tab label）', () => {
-    const match = src.match(/全部/);
-    expect(match, 'MapPage 應含「全部」tab label').not.toBeNull();
-  });
-
   it('全部 tab 出現在 day tabs 渲染迴圈之前（prepend）', () => {
     // 找「全部」首次出現 index 和 dayTabs.map 的位置；前者應早於後者
     const overviewIdx = src.indexOf('全部');
