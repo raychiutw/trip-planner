@@ -1,6 +1,5 @@
 /**
  * PR1 (feat/trip-print-document) — TripPrintDocument render contract.
- * Design: ~/.gstack/projects/raychiutw-trip-planner/ray-master-design-20260530-101432.md
  * Mockup: docs/design-sessions/2026-05-30-trip-print-document.html (Variant A)
  *
  * Locks the core promise: a flat, fully-expanded, data-driven document (no

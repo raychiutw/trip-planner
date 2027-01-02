@@ -4,8 +4,6 @@
  * Reads the file, shallow-validates (schemaVersion + size), POSTs to
  * /api/trips/import (the backend does the real validation + insert), then
  * navigates to the freshly-created trip. Import always creates a NEW trip.
- *
- * Design: ~/.gstack/projects/raychiutw-trip-planner/ray-master-design-20260530-101432.md (PR3)
  */
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';

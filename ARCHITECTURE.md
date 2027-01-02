@@ -195,7 +195,7 @@ Google Places／Routes proxy、kill switch、enrich 端點都在 trip-planner-ap
 
 ### Trip Notes (v2.34.0+) — trip-level metadata 5 sections + Bot 寫入
 
-行程筆記（航班 / 住宿 / 預訂 / 行前須知 / 緊急聯絡）trip-level metadata 集中入 Tripline，user 不再切換 TripIt / Notion / Wanderlog。對齊 design doc `~/.gstack/projects/raychiutw-trip-planner/ray-master-design-20260528-144009.md`。
+行程筆記（航班 / 住宿 / 預訂 / 行前須知 / 緊急聯絡）trip-level metadata 集中入 Tripline，user 不再切換 TripIt / Notion / Wanderlog。
 
 ```
 trip_flights              航班 (9 col + version OCC)

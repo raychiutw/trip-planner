@@ -5,8 +5,6 @@
  * (html2canvas needs real layout) and feeds it to html2pdf — instead of the old
  * `#tripContent` capture, which inherited the live timeline's accordion/collapse
  * state. Lives in the component layer (imports a component); lib stays a leaf.
- *
- * Design: ~/.gstack/projects/raychiutw-trip-planner/ray-master-design-20260530-101432.md (PR2)
  */
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';

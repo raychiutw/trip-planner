@@ -5,7 +5,6 @@
  * NOT from the live interactive TripPage DOM. That decouples it from accordion /
  * collapse state — the root cause of the old print/PDF "collapsed content" bug.
  *
- * Design: ~/.gstack/projects/raychiutw-trip-planner/ray-master-design-20260530-101432.md
  * Mockup: docs/design-sessions/2026-05-30-trip-print-document.html (Variant A)
  */
 import { typedApi, unwrap } from './api/typed';
