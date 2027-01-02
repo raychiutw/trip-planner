@@ -7854,6 +7854,15 @@ export interface paths {
                         "application/json": components["schemas"]["ApiError"];
                     };
                 };
+                /** @description 已有相同名稱與類型的 POI（DATA_CONFLICT） */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
             };
         };
         trace?: never;
@@ -9593,7 +9602,7 @@ export interface paths {
                         "application/json": components["schemas"]["Trips_ImportResult"];
                     };
                 };
-                /** @description 檔案過大（512KB）、不是 JSON、格式版本不符、內容超過上限、缺名稱，或行程數已達上限 */
+                /** @description 檔案過大（512KB）、不是 JSON、格式版本不符、文字欄位是物件或陣列、天數重複、內容超過上限、缺名稱，或行程數已達上限 */
                 400: {
                     headers: {
                         [name: string]: unknown;

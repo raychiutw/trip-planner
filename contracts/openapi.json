@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Tripline API",
-    "version": "0.9.0"
+    "version": "0.9.6"
   },
   "components": {
     "securitySchemes": {
@@ -17397,6 +17397,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "已有相同名稱與類型的 POI（DATA_CONFLICT）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       },
@@ -19075,7 +19085,7 @@
             }
           },
           "400": {
-            "description": "檔案過大（512KB）、不是 JSON、格式版本不符、內容超過上限、缺名稱，或行程數已達上限",
+            "description": "檔案過大（512KB）、不是 JSON、格式版本不符、文字欄位是物件或陣列、天數重複、內容超過上限、缺名稱，或行程數已達上限",
             "content": {
               "application/json": {
                 "schema": {
