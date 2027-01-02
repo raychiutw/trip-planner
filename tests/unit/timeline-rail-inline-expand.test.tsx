@@ -9,8 +9,9 @@
  * Accordion behavior: only one row expanded at a time per rail.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { passTime } from './__helpers__/fakeClock';
 import { readTimelineRailSources } from './__helpers__/railSources';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -89,6 +90,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -241,16 +243,34 @@ describe('TimelineRail — click-to-edit note', () => {
     expect(JSON.parse((opts as RequestInit).body as string)).toEqual({ note: '推薦 11:00 餵食秀' });
   });
 
-  it('onBlur triggers auto-save PATCH (v2.33.108)', async () => {
+  it('onBlur triggers auto-save PATCH (v2.33.108)：離開欄位就存，不等停手的 800 毫秒', async () => {
     const fetchMock = vi.fn().mockImplementation(async () => new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } }));
     vi.stubGlobal('fetch', fetchMock);
     renderRail();
     fireEvent.click(screen.getByTestId('timeline-rail-row-42'));
     fireEvent.click(screen.getByTestId('timeline-rail-note-value-42'));
     const textarea = screen.getByTestId('timeline-rail-note-input-42') as HTMLTextAreaElement;
+    vi.useFakeTimers();
     fireEvent.change(textarea, { target: { value: '改備註' } });
-    fireEvent.blur(textarea);
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    await passTime(0);
+    expect(fetchMock).not.toHaveBeenCalled();
+    act(() => textarea.blur());
+    await passTime(0);
+    expect(fetchMock).toHaveBeenCalled();
+  });
+
+  it('還在輸入：停手 800 毫秒才自動儲存', async () => {
+    const fetchMock = vi.fn().mockImplementation(async () => new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    vi.stubGlobal('fetch', fetchMock);
+    renderRail();
+    fireEvent.click(screen.getByTestId('timeline-rail-row-42'));
+    fireEvent.click(screen.getByTestId('timeline-rail-note-value-42'));
+    vi.useFakeTimers();
+    fireEvent.change(screen.getByTestId('timeline-rail-note-input-42'), { target: { value: '改備註' } });
+    await passTime(799);
+    expect(fetchMock).not.toHaveBeenCalled();
+    await passTime(1);
+    expect(fetchMock).toHaveBeenCalled();
   });
 
   it('successful save dispatches tp-entry-updated event', async () => {

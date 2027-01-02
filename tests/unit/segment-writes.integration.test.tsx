@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-dom';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import EditEntryPage from '../../src/pages/EditEntryPage';
 import TimelineRail from '../../src/components/trip/TimelineRail';
 import type { TimelineEntryData } from '../../src/components/trip/TimelineEvent';
@@ -9,6 +9,7 @@ import { EntryEditAccessContext } from '../../src/contexts/EntryEditAccessContex
 import { TripDaysContext } from '../../src/contexts/TripDaysContext';
 import { getToasts, resetToasts } from '../../src/lib/toastBus';
 import { __resetTravelRecomputeState } from '../../src/lib/travelRecompute';
+import { passTime } from './__helpers__/fakeClock';
 
 vi.mock('../../src/hooks/useCurrentUser', () => ({
   useCurrentUser: () => ({ user: { email: 'owner@test.com' }, loading: false }),
@@ -48,6 +49,7 @@ beforeEach(() => {
     ? new Response('{}', { status: 500 })
     : new Response('{}', { status: 200 }));
 });
+afterEach(() => { vi.useRealTimers(); });
 
 const railEntries: TimelineEntryData[] = [41, 42].map((id) => ({
   id, title: `景點 ${id}`, masterLat: 26 + id / 1000, masterLng: 127 + id / 1000,
@@ -129,9 +131,13 @@ it('交通儲存成功後刷新失敗，保留已知畫面且不重送修改', a
     : new Response('{}', { status: 200 }));
   renderRail();
   fireEvent.click(await screen.findByTestId('travel-pill'));
+  vi.useFakeTimers();
   chooseWalking();
-  await waitFor(() => expect(segmentReads).toBe(2));
-  await new Promise((resolve) => setTimeout(resolve, 750));
+  await passTime(199);
+  expect(segmentReads).toBe(1);
+  await passTime(1);
+  expect(segmentReads).toBe(2);
+  await passTime(1000);
   expect(screen.getByTestId('travel-pill').getAttribute('aria-label')).toContain('開車');
   expect(writes.mock.calls.filter(([path]) => path.endsWith('/segments/9'))).toHaveLength(1);
   expect(getToasts().some((t) => t.type === 'error')).toBe(false);

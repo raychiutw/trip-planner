@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import TimelineRail from '../../src/components/trip/TimelineRail';
 import type { TimelineEntryData } from '../../src/components/trip/TimelineEvent';
 import { TripIdContext } from '../../src/contexts/TripIdContext';
@@ -9,6 +9,7 @@ import { TripDaysContext } from '../../src/contexts/TripDaysContext';
 import { EVENT } from '../../src/lib/events';
 import { __resetTravelRecomputeState } from '../../src/lib/travelRecompute';
 import { getToasts, resetToasts } from '../../src/lib/toastBus';
+import { passTime } from './__helpers__/fakeClock';
 
 const apiFetchMock = vi.fn<(path: string) => Promise<unknown>>();
 const apiFetchRawMock = vi.fn<(path: string, init?: RequestInit) => Promise<Response>>();
@@ -52,6 +53,7 @@ beforeEach(() => {
   __resetTravelRecomputeState();
   resetToasts();
 });
+afterEach(() => { vi.useRealTimers(); });
 
 it('更新事件遇到未完成的舊讀取，畫面等新讀取確認缺口後才自動補算', async () => {
   const first = deferred<unknown>();
@@ -59,9 +61,11 @@ it('更新事件遇到未完成的舊讀取，畫面等新讀取確認缺口後�
   apiFetchMock.mockReturnValueOnce(first.promise).mockReturnValueOnce(fresh.promise);
   renderRail();
   await waitFor(() => expect(apiFetchMock).toHaveBeenCalledTimes(1));
+  vi.useFakeTimers();
   act(() => window.dispatchEvent(new CustomEvent(EVENT.entryUpdated, { detail: { tripId: 't1', dayNum: 3 } })));
-  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 250)); });
+  await passTime(1000);
   expect(apiFetchRawMock).not.toHaveBeenCalled();
+  vi.useRealTimers();
 
   await act(async () => { first.resolve([]); await first.promise; });
   await waitFor(() => expect(apiFetchMock).toHaveBeenCalledTimes(2));
@@ -227,13 +231,16 @@ it('單筆 entry 與無 trip 狀態不發自動補算', async () => {
 it('混合缺口只補有座標的 pair；補齊座標形成新缺口後才再次補算', async () => {
   apiFetchMock.mockResolvedValue([]);
   const noCoords = { ...entry(3), masterLat: null, masterLng: null };
+  vi.useFakeTimers();
   const page = renderRail([entry(1), entry(2), noCoords]);
-  await waitFor(() => expect(apiFetchRawMock).toHaveBeenCalledTimes(1));
-  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 250)); });
+  await passTime(0);
+  expect(apiFetchRawMock).toHaveBeenCalledTimes(1);
+  await passTime(1000);
   expect(apiFetchRawMock).toHaveBeenCalledTimes(1);
 
   page.rerender(railView([entry(1), entry(2), entry(3)]));
-  await waitFor(() => expect(apiFetchRawMock).toHaveBeenCalledTimes(2));
+  await passTime(0);
+  expect(apiFetchRawMock).toHaveBeenCalledTimes(2);
   expect(apiFetchRawMock.mock.calls[1]![0]).toBe('/trips/t1/recompute-travel?day=3');
 });
 

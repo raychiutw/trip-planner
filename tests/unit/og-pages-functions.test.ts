@@ -35,7 +35,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', apiFetch);
   vi.stubGlobal('HTMLRewriter', FakeRewriter);
 });
-afterEach(() => { vi.unstubAllGlobals(); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const ctx = (url: string, params: any, headers: Record<string, string> = {}, env: any = { API_BASE_URL: API, ASSETS: assets }): any =>
@@ -126,12 +126,24 @@ describe('/s/:token', () => {
     expect(apiFetch).not.toHaveBeenCalled();
   });
 
-  it('api 遲遲不回：逾時後退回原 shell', async () => {
+  it('api 遲遲不回：2 秒逾時後退回原 shell', async () => {
+    vi.useFakeTimers();
+    // 內建的 AbortSignal.timeout 不受假時鐘控制，換成用 setTimeout 做的同等版本。
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(new DOMException('timeout', 'TimeoutError')), ms);
+      return controller.signal;
+    });
     apiFetch.mockImplementation((_url, init) => new Promise((_resolve, reject) => {
       init?.signal?.addEventListener('abort', () => reject(init.signal!.reason));
     }));
-    expect(await (await share()).text()).toBe(SHELL);
-  }, 4000);
+    let html: string | null = null;
+    void share().then((res) => res.text()).then((text) => { html = text; });
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(html).toBeNull();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(html).toBe(SHELL);
+  });
 });
 
 describe('/trip/*', () => {

@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import NewTripPage from '../../src/pages/NewTripPage';
 import EditTripPage from '../../src/pages/EditTripPage';
-import { openStep } from './__helpers__/tripForm';
+import { openStep, searchDestinations, typeDestination } from './__helpers__/tripForm';
 
 const apiFetchRaw = vi.fn<(path: string, init?: RequestInit) => Promise<Response>>();
 vi.mock('../../src/lib/apiClient', () => ({ apiFetchRaw: (path: string, init?: RequestInit) => apiFetchRaw(path, init) }));
@@ -49,16 +49,16 @@ describe('目的地搜尋', () => {
     renderNewTrip();
     openStep('new-trip', 'destinations');
     const input = screen.getByTestId('destination-search-input');
-    fireEvent.change(input, { target: { value: 'osaka' } });
+    await typeDestination('osaka');
     expect(await screen.findByText('找不到符合的地點')).toBeTruthy();
-    fireEvent.change(input, { target: { value: 'tokyo' } });
+    await typeDestination('tokyo');
     fireEvent.click(await screen.findByTestId('destination-result-tokyo'));
     expect(screen.getByTestId('destination-selected-tokyo')).toBeTruthy();
-    fireEvent.change(input, { target: { value: 'kyoto' } });
+    await typeDestination('kyoto');
     expect(await screen.findByRole('button', { name: '重試搜尋' })).toBeTruthy();
     expect(screen.getByTestId('destination-selected-tokyo')).toBeTruthy();
     apiFetchRaw.mockImplementation(async (path) => path.startsWith('/poi-search') ? json({ results: [] }) : json({}));
-    fireEvent.click(screen.getByRole('button', { name: '重試搜尋' }));
+    await searchDestinations(() => fireEvent.click(screen.getByRole('button', { name: '重試搜尋' })));
     expect(await screen.findByText('找不到符合的地點')).toBeTruthy();
     expect(screen.getByTestId('destination-selected-tokyo')).toBeTruthy();
   });
@@ -73,7 +73,7 @@ describe('目的地搜尋', () => {
     renderEditTrip();
     await screen.findByTestId('edit-trip-destinations');
     openStep('edit-trip', 'destinations');
-    fireEvent.change(screen.getByTestId('destination-search-input'), { target: { value: 'kyoto' } });
+    await typeDestination('kyoto');
     expect(await screen.findByRole('button', { name: '重試搜尋' })).toBeTruthy();
     expect(screen.queryByText('找不到符合的地點')).toBeNull();
     expect(screen.getByTestId('destination-selected').textContent).toContain('京都');
@@ -82,7 +82,7 @@ describe('目的地搜尋', () => {
       if (path === '/trips/t1/days?all=1') return json([]);
       return json({ results: [poi] });
     });
-    fireEvent.click(screen.getByRole('button', { name: '重試搜尋' }));
+    await searchDestinations(() => fireEvent.click(screen.getByRole('button', { name: '重試搜尋' })));
     const result = await screen.findByTestId('destination-result-tokyo');
     expect(screen.getByTestId('destination-selected').textContent).toContain('京都');
     fireEvent.keyDown(screen.getByTestId('destination-search-input'), { key: 'ArrowDown' });
@@ -102,14 +102,14 @@ describe('目的地搜尋', () => {
     });
     const { unmount } = renderNewTrip();
     openStep('new-trip', 'destinations');
-    fireEvent.change(screen.getByTestId('destination-search-input'), { target: { value: 'kyoto' } });
+    await typeDestination('kyoto');
     expect(await screen.findByText('本月查詢額度已用完，1 月 1 日恢復')).toBeTruthy();
     expect(screen.queryByText('搜尋失敗，請稍後再試')).toBeNull();
     unmount();
     renderEditTrip();
     await screen.findByTestId('edit-trip-destinations');
     openStep('edit-trip', 'destinations');
-    fireEvent.change(screen.getByTestId('destination-search-input'), { target: { value: 'kyoto' } });
+    await typeDestination('kyoto');
     expect(await screen.findByText('本月查詢額度已用完，1 月 1 日恢復')).toBeTruthy();
   });
 
@@ -120,7 +120,7 @@ describe('目的地搜尋', () => {
     renderNewTrip();
     openStep('new-trip', 'destinations');
     const input = screen.getByTestId('destination-search-input');
-    fireEvent.change(input, { target: { value: 'japan' } });
+    await typeDestination('japan');
     const first = await screen.findByTestId('destination-result-tokyo');
     const second = screen.getByTestId('destination-result-osaka');
     fireEvent.keyDown(input, { key: 'ArrowDown' });
@@ -130,7 +130,7 @@ describe('目的地搜尋', () => {
     fireEvent.keyDown(second, { key: 'Enter' });
     expect(screen.getByTestId('destination-selected-osaka')).toBeTruthy();
     expect(document.activeElement).toBe(input);
-    fireEvent.change(input, { target: { value: 'japan' } });
+    await typeDestination('japan');
     await screen.findByTestId('destination-result-tokyo');
     fireEvent.keyDown(input, { key: 'Escape' });
     expect(screen.queryByTestId('destination-results')).toBeNull();

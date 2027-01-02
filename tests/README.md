@@ -64,6 +64,7 @@ npm test -- --run <file> # single file rerun (for flaky debug)
 
 - `clearMocks: true` + `restoreMocks: true` (v2.33.65) — 自動 reset mock state
   between every `it()`，所以**整套 unit test 都可以省略 afterEach**（不必逐檔清）。
+  例外是假時鐘：用了 `vi.useFakeTimers()` 就要自己還原，用法見 `__helpers__/fakeClock.ts`。
 - `projects: [unit-dom, unit-node]` — **不是全套跑 jsdom**：`*.test.ts` 走
   `environment: 'node'`，`*.test.tsx`／`*.test.js` 與明列的 `TS_DOM_FILES` 走 jsdom（`NODE_FILES` 例外）。
   改測試檔副檔名會連帶換掉它的執行環境，`document` 之類的全域可能就沒了。
