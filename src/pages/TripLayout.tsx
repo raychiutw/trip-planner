@@ -7,7 +7,7 @@
  * (TripPage index, StopDetailPage) can share one trip+days fetch.
  */
 
-import { useParams, Outlet } from 'react-router-dom';
+import { useParams, Outlet } from 'react-router';
 import { useTrip } from '../hooks/useTrip';
 import { TripContext } from '../contexts/TripContext';
 

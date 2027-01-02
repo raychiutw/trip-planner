@@ -12,7 +12,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import LandingPage from '../../src/pages/LandingPage';
 
 vi.mock('../../src/hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ user: null }) }));

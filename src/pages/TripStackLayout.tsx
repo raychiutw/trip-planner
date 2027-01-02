@@ -37,7 +37,7 @@
  */
 import { useContext } from 'react';
 import { createPortal } from 'react-dom';
-import { Outlet, useNavigate, useParams } from 'react-router-dom';
+import { Outlet, useNavigate, useParams } from 'react-router';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { MQ_WIDE } from '../lib/breakpoints';
 import { useCurrentUser } from '../hooks/useCurrentUser';

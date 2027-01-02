@@ -6,7 +6,7 @@
  * public payload, wrapped in a terracotta share hero + action bar. Zero edit affordances.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router';
 import Icon from '../components/shared/Icon';
 import TripPrintDocument from '../components/print/TripPrintDocument';
 import { renderTripPrintPdf } from '../components/print/renderTripPrintPdf';

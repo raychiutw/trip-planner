@@ -1,5 +1,5 @@
 import { useCallback, useSyncExternalStore, type ReactNode } from 'react';
-import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useNavigate, useParams } from 'react-router';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useTripSelection } from '../hooks/useMyTrips';
 import { useLocalLedger } from '../hooks/useLocalLedger';

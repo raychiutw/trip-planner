@@ -2,7 +2,7 @@
  * 全站路由表。掛在 createBrowserRouter（main.tsx）或 createMemoryRouter（測試）上。
  * 匯入這個模組沒有副作用：啟動（Sentry、service worker、createRoot）都在 main.tsx。
  */
-import { Routes, Route, Navigate, useParams, useLocation, type RouteObject } from 'react-router-dom';
+import { Routes, Route, Navigate, useParams, useLocation, type RouteObject } from 'react-router';
 import { NewTripProvider } from '../contexts/NewTripContext';
 import { LargeTitleProvider } from '../contexts/LargeTitleContext';
 import { ActiveTripProvider } from '../contexts/ActiveTripContext';

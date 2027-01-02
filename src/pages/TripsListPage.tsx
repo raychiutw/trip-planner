@@ -21,7 +21,7 @@
  *     名稱全空 → 卡片顯示 tripId。單一來源即可。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router';
 import { useCoveredBySheet } from '../contexts/SheetRouteContext';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useCurrentUser } from '../hooks/useCurrentUser';

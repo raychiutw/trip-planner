@@ -5,7 +5,7 @@
  * 選目的地與旅行幣別是同一個視窗裡推入的下一步。
  */
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { arrayMove } from '@dnd-kit/sortable';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useCloseSheet } from '../contexts/SheetRouteContext';

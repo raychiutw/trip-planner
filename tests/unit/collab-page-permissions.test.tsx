@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import CollabPage from '../../src/pages/CollabPage';
 import { resetToasts } from '../../src/lib/toastBus';
 import { ActiveTripProvider } from '../../src/contexts/ActiveTripContext';

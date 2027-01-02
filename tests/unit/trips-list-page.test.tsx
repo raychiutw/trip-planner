@@ -10,7 +10,7 @@
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { act, render, screen, waitFor, fireEvent, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { NewTripProvider } from '../../src/contexts/NewTripContext';
 import { ActiveTripProvider } from '../../src/contexts/ActiveTripContext';
 import { __clearMyTripsCache } from '../../src/hooks/useMyTrips';

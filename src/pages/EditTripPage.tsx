@@ -5,7 +5,7 @@
  * 名稱、目的地、國家、發布、描述與語言在停下 800ms 後儲存；天數與日期、幣別各自即時送出。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams } from 'react-router';
 import { arrayMove } from '@dnd-kit/sortable';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useCloseSheet } from '../contexts/SheetRouteContext';

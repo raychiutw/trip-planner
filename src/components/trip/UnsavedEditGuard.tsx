@@ -1,5 +1,5 @@
 import { useContext } from 'react';
-import { UNSAFE_DataRouterContext as DataRouterContext, useBlocker, type Location } from 'react-router-dom';
+import { UNSAFE_DataRouterContext as DataRouterContext, useBlocker, type Location } from 'react-router';
 import { useUnloadWarning } from '../../hooks/useUnloadWarning';
 import { copyText } from '../../lib/copyText';
 import ConfirmModal from '../shared/ConfirmModal';

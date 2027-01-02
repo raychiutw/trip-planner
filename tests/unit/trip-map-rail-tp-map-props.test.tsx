@@ -10,7 +10,7 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, waitFor, act, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { EVENT } from '../../src/lib/events';
 
 interface CapturedTpMapProps {
@@ -38,8 +38,8 @@ vi.mock('../../src/components/trip/GooglePoiCard', () => ({
 }));
 
 const mockNavigate = vi.fn();
-vi.mock('react-router-dom', async (importOriginal) => {
-  const orig = await importOriginal<typeof import('react-router-dom')>();
+vi.mock('react-router', async (importOriginal) => {
+  const orig = await importOriginal<typeof import('react-router')>();
   return { ...orig, useNavigate: () => mockNavigate };
 });
 

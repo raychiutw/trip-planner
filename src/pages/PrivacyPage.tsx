@@ -39,7 +39,7 @@
  */
 import TitleBar from '../components/shell/TitleBar';
 import { useNavigateBack } from '../hooks/useNavigateBack';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router';
 
 /**
  * 與 `functions/api/oauth/signup.ts` 的 `PRIVACY_POLICY_VERSION` 對應。

@@ -22,7 +22,8 @@ if ('serviceWorker' in navigator) {
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createBrowserRouter, RouterProvider } from 'react-router-dom';
+import { createBrowserRouter } from 'react-router';
+import { RouterProvider } from 'react-router/dom';
 import { ErrorBoundary } from '../components/shared/ErrorBoundary';
 import ReloadToContinue from '../components/shared/ReloadToContinue';
 import { setReloadNotice } from '../lib/lazyWithRetry';

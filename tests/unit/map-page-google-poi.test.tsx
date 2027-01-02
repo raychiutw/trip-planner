@@ -27,8 +27,8 @@ interface CapturedGooglePoiCardProps {
 const tpMapCalls: CapturedTpMapProps[] = [];
 const googlePoiCardCalls: CapturedGooglePoiCardProps[] = [];
 
-vi.mock('react-router-dom', async (importOriginal) => {
-  const orig = await importOriginal<typeof import('react-router-dom')>();
+vi.mock('react-router', async (importOriginal) => {
+  const orig = await importOriginal<typeof import('react-router')>();
   return { ...orig, useParams: () => ({ tripId: 'test-trip' }) };
 });
 
@@ -121,7 +121,7 @@ vi.mock('../../src/hooks/useMapData', async (importOriginal) => {
 });
 
 import { render, fireEvent, waitFor, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router';
 
 async function mountMapPage(url: string) {
   const { default: MapPage } = await import('../../src/pages/MapPage');

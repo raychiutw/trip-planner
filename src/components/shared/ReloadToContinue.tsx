@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router';
 import { useInsideShell } from '../../contexts/InsideShellContext';
 import { useRegisterRefresh } from '../../contexts/RefreshContext';
 import { useSheetMode } from '../../contexts/SheetModeContext';

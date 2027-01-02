@@ -12,7 +12,7 @@
  * PoiFavoritesPage 維護。
  */
 
-import type { NavigateFunction } from 'react-router-dom';
+import type { NavigateFunction } from 'react-router';
 
 // v2.31.85：'itinerary' tab 拿掉 — 桌機 main column 已 render 行程內容，
 // sheet 重複 itinerary 是 placeholder「行程已顯示在左側」，無 user value。

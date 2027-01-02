@@ -6,11 +6,11 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 
 const calls: string[] = [];
 const navigateMock = vi.fn((...a: unknown[]) => { calls.push('navigate:' + String(a[0])); });
-vi.mock('react-router-dom', async (orig) => ({ ...(await orig<typeof import('react-router-dom')>()), useNavigate: () => navigateMock }));
+vi.mock('react-router', async (orig) => ({ ...(await orig<typeof import('react-router')>()), useNavigate: () => navigateMock }));
 vi.mock('../../src/contexts/AccountSheetContext', () => ({
   useAccountSheet: () => ({ open: true, bg: { pathname: '/trips', search: '', hash: '' }, closeSheet: () => calls.push('closeSheet'), openSheet: () => {} }),
 }));

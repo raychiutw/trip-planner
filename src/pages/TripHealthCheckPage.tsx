@@ -4,7 +4,7 @@
  * 入口：行程卡與行程詳情的「…」→「健檢」。報告由使用者的 Bot 寫入（D1 `trip_health_reports`，每趟只留最新一份）。
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router';
 import AppShell from '../components/shell/AppShell';
 import DesktopSidebarConnected from '../components/shell/DesktopSidebarConnected';
 import GlobalBottomNav from '../components/shell/GlobalBottomNav';

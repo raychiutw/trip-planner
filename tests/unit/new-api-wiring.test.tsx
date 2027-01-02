@@ -7,13 +7,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.unmock('../../src/lib/auth');
 import { act, render, renderHook, fireEvent, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { IDBFactory } from 'fake-indexeddb';
 import { createFakeOAuthApi, FAKE_API_BASE, FAKE_EMAIL, FAKE_OTHER_EMAIL, FAKE_PASSWORD, swapRefreshToken } from './__helpers__/fake-oauth-api';
 
 const navigateMock = vi.fn();
-vi.mock('react-router-dom', async () => {
-  const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom');
+vi.mock('react-router', async () => {
+  const actual = await vi.importActual<typeof import('react-router')>('react-router');
   return { ...actual, useNavigate: () => navigateMock };
 });
 

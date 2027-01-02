@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { render } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import DesktopSidebar from '../../src/components/shell/DesktopSidebar';
 
 const TRIPS = [{ tripId: 'kyoto-5', name: '京都', published: true } as never];

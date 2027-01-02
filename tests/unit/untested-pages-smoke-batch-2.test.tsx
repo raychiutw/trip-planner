@@ -9,7 +9,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render } from '@testing-library/react';
-import { MemoryRouter, Routes, Route, createMemoryRouter, RouterProvider } from 'react-router-dom';
+import { MemoryRouter, Routes, Route, createMemoryRouter, RouterProvider } from 'react-router';
 import { NewTripProvider } from '../../src/contexts/NewTripContext';
 import { ActiveTripProvider } from '../../src/contexts/ActiveTripContext';
 

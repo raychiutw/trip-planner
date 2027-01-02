@@ -2,7 +2,7 @@
  * AccountCircle — 標題列右上的帳號圓鈕（人像圖示，比照 App；#1701）→ /account；匿名 → /login。
  * 每個寬度都在同一個位置；側欄不另外放帳號。
  */
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router';
 import Icon from '../shared/Icon';
 import { useCurrentUser } from '../../hooks/useCurrentUser';
 import { useAccountSheet } from '../../contexts/AccountSheetContext';

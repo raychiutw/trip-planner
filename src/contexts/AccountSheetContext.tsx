@@ -10,7 +10,7 @@
  * deep-link（直接打 /account，flag=false）→ 全頁 fallback。
  */
 import { createContext, useContext, useState, useCallback, type ReactNode } from 'react';
-import type { Location } from 'react-router-dom';
+import type { Location } from 'react-router';
 
 interface AccountSheetValue {
   /** sheet 是否開啟中。 */

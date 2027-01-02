@@ -6,7 +6,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { useEffect, type ComponentType } from 'react';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
-import { createMemoryRouter, Outlet, RouterProvider, useLocation, useNavigate, type RouteObject } from 'react-router-dom';
+import { createMemoryRouter, Outlet, RouterProvider, useLocation, useNavigate, type RouteObject } from 'react-router';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAccountSheet } from '../../src/contexts/AccountSheetContext';
 import { lsSet } from '../../src/lib/localStorage';

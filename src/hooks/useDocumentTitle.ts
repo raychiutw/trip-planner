@@ -5,7 +5,7 @@
  * 清單查不到（例如分享頁）就省略行程名。
  */
 import { useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router';
 import { useCurrentUser } from './useCurrentUser';
 import { useTripSelection } from './useMyTrips';
 import { activeNavItem, tripIdOfLocation } from '../components/shell/navItems';

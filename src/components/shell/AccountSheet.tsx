@@ -9,7 +9,7 @@
  * 即時回到原狀態）。
  */
 import { useCallback, type ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { SheetModeProvider } from '../../contexts/SheetModeContext';
 import { useAccountSheet } from '../../contexts/AccountSheetContext';
 import { useSheetBehavior } from '../../hooks/useSheetBehavior';

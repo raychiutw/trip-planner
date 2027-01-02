@@ -14,7 +14,7 @@
  * （many callers 已用 `openModal`），實際語意是「開啟新增行程介面」。
  */
 import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 
 interface NewTripContextValue {
   /** 開啟新增行程介面（v2 後 navigate 到 /trips/new page，不再 modal）。 */

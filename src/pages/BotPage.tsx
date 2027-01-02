@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useMyBots } from '../hooks/useMyBots';
 import { routes } from '../lib/routes';

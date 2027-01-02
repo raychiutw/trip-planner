@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { parseConflictPath } from '../lib/expenseConflictView';
 import { onOfflineConflict } from '../lib/offline';
 import { routes } from '../lib/routes';

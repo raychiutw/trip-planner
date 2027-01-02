@@ -1,7 +1,7 @@
 /**
  * CollabPage — 共編 `/trip/:tripId/collab`：主區整頁，手機從右推入。
  */
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router';
 import { useEffect, useState } from 'react';
 import { useReturnFocus } from '../hooks/useReturnFocus';
 import { useRequireAuth } from '../hooks/useRequireAuth';

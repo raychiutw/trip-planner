@@ -13,7 +13,7 @@
  *   - bad password (RESET_PASSWORD_TOO_SHORT / RESET_PASSWORD_FORMAT): inline field error
  */
 import { useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router';
 import AuthTitleBar from '../components/auth/AuthTitleBar';
 import AuthBrandHero, { AUTH_LAYOUT_STYLES } from '../components/auth/AuthBrandHero';
 import { typedApiRaw } from '../lib/api/typed';

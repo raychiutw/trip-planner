@@ -14,7 +14,7 @@
  * URL params via TripLayout's TripContext path).
  */
 import { createContext, useContext } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams } from 'react-router';
 
 export const TripIdContext = createContext<string | null>(null);
 

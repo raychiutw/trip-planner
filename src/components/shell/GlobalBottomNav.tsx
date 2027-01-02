@@ -11,7 +11,7 @@
  *
  * Logged-in users「帳號」 entry → /account。
  */
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router';
 import clsx from 'clsx';
 import Icon from '../shared/Icon';
 // rev2 §10.1（2026-07-19）：primary IA（4-tab）+ active 判定抽到 navItems 單一來源，

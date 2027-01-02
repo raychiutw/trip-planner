@@ -6,7 +6,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 
 const h = vi.hoisted(() => ({ logout: vi.fn(async () => {}), assign: vi.fn() }));
 vi.mock('../../src/lib/auth', async (orig) => {

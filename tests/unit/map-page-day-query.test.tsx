@@ -23,9 +23,9 @@ describe('MapPage — 路線 (source guard)', () => {
 
 /* ===== F011: Runtime tests — mock TripContext + mount MapPage ===== */
 
-// Mock react-router-dom（useParams + useSearchParams + useNavigate）
-vi.mock('react-router-dom', async (importOriginal) => {
-  const orig = await importOriginal<typeof import('react-router-dom')>();
+// Mock react-router（useParams + useSearchParams + useNavigate）
+vi.mock('react-router', async (importOriginal) => {
+  const orig = await importOriginal<typeof import('react-router')>();
   return {
     ...orig,
     useNavigate: () => vi.fn(),
@@ -70,7 +70,7 @@ vi.mock('../../src/hooks/useOnlineStatus', () => ({
 }));
 
 import { render } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { TripContext } from '../../src/contexts/TripContext';
 import type { UseTripReturn } from '../../src/hooks/useTrip';
 

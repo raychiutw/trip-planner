@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, within, act, waitFor } from '@testing-library/react';
-import { createMemoryRouter, Link, MemoryRouter, RouterProvider } from 'react-router-dom';
+import { createMemoryRouter, Link, MemoryRouter, RouterProvider } from 'react-router';
 
 const mutations = vi.hoisted(() => ({
   setMaster: vi.fn(),

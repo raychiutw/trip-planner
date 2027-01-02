@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { parsePath, useLocation, useNavigate, useNavigationType, type Location } from 'react-router-dom';
+import { parsePath, useLocation, useNavigate, useNavigationType, type Location } from 'react-router';
 import { MovableSlot, useMovableHost } from '../components/shell/MovableHost';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useTrackOpeners } from '../hooks/useReturnFocus';

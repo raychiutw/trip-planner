@@ -1,5 +1,5 @@
 /** Root map: route to the selected trip map, or guide an account with no trips. */
-import { Navigate } from 'react-router-dom';
+import { Navigate } from 'react-router';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { useTripSelection } from '../hooks/useMyTrips';

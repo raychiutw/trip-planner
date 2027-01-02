@@ -1,6 +1,6 @@
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useParams } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useParams } from 'react-router';
 import GlobalMapPage from '../../src/pages/GlobalMapPage';
 import { ActiveTripProvider } from '../../src/contexts/ActiveTripContext';
 import { NewTripProvider } from '../../src/contexts/NewTripContext';

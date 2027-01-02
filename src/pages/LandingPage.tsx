@@ -13,7 +13,7 @@
  *   artwork / 縮圖」。一旦引入圖片檔就變成專案第一批圖片資產，且要維護深/淺色兩套、
  *   UI 改版就過期。SVG 用 token 上色，深色模式自動跟著變。
  */
-import { Navigate } from 'react-router-dom';
+import { Navigate } from 'react-router';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { readAuthHint } from '../lib/authHint';
 

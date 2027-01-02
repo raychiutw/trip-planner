@@ -16,7 +16,7 @@
  * Customize providers via `options.wrap` for special cases。
  */
 import { render, type RenderOptions, type RenderResult } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { NewTripProvider } from '../../../src/contexts/NewTripContext';
 import { ActiveTripProvider } from '../../../src/contexts/ActiveTripContext';
 import type { ReactNode } from 'react';

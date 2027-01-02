@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import TripPrintPage from '../../src/pages/TripPrintPage';
 
 vi.mock('../../src/hooks/useRequireAuth', () => ({ useRequireAuth: vi.fn() }));

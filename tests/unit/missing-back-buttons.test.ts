@@ -27,7 +27,7 @@ const MAP_SRC = readFileSync(
 describe('v2.31.42 SessionsPage back button', () => {
   it('import useNavigate', () => {
     expect(SESSIONS_SRC).toMatch(
-      /import\s*\{[^}]*\buseNavigate\b[^}]*\}\s*from\s*['"]react-router-dom['"]/,
+      /import\s*\{[^}]*\buseNavigate\b[^}]*\}\s*from\s*['"]react-router['"]/,
     );
   });
 

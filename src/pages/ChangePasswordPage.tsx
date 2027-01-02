@@ -9,7 +9,7 @@
  * 與「忘記密碼」（寄信重設）是兩件事。
  */
 import { useEffect, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { typedApi } from '../lib/api/typed';
 import { ApiError, formatWait } from '../lib/errors';

@@ -13,7 +13,7 @@
  *      d. anonymous → 兩個 CTA「登入並加入」 / 「註冊並加入」（query 含 invitation token）
  */
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router';
 import AuthTitleBar from '../components/auth/AuthTitleBar';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { typedApi, unwrap } from '../lib/api/typed';

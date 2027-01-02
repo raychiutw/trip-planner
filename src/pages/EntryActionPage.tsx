@@ -5,7 +5,7 @@
  * （由 appRoutes.tsx 的 SheetRoutes 畫出：手機是底部視窗，720 以上在右欄）。
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { canEditTrip, useMyTrips } from '../hooks/useMyTrips';
 import { useTripSegments } from '../hooks/useTripSegments';

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 
 vi.mock('../../src/hooks/useRequireAuth', () => ({ useRequireAuth: () => ({ user: null }) }));
 vi.mock('../../src/components/shell/DesktopSidebarConnected', () => ({ default: () => null }));

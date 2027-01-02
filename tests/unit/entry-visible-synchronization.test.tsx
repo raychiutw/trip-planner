@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { Link, MemoryRouter, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes, useLocation, useNavigate, useParams } from 'react-router';
 import TripPage from '../../src/pages/TripPage';
 import EntryActionPage from '../../src/pages/EntryActionPage';
 import { ActiveTripProvider } from '../../src/contexts/ActiveTripContext';

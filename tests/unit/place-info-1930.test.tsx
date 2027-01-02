@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import { createMemoryRouter, RouterProvider } from 'react-router';
 import EditEntryPage from '../../src/pages/EditEntryPage';
 import { ApiError } from '../../src/lib/errors';
 import { EVENT } from '../../src/lib/events';

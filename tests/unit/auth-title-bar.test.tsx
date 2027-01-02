@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import type { ComponentType } from 'react';
 import LoginPage from '../../src/pages/LoginPage';
 import SignupPage from '../../src/pages/SignupPage';

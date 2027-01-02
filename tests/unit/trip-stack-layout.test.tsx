@@ -14,7 +14,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, fireEvent } from '@testing-library/react';
-import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
+import { MemoryRouter, Routes, Route, useLocation } from 'react-router';
 import TripStackLayout from '../../src/pages/TripStackLayout';
 import { useSheetStack } from '../../src/contexts/SheetStackContext';
 import { TripContext } from '../../src/contexts/TripContext';

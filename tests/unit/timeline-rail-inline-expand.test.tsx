@@ -12,7 +12,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { passTime } from './__helpers__/fakeClock';
 import { readTimelineRailSources } from './__helpers__/railSources';
 import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import fs from 'node:fs';
 import path from 'node:path';
 import TimelineRail from '../../src/components/trip/TimelineRail';
