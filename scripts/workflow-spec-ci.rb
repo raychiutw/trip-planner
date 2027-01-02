@@ -7,17 +7,20 @@ w = WF.new(ARGV[0] || ".github/workflows/ci.yml")
 
 NOT_REUSED = "steps.scope.outputs.scope != 'reuse'"
 FULL_ONLY = "steps.scope.outputs.scope != 'reuse' && steps.scope.outputs.scope != 'fast'"
+# 只提醒契約副本落後,會連外網,所以另外要求時限。
+API_CONTRACT_NOTICE = "sh scripts/check-api-contract.sh openapi contracts/openapi.json"
 # 每個驗證步驟的指令與執行條件;依這個順序跑,前面失敗就停。
 CHECKS = [
   ["npm ci", NOT_REUSED],
   ["sh scripts/check-ci-workflow.sh\nsh scripts/check-staging-workflow.sh\nsh scripts/check-production-workflow.sh\nsh scripts/check-api-origin.sh", NOT_REUSED],
   ["npm run check:api-contract", NOT_REUSED],
+  [API_CONTRACT_NOTICE, NOT_REUSED],
   ["npm run check:split-core", NOT_REUSED],
   ["npx tsc --noEmit", NOT_REUSED],
   ["npx tsc --noEmit -p tsconfig.functions.json", NOT_REUSED],
   ["npm run lint", NOT_REUSED],
   ["npm test", NOT_REUSED],
-  [%w[beta-version changelog-section preflight api-origin full-ci-evidence retry-on-timeout ci-workflow staging-workflow production-workflow workflow-guard-commands-json].map { |t| "sh scripts/tests/#{t}-test.sh" }.join("\n"), FULL_ONLY],
+  [%w[beta-version changelog-section preflight api-origin api-contract full-ci-evidence retry-on-timeout ci-workflow staging-workflow production-workflow workflow-guard-commands-json].map { |t| "sh scripts/tests/#{t}-test.sh" }.join("\n"), FULL_ONLY],
   ["npm run build", FULL_ONLY],
   ["node scripts/verify-sw.js", FULL_ONLY],
   ["bash scripts/bundle-size-check.sh", FULL_ONLY],
@@ -71,7 +74,9 @@ at = CHECKS.map do |cmd, cond|
   w.fail("缺少步驟:#{cmd}") unless s
   w.fail("「#{cmd.lines.first.strip}」的條件必須是 #{cond}(目前 #{s["if"].inspect})") if s && s["if"] != cond
   if s
-    (s.keys - %w[name if run env]).each { |k| w.fail("「#{cmd.lines.first.strip}」不可以有 #{k}") }
+    limit = cmd == API_CONTRACT_NOTICE ? 1 : nil
+    w.fail("「#{cmd.lines.first.strip}」的 timeout-minutes 必須是 #{limit.inspect}") unless s["timeout-minutes"] == limit
+    (s.keys - %w[name if run env timeout-minutes]).each { |k| w.fail("「#{cmd.lines.first.strip}」不可以有 #{k}") }
     env = cmd.include?("bundle-size-check") ? { "THRESHOLD_KB" => 300 } : nil
     w.fail("「#{cmd.lines.first.strip}」的 env 必須是 #{env.inspect}") unless s["env"] == env
   end

@@ -72,6 +72,12 @@ jobs:
         if: steps.scope.outputs.scope != 'reuse'
         run: npm run check:api-contract
 
+      # 只提醒、不擋合併：與正式版 api 比對副本有沒有落後，過期或連不到都是 warning（docs/api-contract.md）。
+      - name: API contract (compare with production, warn only)
+        if: steps.scope.outputs.scope != 'reuse'
+        timeout-minutes: 1
+        run: sh scripts/check-api-contract.sh openapi contracts/openapi.json
+
       - name: Split core copy (sha256 matches api)
         if: steps.scope.outputs.scope != 'reuse'
         run: npm run check:split-core
@@ -102,6 +108,7 @@ jobs:
           sh scripts/tests/changelog-section-test.sh
           sh scripts/tests/preflight-test.sh
           sh scripts/tests/api-origin-test.sh
+          sh scripts/tests/api-contract-test.sh
           sh scripts/tests/full-ci-evidence-test.sh
           sh scripts/tests/retry-on-timeout-test.sh
           sh scripts/tests/ci-workflow-test.sh
