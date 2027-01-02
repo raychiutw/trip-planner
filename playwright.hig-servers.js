@@ -10,8 +10,9 @@ const MAIN_CMD = 'E2E_AUTH_PASSTHROUGH=1 VITE_GOOGLE_MAPS_BROWSER_KEY=hig-fake-k
 // 真 auth 的建置（埠 3001）：變更密碼、/oauth/authorize、/auth/callback 要真的 auth client（憑證由場景種進 IndexedDB、
 // token 端點由場景攔截；「沒有憑證 → 顯示登入表單」這類場景也要真的還原邏輯），所以不套穿透版。
 // API 網址指向自己，由場景的 page.route 攔截。
+// preview 要有自己的 --mode：vite 8.4 起同專案、同 mode 只准一台 preview，第二台會直接結束。
 const NEWAPI_CMD =
-  'VITE_API_BASE_URL=http://localhost:3001 npx vite build --outDir dist-newapi && npx vite preview --outDir dist-newapi --port 3001';
+  'VITE_API_BASE_URL=http://localhost:3001 npx vite build --outDir dist-newapi && npx vite preview --mode hig-newapi --outDir dist-newapi --port 3001';
 
 const HIG_WEB_SERVERS = [
   { command: MAIN_CMD, port: 3000, reuseExistingServer: true, timeout: 120000 },
