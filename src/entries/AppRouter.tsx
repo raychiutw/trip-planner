@@ -3,6 +3,7 @@ import type { ClientOnErrorFunction } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { ErrorBoundary, reportRenderError } from '../components/shared/ErrorBoundary';
 
+// 渲染錯誤一定有 errorInfo；loader／action／導覽錯誤 React Router 不提供，那時 Sentry 會缺 component stack（目前沒有 loader）。
 const onRouteError: ClientOnErrorFunction = (error, { errorInfo }) => reportRenderError(error, errorInfo?.componentStack);
 
 /**

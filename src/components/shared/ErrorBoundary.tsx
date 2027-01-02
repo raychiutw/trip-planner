@@ -20,7 +20,7 @@ export function reportRenderError(error: unknown, componentStack: string | null 
   // v2.33.44 round 6a: gate console.error 在 DEV — Sentry 已捕，prod console
   // 噴 stack 不增資訊且 leak filenames / line numbers 給 devtools 訪客。
   if (import.meta.env.DEV) {
-    console.error('ErrorBoundary caught:', error, componentStack);
+    console.error('渲染錯誤:', error, componentStack);
   }
   captureException(error, { extra: { componentStack } });
 }

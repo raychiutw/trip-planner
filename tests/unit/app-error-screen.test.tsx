@@ -65,6 +65,11 @@ async function open(path: string): Promise<Router> {
 const go = (router: Router, to: string | number) => act(async () => { await router.navigate(to as string); });
 
 const ERROR_TITLE = '哎呀，出了點狀況';
+function expectReportedOnce() {
+  expect(captureException).toHaveBeenCalledTimes(1);
+  expect(captureException.mock.calls[0]![0]).toBe(error);
+  expect(captureException.mock.calls[0]![1].extra.componentStack).toContain('PageStub');
+}
 async function expectErrorScreen() {
   expect(await screen.findByRole('heading', { level: 1, name: ERROR_TITLE })).toBeInTheDocument();
   expect(screen.queryByText(/Unexpected Application Error/)).toBeNull();
@@ -85,6 +90,7 @@ describe('頁面渲染出錯', () => {
     broken = 'NewTripPage';
     await go(router, '/trips/new');
     await expectErrorScreen();
+    expectReportedOnce();
     await go(router, -1);
     expect(await screen.findByTestId('TripsListPage')).toBeInTheDocument();
     expect(screen.queryByText(ERROR_TITLE)).toBeNull();
@@ -97,15 +103,14 @@ describe('頁面渲染出錯', () => {
     broken = 'AppearanceSettingsPage';
     await go(router, '/account/appearance');
     await expectErrorScreen();
+    expectReportedOnce();
   });
 
   it('Sentry 剛好收到一次，帶原始錯誤與 component stack', async () => {
     broken = 'LoginPage';
     await open('/login');
     await expectErrorScreen();
-    expect(captureException).toHaveBeenCalledTimes(1);
-    expect(captureException.mock.calls[0]![0]).toBe(error);
-    expect(captureException.mock.calls[0]![1].extra.componentStack).toContain('PageStub');
+    expectReportedOnce();
   });
 });
 
