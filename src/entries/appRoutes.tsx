@@ -20,6 +20,7 @@ import { Suspense, useEffect, useRef, type ReactNode } from 'react';
 import { useDarkMode } from '../hooks/useDarkMode';
 import { useKeyboardInset } from '../hooks/useKeyboardInset';
 import { useGlobalShortcuts } from '../lib/globalShortcuts';
+import { ErrorScreen } from '../components/shared/ErrorBoundary';
 import ToastContainer from '../components/shared/Toast';
 import { OfflineQueueStatus } from '../components/OfflineQueueStatus';
 import { useNotAdoptedToast } from '../hooks/useNotAdoptedToast';
@@ -287,7 +288,7 @@ function SheetRoutes() {
 
 // Data router lets edit sessions block internal navigation, including browser Back.
 // The existing descendant Routes keep account-sheet background-location behavior.
-export const appRoutes: RouteObject[] = [{ path: '*', element: (
+export const appRoutes: RouteObject[] = [{ path: '*', errorElement: <ErrorScreen />, element: (
           <AccountSheetProvider>
           <DarkModeInit />
           <OfflineQueueStatusHost />
