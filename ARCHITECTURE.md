@@ -13,7 +13,7 @@ Tripline 的系統組成、資料流、信任邊界與部署拓撲。想改東�
 | 層 | 技術 |
 |----|------|
 | Frontend | React 19 + TypeScript + Vite + Tailwind CSS 4（tokens.css @theme 為唯一 CSS 入口）|
-| Routing | React Router v6（BrowserRouter，SPA 單入口）|
+| Routing | React Router 8（createBrowserRouter，SPA 單入口）|
 | Backend | 獨立的 [trip-planner-api](https://github.com/raychiutw/trip-planner-api)（Cloudflare Workers）；本 repo 的 Pages Functions 只剩 `functions/s`、`functions/trip`（OG meta）|
 | Database | Cloudflare D1（SQLite on the edge）|
 | Auth | OAuth PKCE + Bearer（由 trip-planner-api 簽發與驗證，見 [ADR-0011](docs/adr/0011-split-web-api-agent-and-bearer-token.md)）|
@@ -79,7 +79,7 @@ Tripline 的系統組成、資料流、信任邊界與部署拓撲。想改東�
 | `/account/*`, `/settings/*` | account hub + sessions / developer (alias)；`/account/access-tokens/new` 轉到 `/bot/connect`，其餘 `/account/access-tokens/*`、`/account/connected-apps`、`/settings/connected-apps` 轉到 `/bot` |
 | `/admin`, `/manage` | 已 2026-04-26 拆，redirect to `/trips` / `/bot` |
 
-BrowserRouter 走 pretty URL (無 hash)。`/manage/` 與 `/admin/` 的 `dist/` 仍有
+createBrowserRouter 走 pretty URL (無 hash)。`/manage/` 與 `/admin/` 的 `dist/` 仍有
 `index.html` 複本以支援 direct access (build step in `package.json`)。
 
 ### 目錄結構
