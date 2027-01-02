@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { findScrollContainer } from '../lib/scrollContainer';
 import { onOfflineConflict } from '../lib/offline';
 import { routes } from '../lib/routes';

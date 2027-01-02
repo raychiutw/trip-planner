@@ -24,7 +24,7 @@
  *   require user gesture，scanner headless render 不會自動 click button。
  */
 import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router';
 import AuthTitleBar from '../components/auth/AuthTitleBar';
 import { typedApiRaw } from '../lib/api/typed';
 

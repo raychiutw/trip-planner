@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { pickMenu } from './__helpers__/tripSelect';
 import { useExpenseHome, type ExpenseHomeOptions } from '../../src/components/expense/useExpenseHome';
 import type { ExpenseLedger } from '../../src/lib/expense/types';

@@ -10,7 +10,7 @@
  * TitleBar 右上 action 拔除 (v2.33.140) — back ← 已回 /favorites，重複入口。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router';
 import { typedApi, unwrap } from '../lib/api/typed';
 import { ApiError } from '../lib/errors';
 import { mapsUnavailableMessage } from '../lib/mapsUnavailable';

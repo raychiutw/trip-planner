@@ -6,7 +6,7 @@
  * navigates to the freshly-created trip. Import always creates a NEW trip.
  */
 import { useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { RailRowMenu } from '../trip/RailRowMenu';
 import { RAIL_MENU_STYLES } from '../trip/TimelineRail.styles';
 import { typedApi, unwrap } from '../../lib/api/typed';

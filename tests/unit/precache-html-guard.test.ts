@@ -63,6 +63,8 @@ describe('lazyWithRetry 重新載入次數', () => {
   });
 
   it('開頁時不清掉紀錄，否則壞掉的 chunk 會無限重新載入', () => {
-    expect(readFileSync(path.join(ROOT, 'src/entries/main.tsx'), 'utf8')).not.toContain('lazyWithRetry_reloaded');
+    for (const file of ['main.tsx', 'appRoutes.tsx']) {
+      expect(readFileSync(path.join(ROOT, 'src/entries', file), 'utf8')).not.toContain('lazyWithRetry_reloaded');
+    }
   });
 });

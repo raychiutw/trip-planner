@@ -32,12 +32,12 @@
  * 不再由這裡 inline render —— 那正是路由在 /trips?selected=X ↔
  * /trip/:id/{health|...} 之間切換時造成 TripPage unmount/remount（=中欄刷新）的
  * root cause 之一。改留一個 portal placeholder（callback ref 交給
- * TripMainPortalContext），main.tsx 的 TripPageHost（唯一持續存在、掛在
+ * TripMainPortalContext），appRoutes.tsx 的 TripPageHost（唯一持續存在、掛在
  * <Routes> 之上的 <TripPage> 實例）會把內容 portal 進來。
  */
 import { useContext } from 'react';
 import { createPortal } from 'react-dom';
-import { Outlet, useNavigate, useParams } from 'react-router-dom';
+import { Outlet, useNavigate, useParams } from 'react-router';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { MQ_WIDE } from '../lib/breakpoints';
 import { useCurrentUser } from '../hooks/useCurrentUser';

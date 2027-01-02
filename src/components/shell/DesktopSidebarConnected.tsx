@@ -9,7 +9,7 @@
  * Loading state：trips 還沒 resolve 時保持 neutral skeleton，避免清單 flicker。
  */
 import { useMemo } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router';
 import DesktopSidebar, { type DesktopSidebarProps, type SidebarTripMenu } from './DesktopSidebar';
 import { useTripLifecycleConfirm } from '../../hooks/useTripLifecycleConfirm';
 import { useCurrentUser } from '../../hooks/useCurrentUser';

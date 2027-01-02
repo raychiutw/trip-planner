@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import ConflictsScreen from '../../src/components/expense/ConflictsScreen';
 import { ApiError } from '../../src/lib/errors';
 import { createConflictInbox } from '../../src/lib/offline/conflictInbox';

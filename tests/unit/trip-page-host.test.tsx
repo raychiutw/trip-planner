@@ -14,7 +14,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useEffect } from 'react';
 import { render, fireEvent, waitFor, screen } from '@testing-library/react';
-import { MemoryRouter, Routes, Route, useNavigate } from 'react-router-dom';
+import { MemoryRouter, Routes, Route, useNavigate } from 'react-router';
 import TripPageHost from '../../src/components/trip/TripPageHost';
 import { TRIP_MAIN_PORTAL_ID } from '../../src/lib/tripStackRoutes';
 

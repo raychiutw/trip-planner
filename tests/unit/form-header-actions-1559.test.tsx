@@ -14,7 +14,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import EntryActionPage from '../../src/pages/EntryActionPage';
 import EditTripPage from '../../src/pages/EditTripPage';
 import NewTripPage from '../../src/pages/NewTripPage';

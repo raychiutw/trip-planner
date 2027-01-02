@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import EditTripPage from '../../src/pages/EditTripPage';
 import { addDestination, autosave, countryStep, openStep, removeCountry, removeDestination, toggleCountries } from './__helpers__/tripForm';
 

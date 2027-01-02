@@ -6,7 +6,7 @@
  * rows，整合既有分散的 /settings/* page 為 entry hub。
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useAccountPreview } from '../hooks/useAccountPreview';
 import { COLOR_MODE_LABEL, useDarkMode } from '../hooks/useDarkMode';

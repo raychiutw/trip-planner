@@ -1,7 +1,7 @@
 import { Suspense, useState, useEffect, useMemo, useCallback, useRef, type ReactNode } from 'react';
 import { lazyWithRetry } from '../lib/lazyWithRetry';
 import { createPortal } from 'react-dom';
-import { useLocation, useParams, useNavigate } from 'react-router-dom';
+import { useLocation, useParams, useNavigate } from 'react-router';
 import { useCoveredBySheet } from '../contexts/SheetRouteContext';
 import { isStopSheetPath } from '../lib/sheetRoutes';
 import { DndContext, closestCenter, type DragEndEvent } from '@dnd-kit/core';

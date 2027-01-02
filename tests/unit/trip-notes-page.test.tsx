@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import axe from 'axe-core';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import TripNotesPage from '../../src/pages/TripNotesPage';
 import { TripContext } from '../../src/contexts/TripContext';
 import { ApiError } from '../../src/lib/errors';

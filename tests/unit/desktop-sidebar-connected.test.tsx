@@ -3,7 +3,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { fireEvent, render } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import DesktopSidebarConnected from '../../src/components/shell/DesktopSidebarConnected';
 import { __clearMyTripsCache } from '../../src/hooks/useMyTrips';
 

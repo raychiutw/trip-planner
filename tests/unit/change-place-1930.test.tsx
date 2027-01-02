@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import { createMemoryRouter, RouterProvider } from 'react-router';
 import EditEntryPage from '../../src/pages/EditEntryPage';
 import { getToasts, resetToasts } from '../../src/lib/toastBus';
 import { __resetTravelRecomputeState } from '../../src/lib/travelRecompute';

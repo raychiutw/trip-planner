@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen, within, fireEvent } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { NewTripProvider } from '../../src/contexts/NewTripContext';
 import { __clearMyTripsCache } from '../../src/hooks/useMyTrips';
 

@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { downloadTrip } from '../components/print/downloadTrip';
 import type { TripMenuActions } from '../components/trip/tripMenuItems';
 import { routes } from '../lib/routes';

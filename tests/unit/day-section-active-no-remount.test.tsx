@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { render } from '@testing-library/react';
 import { DndContext } from '@dnd-kit/core';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import DaySection from '../../src/components/trip/DaySection';
 import type { Day, DaySummary } from '../../src/types/trip';
 

@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { render } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import GlobalBottomNav from '../../src/components/shell/GlobalBottomNav';
 import DesktopSidebar from '../../src/components/shell/DesktopSidebar';
 import { PRIMARY_NAV_ITEMS } from '../../src/components/shell/navItems';

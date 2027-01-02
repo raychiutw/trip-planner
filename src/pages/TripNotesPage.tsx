@@ -5,7 +5,7 @@
  * 新增與編輯在視窗裡（NoteSheet），五類的欄位與清單文字在 lib/noteForms.ts。
  */
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useNavigate, useParams } from 'react-router';
 import AppShell from '../components/shell/AppShell';
 import DesktopSidebarConnected from '../components/shell/DesktopSidebarConnected';
 import GlobalBottomNav from '../components/shell/GlobalBottomNav';

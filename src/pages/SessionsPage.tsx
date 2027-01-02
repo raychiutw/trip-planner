@@ -10,7 +10,7 @@
  *   - 「登出其他所有裝置」mass revoke（除當前外），要輸入目前密碼
  */
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useCurrentUser } from '../hooks/useCurrentUser';
 import { typedApiRaw } from '../lib/api/typed';

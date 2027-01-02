@@ -10,7 +10,7 @@
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { act, render, screen, waitFor, fireEvent, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { NewTripProvider } from '../../src/contexts/NewTripContext';
 import { ActiveTripProvider } from '../../src/contexts/ActiveTripContext';
 import { __clearMyTripsCache } from '../../src/hooks/useMyTrips';
@@ -243,7 +243,7 @@ describe('TripsListPage', () => {
 
   // owner 2026-07-21 回報 #2「開關第三欄面板會刷新第二欄」修復：桌機不再由
   // TripsListPage 自己 inline render <TripPage>（那是造成路由切換時 remount 的
-  // root cause），改留一個 portal placeholder，讓 main.tsx 的 TripPageHost
+  // root cause），改留一個 portal placeholder，讓 appRoutes.tsx 的 TripPageHost
   // （唯一一份持續存在的 <TripPage>）portal 內容進來。見 TripPageHost.tsx。
   // 手機沒有這個機制（下方 mobile 測試維持 inline <TripPage>，見 148 行起）。
   it('desktop + ?selected=seoul: main 留 portal placeholder（不再 inline render TripPage，交給 TripPageHost）(PR-PP + owner #2)', async () => {

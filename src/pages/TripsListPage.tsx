@@ -21,7 +21,7 @@
  *     名稱全空 → 卡片顯示 tripId。單一來源即可。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router';
 import { useCoveredBySheet } from '../contexts/SheetRouteContext';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useCurrentUser } from '../hooks/useCurrentUser';
@@ -607,7 +607,7 @@ export default function TripsListPage() {
   }
 
   // owner 2026-07-21 回報 #2「開關第三欄面板會刷新第二欄」修復：不 inline
-  // render <TripPage>（見下方 embedded main JSX）—— main.tsx 的 TripPageHost 是
+  // render <TripPage>（見下方 embedded main JSX）—— appRoutes.tsx 的 TripPageHost 是
   // 唯一持續存在的實例。
   // portal placeholder 的 callback ref —— TripPageHost 持有的 <TripPage> 靠這個
   // 知道「現在該把內容 portal 去哪」（push-based，見 TripMainPortalContext 註解）。
@@ -990,7 +990,7 @@ export default function TripsListPage() {
           </>
         )}
       />
-      {/* owner 2026-07-21 回報 #2：桌機只留 portal placeholder，main.tsx 的
+      {/* owner 2026-07-21 回報 #2：桌機只留 portal placeholder，appRoutes.tsx 的
           TripPageHost（唯一持續存在的 <TripPage>）會把內容 portal 進來 ——
           路由切換到 /trip/:id/edit 等操作面板時，這個 placeholder 會跟著
           TripsListPage 一起 unmount，但 TripPage 本身（掛在 TripPageHost，

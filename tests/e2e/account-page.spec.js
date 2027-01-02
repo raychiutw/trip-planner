@@ -2,7 +2,7 @@
 /**
  * Account hub page E2E — Section 2 (terracotta-account-hub-page)
  *
- * 驗外觀設定、舊通知網址與登出確認的取消。hero、統計與分組在 account-page.test.tsx；
+ * 驗外觀設定與登出確認的取消。舊通知網址在 app-routes.test.tsx；hero、統計與分組在 account-page.test.tsx；
  * 登出後導到 /login 在 account-page.test.tsx，撤銷憑證在 new-api-e2e.spec.js 的「登出」。
  */
 import { test, expect } from '@playwright/test';
@@ -84,15 +84,6 @@ test.describe('AccountPage — Section 2', () => {
     await page.keyboard.press('Escape');
     await expect(sheet).toHaveCount(0);
     await expect(page.locator('body')).toHaveClass(/\bdark\b/);
-  });
-
-  test('通知設定已移除：帳號頁沒有這一列，舊網址回到帳號頁', async ({ page }) => {
-    for (const url of ['/account/notifications', '/settings/notifications']) {
-      await page.goto(url);
-      await expect(page).toHaveURL(/\/account$/);
-      await expect(page.getByTestId('account-row-appearance')).toBeVisible();
-      await expect(page.getByTestId('account-row-notifications')).toHaveCount(0);
-    }
   });
 
   test('登出 modal 取消 → modal 關閉，URL 不變', async ({ page }) => {

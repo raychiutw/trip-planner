@@ -58,11 +58,11 @@ describe('resolveDesktopMiddleColumnTripId', () => {
   });
 });
 
-describe('TRIP_STACK_OPERATION_PATTERNS cross-check against main.tsx route 表', () => {
-  const MAIN = readFileSync(join(__dirname, '../../src/entries/main.tsx'), 'utf8');
+describe('TRIP_STACK_OPERATION_PATTERNS cross-check against appRoutes.tsx route 表', () => {
+  const ROUTES = readFileSync(join(__dirname, '../../src/entries/appRoutes.tsx'), 'utf8');
 
-  it('main.tsx 的 <Route element={<TripStackLayout />}> 區塊剛好有 8 條操作路由', () => {
-    const block = MAIN.match(/<Route element=\{<TripStackLayout \/>\}>([\s\S]*?)<\/Route>/);
+  it('appRoutes.tsx 的 <Route element={<TripStackLayout />}> 區塊剛好有 8 條操作路由', () => {
+    const block = ROUTES.match(/<Route element=\{<TripStackLayout \/>\}>([\s\S]*?)<\/Route>/);
     expect(block).toBeTruthy();
     const paths = [...(block?.[1] ?? '').matchAll(/path="([^"]+)"/g)].map((m) => m[1]);
     expect(paths.sort()).toEqual(
@@ -80,24 +80,18 @@ describe('TRIP_STACK_OPERATION_PATTERNS cross-check against main.tsx route 表',
   });
 
   it('新增停留點、編輯行程與新增行程由 SheetRoutes 畫成視窗，不在主路由表', () => {
-    const block = MAIN.match(/function SheetRoutes\(\)([\s\S]*?)\n}/)?.[1] ?? '';
+    const block = ROUTES.match(/function SheetRoutes\(\)([\s\S]*?)\n}/)?.[1] ?? '';
     expect([...block.matchAll(/path="([^"]+)"/g)].map((m) => m[1])).toEqual(['/trips/new', '/trip/:tripId/edit', '/trip/:tripId/add-stop', '/trip/:tripId/stop/:entryId/:action', '/trip/:tripId/expense/conflicts', '/developer/apps/:clientId/edit']);
-    expect(MAIN.match(/<EditTripPage \/>/g)).toHaveLength(1);
-    expect(MAIN.match(/<NewTripPage \/>/g)).toHaveLength(1);
-    expect(MAIN.match(/<AddStopPage \/>/g)).toHaveLength(1);
+    expect(ROUTES.match(/<EditTripPage \/>/g)).toHaveLength(1);
+    expect(ROUTES.match(/<NewTripPage \/>/g)).toHaveLength(1);
+    expect(ROUTES.match(/<AddStopPage \/>/g)).toHaveLength(1);
   });
 
-  it('舊的新增停留點網址都轉到新視窗，而且在 TripLayout 外（不先抓行程）', () => {
-    const outside = MAIN.slice(0, MAIN.indexOf('element={<TripLayout />}'));
-    expect([...outside.matchAll(/path="([^"]+)" element=\{<LegacyAddStopRedirect \/>\}/g)].map((m) => m[1]).sort())
-      .toEqual(['/trip/:tripId/add-custom-stop', '/trip/:tripId/add-entry', '/trip/:tripId/stop/0/change-poi']);
-  });
-
-  it('每一條 main.tsx 路由 path 都被 TRIP_STACK_OPERATION_PATTERNS 其中一條 pattern 命中（避免清單漂移）', () => {
-    const block = MAIN.match(/<Route element=\{<TripStackLayout \/>\}>([\s\S]*?)<\/Route>/);
+  it('每一條 appRoutes.tsx 路由 path 都被 TRIP_STACK_OPERATION_PATTERNS 其中一條 pattern 命中（避免清單漂移）', () => {
+    const block = ROUTES.match(/<Route element=\{<TripStackLayout \/>\}>([\s\S]*?)<\/Route>/);
     const paths = [...(block?.[1] ?? '').matchAll(/path="([^"]+)"/g)].map((m) => m[1]);
     for (const routePath of paths) {
-      // main.tsx 用 :entryId route param，實際 URL 是數字/字串 id — 用一個代表值替換掉再測。
+      // appRoutes.tsx 用 :entryId route param，實際 URL 是數字/字串 id — 用一個代表值替換掉再測。
       const concrete = routePath.replace(':entryId', '42');
       const hit = TRIP_STACK_OPERATION_PATTERNS.some((re) => re.test(concrete));
       expect(hit, `path="${routePath}" (as "${concrete}") 沒有被任何 pattern 命中`).toBe(true);

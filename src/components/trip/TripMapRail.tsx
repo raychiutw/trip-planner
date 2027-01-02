@@ -13,7 +13,7 @@
  */
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { lazyWithRetry } from '../../lib/lazyWithRetry';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { MQ_DESKTOP } from '../../lib/breakpoints';
 import { EVENT } from '../../lib/events';

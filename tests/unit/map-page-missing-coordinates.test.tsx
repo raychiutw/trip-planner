@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router';
 
 vi.mock('../../src/contexts/TripContext', async (load) => ({
   ...(await load<typeof import('../../src/contexts/TripContext')>()),

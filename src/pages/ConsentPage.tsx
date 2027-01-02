@@ -15,7 +15,7 @@
  *   → server validates redirect_uri ∈ client_apps.redirect_uris + 302 with error=access_denied
  */
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router';
 import AuthTitleBar from '../components/auth/AuthTitleBar';
 import ErrorBanner from '../components/shared/ErrorBanner';
 

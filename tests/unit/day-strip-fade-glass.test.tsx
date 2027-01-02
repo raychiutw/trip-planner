@@ -1,13 +1,13 @@
 import { describe, it, expect, vi, beforeAll } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import DayNav from '../../src/components/trip/DayNav';
 import type { DaySummary } from '../../src/types/trip';
 
-vi.mock('react-router-dom', async (importOriginal) => {
-  const orig = await importOriginal<typeof import('react-router-dom')>();
+vi.mock('react-router', async (importOriginal) => {
+  const orig = await importOriginal<typeof import('react-router')>();
   return { ...orig, useNavigate: () => vi.fn(), useParams: () => ({ tripId: 'test-trip' }) };
 });
 

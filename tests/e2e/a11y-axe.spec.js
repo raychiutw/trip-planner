@@ -330,7 +330,7 @@ test('a11y: 帳號 sheet（帳號圓圈開啟）無 serious/critical axe 違規'
     sheet,
     '點帳號入口後應開出帳號 sheet（overlay），不是退化成 /account 全頁',
   ).toBeVisible();
-  // 再等內容真的 render。AccountPage 是 lazy（main.tsx `lazyWithRetry`）且 sheet 內包
+  // 再等內容真的 render。AccountPage 是 lazy（appRoutes.tsx `lazyWithRetry`）且 sheet 內包
   // `<Suspense fallback={null}>` —— overlay 外殼可見時 body 可能還是空的，這時掃 axe 等於
   // 掃一個空 sheet（第三個 fail-open）。原本靠 `waitForTimeout(300)` 恰好蓋住這段，改成
   // 斷言式等待就必須明寫，不能只驗外殼。兩道斷言各管一種失效模式，是疊加不是取代。

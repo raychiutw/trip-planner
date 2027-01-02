@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router';
 import { useRef } from 'react';
 import TripActionsMenu from '../../src/components/trip/TripActionsMenu';
 import TripCardMenu from '../../src/components/trip/TripCardMenu';

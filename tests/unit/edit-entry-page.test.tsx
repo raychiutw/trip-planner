@@ -8,7 +8,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import { createMemoryRouter, RouterProvider } from 'react-router';
 import EditEntryPage from '../../src/pages/EditEntryPage';
 import { __resetTravelRecomputeState } from '../../src/lib/travelRecompute';
 import { getToasts, resetToasts } from '../../src/lib/toastBus';
@@ -16,8 +16,8 @@ import { passTime } from './__helpers__/fakeClock';
 import { pickTime } from './__helpers__/tripTimePicker';
 
 const navigateSpy = vi.fn();
-vi.mock('react-router-dom', async () => {
-  const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom');
+vi.mock('react-router', async () => {
+  const actual = await vi.importActual<typeof import('react-router')>('react-router');
   return {
     ...actual,
     useNavigate: () => {

@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import EditTripPage from '../../src/pages/EditTripPage';
 
 const apiFetchRaw = vi.fn<(path: string, init?: RequestInit) => Promise<Response>>();

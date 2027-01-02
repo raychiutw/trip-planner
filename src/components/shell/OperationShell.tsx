@@ -13,7 +13,7 @@
  */
 import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router';
 import AppShell from './AppShell';
 import { MovableSlot, useMovableHost } from './MovableHost';
 import DesktopSidebarConnected from './DesktopSidebarConnected';

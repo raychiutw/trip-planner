@@ -12,7 +12,7 @@
  *   - mobile：「打開信箱 App」mailto: deep link
  */
 import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router';
 import AuthTitleBar from '../components/auth/AuthTitleBar';
 import AuthBrandHero, { AUTH_LAYOUT_STYLES } from '../components/auth/AuthBrandHero';
 import { typedApiRaw } from '../lib/api/typed';

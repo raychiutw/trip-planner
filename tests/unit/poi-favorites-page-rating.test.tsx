@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 
 const row = (id: number, over: object) => ({ id, poiId: id, poiName: `POI ${id}`, poiAddress: '沖繩', poiType: 'hotel', favoritedAt: '2026-04-01T00:00:00Z', note: null, usages: [], ...over });
 vi.mock('../../src/lib/apiClient', () => ({

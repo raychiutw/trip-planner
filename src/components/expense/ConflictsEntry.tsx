@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import AlertPanel from '../shared/AlertPanel';
 import { parseConflictPath } from '../../lib/expenseConflictView';
 import { routes } from '../../lib/routes';

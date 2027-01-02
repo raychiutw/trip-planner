@@ -13,7 +13,7 @@
  *   - Network failure → generic banner
  */
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router';
 import AuthTitleBar from '../components/auth/AuthTitleBar';
 import AuthBrandHero, { AUTH_LAYOUT_STYLES } from '../components/auth/AuthBrandHero';
 import { jsonData, typedApiRaw } from '../lib/api/typed';

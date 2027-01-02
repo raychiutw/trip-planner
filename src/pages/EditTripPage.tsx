@@ -1,11 +1,11 @@
 /**
  * EditTripPage — 編輯既有行程的表單視窗，自動儲存。
  *
- * Route: `/trip/:tripId/edit`（由 main.tsx 的 SheetRoutes 畫在前一個畫面上方；手機是底部視窗，iPad 與桌機置中）。
+ * Route: `/trip/:tripId/edit`（由 appRoutes.tsx 的 SheetRoutes 畫在前一個畫面上方；手機是底部視窗，iPad 與桌機置中）。
  * 名稱、目的地、國家、發布、描述與語言在停下 800ms 後儲存；天數與日期、幣別各自即時送出。
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams } from 'react-router';
 import { arrayMove } from '@dnd-kit/sortable';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useCloseSheet } from '../contexts/SheetRouteContext';

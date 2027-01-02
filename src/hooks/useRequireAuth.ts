@@ -20,7 +20,7 @@
  * page can read `user` directly without a second hook call.
  */
 import { useEffect } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router';
 import { useCoveredBySheet } from '../contexts/SheetRouteContext';
 import { useCurrentUser, type UseCurrentUserResult } from './useCurrentUser';
 

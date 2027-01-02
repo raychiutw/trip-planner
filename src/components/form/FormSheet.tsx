@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type SyntheticEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { UNSAFE_DataRouterContext as DataRouterContext, useBlocker, type Blocker, type BlockerFunction } from 'react-router-dom';
+import { UNSAFE_DataRouterContext as DataRouterContext, useBlocker, type Blocker, type BlockerFunction } from 'react-router';
 import { findReplacement, useSheetBehavior } from '../../hooks/useSheetBehavior';
 import { useUnloadWarning } from '../../hooks/useUnloadWarning';
 import { useSwipeDownToClose } from '../../hooks/useSwipeDownToClose';

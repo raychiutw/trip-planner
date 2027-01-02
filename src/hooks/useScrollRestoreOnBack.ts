@@ -19,7 +19,7 @@
  */
 
 import { useLayoutEffect } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router';
 import { scrollToStop } from '../lib/preserveScroll';
 
 export interface ScrollAnchorState {

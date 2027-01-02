@@ -9,7 +9,7 @@
  * 內部沒有跨 mount 的 cache（無 react-query/SWR），重新 mount = 重新打 API，
  * 使用者看到中欄短暫 loading（owner 講的「刷新」）。
  *
- * 修法：整個 app 只 render 一份 <TripPage>，掛在這裡（main.tsx 裡包住
+ * 修法：整個 app 只 render 一份 <TripPage>，掛在這裡（appRoutes.tsx 裡包住
  * <Routes>，不是 <Routes> 的子路由）—— 不管 `/trips` 或 `/trip/:tripId/*`
  * 怎麼切換，這個 host 本身從不 unmount，<TripPage> 也就不會被路由切換牽連著
  * unmount。用 resolveDesktopMiddleColumnTripId 從目前 location 算出「桌機中欄
@@ -41,7 +41,7 @@ import { lazyWithRetry } from '../../lib/lazyWithRetry';
 import type { TripPageProps } from '../../pages/TripPage';
 
 // Lazy-load TripPage's heavy module graph (DndContext, drag-drop, print/export
-// libs …) — TripPageHost itself is always mounted (wraps <Routes> in main.tsx),
+// libs …) — TripPageHost itself is always mounted (wraps <Routes> in appRoutes.tsx),
 // so a static import here would pull that whole graph into the main entry
 // chunk on every page load (chat/map/favorites/…), even when no trip is being
 // viewed. Matching the existing lazy-route convention keeps the dynamic

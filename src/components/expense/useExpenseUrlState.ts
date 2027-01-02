@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router';
 
 export type ExpenseOp = '' | 'expense' | 'edit' | 'detail' | 'members' | 'settle' | 'currencies';
 const OPS: ExpenseOp[] = ['expense', 'edit', 'detail', 'members', 'settle', 'currencies'];

@@ -2,10 +2,10 @@
  * EntryActionPage — 把停留點移動或複製到某一天的表單，按「移動」或「複製」才送出。
  *
  * Routes: `/trip/:tripId/stop/:entryId/move`、`/trip/:tripId/stop/:entryId/copy`
- * （由 main.tsx 的 SheetRoutes 畫出：手機是底部視窗，720 以上在右欄）。
+ * （由 appRoutes.tsx 的 SheetRoutes 畫出：手機是底部視窗，720 以上在右欄）。
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { canEditTrip, useMyTrips } from '../hooks/useMyTrips';
 import { useTripSegments } from '../hooks/useTripSegments';

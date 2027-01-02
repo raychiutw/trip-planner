@@ -5,7 +5,7 @@
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, within, renderHook, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 
 const holder = vi.hoisted(() => ({ client: null as null | import('../../src/lib/auth/client').AuthClient }));
 vi.mock('../../src/lib/auth', async (importOriginal) => {

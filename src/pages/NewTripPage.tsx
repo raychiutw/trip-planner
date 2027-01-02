@@ -1,11 +1,11 @@
 /**
  * NewTripPage — 新增行程的表單視窗。
  *
- * Route: `/trips/new`（由 main.tsx 的 SheetRoutes 畫在前一個畫面上方；手機是底部視窗，iPad 與桌機置中）。
+ * Route: `/trips/new`（由 appRoutes.tsx 的 SheetRoutes 畫在前一個畫面上方；手機是底部視窗，iPad 與桌機置中）。
  * 選目的地與旅行幣別是同一個視窗裡推入的下一步。
  */
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { arrayMove } from '@dnd-kit/sortable';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useCloseSheet } from '../contexts/SheetRouteContext';

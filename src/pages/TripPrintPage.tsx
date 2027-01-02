@@ -8,7 +8,7 @@
  * Mockup: docs/design-sessions/2026-05-30-trip-print-document.html (Variant A)
  */
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router';
 import Icon from '../components/shared/Icon';
 import TripPrintDocument from '../components/print/TripPrintDocument';
 import { useRequireAuth } from '../hooks/useRequireAuth';

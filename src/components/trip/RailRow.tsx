@@ -12,7 +12,7 @@ import Icon from '../shared/Icon';
 import ConfirmModal from '../shared/ConfirmModal';
 import MarkdownText from '../shared/MarkdownText';
 import { useCanEditEntries, useIsViewOnly } from '../../contexts/EntryEditAccessContext';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import MapLinks from './MapLinks';
 import type { StopPoiOptionData, TimelineEntryData } from './TimelineEvent';
 import { parseEntryTime, formatDurationCompact, deriveTypeMeta } from '../../lib/timelineUtils';

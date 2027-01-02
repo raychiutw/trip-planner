@@ -7,7 +7,7 @@
  */
 import { Suspense, useCallback, useMemo } from 'react';
 import { lazyWithRetry } from '../../lib/lazyWithRetry';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router';
 import {
   parseSheetParam,
   setSheetParam,

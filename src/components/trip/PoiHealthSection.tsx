@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import Icon from '../shared/Icon';
 import type { TripPoiHealthRead } from '../../hooks/useTripPoiHealth';
 import type { PoiHealthItem, PoiHealthStatus, PoiHealthStop } from '../../lib/tripPoiHealth';

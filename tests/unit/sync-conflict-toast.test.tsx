@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import { getToasts, resetToasts } from '../../src/lib/toastBus';
 import type { ConflictRecord } from '../../src/lib/offline/conflictStore';
 import type { QueuedOp } from '../../src/lib/offline/queueStore';

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import AccountPage from '../../src/pages/AccountPage';
 import ToastContainer, { resetToasts } from '../../src/components/shared/Toast';
 import AccountSheet from '../../src/components/shell/AccountSheet';

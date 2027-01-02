@@ -22,8 +22,8 @@ interface CapturedTpMapProps {
 // Capture TpMap props across renders
 const tpMapCalls: CapturedTpMapProps[] = [];
 
-vi.mock('react-router-dom', async (importOriginal) => {
-  const orig = await importOriginal<typeof import('react-router-dom')>();
+vi.mock('react-router', async (importOriginal) => {
+  const orig = await importOriginal<typeof import('react-router')>();
   return {
     ...orig,
     useParams: () => ({ tripId: 'test-trip' }),
@@ -89,7 +89,7 @@ if (!Element.prototype.scrollIntoView) {
 }
 
 import { render, fireEvent, waitFor, act, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router';
 
 async function mountMapPage(url: string) {
   const { default: MapPage } = await import('../../src/pages/MapPage');

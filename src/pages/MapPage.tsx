@@ -11,7 +11,7 @@
 
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { lazyWithRetry } from '../lib/lazyWithRetry';
-import { Link, useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom';
+import { Link, useParams, useNavigate, useSearchParams, useLocation } from 'react-router';
 import { tripDestination } from '../components/shell/navItems';
 import { useTripContext } from '../contexts/TripContext';
 import { useTripSelection } from '../hooks/useMyTrips';

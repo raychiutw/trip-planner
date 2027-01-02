@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { useUnloadWarning } from '../hooks/useUnloadWarning';
-import { useBlocker, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useBlocker, useLocation, useNavigate, useSearchParams } from 'react-router';
 import type { components } from '../api/schema';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useMyTrips } from '../hooks/useMyTrips';

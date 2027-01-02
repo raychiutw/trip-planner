@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import NewTripPage from '../../src/pages/NewTripPage';
 
 const apiFetchRaw = vi.fn(async () => new Response('{}', { status: 200 }));

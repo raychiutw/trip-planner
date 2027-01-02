@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import NewTripPage from '../../src/pages/NewTripPage';
 import EditTripPage from '../../src/pages/EditTripPage';
 import { openStep, searchDestinations, typeDestination } from './__helpers__/tripForm';

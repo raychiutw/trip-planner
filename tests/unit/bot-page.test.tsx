@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, within, fireEvent } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import type { CurrentUser } from '../../src/hooks/useCurrentUser';
 
 const auth = vi.hoisted(() => ({ user: undefined as CurrentUser | null | undefined }));

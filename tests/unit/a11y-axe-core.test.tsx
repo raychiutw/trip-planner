@@ -21,7 +21,7 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import { render } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import axe, { type Result } from 'axe-core';
 
 vi.mock('../../src/hooks/useRequireAuth', () => ({

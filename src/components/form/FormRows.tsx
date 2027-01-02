@@ -1,5 +1,5 @@
 import { createContext, useContext, useId, useMemo, useRef, useState, type InputHTMLAttributes, type KeyboardEvent, type ReactNode, type TextareaHTMLAttributes } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import Icon from '../shared/Icon';
 import TripCalendar from '../TripCalendar';
 import TripTimeColumns from '../TripTimeColumns';

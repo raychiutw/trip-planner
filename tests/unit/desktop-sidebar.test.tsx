@@ -3,7 +3,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { fireEvent, render } from '@testing-library/react';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router';
 import DesktopSidebar from '../../src/components/shell/DesktopSidebar';
 import { rememberBranchLocation } from '../../src/lib/branchMemory';
 import type { MyTrip } from '../../src/hooks/useMyTrips';

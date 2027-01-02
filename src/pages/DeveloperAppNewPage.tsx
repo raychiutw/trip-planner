@@ -18,7 +18,7 @@
  */
 import { useRef, useState } from 'react';
 import { useSheetBehavior } from '../hooks/useSheetBehavior';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useNavigateBack } from '../hooks/useNavigateBack';
 import { typedApi, unwrap } from '../lib/api/typed';

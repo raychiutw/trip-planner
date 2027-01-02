@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useMyBots } from '../hooks/useMyBots';
 import { useMyTrips, type MyTrip } from '../hooks/useMyTrips';

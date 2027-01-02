@@ -10,7 +10,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { render } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter } from 'react-router';
 import TripSheet from '../../src/components/trip/TripSheet';
 import { SHEET_TABS, sheetTabId, sheetPanelId } from '../../src/lib/trip-url';
 

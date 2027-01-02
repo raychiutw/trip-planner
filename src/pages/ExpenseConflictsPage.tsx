@@ -1,4 +1,4 @@
-import { Navigate, useParams } from 'react-router-dom';
+import { Navigate, useParams } from 'react-router';
 import { useRequireAuth } from '../hooks/useRequireAuth';
 import { useExpenseConflictContext } from '../hooks/useExpenseConflictContext';
 import ConflictsScreen from '../components/expense/ConflictsScreen';

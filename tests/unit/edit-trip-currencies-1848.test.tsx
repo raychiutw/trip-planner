@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import EditTripPage from '../../src/pages/EditTripPage';
 import { passTime } from './__helpers__/fakeClock';
 import { autosave, openStep } from './__helpers__/tripForm';
