@@ -87,6 +87,7 @@ createBrowserRouter 走 pretty URL (無 hash)。`/manage/` 與 `/admin/` 的 `di
 ```
 src/
 ├── entries/main.tsx         SPA 入口（Sentry、service worker、掛載）
+├── entries/AppRouter.tsx    掛上路由 + 頁面出錯時回報 Sentry
 ├── entries/appRoutes.tsx    路由表 + 各頁 lazyWithRetry
 ├── pages/                   ~30 個 page (含 OAuth flow / settings / 動作頁 fullpage migrations)
 ├── components/

@@ -7,7 +7,7 @@ const { expect } = require('@playwright/test');
  * @param {string} where 失敗訊息要指出的頁面與主題
  */
 async function expectRendered(page, where) {
-  await expect(page.locator('body'), `${where} 進了 error boundary`).not.toContainText('Unexpected Application Error');
+  await expect(page.locator('body'), `${where} 進了 error boundary`).not.toContainText(/哎呀，出了點狀況|Unexpected Application Error/);
   expect((await page.locator('body').innerText()).trim().length, `${where} 空白頁`).toBeGreaterThan(15);
 }
 

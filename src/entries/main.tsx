@@ -23,10 +23,9 @@ if ('serviceWorker' in navigator) {
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter } from 'react-router';
-import { RouterProvider } from 'react-router/dom';
-import { ErrorBoundary } from '../components/shared/ErrorBoundary';
 import ReloadToContinue from '../components/shared/ReloadToContinue';
 import { setReloadNotice } from '../lib/lazyWithRetry';
+import { AppRouter } from './AppRouter';
 import { appRoutes } from './appRoutes';
 import '../../css/tokens.css';
 
@@ -43,9 +42,7 @@ if (el) {
 
   root.render(
     <StrictMode>
-      <ErrorBoundary>
-        <RouterProvider router={router} />
-      </ErrorBoundary>
+      <AppRouter router={router} />
     </StrictMode>
   );
 }
