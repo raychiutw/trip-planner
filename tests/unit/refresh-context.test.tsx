@@ -103,8 +103,8 @@ describe('W14 wiring source-lock', () => {
     expect(soft).not.toMatch(/setStatus\('loading'\)/);
   });
 
-  it('main.tsx 掛 RefreshProvider（route table 祖先）', () => {
-    const src = read('src/entries/main.tsx');
+  it('appRoutes.tsx 掛 RefreshProvider（route table 祖先）', () => {
+    const src = read('src/entries/appRoutes.tsx');
     expect(src).toMatch(/<RefreshProvider>/);
     expect(src).toMatch(/import \{ RefreshProvider \}/);
   });

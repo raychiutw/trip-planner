@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { ServerStatusBanner } from '../../src/components/ServerStatusBanner';
 import { reportFetchResult } from '../../src/lib/networkBus';
 
-const MAIN = readFileSync(join(__dirname, '../../src/entries/main.tsx'), 'utf8');
+const ROUTES = readFileSync(join(__dirname, '../../src/entries/appRoutes.tsx'), 'utf8');
 
 describe('G11: ServerStatusBanner', () => {
   beforeEach(() => {
@@ -41,9 +41,9 @@ describe('G11: ServerStatusBanner', () => {
     vi.useRealTimers();
   });
 
-  it('mount 在 main.tsx root（ErrorBoundary > BrowserRouter 下 DarkModeInit 旁）', () => {
-    expect(MAIN).toMatch(/import \{ OfflineQueueStatus \} from '\.\.\/components\/OfflineQueueStatus'/);
-    expect(MAIN).toMatch(/<DarkModeInit \/>\s+<OfflineQueueStatusHost \/>/);
+  it('mount 在 appRoutes.tsx 的 root（DarkModeInit 旁）', () => {
+    expect(ROUTES).toMatch(/import \{ OfflineQueueStatus \} from '\.\.\/components\/OfflineQueueStatus'/);
+    expect(ROUTES).toMatch(/<DarkModeInit \/>\s+<OfflineQueueStatusHost \/>/);
     expect(readFileSync(join(__dirname, '../../src/components/OfflineQueueStatus.tsx'), 'utf8')).toMatch(/<ServerStatusBanner pendingCount=\{pending\} \/>/);
   });
 });

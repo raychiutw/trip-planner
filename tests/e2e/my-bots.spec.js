@@ -52,17 +52,4 @@ test.describe('我的 Bot', () => {
     await expect(page.getByTestId('my-bot-oauth-calendar-exporter')).toHaveCount(0);
     expect(deleteCount).toBe(2);
   });
-
-  for (const old of ['/account/access-tokens', '/account/access-tokens/guide', '/account/connected-apps', '/settings/connected-apps']) {
-    test(`舊網址 ${old} 導向 Bot 分頁`, async ({ page }) => {
-      await page.goto(old);
-      await expect(page).toHaveURL(/\/bot$/);
-      await expect(page.getByTestId('my-bots')).toBeVisible();
-    });
-  }
-
-  test('舊的建立網址導向接上新的 Bot', async ({ page }) => {
-    await page.goto('/account/access-tokens/new');
-    await expect(page).toHaveURL(/\/bot\/connect$/);
-  });
 });

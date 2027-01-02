@@ -12,14 +12,14 @@
  * <Routes> 之上、不受路由切換影響，用這支函式從目前 location 算出「該顯示
  * 哪個 tripId」，並把渲染結果 portal 進當下 host 留的 placeholder div。
  *
- * 這支函式必須跟 src/entries/main.tsx 的 route 表同步 —— 見
- * tests/unit/trip-stack-routes.test.ts 對 main.tsx 原始碼做 cross-check，
+ * 這支函式必須跟 src/entries/appRoutes.tsx 的 route 表同步 —— 見
+ * tests/unit/trip-stack-routes.test.ts 對 appRoutes.tsx 原始碼做 cross-check，
  * 避免之後加/刪操作路由時，這裡的清單悄悄跟 route 表脫鉤。
  */
 
 /**
  * TripStackLayout 底下「操作面板」的 8 條相對路徑（相對於 /trip/:tripId/）。
- * 對應 src/entries/main.tsx 的 `<Route element={<TripStackLayout />}>` 區塊。
+ * 對應 src/entries/appRoutes.tsx 的 `<Route element={<TripStackLayout />}>` 區塊。
  */
 export const TRIP_STACK_OPERATION_PATTERNS: readonly RegExp[] = [
   /^history$/,

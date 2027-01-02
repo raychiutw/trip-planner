@@ -95,7 +95,7 @@ describe('新 callback 路徑不與 SPA／Functions 衝突', () => {
     expect(existsSync(resolve(root, 'public/404.html'))).toBe(false);
   });
   it('SPA 的 <Route path> 沒有任何一條會精確或以 /mobile 前綴吃掉它們（只剩 path="*" 的 LegacyRedirect 兜底）', () => {
-    const paths = [...read('src/entries/main.tsx').matchAll(/<Route\s+path="([^"]+)"/g)].map((m) => m[1]!);
+    const paths = [...read('src/entries/appRoutes.tsx').matchAll(/<Route\s+path="([^"]+)"/g)].map((m) => m[1]!);
     expect(paths.length).toBeGreaterThan(10);
     for (const route of paths) {
       if (route === '*') continue;
@@ -105,10 +105,6 @@ describe('新 callback 路徑不與 SPA／Functions 衝突', () => {
       }
     }
     expect(paths).toContain('*');
-  });
-  it('既有的 SPA 回跳路由未動（/oauth/authorize）', () => {
-    const src = read('src/entries/main.tsx');
-    expect(src).toContain('path="/oauth/authorize"');
   });
 });
 

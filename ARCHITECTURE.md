@@ -30,7 +30,7 @@ Tripline 的系統組成、資料流、信任邊界與部署拓撲。想改東�
 ┌──────────────────────────────────────────────────────────────────┐
 │                       使用者瀏覽器                                │
 │  ┌──────────────────────────────────────────────────────────┐  │
-│  │  React SPA (src/entries/main.tsx, BrowserRouter)         │  │
+│  │  React SPA (src/entries/main.tsx, createBrowserRouter)   │  │
 │  │  5-tab IA: 行程 / 地圖 / 分帳 / 收藏 / Bot + 帳號 sheet │  │
 │  │  Desktop sidebar nav + 3-pane shell (≥1024px)            │  │
 │  │  /trips list, /trip/:id (TripLayout), /bot, /map,        │  │
@@ -69,7 +69,7 @@ Tripline 的系統組成、資料流、信任邊界與部署拓撲。想改東�
 ### 入口與路由
 
 `src/entries/main.tsx` 單一 SPA 入口，5-tab IA + 帳號 sheet + 多 sub-route。完整 route table
-見 main.tsx，主要 group:
+見 `src/entries/appRoutes.tsx`，主要 group:
 
 | Path group | 用途 |
 |-----------|------|
@@ -86,7 +86,8 @@ BrowserRouter 走 pretty URL (無 hash)。`/manage/` 與 `/admin/` 的 `dist/` �
 
 ```
 src/
-├── entries/main.tsx         SPA 入口 + lazyWithRetry (v2.33.67 retry-budget reset)
+├── entries/main.tsx         SPA 入口（Sentry、service worker、掛載）
+├── entries/appRoutes.tsx    路由表 + 各頁 lazyWithRetry
 ├── pages/                   ~30 個 page (含 OAuth flow / settings / 動作頁 fullpage migrations)
 ├── components/
 │   ├── trip/                TimelineRail（拆 RailRow / EntryTimeChip / RailRowMenu / StopPoiChoiceCard）/

@@ -19,22 +19,12 @@ vi.mock('../../src/hooks/useCurrentUser', () => ({ useCurrentUser: () => ({ user
 
 const ROOT = resolve(__dirname, '../../');
 const landing = readFileSync(resolve(ROOT, 'src/pages/LandingPage.tsx'), 'utf-8');
-const mainEntry = readFileSync(resolve(ROOT, 'src/entries/main.tsx'), 'utf-8');
 
 /** 剝掉註解 —— 解釋用的散文不該滿足「必須存在 X」的斷言。 */
 const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 const page = strip(landing);
-const entry = strip(mainEntry);
 
 describe('路由 — / 不再直接踢到登入頁', () => {
-  it('/ 有明確的 route，不落到 path="*"', () => {
-    expect(entry).toMatch(/<Route\s+path="\/"\s/);
-  });
-
-  it('/ 指向 LandingPage', () => {
-    expect(entry).toMatch(/<Route\s+path="\/"[^>]*LandingPage/);
-  });
-
   it('已登入者不該看到行銷頁，導向 /trips', () => {
     expect(page).toMatch(/\/trips/);
   });

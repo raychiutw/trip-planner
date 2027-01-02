@@ -122,11 +122,11 @@ describe('#1140 item 10 — 鍵盤開合切換 data-kb-open（收 root tab 的�
 });
 
 describe('wiring source-lock', () => {
-  const mainSrc = readFileSync(join(__dirname, '../../src/entries/main.tsx'), 'utf8');
+  const routesSrc = readFileSync(join(__dirname, '../../src/entries/appRoutes.tsx'), 'utf8');
   const appShellSrc = readFileSync(join(__dirname, '../../src/components/shell/AppShell.tsx'), 'utf8');
 
-  it('#1140 item 10：useKeyboardInset 由 app root 全站掛（main.tsx）', () => {
-    expect(mainSrc).toMatch(/useKeyboardInset\(\)/);
+  it('#1140 item 10：useKeyboardInset 由 app root 全站掛（appRoutes.tsx）', () => {
+    expect(routesSrc).toMatch(/useKeyboardInset\(\)/);
   });
 
   it('#1140 item 10：data-kb-open 時 root tab 滑出畫面', () => {

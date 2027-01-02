@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-const main = readFileSync('src/entries/main.tsx', 'utf8');
+const main = readFileSync('src/entries/appRoutes.tsx', 'utf8');
 const doc = readFileSync('docs/qa/2026-11-04-hig-page-inventory.md', 'utf8');
 
 const routePaths = [...new Set([...main.matchAll(/<Route[^>]*?\spath="([^"]+)"/gs)].map((m) => m[1]))];

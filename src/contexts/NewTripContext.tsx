@@ -33,7 +33,7 @@ export function useNewTrip(): NewTripContextValue {
       // eslint-disable-next-line no-console
       console.warn(
         '[useNewTrip] called outside <NewTripProvider> — openModal() will no-op. ' +
-          'Wrap with <NewTripProvider> in src/entries/main.tsx.',
+          'Wrap with <NewTripProvider> in src/entries/appRoutes.tsx.',
       );
     }
     return { openModal: () => {} };

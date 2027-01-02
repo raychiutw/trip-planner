@@ -157,7 +157,8 @@ gh pr create --base master --title "fix: ..." --body "..."
 
 ```
 src/
-├── entries/main.tsx      SPA 入口
+├── entries/main.tsx      SPA 入口（啟動）
+├── entries/appRoutes.tsx 路由表
 ├── pages/                TripPage / ManagePage / AdminPage
 ├── components/           trip/ + shared/
 ├── hooks/                useTrip / useDarkMode / usePrintMode ...

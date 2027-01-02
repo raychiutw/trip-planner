@@ -8,7 +8,7 @@
  *
  * v2.57.x 第三輪（owner 回報 #2「開關第三欄面板會刷新第二欄」修復）：TripStackLayout
  * 不再 inline render <TripPage> —— 改留一個 portal placeholder（TRIP_MAIN_PORTAL_ID），
- * main.tsx 的 TripPageHost（唯一持續存在的 <TripPage> 實例）才是實際掛載處。這裡只驗證
+ * appRoutes.tsx 的 TripPageHost（唯一持續存在的 <TripPage> 實例）才是實際掛載處。這裡只驗證
  * TripStackLayout 有留下正確的 placeholder，<TripPage> 本身的行為見
  * tests/unit/trip-page-host.test.tsx。
  */

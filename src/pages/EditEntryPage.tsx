@@ -2,7 +2,7 @@
  * EditEntryPage — 編輯停留點、管理地點、編輯地點資訊與換景點。
  *
  * Routes: `/trip/:tripId/stop/:entryId/(edit|places|place-info|change-poi)`
- * （由 main.tsx 的 SheetRoutes 畫出：手機是底部視窗，720 以上在右欄；四個網址共用同一份畫面，往下一步推入）。
+ * （由 appRoutes.tsx 的 SheetRoutes 畫出：手機是底部視窗，720 以上在右欄；四個網址共用同一份畫面，往下一步推入）。
  * 時間與說明、地點資訊、換景點按 ✓ 才送出；正選與備選即時送出。
  */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';

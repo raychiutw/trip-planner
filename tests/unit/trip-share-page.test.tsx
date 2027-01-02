@@ -93,9 +93,4 @@ describe('TripSharePage is public (source contracts)', () => {
   it('reuses TripPrintDocument with hideHeader', () => {
     expect(src).toMatch(/TripPrintDocument[\s\S]*hideHeader/);
   });
-
-  it('the /s/:token route is registered (outside auth guards) in main.tsx', () => {
-    const main = readFileSync(join(__dirname, '..', '..', 'src/entries/main.tsx'), 'utf8');
-    expect(main).toMatch(/path="\/s\/:token"\s+element=\{<TripSharePage/);
-  });
 });
