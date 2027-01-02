@@ -21,7 +21,7 @@ function stub(name: string): ComponentType {
   return function PageStub() {
     if (broken === name) throw new Error(`${name} 壞掉`);
     useEffect(() => { mounts.set(name, (mounts.get(name) ?? 0) + 1); }, []);
-    return <div data-testid={name}>{name.endsWith('Layout') && <Outlet />}</div>;
+    return <div data-testid={name} id="contact">{name.endsWith('Layout') && <Outlet />}</div>;
   };
 }
 
