@@ -1,8 +1,7 @@
 /**
  * map-page-polyline-color.test.tsx — TDD red test
  *
- * 驗證 MapPage 使用 dayColor / dayPolylineStyle（從 dayPalette），
- * 並傳給 TpMap 作 polyline 著色。
+ * 驗證 MapPage 的顏色取自 dayPalette；傳給 TpMap 的 props 在 map-page-overview-runtime.test.tsx。
  */
 
 import { describe, it, expect } from 'vitest';
@@ -16,11 +15,5 @@ describe('MapPage polyline 顏色 (map-page-multiday-overview)', () => {
   it('MapPage 從 dayPalette import dayColor 或 dayPolylineStyle', () => {
     const match = src.match(/from\s+['"]\.\.\/lib\/dayPalette['"]/);
     expect(match, 'MapPage 應 import dayPalette 以獲取 dayColor(N)').not.toBeNull();
-  });
-
-  it('MapPage 傳 dayNum 或 pinsByDay prop 給 TpMap', () => {
-    // 期望 <TpMap ...> JSX 含 dayNum 或 pinsByDay prop
-    const match = src.match(/<TpMap[\s\S]*?(dayNum|pinsByDay)/);
-    expect(match, 'MapPage 應傳 dayNum 或 pinsByDay prop 給 TpMap').not.toBeNull();
   });
 });

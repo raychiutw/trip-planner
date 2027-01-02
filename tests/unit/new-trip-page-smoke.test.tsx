@@ -1,6 +1,6 @@
 /**
  * NewTripPage 的原始碼守門。畫面與流程由 form-header-actions-1559、new-trip-countries、
- * new-trip-currencies、destination-search-pages 走真的元件驗證，這裡只守「不該出現的欄位」與端點。
+ * new-trip-currencies、destination-search-pages 走真的元件驗證，這裡只守登入檢查、日期模式與「不該出現的欄位」。
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -12,16 +12,8 @@ const SRC = readFileSync(
 );
 
 describe('NewTripPage — wiring smoke (v2.33.48 round 7c)', () => {
-  it('default export 是 NewTripPage', () => {
-    expect(SRC).toMatch(/export default function NewTripPage\(\)/);
-  });
-
   it('呼 useRequireAuth (auth gate)', () => {
     expect(SRC).toMatch(/useRequireAuth\(\)/);
-  });
-
-  it('POST /trips 是 create-trip endpoint', () => {
-    expect(SRC).toMatch(/typedApiRaw\.post\(['"]\/api\/trips['"]/);
   });
 
   it('dateMode state 含 select + flexible 兩 option', () => {

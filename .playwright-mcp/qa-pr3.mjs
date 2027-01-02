@@ -17,7 +17,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 const BASE = process.argv[2] || 'https://trip-planner-dby.pages.dev';
-const REPORT_DIR = process.argv[3] || 'C:/Users/RayChiu/Desktop/Source/GithubRepos/trip-planner/.gstack/qa-reports';
+const REPORT_DIR = process.argv[3] || 'test-results/qa-pr3';
 const TRIP_ID = 'okinawa-trip-2026-Ray';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));

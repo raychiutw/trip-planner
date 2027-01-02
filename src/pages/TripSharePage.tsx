@@ -4,8 +4,6 @@
  * The no-login share view (Variant B「分享封面」, signed off 2026-05-30). Renders the
  * data-driven <TripPrintDocument> (reused, hideHeader) from the section-filtered
  * public payload, wrapped in a terracotta share hero + action bar. Zero edit affordances.
- *
- * Design: ~/.gstack/projects/raychiutw-trip-planner/ray-master-design-20260530-191308.md
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';

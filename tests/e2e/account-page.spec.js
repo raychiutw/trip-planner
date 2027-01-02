@@ -2,9 +2,8 @@
 /**
  * Account hub page E2E — Section 2 (terracotta-account-hub-page)
  *
- * 驗 mockup section 19：profile hero (avatar + name + email + 3 stats) +
- * 3 group settings rows + 登出 confirm modal flow + appearance/notification
- * subroute reachable。
+ * 驗外觀設定、舊通知網址與登出確認的取消。hero、統計與分組在 account-page.test.tsx；
+ * 登出後導到 /login 在 account-page.test.tsx，撤銷憑證在 new-api-e2e.spec.js 的「登出」。
  */
 import { test, expect } from '@playwright/test';
 const { setupApiMocks } = require('./api-mocks');
@@ -15,26 +14,6 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe('AccountPage — Section 2', () => {
-  test('hero render avatar + displayName + email + 3 stats', async ({ page }) => {
-    await page.goto('/account');
-    const hero = page.getByTestId('account-hero');
-    await expect(hero).toBeVisible();
-    // displayName = 'Ray', initial = 'R'
-    await expect(hero).toContainText('Ray');
-    await expect(hero).toContainText('demo@example.com');
-    // 3 stats from /api/account/stats mock: 5 個行程 / 12 天旅程 / 3 位旅伴
-    await expect(hero).toContainText('5');
-    await expect(hero).toContainText('12');
-    await expect(hero).toContainText('3');
-  });
-
-  test('設定分組：偏好 / 安全性 / 隱私與帳號', async ({ page }) => {
-    await page.goto('/account');
-    // 用 testid 抓 group label，避免 mobile viewport 下 DesktopSidebar (display:none
-    // 但 DOM 仍在) / GlobalBottomNav 的 nav span 干擾 getByText 順序判定。
-    await expect(page.getByTestId(/^account-group-/).getByRole('heading')).toHaveText(['偏好', '安全性', '隱私與帳號']);
-  });
-
   test('外觀 row click → /account/appearance', async ({ page }) => {
     await page.goto('/account');
     await expect(page.getByTestId('account-row-appearance')).toContainText('跟隨系統');
@@ -114,22 +93,6 @@ test.describe('AccountPage — Section 2', () => {
       await expect(page.getByTestId('account-row-appearance')).toBeVisible();
       await expect(page.getByTestId('account-row-notifications')).toHaveCount(0);
     }
-  });
-
-  test('登出 row click → confirm modal 開啟', async ({ page }) => {
-    await page.goto('/account');
-    await expect(page.getByTestId('confirm-modal-confirm')).not.toBeVisible();
-    await page.getByTestId('account-row-logout').click();
-    await expect(page.getByTestId('confirm-modal-confirm')).toBeVisible();
-    await expect(page.getByText('確認登出？')).toBeVisible();
-  });
-
-  // 撤銷 token 與清除憑證由真 auth client 負責，見 new-api-e2e.spec.js 的「登出」；這裡的建置是穿透 auth，只驗導頁
-  test('登出 confirm → navigate /login', async ({ page }) => {
-    await page.goto('/account');
-    await page.getByTestId('account-row-logout').click();
-    await page.getByTestId('confirm-modal-confirm').click();
-    await expect(page).toHaveURL(/\/login$/);
   });
 
   test('登出 modal 取消 → modal 關閉，URL 不變', async ({ page }) => {

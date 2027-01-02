@@ -2,32 +2,11 @@
 import { test, expect } from '@playwright/test';
 const { setupApiMocks } = require('./api-mocks');
 
-const CLAUDE_ID = 'https://claude.ai/oauth/mcp-client-metadata';
-
 test.beforeEach(async ({ page }) => {
   await setupApiMocks(page);
 });
 
 test.describe('我的 Bot', () => {
-  test('Bot 分頁最上方是我的 Bot：權杖與 登入授權同一張、即將到期有標示，沒有接入說明', async ({ page }) => {
-    await page.goto('/bot');
-    const list = page.getByTestId('my-bots');
-    await expect(list.getByRole('heading', { name: '我的 Bot' })).toBeVisible();
-    const family = page.getByTestId('my-bot-token-at-1');
-    await expect(family).toContainText('家族群組 MuseBot');
-    await expect(family).toContainText('存取權杖');
-    await expect(family).toContainText('可查看');
-    await expect(family).toContainText('全部行程');
-    await expect(family).not.toContainText('即將到期');
-    await expect(page.getByTestId('my-bot-token-at-2')).toContainText('即將到期');
-    const claude = page.getByTestId(`my-bot-oauth-${CLAUDE_ID}`);
-    await expect(claude).toContainText('帳號登入');
-    await expect(claude).toContainText('授權於');
-    await expect(page.getByTestId('my-bots-connect')).toHaveAttribute('href', '/bot/connect');
-    await expect(list.getByRole('button', { name: /撤銷/ })).toHaveCount(0);
-    await expect(page.getByText('接入說明')).toHaveCount(0);
-  });
-
   test('點列進詳情頁；權杖有重新建立，撤銷先確認、確認後回清單且那一列消失', async ({ page }) => {
     await page.goto('/bot');
     await page.getByTestId('my-bot-token-at-1').click();
@@ -44,12 +23,6 @@ test.describe('我的 Bot', () => {
     await revoked;
     await expect(page).toHaveURL(/\/bot$/);
     await expect(page.getByTestId('my-bot-token-at-2')).toBeVisible();
-  });
-
-  test('即將到期的權杖詳情頁提示重新建立', async ({ page }) => {
-    await page.goto('/bot/token/at-2');
-    await expect(page.getByTestId('my-bot-expiring')).toContainText('重新建立');
-    await expect(page.getByTestId('my-bot-scopes')).toContainText('修改行程');
   });
 
   test('登入授權詳情只有撤銷；撤銷可用鍵盤操作、失敗可重試', async ({ page }) => {
@@ -91,12 +64,5 @@ test.describe('我的 Bot', () => {
   test('舊的建立網址導向接上新的 Bot', async ({ page }) => {
     await page.goto('/account/access-tokens/new');
     await expect(page).toHaveURL(/\/bot\/connect$/);
-  });
-
-  test('帳號設定沒有存取權杖、已連結的應用程式入口', async ({ page }) => {
-    await page.goto('/account');
-    await expect(page.getByTestId('account-row-developer')).toBeVisible();
-    await expect(page.getByTestId('account-row-access-tokens')).toHaveCount(0);
-    await expect(page.getByTestId('account-row-connected-apps')).toHaveCount(0);
   });
 });

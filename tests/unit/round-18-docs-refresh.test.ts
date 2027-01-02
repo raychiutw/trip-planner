@@ -26,11 +26,7 @@ describe('v2.33.68 #2 — ARCHITECTURE.md V2 OAuth + Google Maps refresh', () =>
 
 });
 
-describe('v2.33.68 #3 — CONTRIBUTING.md .dev.vars + bun + Node 22', () => {
-  it('Prerequisites Node 22+', () => {
-    expect(CONTRIBUTING).toMatch(/Node\.js.*22\+/);
-  });
-
+describe('v2.33.68 #3 — CONTRIBUTING.md .dev.vars + bun', () => {
   it('Prerequisites 加 bun', () => {
     expect(CONTRIBUTING).toMatch(/bun.*google-poi-/);
   });

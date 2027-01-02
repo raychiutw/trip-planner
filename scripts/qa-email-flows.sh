@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # scripts/qa-email-flows.sh — 端到端驗發信功能（預設打新 api staging）
 #
-# 涵蓋 4 條 email-send paths (見 .gstack/qa-reports/qa-report-email-flows-2026-05-03.md):
+# 涵蓋 4 條 email-send paths:
 #   1. POST /api/oauth/forgot-password      → reset link email
 #   2. POST /api/oauth/send-verification    → verify link email
 #   3. POST /api/oauth/reset-password       → password-changed confirm email

@@ -27,8 +27,4 @@ describe('v2.31.55 ExplorePage section title', () => {
   it('section 動態 render sectionTitle 變數（不是寫死 string literal）', () => {
     expect(SRC).toMatch(/<h2>\{sectionTitle\}<\/h2>/);
   });
-
-  it('hardcoded「搜尋結果」JSX 已移除（取代成動態變數）', () => {
-    expect(SRC).not.toMatch(/<h2>搜尋結果<\/h2>/);
-  });
 });

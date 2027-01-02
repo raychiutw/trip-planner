@@ -45,9 +45,10 @@ if (typeof globalThis.ResizeObserver === 'undefined') {
   globalThis.ResizeObserver = ResizeObserverStub;
 }
 
-// jsdom 不提供 window.matchMedia — useDarkMode / ThemeToggle 需要它。
-// 提供一個保守的 stub（永遠回傳 matches=false + 標準 EventTarget 介面）。
-if (typeof globalThis.window !== 'undefined' && typeof globalThis.window.matchMedia !== 'function') {
+// 測試環境的基準是「沒有任何 media query 成立」，要測特定寬度或外觀的測試自己換掉它。
+// jsdom 31.1 起有真的 matchMedia，但視窗固定是 1024×768：沒指定寬度的測試會變成桌機版面，
+// 而且它的方法在 prototype 上，用 {...matchMedia(q)} 改寫會遺失。所以一律換成 stub，不看有沒有內建。
+if (typeof globalThis.window !== 'undefined') {
   Object.defineProperty(globalThis.window, 'matchMedia', {
     writable: true,
     configurable: true,

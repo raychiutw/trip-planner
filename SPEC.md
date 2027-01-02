@@ -86,7 +86,7 @@ node scripts/verify-entry-poi-backfill.js --all # 確認 100% entries 有 poi_id
   - 其餘預設 → `attraction`
   - confidence < 80% → review queue，人工 decide
 - 每 phase 獨立 PR + 獨立 VERSION bump + 各自走 `tp-team` 7 階段 pipeline
-- Migration script 強制 `--dry-run` 後才能 `--apply`；apply 寫 `.gstack/migration-reports/{timestamp}.md`
+- Migration script 強制 `--dry-run` 後才能 `--apply`
 - Phase 3 執行前強制 `dump-d1.js` backup（assertion 在 script 頂端）
 
 ## 5. Testing Strategy

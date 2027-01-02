@@ -110,7 +110,7 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '22'
+          node-version: '26'
 
       # 重跑時沿用同一次 run 先前存下的 dist,不重建;取不回(或不完整)就當作沒有,照常重新 build。
       - name: 取回先前的 dist(重跑時)
@@ -166,7 +166,7 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '22'
+          node-version: '26'
 
       # wrangler 用 package-lock 鎖定的版本。
       - name: Install dependencies

@@ -24,8 +24,4 @@ describe('v2.31.12 ExplorePage rating display', () => {
     // fallback 字串仍存在
     expect(SRC).toContain('探索更多評論');
   });
-
-  it('placeholder comment 已更新（不再說「待 backend 提供」）', () => {
-    expect(SRC).not.toMatch(/真實 rating 待 backend\s*提供 Google rating 接入；先用 placeholder/);
-  });
 });

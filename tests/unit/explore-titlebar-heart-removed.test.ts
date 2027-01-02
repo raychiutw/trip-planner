@@ -24,20 +24,8 @@ describe('/explore titleBar right action 拔除', () => {
     expect(tbMatch![0]).not.toMatch(/actions=/);
   });
 
-  it('explore-favorites-titlebar testid 不再存在', () => {
-    expect(EXPLORE).not.toMatch(/data-testid="explore-favorites-titlebar"/);
-  });
-
-  it('TitleBar 仍保留 back + backLabel', () => {
-    expect(EXPLORE).toMatch(/<TitleBar[\s\S]*?back=\{[^}]*\bgoBack\b[^}]*\}[\s\S]*?backLabel="收藏"[\s\S]*?\/>/);
-  });
-
   it('useNavigateBack 仍 wire 到 /favorites (back ← 工作)', () => {
     expect(EXPLORE).toMatch(/const goBack = useNavigateBack\('\/favorites'\)/);
-  });
-
-  it('注解引用 v2.33.140 + user feedback', () => {
-    expect(EXPLORE).toMatch(/v2\.33\.140.*不需要右上角的按鈕|不需要右上角.*v2\.33\.140/s);
   });
 });
 

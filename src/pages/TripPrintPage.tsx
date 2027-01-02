@@ -5,7 +5,6 @@
  * (not the live interactive TripPage), so print + PDF never inherit accordion /
  * collapse state. A small no-print toolbar (列印 / 關閉) sits on top.
  *
- * Design: ~/.gstack/projects/raychiutw-trip-planner/ray-master-design-20260530-101432.md
  * Mockup: docs/design-sessions/2026-05-30-trip-print-document.html (Variant A)
  */
 import { useCallback, useEffect, useState } from 'react';

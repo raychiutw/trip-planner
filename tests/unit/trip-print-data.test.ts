@@ -1,6 +1,5 @@
 /**
  * PR1 (feat/trip-print-document) — print document pure helpers.
- * Design: ~/.gstack/projects/raychiutw-trip-planner/ray-master-design-20260530-101432.md
  * Mockup: docs/design-sessions/2026-05-30-trip-print-document.html (Variant A, signed off 2026-05-30)
  *
  * The print document renders from data (not the live interactive DOM), so the

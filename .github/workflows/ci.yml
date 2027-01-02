@@ -50,7 +50,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.scope.outputs.scope != 'reuse'
         with:
-          node-version: '22'
+          node-version: '26'
           cache: npm
 
       # ---- 快速檢查（草稿 PR 只跑到單元測試）
