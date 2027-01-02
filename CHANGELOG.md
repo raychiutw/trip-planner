@@ -6,7 +6,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 
 ### Fixed
-- 頁面出錯時改顯示中文錯誤畫面與「重新載入」按鈕，不再出現英文的系統錯誤訊息（#��。
+- 頁面出錯時改顯示中文錯誤畫面與「重新載入」按鈕，不再出現英文的系統錯誤訊息（#1994）。
 
 ## [2.70.0] - 2026-12-29
 
